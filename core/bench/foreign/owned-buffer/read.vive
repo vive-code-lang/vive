@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted nounwind proc raw_start c vive_provider_publish in data:buffer<word> gen:word handle?:word ok gen handle err data gen
 private foreign trusted nounwind proc raw_cancel c vive_provider_cancel in handle:word ok = err =
 private foreign trusted nounwind proc raw_ack c vive_provider_ack in handle:word ok = err =

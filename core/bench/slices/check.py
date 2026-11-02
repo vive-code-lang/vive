@@ -102,7 +102,7 @@ def refusals(tmp):
     }
     for name,(body,reason) in cases.items():
         src=tmp/(name+'.vive')
-        src.write_text(f'import storage\nimport {os.path.relpath(CORE/"std/slice.vive",tmp)}\n'+body+'\n')
+        src.write_text(f'import {os.path.relpath(CORE/"std/slice.vive",tmp)}\n'+body+'\n')
         r=subprocess.run([BINS/'vive','check',src],text=True,capture_output=True)
         assert r.returncode==1 and reason in r.stderr,(name,r.stderr)
     return len(cases)

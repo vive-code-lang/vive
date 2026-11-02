@@ -1,4 +1,3 @@
-import storage
 import accumulators.vive
 
 # Both ordinary returns can change the in-place argument.

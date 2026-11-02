@@ -3,8 +3,7 @@ import Vive.Core.Run
 
 open Vive.Core
 
-private def source := r#"import storage
-private proc transform in x:word ok = err =
+private def source := r#"private proc transform in x:word ok = err =
   locals held:owner
   eq x 3 -> refuse next
 next:

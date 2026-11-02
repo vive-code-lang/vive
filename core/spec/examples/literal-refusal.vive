@@ -1,5 +1,3 @@
-import storage
-
 private table values u8
   7 8
 end

@@ -1,5 +1,3 @@
-import storage
-
 # The Rust fixture owns a Box<Cursor>. Only this module can expose its ABI word.
 mobile resource DbCursor handle:word
 private foreign trusted threadsafe nounwind proc open_raw c rf_cursor_open in start:word count:word handle?:word ok = handle err =

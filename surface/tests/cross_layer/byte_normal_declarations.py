@@ -7,6 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import for_replay
 from surface.tests.cross_layer.byte_normal_support import CORE, HERE, NormalByteRun
 
 
@@ -26,6 +27,7 @@ def main():
             directory = run.out / row['id']
             directory.mkdir()
             provider, source = directory / 'provider.vive', directory / 'source.vive'
+            row = dict(row, provider=for_replay(row['provider']))
             provider.write_text(row['provider'])
             source.write_bytes((ROOT / corpus['source']).read_bytes())
             source.chmod(run.contract['file_mode'])

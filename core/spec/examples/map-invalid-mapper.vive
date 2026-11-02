@@ -1,5 +1,3 @@
-import storage
-
 private proc two_words in a:word b:word ok = err =
   return ok
 end

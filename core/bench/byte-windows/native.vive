@@ -1,5 +1,3 @@
-import storage
-
 private proc step in src:bytes dst:mutbytes mode:word result?:word ok = result err =
   locals first:word n:word
   bytes.load first src 0 ?

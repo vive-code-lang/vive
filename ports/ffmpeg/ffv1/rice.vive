@@ -1,5 +1,3 @@
-import storage
-
 # The ABI carries the four native context fields in one word, independent of
 # host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
 private proc rice_context in state:word bits:word k?:word drift?:word bias?:word count?:word ok = k drift bias count err =

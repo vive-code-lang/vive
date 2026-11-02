@@ -1,5 +1,3 @@
-import storage
-
 # Convert one FFmpeg packed rawvideo frame to the independent encoder's
 # RGBA input. This entry normalizes zero-alpha colors; the direct encoder
 # preserves them. Layouts follow output.c's raw pixel-format table.

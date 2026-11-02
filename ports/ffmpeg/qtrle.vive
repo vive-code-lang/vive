@@ -1,5 +1,3 @@
-import storage
-
 # A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
 # every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.

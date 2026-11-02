@@ -20,7 +20,7 @@ MODES={'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fsanitize=address,und
 def canonical(text,anchor,provider):
     lines=[]
     for line in text.splitlines():
-        if line.startswith('import ') and line!='import storage':
+        if line.startswith('import ') and line.split()[1].endswith('.vive'):
             assert (anchor/line.split(' ',1)[1]).resolve(strict=True)==provider
             line='import $PROVIDER'
         lines.append(line)

@@ -1,5 +1,3 @@
-import storage
-
 # JSON ranks are null, bool, number, string, array and object (0..5).
 # Rank 6 compares two array lengths after their shared prefix ties.
 proc ranked_words in left_rank:word left:word right_rank:word right:word result?:word ok = result err =

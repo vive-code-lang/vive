@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from .byte_normal_evidence import base
+from surface.tests.retained_evidence.core_source import admitted
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
@@ -61,7 +62,7 @@ def validate(data):
                 assert reply['diagnostic']['code'] == row['diagnostic']
             elif action in ('inline', 'shared'):
                 assert output == ''
-                assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', command(row['id'] + '-' + action + '-Core-check',
+                assert admitted( command(row['id'] + '-' + action + '-Core-check',
                     [CORE + 'vive', 'check', directory + '/' + action + '.vive']))
         if row['core_exit'] == 0 and row['source_exit']:
             reply = json.loads(command(row['id'] + '-repair', ['$VIVE_ROOT/surface/vive', 'edit', 'inspect', source,

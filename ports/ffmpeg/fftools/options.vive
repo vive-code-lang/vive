@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.

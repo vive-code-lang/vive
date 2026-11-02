@@ -1,5 +1,3 @@
-import storage
-
 record ExchangeState spare:word calls:word
 
 method visit_siblings<P,T> in left:mutslice<T> right:mutslice<T> state:P ok = err =

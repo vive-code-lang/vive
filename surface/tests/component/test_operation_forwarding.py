@@ -61,7 +61,7 @@ class OperationForwarding(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as error: call()
                 self.assertEqual(error.exception.code, 'S_ENTRY')
             emitted, mapping = emit_unit(checked, 'finish')
-            self.assertTrue(emitted.startswith('import storage\nimport '))
+            self.assertTrue(emitted.startswith('import '))
             self.assertTrue(mapping)
             self.assertTrue(all(row['line']==2 and row['source']=='client.vive' for row in mapping))
 

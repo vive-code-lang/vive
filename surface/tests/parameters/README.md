@@ -28,7 +28,7 @@ parameter to its caller; the independent expectations detect both changes.
 refusal without changing accepted programs or the value oracle.
 
 `holdouts.py` adds later cases for mixed argument widths, repeated actuals,
-helper-local `?` returns, and six standalone System clients. These cases were
+helper-local `?` returns, and six standalone Core clients. These cases were
 written after implementation and are kept distinct from the frozen matrix.
 
 `owned.vive` factors the existing owner client into a checked-value helper and

@@ -49,7 +49,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = work / "read.vive"
-        program = ["import storage\n"]
+        program = [""]
         decls, expressions, cases, exports = [], [], [], []
         for width, order, layout in LAYOUTS:
             for view, qualifier, suffix in (("bytes", "const ", "ro"), ("mutbytes", "", "rw")):

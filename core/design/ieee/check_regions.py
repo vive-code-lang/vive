@@ -61,7 +61,7 @@ def prepare(corpus, work, run):
         programs[name] = source
         calls.append((name,tuple(map(int,raw[:count])),expected,int(w),op))
     fixtures = work/"atom.vive"
-    fixtures.write_text("import storage\n"+"\n".join(programs.values())+EXTRA)
+    fixtures.write_text("\n".join(programs.values())+EXTRA)
     sources = [fixtures,HERE/"consumers/resample.vive",HERE/"consumers/number.vive"]
     # Use independent SoftFloat at every rounding point of each library expression.
     stage_id = 0

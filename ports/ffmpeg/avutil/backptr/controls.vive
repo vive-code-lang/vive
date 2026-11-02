@@ -1,5 +1,3 @@
-import storage
-
 # Direct single-view control accepted by the parent compiler.
 proc av_backptr in buf:mutbytes back:word count:word written?:word ok = written err =
   locals size:word room:word from:word to:word left:word octet:word

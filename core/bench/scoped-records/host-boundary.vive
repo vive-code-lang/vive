@@ -1,5 +1,3 @@
-import storage
-
 record HostRoot data:owner
 private record HostPosition anchored HostRoot index:word
 

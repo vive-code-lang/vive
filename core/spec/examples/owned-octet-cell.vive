@@ -1,5 +1,3 @@
-import storage
-
 proc main in result?:word ok result err =
   locals data:buffer<u8> byte:u8 view:slice<u8> cell:ref<u8>
   buffer.init data 1 ?

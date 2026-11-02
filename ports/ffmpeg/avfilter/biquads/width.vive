@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 private foreign trusted nounwind proc sine c vbi_sine in input:word bits?:word ok = bits err =
 private foreign trusted nounwind proc square_root c vbi_square_root in input:word bits?:word ok = bits err =

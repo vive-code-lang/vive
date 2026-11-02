@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Layer III antialias butterfly, adapted from FFmpeg 8.1.1 mpegaudiodec_template.c.
-import storage
 
 # GCC's baseline x86-64 object rounds both products before the add/subtract.
 proc mp3_aa_pair_split in upper:word lower:word cosine:word sine:word low?:word high?:word ok = low high err =

@@ -1,4 +1,3 @@
-import storage
 import ../../bench/typed-slice-loans/lexical/swaps.vive
 
 # A successful left swap survives the right child's bounds refusal.

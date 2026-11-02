@@ -1,5 +1,3 @@
-import storage
-
 method clone_resident_from<P,T> in policy:P src:ref<T> dst:T trace:mutbytes ok = err =
 record Cloner mode:word
 

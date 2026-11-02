@@ -1,4 +1,3 @@
-import storage
 private proc discard in item:word state:word ok state err state
   drop item
   return ok

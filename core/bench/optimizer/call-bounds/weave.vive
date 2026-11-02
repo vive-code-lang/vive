@@ -1,5 +1,3 @@
-import storage
-
 # Alternate elements from two adjacent runs by comparing the distance
 # traveled in each run. Drain whichever run still has elements.
 private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =

@@ -1,5 +1,3 @@
-import storage
-
 # A second edge can enter the high arm directly. The continuation reads the
 # selected word and another live formal.
 proc joined in left:word right:word bypass:word result?:word ok = result err =

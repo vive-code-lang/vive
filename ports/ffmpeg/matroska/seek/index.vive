@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The AVStream owns a sorted index. Its C accessor reads an entry's timestamp
 # and flag bitfields from the native layout. Each call borrows the index for

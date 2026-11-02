@@ -1,5 +1,3 @@
-import storage
-
 private proc exchange_from_view in first:mutslice<word> second:mutslice<word> source:slice<word> ok = err =
   locals item:ref<word> value:word
   slice.get item source 0 ?

@@ -48,9 +48,9 @@ def execute(args, generated, result_type):
         core = directory / 'program.vive'; core.write_text(generated)
         command([tool('vive'), 'check-exe', core])
         if args.command == 'run':
-            result = observe(command([tool('vive'), 'run', core]), result_type)
+            result = observe(command([tool('vive'), 'run', core, '--observe']), result_type)
             print(json.dumps(result)); return 0 if result['status'] == 'ok' else 1
-        c = directory / 'program.c'; c.write_text(command([tool('nativeC'), core]))
+        c = directory / 'program.c'; c.write_text(command([tool('nativeC'), '--observe', core]))
         cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
         if not cc:
             raise RuntimeError('C compiler unavailable; native stage cannot be skipped')

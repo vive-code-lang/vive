@@ -1,5 +1,3 @@
-import storage
-
 # Validate complete UTF-8 scalars before accepting bytes as text.
 proc valid_utf8 in src:bytes ok = err =
   locals size:word i:word byte:word point:word minimum:word remaining:word

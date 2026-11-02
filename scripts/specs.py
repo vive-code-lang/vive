@@ -530,12 +530,10 @@ def conformance(lake=None):
     for fixture in manifest['fixtures']:
         path = relative(ROOT / fixture['path'], core)
         status = 1 if fixture['kind'] == 'negative' else 0
-        if fixture['profile'] in ('rust-host', 'rust-values'):
+        if fixture['profile'] == 'rust-host':
             out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
             if status:
                 assert not out, 'refused Rust export produced code'
-            elif fixture['profile'] == 'rust-host':
-                assert 'pub trait Host' in out and 'pub fn evaluate' in out
         elif fixture['profile'] == 'owning-rust-host':
             check_owning_fixture(fixture, binaries['nativeOwn'], run)
         else:
@@ -601,7 +599,7 @@ fn main() {
         packed_reads = run([sys.executable, core / 'bench/byte-views/packed.py']).strip()
         packed_writes = run([sys.executable, core / 'bench/byte-views/packed-write.py']).strip()
         run([sys.executable, core / 'bench/signed-words/check.py'])
-        run([sys.executable, core / 'bench/value-syntax/propagate.py'])
+        run([sys.executable, core / 'tests/integration/source_forms/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
         compaction = run([sys.executable, core / 'bench/vector-compact/check.py', '--sanitize']).strip()
         cursor_output = (temporary / 'cursor-vacancy').resolve()

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Number of bytes in a shortest CBOR head with this unsigned argument.
 proc cbor_head_size in value:word size?:word ok = size err =

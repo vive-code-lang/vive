@@ -1,5 +1,3 @@
-import storage
-
 proc read_at in words:span index:word value?:word ok = value err =
   span.load value words index ?
   return ok

@@ -1,4 +1,3 @@
-import storage
 import library.vive
 
 # Handwritten control sharing exactly the Surface monomorphic adapter.

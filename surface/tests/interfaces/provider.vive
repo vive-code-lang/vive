@@ -1,5 +1,3 @@
-import storage
-
 # Both types remain nominally identifiable in public signatures. Their fields
 # are private to this module; only Ticket carries a nondiscardable obligation.
 private record Secret value:word

@@ -1,5 +1,3 @@
-import storage
-
 proc held in vec:buffer<word> floor:word ok = err =
   locals resident:ref<word>
   buffer.borrow resident vec 0 else done

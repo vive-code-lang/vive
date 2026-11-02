@@ -11,7 +11,7 @@ SENTINEL = 0xc001cafe
 
 
 def program():
-    pieces = ['import storage']
+    pieces = []
     profiles = [(layout, width, layout, 'copy_' + layout, 'ordinary') for layout, width in LAYOUTS]
     profiles += [('u32le', 4, 'u32be', 'reverse_fields', 'ordinary'),
                  ('u64le', 8, 'u64le', 'accept_short', 'accept'),

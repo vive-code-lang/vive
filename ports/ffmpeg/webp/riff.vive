@@ -1,5 +1,3 @@
-import storage
-
 # RIFF chunk data excludes its optional zero pad. Bound every size against the
 # remaining original bytes before computing the following chunk's position.
 proc webp_chunk in src:bytes pos:word kind?:word size?:word data?:word next?:word ok = kind size data next err =

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Samples in S16P and FLTP use binary32 arithmetic in FFmpeg. S32P and DBLP
 # use binary64. Each concrete row supplies a fixed precision.

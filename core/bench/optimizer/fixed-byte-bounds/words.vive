@@ -1,5 +1,3 @@
-import storage
-
 # Both an equality and an unsigned upper bound admit the byte store.
 proc word_octet in src:mutbytes mode:word value:word out?:word ok = out err =
   bytes.store src 0 93 ?

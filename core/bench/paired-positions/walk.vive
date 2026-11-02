@@ -1,5 +1,3 @@
-import storage
-
 record PairRow first:word last:word
 private record RowPos anchored PairRow index:word
 private record PairPos paired left right right:RowPos marker:word left:RowPos

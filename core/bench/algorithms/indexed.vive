@@ -1,4 +1,3 @@
-import storage
 import ../../std/rearrange.vive
 
 # These items have no implicit disposer. Moving a Pending never settles it.

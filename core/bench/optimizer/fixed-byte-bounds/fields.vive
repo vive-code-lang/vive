@@ -1,5 +1,3 @@
-import storage
-
 # A write before a short-input recovery or oversized store is observable.
 proc fields in src:mutbytes mode:word value:word out?:word ok = out err =
   locals measured:word saved:word x:word

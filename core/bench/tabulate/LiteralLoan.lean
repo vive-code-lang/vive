@@ -7,7 +7,7 @@ open Vive.Core
     already holds a reference to its index. The source table declaration cannot. -/
 private def probe (dropFirst : Bool) : Result Checked := do
   let close := ["ref.word seen loan", "drop loan"]
-  let lines := ["import storage", "proc probe in index:word ok = err =",
+  let lines := ["proc probe in index:word ok = err =",
     "locals loan:ref<word> seen:word", "ref.local loan index"] ++
     (if dropFirst then close else []) ++ ["table.lookup index else miss"] ++
     (if dropFirst then [] else close) ++ ["return ok", "miss:"] ++

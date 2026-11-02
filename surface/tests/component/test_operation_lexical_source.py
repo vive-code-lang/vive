@@ -35,7 +35,8 @@ class LexicalSource(unittest.TestCase):
             for edge in ('entry', 'ok', 'err'):
                 self.assertEqual(list(unit.plan.boundary.roles(edge)), self.cases['expected'][edge])
             code, mappings = unit.emit()
-            self.assertEqual([m['core_line'] for m in mappings], list(range(4, len(code.splitlines()) + 1)))
+            self.assertEqual([m['core_line'] for m in mappings], [i for i, line in enumerate(code.splitlines(), 1)
+                              if line.strip() and not line.startswith('import ')])
             for item in mappings:
                 self.assertEqual(item['source'], 'candidate.vive')
                 self.assertIn(item['column'], range(1, len(text.splitlines()[item['line'] - 1]) + 1))

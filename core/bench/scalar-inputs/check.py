@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 TOOL = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parents[1] / ".lake/build/bin/nativeC"
 SOURCE = HERE / "inputs.vive"
 BORROWED = HERE / "borrowed.vive"
-VALUES = HERE / "value-bindings.vive"
+BINDINGS = HERE / "value-bindings.vive"
 
 
 def invoke(*args):
@@ -55,7 +55,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
         ("value_loop", (seed & 7) + 5),
         ("value_generic", 2 * seed + 11),
     ):
-        result = invoke("reference", VALUES, root, str(seed))
+        result = invoke("reference", BINDINGS, root, str(seed))
         assert json.loads(result.stdout) == dict(status="ok", result=expected % 2**64), result.stderr
 
 with tempfile.TemporaryDirectory() as scratch:
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as scratch:
     for name in ("advance", "value_mixed", "value_alias", "value_loop", "value_generic"):
         unit = temp / (name + ".c")
         with unit.open("w") as output:
-            subprocess.run([TOOL, "export", VALUES, name, "vive_" + name], stdout=output, check=True)
+            subprocess.run([TOOL, "export", BINDINGS, name, "vive_" + name], stdout=output, check=True)
         units.append(unit)
     foreign_source = HERE / "foreign.vive"
     for name in ("foreign_inputs", "forwarded_inputs"):
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as scratch:
     rejected = invoke("export", path, "capacity_write", "vive_test")
     assert rejected.returncode == 1 and "'read_capacity.value' may write back" in rejected.stderr, rejected.stderr
 
-    values = VALUES.read_text()
+    values = BINDINGS.read_text()
     writable = values.replace("val right:word", "right:word").replace("ok result err -", "ok = result err =")
     for source, reason in (
         (values.replace("drop mirror", "drop mirror\n  add pos pos mirror"), "'mirror' is not definitely live"),
@@ -137,8 +137,7 @@ with tempfile.TemporaryDirectory() as scratch:
     rejected = invoke("export", path, "field_snapshot", "vive_test")
     assert rejected.returncode == 1 and "'accumulate.value' may write back" in rejected.stderr, rejected.stderr
 
-    path.write_text(f"""import storage
-import {os.path.relpath(BORROWED, temp)}
+    path.write_text(f"""import {os.path.relpath(BORROWED, temp)}
 proc external in pair:ref<Pair> word?:word ok = word err =
   set word pair.left
   return ok
@@ -154,8 +153,7 @@ end
     for written in ("a", "b"):
         for edge in ("ok", "err"):
             change_exit = "set out b\n  return ok" if edge == "ok" else "return err"
-            helper = f"""import storage
-private proc choose in a:word b:word out?:word ok = out err =
+            helper = f"""private proc choose in a:word b:word out?:word ok = out err =
   eq a 0 -> change unchanged
 change: set {written} 3
   {change_exit}
@@ -175,8 +173,7 @@ proc entry in x:word out?:word ok = out err =
                     assert f"'choose.{written}' may write back" in result.stderr, result.stderr
 
     # The unpacked scalar may really change while the owned record stays live.
-    swap = """import storage
-resource Sample value:word
+    swap = """resource Sample value:word
 private proc exchange in sample:Sample mode:word ok sample mode err sample mode
   locals old:word other:Sample
   unpack sample old
@@ -218,7 +215,7 @@ end
     foreign = "private foreign trusted nounwind proc choose c vf_reader in a:word b:word out?:word ok = out err =\n"
     for declaration, grants in ((reader + forward, []), (foreign, ["--trust-foreign-module", path])):
         for actuals in ("x other", "x x", "0 other"):
-            path.write_text("import storage\n" + declaration + f"""proc entry in x:word out?:word ok = out err =
+            path.write_text(declaration + f"""proc entry in x:word out?:word ok = out err =
   locals other:word
   set other x
   call choose {actuals} out ?
@@ -239,11 +236,10 @@ end
             direct = foreign.replace("ok = out err =", exits)
             helper = f"private proc choose in a:word b:word out?:word {exits}\n  call leaf a b out ?\n  return ok\nend\n"
             for declarations in (direct, direct.replace("proc choose", "proc leaf") + helper):
-                path.write_text("import storage\n" + declarations + caller)
+                path.write_text(declarations + caller)
                 result = invoke("export", path, "entry", "vive_test", "--trust-foreign-module", path)
                 assert result.returncode == 1 and f"'choose.{consumed}' may write back" in result.stderr, result.stderr
-    recursive = """import storage
-private proc descend in value:word count:word out?:word ok = out err =
+    recursive = """private proc descend in value:word count:word out?:word ok = out err =
   eq count 0 -> base again
 base: set out value
   return ok

@@ -1,5 +1,3 @@
-import storage
-
 proc wav_fmt_size in format:word rate:word bits:word mask:word size?:word ok = size err =
   lt 48000 rate -> extended precision
 precision:

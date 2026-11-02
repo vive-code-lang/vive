@@ -46,7 +46,7 @@ class ExportGroups(unittest.TestCase):
             default=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls)
             checked=load(HERE/'program.vive')
             self.assertEqual(plan['files']['exports.vive'],
-                'import storage\nimport 0-square.vive\nimport 1-small.vive\nimport 2-doubled.vive\nimport 3-classify.vive\n')
+                'import 0-square.vive\nimport 1-small.vive\nimport 2-doubled.vive\nimport 3-classify.vive\n')
             self.assertEqual(plan['manifest']['core_module'],'exports.vive')
             self.assertEqual(plan['manifest']['revision'],default['manifest']['revision'])
             self.assertNotIn('core_module',default['manifest']);self.assertNotIn('exports.vive',default['files'])

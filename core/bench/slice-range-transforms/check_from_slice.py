@@ -76,7 +76,7 @@ for kind,bits in patterns.items():
     summary[kind]=dict(cases=len(cases),refused=counts[0],copied=counts[1],invalid_source=counts[2],reference=reference,frontend=checked)
 
 def reject(name,source,reason):
-    path=out/(name+'.vive');path.write_text('import storage\n'+source+'\n')
+    path=out/(name+'.vive');path.write_text(source+'\n')
     for mode,argv in [('check',[bins/'vive','check',path]),('export',[bins/'nativeC','export',path,'bad','bad_copy'])]:
         p=subprocess.run(argv,text=True,capture_output=True)
         assert p.returncode==1 and reason in p.stderr,(name,mode,p.stderr)

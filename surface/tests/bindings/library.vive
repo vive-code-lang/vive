@@ -1,5 +1,3 @@
-import storage
-
 resource Handle value:word
 resource Other value:word
 

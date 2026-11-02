@@ -73,7 +73,7 @@ def main():
                 exit_code=result.returncode, stdout=norm(result.stdout), stderr=norm(result.stderr)))
             save()
             assert result.returncode == 0 and not result.stderr
-            if label == 'provider-check':assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', result.stdout)
+            if label == 'provider-check':assert re.fullmatch(r'checked [1-9][0-9]* procedures\n', result.stdout)
         interface = run('provider-query', [core / 'declarations', provider])
         selected, = [p for p in interface['procedures'] if p['name'] == 'av1_sized_obu_header']
         for key, expected in corpus['query_contract'].items():

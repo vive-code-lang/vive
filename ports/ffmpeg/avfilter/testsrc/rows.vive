@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Both sources enumerate all 24-bit colours in a fixed 4096 by 4096 image.
 proc allrgb_row in dst:mutbytes y:word ok = err =

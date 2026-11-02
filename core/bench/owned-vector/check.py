@@ -118,7 +118,7 @@ REJECTED = {
 
 def check_rejections(vive, temp):
     library = os.path.relpath(CORE / "std/owned_vector.vive", temp)
-    header = (f"import storage\nimport {library}\n"
+    header = (f"import {library}\n"
               "record Entry tag:word payload:owner\n"
               "record Lookalike tag:word payload:owner\n"
               "record Pair left:owner right:owner\n")

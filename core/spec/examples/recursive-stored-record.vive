@@ -1,5 +1,3 @@
-import storage
-
 private record Children<T> cells:slots<T>
 private record Node value:word children:Children<Node>
 

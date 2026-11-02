@@ -14,7 +14,7 @@ example (d : Proc) (s : Slot) (ty : s.ty = .bytes) :
     simp [Foreign.checkedParam, Foreign.param, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
-private def wordLeaf := "import storage\nprivate foreign trusted nounwind proc read c raw in a:word ok = err =\n"
+private def wordLeaf := "private foreign trusted nounwind proc read c raw in a:word ok = err =\n"
 
 private def fromFrontend (optIn : Bool) : Result Checked := do
   let p := (← Vive.Frontend.fromFiles {texts := [("client.vive",wordLeaf)]}).program

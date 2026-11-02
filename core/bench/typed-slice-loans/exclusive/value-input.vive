@@ -1,5 +1,3 @@
-import storage
-
 private proc exchange_next<T> in left:mutslice<T> right:mutslice<T> val index:word replacement:T ok = err =
   add index index 1
   slice.exchange right index replacement ?

@@ -1,5 +1,3 @@
-import storage
-
 proc invalid in cur:compact<word> ok = err =
   locals held:ref<word> item:word
   compact.last held cur else empty

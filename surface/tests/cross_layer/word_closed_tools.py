@@ -11,6 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import for_replay
 from surface.tests.cross_layer.processes import run_process
 
 HERE = ROOT / 'surface/tests/libraries/multi-output/admission'
@@ -81,9 +82,10 @@ def main():
             source, provider = directory / 'source.vive', directory / 'provider.vive'
             source.write_text(family['source'])
             source.chmod(0o640)
+            family = dict(family, provider=for_replay(family['provider']))
             provider.write_text(family['provider'])
             checked = run(name + '-provider-check', [CORE / '.lake/build/bin/vive', 'check', provider], json_reply=False)
-            assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', checked)
+            assert re.fullmatch(r'checked [1-9][0-9]* procedures\n', checked)
             data['provider_checks'] += 1
             interface = run(name + '-provider-query', [CORE / '.lake/build/bin/declarations', provider])
             data['provider_queries'] += 1

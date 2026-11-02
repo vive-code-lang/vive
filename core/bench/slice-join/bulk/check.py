@@ -68,7 +68,6 @@ for kind, bits in patterns.items():
                          invalid_view=outcomes[2], reference=ref, checked=checked)
     print(kind, summary[kind], flush=True)
 
-header = "import storage\n"
 def operation(kind, src):
     return f"proc bad in v:buffer<{kind}> src:slice<{src}> ok = err =\n  buffer.extend_from_slice v src ?\n  return ok\nend\n"
 
@@ -88,7 +87,7 @@ for name, body, reason in (
     ("call-alias", call + alias("call helper v view"), "live read span or reference"),
 ):
     src = out / (name + ".vive")
-    src.write_text(header + body)
+    src.write_text(body)
     for action, argv in (("check", [bins / "vive", "check", src]), ("export", [bins / "nativeC", "export", src, "bad", "vive_invalid"])):
         p = subprocess.run(argv, text=True, capture_output=True)
         assert p.returncode == 1 and reason in p.stderr, (name, action, p.stderr)

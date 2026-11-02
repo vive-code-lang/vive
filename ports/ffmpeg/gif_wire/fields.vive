@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # GIF87a / GIF89a wire fields shared by the container and image codec.
-import storage
 
 bytefields GifSignature 6 prefix:u32be@0 edition:u16be@4
 bytefields GifScreen 13 width:u16le@6 height:u16le@8 packed:u8@10 background:u8@11 aspect:u8@12

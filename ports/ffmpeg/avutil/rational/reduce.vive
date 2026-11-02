@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
 # See ../../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 # C's signed quotient rounds towards zero. A word retains the magnitude of
 # INT64_MIN without invoking a signed negation in the native adapter.

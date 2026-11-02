@@ -1,5 +1,3 @@
-import storage
-
 proc alias in dest:buffer<word> ok = err =
   locals root:ref<buffer<word>> view:slice<word>
   ref.local root dest

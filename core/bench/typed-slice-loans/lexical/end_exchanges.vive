@@ -1,5 +1,3 @@
-import storage
-
 # The caller owns both replacements on entry and recovers the two displaced
 # values on success. An invalid remainder position preserves the first edit.
 private proc exchange_end<T> in one:mutslice<T> rest:mutslice<T> at:word first:T second:T status:word ok = err =

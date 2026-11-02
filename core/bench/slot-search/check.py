@@ -10,7 +10,7 @@ CORE = HERE.parents[1]
 
 def provider_boundary(native, tmp, flags):
     leaf=tmp/'foreign.vive'
-    source=('import storage\nprivate foreign trusted nounwind proc leaf c vv_slots_find in value:word out?:word ok value out err value\n'
+    source=('private foreign trusted nounwind proc leaf c vv_slots_find in value:word out?:word ok value out err value\n'
             'proc entry in value:word out?:word ok value out err value\n  call leaf value out -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n')
     argv=[native,'export',leaf,'entry','vive_read_word','--trust-foreign-module',leaf]
     leaf.write_text(source)
@@ -46,7 +46,7 @@ if __name__ == '__main__':
                         unit,HERE/'edges.c','-o',exe],check=True)
         subprocess.run([exe],check=True)
         wrong=tmp/'wrong.vive'
-        wrong.write_text('import storage\nproc wrong in source:bytes pos?:word ok = pos err =\n'
+        wrong.write_text('proc wrong in source:bytes pos?:word ok = pos err =\n'
                          '  slots.find pos source 0 8\n  return ok\nend\n')
         rejected=subprocess.run([native,'export',wrong,'wrong','unused'],text=True,capture_output=True)
         assert rejected.returncode==1 and 'not indexed storage' in rejected.stderr, rejected.stderr

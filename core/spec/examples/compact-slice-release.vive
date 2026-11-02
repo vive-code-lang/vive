@@ -1,5 +1,3 @@
-import storage
-
 # An empty slice still borrows the cursor whose storage would be transferred.
 proc invalid in cur:compact<word> vec?:buffer<word> ok vec err cur
   locals view:slice<word>

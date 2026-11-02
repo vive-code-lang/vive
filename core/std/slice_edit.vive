@@ -1,5 +1,3 @@
-import storage
-
 # Each call receives the resident that already occupies the selected slot.
 # It returns that slot's value and the visitor state on either ordinary exit.
 method edit_mut_item<P,T> in state:P item:T ok = err =

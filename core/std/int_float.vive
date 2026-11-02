@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Interpret all 64 bits as a two's-complement integer and round to binary64,
 # nearest with ties to even. Integer zero produces positive zero.

@@ -149,11 +149,11 @@ def main():
         source.write_text("import owner.vive\nbind score<word> outside\n")
         refused(tools, source, "only the defining module")
         outside = temp / "implementation.vive"
-        outside.write_text("import storage\nproc external in key:ref<word> salt:word out?:word ok = out err =\n"
+        outside.write_text("proc external in key:ref<word> salt:word out?:word ok = out err =\n"
                            "  set out salt\n  return ok\nend\n")
         source.write_text("import implementation.vive\n" + ordinary.replace("score<word> word_score", "score<word> external"))
         refused(tools, source, "must be defined in its module")
-        loan = ("import storage\nproc pick<T> in left:ref<T> right:ref<T> view?:ref<T>@left ok = view err =\n"
+        loan = ("proc pick<T> in left:ref<T> right:ref<T> view?:ref<T>@left ok = view err =\n"
                 "  return err\nend\nproc first in a:ref<word> b:ref<word> view?:ref<word>@a ok = view err =\n"
                 "  return err\nend\nbind pick<word> first\n")
         source.write_text(loan)

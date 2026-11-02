@@ -14,7 +14,7 @@ def main():
     subprocess.run(["lake", "env", "lean", "--run", HERE / "Reverse.lean"], cwd=CORE, check=True)
     with TemporaryDirectory() as work:
         temp = Path(work)
-        ident = "import storage\nproc ident in x:word ok = err =\n  return ok\nend\n"
+        ident = "proc ident in x:word ok = err =\n  return ok\nend\n"
         rejected = [
             ("map bad reverse inplace u16le ident\n", "requires a separate, disjoint destination"),
             ("map flip reverse u8 u8 ident\nproc bad in a:mutbytes out?:word ok = out err =\n"

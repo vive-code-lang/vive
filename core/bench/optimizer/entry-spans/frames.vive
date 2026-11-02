@@ -1,5 +1,3 @@
-import storage
-
 proc frame in mode:word dst:mutbytes words:span sum?:word echo?:word ok = sum echo err =
   locals a:word b:word c:word
   span.load a words 4 ?

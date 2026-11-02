@@ -1,5 +1,3 @@
-import storage
-
 private record SliceSearch<T> anchored slice<T> base:word remaining:word found:word
 private record SearchProbe<T> anchored slice<T> base:word middle:word remaining:word
 

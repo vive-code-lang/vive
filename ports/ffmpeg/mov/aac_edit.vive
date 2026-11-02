@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # AAC needs delay samples before the cut. The previous key packet at or before
 # the one-second preroll point remains in the index for decoding.

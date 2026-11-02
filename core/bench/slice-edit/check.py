@@ -19,7 +19,7 @@ def check_private_callback(bins, runtime, out):
     root.write_text(f"import {os.path.relpath(probe, out)}\nimport sibling.vive\n")
     objects = []
     for name in ("unused_resident", "edit_resident"):
-        sibling.write_text(f"import storage\nprivate proc {name} in value:word ok = err =\n"
+        sibling.write_text(f"private proc {name} in value:word ok = err =\n"
                            "  add value value 7\n  return ok\nend\n")
         unit = run([bins / "nativeC", "export", root, "edit_words", "vive_private_probe",
                     "--trust-foreign-module", probe])

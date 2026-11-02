@@ -1,5 +1,3 @@
-import storage
-
 private proc count_varint in value:word size:word ok = err =
   locals rest:word
   set rest value

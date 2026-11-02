@@ -78,7 +78,7 @@ def main():
     with TemporaryDirectory() as tmp:
         for name, (diagnostic, text) in REJECTED.items():
             path = Path(tmp) / (name + ".vive")
-            path.write_text("import storage\n" + text.strip() + "\n")
+            path.write_text(text.strip() + "\n")
             run = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], text=True, capture_output=True)
             if run.returncode != 1 or diagnostic not in run.stderr:
                 raise AssertionError(f"{name}: expected {diagnostic!r}, got {run.stdout + run.stderr!r}")

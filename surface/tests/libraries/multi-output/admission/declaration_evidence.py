@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from surface.tests.retained_evidence.core_source import admitted
 
 HERE = Path(__file__).resolve().parent
 BASE = '$VIVE_ROOT/surface/tests/libraries/multi-output/admission'
@@ -61,7 +62,7 @@ def validate(data):
         provider, source = directory + '/provider.vive', directory + '/source.vive'
         assert case['provider'] == frozen['provider'] and case['source'] == frozen['source']
         checked = command(name + '-provider-check', [CORE + 'vive', 'check', provider])
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', checked['stdout'])
+        assert admitted( checked['stdout'])
         query = command(name + '-declarations', [CORE + 'declarations', provider])
         interface = json.loads(query['stdout'])
         assert case['interface'] == interface

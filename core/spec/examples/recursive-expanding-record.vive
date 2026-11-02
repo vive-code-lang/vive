@@ -1,5 +1,3 @@
-import storage
-
 record First<T> peers:slots<Second<buffer<T>>>
 record Second<T> peers:slots<First<T>>
 

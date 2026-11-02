@@ -1,5 +1,3 @@
-import storage
-
 private proc read_octet in input:ref<u8> wanted:word ok = err =
   locals byte:u8 value:word
   ref.u8 byte input

@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg includes the terminating NUL in an odd-length text chunk's
 # declared size, unlike the physical pad following an odd-length SSND.
 table aiff_text_tag u32

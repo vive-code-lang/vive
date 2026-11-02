@@ -1,5 +1,3 @@
-import storage
-
 # Word stores can fail on either the remaining extent or the value's width.
 proc fill16 in dst:mutbytes at:word value:word count?:word ok = count err =
   locals cap:word left:word wrote:word

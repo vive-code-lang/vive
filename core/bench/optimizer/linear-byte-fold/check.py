@@ -79,7 +79,7 @@ def main():
                         .replace("jump scan", "lt at stop -> scan done"))
         run(post, linear, post_test=True)
         literal = work/"literal.vive"
-        literal.write_text("import storage\nprivate table transform u32\n  " +
+        literal.write_text("private table transform u32\n  " +
             " ".join(str(linear(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
         run(literal, linear)
         def feedback(x):
@@ -87,7 +87,7 @@ def main():
                 x = (x >> 1) ^ (0xA997F4D1 if x & 1 else 0)
             return x
         reflected = work/"reflected.vive"
-        reflected.write_text("import storage\nprivate table transform u32\n  " +
+        reflected.write_text("private table transform u32\n  " +
             " ".join(str(feedback(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
         run(reflected, feedback)
         nonlinear = work/"nonlinear.vive"

@@ -1,4 +1,3 @@
-import storage
 record Packet payload:owner
 
 private proc take in source:owner mode:word item?:owner ok mode item err source mode

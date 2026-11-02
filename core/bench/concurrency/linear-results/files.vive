@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 private foreign trusted nounwind proc open_raw c lr_open in group?:word ok group err -
 private foreign trusted nounwind proc spawn_raw c lr_spawn in group:word value:word mode:word key?:word ok = key err =

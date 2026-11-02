@@ -1,5 +1,3 @@
-import storage
-
 proc wrong in cells:slots<word> ok = err =
   locals item:ref<word>
   slots.borrow item cells 0 ?

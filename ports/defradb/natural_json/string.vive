@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Single-letter control escapes, indexed from 'b' through 't'.
 private table json_control_escape u8

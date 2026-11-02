@@ -1,5 +1,3 @@
-import storage
-
 # Copy count words within one owner. Both complete ranges are checked before
 # the first store. Overlap is allowed in either direction, including equality.
 proc word_copy_within in data:owner src:word dst:word count:word ok = err =

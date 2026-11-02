@@ -12,8 +12,7 @@ def source(padded):
     field = ' pad:word' if padded else ''
     extra = ' pad' if padded else ''
     init = '  set pad 0\n' if padded else ''
-    return f"""import storage
-record Box value:word{field}
+    return f"""record Box value:word{field}
 private foreign trusted nounwind proc adjust c host_adjust in x:word out?:word ok = out err =
 proc work in x:word out?:word ok = out err =
   locals box:Box value:word{field}
@@ -97,8 +96,7 @@ int main(void) {
         for options in ([], ['--host-prototypes'], ['--inline-root', 'vive_a_p_0']):
             refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
-        right.write_text("""import storage
-private foreign trusted nounwind proc take c host_adjust in out?:word ok out err -
+        right.write_text("""private foreign trusted nounwind proc take c host_adjust in out?:word ok out err -
 proc work in out?:word ok out err -
   call take out ?
   return ok

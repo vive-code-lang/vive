@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # The remaining widths are single opaque pixels split across two checked words.
 private proc copy_wide in src:bytes dst:mutbytes at:word to:word unit:word ok = err =

@@ -1,5 +1,3 @@
-import storage
-
 private proc write_word in target:word word:word refuse:word ok = err =
   set target word
   eq refuse 0 -> done failed

@@ -86,8 +86,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         dep = directory / "library.vive"
-        dep.write_text("""import storage
-private record Outer<T> secret:T read id:word
+        dep.write_text("""private record Outer<T> secret:T read id:word
 private record Position<T> anchored Outer<T> index:word
 record First later:Later
 record Later k:word

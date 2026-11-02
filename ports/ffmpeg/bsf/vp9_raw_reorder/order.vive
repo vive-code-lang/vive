@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Visit retained frames in slot order. Equal timestamps keep the first frame.
 proc vp9_reorder_before in pending:word has_prior:word candidate:word prior:word ok = err =

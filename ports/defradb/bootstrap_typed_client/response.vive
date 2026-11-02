@@ -1,4 +1,3 @@
-import storage
 import ../bootstrap_typed_fields/fields.vive
 
 # Return a field in the same type-and-payload format accepted on writes.

@@ -1,4 +1,3 @@
-import storage
 proc root in source:owner gate:word result?:owner value?:word ok gate result value err source gate
   stage results
   set value 9

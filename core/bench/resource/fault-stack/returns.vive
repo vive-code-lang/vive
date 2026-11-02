@@ -1,5 +1,3 @@
-import storage
-
 private proc choose in item:owner replace:word ok item replace err replace
   drop item
   eq replace 0 -> consumed make

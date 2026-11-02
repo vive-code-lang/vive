@@ -1,5 +1,3 @@
-import storage
-
 # Registered AArch64 NEON common kernel: its four accumulators are reduced
 # as (lane0+lane1)+(lane2+lane3), in binary32. Reassociation changes PCM bits.
 proc swr_neon_sum4 in a:word b:word c:word d:word result?:word ok = result err =

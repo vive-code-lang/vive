@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Read the bounded pre-data metadata recognized by the WAVE demuxer. fact
 # and ds64 may declare sample duration even when stdin cannot tell its size.

@@ -12,7 +12,7 @@ from field_layouts import LAYOUTS, MAX, export_fields
 
 
 def program():
-    blocks = ["import storage"]
+    blocks = []
     for _, _, layout in LAYOUTS:
         blocks.append(f"""proc read_{layout} in src:bytes at:word out?:word ok = out err =
   bytes.read out src at {layout} ?

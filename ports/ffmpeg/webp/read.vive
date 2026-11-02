@@ -1,5 +1,3 @@
-import storage
-
 # Integer fields use low bits first. Prefix codes use the bit order they
 # arrive in and accumulate their canonical codes from the most significant end.
 proc webp_read in src:bytes pos:word width:word value?:word ok = value err =

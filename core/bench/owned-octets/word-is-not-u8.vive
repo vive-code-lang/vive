@@ -1,5 +1,3 @@
-import storage
-
 proc wrong in data:buffer<u8> value:word ok = err =
   buffer.put data value ?
   return ok

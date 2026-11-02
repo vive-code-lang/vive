@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # FFmpeg leaves a short trailing DQT fragment unread. A rejected descriptor
 # consumes its selector before stopping, including a truncated 16-bit table.

@@ -1,5 +1,3 @@
-import storage
-
 proc octet_view_write in part:slice<u8> out:mutbytes written?:word ok = written err =
   locals n:word capacity:word i:word cell:ref<u8> byte:u8 value:word
   slice.len n part

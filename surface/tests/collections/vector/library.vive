@@ -1,4 +1,3 @@
-import storage
 import ../../../../core/std/owned_vector.vive
 
 # Monomorphic semantic adapter; the existing vector library owns growth policy.

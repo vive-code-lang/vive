@@ -71,9 +71,10 @@ def emit_unit(checked, entry):
     plan = checked.operation_literal_units.get(entry)
     if plan is None:
         fail('S_OPERATION', 'select a private operation forwarding declaration', Token(entry, 1, 1))
-    text = 'import storage\nimport '+checked.library.import_path+'\n\n'+emit_private(plan, entry)
+    prefix = 'import '+checked.library.import_path+'\n\n'
+    body = emit_private(plan, entry)
     token = checked.functions[entry].token
-    mappings = [dict(core_line=index+1, line=token.line, column=token.column,
+    mappings = [dict(core_line=index+1+prefix.count('\n'), line=token.line, column=token.column,
                      **({'source': token.source} if token.source is not None else {}))
-                for index, line in enumerate(text.splitlines()) if index >= 3 and line]
-    return text, mappings
+                for index, line in enumerate(body.splitlines()) if line]
+    return prefix+body, mappings

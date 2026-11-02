@@ -1,5 +1,3 @@
-import storage
-
 resource Lease handle:word
 private foreign trusted nounwind proc raw_outer c vnested_outer in handle?:word data?:word ok handle data err data
 private foreign trusted nounwind proc raw_inner c vnested_inner in handle?:word data?:word ok handle data err data

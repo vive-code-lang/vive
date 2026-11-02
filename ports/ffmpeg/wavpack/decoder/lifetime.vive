@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The host owns the registered FFmpeg fields. Taking a field clears its old
 # slot immediately, and moving the resulting reference either publishes it

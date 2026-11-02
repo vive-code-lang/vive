@@ -1,5 +1,3 @@
-import storage
-
 # A second private helper deliberately reuses the first module's spelling.
 private proc helper in value:word ok value err value
   return err

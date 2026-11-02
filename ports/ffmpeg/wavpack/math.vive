@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 WavPack fixed-point logarithm and inverse tables.
-import storage
 
 private table wv_exp2_table u8
   0 1 1 2 3 3 4 5 6 6 7 8 8 9 10 11

@@ -1,5 +1,3 @@
-import storage
-
 # A branch-selected limit fits even when the external limit is larger.
 proc limited in src:bytes cap:word out?:word ok = out err =
   locals size:word limit:word at:word room:word value:word sum:word

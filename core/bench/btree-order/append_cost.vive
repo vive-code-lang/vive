@@ -1,4 +1,3 @@
-import storage
 import bulk_drain.vive
 
 private foreign trusted nounwind proc begin_append c append_clock_begin in mark:word ok = err =

@@ -308,7 +308,7 @@ def check_buffer_export(backend, compiler, work):
 def check_replaced_import(backend, work):
     for tool, command, name, source in [
         (ROOT / ".lake/build/bin/vive", "run", "typed",
-         "import storage\nproc main in x?:word ok x err -\n set x 9\n return ok\nend\n"),
+         "proc main in x?:word ok x err -\n set x 9\n return ok\nend\n"),
         (backend, "reference", "low-level", "proc main in - ok - err -\n return ok\nend\n"),
     ]:
         root = work / "client.vive"

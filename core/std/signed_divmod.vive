@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Divide two signed 64-bit words toward zero. The remainder follows the
 # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.

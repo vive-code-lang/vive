@@ -1,5 +1,3 @@
-import storage
-
 # Squaring a signed byte difference in wrapping words gives its nonnegative
 # square. The largest distance is 510, so the ordering is exact.
 private proc png_encode_paeth in left:word up:word corner:word value:word ok = err =

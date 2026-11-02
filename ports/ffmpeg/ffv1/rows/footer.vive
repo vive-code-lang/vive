@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg exposes the register in byte-swapped form. The slice stores the
 # unreflected 0x04c11db7 polynomial's register in network order.
 private proc ffv1_swap32 in v:word out?:word ok = out err =

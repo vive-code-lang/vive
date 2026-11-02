@@ -36,7 +36,7 @@ def provider(family):
     yes,no,order=fields(family);inputs={'seed','mode','corrupt'}
     outputs=[n for n in order if n not in inputs]
     header='proc deliver in '+' '.join(n+('' if n in inputs else '?')+':word' for n in order)
-    lines=['import storage',header+' ok '+(' '.join(yes) or '-')+' err '+(' '.join(no) or '-')]
+    lines=[header+' ok '+(' '.join(yes) or '-')+' err '+(' '.join(no) or '-')]
     lines += ['  set '+n+' 999' for n in outputs]
     lines += ['  eq mode 0 -> refused selected']
     for label,active,prefix in [('selected',yes,'S'),('refused',no,'E')]:

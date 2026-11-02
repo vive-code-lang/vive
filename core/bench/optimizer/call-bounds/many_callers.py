@@ -5,12 +5,12 @@ from pathlib import Path
 
 def build(source, count, ordinary):
     if ordinary:
-        worker = 'import storage'
+        procs = []
         caller = (' n:word first:word left:word right:word cap:word result?:word ok = result err =\n'
                   '  add result n first\n  return ok\nend\n')
     else:
         worker, caller = source.split('proc run in', 1)
-    procs = [worker]
+        procs = [worker]
     for i in range(count):
         procs.append(f'private proc relay{i} in' + caller)
     procs.append('proc run in n:word first:word left:word right:word cap:word out?:word ok = out err =')

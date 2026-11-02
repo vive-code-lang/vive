@@ -65,7 +65,7 @@ def run_tests(work, lean):
     for symbol in ("sqrt", "sqrtf"):
         provider = work / f"provider-{symbol}.vive"
         provider.write_text(
-            f"import storage\nprivate foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
+            f"private foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
             "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
             "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
             "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
@@ -90,7 +90,7 @@ def run_tests(work, lean):
     }
     for name, (body, text) in negative.items():
         source = work / f"reject-{name}.vive"
-        source.write_text("import storage\nresource Ticket value:f64\n"
+        source.write_text("resource Ticket value:f64\n"
                           "proc keyed<T:key> in x:T ok x err x\nreturn ok\nend\n"
                           "proc ordered<T:ord> in x:T ok x err x\nreturn ok\nend\n"
                           "proc use in out?:word ok out err -\n" + body + "\nset out 0\nreturn ok\nend\n")

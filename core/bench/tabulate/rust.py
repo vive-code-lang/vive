@@ -18,7 +18,7 @@ with TemporaryDirectory() as temp:
 
     for bits in (8, 16, 32, 64):
         high = (1 << bits) - 1
-        source.write_text(f"import storage\nprivate table values u{bits}\n  7 0 {high}\nend\n"
+        source.write_text(f"private table values u{bits}\n  7 0 {high}\nend\n"
                           + wrapper("values") + wrapper("values", "recover", recovery=True))
         for name in ("lookup", "recover"):
             module = f"{name}{bits}"
@@ -28,8 +28,7 @@ with TemporaryDirectory() as temp:
                 expected = "None" if value is None else f"Some({value}u64)"
                 cases.append(f"assert_eq!({module}::evaluate({x}u64), {expected});")
 
-    source.write_text("""import storage
-private proc cached in x:word ok = err =
+    source.write_text("""private proc cached in x:word ok = err =
   tabulate u8 3
   lt x 3 -> square outside
 square:

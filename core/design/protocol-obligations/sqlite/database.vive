@@ -1,5 +1,3 @@
-import storage
-
 resource Database h:word
 resource Statement h:word
 resource More<T> older:T top:Statement

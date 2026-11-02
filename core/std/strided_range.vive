@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Check all nonempty rows against one allocation. Stride is a signed word.
 proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =

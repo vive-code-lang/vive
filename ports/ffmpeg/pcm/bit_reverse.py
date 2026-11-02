@@ -22,7 +22,7 @@ BIT_MODULE = ROOT / "core/std/bit_reverse.vive"
 
 def words(core, tmp, cc):
     source = tmp / "words.vive"
-    source.write_text("import storage\nimport " + os.path.relpath(BIT_MODULE, tmp.resolve()) + "\n" + "".join(
+    source.write_text("import " + os.path.relpath(BIT_MODULE, tmp.resolve()) + "\n" + "".join(
         f"\nproc reverse{n} in x:word out?:word ok = out err =\n"
         f"  call bits_reverse{n} x else bad\n  set out x\n  return ok\nbad:\n  return err\nend\n" for n in (8, 16)))
     entries = [(f"reverse{n}", f"vive_check_reverse{n}") for n in (8, 16)]

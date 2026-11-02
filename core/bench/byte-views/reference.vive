@@ -1,5 +1,3 @@
-import storage
-
 # Reading the same borrowed view twice in a call is legal.
 private proc pair in left:bytes right:bytes pos:word sum?:word ok left right pos sum err left right pos
   locals a:word b:word

@@ -62,7 +62,7 @@ def main():
                         '--export-name',root,'--calls',calls,'--output',program,'--map',mapping])
                     products.append(dict(entry=entry,core=program.name,root=root,symbol=symbol,api=api,
                         mappings=json.loads(mapping.read_text()),cases=selected,outputs=2 if entry=='classify' else 1))
-                module=directory/'module.vive';module.write_text('import storage\n'+''.join('import '+p['core']+'\n' for p in products))
+                module=directory/'module.vive';module.write_text(''.join('import '+p['core']+'\n' for p in products))
                 run(label+'-admit',[core/'.lake/build/bin/vive','check',module])
                 many=directory/'many';pairs=[v for p in products for v in (p['root'],p['symbol'])]
                 assert not run(label+'-many',[native,'export-many',module,many,*pairs])
@@ -90,14 +90,14 @@ def main():
                             assert actual=={k:row[k] for k in ('ok','words')}
                             data['runs'].append(dict(group=label,entry=entry,mode=mode,input=row['input'],observed=actual));data['native_observations']+=1
                 duplicate=directory/'duplicate.vive';shutil.copyfile(directory/products[0]['core'],duplicate)
-                bad=directory/'duplicate-root.vive';bad.write_text('import storage\nimport '+products[0]['core']+'\nimport duplicate.vive\n')
+                bad=directory/'duplicate-root.vive';bad.write_text('import '+products[0]['core']+'\nimport duplicate.vive\n')
                 error=run(label+'-duplicate',[core/'.lake/build/bin/vive','check',bad],code=1)
                 assert 'bundle_entry_0' in error and any(word in error.lower() for word in ('duplicate','ambiguous','already'))
                 data['refusals'].append(dict(group=label,kind='duplicate-public-root',detected=True))
                 if scenario=='privacy' and calls=='shared':
                     helper=next(line.split()[2] for line in (directory/products[0]['core']).read_text().splitlines() if line.startswith('private proc '))
                     hidden=directory/'outside-helper.vive'
-                    hidden.write_text('import storage\nimport '+products[0]['core']+'\nproc outside in n:word value:word ok = err =\n  call '+helper+' n value ?\n  return ok\nend\n')
+                    hidden.write_text('import '+products[0]['core']+'\nproc outside in n:word value:word ok = err =\n  call '+helper+' n value ?\n  return ok\nend\n')
                     error=run(label+'-private',[core/'.lake/build/bin/vive','check',hidden],code=1)
                     assert helper in error and any(word in error.lower() for word in ('unknown','private','visible','not found','undefined'))
                     data['refusals'].append(dict(group=label,kind='outside-private-helper',detected=True))

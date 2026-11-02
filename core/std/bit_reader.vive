@@ -1,5 +1,3 @@
-import storage
-
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
 proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value

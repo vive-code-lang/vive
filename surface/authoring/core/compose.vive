@@ -1,4 +1,3 @@
-import storage
 proc inc in n:word out?:word ok = out err =
   le n 9 else failed
   add out n 1

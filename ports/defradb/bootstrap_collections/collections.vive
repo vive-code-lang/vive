@@ -1,4 +1,3 @@
-import storage
 import ../bootstrap_owned_table/table.vive
 
 private record Registry tables:slots<Table>

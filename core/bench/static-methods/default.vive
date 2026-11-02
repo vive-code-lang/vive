@@ -1,5 +1,3 @@
-import storage
-
 proc score<K:ord> in key:ref<K> salt:word out?:word ok = out err =
   set out salt
   return ok

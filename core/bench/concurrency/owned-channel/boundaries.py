@@ -31,7 +31,7 @@ def main():
         return out
 
     mixed = args.work / 'mixed.vive'
-    mixed.write_text('import storage\nimport channel\nproc main in - ok - err -\n  return ok\nend\n')
+    mixed.write_text('import channel\nproc main in - ok - err -\n  return ok\nend\n')
     run('old-mixed', [args.stock / 'vive', 'check', mixed], 1, 'relative .vive import')
     run('old-new-instruction', [args.stock / 'vive', 'check', HERE / 'outcomes.vive'], 1, 'unknown or malformed instruction')
     run('new-instruction', [args.bin / 'vive', 'check', HERE / 'outcomes.vive'])

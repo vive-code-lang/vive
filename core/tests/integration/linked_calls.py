@@ -103,7 +103,7 @@ def main():
         (work / "main.vive").write_text(ROOT.read_text())
         leaves = (FIXTURES / "words.vive").read_text()
         byte_leaf = (
-            "import storage\nproc increment in input:bytes out?:word ok = out err =\n"
+            "proc increment in input:bytes out?:word ok = out err =\n"
             "  bytes.len out input\n  return ok\nend\n"
         )
         def reject(path, reason):

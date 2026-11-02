@@ -21,4 +21,4 @@ def render(output, *, borrowed, word=False, clocks=""):
     source = source.replace("import ../slice-fill/item.vive", "import " + item + "\n" + clocks)
     if word:
         source = source.replace("FillItem", "word")
-    return "import storage\n" + source
+    return source

@@ -1,5 +1,3 @@
-import storage
-
 proc main in result?:word ok result err -
   locals x:f64
   fp.from_bits x 9223372036854775808

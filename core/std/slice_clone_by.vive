@@ -1,5 +1,3 @@
-import storage
-
 # The caller updates the original resident from one borrowed source element.
 method clone_resident_from<P,T> in policy:P source:ref<T> resident:T ok = err =
 

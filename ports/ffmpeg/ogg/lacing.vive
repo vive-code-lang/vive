@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # A page has at most 255 laces. A value below 255 terminates a packet,
 # including the zero lace after a packet with length divisible by 255.

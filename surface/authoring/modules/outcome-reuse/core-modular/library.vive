@@ -1,4 +1,3 @@
-import storage
 proc combine in flags:word success:word primary:word cleanup:word tag?:word first?:word second?:word ok = tag first second err =
   le flags 3 else failed
   le primary 7 else failed

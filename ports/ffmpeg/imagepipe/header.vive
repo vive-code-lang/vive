@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Image sequences may use file timestamps. Named image pipes use the supplied
 # frame rate. FFmpeg publishes the reciprocal as the stream's time base.

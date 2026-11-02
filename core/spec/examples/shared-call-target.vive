@@ -1,5 +1,3 @@
-import storage
-
 private proc adjust in gate:word value:word unused?:word ok = unused err =
   add value value 5
   eq gate 0 ?

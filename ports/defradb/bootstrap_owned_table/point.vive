@@ -1,4 +1,3 @@
-import storage
 import table.vive
 
 private proc seeded in target:word sibling:word first:word kept:word table?:Table ok = table err =

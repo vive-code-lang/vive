@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted nounwind noescape proc fill c ff_fill in dst:mutbytes mode:word count?:word ok = count err =
 private foreign trusted nounwind noescape proc move_byte c ff_move_byte in dst:mutbytes src:bytes ok = err =
 

@@ -1,5 +1,3 @@
-import storage
-
 private record Pair left:word right:word
 
 private proc relation in view:ref<Pair> bias:word other:word out?:word ok = out err =

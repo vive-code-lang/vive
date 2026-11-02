@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
-import storage
 
 resource GifPacket owner:word
 

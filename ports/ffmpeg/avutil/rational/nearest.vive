@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavutil/rational.c and rational.h, Copyright (c) 2003 Michael Niedermayer.
 import ../time/time.vive
-import storage
 
 private proc rat_compare in an:word ad:word bn:word bd:word out?:word ok = out err =
   locals left:word right:word diff:word

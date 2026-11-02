@@ -1,5 +1,3 @@
-import storage
-
 record Other
 
 private proc mix<A,B> in x:word out?:word ok = out err =

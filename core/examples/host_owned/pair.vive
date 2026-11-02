@@ -1,5 +1,3 @@
-import storage
-
 # A non-queue owner with two independently occupied cells. The allocation is
 # shared by both cells; no value needs Default and no resident has its own box.
 private record Pair<T> cells:slots<T>

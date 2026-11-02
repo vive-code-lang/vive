@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # NativeC evaluates this AVPixelFormat name when building FFmpeg's static registry.
 proc allrgb_pixel_format in name?:word ok = name err =

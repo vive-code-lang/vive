@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[1]
+CORE = HERE.parents[2]
 NATIVE = CORE / ".lake/build/bin/nativeC"
 SOURCE = (HERE / "propagate.vive").read_text()
 DRIVER = '''#include <assert.h>

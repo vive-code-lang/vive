@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg 8.1.1 libswresample/resample.c and resample_template.c.
 # Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
 # The Q32 selector uses FFmpeg's +1 bias. The clock is separately rational:

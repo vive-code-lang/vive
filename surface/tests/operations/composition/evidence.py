@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+from surface.tests.retained_evidence.core_source import admitted
 
 HERE = Path(__file__).resolve().parent
 
@@ -33,7 +34,7 @@ def validate_source(record, *, compact=False):
             assert receipt['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', path]
             if mode == 'positive':
                 assert receipt['exit_code'] == 0 and not receipt['stderr']
-                assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', receipt['stdout'])
+                assert admitted( receipt['stdout'])
             else:
                 assert receipt['exit_code'] == 1 and not receipt['stdout']
                 assert case['diagnostic'] in receipt['stderr']

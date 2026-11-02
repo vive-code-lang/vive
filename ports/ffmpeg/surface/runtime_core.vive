@@ -1,5 +1,3 @@
-import storage
-
 # Distances from the Paeth target to left, up and corner, in tie order.
 proc paeth in a:word b:word c:word prediction?:word ok = prediction err =
   locals pa:word pb:word pc:word ab:word cc:word positive:word negative:word nearest:word

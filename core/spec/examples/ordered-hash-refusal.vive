@@ -1,5 +1,3 @@
-import storage
-
 resource Pending token:word
 record Job<V> order rank:word payload:V
 

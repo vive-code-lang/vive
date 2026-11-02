@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Backward AVIndex search uses FFmpeg libavformat/seek.c, Copyright
 # 2000–2002 Fabrice Bellard. See ../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 private foreign trusted nounwind proc entry c mov_seek_entry in view:word i:word ts?:word flags?:word ok = ts flags err =
 

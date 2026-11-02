@@ -1,4 +1,3 @@
-import storage
 private proc project in v:word shift:word ok = err =
   shr v v shift
   and v v 255

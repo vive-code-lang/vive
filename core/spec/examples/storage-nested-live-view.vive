@@ -1,5 +1,3 @@
-import storage
-
 private proc reverse_grandchild in first:mutslice<word> rest:mutslice<word> ok = err =
   slice.reverse rest ?
   return ok

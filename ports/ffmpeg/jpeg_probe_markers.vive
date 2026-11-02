@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Shared SOF, SOS and EOI transitions for raw MJPEG and still-picture probing.
 # Return the normalized marker, or 256 for a reserved or out-of-order marker.
-import storage
 
 proc jpeg_probe_step in marker:word state:word repeated_scan:word event:word ok = err =
   set event marker

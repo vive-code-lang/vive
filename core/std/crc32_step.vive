@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Advance the input word by eight reflected IEEE CRC32 steps with polynomial
 # 0xedb88320. The same recurrence applies above the byte-table range.

@@ -32,7 +32,7 @@ def main():
             ('a:ref<word> out?:word ok = out err =', '', 'borrowed word/byte views'),
         ]:
             source = temp / 'invalid.vive'
-            source.write_text(f'import storage\nproc bad in {signature}\n  {body}\n  set out 0\n  return ok\nend\n')
+            source.write_text(f'proc bad in {signature}\n  {body}\n  set out 0\n  return ok\nend\n')
             failure = subprocess.run([compiler, 'export', source, 'bad', 'vive_bad'], capture_output=True, text=True)
             assert failure.returncode and error in failure.stderr, failure.stderr
         cc = os.environ.get('CC', 'cc')

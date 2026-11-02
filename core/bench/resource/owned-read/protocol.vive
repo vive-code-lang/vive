@@ -1,5 +1,3 @@
-import storage
-
 record Submitted
 record Both
 record AfterAck

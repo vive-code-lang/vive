@@ -92,7 +92,7 @@ def illegal(tmp):
     (tmp/'owned_hash_set.vive').write_text((CORE/'std/owned_hash_set.vive').read_text())
     def reject(name,args,locals_,code,expected):
         f=tmp/(name+'.vive')
-        f.write_text('import storage\nimport owned_hash_set.vive\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(code)+'\nend\n')
+        f.write_text('import owned_hash_set.vive\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(code)+'\nend\n')
         result=subprocess.run([BINS/'vive','check',f],text=True,capture_output=True)
         assert result.returncode == 1 and expected in result.stderr,(name,result.stderr)
     reject('held','visit:HashSetVisit<owner>','view:ref<HashSetVisit<owner>> cur:HashSetCursor<owner>',

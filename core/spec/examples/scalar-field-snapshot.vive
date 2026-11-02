@@ -1,4 +1,3 @@
-import storage
 import scalar-field-owner.vive
 
 private proc consume in sample:FieldSample key:word out?:word ok key out err sample key

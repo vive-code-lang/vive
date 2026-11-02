@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
 # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 import ../rational/reduce.vive
 import ../../../../core/std/signed_arithmetic.vive
 

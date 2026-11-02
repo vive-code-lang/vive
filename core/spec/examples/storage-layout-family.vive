@@ -1,4 +1,3 @@
-import storage
 import ../../std/byte_layouts.vive
 
 private proc increment in x:word ok = err =

@@ -1,5 +1,3 @@
-import storage
-
 proc increment in val input:word out?:word ok = out err =
   lt input 100 else refused
   add out input 1

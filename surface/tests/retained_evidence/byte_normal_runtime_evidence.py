@@ -6,6 +6,7 @@ import re
 
 from .byte_normal_evidence import api_identity, base, native_reply
 from .byte_normal_tools_evidence import literal_body
+from surface.tests.retained_evidence.core_source import admitted
 
 ROOT = Path(__file__).resolve().parents[3]
 FAMILY = ROOT / 'surface/tests/libraries/borrowed-bytes'
@@ -97,7 +98,7 @@ def validate(data):
         assert emitted['argv'][0:2] == ['$VIVE_ROOT/surface/vive', 'emit-core-export']
         assert emitted['argv'][emitted['argv'].index('--calls') + 1] == calls
         assert command(label + '-emit') == ''
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', command(label + '-check'))
+        assert admitted( command(label + '-check'))
         assert ':bytes' in artifact['core'] and ':mutbytes' not in artifact['core']
         assert artifact['map']['mappings'] and all(1 <= m['core_line'] <= len(artifact['core'].splitlines()) for m in artifact['map']['mappings'])
         if label.endswith('-edited'):

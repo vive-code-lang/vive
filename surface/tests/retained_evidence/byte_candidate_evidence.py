@@ -1,4 +1,5 @@
 """Validate the private byte candidate without asserting normal tool admission."""
+from surface.tests.retained_evidence.core_source import admitted, declarations
 import json
 import hashlib
 from pathlib import Path
@@ -48,11 +49,11 @@ def validate(data):
     providers = {p['name']: p for p in data['providers']}
     assert len(providers) == len(data['providers']) == 3 and set(providers) == set(paths)
     for name, path in paths.items():
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+        assert admitted(
             command(name + '-provider-check', [CORE + 'vive', 'check', path]))
         assert json.loads(command(name + '-query', [CORE + 'declarations', path])) == providers[name]['interface']
         local = ROOT / path.removeprefix('$VIVE_ROOT/')
-        assert providers[name]['source'] == local.read_text()
+        assert declarations(providers[name]['source']) == local.read_text()
     artifacts = {a['subject']: a for a in data['artifacts']}
     assert len(artifacts) == len(data['artifacts']) == 48
     wanted, observations = set(), []
@@ -76,7 +77,7 @@ def validate(data):
                                                   for m in artifact['mapping'])
                 directory = '$RUNS/' + row['id'] + '/' + strategy + '-' + storage
                 program = directory + '/program.vive'
-                assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+                assert admitted(
                     command(label + '-check', [CORE + 'vive', 'check', program]))
                 if not row['runtime']:
                     continue
@@ -145,7 +146,7 @@ def validate(data):
                         assert {k: v for k, v in selected.items() if k not in ('profile', 'fingerprint')} == {
                             k: v for k, v in control.items() if k not in ('profile', 'fingerprint')}
                     program = '$RUNS/legacy-' + provider + '/' + entry + '-' + strategy + '-' + storage + '.vive'
-                    assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+                    assert admitted(
                         command('legacy-' + label + '-check', [CORE + 'vive', 'check', program]))
     assert wanted == set(legacy) and used == set(commands)
     assert data['core_admissions'] == 99

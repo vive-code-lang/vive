@@ -1,5 +1,3 @@
-import storage
-
 private proc read_octet in input:slice<u8> wanted:word ok = err =
   locals cell:ref<u8> byte:u8 value:word
   slice.get cell input 0 ?

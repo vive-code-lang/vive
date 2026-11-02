@@ -1,5 +1,3 @@
-import storage
-
 # Reflected IEEE CRC-32 over the complete supplied byte slice.
 proc crc32 in data:bytes value?:word ok = value err =
   locals length:word pos:word octet:word bits:word low:word crc:word

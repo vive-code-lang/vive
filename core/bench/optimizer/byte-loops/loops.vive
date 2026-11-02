@@ -1,5 +1,3 @@
-import storage
-
 private proc fill in dst:mutbytes i:word stop:word value:word ok = err =
 next:
   lt i stop -> put done

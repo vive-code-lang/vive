@@ -1,5 +1,3 @@
-import storage
-
 private proc unchanged in x:word ok = err =
   return ok
 end

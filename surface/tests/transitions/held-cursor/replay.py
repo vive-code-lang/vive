@@ -23,8 +23,7 @@ def check_facts(interface,facts):
 def model(case):
     begin='return err' if case['provider']['begin_refused'] else 'set id key\n  pack txn id\n  return ok'
     abort='err' if case['provider']['abort_refused'] else 'ok'
-    return f'''import storage
-resource Transaction id:word
+    return f'''resource Transaction id:word
 proc begin_txn in key:word txn?:Transaction ok key txn err key
   locals id:word
   {begin}

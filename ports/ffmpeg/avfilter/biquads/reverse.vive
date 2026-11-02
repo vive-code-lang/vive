@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 private proc reverse_sample in src:bytes dst:mutbytes from:word to:word width:word ok = err =
   locals bits:word

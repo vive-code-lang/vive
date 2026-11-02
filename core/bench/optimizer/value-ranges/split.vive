@@ -1,5 +1,3 @@
-import storage
-
 # Split a word stream into independent tag and payload output columns.
 private proc split in src:owner tags:owner values:owner stop:word ok = err =
   locals i:word x:word tag:word low:word

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg img2dec.c pipe packet sizing and AVIO read completion.
-import storage
 
 # An explicit frame size wins. Otherwise a parser consumes 4 KiB chunks and a
 # parserless image consumes the reported input size. Ask AVIO for the size only

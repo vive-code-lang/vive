@@ -59,10 +59,10 @@ def check(bins):
     with tempfile.TemporaryDirectory(prefix="vive-literal-tables-") as temp:
         d = Path(temp)
         src, lib = d / "client.vive", d / "data.vive"
-        lib.write_text("import storage\nprivate table hidden u8\n  7\nend\n")
+        lib.write_text("private table hidden u8\n  7\nend\n")
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
-        invalid(bins, src, "import storage\nimport data.vive\n" + wrapper("hidden"), 4, "is private")
-        lib.write_text('import storage\ntable bytes u8\n  0 "é # " "\\xFF\\0"\nend\n')
+        invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 4, "is private")
+        lib.write_text('table bytes u8\n  0 "é # " "\\xFF\\0"\nend\n')
         row = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).split()
         assert row == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]
         for width, spelling, packed in [
@@ -72,11 +72,11 @@ def check(bins):
             (64, r'be"ID\x00#tag "', 0x4944002374616720),
         ]:
             high = (1 << width) - 1
-            lib.write_text(f"import storage\ntable values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\nend\n")
+            lib.write_text(f"table values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\nend\n")
             row = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).split()
             assert row == ["values", str(width), "7", "0", str(high), str(packed)]
             lookup, recover = f"lookup{width}", f"recover{width}"
-            src.write_text("import storage\nimport data.vive\n" + wrapper("values", lookup) +
+            src.write_text("import data.vive\n" + wrapper("values", lookup) +
                            wrapper("values", recover, True))
             for name in (lookup, recover):
                 run = native(bins, src, name, d)
@@ -88,8 +88,8 @@ def check(bins):
 
         # Only the cached prefix must fit u8. The ordinary fallback at index 2
         # still returns the full u64 from the public literal declaration.
-        lib.write_text(f"import storage\ntable values u64\n  7 0 {MAX}\nend\n")
-        src.write_text("import storage\nimport data.vive\n" + """
+        lib.write_text(f"table values u64\n  7 0 {MAX}\nend\n")
+        src.write_text("import data.vive\n" + """
 private proc mixed in x:word ok = err =
   tabulate u8 2
   call values x else outside
@@ -103,18 +103,18 @@ end
             expected = {"status": "ok" if word is not None else "err", "result": word}
             assert observe(bins, src, "composed", x) == expected == run(x)
 
-        invalid(bins, src, "import storage\ntable bad u24\n  1\nend", 2, "unsupported table width")
-        invalid(bins, src, "import storage\ntable bad u8\nend", 2, "at least one entry")
+        invalid(bins, src, "table bad u24\n  1\nend", 2, "unsupported table width")
+        invalid(bins, src, "table bad u8\nend", 2, "at least one entry")
         for token, reason in [("256", "does not fit in u8"), ("0xGG", "malformed hexadecimal"),
                               ("word", "expected a word literal"), ("0x10000000000000000", "out of range"),
                               ('be""', "0 bytes, expected 1"), ('be"é"', "2 bytes, expected 1"),
                               (r'be"\xGG"', "expected two hex digits"), ('"A"', "expected a word literal")]:
-            invalid(bins, src, f"import storage\nprivate table bad u8\n  1 2\n  3 {token}\nend", 4, reason)
+            invalid(bins, src, f"private table bad u8\n  1 2\n  3 {token}\nend", 4, reason)
 
         size = 65536
         words = [((i * 257) ^ (i >> 8) ^ 0xA5A5) & 65535 for i in range(size)]
         rows = "\n".join(" ".join(map(str, words[i:i + 64])) for i in range(0, size, 64))
-        head = "import storage\nprivate table data u16\n" + rows
+        head = "private table data u16\n" + rows
         invalid(bins, src, head + "\n0\nend\n", 3 + size // 64, "more than 65536 entries")
         src.write_text(head + "\nend\n" + wrapper("data") + """
 proc digest in count:word out?:word ok = out err =

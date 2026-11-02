@@ -44,7 +44,7 @@ class LexicalProbe:
     def emit(self):
         origins = {}
         body = emit_private(self.plan, self.source.name.text, origins=origins)
-        prefix = 'import storage\nimport ' + self.library.import_path + '\n\n'
+        prefix = 'import ' + self.library.import_path + '\n\n'
         rows = []
         for line, path in origins.items():
             # Every generated instruction has an explicit authored origin,

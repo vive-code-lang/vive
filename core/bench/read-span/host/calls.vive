@@ -1,5 +1,3 @@
-import storage
-
 private proc read_three in data:span seen:word ok = err =
   span.load seen data 0 ?
   span.load seen data 1 ?

@@ -1,5 +1,3 @@
-import storage
-
 # Handles are one plus the element slot. Zero denotes either end. Each
 # allocated slot has two link words, previous then next. A vacant slot uses
 # its next word to chain the free list; live handles never leave the module.

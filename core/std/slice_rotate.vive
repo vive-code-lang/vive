@@ -1,5 +1,3 @@
-import storage
-
 private proc reverse_rotation_halves<T> in left:mutslice<T> right:mutslice<T> ok = err =
   slice.reverse left ?
   slice.reverse right ?

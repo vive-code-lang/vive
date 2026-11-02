@@ -1,5 +1,3 @@
-import storage
-
 private proc worker in input:word out?:word ok = out err =
   add out input 1
   return ok

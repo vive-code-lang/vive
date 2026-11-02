@@ -1,4 +1,3 @@
-import storage
 private foreign trusted nounwind proc send c vive_send in data:buffer<word> handle?:word ok handle err data
 
 proc bad in data:buffer<word> result?:word ok result err data

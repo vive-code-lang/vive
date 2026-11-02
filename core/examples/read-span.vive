@@ -1,5 +1,3 @@
-import storage
-
 # Indices in a span are relative. The callee has no way to reach the prefix.
 private proc lookup in view:span out?:word ok view out err view
   locals index:word

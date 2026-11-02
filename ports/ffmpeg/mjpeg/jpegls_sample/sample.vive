@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The existing FFmpeg entropy reader and regular/run contexts are shared with
 # the line-interleaved decoder. The checked row owns all image accesses.

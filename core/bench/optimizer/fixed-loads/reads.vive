@@ -1,5 +1,3 @@
-import storage
-
 private proc fields in words:span mode:word a:word b:word c:word d:word status:word ok = err =
   eq mode 1 -> second enter
 enter:

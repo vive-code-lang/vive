@@ -1,5 +1,3 @@
-import storage
-
 private proc consume in item:owner gate:word ok gate err item gate
   eq gate 0 ?
   drop item

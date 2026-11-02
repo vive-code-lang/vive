@@ -9,6 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import for_replay
 from surface.tests.cross_layer.processes import run_process
 
 HERE = ROOT / 'surface/tests/libraries/multi-output/admission'
@@ -79,6 +80,7 @@ def main():
             directory = out / name
             directory.mkdir()
             provider, source = directory / 'provider.vive', directory / 'source.vive'
+            case = dict(case, provider=for_replay(case['provider']))
             provider.write_text(case['provider'])
             source.write_text(case['source'])
             result = run(name+'-provider-check', [CORE/'.lake/build/bin/vive', 'check', provider])

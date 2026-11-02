@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 libavformat/pcm.c, Copyright (c) 2003 Fabrice Bellard.
-import storage
 
 # The receiving format consumes the packet, flags and native read result
 # together, including a short last packet or an AVIO error.

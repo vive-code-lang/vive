@@ -1,5 +1,3 @@
-import storage
-
 # Only this benchmark module may call the word-only C timing provider.
 private foreign trusted nounwind proc mark c hash_bench_mark in edge:word ok edge err edge
 

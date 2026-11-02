@@ -1,4 +1,3 @@
-import storage
 import ../../../core/std/byte_order.vive
 import ../bootstrap_typed_fields/utf8.vive
 

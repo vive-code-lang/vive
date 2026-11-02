@@ -1,4 +1,3 @@
-import storage
 import scan.vive
 
 private proc make_field in kind:word bits:word text:bytes field?:Field ok = field err =

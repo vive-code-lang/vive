@@ -49,7 +49,8 @@ class OperationNestedCompatibility(unittest.TestCase):
         text,mappings=unit.emit();lines=text.splitlines()
         row=next(r for r in mappings if lines[r['core_line']-1].startswith('  buffer.exchange'))
         self.assertEqual((row['line'],row['source']),(5,'client.vive'))
-        self.assertEqual(len(mappings),len(lines)-3)
+        self.assertEqual([r['core_line'] for r in mappings],
+                         [i for i, line in enumerate(lines, 1) if line.strip() and not line.startswith('import ')])
 
     def test_fifteen_frozen_source_neighbors_reject_without_hiding_duties(self):
         self.assertEqual(len(self.corpus['refusals']),15)

@@ -1,5 +1,3 @@
-import storage
-
 proc slot_probe in cap:word mode:word target:word start:word limit:word via:word found?:word payload?:word count?:word ok = found payload count err =
   locals cells:slots<word> view:ref<slots<word>> item:ref<word> i:word low:word phase:word value:word endpos:word
   slots.init cells cap ?

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Decode tables map each input byte to a sextet or any value above 63.
-import storage
 
 proc base64_write_span in dst:mutbytes alphabet:bytes value:word ok = err =
   locals i:word a:word b:word c:word d:word

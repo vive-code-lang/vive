@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The three integer shift encodings can coexist in a record. Later forms
 # replace the shift while retaining the mask set by the earlier forms.

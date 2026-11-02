@@ -1,5 +1,3 @@
-import storage
-
 private proc write in data:mutbytes n:word ok = err =
   bytes.store data 0 n ?
   return ok

@@ -1,5 +1,3 @@
-import storage
-
 # Both exits expose the exact completed prefix. A failed read of the second
 # view leaves the first view's read from that iteration observable in last.
 private proc prefix in a:bytes b:bytes first:word cap:word seed:word result?:word next?:word last?:word ok = result next last err = result next last

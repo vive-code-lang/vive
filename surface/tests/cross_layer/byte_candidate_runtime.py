@@ -9,6 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import matches_fixture
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked, Diagnostic, Emitter
 from surface.compiler.modules import load
@@ -57,8 +58,9 @@ def main():
         revision = git('rev-parse', revision)
         for name in names:
             path = HERE / name
-            assert path.read_bytes() == subprocess.check_output(
+            captured = subprocess.check_output(
                 ['git', 'show', revision + ':' + str(path.relative_to(ROOT))], cwd=ROOT)
+            assert matches_fixture(path, captured)
             freezes[name] = revision
     candidate = json.loads((HERE / 'candidate.json').read_text())
     correction = json.loads((HERE / 'candidate-corrections.json').read_text())

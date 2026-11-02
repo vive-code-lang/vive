@@ -1,4 +1,5 @@
 """Check admitted wrong-program receipts against the two frozen literal corpora."""
+from surface.tests.retained_evidence.core_source import declarations
 from importlib import import_module
 import json
 from pathlib import Path
@@ -59,7 +60,7 @@ def validate(data):
                 width = 1 if mutation['entry'] == 'ignore' else family['width']
                 assert program['outputs'] == width
                 assert program['inputs'] == len(case['inputs'])
-                assert program['ordinary_provider'] == factory.provider(family)
+                assert declarations(program['ordinary_provider']) == factory.provider(family)
                 changed = mutations.mutate(program['ordinary_core'], program['ordinary_provider'], mutation['kind'], family)
                 assert (program['mutated_core'], program['mutated_provider']) == changed
                 if mutation['scope'] == 'provider':

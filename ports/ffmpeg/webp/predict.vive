@@ -1,5 +1,3 @@
-import storage
-
 # Average all four channels independently, rounding down.
 private proc webp_average in a:word b:word ok = err =
   locals diff:word common:word

@@ -1,5 +1,3 @@
-import storage
-
 resource Held tag:word payload:owner
 
 # Settle even a partially initialized store without assuming it is dense.

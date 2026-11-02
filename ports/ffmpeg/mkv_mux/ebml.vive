@@ -1,5 +1,3 @@
-import storage
-
 # Writers advance cursor only after their complete scalar field fits.
 proc ebml_put_be in dst:mutbytes cursor:word width:word value:word ok = err =
   locals size:word room:word n:word pos:word bits:word octet:word

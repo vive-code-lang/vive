@@ -1,5 +1,3 @@
-import storage
-
 record Root n:word
 private record Position anchored Root index:word
 private record Adapter anchored Root inner:Position

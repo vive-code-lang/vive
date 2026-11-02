@@ -1,5 +1,3 @@
-import storage
-
 # Each update may wrap a full word. Only the final 32-bit signed shift observes it.
 proc accumulate in data:bytes seed:word mode:word out?:word ok = out err =
   locals acc:word i:word n:word value:word

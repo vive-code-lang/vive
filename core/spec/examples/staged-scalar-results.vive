@@ -1,5 +1,3 @@
-import storage
-
 private proc score in n:word answer?:word ok = answer err =
   lt n 9 ?
   set answer n

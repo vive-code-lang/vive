@@ -44,7 +44,7 @@ def open_extent(data, base, count, width):
 # Exercise recovery on the same pending comparison, including its exact windows.
 retry_source = out/'retry.vive'
 retry = (here/'borrowed.vive').read_text().replace('import ../../std/record_span.vive',
-    'import storage\nimport '+os.path.relpath(here.parents[1]/'std/record_span.vive',out))
+    'import '+os.path.relpath(here.parents[1]/'std/record_span.vive',out))
 retry = retry.replace('relation:word calls:word\n','relation:word calls:word again_a:word again_b:word again_size:word\n')
 retry = retry.replace('  call compare_bytes data[a,size]', '''  call record_sort_answer data compare 3 order -> bad_order retry_windows
 retry_windows:

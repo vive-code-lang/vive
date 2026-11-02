@@ -80,7 +80,7 @@ for name,body,reason in (
     ("buffer","proc bad in cells:buffer<word> ok = err =\n  slots.move_within cells 0 1 1 ?\n  return ok","not indexed storage"),
 ):
     path=out/(name+".vive")
-    path.write_text("import storage\n"+body+"\nend\n")
+    path.write_text(body+"\nend\n")
     for tool,argv in (("check",[bins/"vive","check",path]),("export",[bins/"nativeC","export",path,"bad","vive_bad"])):
         result=subprocess.run(argv,text=True,capture_output=True)
         assert result.returncode==1 and reason in result.stderr,(name,tool,result.stderr)

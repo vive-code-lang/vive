@@ -1,5 +1,3 @@
-import storage
-
 # A scalar read, a refusal edge, and two observed output values.
 private proc quotient in divisor:word numerator:word out?:word ok = out err =
   locals remainder:word

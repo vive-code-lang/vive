@@ -1,5 +1,3 @@
-import storage
-
 private proc surface_fn_1 in n:word out?:word ok n out err n out
   add out n 1
   return ok

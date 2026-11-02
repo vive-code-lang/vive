@@ -1,5 +1,3 @@
-import storage
-
 resource Choice<L,R> left:buffer<L> right:buffer<R>
 
 private proc singleton<T> in item:T one?:buffer<T> ok one err item

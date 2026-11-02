@@ -1,5 +1,3 @@
-import storage
-
 # Read the right child's two-element window, then end its loan before swapping.
 private proc inspect in left:mutslice<word> right:mutslice<word> seen?:word ok left right seen err left right
   locals view:slice<word> width:word item:ref<word>

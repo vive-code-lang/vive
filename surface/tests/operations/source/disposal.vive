@@ -1,4 +1,3 @@
-import storage
 import protocol.vive
 
 proc release_backing in slot:slice<word> late:LateAck@slot data:buffer<word> ok slot late err slot late

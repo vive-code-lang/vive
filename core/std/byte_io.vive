@@ -1,5 +1,3 @@
-import storage
-
 # Preserve an element when a byte map only rearranges or re-encodes it.
 proc word_identity in element:word ok = err =
   return ok

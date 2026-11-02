@@ -1,5 +1,3 @@
-import storage
-
 # QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.

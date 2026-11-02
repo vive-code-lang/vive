@@ -7,7 +7,7 @@ open Vive.Core
     actually overlapping runtime coordinates. The ordinary program checker
     discards those labels before it considers the write. -/
 def main : IO Unit := do
-  let source := "import storage\nproc raw in data:buffer<word> a:word n:word b:word m:word ok = err =\n  locals view:slice<word>\n  slice.open view data a n ?\n  buffer.reverse_range data b m else close\n  drop view\n  return ok\nclose:\n  drop view\n  return err\nend\n"
+  let source := "proc raw in data:buffer<word> a:word n:word b:word m:word ok = err =\n  locals view:slice<word>\n  slice.open view data a n ?\n  buffer.reverse_range data b m else close\n  drop view\n  return ok\nclose:\n  drop view\n  return err\nend\n"
   let program := (← IO.ofExcept (Vive.Frontend.fromFiles {texts := [("raw.vive", source)]})).program
   for windows in [[], [⟨1,2⟩, ⟨3,4⟩]] do
     let claimed := {program with procs := program.procs.map fun d => {d with childWindows := windows}}

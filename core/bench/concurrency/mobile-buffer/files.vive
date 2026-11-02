@@ -1,5 +1,3 @@
-import storage
-
 # The declaring module owns the representation of the process-wide descriptor.
 mobile resource OpenFile descriptor:word
 private foreign trusted threadsafe nounwind proc open_raw c mobile_test_open in kind:word word:word fd?:word ok = fd err =

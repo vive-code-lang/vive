@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 private table sample_rates u32
   6000 8000 9600 11025 12000 16000 22050 24000

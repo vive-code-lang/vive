@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # One byte conveys the channel count without assigning any speakers. The
 # extended representation stores count minus one and a separate stream count.

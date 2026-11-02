@@ -34,7 +34,7 @@ ordinary refusal becomes `Err`, including zero. Existing Surface traps remain
 private failure. Core Fault retains Core's separate unwinding path; ordinary
 occupancy facts do not prove a procedure fault-free.
 
-Only callable typed-storage emission is admitted initially. Standalone System
+Only callable typed-storage emission is admitted initially. Standalone execution
 emission, resource or borrowed arguments, multi-payload library outputs and
 implicit foreign authorization are outside this bridge. Final linked Core still
 requires public admission; native foreign leaves retain their declaring-module

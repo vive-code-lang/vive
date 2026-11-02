@@ -1,4 +1,3 @@
-import storage
 import collection.vive
 
 # A sparse row owns an integer, a boolean, one explicit null and UTF-8 text.

@@ -79,7 +79,7 @@ def prepare(args):
     (compose / "core-rows.vive").write_text(rows)
     start = rows.index("# Paeth distances")
     end = rows.index("private proc png_pixel", start)
-    connected = (rows[:start] + rows[end:]).replace("import storage\n", "import storage\nimport surface-paeth.vive\n")
+    connected = "import surface-paeth.vive\n" + rows[:start] + rows[end:]
     connected = connected.replace("call png_paeth left above corner prediction",
                                   "call surface_export left above corner prediction")
     (compose / "surface-rows.vive").write_text(connected)
@@ -229,7 +229,7 @@ def refused_leaf(args, surface, compose, temp, imagesdir, evidence):
     d = temp / "refusal"; d.mkdir()
     (d / "surface-rows.vive").write_bytes((compose / "surface-rows.vive").read_bytes())
     (d / "surface-paeth.vive").write_text(
-        "import storage\nproc surface_export in a:word b:word c:word out?:word ok = out err =\n  return err\nend\n")
+        "proc surface_export in a:word b:word c:word out?:word ok = out err =\n  return err\nend\n")
     retained = evidence / "refusal-source"
     retained.mkdir()
     for name in ("surface-rows.vive", "surface-paeth.vive"):

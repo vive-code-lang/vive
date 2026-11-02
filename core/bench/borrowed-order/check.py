@@ -20,7 +20,7 @@ def expected(x, y, z, w, denied):
 
 
 def rejects(tmp):
-    prelude = ("import storage\nresource Pending id:word\n"
+    prelude = ("resource Pending id:word\n"
                "record Job<V> value:V order rank:word\n")
     pair = "a:ref<Job<Pending>> b:ref<Job<Pending>> out?:word"
     source = {
@@ -38,7 +38,7 @@ def rejects(tmp):
         ("private", "proc bad in a:ref<Opaque> out?:ref<word>@a ok = out err =\n"
          "  ref.field out a rank\n  return ok\nend", "private to its module"),
     ]
-    (tmp / "opaque.vive").write_text("import storage\nprivate record Opaque order rank:word value:word\n")
+    (tmp / "opaque.vive").write_text("private record Opaque order rank:word value:word\n")
     for name, code, reason in programs:
         path = tmp / (name + ".vive")
         path.write_text("import opaque.vive\n" + prelude + code + "\n")

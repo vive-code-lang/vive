@@ -1,4 +1,3 @@
-import storage
 import compaction.vive
 
 # The backing buffer knows which prefix is initialized. This library chooses

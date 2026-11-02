@@ -17,7 +17,7 @@ class CoreRejections(unittest.TestCase):
     def invoke(self, status, stdout='', stderr='', engine='interpreted', build_status=0):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'provider.vive'
-            source.write_text('import storage\n')
+            source.write_text('')
             results = [subprocess.CompletedProcess([], build_status, '', 'build detail' if build_status else ''),
                        subprocess.CompletedProcess([], status, stdout, stderr)]
             with patch.object(core_interface.subprocess, 'run', side_effect=results) as process:
@@ -70,7 +70,7 @@ class CoreRejections(unittest.TestCase):
             source = root / 'main.vive'
             source.write_text('module sample;\ndomain Word=0..9;\nmain()->Word { return 7; }\n')
             provider = root / 'provider.vive'
-            provider.write_text('import storage\n')
+            provider.write_text('')
             output = root / 'output.vive'
             output.write_text('previous artifact')
             error = core_interface.CoreSourceRejected(provider, 'Core provider refused')

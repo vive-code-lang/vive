@@ -1,4 +1,3 @@
-import storage
 resource Item value:word
 proc acquire in tag:word owner?:Item code?:word ok tag owner err tag code
   locals value:word

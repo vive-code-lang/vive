@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
   locals n:word i:word a:word b:word delta:word letter:word left:word

@@ -1,5 +1,3 @@
-import storage
-
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
 private proc frame_load in src:bytes at:word bits:word big:word x?:word ok = x err =
   eq bits 16 -> small large

@@ -1,5 +1,3 @@
-import storage
-
 # Allocation is the constructor's only refusal. Both original owners survive it.
 proc make_pair<T> in first:T second:T cells?:slots<T> ok cells err first second
   slots.init cells 2 ?

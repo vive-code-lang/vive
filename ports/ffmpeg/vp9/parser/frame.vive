@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/vp9_parser.c: one byte determines both public fields.
-import storage
 proc vp9_frame_class in packet:bytes profile?:word key?:word ok = profile key err =
   locals n:word first:word high:word mask:word
   stage results

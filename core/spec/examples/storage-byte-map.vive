@@ -1,5 +1,3 @@
-import storage
-
 private proc increment in x:word ok = err =
   eq x 13 -> refuse check_fault
 check_fault:

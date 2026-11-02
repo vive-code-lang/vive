@@ -1,5 +1,3 @@
-import storage
-
 # Emit the ordinary outcome, resident count and complete table image.
 proc occupied_case in out:mutbytes cap:word mask:word first:word cut:word stop:word result?:word ok = result err =
   locals cells:slots<owner> i:word bit:word tag:word box:owner count:word pos:word at:word changed:word

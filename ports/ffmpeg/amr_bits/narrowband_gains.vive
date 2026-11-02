@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AMR-NB pitch and fixed-codebook gains from FFmpeg amrnbdec.c and amrnbdata.h.
 # Copyright (c) 2006-2007 Robert Swain, 2009 Colin McQuillan.
-import storage
 
 # 7.95 and 12.2 code the two gains separately. At 4.75, one index in
 # each even subframe selects both rows for its subframe pair.

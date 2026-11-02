@@ -1,5 +1,3 @@
-import storage
-
 # Integer inverse transforms from FFmpeg 8.1.1 libavcodec/h264idct_template.c.
 # Copyright (c) 2004–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # Pixel and coefficient widths are determined by the H.264 sample depth.

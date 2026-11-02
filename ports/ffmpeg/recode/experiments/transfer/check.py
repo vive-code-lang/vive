@@ -73,7 +73,7 @@ end""", "unknown or malformed instruction 'fork"),
     }
     for name, (body, why) in cases.items():
         reject(vive, work / (name + ".vive"), fixture + body + "\n", why)
-    reject(vive, work / "mixed-import.vive", "import storage\nimport channel\n", "expected 'storage' or a relative .vive import")
+    reject(vive, work / "mixed-import.vive", "import missing_library\n", "expected a standard library or a relative .vive import")
     reject(vive, work / "legacy-owner.vive", """import channel
 proc main in p:owner @tx ok p:owner err p:owner
   channel.send p else failed

@@ -193,7 +193,7 @@ def main():
                     for edge in ('entry', 'ok', 'err'):
                         assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
                     report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
-                    client = 'import storage\nimport provider.vive\n' + emit_private(plan, 'finish_read')
+                    client = 'import provider.vive\n' + emit_private(plan, 'finish_read')
                 if not args.direct_entry: client += '\n' + wrapper
             (directory / 'client.vive').write_text(client)
             entry = directory / 'entry.vive'

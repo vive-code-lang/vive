@@ -1,5 +1,3 @@
-import storage
-
 # The policy receives just the yielded range. It retains its state on either exit.
 method visit_mut_chunk<P,T> in child:mutslice<T> state:P ok = err =
 

@@ -1,5 +1,3 @@
-import storage
-
 record Active
 record Cancelled
 resource Job<Phase> handle:word

@@ -1,5 +1,3 @@
-import storage
-
 proc divide in a:word b:word mode:word part:word out?:word ok = out err =
   locals q:word r:word
   eq mode 0 -> plain aliased

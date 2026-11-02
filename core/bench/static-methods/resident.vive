@@ -1,5 +1,3 @@
-import storage
-
 record Other
 
 private proc edit_item<K> in item:word halt:word ok = err =

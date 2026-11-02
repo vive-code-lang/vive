@@ -1,4 +1,5 @@
 """Validate complete window/refusal receipts against the frozen literal corpus."""
+from surface.tests.retained_evidence.core_source import admitted, declarations
 import json
 from pathlib import Path
 import re
@@ -44,8 +45,8 @@ def validate(data):
     assert len(providers) == len(data['providers']) == 2
     for name in ('provider.vive', guards['provider']):
         provider = providers[name]
-        assert provider['source'] == (FAMILY / name).read_text()
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+        assert declarations(provider['source']) == (FAMILY / name).read_text()
+        assert admitted(
             command(name + '-check', [CORE + 'vive', 'check', PREFIX + name]))
         interface = json.loads(command(name + '-query', [CORE + 'declarations', PREFIX + name]))
         assert provider['interface'] == interface
@@ -82,14 +83,14 @@ def validate(data):
         text = (FAMILY / 'control.vive').read_text()
         if mutation is not None:
             text = text.replace(mutation['replace'], mutation['with_text'])
-        assert artifacts[label]['core'] == text and artifacts[label]['mutation'] == mutation
+        assert declarations(artifacts[label]['core']) == text and artifacts[label]['mutation'] == mutation
         subjects.append((label, corpus['manual_entry'], corpus['cases'], 4,
                          () if mutation is None else mutation['detections']))
     assert {s[0] for s in subjects} == set(artifacts)
     for label, entry, rows, outputs, detections in subjects:
         directory = '$RUNS/' + label
         program = directory + '/program.vive'
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+        assert admitted(
             command(label + '-check', [CORE + 'vive', 'check', program]))
         if detections:
             for row in rows:

@@ -1,5 +1,3 @@
-import storage
-
 private record ChunkGroups<T> anchored slice<T> first:word end:word
 private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word

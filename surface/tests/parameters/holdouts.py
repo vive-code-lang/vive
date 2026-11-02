@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Later outcome-argument holdouts and the separate standalone System route."""
+"""Later outcome-argument holdouts and the standalone Core entry."""
 import argparse
 import json
 import os
@@ -46,7 +46,7 @@ CASES = [
  ('widths',[False,0],[0,2]),('widths',[False,1],[0,3]),
  ('widths',[False,2],None),('widths',[False,3],None),
 ]
-SYSTEM = [
+STANDALONE_CASES = [
  ('project',[0,3,3],{'status':'ok','value':0}),
  ('project',[1,3,3],{'status':'ok','value':3}),
  ('project',[2,1,2],{'status':'ok','value':3}),
@@ -97,13 +97,13 @@ def main():
                     observations[profile]=observed
                 report['runs'].append(dict(strategy=strategy,entry=entry,observed=observations));save()
         bins={name:CORE/'.lake/build/bin'/name for name in ('vive','nativeC')}
-        for i,(entry,inputs,expected) in enumerate(SYSTEM):
-            directory=out/f'system-{i}';directory.mkdir();path=directory/'program.vive'
-            run(f'system-{i}',[ROOT/'surface/vive','emit-core',HERE/'program.vive','--entry',entry,'--inputs',json.dumps(inputs),'--output',path])
+        for i,(entry,inputs,expected) in enumerate(STANDALONE_CASES):
+            directory=out/f'standalone-{i}';directory.mkdir();path=directory/'program.vive'
+            run(f'standalone-{i}',[ROOT/'surface/vive','emit-core',HERE/'program.vive','--entry',entry,'--inputs',json.dumps(inputs),'--output',path])
             observed,_,_=execute_core(path,directory,cc,bins,is_bool=entry=='flip')
             assert all(value==expected for value in observed.values()),(entry,inputs,observed,expected)
             report['standalone'].append(dict(entry=entry,inputs=inputs,expected=expected,observed=observed));save()
-        report.update(status='passed',passed=True,limitations=['Finite later holdouts, not a new preimplementation freeze or general correctness proof.','Standalone System and callable typed-storage remain separate admitted profiles.'])
+        report.update(status='passed',passed=True,limitations=['Finite later holdouts, not a new preimplementation freeze or general correctness proof.'])
         save();print('PASS: 24 reference/72 native callable holdouts; six standalone clients');return 0
     except Exception as error:
         report.update(status='failed',error=str(error));save();print('FAIL:',error);return 1

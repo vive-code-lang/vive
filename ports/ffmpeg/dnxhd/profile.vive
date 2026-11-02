@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # FFmpeg 8.1.1 libavcodec/dnxhddata.c. Classic profile sizes are in 4 KiB
 # blocks. DNxHR uses bytes per 255 macroblocks, rounded to a 4 KiB packet.

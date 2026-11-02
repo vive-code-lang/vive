@@ -1,5 +1,3 @@
-import storage
-
 record OriginItem value:word
 record OriginBox item:OriginItem
 

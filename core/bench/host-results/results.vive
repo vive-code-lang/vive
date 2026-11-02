@@ -1,5 +1,3 @@
-import storage
-
 # The same input ABI as a FLAC frame, with two independent counts. The
 # successful exit lists the counts in reverse order of the actual formals.
 proc frame_shape in src:bytes pcm?:word dst:mutbytes channels:word rate:word consumed?:word bps:word maxBlock:word ok = consumed pcm err = pcm

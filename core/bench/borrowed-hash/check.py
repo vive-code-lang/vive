@@ -59,7 +59,7 @@ def check(sanitize):
                 assert ref == {"status": "ok" if ok else "err", "result": h if ok else None}, (n, salt, deny, ref)
                 refs += 1
         bad = tmp / "unbounded.vive"
-        bad.write_text("import storage\nproc bad<T> in key:ref<T> result?:word ok key result err key\n"
+        bad.write_text("proc bad<T> in key:ref<T> result?:word ok key result err key\n"
                        "  ref.hash result key\n  return ok\nend\n")
         rejected = subprocess.run([BIN / "vive", "check", bad], capture_output=True, text=True)
         assert rejected.returncode and "does not satisfy the key bound" in rejected.stderr + rejected.stdout

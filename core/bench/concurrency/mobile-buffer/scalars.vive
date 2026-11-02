@@ -1,5 +1,3 @@
-import storage
-
 private proc combine in value:word mask:word result?:word ok = result err =
   xor result value mask
   return ok

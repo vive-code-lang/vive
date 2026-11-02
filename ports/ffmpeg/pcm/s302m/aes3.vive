@@ -1,4 +1,3 @@
-import storage
 import ../../../../core/std/bit_reverse.vive
 
 # A pair consists of two samples, each followed by four V/U/C/framing bits.

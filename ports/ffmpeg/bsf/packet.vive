@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
-import storage
 import ../../../core/std/byte_search.vive
 
 proc bsf_chomp in packet:bytes used?:word ok = used err =

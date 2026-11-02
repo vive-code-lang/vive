@@ -10,7 +10,7 @@ CORE = HERE.parents[2]
 
 
 def many():
-    lines = ['import storage','proc many in words:span out?:word ok = out err =',
+    lines = ['proc many in words:span out?:word ok = out err =',
              '  locals value:word','  set value 77']
     lines += [f'  span.load value words {i} else done' for i in range(19)]
     lines += ['done:', '  set out value', '  return ok', 'end']
@@ -20,7 +20,7 @@ def many():
 def long_pick():
     """Enter one of eight positions in a 67-read run starting at word two."""
     entries = [0, 15, 16, 62, 63, 64, 65, 66]
-    lines = ['import storage', 'proc long_pick in words:span mode:word out?:word ok = out err =',
+    lines = ['proc long_pick in words:span mode:word out?:word ok = out err =',
              '  locals value:word', '  set value 45']
     for mode, offset in enumerate(entries[1:], 1):
         lines += [f'  eq mode {mode} -> at{offset} next{mode}', f'next{mode}:']

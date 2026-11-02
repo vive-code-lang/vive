@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # A sum of different signs always fits. With equal signs, the sum must keep
 # that sign. Leave the output vacant when the mathematical sum overflows i64.

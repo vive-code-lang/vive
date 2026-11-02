@@ -1,5 +1,3 @@
-import storage
-
 # CIDv1's bounded binary frame becomes 'b' and unpadded lowercase base32.
 proc cid_text in frame:bytes text:mutbytes written?:word ok = written err =
   locals n:word cap:word bits:word usable:word bit:word at:word index:word pair:word next:word offset:word shift:word digit:word

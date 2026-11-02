@@ -1,5 +1,3 @@
-import storage
-
 # The first byte supplies the VINT width before its remaining bytes arrive.
 private proc ebml_width in byte:word maximum:word marker:word width:word ok = err =
   lt 0 maximum ?

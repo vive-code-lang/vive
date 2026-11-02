@@ -35,7 +35,7 @@ expose Reference fault diagnostics. An ignored or zero-input call is still
 executed and checked. Existing lexical, domain, call-depth and emission budgets
 remain explicit refusals, never silent truncation.
 
-Only callable typed-storage lowering is extended. Standalone System emission,
+Only callable typed-storage lowering is extended. Standalone Core emission,
 borrowed bytes, general resource/concurrency and host value transport retain
 their separate profiles. Existing bounded Source modules retain nominal
 identities, visibility and dependency rules; qualify actual module/tool flows

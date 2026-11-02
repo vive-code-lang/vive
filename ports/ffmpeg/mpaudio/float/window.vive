@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c and x86/mpegaudiodsp.c.
 # Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
-import storage
 
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.

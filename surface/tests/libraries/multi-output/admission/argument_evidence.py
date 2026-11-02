@@ -1,4 +1,5 @@
 """Lossless receipts checked against frozen literals, not compiler answers."""
+from surface.tests.retained_evidence.core_source import declarations
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -111,7 +112,7 @@ def validate(data):
     providers={row['family']:row for row in data['providers']}
     assert len(providers)==len(data['providers'])==30 and set(providers)==set(families)
     for name,row in providers.items():
-        assert row['program']==factory.provider(families[name])
+        assert declarations(row['program'])==factory.provider(families[name])
         assert row['interface']==json.loads(commands[name+'-declarations']['stdout'])
     subjects={s['subject']:s for s in data['subjects']};assert len(subjects)==len(data['subjects'])==570
     wanted=set();source_apis={}

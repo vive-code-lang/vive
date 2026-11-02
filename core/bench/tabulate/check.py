@@ -5,8 +5,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 VIVE = Path(__file__).resolve().parents[2] / ".lake/build/bin/vive"
-PROGRAM = """import storage
-private proc identity<T> in x:word ok = err =
+PROGRAM = """private proc identity<T> in x:word ok = err =
   locals spare:T
   return ok
 end
@@ -61,7 +60,7 @@ def main():
               "requires a non-generic in-place word")
         check(path, PROGRAM.replace(procedure, procedure.replace("x:word", "x:word y:word")),
               "requires one in-place word argument")
-        missing_exit = f"import storage\nproc transform in x:word ok = err -\n  {directive}\n  return ok\nend\n"
+        missing_exit = f"proc transform in x:word ok = err -\n  {directive}\n  return ok\nend\n"
         check(path, missing_exit, "kept live on both exits")
         with_owner = PROGRAM.replace("identity<word>", "identity<owner>")
         check(path, with_owner, "table 'transform': tabulate reaches 'identity' with non-word slot 'spare': owner")

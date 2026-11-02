@@ -1,5 +1,3 @@
-import storage
-
 resource HeldFile fd:word
 resource SocketPair send:word recv:word
 

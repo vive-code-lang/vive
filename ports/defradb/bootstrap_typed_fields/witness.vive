@@ -1,4 +1,3 @@
-import storage
 import document.vive
 
 private record Stored first:TypedDocument second:TypedDocument

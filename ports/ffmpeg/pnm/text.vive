@@ -1,5 +1,3 @@
-import storage
-
 # Netpbm whitespace: space and the five ASCII controls TAB through CR.
 private proc pnm_space in byte:word space:word ok = err =
   eq byte 32 -> yes control

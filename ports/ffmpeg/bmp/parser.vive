@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The parser keeps the last eight bytes across arbitrary packet fragments.
 private proc bmp_reverse32 in value:word ok = err =

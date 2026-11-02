@@ -1,4 +1,3 @@
-import storage
 proc inspect_and_edit in reader:bytes writer:mutbytes ok = err =
   return ok
 end

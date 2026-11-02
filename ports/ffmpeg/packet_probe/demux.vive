@@ -1,5 +1,3 @@
-import storage
-
 # Only this module sees native handles. An empty packet can only be read or released.
 resource Demux handle:word
 resource EmptyPacket handle:word

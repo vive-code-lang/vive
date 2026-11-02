@@ -34,7 +34,7 @@ def cases():
 
 
 def rejected(work):
-    header = "import storage\nresource Ticket n:word\nresource Other n:word\n"
+    header = "resource Ticket n:word\nresource Other n:word\n"
     # Each refusal below leaves a different ownership state from the claimed
     # constructor result. A stale or overly broad vacancy proof admits it.
     header += """proc occupy in cells:slots<word> item:word ok cells err cells item

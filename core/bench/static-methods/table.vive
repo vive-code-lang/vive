@@ -1,4 +1,3 @@
-import storage
 record Bias marker:word
 method adjust<P> in val seed:word out?:word ok out err -
 private proc increment in val local:word value?:word ok value err -

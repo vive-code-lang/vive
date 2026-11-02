@@ -4,7 +4,6 @@
 # Copyright (c) 2002 Fabrice Bellard and the FFmpeg contributors.
 # GNU LGPL 2.1 or (at your option) any later version, without warranty.
 # See ../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 # One rate row has 23 long-band boundaries measured in Huffman pairs.
 table mp3_long_bands u16

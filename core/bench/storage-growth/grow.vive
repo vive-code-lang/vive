@@ -1,5 +1,3 @@
-import storage
-
 # The same state is inspected after success and after a refused resize.
 # Occupied slots lie on either side of a hole. New slots start vacant and
 # newly exposed words start at zero. Growth never changes the resident owners.

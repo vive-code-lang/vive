@@ -1,5 +1,3 @@
-import storage
-
 # These ordinary scans intentionally have no preflight. A later bad index
 # exposes the partially consumed indices, loaded byte and already written bytes.
 proc scan_up in data:mutbytes a:word b:word left:word value:word ok = err =

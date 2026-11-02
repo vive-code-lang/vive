@@ -1,5 +1,3 @@
-import storage
-
 # VP8L writes integer fields least-significant bit first. The output position
 # is an absolute bit index. Preserve existing low bits in a partially used byte.
 proc webp_put in dst:mutbytes pos:word value:word width:word ok = err =

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 import ../../../core/std/byte_io.vive
 
 private map bsf_copy_text u8 u8 word_identity

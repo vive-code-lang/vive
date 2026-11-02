@@ -1,4 +1,5 @@
 """Check exact host grants and independent byte alias/call-count observations."""
+from surface.tests.retained_evidence.core_source import admitted, declarations
 import json
 from pathlib import Path
 import re
@@ -36,7 +37,7 @@ def validate(data):
     for calls in corpus['call_strategies']:
         directory = '$RUNS/' + calls
         source, provider = directory + '/source.vive', directory + '/provider.vive'
-        assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+        assert admitted(
             command(calls + '-provider-check', [CORE + 'vive', 'check', provider]))
         interface = json.loads(command(calls + '-provider-query', [CORE + 'declarations', provider]))
         for entry, rows in corpus['histories'].items():
@@ -46,7 +47,8 @@ def validate(data):
             assert artifact['interface'] == interface
             for field, filename in [('source', 'source.vive'), ('provider', 'provider.vive'),
                     ('leaf', 'leaf.vive'), ('host', 'provider.c'), ('observer', 'observer.c'), ('aliases', 'aliases.c')]:
-                assert artifact[field] == (HERE / 'host' / filename).read_text()
+                captured = declarations(artifact[field]) if filename.endswith('.vive') else artifact[field]
+                assert captured == (HERE / 'host' / filename).read_text()
             api = json.loads(command(label + '-api', ['$VIVE_ROOT/surface/vive', 'api', source,
                 '--entry', entry, '--core-library', provider, '--core-query', 'compiled', '--lake', '$LAKE']))
             assert api == artifact['api'] and api['profile'] == 'scalar-0-readonly-bytes'
@@ -57,7 +59,7 @@ def validate(data):
             assert command(label + '-emit', ['$VIVE_ROOT/surface/vive', 'emit-core-export', source,
                 '--entry', entry, '--calls', calls, '--output', program, '--map', mapping,
                 '--core-library', provider, '--core-query', 'compiled', '--lake', '$LAKE']) == ''
-            assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+            assert admitted(
                 command(label + '-check', [CORE + 'vive', 'check', program]))
             assert ':bytes' in artifact['core'] and ':mutbytes' not in artifact['core']
             assert artifact['map']['mappings']

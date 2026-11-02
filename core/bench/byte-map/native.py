@@ -10,8 +10,7 @@ CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
 LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 8)
            for suffix, order in ([("", "little")] if n == 1 else [("le", "little"), ("be", "big")])]
-MAPPER = """import storage
-private proc transform in x:word ok = err =
+MAPPER = """private proc transform in x:word ok = err =
   locals held:owner
   eq x 13 -> refuse check
 refuse:

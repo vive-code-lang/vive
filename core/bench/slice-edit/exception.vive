@@ -1,5 +1,3 @@
-import storage
-
 # The handler's fault drops its item. The parked cursor still owns every
 # other resident, including the prefix outside this mutable child.
 private proc may_fault in item:owner ok = err =

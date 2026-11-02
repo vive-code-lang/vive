@@ -31,8 +31,7 @@ def source(data, case):
     read += '\n  jump eof\n'
     for i, byte in enumerate(data):
         read += f'byte_{i}:\n  set item {byte}\n  jump read_done\n'
-    return f'''import storage
-resource Cursor id:word position:word remaining:word
+    return f'''resource Cursor id:word position:word remaining:word
 
 proc cursor_open in start:word count:word cursor?:Cursor ok start count cursor err start count
   locals id:word position:word remaining:word

@@ -1,5 +1,3 @@
-import storage
-
 # Sum interior probes in a shrinking interval, then read a separately supplied index.
 private proc walk in data:owner n:word side:word last:word total?:word ok data n side last total err data n side last
   locals view:span base:word count:word half:word mid:word value:word

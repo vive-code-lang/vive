@@ -18,8 +18,7 @@ FIXED_COMMIT = "78e39b8cf104a94437d11b457ddf96b4c22c33b2"
 
 
 def edge_cases(compiler, tmp):
-    header = """import storage
-layouts Orders little:u16le big:u16be
+    header = """layouts Orders little:u16le big:u16be
 private proc ident in x:word ok = err =
   return ok
 end
@@ -40,7 +39,7 @@ map sentinel u8 u8 ident
         run = subprocess.run([compiler, "export", source, "sentinel", "vive_sentinel"], capture_output=True)
         assert run.returncode, (case, run.stderr)
     duplicate = tmp / "public_orders.vive"
-    duplicate.write_text("import storage\nlayouts Orders x:u8\n")
+    duplicate.write_text("layouts Orders x:u8\n")
     source.write_text(header + "import public_orders.vive\n")
     duplicate_check = subprocess.run([compiler, "export", source, "sentinel", "vive_sentinel"], capture_output=True)
     assert duplicate_check.returncode and b"duplicate layout set" in duplicate_check.stderr

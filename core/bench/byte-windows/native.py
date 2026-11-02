@@ -7,8 +7,7 @@ from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-UNSAFE = '''import storage
-private proc consume in buf:bytes item:owner out?:word ok buf out err buf
+UNSAFE = '''private proc consume in buf:bytes item:owner out?:word ok buf out err buf
   drop item
   bytes.load out buf 0 ?
   return ok

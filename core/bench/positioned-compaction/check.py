@@ -84,12 +84,12 @@ def main(sanitize):
                     ref = json.loads(subprocess.check_output([BINS / "nativeC", "reference", source, entry, *map(str, arguments[:3]), *denied]))
                     assert ref == {"status": "ok" if ok else "err", "result": digest if ok else None}, (entry, arguments, ref)
                     references += 1
-        rejection(tmp, "borrow", "import storage\nproc bad in vec:buffer<word> at:word ok = err =\n"
+        rejection(tmp, "borrow", "proc bad in vec:buffer<word> at:word ok = err =\n"
                   "  locals view:ref<word> cur:compact<word>\n  buffer.borrow view vec 0 else fail\n"
                   "  compact.open cur vec at else fail\n  fault\nfail:\n  fault\nend\n", "live read span or reference")
-        rejection(tmp, "outcome", "import storage\nproc bad in vec:buffer<word> at:word ok = err =\n"
+        rejection(tmp, "outcome", "proc bad in vec:buffer<word> at:word ok = err =\n"
                   "  locals cur:compact<word>\n  compact.open cur vec at\n  fault\nend\n", "requires")
-        rejection(tmp, "pending", "import storage\nresource Pending data:owner\nproc bad in vec:buffer<Pending> at:word ok - err -\n"
+        rejection(tmp, "pending", "resource Pending data:owner\nproc bad in vec:buffer<Pending> at:word ok - err -\n"
                   "  locals cur:compact<Pending>\n  compact.open cur vec at else fail\n  drop cur\n  drop at\n"
                   "  return ok\nfail:\n  fault\nend\n", "no implicit disposer")
     print(f"{2*len(rows)} positioned owner/backing histories, {references} Reference cases and 3 rejections passed")

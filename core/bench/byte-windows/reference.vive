@@ -1,5 +1,3 @@
-import storage
-
 private proc paint in row:mutbytes mode:word out?:word ok = out err =
   locals token:owner width:word
   owner.new token 1 else failed

@@ -1,5 +1,3 @@
-import storage
-
 # Hand-authored checked provider/client control, not generated Surface.
 # The provider is a finite model. It does not execute files or foreign calls.
 resource CleanupResource read_failed:word read_data:word close_failed:word close_data:word

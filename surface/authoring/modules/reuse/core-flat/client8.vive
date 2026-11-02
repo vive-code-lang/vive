@@ -1,4 +1,3 @@
-import storage
 proc run in n:word tag?:word value?:word ok = tag value err =
   le n 7 else failed
   set tag 1

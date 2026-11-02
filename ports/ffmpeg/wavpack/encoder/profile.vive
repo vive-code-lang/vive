@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Low to high bytes hold the decorrelation filter, passes, branches and flags.
 # Levels below four preserve the context's branch and search flag settings.

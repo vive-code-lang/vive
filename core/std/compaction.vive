@@ -1,5 +1,3 @@
-import storage
-
 # A contiguous cursor closes without moving any elements. Otherwise move
 # the next unread owner into the first vacancy until the cursor can close.
 proc compact_finish<T> in cur:compact<T> vec?:buffer<T> ok vec err vec

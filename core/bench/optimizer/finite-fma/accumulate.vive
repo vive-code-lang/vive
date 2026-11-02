@@ -1,5 +1,3 @@
-import storage
-
 private proc lane in acc:f32 ys:bytes offset:word xs:bytes ok = err =
   locals xbits:word ybits:word x:f32 y:f32
   bytes.read xbits xs offset u32le ?

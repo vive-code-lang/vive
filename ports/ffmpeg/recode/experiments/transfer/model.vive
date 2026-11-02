@@ -1,5 +1,3 @@
-import storage
-
 # Two independent backing allocations stand in for native planes in the
 # custody check. The real media resource is separately instantiated unchanged.
 resource Picture y:owner u:owner

@@ -1,5 +1,3 @@
-import storage
-
 private proc pcm_bytes in bits:word width?:word ok = width err =
   locals tail:word
   le 8 bits ?

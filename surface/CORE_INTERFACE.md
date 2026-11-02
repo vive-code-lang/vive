@@ -59,7 +59,7 @@ The C signature contains one `uint64_t` argument per Surface parameter, followed
 
 The generated pure-word entry needs the runtime headers but no `runtime.c` linkage. This boundary does not admit resources, borrowed memory or foreign operations. `python3 surface/tests/exports.py --core PATH --artifacts OUT --cc COMPILER` exercises independent expected results and zero-argument success/trap cases through the Values reference and a Rust caller with runtime inputs; missing required tools fail rather than skip a stage. It records source/Core paths and Git HEAD only when the detected repository root is the expected project root. Optional `--core-revision REV` is recorded as supplied, not authenticated.
 
-For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone System path. This uses existing Core multi-result admission and `Vive.Core.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Resolved private copyable Result/named-outcome parameters lower to independent word snapshots; exact private inference only supplies those same contracts before emission, and shared calls flatten tags/payloads in argument order and reuse existing Core admission. Explicit public copyable outcome inputs use that same flattening, with entry guards for tags, active payload domains and zero inactive padding before the body, including unused parameters; see [S-OUTCOME-006](spec/SPEC.md#s-outcome-006). Core-library outcome inputs, nested/general resource payloads and general matching remain pending. The opaque-owner connector below adds its narrowly scoped cleanup path.
+For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone Core entry. This uses existing Core multi-result admission and `Vive.Core.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Resolved private copyable Result/named-outcome parameters lower to independent word snapshots; exact private inference only supplies those same contracts before emission, and shared calls flatten tags/payloads in argument order and reuse existing Core admission. Explicit public copyable outcome inputs use that same flattening, with entry guards for tags, active payload domains and zero inactive padding before the body, including unused parameters; see [S-OUTCOME-006](spec/SPEC.md#s-outcome-006). Core-library outcome inputs, nested/general resource payloads and general matching remain pending. The opaque-owner connector below adds its narrowly scoped cleanup path.
 
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 
@@ -74,13 +74,15 @@ clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-chain.c runtime/runtime.c -o /tm
 /tmp/vive-chain
 ```
 
+Surface gives a standalone scalar entry one vacant result slot and declares compiler temporaries in `locals`. Callable numeric inputs use `val`, and additive exits name the new results. The Surface runner requests `--observe` when it needs a row trace.
+
 For generated standalone programs, substitute the generated Core file. `check` validates procedures; `check-exe` also validates the executable boundary. Keep library procedures with input owners separate from closed executable entries.
 
 Core infers instruction/label contexts from procedure signatures. At the reviewed revision, `main` starts with vacant slots and only supported fresh grants, and both exits discharge the corresponding obligations. Emit every required error edge and preserve ownership across calls, branches and fork/join. Unsupported lowering must produce a Surface diagnostic rather than drop an operation or invent a host capability.
 
 The ordinary scalar transport uses unsigned 64-bit words. It is a physical Core contract, not a decision that every Surface value is an unsigned word. Signed arithmetic, exact integers, floating values, records, spans and foreign layouts need an explicit supported lowering or an agreed Core extension.
 
-## Existing callable export
+## Callable C exports
 
 The ordering pilot supplies an implemented library boundary and an independent corpus:
 
@@ -96,7 +98,7 @@ The implemented pilot accepts a host-owned word buffer, copies it into Core-owne
 
 Jeff's interop work targets original Rust host data without caller-visible repacking/cache rewrites, with enforced borrow/lifetime/mutation contracts and first-call costs included. Borrowed views and structured Rust rendering are separate experiments. Their implementation and measurements must be checked at their exact revisions; prepared-input controls do not meet the complete target by themselves. Surface must coordinate before overlapping that work.
 
-## Experimental direct Rust host path
+## Experimental direct Rust host exports
 
 The ordering port reads Rust records, slices and strings through the host schema declared in its Core source. It passes ordinary checked values through calls and uses the shared bounds decisions. The Rust target generates the required accessors as a trait with call-scoped borrows. [Direct host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
@@ -204,7 +206,7 @@ text and canonical targets. Neither freezes dependencies or grants host access.
 Exact declaring-module foreign grants remain required; Reference foreign
 execution remains unsupported. The [normal qualification](tests/libraries/multi-output/admission/CANDIDATE.md)
 retains complete behavior/refusal receipts at their actual pins. Core source,
-ABI and theorems are unchanged. Standalone System, richer host transport,
+ABI and theorems are unchanged. Standalone entries, richer host transport,
 borrowed bytes and general resource/concurrency remain outside this word-only bridge.
 
 ## Bounded read-only byte connector

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Offsets count edge entries, not bytes. Validate the whole CSR, including
 # disconnected rows, before using the caller's mutable workspace.

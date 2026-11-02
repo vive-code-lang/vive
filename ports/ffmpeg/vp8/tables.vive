@@ -1,6 +1,5 @@
 # Copyright 2010 Google Inc. See libwebp-COPYING, libwebp-PATENTS and
 # libwebp-AUTHORS. VP8 probability and quantizer tables from libwebp 1.6.0.
-import storage
 
 table vp8_default_coeff u8
   128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128

@@ -1,5 +1,3 @@
-import storage
-
 # This private representation excludes surrogate code points and values
 # above U+10FFFF. Both string iteration and string mutation use this type.
 private record Utf8Scalar value:word

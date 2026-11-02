@@ -4,7 +4,7 @@ Implement one PNG Paeth unfilter procedure. Its mutable `row` contains residual 
 
 At byte `i`, the candidates are the already reconstructed byte `left` at `i - bpp`, the byte `up` at `above[i]`, and the byte `corner` at `above[i - bpp]`. Missing left and corner bytes are zero. Compute `p = left + up - corner` with mathematical integers, then select the candidate closest to `p`, breaking ties in the order left, up, corner. The reconstructed byte is the low eight bits of the selected candidate plus the residual byte. Do not allocate memory.
 
-Two independent authors receive this same task, one in C11 and one in Core Values, and submit before building or running tests. The Core author can consult the public instruction reference. Neither author sees the other submission, upstream implementation, production PNG port, or the grader. Preserve first submissions and count repairs separately. Report source tokens with `o200k_base` and `cl100k_base`, functional outcomes, and any diagnostics that caused repairs. This pilot concerns one row operation with a caller-supplied previous row. It does not measure the full PNG decoder or total model tokens.
+Two independent authors receive this same task, one in C11 and one in Core, and submit before building or running tests. The Core author can consult the public instruction reference. Neither author sees the other submission, upstream implementation, production PNG port, or the grader. Preserve first submissions and count repairs separately. Report source tokens with `o200k_base` and `cl100k_base`, functional outcomes, and any diagnostics that caused repairs. This pilot concerns one row operation with a caller-supplied previous row. It does not measure the full PNG decoder or total model tokens.
 
 ## Results
 

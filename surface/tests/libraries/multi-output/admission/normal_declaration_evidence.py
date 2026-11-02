@@ -1,4 +1,5 @@
 """Check normal declaration admission and unchanged singleton refusal literals."""
+from surface.tests.retained_evidence.core_source import declarations
 import json
 from pathlib import Path
 import re
@@ -92,7 +93,7 @@ def validate(data):
             reply = json.loads(command(name + '-' + action, [*argv, '--core-library', provider,
                 '--core-query', 'compiled', '--lake', '$LAKE'], 2))
             assert row['reply'] == reply and reply['diagnostic']['code'] == 'S_LIBRARY'
-            assert row['source'] == expected_source and row['provider'] == (singletons / 'library.vive').read_text()
+            assert row['source'] == expected_source and declarations(row['provider']) == (singletons / 'library.vive').read_text()
             assert row['output_publications'] == 0
             counts['singleton_refusals'] += 1
     assert wanted == set(artifacts) and used == set(commands)

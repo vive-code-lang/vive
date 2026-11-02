@@ -2,7 +2,6 @@
 # MD5 byte messages for FLAC STREAMINFO. Ronald L. Rivest's RFC 1321 §3
 # defines the word operations, padding and little-endian digest. For zero-
 # based round i, the constant is floor(2^32 * abs(sin(i+1))), in radians.
-import storage
 
 private table md5_constant u32
   0xd76aa478 0xe8c7b756 0x242070db 0xc1bdceee 0xf57c0faf 0x4787c62a 0xa8304613 0xfd469501

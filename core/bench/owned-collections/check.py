@@ -120,7 +120,7 @@ REJECTED = {
 
 
 def check_rejections(vive, tmp):
-    prelude = f"import storage\nimport {os.path.relpath(SOURCE, tmp)}\n"
+    prelude = f"import {os.path.relpath(SOURCE, tmp)}\n"
     for name, (reason, body) in REJECTED.items():
         src = tmp / f"{name}.vive"
         src.write_text(prelude + dedent(body).strip() + "\n")

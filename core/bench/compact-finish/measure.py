@@ -35,7 +35,7 @@ if __name__ == "__main__":
         root = Path(d)
         (root / "std").mkdir()
         (root / "std/compaction.vive").write_text(
-            "import storage\nproc compact_finish<T> in cur:compact<T> vec?:buffer<T> ok vec err vec\n"
+            "proc compact_finish<T> in cur:compact<T> vec?:buffer<T> ok vec err vec\n"
             "  compact.finish vec cur\n  return ok\nend\n")
         client = root / "bench/compact-finish"
         client.mkdir(parents=True)

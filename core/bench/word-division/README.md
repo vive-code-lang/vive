@@ -10,7 +10,7 @@ divisor follows the failure edge and leaves both slots unchanged. An active read
 reference permits reading its word as input and prevents using that word as a destination.
 
 The explicit branch spelling is `divmod q r a b -> done failed`. These forms
-belong to the Core Values instruction language. Surface and the root numeric
+are Core instructions. Surface and the root numeric
 frontend have separate grammars.
 
 From `core/`, build `vive` and `nativeC` and run

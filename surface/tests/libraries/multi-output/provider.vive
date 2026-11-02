@@ -1,5 +1,4 @@
 # Independent word-only provider; no Surface-generated body.
-import storage
 
 proc triple in n:word mode:word a?:word b?:word c?:word ok = a b c err =
   eq mode 0 -> refused selected

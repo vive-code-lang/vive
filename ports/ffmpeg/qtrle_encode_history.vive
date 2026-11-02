@@ -1,5 +1,3 @@
-import storage
-
 # The holder has exactly one previous descriptor and one empty replacement.
 # Taking them vacates the native slot. Only this origin can restore that slot.
 resource QtreVacant slot:word

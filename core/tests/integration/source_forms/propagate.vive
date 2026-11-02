@@ -1,4 +1,3 @@
-import storage
 private proc acquire in mode:word out?:owner ok = out err =
   locals temp:owner
   lt 0 mode ?

@@ -21,7 +21,7 @@ private def denied (src reason : String) : IO Unit := do
   | .ok _ => throw (IO.userError s!"expected '{reason}'")
 
 private def checkPng (source : String) : IO Unit := do
-  let client := "import storage\nproc picture in input:bytes prev:bytes dest:mutbytes kind:word bpp:word out?:word ok = out err =\n  call png_unfilter input[1,3] prev[1,3] dest[2,3] kind bpp out else no\n  return ok\nno:\n  return err\nend\n"
+  let client := "proc picture in input:bytes prev:bytes dest:mutbytes kind:word bpp:word out?:word ok = out err =\n  call png_unfilter input[1,3] prev[1,3] dest[2,3] kind bpp out else no\n  return ok\nno:\n  return err\nend\n"
   let p ← IO.ofExcept <| Vive.Compiler.fromFiles {texts := [(source, ← IO.FS.readFile source), ("picture.vive", client)]}
   let src : List UInt8 := [250,3,5,7,90]
   let prev : List UInt8 := [91,40,10,90,92]
@@ -83,9 +83,9 @@ def main (args : List String) : IO Unit := do
   expect sibling "siblings" [full, .word 1] none [[10,20,81,91,50,60,70]]
   expect sibling "siblings" [.mutbytes (bytes [10,20,30,40]), .word 0] none [[10,20,30,40]]
   expect sibling "empty_siblings" [.mutbytes (bytes [])] (some 0) [[]]
-  let bad := "import storage\nprivate proc conflict in a:bytes b:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:mutbytes ok = err =\n  call conflict a[0,2] a[1,1] else no\n  return ok\nno:\n  return err\nend\n"
+  let bad := "private proc conflict in a:bytes b:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:mutbytes ok = err =\n  call conflict a[0,2] a[1,1] else no\n  return ok\nno:\n  return err\nend\n"
   denied bad "duplicate slot in call"
-  let readonly := "import storage\nprivate proc writer in a:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:bytes ok = err =\n  call writer a[0,0] else no\n  return ok\nno:\n  return err\nend\n"
+  let readonly := "private proc writer in a:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:bytes ok = err =\n  call writer a[0,0] else no\n  return ok\nno:\n  return err\nend\n"
   denied readonly "expected mutbytes, found bytes"
   IO.println "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed"
   if let [png] := args then checkPng png

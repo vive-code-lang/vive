@@ -1,5 +1,3 @@
-import storage
-
 record RefTail words:owner id:word
 record RefKey tag:word tail:RefTail
 resource RefObligation token:word

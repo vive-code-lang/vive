@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 import movsub.vive
 
 # An inline slot releases its payload. A detached packet must also release its heap shell.

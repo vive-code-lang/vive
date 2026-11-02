@@ -1,4 +1,3 @@
-import storage
 import ../bootstrap_typed_fields/document.vive
 
 # One input view contains one kind byte and at most 64 payload bytes.

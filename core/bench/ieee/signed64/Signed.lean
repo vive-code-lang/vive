@@ -2,7 +2,7 @@ import Vive.Compiler.Load
 import Vive.Core.Run
 
 /-! The executable guard obtains the instruction witness from the imported library source.
-    The theorem executes that instruction sequence in the actual Values machine for every word. -/
+    The theorem executes that instruction sequence in the Core reference executor for every word. -/
 namespace Vive.Core.SignedConversion
 open Reference
 

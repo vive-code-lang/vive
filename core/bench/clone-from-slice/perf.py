@@ -27,8 +27,7 @@ def run(argv):
     return p.stdout
 def write(name,data): (out/(name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
 
-(out/'word_item.vive').write_text('''import storage
-proc make_item in tag:word item?:word ok = item err =
+(out/'word_item.vive').write_text('''proc make_item in tag:word item?:word ok = item err =
   set item tag
   return ok
 end

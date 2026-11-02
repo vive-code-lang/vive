@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg LZW decoder, Copyright (c) 2003 Fabrice Bellard and 2006 Konstantin Shishkov.
-import storage
 
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 

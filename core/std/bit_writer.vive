@@ -1,5 +1,3 @@
-import storage
-
 # Check the whole field before touching either its cursor or its bytes.
 private proc bits_output_fits in dst:mutbytes pos:word length:word ok = err =
   locals n:word last:word at:word

@@ -1,5 +1,3 @@
-import storage
-
 # Two independent checked workers can return different custody on their refusal edges.
 private proc release_if in mode:word a:buffer<word> ok mode err =
   eq mode 0 else held

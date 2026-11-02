@@ -31,7 +31,7 @@ def expected(case):
 
 
 def check_roots(tmp):
-    prologue='import storage\nimport '+os.path.relpath(CORE/'std/btree_set.vive',tmp)+'\n'
+    prologue='import '+os.path.relpath(CORE/'std/btree_set.vive',tmp)+'\n'
     source=prologue+'''proc check_clone in left:BTreeSet<word> right:BTreeSet<word> ok = err =
   locals a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> pos:BTreeSetAlgebra<word>@a&b copy:BTreeSetAlgebra<word>@a&b
   ref.local a left

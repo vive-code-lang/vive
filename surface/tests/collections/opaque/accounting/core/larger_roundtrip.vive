@@ -1,4 +1,3 @@
-import storage
 import ../../../../../../core/std/owned_vector.vive
 
 proc surface_export in first:word second:word tag?:word value?:word ok = tag value err =

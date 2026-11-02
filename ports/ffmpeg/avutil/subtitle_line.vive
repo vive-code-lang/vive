@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # ff_get_line consumes through CR, LF or NUL, and retains at most one final
 # line delimiter in its bounded destination. Keep all other whitespace.

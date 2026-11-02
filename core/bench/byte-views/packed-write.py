@@ -94,9 +94,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)
         source=work/'store.vive'
-        source.write_text('import storage\n'+'\n'.join(PROCEDURE.format(layout=x[2]) for x in LAYOUTS))
+        source.write_text('\n'.join(PROCEDURE.format(layout=x[2]) for x in LAYOUTS))
         count = check(work, source, LAYOUTS, args.bin_dir, args.sanitize)
-        source.write_text('import storage\n'+PROCEDURE.format(layout='u24be').replace('dst:mutbytes','dst:bytes'))
+        source.write_text(PROCEDURE.format(layout='u24be').replace('dst:mutbytes','dst:bytes'))
         invalid = subprocess.run([args.bin_dir/'vive','check',source],text=True,capture_output=True)
         assert invalid.returncode == 1 and 'expected mutbytes, found bytes' in invalid.stderr, invalid
     print(f'packed writes: {count} cases matched reference, native, and forced portable byte order; read-only writer rejected')

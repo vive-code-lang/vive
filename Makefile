@@ -101,6 +101,14 @@ test-surface-exports:
 
 .PHONY: test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
+.PHONY: test-core-source-forms
+test-core-source-forms:
+	cd core && lake build vive nativeC nativeRust
+	$(PYTHON) core/tests/integration/source_forms/check.py
+	$(PYTHON) core/tests/integration/source_forms/hex.py
+	$(PYTHON) core/tests/integration/source_forms/propagate.py
+	$(PYTHON) core/tests/integration/source_forms/word_or.py
+
 .PHONY: test-core-host-integration
 test-core-host-integration:
 	cd core && lake build nativeC nativeRust

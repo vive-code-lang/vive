@@ -1,9 +1,9 @@
 {
   "status": "frozen before combined Core and Surface status receiver",
   "cases": [
-    {"id": "valid", "source": "import storage\nproc keep in value:word ok value err value\n  return ok\nend\n", "core_exit": 0, "surface_exit": 0},
-    {"id": "parse-refusal", "source": "import storage\nnot-a-procedure\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
-    {"id": "check-refusal", "source": "import storage\nresource Held id:word\nproc leak in item:Held ok - err -\n  return ok\nend\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
+    {"id": "valid", "source": "proc keep in value:word ok value err value\n  return ok\nend\n", "core_exit": 0, "surface_exit": 0},
+    {"id": "parse-refusal", "source": "not-a-procedure\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
+    {"id": "check-refusal", "source": "resource Held id:word\nproc leak in item:Held ok - err -\n  return ok\nend\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
     {"id": "missing-import", "source": "import does-not-exist.vive\n", "core_exit": 1, "surface_exit": 3, "surface_status": "tool-error"}
   ],
   "engines": ["interpreted", "compiled"],

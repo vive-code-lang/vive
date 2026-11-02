@@ -1,5 +1,3 @@
-import storage
-
 method visit_disjoint_mut<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
 
 proc slice_get_disjoint_mut<P,T> in child:mutslice<T> val a:word val b:word val c:word val d:word state:P ok = err =

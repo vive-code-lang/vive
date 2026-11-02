@@ -1,5 +1,3 @@
-import storage
-
 proc owners in plain:owner buffer:buffer<word> cells:slots<word> ok plain buffer cells err plain buffer cells
   return ok
 end

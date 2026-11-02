@@ -47,7 +47,7 @@ Change one thing at a time. Old tokens must refuse even when the API stays the
 same; exact fresh tokens may proceed only after complete rechecking. Preserve
 file mode, source bytes, absent products and no edit temporaries on refusal.
 
-Normal Source checking adds no standalone System or pure export-group byte
+Normal Source checking adds no standalone or pure export-group byte
 target. Those routes must explicitly reject before producing artifacts. Malformed
 Core declarations cannot acquire byte authority through a Source profile flag.
 Keep generic, mutable, consumed, loan-dependent, private and incorrectly accounted

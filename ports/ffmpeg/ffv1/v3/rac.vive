@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The seven u32 fields are low, range, cursor, deferred byte (0xffffffff if
 # absent), deferred count, virtual zero count, and exclusive physical end.

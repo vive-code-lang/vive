@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The synchronous host call borrows this packet and its AVIOContext. A slice
 # must be admitted before its offset and length reach the word-only I/O leaf.

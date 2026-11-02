@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Dot two complete signed-16 spans. Return the full word sum,
 # including for overlapping read-only spans. Zero selects little endian.

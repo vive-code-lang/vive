@@ -1,5 +1,3 @@
-import storage
-
 # A fixed-stride mutable record table borrows caller storage. The position
 # carries only checked coordinates and exists only with this exact descriptor.
 private record RecordSpanMut anchored mutbytes base:word count:word width:word

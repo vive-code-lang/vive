@@ -1,4 +1,3 @@
-import storage
 opaque File
 private record Packet first:owner second:owner
 

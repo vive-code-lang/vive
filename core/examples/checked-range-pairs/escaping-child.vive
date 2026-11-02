@@ -1,5 +1,3 @@
-import storage
-
 private proc lose in first:mutslice<word> second:mutslice<word> ok first err first second
   return ok
 end

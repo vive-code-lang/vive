@@ -17,7 +17,7 @@ if __name__=='__main__':
         subprocess.run([os.getenv('CC','cc'),'-std=c11','-O2',*flags,'-I',CORE/'runtime',unit,HERE/'mask_edges.c','-o',exe],check=True)
         subprocess.run([exe],check=True)
         leaf=tmp/'conflict.vive'
-        leaf.write_text('import storage\nprivate foreign trusted nounwind proc raw c vv_slots_mask in v:word o?:word ok v o err v\n'
+        leaf.write_text('private foreign trusted nounwind proc raw c vv_slots_mask in v:word o?:word ok v o err v\n'
                         'proc main in v:word o?:word ok = o err =\n  call raw v o ?\n  return ok\nend\n')
         refused=subprocess.run([native,'export',leaf,'main','vive_word','--trust-foreign-module',leaf],text=True,capture_output=True)
         assert refused.returncode==1 and refused.stdout=='' and "'vv_slots_mask' conflicts" in refused.stderr,refused

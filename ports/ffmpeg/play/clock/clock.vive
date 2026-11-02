@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
-import storage
 
 # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
 # zeros. The original explicit isnan guards run before these comparisons.

@@ -1,5 +1,3 @@
-import storage
-
 # The AArch64 simple-IDCT constants and narrowing/rounding rules come from
 # FFmpeg 8.1.1 simple_idct_template.c and aarch64/simple_idct_neon.S.
 # Copyright (c) 2001 Michael Niedermayer, 2008 Mans Rullgard,

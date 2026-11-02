@@ -1,4 +1,3 @@
-import storage
 import fields.vive
 
 private record TypedDocument fields:slots<Field>

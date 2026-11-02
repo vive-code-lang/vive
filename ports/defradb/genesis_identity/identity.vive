@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 import ../block_sha256/digest.vive
 import ../cid_frame/encode.vive
 import ../cid_text/text.vive

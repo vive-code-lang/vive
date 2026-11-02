@@ -7,6 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import for_replay
 support = import_module('surface.tests.libraries.multi-output.admission.candidate_run')
 HERE = ROOT / 'surface/tests/libraries/multi-output/admission'
 
@@ -24,6 +25,7 @@ def main():
             directory = run.out / name
             directory.mkdir()
             provider, source = directory / 'provider.vive', directory / 'source.vive'
+            case = dict(case, provider=for_replay(case['provider']))
             provider.write_text(case['provider'])
             source.write_text(case['source'])
             run.run(name + '-provider-check', [support.CORE / 'vive', 'check', provider])

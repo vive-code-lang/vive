@@ -7,6 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import for_replay
 support = import_module('surface.tests.libraries.multi-output.admission.candidate_run')
 inputs = import_module('surface.tests.libraries.multi-output.admission.normal_runtime_inputs')
 controls = import_module('surface.tests.libraries.multi-output.admission.fault_controls')
@@ -55,6 +56,8 @@ def main():
             name = family['id']
             directory = run.out / name
             directory.mkdir()
+            family = dict(family, provider=for_replay(family['provider']), manual=for_replay(family['manual']),
+                          dependencies={path: for_replay(text) for path, text in family['dependencies'].items()})
             for path, text in family['dependencies'].items():
                 (directory / path).write_text(text)
             source, provider = directory / 'source.vive', directory / 'provider.vive'

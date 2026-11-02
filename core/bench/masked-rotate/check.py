@@ -10,8 +10,7 @@ WORD = (1 << 64) - 1
 
 
 def fixture(width, first, second):
-    return f"""import storage
-proc exercise in x:word n:word mode:word a?:word count?:word b?:word merged?:word result?:word ok = a count b merged result err =
+    return f"""proc exercise in x:word n:word mode:word a?:word count?:word b?:word merged?:word result?:word ok = a count b merged result err =
   eq mode 0 else alternate
   {first} a x n
 complement:

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # A missing length byte contributes zero to the diagnostic. Consume only
 # the bytes in the marker view, including when the length is invalid.

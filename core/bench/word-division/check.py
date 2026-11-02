@@ -25,8 +25,7 @@ int main(void) {
     }
 }
 '''
-BORROW = """import storage
-proc borrowed in a:word b:word out?:word ok = out err =
+BORROW = """proc borrowed in a:word b:word out?:word ok = out err =
   locals view:ref<word> q:word r:word
   ref.local view a
   divmod q r a b else missing
@@ -39,8 +38,7 @@ missing:
 end
 """
 
-PROJECT = """import storage
-proc project in a:word b:word out?:word ok = out err =
+PROJECT = """proc project in a:word b:word out?:word ok = out err =
   locals q?:word r?:word
   {setup}divmod q r a b ?
   {discard}set out {value}

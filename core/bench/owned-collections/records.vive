@@ -1,5 +1,3 @@
-import storage
-
 # Eight different keys share each group; four share each (group, first word).
 # Equal queries are independently allocated, so only content can identify keys.
 record Key group:word payload:owner

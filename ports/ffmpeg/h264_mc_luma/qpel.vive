@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 quarter-pixel interpolation, adapted from FFmpeg's h264qpel_template.c.
 # Copyright (c) 2003-2010 Michael Niedermayer.
-import storage
 import six_tap_u8.vive
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.

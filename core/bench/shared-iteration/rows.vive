@@ -1,5 +1,3 @@
-import storage
-
 # Each successful step exposes both stored words and the exact remaining length.
 private proc write_row in out:mutbytes pos:word key:word guard:word left:word ok = err =
   bytes.write out pos u64le key ?

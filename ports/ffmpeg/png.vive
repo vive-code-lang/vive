@@ -1,5 +1,3 @@
-import storage
-
 # W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
 # with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
 private proc png_row_shape in n:word capacity:word kind:word bpp:word ok = err =

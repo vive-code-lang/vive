@@ -1,5 +1,3 @@
-import storage
-
 # QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
 # RGBA in big-endian channel order; byte views need no alignment or padding.
 private proc qoi_be32 in src:bytes pos:word value?:word ok = value err =

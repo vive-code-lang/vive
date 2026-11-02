@@ -1,5 +1,3 @@
-import storage
-
 private proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
   locals a:word b:word
   set cursor 0

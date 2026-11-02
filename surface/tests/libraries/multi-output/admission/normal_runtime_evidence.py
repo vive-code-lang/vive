@@ -1,4 +1,5 @@
 """Check the complete actual normal-route replay against unchanged literals."""
+from surface.tests.retained_evidence.core_source import declarations
 from copy import deepcopy
 from importlib import import_module
 import json
@@ -104,8 +105,11 @@ def validate(data):
         directory = '$RUNS/' + name
         provider, source = directory + '/provider.vive', directory + '/source.vive'
         record = providers[name]
-        assert record == dict(family=name, profile=family['profile'], freeze=family['freeze'], source=family['source'],
-            program=family['provider'], dependencies=family['dependencies'], interface=record['interface'])
+        captured = dict(record, program=declarations(record['program']),
+                        dependencies={path: declarations(text) for path, text in record['dependencies'].items()})
+        assert captured == dict(family=name, profile=family['profile'], freeze=family['freeze'], source=family['source'],
+            program=declarations(family['provider']), dependencies={path: declarations(text) for path, text in family['dependencies'].items()},
+            interface=record['interface'])
         command(name + '-provider-check', [CORE + 'vive', 'check', provider])
         queried = command(name + '-declarations', [CORE + 'declarations', provider])
         assert json.loads(queried['stdout']) == record['interface']

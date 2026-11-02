@@ -7,8 +7,7 @@ from tempfile import TemporaryDirectory
 CORE = Path(__file__).resolve().parents[2]
 TOOLS = CORE / ".lake/build/bin"
 DECL = "bytefields Packet 7 first:u16be@1 last:u24le@4"
-PLAIN = """import storage
-proc update in view:mutbytes a:word b:word ok = err =
+PLAIN = """proc update in view:mutbytes a:word b:word ok = err =
   bytes.write view 1 u16be a ?
 second: bytes.write view 4 u24le b ?
   return ok
@@ -36,9 +35,9 @@ def main():
         original = invoke("nativeC", "export", source, "update", "vive_update")
         ordinary = json.loads(invoke("declarations", source))
         assert "byteLayouts" not in ordinary
-        named = PLAIN.replace("import storage", "import fields.vive").replace("1 u16be", "Packet.first").replace("4 u24le", "Packet.last")
+        named = ("import fields.vive\n" + PLAIN).replace("1 u16be", "Packet.first").replace("4 u24le", "Packet.last")
         source.write_text(named)
-        catalog.write_text("import storage\n" + DECL + "\n")
+        catalog.write_text(DECL + "\n")
         assert invoke("nativeC", "export", source, "update", "vive_update") == original
         fields = [
             {"name": "first", "offsetBytes": 1, "widthBytes": 2, "byteOrder": "big", "layout": "u16be"},
@@ -49,7 +48,7 @@ def main():
             result = json.loads(invoke("declarations", *flags, source))
             assert result.pop("byteLayouts") == [expected] and result == ordinary
         # Both the maximum representable extent and a gap before the last byte are legal.
-        catalog.write_text("import storage\n" + DECL + "\nbytefields Limit 18446744073709551615 last:u8@18446744073709551614 first:u16le@0\n")
+        catalog.write_text(DECL + "\nbytefields Limit 18446744073709551615 last:u8@18446744073709551614 first:u16le@0\n")
         limit = json.loads(invoke("declarations", source))["byteLayouts"][1]
         assert limit["sizeBytes"] == (1 << 64) - 1
         assert [(f["name"], f["offsetBytes"], f["byteOrder"]) for f in limit["fields"]] == [
@@ -70,10 +69,10 @@ def main():
             (DECL + "\nbytefields Unused 2 outside:u24be@0", "extends beyond byte 2"),
         ]
         for text, error in invalid:
-            catalog.write_text("import storage\n" + text + "\n")
+            catalog.write_text(text + "\n")
             invoke("declarations", source, error=error)
             invoke("nativeC", "export", source, "update", "vive_update", error=error)
-        catalog.write_text("import storage\n" + DECL + "\n")
+        catalog.write_text(DECL + "\n")
         mistakes = [
             (named.replace("Packet.first", "Packet.typo"), "unknown byte field 'Packet.typo'"),
             (named.replace("Packet.first", "Other.first"), "unknown byte layout 'Other'"),

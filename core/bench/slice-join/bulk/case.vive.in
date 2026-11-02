@@ -1,5 +1,3 @@
-import storage
-
 private proc load_words in input:bytes offset:word n:word cap:word vec?:buffer<@T@> ok = vec err =
   locals i:word at:word bits:word item:@T@
   buffer.init vec cap ?

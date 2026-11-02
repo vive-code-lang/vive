@@ -1,5 +1,3 @@
-import storage
-
 private proc read_pair in left:bytes right:bytes index:word out?:word ok left right index out err left right index
   locals a:word b:word
   bytes.load a left index else fail

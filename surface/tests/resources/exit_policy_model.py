@@ -16,8 +16,7 @@ def source(case):
                "set handle 1\n  pack resource handle\n  return ok")
     # The native adapter observes events separately. This model checks client
     # outcomes and Core custody only; it is not a model of C stdio.
-    return f'''import storage
-resource ExitResource handle:word
+    return f'''resource ExitResource handle:word
 
 proc open_resource in resource?:ExitResource data?:word ok resource data err data
   locals handle:word

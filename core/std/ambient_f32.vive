@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 private foreign trusted nounwind proc from_u32 c vv_ambient_f32_from_u32 in x:word result?:word ok = result err =
 private foreign trusted nounwind proc multiply c vv_ambient_f32_mul in x:word y:word result?:word ok = result err =

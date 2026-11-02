@@ -1,5 +1,3 @@
-import storage
-
 proc wrong in words:slice<word> result?:word ok = result err =
   slice.read result words 0 u64be ?
   return ok

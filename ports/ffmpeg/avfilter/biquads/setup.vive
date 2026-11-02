@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 private foreign trusted nounwind proc invalid_frequency c vbi_invalid_frequency in angle:word invalid?:word ok = invalid err =
 private foreign trusted nounwind proc set_formats c vbi_formats in ctx:word input:word output:word mask:word why?:word ok = why err =

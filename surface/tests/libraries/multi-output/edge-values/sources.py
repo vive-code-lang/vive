@@ -51,7 +51,7 @@ def provider(family):
     yes, no, inputs, order = fields(family)
     outputs = [n for n in order if n not in inputs]
     header = 'proc deliver in '+(' '.join(n+('' if n in inputs else '?')+':word' for n in order) or '-')
-    lines = ['import storage', header+' ok '+(' '.join(yes) or '-')+' err '+(' '.join(no) or '-')]
+    lines = [header+' ok '+(' '.join(yes) or '-')+' err '+(' '.join(no) or '-')]
     lines += ['  set '+n+' 999' for n in outputs]
     dynamic = family['kind'] == 'dynamic'
     if dynamic:

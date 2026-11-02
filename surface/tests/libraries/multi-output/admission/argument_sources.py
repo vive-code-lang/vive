@@ -27,7 +27,7 @@ def source(family):
 def provider(family):
     inputs, order = fields(family)
     header = 'proc deliver in '+' '.join(n+('' if n in inputs else '?')+':word' for n in order)
-    lines = ['import storage', header+' ok s0 s1 s2 err e0',
+    lines = [header+' ok s0 s1 s2 err e0',
         '  locals total:word scratch:word first:word last:word',
         '  set total 0', '  set first '+(inputs[0] if inputs else '0'),
         '  set last '+(inputs[-1] if inputs else '0')]

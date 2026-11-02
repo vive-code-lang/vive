@@ -1,5 +1,3 @@
-import storage
-
 private proc convert in src:bytes dst:mutbytes src_width:word dst_width:word out?:word ok = out err =
   locals n:word samples:word tail:word capacity:word i:word j:word pos:word byte:word
   bytes.len n src

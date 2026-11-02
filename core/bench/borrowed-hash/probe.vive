@@ -1,5 +1,3 @@
-import storage
-
 record HashInner lane:word words:owner
 record HashOuter tag:word inner:HashInner end:word
 resource HashPending ticket:word

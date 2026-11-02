@@ -1,5 +1,3 @@
-import storage
-
 proc root32 in raw:word out?:word ok = out err =
   locals x:f32
   fp.from_bits x raw ?

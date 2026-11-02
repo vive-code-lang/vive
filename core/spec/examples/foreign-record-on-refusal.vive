@@ -1,5 +1,3 @@
-import storage
-
 private record Reading count:word offset:word
 private foreign trusted nounwind proc read c vive_reading_provider in request:word row?:Reading ok = row err = row
 

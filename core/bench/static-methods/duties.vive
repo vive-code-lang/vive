@@ -1,5 +1,3 @@
-import storage
-
 resource Ticket id:word
 
 proc finish<T> in item:T result?:word ok result err -

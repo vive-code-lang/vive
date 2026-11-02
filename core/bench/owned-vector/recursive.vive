@@ -1,5 +1,3 @@
-import storage
-
 private record Node<T> payload:T children:slots<Node<T>>
 
 # Store the depth in each owned payload. The single child occupies slot two.

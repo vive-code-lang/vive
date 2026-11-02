@@ -1,5 +1,3 @@
-import storage
-
 proc advance in val mirror:word pos:word flag:word staged?:word ok pos flag staged err pos flag
   add mirror mirror 7
   add pos pos 1

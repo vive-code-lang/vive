@@ -1,5 +1,3 @@
-import storage
-
 # The query crate passes five words in the same order as the scalar limit policy.
 proc limit_action in frame:span action?:word ok = action err =
   locals bounded:word limit:word offset:word row:word returned:word

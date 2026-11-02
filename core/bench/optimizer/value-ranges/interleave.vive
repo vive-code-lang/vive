@@ -1,5 +1,3 @@
-import storage
-
 # Interleave two adjacent runs. The two branch bodies advance the output
 # and the selected source in different orders.
 private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =

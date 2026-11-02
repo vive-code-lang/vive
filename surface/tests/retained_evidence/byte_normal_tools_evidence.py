@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 from .byte_normal_evidence import api_identity, base
+from surface.tests.retained_evidence.core_source import admitted
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
@@ -98,7 +99,7 @@ def validate(data):
                 product, mapping = directory + '/' + label + '.vive', directory + '/' + label + '.map.json'
                 assert cli(label + '-emit', ['emit-core-export'], source, provider,
                     [*entry, '--calls', calls, '--output', product, '--map', mapping], json_reply=False) == ''
-                assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n',
+                assert admitted(
                     command(label + '-Core-check', [CORE + 'vive', 'check', product]))
                 p = products[label]
                 assert p['map']['source'] == 'source.vive' and p['map']['mappings']

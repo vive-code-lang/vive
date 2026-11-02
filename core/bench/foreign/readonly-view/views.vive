@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted nounwind noescape proc read c ff_read_bytes in input:bytes mode:word out?:word ok = out err =
 private foreign trusted nounwind noescape proc pair c ff_read_pair in left:bytes right:bytes out?:word ok = out err =
 private foreign trusted nounwind noescape proc report c ff_split_report in input:bytes mode:word success?:word failure?:word ok = success err = failure

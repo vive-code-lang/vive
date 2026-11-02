@@ -39,7 +39,7 @@ The [forwarding run summary](../../../docs/spec/results/surface-forwarding.json)
 python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/to/pinned/lake --artifacts /tmp/matched --report /tmp/matched.json
 ```
 
-Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. The later local-composition extension supports matching stored Results; resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone System Core/reference/native output, using the existing independent decoder.
+Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. The later local-composition extension supports matching stored Results; resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone Core reference and native output, using the existing independent decoder.
 
 The [matching run summary](../../../docs/spec/results/surface-matching.json) records the compiler runs and their exact source bases; it does not relabel the earlier constructor, forwarding or resource evidence.
 

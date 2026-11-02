@@ -1,5 +1,3 @@
-import storage
-
 resource Duty payload:owner
 
 private proc make_duty in tag:word duty?:Duty ok = duty err =

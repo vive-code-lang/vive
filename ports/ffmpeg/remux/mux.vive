@@ -1,5 +1,3 @@
-import storage
-
 # A pending packet keeps its originating input alive. A mapped packet also
 # holds the output writer, so it cannot be submitted to a different writer.
 resource RemuxInput h:word

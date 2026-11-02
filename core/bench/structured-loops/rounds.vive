@@ -1,5 +1,3 @@
-import storage
-
 private proc adjust in i:word trigger:word delta:word behavior:word ok = err =
   eq i trigger else done
   add i i delta

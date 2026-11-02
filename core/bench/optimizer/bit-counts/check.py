@@ -42,7 +42,7 @@ def main():
             ("x:word out?:f64", "clz out x", "expected word, found f64"),
         ):
             bad = root / "bad.vive"
-            bad.write_text(f"import storage\nproc invalid in {params} ok = out err =\n  {statement}\n  return ok\nend\n")
+            bad.write_text(f"proc invalid in {params} ok = out err =\n  {statement}\n  return ok\nend\n")
             rejected = subprocess.run([args.native_c, "export", bad, "invalid", "vive_invalid"],
                                       capture_output=True, text=True)
             assert rejected.returncode and reason in rejected.stderr

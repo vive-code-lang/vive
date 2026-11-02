@@ -157,7 +157,7 @@ def emit_unit(checked, entry):
     emitter.emit('return err')
     incoming = f'root:{root_type} duty:{owner_type}@root'
     result_slots = ' '.join(f'{slot}?:word' for slot in outputs)
-    prefix = [*emitter.imports(), '', '# Private Surface typed unit; not a host export.',
+    prefix = [*emitter.import_prefix(), '# Private Surface operation.',
         f'private proc {target} in {incoming} {result_slots} ok root {" ".join(outputs)} err root']
     if scratch:
         prefix.append('  locals '+' '.join(f'{slot}:{emitter.slot_types[slot]}' for slot in scratch))

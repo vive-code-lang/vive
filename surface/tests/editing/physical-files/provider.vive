@@ -1,4 +1,3 @@
-import storage
 resource Lease id:word
 resource Held inner:Lease
 

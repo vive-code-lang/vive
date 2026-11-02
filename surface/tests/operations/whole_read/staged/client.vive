@@ -1,4 +1,3 @@
-import storage
 import protocol.vive
 
 proc fixture_target in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both

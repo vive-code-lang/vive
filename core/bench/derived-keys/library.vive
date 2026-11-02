@@ -1,5 +1,3 @@
-import storage
-
 private record Inner payload:owner
 private record Packet body:Inner tag:word
 record Phantom<T> token:word

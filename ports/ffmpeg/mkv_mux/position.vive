@@ -1,5 +1,3 @@
-import storage
-
 # Segment and Cluster sizes occupy eight bytes. Positions for seeking and
 # final extents both start immediately after that field.
 proc ebml_payload_offset in size_at:word target:word pos?:word ok = pos err =

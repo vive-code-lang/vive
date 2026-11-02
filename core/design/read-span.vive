@@ -1,5 +1,3 @@
-import storage
-
 # The first slice element selects another element. Both variants check the
 # same relative index. Only the relative branch adds the slice's base.
 private proc lookup in data:owner start:word count:word relative:word out?:word ok data start count relative out err data start count relative

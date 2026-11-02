@@ -1,5 +1,3 @@
-import storage
-
 # The range decoder carries its unread bit index, one-byte interval and code
 # value in one word. Normalization occurs when the next symbol is requested.
 proc vp8_start in src:bytes state?:word ok = state err =

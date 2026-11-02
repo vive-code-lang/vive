@@ -1,5 +1,3 @@
-import storage
-
 proc probe in value?:word n:word error?:word ok n value err n error
   lt n 2 -> low not_low
 low:

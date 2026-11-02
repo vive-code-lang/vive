@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted nounwind proc read_line c bootstrap_read in op?:word col?:word row?:word a?:word b?:word expected?:word ok op col row a b expected err -
 private foreign trusted nounwind proc write_line c bootstrap_write in code:word value:word present:word projected:word ok = err =
 

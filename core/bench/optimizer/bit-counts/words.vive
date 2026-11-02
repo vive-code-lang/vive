@@ -1,5 +1,3 @@
-import storage
-
 proc count_ends in x:word high?:word low?:word ok = high low err =
   clz high x
   ctz low x

@@ -1,5 +1,3 @@
-import storage
-
 # Occupied slots form a ring starting at head. A nonempty backing store has
 # capacity at most 2^63. The number of occupied slots is the logical length.
 private record Deque<T> cells:slots<T> head:word

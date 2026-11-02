@@ -22,8 +22,8 @@ These source facts motivate a Surface-only experiment:
   immediately before the call, after all left-to-right argument snapshots. This
   must work inside loops, on one branch only, after a short-circuit condition,
   and when assignment targets the source variable passed as an argument.
-- Leave the standalone System emitter and the normal CLI unchanged. Preserve
-  source-map correspondence if the candidate advances beyond an isolated screen.
+- Exercise standalone execution through the normal Core CLI and preserve
+  source-map correspondence when testing the candidate across layers.
 
 Screen emitted Core before native compilation, retain negative results and
 compare complete matched fixtures. A smaller C file alone is not a smaller

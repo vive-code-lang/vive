@@ -1,5 +1,3 @@
-import storage
-
 proc initialized_words in raw:bytes data?:buffer<word> size?:word ok = data size err =
   locals bytes:word n:word cap:word at:word value:word
   bytes.len bytes raw

@@ -1,5 +1,3 @@
-import storage
-
 private proc increment in item:word visits:word ok = err =
   add visits visits 1
   add item item visits

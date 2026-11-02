@@ -1,5 +1,3 @@
-import storage
-
 proc mask_probe in cap:word start:word flags:word via:word bits?:word live?:word ok = bits live err =
   locals cells:slots<word> view:ref<slots<word>> i:word lane:word flag:word value:word
   slots.init cells cap ?

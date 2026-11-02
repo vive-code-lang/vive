@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Each condition is (field identity: u64le, FilterOp tag: u8, wrapper tag: u8).
 # Tags mirror binding.rs. Zero denotes an absent wrapper; _any and _all are 19/20.

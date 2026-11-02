@@ -1,5 +1,3 @@
-import storage
-
 # Frame header shared by raw VP8 and container packet readers. The higher two
 # dimension bits are display scale hints; stored YUV geometry is the low 14.
 proc vp8_header in src:bytes key?:word version?:word display?:word width?:word height?:word control?:word size?:word ok = key version display width height control size err =

@@ -23,7 +23,7 @@ def check_rejections(temp):
         (source + "record Escape value:buffer<span>\n", "cannot be stored"),
         (source.replace("locals data:owner view:span", "locals data:owner view:span stash:slots<span>"),
          "cannot be stored"),
-        ("import storage\nproc swap in a:span b:span ok a b err a b\n"
+        ("proc swap in a:span b:span ok a b err a b\n"
          "  locals t:span\n  move a t\n  move b a\n  move t b\n  return ok\nend\n", "cannot be moved"),
     ]
     for i, (program, reason) in enumerate(cases):

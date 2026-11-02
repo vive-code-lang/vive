@@ -1,5 +1,3 @@
-import storage
-
 proc wrong in child:mutslice<word> shared:slice<word> ok = err =
   slice.reverse shared ?
   return ok

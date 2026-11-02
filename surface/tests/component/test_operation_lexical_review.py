@@ -124,7 +124,8 @@ class LexicalReview(unittest.TestCase):
                 self.assertTrue(line.startswith(row.get('name', row.get('operation'))) or
                                 line.startswith('core.' + row.get('operation', '')))
                 self.assertEqual(row['source'], 'candidate.vive')
-            self.assertEqual([r['core_line'] for r in maps], list(range(4, 39)))
+            self.assertEqual([r['core_line'] for r in maps], [i for i, line in enumerate(code.splitlines(), 1)
+                              if line.strip() and not line.startswith('import ')])
             for row in maps:
                 self.assertTrue(code.splitlines()[row['core_line'] - 1].strip())
                 self.assertEqual(row['source'], 'candidate.vive')

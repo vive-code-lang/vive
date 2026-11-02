@@ -33,19 +33,21 @@ class OperationBodies(unittest.TestCase):
             with self.subTest(case=case['id']):
                 body = probe(case['source'], self.library, source_name='client.vive')
                 text, locations = body.emit()
+                lines = text.splitlines(keepends=True)
+                start = next(i for i, line in enumerate(lines) if line.startswith("private proc "))
                 context = body.contract()
                 self.assertTrue(context['experimental'])
                 self.assertFalse(context['public'])
                 self.assertEqual([f['name'] for f in context['roles'] if f['err']], context['ordinary_exits']['err'])
                 if case['plan'] == 'existing explicit branch positive':
-                    self.assertEqual(text.split('\n', 3)[3], expected)
+                    self.assertEqual(''.join(lines[start:]), expected)
                     self.assertEqual(context['ordinary_exits'], {'ok': ['slot', 'observed', 'late'], 'err': ['slot', 'both']})
                     self.assertEqual(next(f for f in context['roles'] if f['name'] == 'observed')['core_type'], 'word')
                 elif case['id'] == 'extra-refusal-word':
                     self.assertEqual(context['ordinary_exits'], {'ok': ['slot', 'data', 'late'], 'err': ['slot', 'both', 'hint']})
                 else:
                     self.assertEqual(context['ordinary_exits'], {'ok': ['slot', 'data', 'late'], 'err': ['slot', 'both']})
-                self.assertEqual({r['core_line'] for r in locations}, set(range(4, len(text.splitlines())+1)))
+                self.assertEqual({r['core_line'] for r in locations}, set(range(start + 1, len(lines) + 1)))
                 self.assertTrue(all(r['source'] == 'client.vive' for r in locations))
 
     def test_twenty_six_source_located_refusals(self):

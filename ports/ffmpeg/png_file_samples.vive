@@ -1,5 +1,3 @@
-import storage
-
 # A layout is the adjacent IHDR bit-depth and color-type bytes, in network order.
 private table png_file_channels u8
   1 0 3 1 2 0 4

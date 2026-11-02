@@ -1,4 +1,5 @@
 """Apply the actual module checker to the frozen declaration boundary."""
+from surface.tests.retained_evidence.core_source import for_replay
 import json
 from pathlib import Path
 import tempfile
@@ -19,7 +20,7 @@ class NormalWordProfile(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         directory = Path(temporary.name)
         provider, source = directory / 'provider.vive', directory / 'source.vive'
-        provider.write_text(case['provider'])
+        provider.write_text(for_replay(case['provider']))
         source.write_text(case['source'])
         return source, provider
 

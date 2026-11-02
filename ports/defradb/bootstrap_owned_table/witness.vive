@@ -1,4 +1,3 @@
-import storage
 import table.vive
 
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.

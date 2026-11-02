@@ -49,14 +49,14 @@ def execute_core(path, directory, cc, bins, *, is_bool=False, native=True):
     times = {}; started = time.monotonic()
     run([bins['vive'], 'check-exe', path], cwd=CORE)
     times['core_admission'] = time.monotonic() - started; started = time.monotonic()
-    observed = result(run([bins['vive'], 'run', path], cwd=CORE), is_bool)
+    observed = result(run([bins['vive'], 'run', path, '--observe'], cwd=CORE), is_bool)
     times['core_reference'] = time.monotonic() - started
     outputs = {'reference': observed}
     sizes = {}
     if native:
         c = directory / 'program.c'
         started = time.monotonic()
-        c.write_text(run([bins['nativeC'], path], cwd=CORE))
+        c.write_text(run([bins['nativeC'], '--observe', path], cwd=CORE))
         times['core_c_emission'] = time.monotonic() - started
         for opt in ('0', '2'):
             exe = directory / ('program-O' + opt)

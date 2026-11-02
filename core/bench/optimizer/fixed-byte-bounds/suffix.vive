@@ -1,5 +1,3 @@
-import storage
-
 # The last three bytes fit after the unsigned guard. A store can still refuse
 # a value that cannot be represented in the field.
 proc last_field in src:mutbytes mode:word value:word out?:word ok = out err =

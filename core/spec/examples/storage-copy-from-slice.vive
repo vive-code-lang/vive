@@ -1,5 +1,3 @@
-import storage
-
 proc main in result?:word ok result err -
   locals src:buffer<word> dst:buffer<word> root:ref<buffer<word>> view:slice<word> item:word
   buffer.init src 1 ?

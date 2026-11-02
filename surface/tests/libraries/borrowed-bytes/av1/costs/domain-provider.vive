@@ -1,5 +1,3 @@
-import storage
-
 proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
   locals code?:word
   bytes.load code input 0 ?

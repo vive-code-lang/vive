@@ -128,7 +128,7 @@ def main():
         equivalent(*report['cold'])
         # Independent declaration edits: public/lexical scope, freshness and refusal.
         source = artifacts / 'edited.vive'
-        original = ('import storage\nproc visible in value:word ok value err -\n  return ok\nend\n'
+        original = ('proc visible in value:word ok value err -\n  return ok\nend\n'
                     'private proc hidden in value:word ok value err -\n  return ok\nend\n')
         for edit, text in [('original', original), ('promoted', original.replace('private proc', 'proc')),
                            ('invalid', original.replace('return ok', 'not_an_instruction', 1))]:

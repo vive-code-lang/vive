@@ -1,5 +1,3 @@
-import storage
-
 private record Leaf data:word
 private record Boxes left:Leaf right:Leaf
 private record Position anchored Leaf value:word

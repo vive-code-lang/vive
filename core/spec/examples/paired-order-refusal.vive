@@ -1,5 +1,3 @@
-import storage
-
 record PairRoot value:word
 private record Position anchored PairRoot index:word
 private record PairPosition paired left right left:Position right:Position

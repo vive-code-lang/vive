@@ -1,5 +1,3 @@
-import storage
-
 private proc inspect_grandchildren in near:mutslice<word> far:mutslice<word> incoming:word seen:word entries:word ok = err =
   locals data:slice<word> first:ref<word>
   add entries entries 1

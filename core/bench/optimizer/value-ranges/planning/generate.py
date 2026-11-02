@@ -28,4 +28,4 @@ failed:
 end""")
         calls.append(f"  call scan_{i} src stop acc else failed")
     entry = "\n".join(["proc run in src:bytes stop:word out?:word ok = out err =", "  locals acc:word", "  set acc 0", *calls, "  set out acc", "  return ok", "failed:", "  return err", "end"])
-    (out / f"scan-{size}.vive").write_text("import storage\n\n" + "\n\n".join([*workers,entry]) + "\n")
+    (out / f"scan-{size}.vive").write_text("\n" + "\n\n".join([*workers,entry]) + "\n")

@@ -1,5 +1,3 @@
-import storage
-
 # Stop at the first vacant source and leave the previously moved suffix in place.
 proc stop_at_hole<T> in cells:slots<T> count:word cut:word ok = err =
   locals target:word pos:word width:word cap:word

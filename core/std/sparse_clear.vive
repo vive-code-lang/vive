@@ -1,5 +1,3 @@
-import storage
-
 # Move every live element out before disposing it. The table retains its backing.
 proc sparse_clear<T> in cells:slots<T> ok = err =
   locals remaining:word start:word limit:word pos:word item:T

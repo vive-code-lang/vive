@@ -1,0 +1,13 @@
+proc combine in val a:word val b:word result?:word ok = result err =
+  or result a b
+  return ok
+end
+
+proc main in result?:word zero?:word same?:word ok = result zero same err =
+  set result 9223372036854775808
+  set zero 2147483653
+  or result result zero
+  or zero result 0
+  or same result result
+  return ok
+end

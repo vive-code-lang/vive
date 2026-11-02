@@ -1,5 +1,3 @@
-import storage
-
 # A bounded split has no reverse-next operation. These markers carry no data.
 private record SplitBothEnds
 private record SplitAtMost

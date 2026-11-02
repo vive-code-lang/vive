@@ -1,4 +1,3 @@
-import storage
 proc take_pair in input:word first?:word second?:word ok = first second err =
   lt input 8 ?
   add first input 40

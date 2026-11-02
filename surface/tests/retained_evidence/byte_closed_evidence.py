@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+from surface.tests.retained_evidence.core_source import admitted
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'surface/tests/libraries/borrowed-bytes/admission/closed.json'
@@ -35,7 +36,7 @@ def validate(data):
     command('python-version', ['$VIVE_ROOT/.venv/bin/python', '--version'])
     command('lean-version', ['$LAKE', 'env', 'lean', '--version'], cwd='$VIVE_ROOT/core')
     checked = command('provider-check', [CORE + 'vive', 'check', provider])
-    assert re.fullmatch(r'checked [1-9][0-9]* typed procedures\n', checked)
+    assert admitted( checked)
     interface = json.loads(command('provider-query', [CORE + 'declarations', provider]))
     assert interface == data['interface']
     selected, = [p for p in interface['procedures'] if p['name'] == corpus['query_contract']['name']]

@@ -1,5 +1,3 @@
-import storage
-
 resource LiveClose id:word
 resource PendingClose id:word
 resource AnsweredClose id:word answer:word

@@ -1,4 +1,3 @@
-import storage
 import collections.vive
 
 # Field zero is the fixture's explicit ordinal. Field one can be missing.

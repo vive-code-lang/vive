@@ -1,5 +1,3 @@
-import storage
-
 # The representation is module-private because this is a resource.
 resource Reader handle:word
 private foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data

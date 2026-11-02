@@ -1,5 +1,3 @@
-import storage
-
 proc wrong_reverse in root:buffer<word> ok = err =
   locals view:ref<buffer<word>>
   ref.local view root

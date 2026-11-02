@@ -1,5 +1,3 @@
-import storage
-
 private proc assign in item:word sample:ref<word> halt:word ok = err =
   ref.word item sample
   eq halt 1 -> refused done

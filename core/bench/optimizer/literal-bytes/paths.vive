@@ -1,5 +1,3 @@
-import storage
-
 private proc header in src:bytes out?:word ok = out err =
   locals tag:word value:word
   bytes.read tag src 0 u16be ?

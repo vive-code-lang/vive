@@ -1,5 +1,3 @@
-import storage
-
 record Holder value:word
 
 proc holder in h:Holder ok = err =

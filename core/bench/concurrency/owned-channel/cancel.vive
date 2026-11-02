@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted threadsafe nounwind proc pause_raw c channel_test_pause in value:word ok = err =
 
 private proc parked in value:word data:buffer<word> ok value err value

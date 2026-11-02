@@ -1,4 +1,3 @@
-import storage
 record Unbound seed:word
 method mix<P> in val input:word out?:word ok out err -
 private proc helper<P> in val input:word out?:word ok out err -

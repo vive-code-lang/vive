@@ -1,5 +1,3 @@
-import storage
-
 resource Pending id:word
 record Task<K,V> value:V order rank:K
 private record Rank order tier:word ignored:word order tie:word

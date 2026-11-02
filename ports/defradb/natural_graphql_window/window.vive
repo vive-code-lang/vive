@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Go tests its wrapping endpoint once per Next call. Consuming the offset
 # happens inside that call, so only the first poll and polls after a yield

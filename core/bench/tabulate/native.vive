@@ -1,5 +1,3 @@
-import storage
-
 private proc narrow in x:word ok = err =
   tabulate u8 4
   lt x 4 -> small outside

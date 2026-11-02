@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Read the least significant bit of each octet first. Refusals preserve pos.
 proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =

@@ -1,4 +1,3 @@
-import storage
 resource Bytes handle:word
 proc acquire in owner?:Bytes code?:word ok owner err code
   locals handle:word

@@ -16,7 +16,7 @@ MAX = 2**64 - 1
 
 def reject(tmp, name, slots, operations, reason, declarations=''):
     path = tmp / (name + '.vive')
-    path.write_text('import storage\n' + declarations + '\n' + dedent(slots).strip() + '\n' +
+    path.write_text(declarations + '\n' + dedent(slots).strip() + '\n' +
                     dedent(operations).strip() + '\nend\n')
     p = subprocess.run([BIN/'vive', 'check', path], capture_output=True, text=True)
     assert p.returncode == 1 and reason in p.stderr, (name, reason, p.stderr)

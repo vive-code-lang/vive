@@ -1,5 +1,3 @@
-import storage
-
 private record InclusiveSplit<T> anchored slice<T> first:word end:word
 private record InclusiveScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record InclusiveProbe<T> anchored slice<T> first:word end:word cut:word back:word

@@ -77,7 +77,7 @@ def negatives(tmp):
     }
     for name,(body,reason) in programs.items():
         p=tmp/f'{name}.vive'
-        p.write_text(f'import storage\nimport {os.path.relpath(CORE/"std/btree.vive",tmp)}\n'+body+'\n')
+        p.write_text(f'import {os.path.relpath(CORE/"std/btree.vive",tmp)}\n'+body+'\n')
         check=subprocess.run([BINS/'vive','check',p],text=True,capture_output=True)
         assert check.returncode==1 and reason in check.stderr,(name,check.stderr)
     return len(programs)

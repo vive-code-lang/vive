@@ -144,7 +144,7 @@ def main(sanitize):
         }
         for name,(body,diagnostic) in lines.items():
             bad = tmp/f'{name}.vive'
-            bad.write_text(f'import storage\nimport {os.path.relpath(SOURCE,tmp)}\n'+body)
+            bad.write_text(f'import {os.path.relpath(SOURCE,tmp)}\n'+body)
             result = subprocess.run([CORE/'.lake/build/bin/vive','check',bad],text=True,capture_output=True)
             assert result.returncode == 1 and diagnostic in result.stderr, (name,result.stderr)
     print('42 cursor and 105 entry histories match Python and reference, with original key/value addresses, all three growth refusals, retry and cancellation')

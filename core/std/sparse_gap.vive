@@ -1,5 +1,3 @@
-import storage
-
 # Grow first, then move the suffix backward into the added vacant cells.
 # A failed move denotes an empty source: every destination is vacant because
 # higher cells have already moved and reserve initialized the added tail.

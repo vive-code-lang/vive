@@ -1,5 +1,3 @@
-import storage
-
 # Exchange two equal-sized consecutive blocks in place. Each half is passed
 # to ordinary separately writable library code.
 private proc exchange in left:mutbytes right:mutbytes count:word ok = err =

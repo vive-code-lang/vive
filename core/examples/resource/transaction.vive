@@ -1,5 +1,3 @@
-import storage
-
 # Only this module may construct a transaction or its receipt. A receipt has
 # no remaining obligation and can be discarded.
 resource Open backing:owner instance:word

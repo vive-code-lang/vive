@@ -1,4 +1,3 @@
-import storage
 import structural_keys.vive
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;

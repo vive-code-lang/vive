@@ -95,7 +95,7 @@ def check_refusals():
     rejected = {}
     for name, (body, reason) in cases.items():
         path = out/(name+'.vive')
-        path.write_text(f'import storage\nimport {import_path}\n'+body+'  return ok\nend\n')
+        path.write_text(f'import {import_path}\n'+body+'  return ok\nend\n')
         for mode, args in [('checker', [bins/'vive','check',path]),
                            ('export', [bins/'nativeC','export',path,'wrong','vive_wrong'])]:
             run = sp.run(args, capture_output=True, text=True)

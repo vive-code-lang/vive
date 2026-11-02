@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 six-tap interpolation, adapted from FFmpeg's h264qpel_template.c.
 # Copyright (c) 2003-2010 Michael Niedermayer.
-import storage
 
 # Four consecutive bytes occupy the low halves of four independent 16-bit lanes.
 private proc widen_u8 in v:word out?:word ok = out err =

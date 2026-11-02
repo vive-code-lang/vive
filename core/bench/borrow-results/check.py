@@ -77,7 +77,7 @@ def rejected(tmp):
         helpers = ('proc lookup_inverted<T> in v:ref<Vector<T>> i:word x?:ref<T>@v ok v i err v i x\n'
                    '  call vector_get<T> v i x -> held empty\nheld:\n  return err\nempty:\n  return ok\nend\n'
                    if name=='error_result' else '')
-        path.write_text(f'import storage\nimport {os.path.relpath(CORE/"std/binary_heap.vive",tmp)}\n'
+        path.write_text(f'import {os.path.relpath(CORE/"std/binary_heap.vive",tmp)}\n'
                         f'{helpers}{header}\n  {body}\nend\n')
         r=subprocess.run([BINS/'vive','check',path],capture_output=True,text=True)
         assert r.returncode==1 and reason in r.stderr,(name,reason,r.stderr)

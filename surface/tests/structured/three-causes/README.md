@@ -17,7 +17,7 @@ original two-field corpus stays unchanged; its previous three-field declaration
 refusal will be recorded as a specific promotion. An admitted swap of fields two
 and three must fail the literal behavior oracle. Clang and GCC each pass 68 reference /204 native observations, ten refusals,
 two admitted mutations (swapped causes and removed third-field guards), and two
-standalone System observations. The extra four reference cases replay private
+standalone execution traces. The extra four reference cases replay private
 copying with reversed function order. [Full records](../../../../docs/spec/results/surface-three-causes.json)
 keep both the original tool base and a separate rebuilt-tool replay at `3e20636`
 after D26 integration; the record checker rejects changed values,

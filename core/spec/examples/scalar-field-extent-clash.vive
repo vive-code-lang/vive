@@ -1,5 +1,3 @@
-import storage
-
 bytefields Header 8 kind:u8@0
 private record ExtentValue extent:word
 

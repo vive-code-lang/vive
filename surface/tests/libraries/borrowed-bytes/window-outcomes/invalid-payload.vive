@@ -1,5 +1,3 @@
-import storage
-
 proc probe in input:bytes first:word last:word value?:word ok input value err input value
   set value 10
   eq first 0 -> refused selected

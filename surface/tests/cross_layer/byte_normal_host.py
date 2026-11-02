@@ -21,7 +21,7 @@ def main():
         for calls in run.host['call_strategies']:
             directory, source, provider = run.host_fixture(calls)
             unrelated = directory / 'unrelated.vive'
-            unrelated.write_text('import storage\n')
+            unrelated.write_text('')
             run.run(calls + '-provider-check', [CORE / 'vive', 'check', provider])
             projection = json.loads(run.run(calls + '-provider-query', [CORE / 'declarations', provider]))
             for entry, rows in run.host['histories'].items():

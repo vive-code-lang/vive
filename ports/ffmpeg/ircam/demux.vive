@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 private foreign trusted nounwind proc round_rate c ff_vive_ircam_round_rate in bits:word rate?:word ok = rate err =
 private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word little:word tag:word id?:word bits?:word ok = id bits err =

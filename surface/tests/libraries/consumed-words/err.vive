@@ -1,5 +1,3 @@
-import storage
-
 proc rewrite in n:word flag:word out?:word ok n flag out err flag out
   shl n n 1
   add out n 1

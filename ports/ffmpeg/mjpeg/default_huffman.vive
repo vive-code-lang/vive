@@ -1,5 +1,3 @@
-import storage
-
 # T.81 Annex K, tables K.3–K.6. Abbreviated 8-bit MJPEG can omit the
 # standard Huffman tables. A stream's DHT replaces each entry independently.
 

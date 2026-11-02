@@ -1,4 +1,3 @@
-import storage
 import ../../std/slice_clone_by.vive
 
 record Cloner count:word

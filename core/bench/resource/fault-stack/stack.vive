@@ -1,5 +1,3 @@
-import storage
-
 private record Pair first:owner second:owner
 
 private proc descend in depth:word crash:word trace:mutbytes ok = err =

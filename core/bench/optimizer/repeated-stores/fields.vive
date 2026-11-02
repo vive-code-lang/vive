@@ -1,5 +1,3 @@
-import storage
-
 # Expose the original partial-write state at the first refused field.
 proc fill in dst:mutbytes index:word count:word value:word status?:word cursor?:word left?:word ok = status cursor left err =
 repeat:

@@ -1,4 +1,3 @@
-import storage
 import ../bootstrap_typed_fields/document.vive
 
 private record TypedCollection rows:slots<TypedDocument> retired:word

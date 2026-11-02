@@ -82,7 +82,7 @@ reference = run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).
 body = src.read_text().replace("../../std/linked_list.vive",os.path.relpath(here.parents[1]/"std/linked_list.vive", out))
 refusals = {}
 for name, text, reason in (
-    ("lost-ticket", "import storage\nresource Ticket payload:owner\nproc extract_case in item:Ticket ok - err -\n  drop item\n  return ok\nend\n", "disposer"),
+    ("lost-ticket", "resource Ticket payload:owner\nproc extract_case in item:Ticket ok - err -\n  drop item\n  return ok\nend\n", "disposer"),
     ("borrowed-visit", body.replace("cur:ListCursor<Ticket> item:Ticket", "cur:ListCursor<Ticket> loan:ref<ListVisit<Ticket>> item:Ticket")
                           .replace("  call list_extract_take<Ticket> visit scan", "  ref.local loan visit\n  call list_extract_take<Ticket> visit scan"),
      "live read span or reference"),

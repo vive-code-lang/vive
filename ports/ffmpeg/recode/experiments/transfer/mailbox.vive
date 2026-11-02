@@ -1,5 +1,3 @@
-import storage
-
 # One owner manipulates this sequential queue. Its calls neither lock nor wake workers.
 resource Mailbox<T> cells:slots<T>
 

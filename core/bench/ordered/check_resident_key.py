@@ -30,7 +30,7 @@ def traces():
 
 
 def rejected(tmp):
-    header = (f'import storage\nimport {os.path.relpath(SOURCE,tmp)}\n'
+    header = (f'import {os.path.relpath(SOURCE,tmp)}\n'
               'proc bad in visit:BTreeVisit<PathKey,word> value:word ok visit value err visit value\n'
               '  locals view:ref<BTreeVisit<PathKey,word>> key:ref<PathKey> words:ref<owner> '
               'at:ref<word> cur:BTreeCursor<PathKey,word> k:PathKey pos:word\n')
@@ -48,7 +48,7 @@ def rejected(tmp):
     ]
     for name,body,message in cases:
         src = tmp/f'{name}.vive'
-        source = ('import storage\nprivate record Bad value:word read\n' if name == 'malformed'
+        source = ('private record Bad value:word read\n' if name == 'malformed'
                   else header + body + '  fault\nfail:\n  fault\nend\n')
         src.write_text(source)
         proc = subprocess.run([BINS/'vive','check',src],capture_output=True,text=True)

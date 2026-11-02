@@ -11,7 +11,7 @@ PASS = 'private proc noop in - ok - err -\n  return ok\nend\n'
 
 
 def passing(ty, decl=''):
-    return ('import storage\n' + decl + PASS +
+    return (decl + PASS +
             f'private proc visit in v:{ty} ok = err =\n  return ok\nend\n' +
             f'proc test in v:{ty} ok = err =\n  parallel visit v | noop -> done done done done done\n' +
             'done:\n  return ok\nend\n')

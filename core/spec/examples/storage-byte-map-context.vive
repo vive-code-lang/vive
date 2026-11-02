@@ -1,5 +1,3 @@
-import storage
-
 private proc lookup in sample:word table:bytes ok = err =
   locals value:word
   bytes.load value table sample ?

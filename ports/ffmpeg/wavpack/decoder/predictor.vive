@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 # One decorrelation pass holds delta, term, two weights and two eight-sample
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
 private proc history in state:mutbytes start:word term:word pos:word prediction?:word index?:word ok = prediction index err =

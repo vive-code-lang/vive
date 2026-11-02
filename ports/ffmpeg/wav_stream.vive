@@ -1,5 +1,3 @@
-import storage
-
 # The outer RIFF size counts everything after its size field, including WAVE.
 # An all-ones word denotes a stream whose boundary is physical EOF.
 proc wav_stream_start in src:bytes remaining?:word ok = remaining err =

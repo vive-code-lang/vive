@@ -1,4 +1,3 @@
-import storage
 import ../../std/compaction.vive
 
 resource Pending data:owner

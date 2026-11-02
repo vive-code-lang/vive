@@ -1,5 +1,3 @@
-import storage
-
 private record FieldSample read key:word tag:word
 
 proc make_field_sample in seed:word sample?:FieldSample ok = sample err =

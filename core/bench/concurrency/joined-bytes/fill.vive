@@ -1,5 +1,3 @@
-import storage
-
 private proc paint in lane:mutbytes value:word ok = err =
   locals i:word n:word
   bytes.len n lane

@@ -123,7 +123,7 @@ if is_set:
     loan_probe=loan_probe.replace("btree_retain_key<Duty,Duty>","btree_set_retain_key<Duty>").replace("btree_retain_remove<Duty,Duty>","btree_set_retain_remove<Duty>")
 refusals = {}
 for name,body,reason in (
-    ("lost-item","import storage\nresource Duty payload:owner\nproc held_case in item:Duty ok - err -\n  drop item\n  return ok\nend\n","disposer"),
+    ("lost-item","resource Duty payload:owner\nproc held_case in item:Duty ok - err -\n  drop item\n  return ok\nend\n","disposer"),
     ("live-key",loan_probe,"live read span or reference"),
 ):
     path=out/(name+".vive")

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Sample-size payloads are packed most-significant nibble first.
 proc mov_size_field in src:bytes start:word i:word bits:word value?:word ok = value err =

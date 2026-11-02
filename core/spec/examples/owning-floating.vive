@@ -1,5 +1,3 @@
-import storage
-
 proc holder_identity in value:owner ok value err value
   return ok
 end

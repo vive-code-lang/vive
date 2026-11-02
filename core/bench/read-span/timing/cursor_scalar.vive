@@ -1,5 +1,3 @@
-import storage
-
 # Same scalar policy as the DefraDB donor. The public C wrapper only writes
 # result on success, so internal action 4 stays private on an error return.
 proc backward_next in populated:word state:word indexed:word count:word result?:word ok populated state indexed count result err populated state indexed count result

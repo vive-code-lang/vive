@@ -1,5 +1,3 @@
-import storage
-
 resource Transaction id:word
 resource LiveCursor txn:Transaction handle:word
 resource HeldCursor txn:Transaction handle:word

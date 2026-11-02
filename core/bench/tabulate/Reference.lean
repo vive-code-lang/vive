@@ -29,8 +29,7 @@ private theorem sameLeafExecution (p q : Checked) (a b : CheckedProc) (policy : 
         cases op <;> simp [TableSpec.nameIndependentStep] at allowed
         all_goals simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read, ih]
 
-private def program := r#"import storage
-private proc square in x:word ok x err x
+private def program := r#"private proc square in x:word ok x err x
   mul x x x
   return ok
 end

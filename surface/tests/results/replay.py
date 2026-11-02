@@ -170,7 +170,7 @@ def main():
                 report['local_mutations'].append({'name': label, 'admitted': True,
                                                  'detected': True, 'observed': observed})
         if args.suite in ('matched', 'locals'):
-            # Exercise the separate standalone System route, using its existing
+            # Exercise the standalone Core entry, using its existing
             # independent output decoder and native compilation harness.
             sys.path.insert(0, str(HERE.parent))
             from integration import execute_core

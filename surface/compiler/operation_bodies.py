@@ -33,11 +33,11 @@ class BodyProbe:
     def emit(self):
         origins = {}
         body = emit_private(self.plan, self.name.text, origins=origins)
-        prefix = 'import storage\nimport '+self.library.import_path+'\n\n'
+        prefix = 'import '+self.library.import_path+'\n\n'
         mappings = []
         for line, origin in origins.items():
             token = self.positions.get(origin, self.name)
-            mappings.append(dict(core_line=line+3, line=token.line, column=token.column,
+            mappings.append(dict(core_line=line+prefix.count('\n'), line=token.line, column=token.column,
                 **({'source': token.source} if token.source else {})))
         return prefix+body, sorted(mappings, key=lambda row: row['core_line'])
 

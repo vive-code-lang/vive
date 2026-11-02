@@ -59,7 +59,7 @@ def prepare(source,entries,*,calls='inline',bundle=False):
         revision=source_revision(graph,root),calls=calls,core_admission='not-run',entries=products,**revision_scope(root))
     if bundle:
         manifest['core_module']='exports.vive'
-        files['exports.vive']='import storage\n'+''.join('import '+p['core']+'\n' for p in products)
+        files['exports.vive']=''.join('import '+p['core']+'\n' for p in products)
     plan=dict(logical=logical,graph=graph,files=files,manifest=manifest)
     fresh(plan)
     return plan

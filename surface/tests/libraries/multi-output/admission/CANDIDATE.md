@@ -53,7 +53,7 @@ outputs. Empty-input and ignored calls still execute.
 
 The normal module adapter preserves lexical Core bindings, nominal identity,
 visibility and explicit public type closure. Owner/transition scalar retention,
-bytes, loans, generics and standalone System admission retain their separate
+bytes, loans, generics and standalone entry admission retain their separate
 profiles. This bridge adds no Core instruction, representation, ABI or theorem.
 
 ## Tools, edits and foreign authority

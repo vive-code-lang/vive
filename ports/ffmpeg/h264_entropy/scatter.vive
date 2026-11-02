@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg 8.1.1 libavcodec/h264_cavlc.c, STORE_BLOCK.
 # Copyright (c) 2003 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
 # FFmpeg supplies an H.264 scan and optional native-endian dequantizer table.

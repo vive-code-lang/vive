@@ -276,14 +276,13 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     if words.head? != some "import" then declarations := true
     match words with
     | "frame" :: _ => pure ()
-    | ["import", "storage"] => pure ()
     | ["import", dep] =>
       if let .ok lib := Vive.Std.Library.resolve dep then
         if declarations then throw s!"{loc}: imports must precede declarations"
         doc := { doc with imports := lib :: doc.imports }
         continue
       unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
-        throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
+        throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
     | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
     | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
     | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }

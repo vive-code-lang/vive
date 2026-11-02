@@ -1,5 +1,3 @@
-import storage
-
 # The first write distinguishes an ordinary source refusal from ABI rejection.
 proc publish in dst:mutbytes take:word a?:word b?:word c?:word d?:word ok = a b c d err =
   locals x:word

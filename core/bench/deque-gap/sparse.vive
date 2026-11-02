@@ -1,5 +1,4 @@
 import ../../std/sparse_gap.vive
-import storage
 
 proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
   locals cells:slots<owner> view:ref<slots<owner>> item:owner i:word bits:word live:word id:word n:word

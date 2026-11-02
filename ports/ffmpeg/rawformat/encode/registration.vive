@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # FFmpeg 8.1.1 raw muxer registrations. Each row supplies the audio, video
 # and subtitle AVCodecIDs, public format flags and internal stream flags.

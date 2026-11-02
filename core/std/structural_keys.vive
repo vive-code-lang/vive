@@ -1,5 +1,3 @@
-import storage
-
 # The compiler derives record traversal and connects these checked procedures.
 # These algorithms also compile as an ordinary, independent Vive library.
 proc fold_word in key:word state:word ok key state err key state

@@ -155,7 +155,7 @@ def main():
                  "must derive from 'a|b'")
         rejected(tmp, 'unknown', text.replace('inner?:ref<OriginItem>@a|b','inner?:ref<OriginItem>@a|missing'),
                  "unknown borrow source 'missing'")
-        rejected(tmp, 'scoped', 'import storage\nrecord Owner k:word\n'
+        rejected(tmp, 'scoped', 'record Owner k:word\n'
                  'private record Cursor anchored Owner i:word\n'
                  'proc fake in a:ref<Owner> b:ref<Owner> cur?:Cursor@a|b ok = cur err =\n'
                  '  locals i:word\n  set i 0\n  pack cur i\n  return ok\nend\n',

@@ -1,5 +1,3 @@
-import storage
-
 resource Ticket id:word
 record Fast state:word
 record Risk state:word

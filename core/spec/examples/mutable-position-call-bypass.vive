@@ -1,5 +1,3 @@
-import storage
-
 private record Position anchored mutbytes index:word
 
 proc write_at_start in data:mutbytes ok = err =

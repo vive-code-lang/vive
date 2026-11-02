@@ -1,5 +1,3 @@
-import storage
-
 # G.711 carries a sign, a three-bit segment and a four-bit position within it.
 # The two laws differ in their bit masks, their bias and their first segment.
 private proc g711_expand in sample:word alaw:word ok = err =

@@ -87,7 +87,7 @@ def rejects(tmp):
     )
     for name, lib, body, reason in procs:
         path = tmp / f"{name}.vive"
-        path.write_text(f'import storage\nimport {os.path.relpath(CORE / "std" / lib, tmp)}\n{body}\n')
+        path.write_text(f'import {os.path.relpath(CORE / "std" / lib, tmp)}\n{body}\n')
         r = subprocess.run([BINS / "vive", "check", path], capture_output=True, text=True)
         assert r.returncode and reason in r.stderr + r.stdout, (name, r)
 

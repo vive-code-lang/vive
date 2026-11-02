@@ -7,8 +7,7 @@ import sys
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer / ".lake/build/bin"
-header = """import storage
-
+header = """
 private record Position anchored mutbytes x:word
 
 proc make in data:mutbytes x:word pos?:Position@data ok data pos err data x

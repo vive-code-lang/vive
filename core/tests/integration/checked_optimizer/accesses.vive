@@ -1,5 +1,3 @@
-import storage
-
 private proc replace in source:word target:word ok = err =
   set target source
   return ok

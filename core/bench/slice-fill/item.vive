@@ -1,5 +1,3 @@
-import storage
-
 resource FillItem payload:owner
 
 proc make_item in tag:word item?:FillItem ok = item err =

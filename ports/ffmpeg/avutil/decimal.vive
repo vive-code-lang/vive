@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # Write an optional sign followed by an unsigned magnitude, including zero.
 proc ff_decimal in dst:mutbytes at:word magnitude:word negative:word end?:word ok = end err =

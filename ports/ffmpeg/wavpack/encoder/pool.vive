@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 import plane.vive
 
 # The projection returns a temporary address of the original pointer/capacity

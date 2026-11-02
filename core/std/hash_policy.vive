@@ -1,5 +1,3 @@
-import storage
-
 # Directory heads and links use slot + 1. A free cell lends its link to the
 # free list. Rehash reads cached digests without calling the stored policy.
 method policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =

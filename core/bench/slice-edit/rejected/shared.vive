@@ -1,4 +1,3 @@
-import storage
 private proc add in item:word ok = err =
   add item item 1
   return ok

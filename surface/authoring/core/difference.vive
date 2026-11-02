@@ -1,4 +1,3 @@
-import storage
 proc solve in a:word b:word out?:word ok = out err =
   le a 10 else failed
   le b 10 else failed

@@ -1,5 +1,3 @@
-import storage
-
 private record Box item:word
 
 private proc choose in value:ref<Box> gate:word found?:ref<word>@value ok = found err =

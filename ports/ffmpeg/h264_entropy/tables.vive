@@ -2,7 +2,6 @@
 # libavcodec/h264_cavlc.c. Copyright (c) 2003 Michael Niedermayer.
 # Codebook data and this generated representation: LGPL-2.1-or-later.
 # See ../upstream/licenses/COPYING.LGPLv2.1 and README.md.
-import storage
 
 table cavlc_root u16
   0 62 124 186 249 262 294 310 324 337 349 360 370 379 387 394

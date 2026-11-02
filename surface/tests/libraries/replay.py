@@ -182,7 +182,7 @@ def main():
         assert actual['ok'] and actual != observation({'inputs': [7, 2], 'expected': oracle.expected('ordered', [7, 2])})
         report['controls'].append(dict(name='reversed-input-mutation', admitted=True, detected=True, observed=actual))
         report.update(status='passed', passed=True, limitations=[
-            'Experimental callable word bridge only; no resource payloads, automatic cleanup or standalone System import.',
+            'Experimental callable word bridge only; no resource payloads, automatic cleanup or standalone entry for imported operations.',
             'Fresh checked query and final Core admission are separate; generated imports are not immutable dependency snapshots.',
             'No foreign host authority granted; native compiler/renderer trusted.',
             'This finite scalar corpus does not inject Core Fault or establish token/size/performance superiority.'])

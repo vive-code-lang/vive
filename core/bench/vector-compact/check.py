@@ -117,7 +117,7 @@ def main(sanitize):
 def illegal(tmp):
     def rejected(label,args,locals_,lines,reason):
         f=tmp/(label+'.vive')
-        f.write_text('import storage\nresource Pending data:owner\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(lines)+'\nend\n')
+        f.write_text('resource Pending data:owner\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(lines)+'\nend\n')
         proc=subprocess.run([BINS/'vive','check',f],text=True,capture_output=True)
         assert proc.returncode==1 and reason in proc.stderr,(label,proc.stderr)
     for name,op in [('advance','compact.next cur x'),('retain','compact.keep cur y'),('close','compact.close v cur')]:

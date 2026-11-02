@@ -1,5 +1,3 @@
-import storage
-
 # Pack rendered RGBA as BGRA, ARGB, ABGR or BGR24 for the rawvideo sink.
 proc webp_pack in src:bytes dst:mutbytes layout:word written?:word ok = written err =
   locals size:word cap:word at:word to:word pixel:word r:word g:word b:word a:word v:word

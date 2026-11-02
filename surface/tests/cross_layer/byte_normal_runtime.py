@@ -9,6 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import matches_fixture
 from surface.tests.cross_layer.byte_normal_support import CORE, FAMILY, HERE, MODES, NormalByteRun
 
 av1 = import_module('surface.tests.libraries.borrowed-bytes.av1.check')
@@ -28,8 +29,9 @@ def main():
             revision = run.git('rev-parse', revision)
             for relative in paths:
                 path = FAMILY / relative
-                assert path.read_bytes() == subprocess.check_output(
+                captured = subprocess.check_output(
                     ['git', 'show', revision + ':' + str(path.relative_to(ROOT))], cwd=ROOT)
+                assert matches_fixture(path, captured)
                 data['extra_freezes'][str(path.relative_to(ROOT))] = revision
         run.run('clang-version', ['clang-18', '--version'])
         run.run('lean-version', [run.lake, 'env', 'lean', '--version'], cwd=ROOT / 'core')

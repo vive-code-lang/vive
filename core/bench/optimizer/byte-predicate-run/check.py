@@ -69,7 +69,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         program = work/"runs.vive"
-        program.write_text("import storage\n" + "".join(source(name,test,bump) for name,test,_,_,bump in variants))
+        program.write_text("".join(source(name,test,bump) for name,test,_,_,bump in variants))
         rows = [row for name,_,seed,accepts,bump in variants for row in cases(name,seed,accepts,bump)]
         check(here.parents[2], args.cc, work, program, rows)
 

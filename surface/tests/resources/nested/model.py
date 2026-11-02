@@ -13,7 +13,7 @@ def source(provider):
             raise ValueError('acquisition/read success payload comes from the handle/file')
         if payload is not None and (type(payload) is not int or not 0 <= payload < 2**64):
             raise ValueError('provider payload must fit a word')
-    data = ['import storage', 'resource Lease handle:word']
+    data = ['resource Lease handle:word']
     for name, handle in [('outer', 1), ('inner', 2)]:
         outcome = provider['open_' + name]
         body = 'return err' if 'err' in outcome else f'set handle {handle}\n  pack owner handle\n  return ok'

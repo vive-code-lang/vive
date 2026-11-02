@@ -1,5 +1,3 @@
-import storage
-
 # A Q32 nearest selector chooses the element. Transport through a typed scalar
 # must preserve all payload bits, including signed zero and signaling NaNs.
 proc swr_point_float_one in src:bytes dst:mutbytes selector:word width:word big:word result?:word ok = result err =

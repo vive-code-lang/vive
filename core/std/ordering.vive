@@ -1,5 +1,3 @@
-import storage
-
 # Only this module can construct Ordering. Its three values encode less,
 # equal and greater in the same order as Core's comparison operations.
 private record Ordering tag:word

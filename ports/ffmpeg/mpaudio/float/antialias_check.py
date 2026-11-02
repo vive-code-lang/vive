@@ -245,7 +245,7 @@ def main():
     p.add_argument('--region-lib',type=Path,required=True,help='Prebuilt Core IEEE region .olean directory.')
     p.add_argument('--core-lib',type=Path,required=True,help='Ordinary Core .olean directory used for the region build.')
     p.add_argument('--native-c',type=Path,default=ROOT/'core/.lake/build/bin/nativeC')
-    p.add_argument('--values-revision',help='Git revision of the supplied Values/nativeC compiler, when known.')
+    p.add_argument('--core-revision',help='Git revision of the supplied Core compiler, when known.')
     p.add_argument('--runtime',type=Path)
     p.add_argument('--upstream',type=Path,default=CACHE/('FFmpeg-'+REVISION))
     p.add_argument('--registered-build',type=Path); p.add_argument('--samples',type=Path)
@@ -274,7 +274,7 @@ def main():
                     'fused_output_hex':['3fb951e9','3f707d19'],'split_output_hex':['3fb951e8','3f707d18']},
                 'original_discriminator':{'input':'mp3-conformance/compl.bit','offset':0,'granule':0,'channel':0,
                     'line':10,'input_hex':['c3c58000','42095e6e'],'fused_low_hex':'c3c56f64','split_low_hex':'c3c56f63'}}
-        if a.values_revision: report['values_compiler_revision']=a.values_revision
+        if a.core_revision: report['core_compiler_revision']=a.core_revision
         for sanitized in ([False,True] if a.sanitize else [False]):
             checked,controls,fault,flags=objects(a,tmp,sanitized)
             exe=tmp/'direct'

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 proc ascii_skip_space in src:bytes at:word next:word ok = err =
   locals pos:word size:word c:word ctl:word

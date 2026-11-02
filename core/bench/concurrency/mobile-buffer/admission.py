@@ -27,7 +27,7 @@ def main():
         if proc.returncode != (1 if failure else 0) or (failure and failure not in err):
             raise RuntimeError((name, out, err))
 
-    types = 'import storage\nmobile resource Mobile id:word\nresource Affine id:word\nrecord Box<T> item:T\nopaque Cursor\n'
+    types = 'mobile resource Mobile id:word\nresource Affine id:word\nrecord Box<T> item:T\nopaque Cursor\n'
     transport = ('private foreign trusted transfer nounwind proc send_raw<T> c test_transfer in d:buffer<T> ok - err d\n'
                  'private proc relay<T> in d:buffer<T> ok - err d\n  call send_raw<T> d ?\n  return ok\nend\n'
                  'private proc forward<T> in d:buffer<T> ok - err d\n  call relay<T> d ?\n  return ok\nend\n')
@@ -65,8 +65,7 @@ def main():
              'proc root in x:ELT data:bytes ok = err =\n  call launch<ELT> x data ?\n  return ok\nend\n')
     check('generic-mobile-capture', types + spawn.replace('ELT', 'Box<Mobile>'))
     check('generic-affine-capture', types + spawn.replace('ELT', 'Box<Affine>'), "'launch' requires mobile type argument")
-    joined_views = """import storage
-private proc occupied<T> in data:slice<T> ok = err =
+    joined_views = """private proc occupied<T> in data:slice<T> ok = err =
   locals item:ref<T>
   slice.get item data 0 ?
   drop item

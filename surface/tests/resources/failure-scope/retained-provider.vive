@@ -1,5 +1,4 @@
 # Checked admission neighbor, not an OS/provider runtime replacement.
-import storage
 
 resource HeldChoice value:word
 

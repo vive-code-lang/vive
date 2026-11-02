@@ -1,5 +1,3 @@
-import storage
-
 # Zero permits a declaration. After a schema-less write, 256 retains the
 # dynamic mode permanently. A declared schema uses two kind bits per slot.
 proc declare_schema in current:word body:bytes count:word schema?:word reason?:word ok = schema err = reason

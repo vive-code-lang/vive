@@ -1,5 +1,3 @@
-import storage
-
 private record WindowCursor<T> anchored slice<T> offset:word
 
 proc window_begin<T> in view:slice<T> index:word pos?:WindowCursor<T>@view ok = pos err =

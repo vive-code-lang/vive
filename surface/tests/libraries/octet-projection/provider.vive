@@ -1,5 +1,3 @@
-import storage
-
 proc byte_identity in value:u8 ok value err value
   return ok
 end

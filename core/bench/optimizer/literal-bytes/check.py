@@ -15,7 +15,7 @@ def octets(data):
     return ','.join(map(str, data)) or '-'
 
 def fixture(work):
-    programs = ['import storage']
+    programs = []
     entries, read_cases, write_cases = [], [], []
     for width, order, layout in LAYOUTS:
         for tag, offset in enumerate(dict.fromkeys((0, 3, MAX-width, MAX-width+1, MAX))):

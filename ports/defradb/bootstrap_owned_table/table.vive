@@ -1,5 +1,3 @@
-import storage
-
 private record Document fields:owner
 private record Table rows:slots<Document>
 

@@ -98,7 +98,7 @@ def main(sanitize):
             options=['--deny-allocation',str(deny)] if deny>=0 else []
             ref=json.loads(subprocess.check_output([BINS/'nativeC','reference',SOURCE,'list_custody',str(mode),*options]))
             assert ref=={'status':'ok' if ok else 'err','result':h if ok else None},(mode,deny,ref)
-        root=f'import storage\nimport {os.path.relpath(SOURCE,tmp)}\n'
+        root=f'import {os.path.relpath(SOURCE,tmp)}\n'
         forbidden={
           'discard':('proc bad in list:LinkedList<ListPending> ok - err -\n  drop list\n  return ok\nend','no implicit disposer'),
           'reuse':('proc bad in cur:ListCursor<ListPending> rev:word ok = err =\n'

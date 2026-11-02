@@ -1,5 +1,3 @@
-import storage
-
 private proc reads in data:bytes index:word expected:word ok = err =
   locals found:word
   bytes.load found data index ?

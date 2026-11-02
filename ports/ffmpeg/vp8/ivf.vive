@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg probes the fixed IVF signature. For an explicitly selected demuxer
 # it skips that signature and accepts the stream fields independently.
 proc ivf_probe in src:bytes matched?:word ok = matched err =

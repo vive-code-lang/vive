@@ -2,7 +2,6 @@
 # Float Layer III butterfly adapted from FFmpeg libavcodec/mpegaudiodec_template.c.
 # Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
 # GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 # The qualified arm64 FFmpeg object negates ca for the low right-hand
 # product, rounds that product, then accumulates x*cs with one FMA.

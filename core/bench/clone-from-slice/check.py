@@ -98,7 +98,7 @@ end''')}
 errors={}
 for name,(reason,body) in negatives.items():
     file=out/(name+'.vive')
-    file.write_text('import storage\nimport '+lib+'\nimport '+itemlib+'\n'+body+'\n')
+    file.write_text('import '+lib+'\nimport '+itemlib+'\n'+body+'\n')
     for check,argv in [('check',[bins/'vive','check',file]),('export',[bins/'nativeC','export',file,'bad','abi_bad'])]:
         p=subprocess.run(argv,capture_output=True,text=True)
         assert p.returncode==1 and reason in p.stderr,(name,check,p.stderr)

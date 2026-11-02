@@ -1,5 +1,3 @@
-import storage
-
 # A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
 private proc qtre_layout in width:word height:word depth:word groups?:word unit?:word work?:word bound?:word ok = groups unit work bound err =

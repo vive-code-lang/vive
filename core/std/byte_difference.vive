@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 # Return the smallest half-open range containing every unequal byte.
 # Equal strings return [length,length]. A repeated byte needs no backing span.

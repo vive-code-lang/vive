@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The Rice parameter is the smallest k for which count * 2^k reaches target.
 # A run interruption of type one adds half the count to the accumulated sum.

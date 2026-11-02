@@ -20,7 +20,7 @@ class ByteTypeIdentity(unittest.TestCase):
             place = Path(directory)
             source, provider = place / 'source.vive', place / 'provider.vive'
             source.write_text(case['source'])
-            provider.write_text('import storage\n')
+            provider.write_text('')
             # An unused, empty projection supplies profile context only. This
             # component test makes no Core query/admission or execution claim.
             selected = CoreLibrary.for_source(provider, {'procedures': [], 'nominals': []}, place)

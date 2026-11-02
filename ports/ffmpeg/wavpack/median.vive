@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # WavPack records its three adaptive medians as unsigned 32-bit words.
 proc wv_median_at in state:mutbytes channel:word index:word increase:word threshold?:word ok = threshold err =

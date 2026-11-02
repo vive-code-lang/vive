@@ -3,7 +3,6 @@
 # mpegaudiodec_template.c compute_antialias. Copyright (c) 2001, 2002
 # Fabrice Bellard, (c) 2010 Michael Niedermayer and the FFmpeg contributors.
 # GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 private table aa_float_coeff u32
   0x3f5b84a8 0xbf03b5ff  0x3f61b9d8 0xbef186db

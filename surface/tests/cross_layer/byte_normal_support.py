@@ -9,6 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.retained_evidence.core_source import matches_fixture
 from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
 from surface.tests.cross_layer.processes import run_process
 
@@ -49,8 +50,9 @@ class NormalByteRun:
             revision = self.git('rev-parse', revision)
             for name in files:
                 path = HERE / name
-                assert path.read_bytes() == subprocess.check_output(
-                    ['git', 'show', revision + ':' + str(path.relative_to(ROOT))], cwd=ROOT), name
+                captured = subprocess.check_output(
+                    ['git', 'show', revision + ':' + str(path.relative_to(ROOT))], cwd=ROOT)
+                assert matches_fixture(path, captured), name
                 freezes[name] = revision
         self.corpus = json.loads((HERE / 'candidate.json').read_text())
         self.correction = json.loads((HERE / 'candidate-corrections.json').read_text())

@@ -1,5 +1,3 @@
-import storage
-
 # Reverse the low 16 bits of a word.
 proc bits_reverse16 in value:word ok = err =
   locals reversed:word bit:word count:word

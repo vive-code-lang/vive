@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import storage
 
 private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
   locals lanes:word

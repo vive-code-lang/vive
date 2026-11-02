@@ -11,8 +11,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 WIDTHS = (8, 16, 32, 64)
 MASK = (1 << 64) - 1
-SOURCE = """import storage
-proc shift in val:word count:word extend:word out?:word ok = out err =
+SOURCE = """proc shift in val:word count:word extend:word out?:word ok = out err =
   eq extend 1 -> extension shift
 extension:
   sext val val {width}

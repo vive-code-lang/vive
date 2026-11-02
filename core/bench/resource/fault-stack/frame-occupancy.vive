@@ -1,4 +1,3 @@
-import storage
 opaque File
 
 proc transfer in n:word ok n err n

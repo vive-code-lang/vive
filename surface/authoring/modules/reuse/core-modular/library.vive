@@ -1,4 +1,3 @@
-import storage
 proc advance in n:word k:word tag?:word value?:word ok = tag value err =
   locals total:word
   le n 7 else failed

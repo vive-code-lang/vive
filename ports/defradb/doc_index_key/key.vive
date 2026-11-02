@@ -1,5 +1,3 @@
-import storage
-
 # A zero short ID omits the numeric segment. Alias prefixes end in a slash.
 proc doc_index_key in dst:mutbytes val id:word alias:word used?:word ok = used err =
   locals header:word tag:word wire:word size:word cap:word pos:word octet:word

@@ -1,5 +1,3 @@
-import storage
-
 private foreign trusted nounwind proc choose c vf_choose in mode:word first?:word kept:word second?:word common?:word unused?:word ok common kept first mode err common second mode
 private foreign trusted nounwind proc sample c vf_sample in left:word right:word kept?:word ok left right kept err left right
 

@@ -1,5 +1,3 @@
-import storage
-
 resource Transaction site:word serial:word
 resource Prepared tx:Transaction
 resource CommitTicket tx:Transaction

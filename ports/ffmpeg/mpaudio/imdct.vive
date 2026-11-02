@@ -5,7 +5,6 @@
 # GNU LGPL 2.1 or (at your option) any later version, without warranty.
 # See ../upstream/licenses/COPYING.LGPLv2.1.
 
-import storage
 
 # All DSP words and native window coefficients use the caller's byte order.
 # A long subband uses 18 temporary words, always local to this call. Its

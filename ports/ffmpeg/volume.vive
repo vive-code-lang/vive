@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
 # right shift extracts an all-zero or all-one sign mask for the saturation.
 private proc clip_s16 in sample:word ok = err =

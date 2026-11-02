@@ -33,7 +33,7 @@ def main():
                 assert ref==dict(status='ok',result=total),(n,deny,ref,total)
                 subprocess.run([tmp/'check',str(n),str(deny),str(total)],check=True)
         for op,decl,borrow in [('owner.grow','data:owner','ref.local r data'),('slots.reserve','data:slots<owner>','slots.borrow r data 3 else done')]:
-            bad=tmp/'bad.vive'; bad.write_text(f'import storage\nproc bad in {decl} ok = err =\n locals r:ref<owner>\n {borrow}\n {op} data 64 else close\nclose:\n drop r\ndone:\n return ok\nend\n')
+            bad=tmp/'bad.vive'; bad.write_text(f'proc bad in {decl} ok = err =\n locals r:ref<owner>\n {borrow}\n {op} data 64 else close\nclose:\n drop r\ndone:\n return ok\nend\n')
             p=subprocess.run([BIN/'vive','check',bad],capture_output=True,text=True)
             assert p.returncode==1 and 'live read span or reference' in p.stderr,p.stderr
         print('27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection')

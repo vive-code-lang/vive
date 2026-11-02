@@ -1,5 +1,3 @@
-import storage
-
 # Equal UTF-8 strings have equal bytes. Stop at the first unequal byte.
 proc text_equal in left:bytes right:bytes equal?:word ok = equal err =
   locals n:word m:word i:word a:word b:word

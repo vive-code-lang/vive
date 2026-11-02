@@ -1,4 +1,3 @@
-import storage
 import ../bootstrap_typed_collection/collection.vive
 
 private record TypedScan next:word remaining:word mode:word slot:word operand:Field

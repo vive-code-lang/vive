@@ -1,4 +1,3 @@
-import storage
 import ../../../../core/std/owned_deque.vive
 
 proc roundtrip in cap:word n:word out?:word ok cap n out err cap n

@@ -64,12 +64,13 @@ class TreeProbe:
     def emit(self):
         origins = {}
         body = emit_private(self.plan, self.parsed.name.text, origins=origins)
+        prefix = 'import '+self.library.import_path+'\n\n'
         rows = []
         for line, path in origins.items():
             token = self.positions.get(path, self.parsed.name)
-            rows.append(dict(core_line=line+3, line=token.line, column=token.column,
+            rows.append(dict(core_line=line+prefix.count('\n'), line=token.line, column=token.column,
                              **({'source': token.source} if token.source else {})))
-        return 'import storage\nimport '+self.library.import_path+'\n\n'+body, rows
+        return prefix+body, rows
 
 
 def parse(source, *, source_name=None, result_mode='named'):

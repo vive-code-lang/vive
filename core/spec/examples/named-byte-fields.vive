@@ -1,5 +1,3 @@
-import storage
-
 bytefields Header 8 kind:u8@0 length:u32be@1
 
 proc header_kind in src:bytes value?:word ok = value err =

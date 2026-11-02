@@ -1,5 +1,3 @@
-import storage
-
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
 proc sha1_start in context:mutbytes ok = err =

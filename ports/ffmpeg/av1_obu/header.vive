@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import storage
 
 # The AV1 size field contains at most eight seven-bit groups. The eighth
 # contributes its payload bits even when its continuation bit is set.

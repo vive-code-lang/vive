@@ -1,5 +1,3 @@
-import storage
-
 resource Ticket number:word
 private record Box<T> item:T
 private record Phantom<T> marker:word

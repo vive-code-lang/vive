@@ -3,7 +3,6 @@
 # mpegaudiodsp_data.c and mpegaudiodsp_template.c. Copyright (c) 2001,
 # 2002 Fabrice Bellard and the FFmpeg contributors. GNU LGPL 2.1 or any
 # later version, without warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
-import storage
 
 # Fixed high-word cosine multipliers and their compensating input shifts,
 # ordered by butterfly pass and position within the half-block.
