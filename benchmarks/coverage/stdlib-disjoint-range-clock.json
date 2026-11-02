@@ -1,0 +1,42 @@
+[
+  {
+    "id": "stdlib-disjoint-range-reversal-clock",
+    "source": "benchmarks/studies/stdlib/disjoint_range_clock/original-paired.tsv",
+    "title": "Two range reversals and refusal in two linked layouts",
+    "metrics": [
+      "nanoseconds per marked batch of two-range visits",
+      "paired checked/Rust elapsed median and inclusive quartiles",
+      "complete root digest",
+      "whole-child CPU/wall utilization and sibling busy ticks"
+    ],
+    "evidence": [
+      "101951c72:core/bench/slice-disjoint/measure.vive",
+      "929e82b51:core/Vive/Values/Native.lean",
+      "benchmarks/studies/stdlib/disjoint_range_clock/inputs.json",
+      "benchmarks/studies/stdlib/disjoint_range_clock/workload.vive",
+      "benchmarks/studies/stdlib/disjoint_range_clock/stock.rs",
+      "benchmarks/studies/stdlib/disjoint_range_clock/clock.c",
+      "benchmarks/studies/stdlib/disjoint_range_clock/driver.c",
+      "benchmarks/studies/stdlib/disjoint_range_clock/original.json.gz",
+      "benchmarks/studies/stdlib/disjoint_range_clock/original-paired.tsv",
+      "benchmarks/studies/stdlib/disjoint_range_clock/qualification-linux.json",
+      "benchmarks/studies/stdlib/disjoint_range_clock/README.md"
+    ],
+    "cases": [
+      "std-slice-disjoint-gapped",
+      "std-slice-disjoint-nested-reversed",
+      "std-slice-disjoint-overlap-refused"
+    ],
+    "studies": [
+      "stdlib-gapped-disjoint-ranges"
+    ],
+    "scope": "A fresh 65,536-word root surrounds the actual marked batch. Four range geometries cross two linked clock/kernel placements. The two long spans each contain 16,384 words. The bounded and full clocks retain the original C driver, checked callback, Rust get_disjoint_mut control, complete post-mark digest and marker-only controls. Historical mode regrades all 222 physical child records and 64 admitted pairs. The neighboring marked guest counts and three modern native operation shapes have distinct observers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/disjoint_range_clock/run.py"
+      ]
+    }
+  }
+]
