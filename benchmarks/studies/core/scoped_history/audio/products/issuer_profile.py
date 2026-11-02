@@ -2,6 +2,7 @@
 """Attribute the two frozen compilers' instruction counts to measured work and shared function families."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -62,27 +63,25 @@ def family(function):
     return "Other"
 
 
-def controls(role, core, out):
-    source = out / (role + ".vive")
-    directive = "import storage\n\n" if role == "before" else ""
-    source.write_text(directive + "proc passthrough in value:word out?:word ok = out err =\n  set out value\n  return ok\nend\n")
+def control(role, name, core, out):
+    arguments = []
+    if name == "one-word":
+        source = out / (role + ".vive")
+        directive = "import storage\n\n" if role == "before" else ""
+        source.write_text(directive + "proc passthrough in value:word out?:word ok = out err =\n  set out value\n  return ok\nend\n")
+        arguments = ["export", source, "passthrough", "vive_port_entry"]
     binary = core / ".lake/build/bin/nativeC"
     env = os.environ | {"LEAN_NUM_THREADS": "1", "VIVE_STDLIB": str(core / "std")}
-    observations = {}
-    for name, arguments in (("usage", []), ("one-word", ["export", source, "passthrough", "vive_port_entry"])):
-        profile = out / f"{role}-{name}.callgrind"
-        command = ["valgrind", "--tool=callgrind", "--quiet", "--callgrind-out-file=" + str(profile), binary, *arguments]
-        process = subprocess.run(command, capture_output=True, env=env)
-        if name == "usage":
-            if process.returncode == 0 or b"usage:" not in process.stderr:
-                raise ValueError(f"{role} did not report its normal usage diagnostic")
-        else:
-            process.check_returncode()
-        total, costs = exclusive_instructions(profile)
-        observations[name] = {
-            "ir": total, "output_c_bytes": len(process.stdout), "largest_self_functions": costs.most_common(12),
-        }
-    return observations
+    profile = out / f"{role}-{name}.callgrind"
+    command = ["valgrind", "--tool=callgrind", "--quiet", "--callgrind-out-file=" + str(profile), binary, *arguments]
+    process = subprocess.run(command, capture_output=True, env=env)
+    if name == "usage":
+        if process.returncode == 0 or b"usage:" not in process.stderr:
+            raise ValueError(f"{role} did not report its normal usage diagnostic")
+    else:
+        process.check_returncode()
+    total, costs = exclusive_instructions(profile)
+    return {"ir": total, "output_c_bytes": len(process.stdout), "largest_self_functions": costs.most_common(12)}
 
 
 def main():
@@ -91,18 +90,26 @@ def main():
                         help="result directory of core-select-store-issuer with both frozen compilers")
     parser.add_argument("--before-core", type=Path, required=True)
     parser.add_argument("--after-core", type=Path, default=ROOT / "core")
+    parser.add_argument("--full", action="store_true", help="read all prepared application roots and run the four controls serially")
+    parser.add_argument("--jobs", type=int, help="override concurrent controls, capped by the available CPUs")
     parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "vive-selected-issuer-profile")
     args = parser.parse_args()
     work = args.out.resolve()
     work.mkdir(parents=True, exist_ok=True)
     cores = {"before": args.before_core.resolve(), "after": args.after_core.resolve()}
     result = {"controls": {}, "roots": {}}
-    for role, core in cores.items():
-        for name, row in controls(role, core, work).items():
-            result["controls"].setdefault(name, {})[role] = row
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    jobs = args.jobs if args.jobs is not None else (1 if args.full else 4)
+    with ThreadPoolExecutor(max_workers=min(jobs, cpus, 4)) as pool:
+        pending = {(role, name): pool.submit(control, role, name, core, work)
+                   for role, core in cores.items() for name in ("usage", "one-word")}
+        for (role, name), future in pending.items():
+            result["controls"].setdefault(name, {})[role] = future.result()
 
     rows = json.loads((args.profiles / "result.json").read_text())["rows"]
-    for root in sorted({row["root"] for row in rows}):
+    available = dict.fromkeys(row["root"] for row in rows)
+    roots = sorted(available) if args.full else list(available)[:1]
+    for root in roots:
         totals = {}
         grouped = {}
         by_role = {}

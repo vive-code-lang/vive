@@ -179,7 +179,7 @@
       "benchmarks/studies/core/scoped_history/audio/products/sources.json"
     ],
     "cases": [],
-    "scope": "Separate process startup and one-word checked export from the seven measured public application exports. Compare exclusive work in the same optimizer and runtime function families across both frozen compilers.",
+    "scope": "Count whole-process instructions for live startup and one-word exports on both frozen compilers, using up to four available CPUs. Compare exclusive work on the first prepared application root pair (CID text encode). --full restores serial controls and all seven original root pairs.",
     "replay": {
       "cwd": ".",
       "argv": [

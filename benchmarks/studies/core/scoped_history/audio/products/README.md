@@ -23,6 +23,7 @@ Choose a persistent output directory with `--out`. The first call builds the pin
 | `core-select-store-gray` | Three-frame prefix, 65×37, encode/decode at O3 | Seven frames, three sizes, encode/decode at GCC O2/O3 |
 | `core-select-store-ffv1-v3` | Two-frame Rice encode/decode prefix | Six frames × three repetitions, Rice/range/custom10, encode/decode at GCC O2 |
 | `core-select-store-issuer` | One whole `nativeC export` | Seven exports twice per compiler |
+| `core-scoped-export-profile` | Four live compiler controls and the first prepared root pair (CID text `encode`) | `--full` runs the controls serially and reads all seven original root pairs |
 | `core-scoped-compiler-products` | Selected direct FIR, CID and FFV1 C exports | All 93 C products from three reconstructed compilers |
 | `core-integer-fir-mode-specialization` | Two contrasting original callback inputs | All 16, dynamic/width/endian/combined checked dispatch |
 
@@ -40,7 +41,7 @@ The original stream has seven arms. `parent` is the pre-affine compiler’s FIR.
 ./benchmarks/bench study core-scoped-export-profile --profiles /tmp/export --before-core /path/to/pre/core --after-core core
 ```
 
-Callbacks are counted in separately linked observed executables. Instruction runs mark only the driver’s original interval. FFV1 v3 reports complete process and checked-plane clocks plus plane calls. Compiler instructions cover the entire one-shot export, including startup. `core-scoped-export-profile` measures an empty invocation and a one-word checked export, then reads exclusive Callgrind costs for the original application exports. The source and generated C in each output directory can be inspected alongside the matching profiles.
+Callbacks are counted in separately linked observed executables. Instruction runs mark only the driver’s original interval. FFV1 v3 reports complete process and checked-plane clocks plus plane calls. Compiler instructions cover the entire one-shot export, including startup. `core-scoped-export-profile` measures the usage refusal and a one-word checked export on both compilers, then reads exclusive Callgrind costs from a matched application root pair. The four independent controls run concurrently on up to four available CPUs. `--jobs 1` runs one control at a time. `--full` restores the original serial control schedule and all seven pairs. The source and generated C in each output directory can be inspected alongside the matching profiles.
 
 ## Original sources and comparisons
 
