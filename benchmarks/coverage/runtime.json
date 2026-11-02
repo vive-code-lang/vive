@@ -630,5 +630,781 @@
         "foreign-buffers"
       ]
     }
+  },
+  {
+    "id": "runtime-owned-collection-heap",
+    "source": "core/bench/owned-collections/run.py",
+    "title": "Physical allocations and peak live bytes in owned maps and deques",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/owned-collections/allocations.tsv",
+      "core/bench/owned-collections/oracle.py",
+      "core/bench/owned-collections/map.vive",
+      "core/bench/owned-collections/deque.vive",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/owned-vector/driver.c"
+    ],
+    "cases": [
+      "deque-owned-grow",
+      "hash-map-owned-grow",
+      "hash-map-owned-reserved",
+      "hash-map-owned-reserved-4096"
+    ],
+    "scope": "Run complete original growing-deque and growing/reserved-map lifecycles at 33 and 4,096 records in Core, C++ and Rust. The glibc observer counts malloc, calloc, initial realloc, live resize, frees and payload-size requests. Peak is the largest sum of requested bytes live after an observed allocation call. A successful live realloc replaces the old size. Total requested bytes include its full new request. Digest, payload lower bound and zero final live bytes are checked.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "owned-collection-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-owned-collection-profile",
+    "source": "core/bench/owned-collections/profile.py",
+    "title": "Cache, branch and instruction profiles for owned deque, map and set entries",
+    "metrics": [
+      "instructions",
+      "data_reads",
+      "data_writes",
+      "cache_misses",
+      "conditional_branches",
+      "branch_misses"
+    ],
+    "evidence": [
+      "core/bench/owned-collections/profile.tsv",
+      "core/bench/owned-collections/profile.py",
+      "core/bench/owned-collections/deque.vive",
+      "core/bench/owned-collections/map.vive",
+      "core/bench/owned-collections/set.vive",
+      "core/bench/owned-collections/collections.cpp",
+      "core/bench/owned-collections/collections.rs"
+    ],
+    "cases": [
+      "deque-owned-grow",
+      "hash-map-owned-reserved-4096",
+      "hash-set-owned-reserved-4096"
+    ],
+    "scope": "Run the original 4,096-record growing deque, ordered reserved map and ordered reserved set with all three release implementations. Callgrind collects instructions, data reads/writes, simulated L1 read/write misses, conditional branches and simulated branch misses only inside the exported entry and its callees. Each binary checks the full digest. The x86-64 controls target v3 and preserve per-entry Callgrind files for annotation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "owned-collection-profile"
+      ]
+    }
+  },
+  {
+    "id": "runtime-map-entry-heap",
+    "source": "core/bench/map-entry/measure.py",
+    "title": "Heap costs of cached and composed hash-map entry tickets",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/map-entry/measure.py",
+      "core/bench/map-entry/entry_hits.vive",
+      "core/bench/map-entry/entry_misses.vive",
+      "core/bench/map-entry/cached.vive",
+      "core/bench/map-entry/composed.vive",
+      "core/bench/map-entry/results/allocations.tsv",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [
+      "hash-map-entry-hits-ordered-grow",
+      "hash-map-entry-hits-permuted-grow",
+      "hash-map-entry-hits-ordered-reserved",
+      "hash-map-entry-hits-permuted-reserved",
+      "hash-map-entry-misses-ordered-grow",
+      "hash-map-entry-misses-permuted-grow",
+      "hash-map-entry-misses-ordered-reserved",
+      "hash-map-entry-misses-permuted-reserved"
+    ],
+    "scope": "Replay both historical entry distributions, ordered and permuted probes, and growing and reserved backing. Core runs the original cached ticket and composed lookup clients alongside C++ and Rust. Each complete 128- or 4,096-record lifecycle checks its independent digest, payload-size requests, balanced release count and zero remaining live bytes. The observer records actual initial and live realloc calls, total requested bytes and peak live requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "map-entry-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-fifo-heap",
+    "source": "core/bench/compare-fifo/measure.py",
+    "title": "Physical heap costs of ring and two-buffer FIFO schedules",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/compare-fifo/measure.py",
+      "core/bench/compare-fifo/api.vive",
+      "core/bench/compare-fifo/deque-api.vive",
+      "core/bench/compare-fifo/pattern.vive",
+      "core/bench/compare-fifo/results/allocations.tsv",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [
+      "fifo-words-fill-drain",
+      "fifo-words-batch-256",
+      "fifo-words-window-1024",
+      "fifo-words-early-drop",
+      "fifo-owners-fill-drain",
+      "fifo-owners-batch-256",
+      "fifo-owners-window-1024",
+      "fifo-owners-early-drop",
+      "fifo-ring-words-fill-drain",
+      "fifo-ring-words-batch-256",
+      "fifo-ring-words-window-1024",
+      "fifo-ring-words-early-drop",
+      "fifo-ring-owners-fill-drain",
+      "fifo-ring-owners-batch-256",
+      "fifo-ring-owners-window-1024",
+      "fifo-ring-owners-early-drop"
+    ],
+    "scope": "Measure the original word and owned queues under fill/drain, 256-item batching, sliding-window eviction and early teardown at 4,096 items. Core builds both the two-buffer FIFO and the original ring adapter. Rust and C++ execute the same schedules. Each independent digest and balanced physical release count is checked, including the owners discarded by early teardown. The output separates live realloc calls, requested byte totals and peak live requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "fifo-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-deque-growth-heap",
+    "source": "core/bench/deque-gap/measure.py",
+    "title": "Physical allocation and peak storage during wrapped ring growth",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/deque-gap/measure.py",
+      "core/bench/deque-gap/wrap_words.vive",
+      "core/bench/deque-gap/wrap_owners.vive",
+      "core/bench/deque-gap/wrap.vive",
+      "core/bench/deque-gap/results/allocations.tsv",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [
+      "wrap-words-head-zero",
+      "wrap-words-head-quarter",
+      "wrap-words-head-half",
+      "wrap-words-head-three-quarters",
+      "wrap-owners-head-zero",
+      "wrap-owners-head-quarter",
+      "wrap-owners-head-half",
+      "wrap-owners-head-three-quarters"
+    ],
+    "scope": "Fill a 4,096-resident word or owned ring, rotate to each of the four original head offsets, grow once and drain from alternating ends. Run the real Core, Rust and C++ entries. Check the complete drain digest and every allocation release. Count initial allocation, live resize, payload-size requests, total requested bytes and peak live requested bytes over each complete lifecycle.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "deque-growth-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-hash-storage-heap",
+    "source": "core/bench/hash-storage/measure.py",
+    "title": "Clear and refill owned hash backing",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/hash-storage/measure.py",
+      "core/bench/hash-storage/lifecycle.vive.in",
+      "core/bench/hash-storage/clock.rs",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/hash-storage/results/allocations.tsv"
+    ],
+    "cases": [
+      "hash-storage-map-word-keep",
+      "hash-storage-map-word-clear",
+      "hash-storage-map-word-clear-refill",
+      "hash-storage-map-word-sparse-clear-refill",
+      "hash-storage-map-word-empty-reserved-clear",
+      "hash-storage-map-word-empty-reserved-drop-4096",
+      "hash-storage-map-owner-keep",
+      "hash-storage-map-owner-clear",
+      "hash-storage-map-owner-clear-refill",
+      "hash-storage-map-owner-sparse-clear-refill",
+      "hash-storage-map-owner-empty-reserved-clear",
+      "hash-storage-map-owner-empty-reserved-drop-4096",
+      "hash-storage-set-word-keep",
+      "hash-storage-set-word-clear",
+      "hash-storage-set-word-clear-refill",
+      "hash-storage-set-word-sparse-clear-refill",
+      "hash-storage-set-word-empty-reserved-clear",
+      "hash-storage-set-word-empty-reserved-drop-4096",
+      "hash-storage-set-owner-keep",
+      "hash-storage-set-owner-clear",
+      "hash-storage-set-owner-clear-refill",
+      "hash-storage-set-owner-sparse-clear-refill",
+      "hash-storage-set-owner-empty-reserved-clear",
+      "hash-storage-set-owner-empty-reserved-drop-4096"
+    ],
+    "scope": "Observe the five retained keep/clear/refill/empty policies for 256-entry word and owner maps and sets. The counter includes construction, clearing, optional refill and teardown in one public entry. The replay uses the suite\u2019s registered Core source generator, Clang++ and Rust controls, independent historical digest and owned-payload expectations. It reports actual allocations, frees, live reallocations, total requested bytes and peak live requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "hash-storage-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-hash-drain-heap",
+    "source": "core/bench/hash-drain/measure.py",
+    "title": "Drain, close and reuse owned hash backing",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/hash-drain/measure.py",
+      "core/bench/hash-drain/lifecycle.vive.in",
+      "core/bench/hash-drain/clock.rs",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/hash-drain/results/map_owner-allocations.tsv",
+      "core/bench/hash-drain/results/map_word-allocations.tsv",
+      "core/bench/hash-drain/results/set_owner-allocations.tsv",
+      "core/bench/hash-drain/results/set_word-allocations.tsv"
+    ],
+    "cases": [
+      "hash-drain-map-word-keep",
+      "hash-drain-map-word-close-unread",
+      "hash-drain-map-word-full",
+      "hash-drain-map-word-first-16",
+      "hash-drain-map-word-half",
+      "hash-drain-map-word-holes-refill",
+      "hash-drain-map-word-empty-reserved",
+      "hash-drain-map-owner-keep",
+      "hash-drain-map-owner-close-unread",
+      "hash-drain-map-owner-full",
+      "hash-drain-map-owner-first-16",
+      "hash-drain-map-owner-half",
+      "hash-drain-map-owner-holes-refill",
+      "hash-drain-map-owner-empty-reserved",
+      "hash-drain-set-word-keep",
+      "hash-drain-set-word-close-unread",
+      "hash-drain-set-word-full",
+      "hash-drain-set-word-first-16",
+      "hash-drain-set-word-half",
+      "hash-drain-set-word-holes-refill",
+      "hash-drain-set-word-empty-reserved",
+      "hash-drain-set-owner-keep",
+      "hash-drain-set-owner-close-unread",
+      "hash-drain-set-owner-full",
+      "hash-drain-set-owner-first-16",
+      "hash-drain-set-owner-half",
+      "hash-drain-set-owner-holes-refill",
+      "hash-drain-set-owner-empty-reserved"
+    ],
+    "scope": "Observe all seven original drain policies, including partial and full consumption, closing an unread drain, holes, refill and initially empty storage. Each 256-entry word/owner map/set starts and ends inside one observed public call. The replay uses the suite\u2019s registered Core source generator, Clang++ and Rust controls, independent historical digest and owned-payload expectations. It reports actual allocations, frees, live reallocations, total requested bytes and peak live requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "hash-drain-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-hash-resize-heap",
+    "source": "core/bench/hash-resize/measure.py",
+    "title": "Reserve and shrink live hash backing",
+    "metrics": [
+      "allocation",
+      "peak_heap_bytes",
+      "payload_allocations",
+      "requested_bytes"
+    ],
+    "evidence": [
+      "core/bench/hash-resize/measure.py",
+      "core/bench/hash-resize/lifecycle.vive.in",
+      "core/bench/hash-resize/clock.rs",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/hash-resize/results/map_owner-allocations.tsv",
+      "core/bench/hash-resize/results/map_word-allocations.tsv",
+      "core/bench/hash-resize/results/set_owner-allocations.tsv",
+      "core/bench/hash-resize/results/set_word-allocations.tsv"
+    ],
+    "cases": [
+      "hash-resize-map-word-initial-reserve",
+      "hash-resize-map-word-late-reserve",
+      "hash-resize-map-word-reserve-with-holes",
+      "hash-resize-map-word-shrink-to-fit",
+      "hash-resize-map-word-shrink-to",
+      "hash-resize-map-word-reserve-zero",
+      "hash-resize-map-word-shrink-noop",
+      "hash-resize-map-owner-initial-reserve",
+      "hash-resize-map-owner-late-reserve",
+      "hash-resize-map-owner-reserve-with-holes",
+      "hash-resize-map-owner-shrink-to-fit",
+      "hash-resize-map-owner-shrink-to",
+      "hash-resize-map-owner-reserve-zero",
+      "hash-resize-map-owner-shrink-noop",
+      "hash-resize-set-word-initial-reserve",
+      "hash-resize-set-word-late-reserve",
+      "hash-resize-set-word-reserve-with-holes",
+      "hash-resize-set-word-shrink-to-fit",
+      "hash-resize-set-word-shrink-to",
+      "hash-resize-set-word-reserve-zero",
+      "hash-resize-set-word-shrink-noop",
+      "hash-resize-set-owner-initial-reserve",
+      "hash-resize-set-owner-late-reserve",
+      "hash-resize-set-owner-reserve-with-holes",
+      "hash-resize-set-owner-shrink-to-fit",
+      "hash-resize-set-owner-shrink-to",
+      "hash-resize-set-owner-reserve-zero",
+      "hash-resize-set-owner-shrink-noop"
+    ],
+    "scope": "Observe all seven original reserve, shrink-to-fit, shrink-to-floor and no-op requests on 256-entry word and owner maps/sets, including holes and live reallocation. The replay uses the suite\u2019s registered Core source generator, Clang++ and Rust controls, independent historical digest and owned-payload expectations. It reports actual allocations, frees, live reallocations, total requested bytes and peak live requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "hash-resize-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-hash-traversal-heap",
+    "title": "Hash map and set traversal allocations",
+    "source": "core/bench/map-iteration/results/allocations.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/map-iteration/measure.py",
+      "core/bench/map-iteration/results/allocations.tsv",
+      "addd9feb65:core/bench/set-iteration/results/allocations.tsv",
+      "benchmarks/cases/std_hash_common/set_iteration/workload.vive",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [
+      "hash-map-iter-words-shared-dense",
+      "hash-map-iter-words-consume-dense",
+      "hash-map-iter-words-shared-sparse",
+      "hash-map-iter-words-consume-sparse",
+      "hash-map-iter-owners-shared-dense",
+      "hash-map-iter-owners-consume-dense",
+      "hash-map-iter-owners-shared-sparse",
+      "hash-map-iter-owners-consume-sparse",
+      "hash-set-words-iteration-shared-dense",
+      "hash-set-words-iteration-consuming-dense",
+      "hash-set-words-iteration-shared-sparse",
+      "hash-set-words-iteration-consuming-sparse",
+      "hash-set-owners-iteration-shared-dense",
+      "hash-set-owners-iteration-consuming-dense",
+      "hash-set-owners-iteration-shared-sparse",
+      "hash-set-owners-iteration-consuming-sparse"
+    ],
+    "scope": "Build and fully dispose word and owner maps and sets at 33 and 4,096 keys. Each full or sparse bank is traversed through its shared or consuming entry. The glibc interposer observes allocation, resize, release, peak requested and final live bytes on Vive, Rust and C++.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "hash-traversal-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-sequence-traversal-heap",
+    "title": "Vector, ring and linked-list traversal allocations",
+    "source": "core/bench/sequence-reads/results/allocator-calls.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/results/allocations.tsv",
+      "core/bench/deque-iteration/results/allocations.tsv",
+      "core/bench/linked-list/iteration-results/allocations.tsv",
+      "core/bench/sequence-reads/results/allocator-calls.tsv",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [
+      "vector-iter-words-back",
+      "vector-iter-words-both",
+      "vector-iter-words-collect",
+      "vector-iter-owners-back",
+      "vector-iter-owners-both",
+      "vector-iter-owners-collect",
+      "ring-words-straight-alternating",
+      "ring-words-wrapped-alternating",
+      "ring-words-wrapped-front",
+      "ring-words-wrapped-back",
+      "ring-words-partial-drop",
+      "ring-words-partial-finish",
+      "ring-owners-straight-alternating",
+      "ring-owners-wrapped-alternating",
+      "ring-owners-wrapped-front",
+      "ring-owners-wrapped-back",
+      "ring-owners-partial-drop",
+      "ring-owners-partial-finish",
+      "list-iterate-build-drop",
+      "list-iterate-shared-forward",
+      "list-iterate-shared-repeated",
+      "list-iterate-shared-alternating",
+      "list-iterate-consuming",
+      "list-iterate-partial-drop",
+      "list-iterate-partial-finish",
+      "sequence-deque-index",
+      "sequence-list-forward",
+      "sequence-list-reverse"
+    ],
+    "scope": "Run every archived traversal mode at 33 and 4,096 items, with 32 and 4,096 for the random-index read that masks a power-of-two length. The physical heap observer surrounds construction, traversal and disposal on Vive, Rust and C++. Report each allocation class separately, including sixteen-byte payloads, resizes and peak requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "sequence-traversal-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-btree-consuming-heap",
+    "title": "Ordered consuming traversal allocations",
+    "source": "core/bench/btree-into/results/allocations.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/btree-into/results/allocations.tsv",
+      "core/bench/btree-into/measure.py",
+      "core/bench/btree-into/into.vive",
+      "core/bench/btree-into/check.py"
+    ],
+    "cases": [
+      "btree-map-consume",
+      "btree-set-consume"
+    ],
+    "scope": "Map and set lifecycles build, prune, drop, consume front or back, alternate, or stop partway at 33 and 4,096 keys. Vive, Rust and C++ run the original operation and independent digest. Count successful heap requests, actual frees, resizes, payload allocations and peak requested bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "btree-consuming-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-btree-clear-heap",
+    "title": "Ordered clear and replacement live heap",
+    "source": "core/bench/btree-into/results/clear-memory.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/btree-into/results/clear-memory.tsv",
+      "core/bench/btree-into/results/clear-allocations.tsv",
+      "core/bench/btree-into/clear_clock.vive",
+      "core/bench/btree-into/clear_clock.rs",
+      "core/bench/owned-vector/alloc_audit.h"
+    ],
+    "cases": [
+      "btree-map-clear",
+      "btree-map-clear-reuse"
+    ],
+    "scope": "Sample live blocks, requested bytes and glibc usable bytes at each original tree-length observation and after disposal. Run every clear, fresh replacement and retained-capacity mode for maps and sets at 33 and 4,096 keys. The historical Rust subjects exercise ordinary clear and replacement. Peak requested bytes include the full lifecycle.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "btree-clear-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-vector-traversal-instructions",
+    "title": "Vector iterator dispatch guest instructions",
+    "source": "core/bench/vector-iteration/results/profile/counts.txt",
+    "metrics": [
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/results/profile/counts.txt",
+      "core/bench/vector-iteration/iter_words.vive",
+      "core/bench/vector-iteration/controls.cpp",
+      "core/bench/vector-iteration/controls.rs"
+    ],
+    "cases": [
+      "vector-iter-words-back",
+      "vector-iter-words-both"
+    ],
+    "scope": "Callgrind counts the exported vector lifecycle over 4,096 words on Vive, C++ and Rust. Forward, reverse and alternating traversal use the archived independent digest. Preparation by the process driver sits outside the selected symbol.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "vector-traversal-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-vector-reverse-instructions",
+    "title": "Fixed reverse iterator instructions and text",
+    "source": "core/bench/vector-iteration/results/back-only/profiles/counts.txt",
+    "metrics": [
+      "instruction count",
+      "code size"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/results/back-only/RESULTS.md",
+      "core/bench/vector-iteration/results/back-only/profiles/counts.txt",
+      "core/bench/vector-iteration/results/back-only/sources/public.vive",
+      "core/bench/vector-iteration/results/back-only/sources/raw.vive",
+      "core/bench/vector-iteration/results/back-only/sources/direct.vive"
+    ],
+    "cases": [
+      "vector-iter-fixed-back",
+      "vector-iter-words-back"
+    ],
+    "scope": "Recompile the dynamic entry and the three archived fixed-reverse Core sources. Compare their exported lifecycles and the fixed Rust and C++ controls on 4,096 words. Record each fixed Core object\u2019s native text size alongside measured guest instructions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "vector-reverse-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-list-clear-instructions",
+    "title": "Clear a prepared owning linked list",
+    "source": "core/bench/linked-list/clear_cost.vive",
+    "metrics": [
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/linked-list/profile_clear.py",
+      "core/bench/linked-list/clear_cost.vive",
+      "core/bench/linked-list/clear_cost.rs",
+      "core/bench/utf8-owned-bytes/meter.c"
+    ],
+    "cases": [
+      "list-clear-sequential",
+      "list-clear-mixed-holes-refill"
+    ],
+    "scope": "Use the original marker around clear on 0, 9, 255 and 1,023 boxed two-word residents. Mixed front/back fill and holes exercise physical and logical order. Setup, partial removal, refill and final destruction are outside the measured region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "list-clear-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-heap-traversal-instructions",
+    "title": "Heap iterator, clone and exhaustion instructions",
+    "source": "core/bench/heap-storage/iterator_cost.c",
+    "metrics": [
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/heap-storage/profile_iterator.py",
+      "core/bench/heap-storage/iterator_cost.c",
+      "core/bench/heap-storage/probe.vive",
+      "core/bench/heap-storage/iterator.rs"
+    ],
+    "cases": [
+      "heap-iterator-forward",
+      "heap-iterator-reverse",
+      "heap-iterator-cloned-alternating",
+      "heap-iterator-exhausted-clone"
+    ],
+    "scope": "Count the original five marked owning heap lifecycles on 9 to 127 records. Forward, reverse, alternating and cloning after exhaustion compare both measured arms with the independent Rust observer, including selected identity and remaining length.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "heap-traversal-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-deque-drain-instructions",
+    "title": "Deque drain whole and operation instructions",
+    "source": "core/bench/deque-drain/results/drain.tsv",
+    "metrics": [
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/deque-drain/cost.py",
+      "core/bench/deque-drain/results/drain.tsv",
+      "core/bench/deque-drain/client.py",
+      "core/bench/deque-drain/cost.cpp",
+      "core/bench/deque-drain/cost.rs",
+      "core/bench/owned-vector/scoped_ir.py"
+    ],
+    "cases": [
+      "deque-drain-word-near-front",
+      "deque-drain-word-near-back",
+      "deque-drain-word-partial-alternating",
+      "deque-drain-owner-near-front",
+      "deque-drain-owner-near-back",
+      "deque-drain-owner-partial-alternating"
+    ],
+    "scope": "Measure 256-word or owning-element rings on Vive, Rust and C++. Resolve the original checked worker and count its outlined region separately from the full lifecycle. Match the inclusive call edge, the independent digest and each selected drain or filter schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "deque-drain-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-deque-filter-instructions",
+    "title": "Deque filter whole and operation instructions",
+    "source": "core/bench/deque-filter/results/retain.tsv",
+    "metrics": [
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/deque-filter/cost.py",
+      "core/bench/deque-filter/results/retain.tsv",
+      "core/bench/deque-filter/client.py",
+      "core/bench/deque-filter/cost.cpp",
+      "core/bench/deque-filter/cost.rs",
+      "core/bench/owned-vector/scoped_ir.py"
+    ],
+    "cases": [
+      "deque-filter-word-keep-all",
+      "deque-filter-word-early-close",
+      "deque-filter-word-mutate",
+      "deque-filter-word-replace",
+      "deque-filter-owner-keep-all",
+      "deque-filter-owner-early-close",
+      "deque-filter-owner-mutate",
+      "deque-filter-owner-replace"
+    ],
+    "scope": "Measure 256-word or owning-element rings on Vive, Rust and C++. Resolve the original checked worker and count its outlined region separately from the full lifecycle. Match the inclusive call edge, the independent digest and each selected drain or filter schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "deque-filter-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-slice-iterator-counters",
+    "title": "Resident borrowed iteration heap and branch behavior",
+    "source": "core/bench/slice-iter/traversal/results/allocations.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint",
+      "instruction count",
+      "conditional_branches",
+      "simulated_l1_read_misses"
+    ],
+    "evidence": [
+      "core/bench/slice-iter/traversal/results/allocations.tsv",
+      "core/bench/slice-iter/traversal/owner-order/results/original-instructions.tsv",
+      "core/bench/slice-iter/traversal/owner-order/results/candidate-instructions.tsv",
+      "core/bench/slice-iter/traversal/owner-order/stock.cpp",
+      "core/bench/slice-chunks/traversal/fixture.c"
+    ],
+    "cases": [
+      "std-slice-iter-word-forward",
+      "std-slice-iter-word-reverse",
+      "std-slice-iter-word-alternating",
+      "std-slice-iter-word-nth",
+      "std-slice-iter-word-nth-back",
+      "std-slice-iter-owner-forward",
+      "std-slice-iter-owner-alternating",
+      "std-slice-iter-owner-nth-back",
+      "std-slice-iter-owner-reverse"
+    ],
+    "scope": "Prepare 4,096 words or separately boxed two-word residents before auditing. Three query traversals exercise every original Rust and Vive iterator mode and the three supported C++ directions. In the owning forward, reverse and alternating traversals, Callgrind counts the query symbol\u2019s instructions and conditional branches and simulates mispredictions and L1 data read misses.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "slice-iterator-counters"
+      ]
+    }
+  },
+  {
+    "id": "runtime-slice-chunk-counters",
+    "title": "Resident slice chunk and window allocations",
+    "source": "core/bench/slice-chunks/traversal/results/allocations.tsv",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/slice-chunks/traversal/results/allocations.tsv",
+      "core/bench/slice-chunks/traversal/measure.py",
+      "core/bench/slice-chunks/traversal/workload.vive",
+      "core/bench/slice-chunks/traversal/fixture.c"
+    ],
+    "cases": [
+      "std-slice-chunks-word-windows-three",
+      "std-slice-chunks-word-windows-alternating",
+      "std-slice-chunks-word-chunks-three",
+      "std-slice-chunks-word-chunks-alternating",
+      "std-slice-chunks-word-rchunks-alternating",
+      "std-slice-chunks-word-exact-remainder",
+      "std-slice-chunks-word-reverse-exact",
+      "std-slice-chunks-owner-windows-three",
+      "std-slice-chunks-owner-rchunks-alternating",
+      "std-slice-chunks-owner-reverse-exact"
+    ],
+    "scope": "Construct the 4,096-element word or separately owning input before the observer starts. Three queries run each of the twelve original window/chunk modes on Vive and Rust, verifying the independent window-count digest and measuring allocation calls, peak requested bytes and release during the query itself.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "slice-chunk-counters"
+      ]
+    }
   }
 ]

@@ -60,10 +60,10 @@ class Native:
                   "-Copt-level=3", "-Cpanic=abort", path, "-o", obj])
         return obj
 
-    def rust_library(self, path, name):
+    def rust_library(self, path, name, flags=()):
         obj = self.out / ("lib" + name + ".a")
         self.run([self.rust, "--edition=2021", "--crate-type=staticlib", "-Copt-level=3",
-                  "-Cpanic=abort", path, "-o", obj])
+                  "-Cpanic=abort", *flags, path, "-o", obj])
         return obj
 
     def link(self, name, objects, *, cpp=False):

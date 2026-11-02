@@ -30,7 +30,7 @@ def export(args, source, procedure, symbol, unit):
     unit.write_text(run(args.compiler, "export", source, procedure, symbol))
 
 
-def iterator(args, work):
+def iterator(args, work, issuer):
     source = ROOT / "core/bench/btree-iteration"
     sys.path.insert(0, str(source))
     import check
@@ -40,9 +40,9 @@ def iterator(args, work):
     for name, program in zip(("map", "set"), check.subjects(work, projected), strict=True):
         procedure = name + "_trace"
         unit = work / (procedure + ".c")
-        export(args, program, procedure, "vive_" + procedure, unit)
+        export(args, issuer.entry(procedure, program), procedure, "vive_" + procedure, unit)
         units.append(unit)
-    cc = [args.cc, "-O2", "-std=c11", "-I", args.runtime]
+    cc = [args.cc, "-O2", "-std=c11", "-I", issuer.runtime]
     native, stock = work / "native", work / "stock"
     run(*cc, "-include", source / "trace.h", *units, source / "caller.c", "-o", native)
     run(args.rustc, "--edition=2021", "-O", source / "stock.rs", "-o", stock)
@@ -94,12 +94,12 @@ def iterator(args, work):
     return counts
 
 
-def mutable(args, work):
+def mutable(args, work, issuer):
     source = ROOT / "core/bench/btree-mut"
     check = module("mutable_check", source / "check.py")
-    export(args, source / "history.vive", "mutable_image", "vive_mut_image", work / "unit.c")
+    export(args, issuer.entry("mutable_image", source / "history.vive"), "mutable_image", "vive_mut_image", work / "unit.c")
     native, stock = work / "native", work / "stock"
-    run(args.cc, "-O2", "-std=c11", "-I", work, "-I", args.runtime, source / "host.c", "-o", native)
+    run(args.cc, "-O2", "-std=c11", "-I", work, "-I", issuer.runtime, source / "host.c", "-o", native)
     run(args.rustc, "--edition=2021", "-O", source / "stock.rs", "-o", stock)
     maximum = check.MAX
     cases = [(n, mode, prune, 3 if api in (0, 5) else 0, 2*n if api in (0, 5) else maximum,
@@ -144,11 +144,14 @@ def main():
     parser.add_argument("--instructions", action="store_true", help="count original map/set or projection histories with Callgrind on Linux")
     args = parser.parse_args()
     args.compiler = args.compiler.resolve()
-    args.runtime = args.compiler.parents[3] / "runtime"
+    args.cxx = os.getenv("CXX", "clang++")
     if args.history == "mutable" and args.instructions:
         parser.error("mutable histories record allocations and exact owner identities")
     with tempfile.TemporaryDirectory(prefix="vive-btree-history-") as directory:
-        result = (mutable if args.history == "mutable" else iterator)(args, Path(directory).resolve())
+        work = Path(directory).resolve()
+        native_tools = module("btree_native_tools", ROOT / "benchmarks/studies/runtime/common.py")
+        issuer = native_tools.Native(args.compiler.parents[3], work, args)
+        result = (mutable if args.history == "mutable" else iterator)(args, work, issuer)
     print(json.dumps(dict(history=args.history, rustc=run(args.rustc, "--version").strip(), **result)))
 
 

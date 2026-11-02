@@ -33,7 +33,7 @@ struct fixture *state_make(uint64_t n,uint64_t mode) {
 
 bool state_query(const struct fixture *f,uint64_t mode,uint64_t *result) {
     vv_slice data=f->data;
-    return TRAVERSE(&data,&mode,result);
+    return TRAVERSE(&data,mode,result);
 }
 
 void state_drop(struct fixture *f) {

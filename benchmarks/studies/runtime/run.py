@@ -14,8 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from abi import borrow, cleanup, descriptor_choices, footprint, foreign_buffers, handoff_sizes, scalar_inputs, sparse
 from allocations import choice, set_heap
 from batch import batch, host_events
+from collection_counters import deque_growth_heap, fifo_heap, hash_lifecycle_heap, map_entry_heap, owned_heap, owned_profile
 from common import Native, ROOT
 from profiles import boxed, handoff
+from traversal_counters import STUDIES as TRAVERSAL_STUDIES
 from programs import collections, walk
 
 STUDIES = {
@@ -30,15 +32,24 @@ STUDIES = {
     "foreign": partial(footprint, study="foreign"),
     "foreign-buffers": foreign_buffers,
     "handoff": handoff,
+    "hash-drain-heap": partial(hash_lifecycle_heap, family="hash-drain"),
+    "hash-resize-heap": partial(hash_lifecycle_heap, family="hash-resize"),
+    "hash-storage-heap": partial(hash_lifecycle_heap, family="hash-storage"),
     "handoff-size": handoff_sizes,
     "host": partial(batch, kind="host"),
     "host-events": host_events,
+    "deque-growth-heap": deque_growth_heap,
+    "fifo-heap": fifo_heap,
+    "map-entry-heap": map_entry_heap,
+    "owned-collection-heap": owned_heap,
+    "owned-collection-profile": owned_profile,
     "pipeline": partial(batch, kind="pipeline"),
     "resources": partial(footprint, study="resources"),
     "scalar-inputs": scalar_inputs,
     "set-heap": set_heap,
     "sparse-move": sparse,
     "walk": walk,
+    **TRAVERSAL_STUDIES,
 }
 
 
