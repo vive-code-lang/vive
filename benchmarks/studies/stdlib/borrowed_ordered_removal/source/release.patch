@@ -1,0 +1,172 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+index bdda9562f..90a04e2e7 100644
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -651,19 +651,17 @@ invalid:
+   return err
+ end
+ 
+-proc btree_take<K:ord,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
+-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> slot:word found:word
++proc btree_remove_entry<K:ord,V> in tree:BTreeMap<K,V> query:ref<K> item?:KeyValue<K,V> ok tree query item err tree query
++  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word slot:word found:word
+   unpack tree nodes entries links root top_node free_node top free
+   set slot 0
+-  ref.local needle query
+-  call tree_delete<K,V> nodes entries needle root free_node slot -> hit miss
++  call tree_delete<K,V> nodes entries query root free_node slot -> hit miss
+ hit:
+   set found 1
+   jump close
+ miss:
+   set found 0
+ close:
+-  drop needle
+   call tree_shrink_root nodes root free_node else absent
+   eq found 0 -> absent take
+ take:
+@@ -677,6 +675,27 @@ absent:
+   return err
+ end
+ 
++proc btree_remove<K:ord,V> in tree:BTreeMap<K,V> query:ref<K> value?:V ok tree query value err tree query
++  locals pair:KeyValue<K,V> key:K
++  call btree_remove_entry<K,V> tree query pair else absent
++  unpack pair key value
++  drop key
++  return ok
++absent:
++  return err
++end
++
++proc btree_take<K:ord,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
++  locals needle:ref<K>
++  ref.local needle query
++  call btree_remove_entry<K,V> tree needle item else absent
++  drop needle
++  return ok
++absent:
++  drop needle
++  return err
++end
++
+ proc btree_release_empty<K,V> in tree:BTreeMap<K,V> ok - err tree
+   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+   unpack tree nodes entries links root top_node free_node top free
+@@ -2184,6 +2203,116 @@ occupied:
+   return err
+ end
+ 
++# The two ends share one consuming pair iterator. Its path and all unread
++# residents stay in the projection until explicitly released or recovered.
++resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
++
++private proc tree_into_projection<K,V,M> in tree:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,M> ok iter err tree
++  locals pairs:BTreeIntoIter<K,V>
++  call btree_into_iter<K,V> tree pairs ?
++  pack iter pairs
++  return ok
++end
++
++proc btree_into_keys<K,V> in tree:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeKeys> ok iter err tree
++  call tree_into_projection<K,V,BTreeKeys> tree iter ?
++  return ok
++end
++
++proc btree_into_values<K,V> in tree:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeValues> ok iter err tree
++  call tree_into_projection<K,V,BTreeValues> tree iter ?
++  return ok
++end
++
++proc btree_into_projection_len<K,V,M> in iter:ref<BTreeIntoProjection<K,V,M>> n?:word ok = n err =
++  locals pairs:ref<BTreeIntoIter<K,V>>
++  ref.field pairs iter inner
++  call btree_into_len<K,V> pairs n else refused
++  drop pairs
++  return ok
++refused:
++  drop pairs
++  return err
++end
++
++private proc tree_into_project_pair<K,V,M> in iter:BTreeIntoProjection<K,V,M> val reverse:word pair?:KeyValue<K,V> ok = pair err =
++  locals pairs:BTreeIntoIter<K,V>
++  unpack iter pairs
++  call tree_into_step<K,V> pairs reverse pair else empty
++  pack iter pairs
++  return ok
++empty:
++  pack iter pairs
++  return err
++end
++
++private proc tree_into_project_keys<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> val reverse:word item?:K ok = item err =
++  locals pair:KeyValue<K,V> other:V
++  call tree_into_project_pair<K,V,BTreeKeys> iter reverse pair ?
++  unpack pair item other
++  drop other
++  return ok
++end
++
++proc btree_into_keys_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
++  locals reverse:word
++  set reverse 0
++  call tree_into_project_keys<K,V> iter reverse item ?
++  return ok
++end
++
++proc btree_into_keys_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
++  locals reverse:word
++  set reverse 1
++  call tree_into_project_keys<K,V> iter reverse item ?
++  return ok
++end
++
++private proc tree_into_project_values<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> val reverse:word item?:V ok = item err =
++  locals pair:KeyValue<K,V> other:K
++  call tree_into_project_pair<K,V,BTreeValues> iter reverse pair ?
++  unpack pair other item
++  drop other
++  return ok
++end
++
++proc btree_into_values_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
++  locals reverse:word
++  set reverse 0
++  call tree_into_project_values<K,V> iter reverse item ?
++  return ok
++end
++
++proc btree_into_values_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
++  locals reverse:word
++  set reverse 1
++  call tree_into_project_values<K,V> iter reverse item ?
++  return ok
++end
++
++# Recover the remaining pairs when a resident requires explicit settlement.
++proc btree_into_projection_pairs<K,V,M> in iter:BTreeIntoProjection<K,V,M> pairs?:BTreeIntoIter<K,V> ok pairs err iter
++  unpack iter pairs
++  return ok
++end
++
++proc btree_into_projection_release_empty<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err iter
++  locals pairs:BTreeIntoIter<K,V>
++  unpack iter pairs
++  call btree_into_release_empty<K,V> pairs else occupied
++  return ok
++occupied:
++  pack iter pairs
++  return err
++end
++
++proc btree_into_projection_drop<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err -
++  locals pairs:BTreeIntoIter<K,V>
++  unpack iter pairs
++  call btree_into_drop<K,V> pairs ?
++  return ok
++end
++
+ # Recover the empty map using its three original allocations. An occupied
+ # iterator retains its position on refusal. Allocating a node initializes
+ # its count and first child before any stale words are read.

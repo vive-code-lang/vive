@@ -1,0 +1,22 @@
+[
+  {
+    "id": "stdlib-borrowed-ordered-removal-guest",
+    "source": "Xatu reservation 010, borrowed-ordered-removal-and-rust-cost",
+    "title": "Borrowed ordered-map entry and value removal across hits and misses",
+    "metrics": ["guest instructions per marked removal batch", "complete ordered-map result digest"],
+    "evidence": [
+      "5616ea4ab:core/bench/btree-order/bulk_drain.vive",
+      "5616ea4ab:core/bench/btree-retain/cost.c",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/source/history.json",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/source/release.tsv",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/source/read-first.tsv",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/products.py",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/run.py",
+      "benchmarks/studies/stdlib/borrowed_ordered_removal/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-ordered-removal.json.gz"
+    ],
+    "cases": [],
+    "scope": "Remove borrowed word keys from a prebuilt ordered map. The selected and read-first Core workers, Rust BTreeMap and Clang++ std::map run original entry/value batches over 0, 9, 65 or 257 residents. Each child verifies the complete ordered result after the mark. Frozen pre/post Core issuers separately compile the selected historical library. The default runs a leaf hit and a full miss. --original runs twelve labels.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/borrowed_ordered_removal/run.py"]}
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "public_base": "5616ea4abc0517d36bb0bfddaf5d8c6fdef90e56",
+  "frozen_issuers": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "original_receivers": {
+    "first": {
+      "source": "6f3e8f4ff5a2b0defe25ccce57a7e50477dba209",
+      "issuer": "6f3e8f4ff5a2b0defe25ccce57a7e50477dba209",
+      "table": "borrowed-remove-marks/marked.tsv",
+      "registered_stage": "release"
+    },
+    "release": {
+      "source": "815bf174d2d5835951aca3ff5e1089f834d51bd5",
+      "issuer": "815bf174d2d5835951aca3ff5e1089f834d51bd5",
+      "table": "borrowed-remove-final-marks/marked.tsv",
+      "registered_stage": "release"
+    },
+    "read-first": {
+      "source": "1cc32a6d0f5d6d73cf4d08e339098a6a2e73f2ff",
+      "issuer": "815bf174d2d5835951aca3ff5e1089f834d51bd5",
+      "table": "borrowed-remove-read-first-marks/marked.tsv",
+      "registered_stage": "read-first"
+    }
+  }
+}
