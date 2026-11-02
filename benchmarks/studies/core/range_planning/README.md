@@ -87,7 +87,7 @@ The cases cover tagged record widths, a joined margin, two chained scalar guards
 
 Repeat with a different seed. The short run uses eight balanced pairs per cell. Use `--full` for 32 pairs, `--case png-copy` to select the application control, and `--phase pass` or `--phase compiler` to isolate a clock. On Linux, `--cpu N` pins the measurement process and its children.
 
-The [M5 Max comparison](../../../results/2026-11-02-distance/README.md) retains both seeds, complete-export clocks and native qualification.
+The [shared difference solver comparison](../../../results/2026-11-02-difference-solver/README.md) retains the proof coverage, both clocks and native qualification. The [earlier distance study](../../../results/2026-11-02-distance/README.md) records the per-candidate implementation at its original revisions.
 
 
 ## Checked word identity
