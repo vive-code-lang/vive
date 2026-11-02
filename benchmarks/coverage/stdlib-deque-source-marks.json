@@ -1,0 +1,362 @@
+[
+  {
+    "id": "stdlib-deque-contiguous-occupied-marks",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Occupied contiguous rotation at the earlier issuer",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Seven original contiguous-ring geometries at capacities 256, 4,096 and 65,536, with Vive and Rust measured between the original storage markers. The quick run uses a matched full-coprime pair and the full source schedule uses 42 children.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "rotation-cost-headers"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-contiguous-joined-marks",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Joined public contiguous rotation",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Seven original contiguous-ring geometries at capacities 256, 4,096 and 65,536, with Vive and Rust measured between the original storage markers. The quick run uses a matched full-coprime pair and the full source schedule uses 42 children.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "public-joined-rotation-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-direct-final",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Final direct deque retention and owner settlement",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-final-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-direct-first",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "First direct deque retention implementation",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-first-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-direct-physical",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Direct deque retention using physical storage",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-physical-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-aggregate-exchange",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Direct deque retention with aggregate exchange",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-aggregate-exchange-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-c79-control",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "C79 direct deque retention control",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-c79-control-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-sparse-exchange",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Direct deque retention with occupied sparse exchange",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "direct-retain-sparse-exchange-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-current-exchange",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Current issuer on the sparse-exchange retention source",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "sparse-current-retain-exchange-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-retain-current-original",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Current issuer on the original direct retention source",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Two lengths, six operations, word and owning elements, three actual language programs and two independent Callgrind marks. The complete client and predicate worker retain their original call edge. The quick run uses six marked children and the full source schedule uses 144.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "sparse-current-retain-original-costs"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-mut-paired-run-marks",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Paired mutable deque runs and indexed edits",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Six original mutable-deque geometries at 4,096 and 65,536 words, with Vive and Rust measured between the two original markers. The quick run uses one matched pair and the full source schedule uses 24 children.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "paired-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-mut-cursor-marks",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/README.md",
+    "title": "Mutable deque cursor visits and edits",
+    "metrics": [
+      "marked Callgrind guest instructions",
+      "independent final ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/sources.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Six original mutable-deque geometries at 4,096 and 65,536 words, with Vive and Rust measured between the two original markers. The quick run uses one matched pair and the full source schedule uses 24 children.",
+    "requires": [
+      "Linux x86-64-v3, Lean 4.19.0, Rust 1.88.0, Clang 18, Valgrind 3.22 and the public c601 Git ancestry"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "public-deque-mut-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-original-source-marks",
+    "source": "benchmarks/studies/stdlib/deque_source_marks/original-traces.tar.gz",
+    "title": "Original deque retention, mutable visits and contiguous rotation traces",
+    "metrics": [
+      "original Callgrind guest instructions",
+      "predicate call edges",
+      "independent ordered digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_source_marks/original.json.gz",
+      "benchmarks/studies/stdlib/deque_source_marks/README.md"
+    ],
+    "cases": [],
+    "scope": "Read and regrade the 1,284 original Callgrind files, retaining each source, language actor, argument and marked region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_source_marks/run.py",
+        "recorded"
+      ]
+    }
+  }
+]
