@@ -1,0 +1,72 @@
+{
+  "table": {
+    "original_group": "row-target-selection/tables",
+    "boundary": "Allocate and return the complete 2,048-entry upstream PQ table for a normalized query against the eight fitted codebooks.",
+    "blocks": 29,
+    "passes_per_sample": 75,
+    "passes": {
+      "16": {
+        "operations": 20,
+        "digest": "20958329789"
+      },
+      "32": {
+        "operations": 20,
+        "digest": "20851219147"
+      },
+      "64": {
+        "operations": 20,
+        "digest": "20847154234"
+      }
+    },
+    "original_median_ns_per_operation": {
+      "16": {
+        "auto": 1608.6993333333332,
+        "explicit": 1602.296,
+        "hand-cpp": 1146.0333333333333,
+        "hand-rust": 1156.8133333333333,
+        "parent": 2965.686,
+        "stock": 13003.965333333334
+      },
+      "32": {
+        "auto": 2927.2926666666667,
+        "explicit": 2967.282,
+        "hand-cpp": 2780.250666666667,
+        "hand-rust": 2786.692666666667,
+        "parent": 5507.67,
+        "stock": 17509.514666666666
+      },
+      "64": {
+        "auto": 5234.022,
+        "explicit": 5049.293333333333,
+        "hand-cpp": 5269.333333333333,
+        "hand-rust": 5252.390666666666,
+        "parent": 10276.946666666667,
+        "stock": 12558.853333333333
+      }
+    }
+  },
+  "distance": {
+    "original_group": "indexed-row-lookups/matched",
+    "boundary": "Traverse the twenty upstream fitted PQ tables and all 1,224 stored codes, returning each ordered binary64 distance.",
+    "blocks": 31,
+    "passes_per_sample": 35,
+    "passes": {
+      "16": {
+        "operations": 24480,
+        "digest": "10125292070271131648"
+      }
+    },
+    "original_median_ns_per_operation": {
+      "16": {
+        "cpp": 5.780456349206349,
+        "cpp-rows": 4.623377684407096,
+        "direct_new": 7.658946078431373,
+        "direct_old": 13.020588235294118,
+        "old": 12.823746498599439,
+        "rust-rows": 4.467609710550887,
+        "stock": 8.959070961718021,
+        "vive": 7.631495098039216
+      }
+    }
+  }
+}

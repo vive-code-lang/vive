@@ -39,6 +39,150 @@
     }
   },
   {
+    "id": "defradb-diskann-table-search",
+    "source": "DefraDB Rust 69d9ee4094 on public 76e33a06, original persisted DiskANN searches",
+    "title": "DefraDB DiskANN search with checked PQ tables",
+    "metrics": [
+      "elapsed ns per complete search",
+      "ordered top-ten ID and distance bits",
+      "stored nodes",
+      "paired search latency ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/diskann/sources.json",
+      "benchmarks/studies/defradb/service_history/diskann/fixtures.tar.gz",
+      "benchmarks/studies/defradb/service_history/diskann/source/search.rs",
+      "benchmarks/studies/defradb/service_history/diskann/run.py",
+      "benchmarks/studies/defradb/service_history/diskann/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/diskann-table-902941.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/diskann-table-349187.json.gz"
+    ],
+    "cases": [],
+    "scope": "Restore the three original 1,224-node Rust-trained stores. Qualify every ordered top-ten ID and f64 distance bit for the twenty recorded queries in store and resident-code cache modes. Time upstream DiskAnn::search after restore and warmup, using feature-off Rust, the actual manual Rust and Clang++ table integrations, and the frozen Vive issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/run.py",
+        "table"
+      ]
+    }
+  },
+  {
+    "id": "defradb-diskann-distance-search",
+    "source": "DefraDB Rust 9638c3a735 on public 76e33a06, original persisted DiskANN searches",
+    "title": "DefraDB DiskANN search with indexed PQ distances",
+    "metrics": [
+      "elapsed ns per complete search",
+      "ordered top-ten ID and distance bits",
+      "stored nodes",
+      "paired search latency ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/diskann/sources.json",
+      "benchmarks/studies/defradb/service_history/diskann/fixtures.tar.gz",
+      "benchmarks/studies/defradb/service_history/diskann/source/search.rs",
+      "benchmarks/studies/defradb/service_history/diskann/run.py",
+      "benchmarks/studies/defradb/service_history/diskann/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/diskann-distance-902941.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/diskann-distance-349187.json.gz"
+    ],
+    "cases": [],
+    "scope": "Run the captured 16-dimensional graph and twenty original query vectors through the feature-off Rust scorer and the frozen Vive indexed-distance implementations. Check all ranked IDs and exact distance bits in both modes before timing the complete searches.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/run.py",
+        "distance"
+      ]
+    }
+  },
+  {
+    "id": "defradb-pq-table-preparation",
+    "source": "DefraDB Rust 76e33a06, row-target-selection/tables",
+    "title": "DefraDB fitted PQ table preparation",
+    "metrics": [
+      "elapsed ns per complete PQ table",
+      "paired latency ratio",
+      "bitwise corpus output",
+      "optional IEEE exceptional-value differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/diskann/kernel_history.json",
+      "benchmarks/studies/defradb/service_history/diskann/fixtures.tar.gz",
+      "benchmarks/studies/defradb/service_history/diskann/source/kernels/table.rs",
+      "benchmarks/studies/defradb/service_history/diskann/source/kernels/table.cpp",
+      "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+      "benchmarks/studies/defradb/service_history/diskann/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/pq-table-902941.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/pq-table-349187.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build the complete 8 \u00d7 256 binary32 table for the captured normalized queries. Qualify full and partial queries against upstream Rust, and compare matched scalar Rust, Clang++, manual AVX2 Rust/C++, and both frozen Vive issuers under GCC and Clang.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+        "table"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+        "table",
+        "--original"
+      ]
+    }
+  },
+  {
+    "id": "defradb-pq-indexed-distances",
+    "source": "DefraDB Rust 76e33a06, indexed-row-lookups/matched",
+    "title": "DefraDB indexed PQ distances",
+    "metrics": [
+      "elapsed ns per indexed distance",
+      "paired latency ratio",
+      "bitwise corpus output",
+      "optional IEEE exceptional-value differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/diskann/kernel_history.json",
+      "benchmarks/studies/defradb/service_history/diskann/fixtures.tar.gz",
+      "benchmarks/studies/defradb/service_history/diskann/source/kernels/distance.rs",
+      "benchmarks/studies/defradb/service_history/diskann/source/kernels/distance.cpp",
+      "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+      "benchmarks/studies/defradb/service_history/diskann/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/pq-distance-902941.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/diskann/pq-distance-349187.json.gz"
+    ],
+    "cases": [],
+    "scope": "Read twenty fitted tables and all 1,224 original stored codes. Qualify 24,480 complete distances and 3,840 short-table/count cases against the exact upstream Rust bits. Compare original Rust and Clang++ row controls and both frozen issuers under GCC and Clang.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+        "distance"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/diskann/kernels.py",
+        "distance",
+        "--original"
+      ]
+    }
+  },
+  {
     "id": "defradb-postgres-having-splitter",
     "source": "b7c43d88f3398149ef0996b5976a4cd95a6f6354:ports/defradb/sql_having/split.vive",
     "title": "DefraDB PostgreSQL HAVING delimiter scan",

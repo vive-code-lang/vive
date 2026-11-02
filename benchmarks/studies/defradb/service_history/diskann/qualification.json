@@ -1,0 +1,865 @@
+{
+  "machine": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "seeds": [
+    902941,
+    349187
+  ],
+  "core_revisions": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "fresh": {
+    "defradb-diskann-table-search": {
+      "boundary": "upstream DiskAnn::search through ranked top ten, after restore and warmup",
+      "arms": [
+        "after",
+        "before",
+        "manual-cpp",
+        "manual-rust",
+        "stock"
+      ],
+      "paired_after_over_control": {
+        "902941": {
+          "16-cache": {
+            "stock": 0.975,
+            "before": 0.9973,
+            "manual-cpp": 0.9887,
+            "manual-rust": 0.9946
+          },
+          "16-store": {
+            "manual-rust": 0.9972,
+            "before": 0.9992,
+            "stock": 0.9855,
+            "manual-cpp": 0.9941
+          },
+          "32-cache": {
+            "manual-cpp": 0.9983,
+            "stock": 0.9936,
+            "manual-rust": 1.0076,
+            "before": 1.004
+          },
+          "32-store": {
+            "stock": 0.9945,
+            "before": 0.9998,
+            "manual-rust": 1.0008,
+            "manual-cpp": 0.9966
+          },
+          "64-cache": {
+            "before": 0.9968,
+            "manual-rust": 1.009,
+            "manual-cpp": 0.9919,
+            "stock": 1.0439
+          },
+          "64-store": {
+            "stock": 1.0148,
+            "manual-cpp": 0.996,
+            "before": 0.999,
+            "manual-rust": 1.0025
+          }
+        },
+        "349187": {
+          "16-cache": {
+            "before": 1.0008,
+            "manual-rust": 0.9992,
+            "stock": 0.9784,
+            "manual-cpp": 0.996
+          },
+          "16-store": {
+            "stock": 0.9863,
+            "manual-cpp": 0.994,
+            "manual-rust": 0.9998,
+            "before": 1.0003
+          },
+          "32-cache": {
+            "before": 0.998,
+            "stock": 0.9949,
+            "manual-rust": 1.0086,
+            "manual-cpp": 1.0003
+          },
+          "32-store": {
+            "manual-rust": 1.0039,
+            "before": 1.0008,
+            "stock": 0.9955,
+            "manual-cpp": 0.9967
+          },
+          "64-cache": {
+            "manual-rust": 1.0051,
+            "manual-cpp": 0.997,
+            "stock": 1.0482,
+            "before": 0.9999
+          },
+          "64-store": {
+            "manual-cpp": 0.9947,
+            "before": 0.999,
+            "stock": 1.0151,
+            "manual-rust": 1.0043
+          }
+        }
+      },
+      "samples_per_seed": [
+        930,
+        930
+      ],
+      "queries_per_seed": [
+        167400,
+        167400
+      ],
+      "ranked_hits_checked_per_arm": 1200
+    },
+    "defradb-diskann-distance-search": {
+      "boundary": "upstream DiskAnn::search through ranked top ten, after restore and warmup",
+      "arms": [
+        "after-distance",
+        "before-distance",
+        "stock"
+      ],
+      "paired_after_over_control": {
+        "902941": {
+          "16-cache": {
+            "before-distance": 0.9993,
+            "stock": 1.0061
+          },
+          "16-store": {
+            "before-distance": 1.0007,
+            "stock": 0.9997
+          }
+        },
+        "349187": {
+          "16-cache": {
+            "stock": 1.0037,
+            "before-distance": 0.9995
+          },
+          "16-store": {
+            "stock": 1.0005,
+            "before-distance": 0.998
+          }
+        }
+      },
+      "samples_per_seed": [
+        150,
+        150
+      ],
+      "queries_per_seed": [
+        27000,
+        27000
+      ],
+      "ranked_hits_checked_per_arm": 400
+    },
+    "defradb-pq-table-preparation": {
+      "boundary": "Allocate and return the complete 2,048-entry upstream PQ table for a normalized query against the eight fitted codebooks.",
+      "arms": [
+        "after-clang",
+        "after-gcc",
+        "before-clang",
+        "before-gcc",
+        "cpp",
+        "manual-cpp",
+        "manual-rust",
+        "rust",
+        "stock"
+      ],
+      "paired_after_over_control": {
+        "902941": {
+          "16": {
+            "before-gcc": 0.8753,
+            "cpp": 1.0076,
+            "manual-cpp": 4.3905,
+            "rust": 0.7568,
+            "manual-rust": 4.3056,
+            "stock": 0.493,
+            "before-clang": 1.0154,
+            "after-gcc": 0.855
+          },
+          "32": {
+            "after-gcc": 0.8794,
+            "rust": 1.0359,
+            "before-clang": 1.0,
+            "before-gcc": 0.8519,
+            "manual-cpp": 3.2437,
+            "stock": 0.7722,
+            "manual-rust": 3.2821,
+            "cpp": 1.176
+          },
+          "64": {
+            "rust": 1.1409,
+            "before-clang": 1.0306,
+            "stock": 1.6415,
+            "manual-cpp": 3.2229,
+            "cpp": 1.4827,
+            "after-gcc": 0.9032,
+            "manual-rust": 3.2484,
+            "before-gcc": 0.9191
+          }
+        },
+        "349187": {
+          "16": {
+            "rust": 0.8097,
+            "after-gcc": 0.8544,
+            "stock": 0.4757,
+            "manual-cpp": 3.7613,
+            "before-clang": 1.0111,
+            "manual-rust": 3.7276,
+            "cpp": 0.9547,
+            "before-gcc": 0.8697
+          },
+          "32": {
+            "before-clang": 1.0157,
+            "rust": 1.0015,
+            "manual-rust": 2.988,
+            "manual-cpp": 2.9586,
+            "stock": 0.706,
+            "before-gcc": 0.8038,
+            "cpp": 1.0435,
+            "after-gcc": 0.7994
+          },
+          "64": {
+            "before-clang": 0.9899,
+            "before-gcc": 0.8576,
+            "rust": 1.0251,
+            "after-gcc": 0.8576,
+            "manual-cpp": 2.9096,
+            "manual-rust": 2.9572,
+            "stock": 1.6184,
+            "cpp": 1.126
+          }
+        }
+      },
+      "samples_per_seed": [
+        783,
+        783
+      ],
+      "operations_per_seed": [
+        1174500,
+        1174500
+      ],
+      "grades": {
+        "16": {
+          "before-clang": "737280 table entries, 20 queries, 8 books, 16 dimensions",
+          "after-clang": "737280 table entries, 20 queries, 8 books, 16 dimensions",
+          "before-gcc": "737280 table entries, 20 queries, 8 books, 16 dimensions",
+          "after-gcc": "737280 table entries, 20 queries, 8 books, 16 dimensions",
+          "manual-cpp": "737280 table entries, 20 queries, 8 books, 16 dimensions",
+          "manual-rust": "737280 table entries, 20 queries, 8 books, 16 dimensions"
+        },
+        "32": {
+          "before-clang": "737280 table entries, 20 queries, 8 books, 32 dimensions",
+          "after-clang": "737280 table entries, 20 queries, 8 books, 32 dimensions",
+          "before-gcc": "737280 table entries, 20 queries, 8 books, 32 dimensions",
+          "after-gcc": "737280 table entries, 20 queries, 8 books, 32 dimensions",
+          "manual-cpp": "737280 table entries, 20 queries, 8 books, 32 dimensions",
+          "manual-rust": "737280 table entries, 20 queries, 8 books, 32 dimensions"
+        },
+        "64": {
+          "before-clang": "737280 table entries, 20 queries, 8 books, 64 dimensions",
+          "after-clang": "737280 table entries, 20 queries, 8 books, 64 dimensions",
+          "before-gcc": "737280 table entries, 20 queries, 8 books, 64 dimensions",
+          "after-gcc": "737280 table entries, 20 queries, 8 books, 64 dimensions",
+          "manual-cpp": "737280 table entries, 20 queries, 8 books, 64 dimensions",
+          "manual-rust": "737280 table entries, 20 queries, 8 books, 64 dimensions"
+        }
+      }
+    },
+    "defradb-pq-indexed-distances": {
+      "boundary": "Traverse the twenty upstream fitted PQ tables and all 1,224 stored codes, returning each ordered binary64 distance.",
+      "arms": [
+        "after-clang",
+        "after-gcc",
+        "before-clang",
+        "before-gcc",
+        "cpp",
+        "cpp-rows",
+        "rust-rows",
+        "stock"
+      ],
+      "paired_after_over_control": {
+        "902941": {
+          "16": {
+            "cpp-rows": 1.6292,
+            "before-clang": 1.0032,
+            "before-gcc": 0.7405,
+            "after-gcc": 0.7554,
+            "cpp": 1.3148,
+            "stock": 0.941,
+            "rust-rows": 1.6529
+          }
+        },
+        "349187": {
+          "16": {
+            "after-gcc": 0.7573,
+            "before-clang": 1.0101,
+            "stock": 0.9194,
+            "before-gcc": 0.7399,
+            "cpp-rows": 1.6239,
+            "rust-rows": 1.6429,
+            "cpp": 1.3124
+          }
+        }
+      },
+      "samples_per_seed": [
+        248,
+        248
+      ],
+      "operations_per_seed": [
+        212486400,
+        212486400
+      ],
+      "grades": {
+        "16": "m=8 books=8 tables=20 table_entries=2048 codes=1224 exact_real_distances=24480 short_table_or_count=3840"
+      }
+    }
+  },
+  "original_clock_records": {
+    "table/database/auto": {
+      "samples": 1116,
+      "arms": [
+        "auto",
+        "explicit",
+        "hand-cpp",
+        "hand-rust",
+        "parent",
+        "stock"
+      ]
+    },
+    "table/tables": {
+      "samples": 522,
+      "arms": [
+        "auto",
+        "explicit",
+        "hand-cpp",
+        "hand-rust",
+        "parent",
+        "stock"
+      ]
+    },
+    "distance/matched": {
+      "samples": 248,
+      "arms": [
+        "cpp",
+        "cpp-rows",
+        "direct_new",
+        "direct_old",
+        "old",
+        "rust-rows",
+        "stock",
+        "vive"
+      ]
+    },
+    "distance/rust": {
+      "samples": 250,
+      "arms": [
+        "candidate",
+        "combined",
+        "previous-reader",
+        "prior",
+        "stock"
+      ]
+    },
+    "distance/rust/upstream-expected": {
+      "samples": 138,
+      "arms": [
+        "canonical",
+        "hand",
+        "vive"
+      ]
+    },
+    "distance/separate/compiler": {
+      "samples": 125,
+      "arms": [
+        "cpp",
+        "cpp-rows",
+        "rust-rows",
+        "stock",
+        "vive"
+      ]
+    },
+    "distance/separate/probe": {
+      "samples": 125,
+      "arms": [
+        "cpp",
+        "cpp-rows",
+        "rust-rows",
+        "stock",
+        "vive"
+      ]
+    },
+    "distance/stages": {
+      "samples": 500,
+      "arms": [
+        "clean-checked",
+        "clean-inner",
+        "clean-noalias",
+        "clean-nofp",
+        "rows-checked",
+        "rows-inner",
+        "rows-noalias",
+        "rows-nofp",
+        "rows4-checked",
+        "rows4-inner",
+        "rows4-noalias",
+        "rows4-nofp",
+        "rows8-checked",
+        "rows8-inner",
+        "rows8-noalias",
+        "rows8-nofp",
+        "source-checked",
+        "source-inner",
+        "source-noalias",
+        "source-nofp"
+      ]
+    }
+  },
+  "archived_product_grade": {
+    "arms": [
+      "stock",
+      "manual-rust",
+      "manual-cpp",
+      "previous",
+      "selected",
+      "explicit"
+    ],
+    "ranked_hits_per_arm": 1200,
+    "dimensions": [
+      16,
+      32,
+      64
+    ],
+    "modes": [
+      "cache",
+      "store"
+    ]
+  },
+  "original_score_dispatch": {
+    "per_mode": {
+      "export_calls": 6959,
+      "indexed_row_reads": 55672,
+      "refusals": 0
+    },
+    "modes": [
+      "cache",
+      "store"
+    ],
+    "grade_source": "original direct-query client"
+  },
+  "exceptional_inputs": {
+    "table": {
+      "before-clang": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 2,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 3,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 4,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 5,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 8,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 16,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 32,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        }
+      ],
+      "after-clang": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 2,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 3,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 4,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 5,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 8,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 16,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 32,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        }
+      ],
+      "before-gcc": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 2,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 3,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 4,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 5,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 8,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 16,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 32,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        }
+      ],
+      "after-gcc": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 2,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 3,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 4,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 5,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 8,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 16,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        },
+        {
+          "width": 32,
+          "words": 0,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 150
+        }
+      ],
+      "manual-cpp": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 2,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 3,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 4,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 5,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 8,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 865,
+          "refused_tables": 0
+        },
+        {
+          "width": 16,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 5440,
+          "refused_tables": 0
+        },
+        {
+          "width": 32,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 8016,
+          "refused_tables": 0
+        }
+      ],
+      "manual-rust": [
+        {
+          "width": 0,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 1,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 2,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 3,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 4,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 5,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 0,
+          "refused_tables": 0
+        },
+        {
+          "width": 8,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 865,
+          "refused_tables": 0
+        },
+        {
+          "width": 16,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 5440,
+          "refused_tables": 0
+        },
+        {
+          "width": 32,
+          "words": 13950,
+          "numeric_differences": 0,
+          "nan_payload_differences": 8016,
+          "refused_tables": 0
+        }
+      ]
+    },
+    "distance": {
+      "distance": "5120 comparisons; 72 differing NaN payloads"
+    }
+  },
+  "instrumented_rank_grade": {
+    "input": "16-dimensional original cache queries, 200 ranked hits",
+    "table_matches_same_environment_stock": true,
+    "distance_matches_same_environment_stock": true,
+    "same_bits_as_native": false
+  },
+  "fresh_dispatch": {
+    "table": {
+      "application_export": "vive_pq_table",
+      "query_fixture": "original 16-dimensional cache, 20 queries",
+      "entry_rva": "0x798c0",
+      "unique_object_instruction_windows": 49,
+      "observed_entry_calls": 160,
+      "instrumentation": "Callgrind incoming calls to the linked export, matched by its unique captured object instructions."
+    },
+    "distance": {
+      "application_export": "vive_pq_distance",
+      "query_fixture": "original 16-dimensional cache, 20 queries",
+      "entry_rva": "0x79320",
+      "unique_object_instruction_windows": 37,
+      "observed_entry_calls": 6959,
+      "instrumentation": "Callgrind incoming calls to the linked export, matched by its unique captured object instructions."
+    }
+  }
+}

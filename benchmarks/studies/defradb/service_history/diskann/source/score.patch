@@ -1,0 +1,168 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 46a9347..fa529aa 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3826,6 +3826,7 @@ dependencies = [
+  "blockstore",
+  "blst",
+  "bytes",
++ "cc",
+  "chrono",
+  "ciborium",
+  "cid",
+diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
+index 52e50c9..0454101 100644
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -14,6 +14,7 @@ ignored = ["bytes", "libp2p", "multihash", "p2p", "rand", "serde", "serde_bytes"
+ [features]
+ borrowed-ids = []
+ vive-ids = []
++vive-pq-distance = ["dep:cc"]
+ observe-ids = []
+ default = ["p2p", "native", "wasmtime-runtime"]
+ p2p = ["dep:libp2p", "p2p/libp2p-transport"]
+@@ -123,5 +124,8 @@ getrandom = "0.2"
+ tempfile = "3"
+ ed25519-dalek.workspace = true
+ 
++[build-dependencies]
++cc = { version = "1", optional = true }
++
+ [lints]
+ workspace = true
+diff --git a/crates/db/build.rs b/crates/db/build.rs
+new file mode 100644
+index 0000000..0150d3a
+--- /dev/null
++++ b/crates/db/build.rs
+@@ -0,0 +1,38 @@
++#[cfg(not(feature = "vive-pq-distance"))]
++fn main() {}
++
++#[cfg(feature = "vive-pq-distance")]
++fn main() {
++    use std::{env, fs::File, path::PathBuf, process::Command};
++
++    if env::var("CARGO_CFG_TARGET_ENDIAN").as_deref() != Ok("little") {
++        return;
++    }
++    println!("cargo:rerun-if-env-changed=VIVE_CORE");
++    println!("cargo:rerun-if-env-changed=VIVE_NATIVE_C");
++    let core = PathBuf::from(env::var_os("VIVE_CORE").expect("set VIVE_CORE to the Core checkout"));
++    let compiler = env::var_os("VIVE_NATIVE_C")
++        .map(PathBuf::from)
++        .unwrap_or_else(|| core.join(".lake/build/bin/nativeC"));
++    let source = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
++        .join("src/index/vector/quantize/pq_distance.vive");
++    let generated = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("pq_distance.c");
++    println!("cargo:rerun-if-changed={}", source.display());
++    println!("cargo:rerun-if-changed={}", compiler.display());
++    println!("cargo:rerun-if-changed={}", core.join("runtime").display());
++    let export = Command::new(compiler)
++        .current_dir(&core)
++        .env("VIVE_STDLIB", core.join("std"))
++        .arg("export")
++        .arg(source)
++        .args(["pq_distance", "vive_pq_distance"])
++        .stdout(File::create(&generated).unwrap())
++        .status()
++        .unwrap();
++    assert!(export.success(), "Vive could not export pq_distance");
++    cc::Build::new()
++        .file(generated)
++        .include(core.join("runtime"))
++        .std("c11")
++        .compile("vive_pq");
++}
+diff --git a/crates/db/src/index/vector/quantize/pq.rs b/crates/db/src/index/vector/quantize/pq.rs
+index ffbac71..1ce68b7 100644
+--- a/crates/db/src/index/vector/quantize/pq.rs
++++ b/crates/db/src/index/vector/quantize/pq.rs
+@@ -154,6 +154,10 @@ impl Quantizer for ProductQuantizer {
+     }
+ 
+     fn distance(&self, table: &[f32], code: &[u8]) -> f64 {
++        #[cfg(all(feature = "vive-pq-distance", target_endian = "little"))]
++        if let Some(distance) = vive_distance(table, code, self.m) {
++            return distance;
++        }
+         let mut total = 0.0f64;
+         for (j, part) in code.iter().enumerate().take(self.m) {
+             let at = j * CODEBOOK_SIZE + *part as usize;
+@@ -165,6 +169,34 @@ impl Quantizer for ProductQuantizer {
+     }
+ }
+ 
++#[cfg(all(feature = "vive-pq-distance", target_endian = "little"))]
++fn vive_distance(table: &[f32], code: &[u8], m: usize) -> Option<f64> {
++    unsafe extern "C" {
++        fn vive_pq_distance(
++            table: *const u8,
++            table_bytes: usize,
++            code: *const u8,
++            code_len: usize,
++            m: u64,
++            result: *mut u64,
++        ) -> bool;
++    }
++    let mut bits = 0;
++    // Both inputs remain borrowed for this call. On this target the byte
++    // representation of each f32 is the little-endian field read by Vive.
++    let ok = unsafe {
++        vive_pq_distance(
++            table.as_ptr().cast(),
++            std::mem::size_of_val(table),
++            code.as_ptr(),
++            code.len(),
++            m as u64,
++            &mut bits,
++        )
++    };
++    ok.then(|| f64::from_bits(bits))
++}
++
+ /// `distance_table` is computed once per query and `distance` is then a few
+ /// lookups per candidate, which is what makes a list scan cheap.
+ pub trait Quantizer {
+diff --git a/crates/db/src/index/vector/quantize/pq_distance.vive b/crates/db/src/index/vector/quantize/pq_distance.vive
+new file mode 100644
+index 0000000..fa7e328
+--- /dev/null
++++ b/crates/db/src/index/vector/quantize/pq_distance.vive
+@@ -0,0 +1,35 @@
++import storage
++
++# Sum squared-distance table entries in the original code order.
++proc pq_distance in table:bytes code:bytes m:word result?:word ok = result err =
++  locals n:word size:word entries:word j:word key:word index:word offset:word bits:word
++  locals partial:f32 wide:f64 total:f64
++  bytes.len n code
++  bytes.len size table
++  shr entries size 2
++  le n m -> start limit
++limit:
++  set n m
++start:
++  set j 0
++  fp.from_bits total 0
++loop:
++  lt j n -> read done
++read:
++  bytes.read key code j u8 ?
++  shl index j 8
++  add index index key
++  lt index entries -> add_field advance
++add_field:
++  shl offset index 2
++  bytes.read bits table offset u32le ?
++  fp.from_bits partial bits ?
++  fp.convert wide partial
++  fp.add total total wide
++advance:
++  add j j 1
++  jump loop
++done:
++  fp.bits result total
++  return ok
++end

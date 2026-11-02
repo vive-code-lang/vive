@@ -1,0 +1,207 @@
+diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
+index bfc54cc..52e50c9 100644
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -12,6 +12,9 @@ description = "DefraDB database and collection management"
+ ignored = ["bytes", "libp2p", "multihash", "p2p", "rand", "serde", "serde_bytes", "serde_cbor", "zeroize"]
+ 
+ [features]
++borrowed-ids = []
++vive-ids = []
++observe-ids = []
+ default = ["p2p", "native", "wasmtime-runtime"]
+ p2p = ["dep:libp2p", "p2p/libp2p-transport"]
+ native = ["events/channel", "acp/native"]
+diff --git a/crates/db/src/index/vector/engine/diskann/codec.rs b/crates/db/src/index/vector/engine/diskann/codec.rs
+index 89afa92..c900911 100644
+--- a/crates/db/src/index/vector/engine/diskann/codec.rs
++++ b/crates/db/src/index/vector/engine/diskann/codec.rs
+@@ -207,6 +207,55 @@ pub fn decode_ids(bytes: &[u8]) -> Result<Vec<NodeId>> {
+         .collect())
+ }
+ 
++#[cfg(feature = "vive-ids")]
++#[path = "record_header.rs"]
++mod record_header;
++#[cfg(feature = "vive-ids")]
++#[path = "read_id.rs"]
++mod read_id;
++
++#[cfg(feature = "observe-ids")]
++static WALK_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++#[cfg(feature = "observe-ids")]
++static WALK_FIELDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++#[cfg(feature = "observe-ids")]
++pub(super) fn observe_ids(bytes: &[u8]) {
++    use std::sync::atomic::Ordering::Relaxed;
++    WALK_READS.fetch_add(1, Relaxed);
++    WALK_FIELDS.fetch_add(((bytes.len()-4)/8) as u64, Relaxed);
++}
++#[cfg(feature = "observe-ids")]
++pub fn observations() -> (u64, u64) {
++    use std::sync::atomic::Ordering::Relaxed;
++    (WALK_READS.swap(0, Relaxed), WALK_FIELDS.swap(0, Relaxed))
++}
++
++#[cfg(any(feature = "borrowed-ids", feature = "vive-ids"))]
++pub(super) fn borrowed_ids(bytes: &[u8]) -> Result<impl Iterator<Item = NodeId> + '_> {
++    #[cfg(feature = "vive-ids")]
++    match record_header::evaluate(bytes).unwrap() {
++        (0, _) => {}
++        (1, _) => return Err(invalid("DISKANN record is truncated")),
++        _ => return Err(invalid("DISKANN record length disagrees with its count")),
++    }
++    #[cfg(feature = "borrowed-ids")]
++    {
++        let Some((count, ids)) = bytes.split_first_chunk::<4>() else {
++            return Err(invalid("DISKANN record is truncated"));
++        };
++        if ids.len() != u32::from_le_bytes(*count) as usize * 8 {
++            return Err(invalid("DISKANN record length disagrees with its count"));
++        }
++    }
++    Ok(bytes[4..].as_chunks::<8>().0.iter().map(|field| {
++        #[cfg(feature = "vive-ids")]
++        let id = read_id::evaluate(field).unwrap();
++        #[cfg(feature = "borrowed-ids")]
++        let id = u64::from_le_bytes(*field);
++        NodeId(id)
++    }))
++}
++
+ /// The neighbour ids of a record in either layout.
+ pub fn neighbor_ids(bytes: &[u8], m: usize, resident_codes: bool) -> Result<Vec<NodeId>> {
+     if resident_codes {
+diff --git a/crates/db/src/index/vector/engine/diskann/graph.rs b/crates/db/src/index/vector/engine/diskann/graph.rs
+index 6b49f71..724e491 100644
+--- a/crates/db/src/index/vector/engine/diskann/graph.rs
++++ b/crates/db/src/index/vector/engine/diskann/graph.rs
+@@ -44,7 +44,13 @@ impl<S: VectorNodeStore> DiskAnn<S> {
+             return Ok(None);
+         };
+         let mut neighbors = Vec::new();
+-        for neighbor in codec::decode_ids(&bytes)? {
++        #[cfg(feature = "observe-ids")]
++        codec::observe_ids(&bytes);
++        #[cfg(any(feature = "borrowed-ids", feature = "vive-ids"))]
++        let ids = codec::borrowed_ids(&bytes)?;
++        #[cfg(not(any(feature = "borrowed-ids", feature = "vive-ids")))]
++        let ids = codec::decode_ids(&bytes)?;
++        for neighbor in ids {
+             if let Some(code) = self.code(neighbor).await? {
+                 neighbors.push((neighbor, code));
+             }
+diff --git a/crates/db/src/index/vector/engine/diskann/read_id.rs b/crates/db/src/index/vector/engine/diskann/read_id.rs
+new file mode 100644
+index 0000000..8665e2c
+--- /dev/null
++++ b/crates/db/src/index/vector/engine/diskann/read_id.rs
+@@ -0,0 +1,16 @@
++#[cfg(not(target_pointer_width = "64"))] compile_error!("requires 64-bit target");
++#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]
++#[inline]
++pub fn evaluate<'call>(mut v0: &'call [u8]) -> Option<u64> {
++let mut v1: u64 = 0;
++'b2: {
++'b1: {
++'b0: {
++
++}
++if let Some(b) = v0.get(0u64 as usize..).and_then(|s| s.first_chunk::<8>()) { v1 = u64::from(u64::from_le_bytes(*b)); break 'b1; } break 'b2;
++}
++return Some(v1);
++}
++return None;
++}
+diff --git a/crates/db/src/index/vector/engine/diskann/record_header.rs b/crates/db/src/index/vector/engine/diskann/record_header.rs
+new file mode 100644
+index 0000000..e4e77a9
+--- /dev/null
++++ b/crates/db/src/index/vector/engine/diskann/record_header.rs
+@@ -0,0 +1,53 @@
++#[cfg(not(target_pointer_width = "64"))] compile_error!("requires 64-bit target");
++#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]
++#[inline]
++pub fn evaluate<'call>(mut v0: &'call [u8]) -> Option<(u64, u64)> {
++let mut v1: u64 = 0;
++let mut v2: u64 = 0;
++let mut v3: u64 = 0;
++let mut v4: u64 = 0;
++let mut v5: u64 = 0;
++'b13: {
++'b12: {
++'b11: {
++'b10: {
++'b9: {
++'b8: {
++'b7: {
++'b6: {
++'b5: {
++'b4: {
++'b3: {
++'b2: {
++'b1: {
++'b0: {
++
++}
++if let Some(b) = v0.get(0u64 as usize..).and_then(|s| s.first_chunk::<4>()) { v3 = u64::from(u32::from_le_bytes(*b)); break 'b1; } break 'b5;
++}
++v4 = v0.len() as u64; break 'b2;
++}
++v5 = v3.wrapping_mul(8u64); break 'b3;
++}
++v5 = v5.wrapping_add(4u64); break 'b4;
++}
++if v4 == v5 { break 'b11; } break 'b8;
++}
++v1 = 1u64; break 'b6;
++}
++v2 = 0u64; break 'b7;
++}
++return Some((v1, v2));
++}
++v1 = 2u64; break 'b9;
++}
++v2 = v3; break 'b10;
++}
++return Some((v1, v2));
++}
++v1 = 0u64; break 'b12;
++}
++v2 = v3; break 'b13;
++}
++return Some((v1, v2));
++}
+diff --git a/crates/db/src/index/vector/engine/diskann/records.vive b/crates/db/src/index/vector/engine/diskann/records.vive
+new file mode 100644
+index 0000000..c1c427f
+--- /dev/null
++++ b/crates/db/src/index/vector/engine/diskann/records.vive
+@@ -0,0 +1,27 @@
++import storage
++
++proc record_header in data:bytes status?:word count?:word ok = status count err =
++  locals n:word size:word want:word
++  bytes.read n data 0 u32le else truncated
++  bytes.len size data
++  mul want n 8
++  add want want 4
++  eq size want -> valid mismatch
++truncated:
++  set status 1
++  set count 0
++  return ok
++mismatch:
++  set status 2
++  set count n
++  return ok
++valid:
++  set status 0
++  set count n
++  return ok
++end
++
++proc read_id in data:bytes id?:word ok = id err =
++  bytes.read id data 0 u64le ?
++  return ok
++end

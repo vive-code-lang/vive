@@ -1,0 +1,98 @@
+diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
+index 00f1c32..e8cf12b 100644
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -12,6 +12,8 @@ description = "DefraDB database and collection management"
+ ignored = ["bytes", "libp2p", "multihash", "p2p", "rand", "serde", "serde_bytes", "serde_cbor", "zeroize"]
+ 
+ [features]
++manual-rust-table = []
++manual-cpp-table = ["dep:cc"]
+ borrowed-ids = []
+ vive-ids = []
+ vive-pq-distance = ["dep:cc"]
+diff --git a/crates/db/build.rs b/crates/db/build.rs
+index 4944703..1ad657a 100644
+--- a/crates/db/build.rs
++++ b/crates/db/build.rs
+@@ -1,6 +1,12 @@
+-#[cfg(not(any(feature = "vive-pq-distance", feature = "vive-pq-table")))]
++#[cfg(not(any(feature = "vive-pq-distance", feature = "vive-pq-table", feature = "manual-cpp-table")))]
+ fn main() {}
+ 
++#[cfg(feature = "manual-cpp-table")]
++fn main() {
++    println!("cargo:rerun-if-changed=manual_pq.cc");
++    cc::Build::new().cpp(true).file("manual_pq.cc").flag("-ffp-contract=off").compile("manual_table");
++}
++
+ #[cfg(any(feature = "vive-pq-distance", feature = "vive-pq-table"))]
+ fn main() {
+     use std::{env, fs::File, path::PathBuf, process::Command};
+diff --git a/crates/db/manual_pq.cc b/crates/db/manual_pq.cc
+new file mode 100644
+index 0000000..b308a98
+--- /dev/null
++++ b/crates/db/manual_pq.cc
+@@ -0,0 +1,17 @@
++#include <algorithm>
++#include <cstddef>
++#include <cmath>
++
++extern "C" bool cpp_matrix(const float *point, const float *matrix, float *out,
++                           std::size_t width, std::size_t rows) {
++    for (std::size_t r=0; r<rows; ++r) {
++        double sum=0;
++        for (std::size_t i=0; i<width; ++i) {
++            double delta=static_cast<double>(point[i])-static_cast<double>(matrix[r*width+i]);
++            sum+=delta*delta;
++        }
++        out[r]=static_cast<float>(sum);
++        if(std::isnan(out[r])) return false;
++    }
++    return true;
++}
+diff --git a/crates/db/src/index/vector/quantize/pq.rs b/crates/db/src/index/vector/quantize/pq.rs
+index 58212e3..d4524d2 100644
+--- a/crates/db/src/index/vector/quantize/pq.rs
++++ b/crates/db/src/index/vector/quantize/pq.rs
+@@ -142,6 +142,10 @@ impl Quantizer for ProductQuantizer {
+                 continue;
+             }
+             let part = self.subspace(query, j);
++            #[cfg(any(feature = "manual-rust-table", feature = "manual-cpp-table"))]
++            if part.len() <= 2 && manual_table(part, book, &mut table[j * CODEBOOK_SIZE..(j+1)*CODEBOOK_SIZE]) {
++                continue;
++            }
+             #[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
+             if part.len() <= 2
+                 && vive_table(part, book, &mut table[j * CODEBOOK_SIZE..(j + 1) * CODEBOOK_SIZE])
+@@ -257,3 +261,28 @@ pub trait Quantizer {
+ 
+     fn distance(&self, table: &[f32], code: &[u8]) -> f64;
+ }
++
++#[cfg(any(feature = "manual-rust-table", feature = "manual-cpp-table"))]
++fn manual_table(point: &[f32], book: &Centroids, row: &mut [f32]) -> bool {
++    let used = row.len().min(book.k);
++    let (out, absent) = row.split_at_mut(used);
++    let width = point.len();
++    let centers = &book.values[..used * width];
++    #[cfg(feature = "manual-rust-table")]
++    for (i,value) in out.iter_mut().enumerate() {
++        let mut sum = 0.0f64;
++        for (&a,&b) in point.iter().zip(&centers[i*width..(i+1)*width]) {
++            let delta = f64::from(a) - f64::from(b);
++            sum += delta * delta;
++        }
++        *value = sum as f32;
++        if value.is_nan() { return false; }
++    }
++    #[cfg(feature = "manual-cpp-table")]
++    {
++        unsafe extern "C" { fn cpp_matrix(point:*const f32, centers:*const f32, out:*mut f32, width:usize, rows:usize)->bool; }
++        if !unsafe { cpp_matrix(point.as_ptr(),centers.as_ptr(),out.as_mut_ptr(),width,used) } { return false; }
++    }
++    absent.fill(f32::INFINITY);
++    true
++}

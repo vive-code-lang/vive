@@ -1,0 +1,67 @@
+{
+  "public_rust": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "phases": {
+    "reader": {
+      "base": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+      "commit": "f37ea87a1c5a38977d3fe8836da54662b1939594",
+      "paths": [
+        "crates/db/Cargo.toml",
+        "crates/db/src/index/vector/engine/diskann/codec.rs",
+        "crates/db/src/index/vector/engine/diskann/graph.rs",
+        "crates/db/src/index/vector/engine/diskann/read_id.rs",
+        "crates/db/src/index/vector/engine/diskann/record_header.rs",
+        "crates/db/src/index/vector/engine/diskann/records.vive"
+      ]
+    },
+    "score": {
+      "base": "f37ea87a1c5a38977d3fe8836da54662b1939594",
+      "commit": "9638c3a735bafe23fa932d09f2691323bdbf48cf",
+      "paths": [
+        "Cargo.lock",
+        "crates/db/Cargo.toml",
+        "crates/db/build.rs",
+        "crates/db/src/index/vector/quantize/pq.rs",
+        "crates/db/src/index/vector/quantize/pq_distance.vive"
+      ]
+    },
+    "table": {
+      "base": "9638c3a735bafe23fa932d09f2691323bdbf48cf",
+      "commit": "b7ba531a30936525fc2a186bab96fc56585f56a7",
+      "paths": [
+        "crates/db/Cargo.toml",
+        "crates/db/build.rs",
+        "crates/db/src/index/vector/quantize/pq.rs",
+        "crates/db/src/index/vector/quantize/pq_table.vive"
+      ]
+    },
+    "table-selected": {
+      "base": "b7ba531a30936525fc2a186bab96fc56585f56a7",
+      "commit": "69d9ee409471828fd799532cb18fbf310c6c95c0",
+      "paths": [
+        "crates/db/src/index/vector/quantize/pq.rs",
+        "crates/db/tests/vector/quantize_pq.rs"
+      ]
+    },
+    "hand-table": {
+      "base": "b7ba531a30936525fc2a186bab96fc56585f56a7",
+      "commit": "5e7b667383016d80ee7e47b81e4df177f368559e",
+      "paths": [
+        "crates/db/Cargo.toml",
+        "crates/db/build.rs",
+        "crates/db/manual_pq.cc",
+        "crates/db/src/index/vector/quantize/pq.rs"
+      ]
+    },
+    "hand-wide": {
+      "base": "5e7b667383016d80ee7e47b81e4df177f368559e",
+      "commit": "b10425fe8c44d7e7c591cd6d29ccbf12e5565ef7",
+      "paths": [
+        "crates/db/src/index/vector/quantize/pq.rs"
+      ]
+    }
+  },
+  "frozen_compilers": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  }
+}

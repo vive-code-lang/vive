@@ -1,0 +1,69 @@
+diff --git a/crates/db/src/index/vector/quantize/pq.rs b/crates/db/src/index/vector/quantize/pq.rs
+index 58212e3..7354dc1 100644
+--- a/crates/db/src/index/vector/quantize/pq.rs
++++ b/crates/db/src/index/vector/quantize/pq.rs
+@@ -136,6 +136,14 @@ impl Quantizer for ProductQuantizer {
+     /// `m * CODEBOOK_SIZE` partial squared distances, computed once per query.
+     fn distance_table(&self, query: &[f32]) -> Vec<f32> {
+         let mut table = vec![0.0f32; self.m * CODEBOOK_SIZE];
++        // With at most one SIMD batch, each lane squares a single difference.
++        // The kernel reduces those products in order, then adds the scalar tail.
++        #[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
++        let ordered = self.dsub <= 2 || {
++            use defra_core::vector::Tier;
++            let tier = Tier::active();
++            tier == Tier::Scalar || self.dsub < 2 * tier.lanes()
++        };
+         for j in 0..self.m {
+             let book = &self.books[j];
+             if query.len() < (j + 1) * self.dsub {
+@@ -143,7 +151,7 @@ impl Quantizer for ProductQuantizer {
+             }
+             let part = self.subspace(query, j);
+             #[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
+-            if part.len() <= 2
++            if ordered
+                 && vive_table(part, book, &mut table[j * CODEBOOK_SIZE..(j + 1) * CODEBOOK_SIZE])
+             {
+                 continue;
+@@ -175,8 +183,7 @@ impl Quantizer for ProductQuantizer {
+     }
+ }
+ 
+-/// One or two products keep the upstream reduction order. The Vive
+-/// procedure declines NaN results so the Rust kernel picks their payload.
++/// The Vive procedure declines NaN results so the Rust kernel picks their payload.
+ #[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
+ fn vive_table(point: &[f32], book: &Centroids, row: &mut [f32]) -> bool {
+     unsafe extern "C" {
+diff --git a/crates/db/tests/vector/quantize_pq.rs b/crates/db/tests/vector/quantize_pq.rs
+index 846ad31..f5d4a61 100644
+--- a/crates/db/tests/vector/quantize_pq.rs
++++ b/crates/db/tests/vector/quantize_pq.rs
+@@ -8,6 +8,26 @@ use defra_core::vector::squared_euclidean;
+ const DIMENSIONS: usize = 16;
+ const M: usize = 4;
+ 
++#[test]
++fn a_table_entry_rounds_like_the_active_distance_kernel() {
++    use db::index::vector::quantize::Centroids;
++    use defra_core::vector::Tier;
++
++    let lanes = Tier::active().lanes().max(4);
++    let mut center = vec![0.0; 2 * lanes];
++    center[0] = 1.0;
++    center[1] = 2.0f32.powi(-12);
++    // Separately these two squares round away at the midpoint above one.
++    // In the same accumulator lane their sum changes the final binary32 bit.
++    center[2] = 5.0 * 2.0f32.powi(-29);
++    center[lanes + 2] = center[2];
++    let query = vec![0.0; center.len()];
++    let expected = squared_euclidean(&query, &center) as f32;
++    let book = Centroids { k: 1, dimensions: center.len(), values: center };
++    let pq = ProductQuantizer::from_books(query.len(), vec![book]).unwrap();
++    assert_eq!(pq.distance_table(&query)[0].to_bits(), expected.to_bits());
++}
++
+ fn sample(count: usize, dimensions: usize, seed: u64) -> Vec<f32> {
+     crate::support::Corpus::new(seed)
+         .vectors(count, dimensions)

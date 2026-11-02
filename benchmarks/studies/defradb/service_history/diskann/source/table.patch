@@ -1,0 +1,190 @@
+diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
+index 0454101..00f1c32 100644
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -15,6 +15,7 @@ ignored = ["bytes", "libp2p", "multihash", "p2p", "rand", "serde", "serde_bytes"
+ borrowed-ids = []
+ vive-ids = []
+ vive-pq-distance = ["dep:cc"]
++vive-pq-table = ["dep:cc"]
+ observe-ids = []
+ default = ["p2p", "native", "wasmtime-runtime"]
+ p2p = ["dep:libp2p", "p2p/libp2p-transport"]
+diff --git a/crates/db/build.rs b/crates/db/build.rs
+index 0150d3a..4944703 100644
+--- a/crates/db/build.rs
++++ b/crates/db/build.rs
+@@ -1,7 +1,7 @@
+-#[cfg(not(feature = "vive-pq-distance"))]
++#[cfg(not(any(feature = "vive-pq-distance", feature = "vive-pq-table")))]
+ fn main() {}
+ 
+-#[cfg(feature = "vive-pq-distance")]
++#[cfg(any(feature = "vive-pq-distance", feature = "vive-pq-table"))]
+ fn main() {
+     use std::{env, fs::File, path::PathBuf, process::Command};
+ 
+@@ -14,25 +14,33 @@ fn main() {
+     let compiler = env::var_os("VIVE_NATIVE_C")
+         .map(PathBuf::from)
+         .unwrap_or_else(|| core.join(".lake/build/bin/nativeC"));
+-    let source = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
+-        .join("src/index/vector/quantize/pq_distance.vive");
+-    let generated = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("pq_distance.c");
+-    println!("cargo:rerun-if-changed={}", source.display());
++    let sources = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
++        .join("src/index/vector/quantize");
++    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+     println!("cargo:rerun-if-changed={}", compiler.display());
+     println!("cargo:rerun-if-changed={}", core.join("runtime").display());
+-    let export = Command::new(compiler)
+-        .current_dir(&core)
+-        .env("VIVE_STDLIB", core.join("std"))
+-        .arg("export")
+-        .arg(source)
+-        .args(["pq_distance", "vive_pq_distance"])
+-        .stdout(File::create(&generated).unwrap())
+-        .status()
+-        .unwrap();
+-    assert!(export.success(), "Vive could not export pq_distance");
+-    cc::Build::new()
+-        .file(generated)
+-        .include(core.join("runtime"))
+-        .std("c11")
+-        .compile("vive_pq");
++    let mut build = cc::Build::new();
++    for name in [
++        #[cfg(feature = "vive-pq-distance")]
++        "pq_distance",
++        #[cfg(feature = "vive-pq-table")]
++        "pq_table",
++    ] {
++        let source = sources.join(format!("{name}.vive"));
++        let generated = out.join(format!("{name}.c"));
++        println!("cargo:rerun-if-changed={}", source.display());
++        let export = Command::new(&compiler)
++            .current_dir(&core)
++            .env("VIVE_STDLIB", core.join("std"))
++            .arg("export")
++            .arg(source)
++            .arg(name)
++            .arg(format!("vive_{name}"))
++            .stdout(File::create(&generated).unwrap())
++            .status()
++            .unwrap();
++        assert!(export.success(), "Vive could not export {name}");
++        build.file(generated);
++    }
++    build.include(core.join("runtime")).std("c11").compile("vive_pq");
+ }
+diff --git a/crates/db/src/index/vector/quantize/pq.rs b/crates/db/src/index/vector/quantize/pq.rs
+index 1ce68b7..58212e3 100644
+--- a/crates/db/src/index/vector/quantize/pq.rs
++++ b/crates/db/src/index/vector/quantize/pq.rs
+@@ -142,6 +142,12 @@ impl Quantizer for ProductQuantizer {
+                 continue;
+             }
+             let part = self.subspace(query, j);
++            #[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
++            if part.len() <= 2
++                && vive_table(part, book, &mut table[j * CODEBOOK_SIZE..(j + 1) * CODEBOOK_SIZE])
++            {
++                continue;
++            }
+             for c in 0..CODEBOOK_SIZE {
+                 table[j * CODEBOOK_SIZE + c] = if c < book.k {
+                     squared_euclidean(part, book.get(c)) as f32
+@@ -169,6 +175,44 @@ impl Quantizer for ProductQuantizer {
+     }
+ }
+ 
++/// One or two products keep the upstream reduction order. The Vive
++/// procedure declines NaN results so the Rust kernel picks their payload.
++#[cfg(all(feature = "vive-pq-table", target_endian = "little"))]
++fn vive_table(point: &[f32], book: &Centroids, row: &mut [f32]) -> bool {
++    unsafe extern "C" {
++        fn vive_pq_table(
++            point: *const u8,
++            point_bytes: usize,
++            centers: *const u8,
++            center_bytes: usize,
++            output: *mut u8,
++            output_bytes: usize,
++            width: u64,
++            rows: u64,
++        ) -> bool;
++    }
++    let used = book.k.min(row.len());
++    let centers = &book.values[..used * point.len()];
++    let (values, missing) = row.split_at_mut(used);
++    // All three slices remain live and the output is uniquely borrowed.
++    let ok = unsafe {
++        vive_pq_table(
++            point.as_ptr().cast(),
++            std::mem::size_of_val(point),
++            centers.as_ptr().cast(),
++            std::mem::size_of_val(centers),
++            values.as_mut_ptr().cast(),
++            std::mem::size_of_val(values),
++            point.len() as u64,
++            used as u64,
++        )
++    };
++    if ok {
++        missing.fill(f32::INFINITY);
++    }
++    ok
++}
++
+ #[cfg(all(feature = "vive-pq-distance", target_endian = "little"))]
+ fn vive_distance(table: &[f32], code: &[u8], m: usize) -> Option<f64> {
+     unsafe extern "C" {
+diff --git a/crates/db/src/index/vector/quantize/pq_table.vive b/crates/db/src/index/vector/quantize/pq_table.vive
+new file mode 100644
+index 0000000..330dc66
+--- /dev/null
++++ b/crates/db/src/index/vector/quantize/pq_table.vive
+@@ -0,0 +1,43 @@
++import storage
++
++# Squared distance from one point to each row of a matrix of f32 values.
++proc pq_table in point:bytes matrix:bytes out:mutbytes width:word rows:word ok = err =
++  locals row:word col:word source:word target:word at:word value:word
++  locals x:f32 y:f32 dx:f64 dy:f64 delta:f64 square:f64 sum:f64 narrow:f32
++  set row 0
++  set source 0
++  set target 0
++rows_loop:
++  lt row rows else done
++  set col 0
++  fp.from_bits sum 0
++column_loop:
++  lt col width else store
++  shl at col 2
++  bytes.read value point at u32le ?
++  fp.from_bits x value ?
++  bytes.read value matrix source u32le ?
++  fp.from_bits y value ?
++  fp.convert dx x
++  fp.convert dy y
++  fp.sub delta dx dy
++  fp.mul square delta delta
++  fp.add sum sum square
++  add source source 4
++  add col col 1
++  jump column_loop
++store:
++  fp.convert narrow sum
++  fp.bits value narrow
++  # Rust decides the NaN payload when multiple operands carry one.
++  and at value 2147483647
++  le at 2139095040 else declined
++  bytes.write out target u32le value ?
++  add target target 4
++  add row row 1
++  jump rows_loop
++done:
++  return ok
++declined:
++  return err
++end
