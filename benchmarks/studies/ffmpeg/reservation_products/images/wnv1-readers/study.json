@@ -1,0 +1,155 @@
+{
+  "id": "wnv1-readers",
+  "title": "Registered Winnov WNV1 individual and grouped bit reads on the complete original film",
+  "scope": "Decode all 86 real WNV1 packets and 3,302,400 active YUV422P bytes through the registered decoder and complete file/stdin FFTools. Stock, individual and grouped readers keep the same selected Aura2 component within each source origin. The original stock and grouped FFmpeg products retain symbols, while the individual-reader program is stripped. The separate matched-strip study removes that placement difference.",
+  "upstream": "FFmpeg n8.1.1 official release tar and Git tag",
+  "codec": "wnv1",
+  "compiler": "issuer",
+  "sources": {
+    "individual": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "20a193b71de8736904f011e374fe258f0c704330",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader_le.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/wnv1/build.py",
+        "ports/ffmpeg/wnv1/ffmpeg.patch",
+        "ports/ffmpeg/wnv1/wnv1.vive",
+        "ports/ffmpeg/wnv1/wnv1_adapter.h",
+        "ports/ffmpeg/wnv1/wnv1_vive.h"
+      ],
+      "patch": "individual.patch"
+    },
+    "grouped": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "cbf4c83b4ee90b396030f808bb38d3a2314065f6",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader_le.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/wnv1/build.py",
+        "ports/ffmpeg/wnv1/ffmpeg.patch",
+        "ports/ffmpeg/wnv1/wnv1.vive",
+        "ports/ffmpeg/wnv1/wnv1_adapter.h",
+        "ports/ffmpeg/wnv1/wnv1_vive.h"
+      ],
+      "patch": "grouped.patch"
+    },
+    "issuer": {
+      "issuer": "918b011b"
+    },
+    "aura2": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "cbf4c83b4ee90b396030f808bb38d3a2314065f6",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/aura2/aura2.vive",
+        "ports/ffmpeg/aura2/aura2_adapter.h",
+        "ports/ffmpeg/aura2/aura2_vive.h",
+        "ports/ffmpeg/aura2/build.py",
+        "ports/ffmpeg/aura2/ffmpeg.patch",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "aura2.patch"
+    }
+  },
+  "components": [
+    "libavcodec/wnv1"
+  ],
+  "ffmpeg_flags": [
+    "--enable-demuxer=avi",
+    "--enable-decoder=wnv1,aura2,rawvideo",
+    "--enable-encoder=rawvideo",
+    "--enable-muxer=rawvideo,framecrc"
+  ],
+  "reference_source": "individual",
+  "operations": [
+    "decode"
+  ],
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-individual": "release-individual/ffmpeg",
+    "release-grouped": "release-grouped/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-individual": "git-individual/ffmpeg",
+    "git-grouped": "git-grouped/ffmpeg"
+  },
+  "sample": "wnv1/wnv1-codec.avi",
+  "movie_loops": 3,
+  "children_per_arm": {
+    "resident": 2,
+    "file": 2,
+    "pipe": 2
+  },
+  "background": {
+    "role": "aura2",
+    "codec": "aura2",
+    "units": [
+      "libavcodec/aura"
+    ]
+  },
+  "unstripped_roles": [
+    "stock",
+    "grouped"
+  ],
+  "schedule": {
+    "operations": [
+      "movie"
+    ],
+    "modes": [
+      "resident",
+      "file",
+      "pipe"
+    ],
+    "roles": [
+      "stock",
+      "individual",
+      "grouped"
+    ],
+    "seed": 811986,
+    "replicates": 2
+  }
+}

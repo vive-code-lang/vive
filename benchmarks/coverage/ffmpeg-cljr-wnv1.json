@@ -47,5 +47,45 @@
         "port-cljr-codec"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-wnv1-readers",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/wnv1-readers/study.json",
+    "title": "Registered Winnov WNV1 individual and grouped bit reads on the complete original film",
+    "metrics": [
+      "registered operation_ns",
+      "complete child wall_ns",
+      "user_ns",
+      "system_ns",
+      "minor_faults",
+      "major_faults",
+      "voluntary_switches",
+      "involuntary_switches",
+      "complete packet/pixel bytes",
+      "balanced ordered group ratios",
+      "sibling busy/idle jiffies"
+    ],
+    "evidence": [
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-readers.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
+    ],
+    "cases": [
+      "movie-resident",
+      "movie-file",
+      "movie-pipe"
+    ],
+    "scope": "Decode all 86 real WNV1 packets and 3,302,400 active YUV422P bytes through the registered decoder and complete file/stdin FFTools. Stock, individual and grouped readers keep the same selected Aura2 component within each source origin. The original stock and grouped FFmpeg products retain symbols, while the individual-reader program is stripped. The separate matched-strip study removes that placement difference.",
+    "requires": [
+      "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build wnv1-readers --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-wnv1-readers"
+      ]
+    }
   }
 ]
