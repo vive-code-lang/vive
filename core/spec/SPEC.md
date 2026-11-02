@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -26,17 +26,16 @@ The reference separates source syntax, validation, execution, libraries and impl
 
 | Profile | Entry | Values and current boundary |
 | --- | --- | --- |
-| System and linked resources | `vive check`, `LowLevel.compileDocument`, `LowLevel.compileSource` | Vacant/word/owner slots plus imported channel/publication/transaction capabilities; ordinary interpreter and C emitter |
-| Typed storage | A root or dependency importing `storage`; `Vive.Values` | Nominal records/resources, generics, buffers/slots and scoped views. The same checked graph supports two joined workers and library-defined resource channels |
-| Read-only Rust host | `nativeRust export FILE PROCEDURE`; `Vive.RustHost.compile` | Call-scoped record, slice and string views, words/booleans, scalar-only results; custom rules and safe Rust rendering |
-| Read-only storage in Rust | `nativeRust export FILE PROCEDURE` with `import storage` | Public word and shared-byte leaves on 64-bit targets. Rust borrows the caller’s bytes and returns word results in `Option`. |
+| Core procedures and protocol libraries | `vive check`, `Vive.Compiler.check`, `Vive.Compiler.load` | Named slots, declared exits and protocol grants in one checked graph. The scheduler certificate covers representable word-bank programs. |
+| Typed storage | Core source with typed storage slots | Nominal resources, generic buffers, scoped loans and joined workers share procedure admission and lowering. |
+| Read-only Rust export | `nativeRust export FILE PROCEDURE` | Safe Rust for an admitted reachable graph of scalar, immutable storage and host-view operations. Host bindings provide call-scoped projections. |
 | Experimental owning Rust host | `nativeOwn SOURCE API HOST_METADATA OUTPUT`; `Native.HostOwning.bundle` | Explicit nominal host grants, ordinary native owners, receiver-rooted resident loans and synchronous incoming bytes; target/provider admission in VC-013 |
 | Scoped traversal | `Vive.ScopedTraversal` Plan API | Admitted chunk/index/loan traversal and a Rust adapter; not produced by the ordinary source parser |
 | Additional formal studies | Named Lean APIs/models | Retained references, sockets, reactor/device states, queue pools and other models; availability is per API, not implied ordinary source syntax |
 
 Core resolves ordinary procedures in one linked module graph. Each declaration supplies named slots, any protocol grants, and the states of its success and refusal exits. A bare input slot starts vacant and its type follows its declared exits and checked uses, defaulting to word. A typed input is live unless marked vacant. The frontend checks private names, frame brands, argument types, loan origins and held grants at their points of use. Protocol operations require a file-local library import. The requested host entry determines the executable or export ABI.
 
-The Core checker records resolved slot operands, block occupancy and fault cleanup once. The optimizer transforms this checked graph and records bounds decisions at the original instruction positions. Native lowering uses the resulting procedure plans to choose each C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. [Frame lowering](../Vive/Values/Native/Lowering.lean) · [Worker emission](../Vive/Values/Native/WorkerBody.lean)
+The Core checker records resolved slot operands, block occupancy and fault cleanup once. The optimizer transforms this checked graph and records bounds decisions at the original instruction positions. Native lowering uses the resulting procedure plans to choose each C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. [Frame lowering](../Vive/Core/Native/Lowering.lean) · [Worker emission](../Vive/Core/Native/WorkerBody.lean)
 
 ## A complete ordinary program
 
@@ -167,7 +166,7 @@ refusal require named slots. Declaring a slot named `_` makes it an ordinary
 name throughout that procedure. [Loop example](examples/discarded-scalar-result.vive) ·
 [Owned result](examples/discarded-owned-result.vive)
 
-Surface's bounded scalar Result connector uses the existing named-word export boundary: both `Ok` and `Err` take Core's ordinary `ok` exit with tag and payload outputs. A private Core `err` exit transports the Surface trap and publishes neither output. Direct `return helper(args);` with identical Result contracts uses either inlining or existing checked procedure calls with two output words. Exhaustive matching of calls or stored Results branches on the ordinary tag and copies the selected scalar payload into an arm-local slot; a private failure bypasses both arms. Copyable scalar-payload Result locals occupy independent tag/payload slots; assigning one local does not change another copied local or an already-bound arm payload. Core-library Result parameters remain unsupported; private copyable inputs follow Surface S-OUTCOME-005 and explicit public copyable inputs S-OUTCOME-006, and private owning results have the separate immediate-match restrictions in S-OWNER-001/002. Scalar argument snapshots preserve evaluation order and satisfy Core's distinct-actual rules. A scalar-returning client may also inline this operation through the standalone System route. `runHostObserved` exposes the ordered named results; the word-only reference CLI remains single-result. Core instructions, custody and C ABI rules are unchanged. This connector adds no cleanup, foreign operation or native-refinement theorem; see [S-RESULT-001 through S-RESULT-005](../../surface/spec/SPEC.md#vc-003).
+Surface's bounded scalar Result connector uses the existing named-word export boundary: both `Ok` and `Err` take Core's ordinary `ok` exit with tag and payload outputs. A private Core `err` exit transports the Surface trap and publishes neither output. Direct `return helper(args);` with identical Result contracts uses either inlining or existing checked procedure calls with two output words. Exhaustive matching of calls or stored Results branches on the ordinary tag and copies the selected scalar payload into an arm-local slot; a private failure bypasses both arms. Copyable scalar-payload Result locals occupy independent tag/payload slots; assigning one local does not change another copied local or an already-bound arm payload. Core-library Result parameters remain unsupported; private copyable inputs follow Surface S-OUTCOME-005 and explicit public copyable inputs S-OUTCOME-006, and private owning results have the separate immediate-match restrictions in S-OWNER-001/002. Scalar argument snapshots preserve evaluation order and satisfy Core's distinct-actual rules. A scalar-returning client may also inline this operation through the standalone Core entry. `runHostObserved` exposes the ordered named results; the word-only reference CLI remains single-result. Core instructions, custody and C ABI rules are unchanged. This connector adds no cleanup, foreign operation or native-refinement theorem; see [S-RESULT-001 through S-RESULT-005](../../surface/spec/SPEC.md#vc-003).
 
 Surface scalar postfix `?` now branches on a checked Result tag: success yields a scalar snapshot; error returns the identical nominal error payload from the containing function. Inline and shared helpers preserve their own return continuation, left-to-right evaluation and short circuiting. Error zero remains an error; traps publish no output. This uses existing instructions and adds no cleanup or ABI rule. See [S-RESULT-005](../../surface/spec/SPEC.md#s-result-005) and its [separately based evidence](../../docs/spec/results/surface-propagation.json).
 
@@ -341,7 +340,7 @@ A private ordinary record may require a shared view with `anchored Root`, as in 
 
 A declaration may instead require a slice descriptor directly. For example, `private record WindowCursor<T> anchored slice<T> offset:word` permits `pos:WindowCursor<T>@data` when `data` is a live `slice<T>`. Its element type MUST be valid in storage. The descriptor remains a separate slot. A sibling or enclosing slice cannot replace that slot, even if both descriptors cover exactly the same bytes or are empty. After a control-flow join, a position may name the joined local descriptor. Direct slice anchors are admitted for single positions. A typed slice cannot supply either root of a paired position. [Checked examples](../bench/scoped-records/slice-anchor/README.md) · [Library windows](../bench/slice-windows/README.md)
 
-Construction requires the named view to be live. Moving or passing an already-live scoped record MUST retain that exact view slot; a different view of the same root type cannot substitute. A scoped formal's view is a live incoming shared reference, typed slice or immutable byte descriptor retained on both ordinary exits. Each exit independently declares whether the record remains live, and a returned record retains the corresponding caller view. A live scoped record prevents dropping or changing its view and backing through the ordinary loan chain. Closing it releases its own fields according to their disposal duties, not the collection. Returned item references may outlive the iterator when their declared collection view remains live. The [scoped-record facts](../Vive/Values/ScopedRecords.lean), including `live_protects` and `cannot_switch`, concern these per-frame dependency tests; they are not full checker/native or foreign-lifetime refinement proofs.
+Construction requires the named view to be live. Moving or passing an already-live scoped record MUST retain that exact view slot; a different view of the same root type cannot substitute. A scoped formal's view is a live incoming shared reference, typed slice or immutable byte descriptor retained on both ordinary exits. Each exit independently declares whether the record remains live, and a returned record retains the corresponding caller view. A live scoped record prevents dropping or changing its view and backing through the ordinary loan chain. Closing it releases its own fields according to their disposal duties, not the collection. Returned item references may outlive the iterator when their declared collection view remains live. The [scoped-record facts](../Vive/Core/ScopedRecords.lean), including `live_protects` and `cannot_switch`, concern these per-frame dependency tests; they are not full checker/native or foreign-lifetime refinement proofs.
 
 `private record LeftPosition anchored Boxes via left inner:Position` wraps one nested scoped position. The outer anchor MUST be a nominal record, its named field MUST be readable from the wrapper's declaring module, and the nested position's resolved anchor MUST equal that field's resolved type. The wrapper MUST have exactly that one field and MUST NOT expose it with `read`. Generic arguments retain their declared order. This exception does not admit ordinary stored scoped records or general stored references.
 
@@ -411,13 +410,13 @@ The callee MUST take exactly two leading live `mutslice<T>` formals with the sam
 
 The standard library uses these child calls for chunk endpoints and mutable slice visitors. Endpoint widths are checked runtime words. A pair visitor receives its children in source order. An indexed clone can read one checked child while its policy edits the other. The source remains borrowed, the destination retains completed edits on refusal, and a read of the destination still excludes a mutable call on it. [Chunk endpoints](../std/slice_chunks_mut.vive) · [Clone into a mutable child](../std/slice_clone_by.vive)
 
-A callback can lend one of its live children to a second checked callback with `split.call visit child cut ...`. The cut counts from that child's start. If the parent starts at `first` and has length `count`, a valid cut produces the adjacent ranges `[first, first + cut)` and `[first + cut, first + count)` in the original backing. A cut greater than `count` MUST refuse before the second callback starts, even when the same cut fits the root. Zero and `count` are valid. The caller regains the parent on either ordinary exit. Earlier completed edits stay committed. A nested split may lend one child while a shared view of its sibling remains live. It must refuse overlapping mutable access at check time. [Nested caller](examples/storage-nested-split.vive) · [Read across a nested sibling split](examples/storage-nested-live-view.vive) · [Checked span arithmetic](../Vive/Values/ExclusiveSliceBounds.lean)
+A callback can lend one of its live children to a second checked callback with `split.call visit child cut ...`. The cut counts from that child's start. If the parent starts at `first` and has length `count`, a valid cut produces the adjacent ranges `[first, first + cut)` and `[first + cut, first + count)` in the original backing. A cut greater than `count` MUST refuse before the second callback starts, even when the same cut fits the root. Zero and `count` are valid. The caller regains the parent on either ordinary exit. Earlier completed edits stay committed. A nested split may lend one child while a shared view of its sibling remains live. It must refuse overlapping mutable access at check time. [Nested caller](examples/storage-nested-split.vive) · [Read across a nested sibling split](examples/storage-nested-live-view.vive) · [Checked span arithmetic](../Vive/Core/ExclusiveSliceBounds.lean)
 
 A callback may pass one child or two distinct children to a statically bound method. Each selected implementation borrows precisely the ranges named in the call and returns those children to its caller on both ordinary exits. The same child cannot fill both arguments. A method cannot acquire the backing buffer by declaring a buffer parameter in place of a child. [Checked single-child binding](examples/storage-bound-child.vive) · [Distinct siblings](../bench/slice-chunks/mutable/pair-binding.vive) · [Resident edits inside two bound chunk visits](examples/storage-chunk-resident-edit.vive)
 
 The callback can read a child's length with `slice.len` and exchange a live replacement for one initialized element with `slice.exchange`. Success transfers the displaced value back to the replacement slot. An out-of-range exchange refuses and retains the incoming replacement. Prior exchanges, including exchanges in the other child, stay committed. The caller regains its single root on either ordinary exit. Ordinary slots follow their declared exit dispositions and carry their resulting values. A `val name:word` formal uses a private word copy, so mutating that copy leaves the caller's word intact on either exit. [Element exchange](../bench/typed-slice-loans/lexical/replace_child.vive) · [Copied word](../bench/typed-slice-loans/exclusive/value-input.vive) · [Partial refusal](examples/storage-lexical-split.vive)
 
-A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first live parameter has the child's element type. That parameter and each supplied state parameter MUST stay live on both ordinary exits. On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Values/ExclusiveSliceBounds.lean)
+A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first live parameter has the child's element type. That parameter and each supplied state parameter MUST stay live on both ordinary exits. On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
 Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. The callback may pass the shared slice to an ordinary synchronous helper.
 
@@ -427,7 +426,7 @@ A storage caller can lend two nonadjacent ranges of the same buffer or existing 
 
 Once admitted, both children use the same checked operations and sibling-loan rules as a split. The caller regains its parent on success and ordinary refusal, including any edits the visitor completed. [Whole-buffer and interior-child example](../examples/checked-range-pairs/words.vive) · [Sibling read](../examples/checked-range-pairs/borrowed-sibling.vive)
 
-`slice.swap child i j` exchanges two complete residents of the same mutable child. Both indices count from that child's start and must be below its length. An out-of-range index refuses before either resident moves. Equal valid indices leave the child unchanged. Success preserves the backing, capacity and all residents outside the child. It also preserves the identity and disposal duty of each exchanged value. The library uses this operation to reverse a child without taking ownership of its sibling. [Swapping and reversing children](../bench/typed-slice-loans/lexical/swaps.vive) · [Reference machine proof](../Vive/Values/ExclusiveSliceBounds.lean)
+`slice.swap child i j` exchanges two complete residents of the same mutable child. Both indices count from that child's start and must be below its length. An out-of-range index refuses before either resident moves. Equal valid indices leave the child unchanged. Success preserves the backing, capacity and all residents outside the child. It also preserves the identity and disposal duty of each exchanged value. The library uses this operation to reverse a child without taking ownership of its sibling. [Swapping and reversing children](../bench/typed-slice-loans/lexical/swaps.vive) · [Reference machine proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
 An ordinary `call` inside the callback can forward one live child to a one-child procedure or the two distinct live children to a two-child procedure. The order of the two actuals determines their roles, including when a helper reverses them. An independently forwarded sibling remains live in its calling frame. Passing the same child twice, supplying the parked root again as an ordinary owner, moving a child into a local or returning it as a new value MUST refuse. A child formal cannot be a foreign procedure's entry. Authored calls retain their original module visibility, and generated exchange workers and split wrappers are private. The checked declaration query exposes the authored child roles. These rules cover synchronous storage calls. [Repeated-child refusal](../bench/typed-slice-loans/lexical/repeated_child.vive) · [Parked-root refusal](../bench/typed-slice-loans/lexical/wrong_root.vive) · [Escaping-child refusal](examples/storage-lexical-split-escape.vive) · [Reference-machine proof and its premises](../bench/typed-split/machine/README.md) · [Compiler source and conformance](../../docs/spec/results/core-lexical-split.json)
 
@@ -477,7 +476,6 @@ The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,
 Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
 
 ```vive
-import storage
 
 record Reading sensor:word samples:owner
 type Vector<T> = buffer<T>
@@ -497,14 +495,13 @@ Nominal type equality includes every ordered type argument, recursively through 
 The separate final `?` token propagates an ordinary refusal under [VC-003](#vc-003); it is distinct from the `?` inside a vacant slot declaration such as `result?:word`. For example, a failed read below returns with `value` vacant and `src` retained. A successful read continues to `return ok`.
 
 ```vive
-import storage
 proc read_header in src:bytes value?:word ok = value err =
   bytes.read value src 0 u32be ?
   return ok
 end
 ```
 
-Use an explicit failure label when a refusal needs cleanup, recovery or another result. The [executable propagation fixture](../bench/value-syntax/README.md) covers retained and consumed owners, rejected exits and fault unwinding.
+Use an explicit failure label when a refusal needs cleanup, recovery or another result. The [executable propagation fixture](../tests/integration/source_forms/README.md) covers retained and consumed owners, rejected exits and fault unwinding.
 
 Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64`. Hexadecimal literals require at least one digit and do not permit underscores. This does not extend the separate ordinary System operand or exit grammar.
 
@@ -518,7 +515,7 @@ The checked footprint of `pack` and `unpack` includes the record slot and every 
 
 At a direct trusted C leaf, a literal or repeated input is instead admitted when each selected formal is a live `word` retained on both ordinary exits. The word is passed by value; a word consumed on either exit still needs a distinct named caller slot. This same leaf condition may close an otherwise certified ordinary forwarding path; it neither substitutes for checking the intervening Vive bodies nor grants foreign authority. This scalar-input rule requires a live word retained on both exits and the leaf’s own declaring-module grant. The separate descriptor-transfer form is specified under [VC-013](#vc-013). [Direct-call example](../bench/scalar-inputs/foreign.vive)
 
-Byte loads can replace only their successful destination, and byte stores change byte memory without replacing slots. Scalar indices/values may therefore qualify alongside byte windows without claiming purity or unchanged byte memory. The [scalar-forwarding proof](../Vive/Values/ScalarForwarding.lean), `ScalarInputs.preserves_slot`, preserves the selected slot's complete value and occupancy along actual checked reference histories, including either ordinary call return. It neither proves termination of recursive calls nor supplies a restored caller successor after a fault. Native rendering and host/provider obligations remain separate.
+Byte loads can replace only their successful destination, and byte stores change byte memory without replacing slots. Scalar indices/values may therefore qualify alongside byte windows without claiming purity or unchanged byte memory. The [scalar-forwarding proof](../Vive/Core/ScalarForwarding.lean), `ScalarInputs.preserves_slot`, preserves the selected slot's complete value and occupancy along actual checked reference histories, including either ordinary call return. It neither proves termination of recursive calls nor supplies a restored caller successor after a fault. Native rendering and host/provider obligations remain separate.
 
 An ordinary call can pass a live word or a word literal as `input => result`. Each such argument receives a private word initialized before the call. On success, the final value of that word is assigned to `result`. On refusal this assignment is skipped, so a vacant result can stay vacant. Other arguments have their usual effects on either exit. Each named result destination must be distinct within the call. For example, `call weights cursor => weight ?` looks up a weight while preserving the cursor for the next iteration.
 
@@ -651,7 +648,7 @@ The `WordByteWindow` library record is anchored to an exact shared `slice<word>`
 <a id="scalar-buffer-slice-append"></a>
 #### Appending a borrowed scalar slice
 
-`buffer.extend_from_slice dst src` appends the complete immutable `slice<T>` to the live prefix of an exclusive `buffer<T>` when its spare capacity suffices. Both operands must have the same scalar element type (`word`, `f32` or `f64`). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. [Executable example](examples/storage-scalar-slice-append.vive) · [Borrowed-root refusal](examples/storage-slice-append-alias.vive) · [Reference frame theorem](../Vive/Values/Reference/Primitive.lean) · [Scalar and loan probes](../bench/slice-join/bulk/check.py)
+`buffer.extend_from_slice dst src` appends the complete immutable `slice<T>` to the live prefix of an exclusive `buffer<T>` when its spare capacity suffices. Both operands must have the same scalar element type (`word`, `f32` or `f64`). Success copies the original bits in order, including floating-point payloads. A short destination refuses with its complete original contents. Neither outcome allocates or changes the source. A view of the destination keeps its root borrowed, so the checker rejects that destination even for an empty view. Owned elements and records use the library's element-wise cloning or transfer operations. [Executable example](examples/storage-scalar-slice-append.vive) · [Borrowed-root refusal](examples/storage-slice-append-alias.vive) · [Reference frame theorem](../Vive/Core/Reference/Primitive.lean) · [Scalar and loan probes](../bench/slice-join/bulk/check.py)
 
 <a id="buffer-contraction"></a>
 
@@ -690,7 +687,7 @@ A borrowed slice of a compaction cursor uses coordinates relative to the unread 
 
 `compact.close vec cur` requires a live cursor and a vacant buffer output. It moves the original buffer to `vec` when the prefix meets the suffix or the suffix is empty. Element order and capacity are preserved. If a hole separates the prefix from an unread element, close refuses and leaves `cur` live and `vec` vacant.
 
-To migrate from `compact.finish`, import the [compaction library](../std/compaction.vive) and call `compact_finish<T> cur vec` with checked outcome edges. It first tries to close. On refusal, its loop carries the unread owners forward with `next` and `keep` and then closes the exhausted cursor. The procedure works for non-disposable elements and makes no allocation. The [model theorem](../Vive/Values/Compaction.lean) establishes that one iteration per unread element suffices to return the kept prefix followed by the unread suffix in order. The [migration example](examples/compaction-finish.vive) exercises a refused close and recovers the original capacity. The interpreter charges fuel for the individual instructions. Native descriptor handling and C rendering have separate [executable checks](../bench/vector-compact/README.md).
+To migrate from `compact.finish`, import the [compaction library](../std/compaction.vive) and call `compact_finish<T> cur vec` with checked outcome edges. It first tries to close. On refusal, its loop carries the unread owners forward with `next` and `keep` and then closes the exhausted cursor. The procedure works for non-disposable elements and makes no allocation. The [model theorem](../Vive/Core/Compaction.lean) establishes that one iteration per unread element suffices to return the kept prefix followed by the unread suffix in order. The [migration example](examples/compaction-finish.vive) exercises a refused close and recovers the original capacity. The interpreter charges fuel for the individual instructions. Native descriptor handling and C rendering have separate [executable checks](../bench/vector-compact/README.md).
 
 The ordinary `vector_remove` procedure opens at the checked selected position, transfers that element through `compact.next`, and finishes with `compact_finish`. The returned owner remains the caller's responsibility. This is library source, not a compiler replacement for a container algorithm; nested owner order and backing behavior retain their [separate component qualification](../../docs/spec/results/core-positioned-placement.json).
 
@@ -713,8 +710,8 @@ instances. Exact overrides retain the selected declaration’s slots and unwind
 rows. For a named default, its checked slot has the type obtained by substituting
 the invocation’s arguments. These facts concern source admission. Foreign
 providers and native execution have separate evidence.
-[Ordinary source acceptance](../Vive/Values/Disposal/SourceAdmission.lean) ·
-[Method selection and checked slots](../Vive/Values/Disposal/Admission.lean) ·
+[Ordinary source acceptance](../Vive/Core/Disposal/SourceAdmission.lean) ·
+[Method selection and checked slots](../Vive/Core/Disposal/Admission.lean) ·
 [Nested-resource caller](../bench/static-methods/nested-disposal.vive)
 
 For each enumerated default method with type arguments, preparation issues a
@@ -731,9 +728,9 @@ selected callees. Paths may share a callee or return to an earlier instance.
 The selected default therefore receives its concrete slot types and disposal
 check without a separate assumption that the tuple was visited. The result
 applies when traversal succeeds.
-[Concrete source paths](../Vive/Values/Disposal/InstanceReach.lean) ·
+[Concrete source paths](../Vive/Core/Disposal/InstanceReach.lean) ·
 [Cycles and first refusal](../bench/static-methods/Reach.lean)
-[Name allocation and lookup proof](../Vive/Values/Disposal/Issued.lean) ·
+[Name allocation and lookup proof](../Vive/Core/Disposal/Issued.lean) ·
 [Name collision exercise](../bench/static-methods/Aliases.lean)
 
 
@@ -796,7 +793,7 @@ A worker may borrow a live view parameter of the enclosing procedure until both 
 
 A generic worker helper can borrow incoming `ref<T>` and `slice<T>` parameters. Core infers that `T` must be a shared scalar element and propagates that requirement through ordinary calls, including mutually recursive calls. Every required shared-element binding that reaches the join must use `word`, `f32`, or `f64`. The join adds a scalar requirement only for an element parameter it uses. Moving an owned value and borrowing a view impose separate requirements. A mobile resource can move without qualifying as a shared scalar element. In the vector example, `T:key` supplies value equality. The join supplies the scalar requirement. 
 
-Given a successful solver result, Lean proves that a scalar demand grounded at a declared direct use remains required along any finite recorded path forwarding declared parameters, including paths that revisit a procedure. An accepted concrete binding into that path is exactly a word or an IEEE scalar. Once graph construction succeeds, one pass plus twice the total number of declared type parameters suffices for inference across all procedures. Lean proves that the checker reaches a fixed point or returns the error from the first failing pass. Inference succeeds exactly when some assignment of mobility and sharing requirements satisfies the recorded calls. The inferred requirements are contained in every such assignment, so a recursive cycle leaves an otherwise unused type parameter unconstrained. Source elaboration and native refinement have separate evidence. [Checked call-graph rule](../Vive/Values/Parallel.lean) · [Generic vector readers](../bench/concurrency/joined-scalar-views/vector.vive)
+Given a successful solver result, Lean proves that a scalar demand grounded at a declared direct use remains required along any finite recorded path forwarding declared parameters, including paths that revisit a procedure. An accepted concrete binding into that path is exactly a word or an IEEE scalar. Once graph construction succeeds, one pass plus twice the total number of declared type parameters suffices for inference across all procedures. Lean proves that the checker reaches a fixed point or returns the error from the first failing pass. Inference succeeds exactly when some assignment of mobility and sharing requirements satisfies the recorded calls. The inferred requirements are contained in every such assignment, so a recursive cycle leaves an otherwise unused type parameter unconstrained. Source elaboration and native refinement have separate evidence. [Checked call-graph rule](../Vive/Core/Parallel.lean) · [Generic vector readers](../bench/concurrency/joined-scalar-views/vector.vive)
 
 A worker may take either ordinary exit. A worker that can reach a fault or a foreign leaf lacking the concurrent-call contract is rejected. The reference machine can follow each worker in order or select the untouched launch-refusal edge with its dispatch policy. Native emission starts the left worker on a pthread, runs the right in the caller, joins the child and then selects the continuation. There is no author-visible job handle that can outlive this operation. [Worker outcomes and nested dispatch](../bench/concurrency/owned-channel/Reference.lean)
 
@@ -943,7 +940,7 @@ Named frames are elaboration-time storage descriptions. `frame Name fields...` d
 
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.
 
-`LowLevel.compileSource` accepts resolved named procedures with physical contexts but no source frame-visibility metadata. A Surface direct-IR connector must enforce its own nominal/private boundary before using it. A public API fingerprint from the separate numeric control does not constitute an implemented Core incremental module system.
+`Vive.Compiler.check` admits parsed modules, including their source origins, frame identities and private visibility. `Vive.Compiler.fromSource` admits one in-memory source module. Surface must preserve its nominal and private boundaries when it lowers source. The numeric control’s API fingerprint applies to that control.
 
 Typed private records and resources use their own defining-module boundary. Foreign callers cannot directly pack or unpack them. The named `read` field grant in VC-005 permits only a scoped immutable projection; unmarked fields remain hidden and composite fields retain their own visibility. An ordinary private record admitted as a key still exposes derived content operations under VC-007; resources and opaque host values are excluded from that key contract.
 
@@ -953,7 +950,7 @@ For Vive callees, literal and repeated scalar-call admission depends on the comp
 
 Shared field and word reads and borrowed comparisons can preserve a scalar when their checked writes exclude its slot. If a supported primitive has no write summary, its explicit operands and destinations must exclude the selected slot. The register then keeps its value on either ordinary outcome. A callee that writes `buffer.capacity` into the selected formal cannot receive a literal in its place. A declaration summary alone does not establish this fact. Byte-window descriptor exclusions and the separate direct trusted foreign-leaf boundary remain in force.
 
-The typed-storage [checked declaration query](../design/checked-declarations.md) uses the compiler's source loader, checker and procedure-name scope. `Vive.Values.Declarations.fromFile` selects the public view; `withinFile` selects the entry file's lexical view, including its local private procedures and ordinary shadowing. `ofProgram` accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.
+The typed-storage [checked declaration query](../design/checked-declarations.md) uses the compiler's source loader, checker and procedure-name scope. `Vive.Core.Declarations.fromFile` selects the public view; `withinFile` selects the entry file's lexical view, including its local private procedures and ordinary shadowing. `ofProgram` accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.
 
 The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE` and `--sources FILE`. Both resolve the canonical entry path and use Core’s loader once. Their version-1 JSON replies include `entry` and `sources`, an ordered list of canonical path and exact text pairs. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. A consumer that reuses an earlier interface must compare the newly loaded sources before relying on it.
 
@@ -1177,29 +1174,29 @@ bindings. [Surface qualification](../../surface/tests/operations/whole_read/lexi
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
-`lake exe nativeRust export FILE PROCEDURE` selects the target from the source. A host schema invokes `Vive.RustHost.compile`. Source can declare `host Record field:Type ...` schema lines. The remaining procedure text uses the shared parser and elaborator with custom host rules.
+Core admits host schemas and procedures through the same frontend as word, storage and protocol operations. A declaration of the form `host Record field:Type ...` gives field projections their nominal types. Bind read-only inputs with `val` and declare scratch with `locals`. A host read can call a scalar helper or feed an owned buffer in the same checked procedure.
 
-For linked `import storage` source, the Rust target emits `evaluate` for a public monomorphic Values entry on a 64-bit target. Live words become `u64`, shared byte views become `&'call [u8]`, and live word spans become `&'call [u64]`. Readers may overlap. Success returns the vacant word outputs in declaration order inside `Some`, with `()` for no outputs and a tuple for several. Ordinary refusal returns `None`. [Packed field reads](examples/borrowed-fields.vive)
+`lake exe nativeRust export FILE PROCEDURE` selects a public monomorphic root and checks its reachable operations for the read-only Rust ABI on a 64-bit target. A word becomes `u64`, immutable bytes become `&[u8]`, and a word span or retained read-only word buffer becomes `&[u64]`. Shared readers may overlap. [Packed field reads](examples/borrowed-fields.vive)
 
 The selected procedure may call checked helpers when its specialized call graph is acyclic. Loops within a procedure are allowed. Helpers can change word actuals on either ordinary return, including a refusal that the caller handles. A byte-window call checks every child range before it enters the helper. Both returns restore the caller's full parent view. A failed range check takes the caller's refusal edge before any callee effects. [Word-span calls and recovery](../bench/read-span/host/calls.vive) · [Nested byte windows](../bench/byte-windows/borrowed.vive)
 
-This profile permits word locals and immutable byte locals initialized from literals or captured inputs. It refuses owned storage, mutable views, recursive procedure calls, foreign leaves, explicit faults and operations outside the supported read-only instruction set. A source `slice<T>` with an attached result remains outside this Rust boundary. The Core checker accepts the file position and Rust export refuses it before emitting code. [File position](../bench/scoped-records/slice-anchor/file/file.vive) · [Recursion, foreign calls and faults](examples/borrowed-rust-boundaries.vive)
+The Rust target admits scalar locals, call-scoped host values and immutable byte locals initialized from literals or captured inputs. Recursive calls, foreign leaves, explicit faults, allocation, mutation of borrowed storage and unsupported operations fail export admission. A typed `slice<T>` carrying a scoped result needs a different host interface. [File position](../bench/scoped-records/slice-anchor/file/file.vive) · [Rust admission examples](examples/borrowed-rust-boundaries.vive)
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 
 ```vive
 host Point value:word
-proc read_point in point:Point result ok result:word err result:word
+proc read_point in val point:Point result?:word ok result:word err result:word
   field result point Point.value
   return ok
 end
 ```
 
-The emitter checks the exact host entry, declared types and equal success/failure output contexts. Exports are words/booleans only; borrowed values cannot escape. Each physical slot has a stable nonvacant host type. Calls, forks, external branches, allocation, mutation, ownership conversion and retention are excluded. Source-layout loop intervals must be noncrossing and cannot be entered through their interior.
+The Rust evaluator returns `Option<Success>` when refusal carries no fresh result, a status followed by the values when both exits carry the same nonempty result list, and `Result<Success, Refusal>` when the nonempty result lists differ. Each list follows formal declaration order. Call-scoped references cannot escape in a fresh result.
 
-Generated safe Rust exposes a `Host` trait and a call-lifetime evaluator. It requires a 64-bit target. Host accessors must implement their declared projections and lifetimes. Rust checking and integration evidence validate specific uses; a separate preservation proof for these host operations remains open. The ordinary System owned-buffer correspondence theorem does not apply to this different rule table.
+A reachable host record produces a `Host` trait with lifetime-bound accessors. A provider supplies the declared projections and Rust checks the borrow lifetimes. The independent scheduler theorem applies to its represented operations. Native layout, host accessors and native compilers have separate trust assumptions.
 
-`nativeC export FILE PROCEDURE C_SYMBOL` is another boundary. Ordinary System exports undergo `BufferExport.check` and may copy owned buffers. Typed exports require a public nongeneric entry with live words, read-only word spans or byte views and zero or more vacant word results made live on success. A live `span` becomes a `const uint64_t *` and a `size_t` element count; `bytes` and `mutbytes` use byte pointers and byte counts. The default C signature takes live inputs in declaration order, followed by one writable `uint64_t *` for each vacant formal in declaration order. Reordering names in the successful exit does not reorder result pointers. Typed references, owned storage and borrowed results do not cross this entry. It is not a closed executable `main`.
+`nativeC export FILE PROCEDURE C_SYMBOL` lowers the same checked graph and chooses a wrapper for the entry’s declared arguments and results. The copied-buffer ABI accepts an owner and a word result. The borrowed ABI accepts words, booleans, immutable records, counted slices, strings, word spans and byte views. It publishes fresh scalar outputs in formal order after success. A span uses a word pointer and an element count. Byte and text views use a byte pointer and a byte count. Host record fields follow declaration order, with C names derived from their source names. The generated header describes nested descriptors and record types. The caller supplies live, correctly typed nested storage for the call. Direct input ranges and writable results undergo the wrapper’s range and overlap checks. [Mixed host, storage and scalar calls](../tests/integration/checked_optimizer/hosts.vive)
 
 In the default pointer form, an entry with no vacant results returns only C `bool`, and an empty parameter list is emitted as `(void)`. Ordinary refusal or fault still returns false; earlier admitted writes to mutable views remain visible. The reference host report can return success with an empty `outputs` list. The word-only CLI and `runWords` still require one result.
 
@@ -1278,7 +1275,7 @@ The signature and C identifier are checked; the provider's ABI, exit occupancy a
 
 Foreign C symbols and granted host destructor symbols MUST be ASCII C identifiers and MUST NOT be C11 keywords. Native emission additionally reserves the exact foreign provider names `vv_slots_find` and `vv_slots_mask` for its sparse-search and occupancy-mask helpers and rejects a collision before emitting C. This does not reserve every `vv_` name or authorize a neighboring provider spelling; the normal declaration, module-grant and ABI checks still apply.
 
-A `private foreign trusted threadsafe nounwind` declaration promises that concurrent calls are valid and preserve the calling worker’s cancellation state. A private `transfer nounwind` declaration makes the same promises and can transport arbitrary mobile elements as whole buffer descriptors. It may declare one element parameter or use a concrete common element type. At least one parameter must be a buffer. All buffer slots must have the same element type, and all remaining slots must be words. Each buffer changes occupancy on success and retains its incoming occupancy on refusal. The provider must move the descriptor as declared without inspecting, mutating or destroying its elements. Live descriptors pass by value. Vacant output descriptors are staged and published only on success. Two specializations can share one C symbol when their ordered ABI shapes agree. [Declaration and staging rules](../Vive/Values/Foreign.lean) · [Two specializations in one export](../bench/concurrency/mobile-buffer/mixed.vive)
+A `private foreign trusted threadsafe nounwind` declaration promises that concurrent calls are valid and preserve the calling worker’s cancellation state. A private `transfer nounwind` declaration makes the same promises and can transport arbitrary mobile elements as whole buffer descriptors. It may declare one element parameter or use a concrete common element type. At least one parameter must be a buffer. All buffer slots must have the same element type, and all remaining slots must be words. Each buffer changes occupancy on success and retains its incoming occupancy on refusal. The provider must move the descriptor as declared without inspecting, mutating or destroying its elements. Live descriptors pass by value. Vacant output descriptors are staged and published only on success. Two specializations can share one C symbol when their ordered ABI shapes agree. [Declaration and staging rules](../Vive/Core/Foreign.lean) · [Two specializations in one export](../bench/concurrency/mobile-buffer/mixed.vive)
 
 A reachable joined procedure currently requires the scalar or borrowed native entry with its protected join. An owning-host export that reaches a join is refused pending an owning-host cancellation-custody contract. Lowering an immutable word to a private by-value parameter does not change either source exit. [Native boundary checks](../bench/concurrency/owned-channel/boundaries.py)
 
@@ -1300,7 +1297,7 @@ With `--host-prototypes`, the host must include full provider prototypes before 
 
 The opt-in `nativeOwn SOURCE API HOST_METADATA OUTPUT` route uses `HostOwned.bind`, ordinary checking/key lowering and `Native.HostOwning.bundle`. API selection names concrete public procedures and an owning receiver or associated function. Reachable explicit faults and foreign leaves are rejected. Scalar formals/results are `word` (`u64`), not `f32` or `f64`. The initial owning profile also rejects reachable floating arithmetic/conversions requiring thread-control admission; bit-only floating transport, unused floating locals and arithmetic outside the reachable instruction graph do not by themselves trigger that rejection. Reachable arithmetic still counts when its result is later discarded. Admitted ordinary owners use closed structural disposal, owned words, buffers or sparse slots containing explicitly granted opaque Rust values. The first profile rejects inline opaque fields, protocol resources/fallible finalizers, cursors, mutable byte views and general escaping borrows.
 
-An anchored or paired record requires its live Core shared views and MUST NOT become a freestanding owning-host handle, even when its representation is disposable. The owning exporter checks this dependency before accepting host bindings or ordinary structural disposal. This includes positions anchored to immutable bytes. A typed C export may borrow bytes synchronously and return ordinary words after using a position locally. The safe Rust source exporter permits word locals and immutable byte literal locals, and rejects a function that owns a local position. The view dependencies add no C fields or new host ABI. The [typed C host boundary](../Vive/Values/Native/HostABI.lean) and [target selection](../Vive/Values/Native/Target.lean) retain the same admission and transport obligations. Raw foreign lifetime obligations and richer host connectors remain separate from this admission refusal. [Word-only boundary control](../bench/scoped-records/host-boundary.vive)
+An anchored or paired record requires its live Core shared views and MUST NOT become a freestanding owning-host handle, even when its representation is disposable. The owning exporter checks this dependency before accepting host bindings or ordinary structural disposal. This includes positions anchored to immutable bytes. A typed C export may borrow bytes synchronously and return ordinary words after using a position locally. The safe Rust source exporter permits word locals and immutable byte literal locals, and rejects a function that owns a local position. The view dependencies add no C fields or new host ABI. The [typed C host boundary](../Vive/Core/Native/HostABI.lean) and [target selection](../Vive/Core/Native/Target.lean) retain the same admission and transport obligations. Raw foreign lifetime obligations and richer host connectors remain separate from this admission refusal. [Word-only boundary control](../bench/scoped-records/host-boundary.vive)
 
 Each grant binds the exact declaring module and opaque type to one Rust type, nonzero target size/alignment and monomorphized destructor. Equal geometry does not establish nominal identity or validate an arbitrary object. The current qualified target is x86_64 Linux little-endian ELF, using one target/provider/geometry instance throughout the link. Host values must satisfy the provider's `Sized + Unpin + 'static` contract. Allocation may refuse while retaining existing residents; destruction and allocator callbacks must not unwind through C. The [provider contract](../tools/host_owned/PROVIDER.md) states the remaining validity, allocation and mobility obligations.
 
@@ -1342,11 +1339,11 @@ The common abstract instruction forms are primitive-with-two-successors, jump, e
 
 The checker validates instruction contexts and all legal continuations. Elaboration inference returns an independently checked graph whose erased instructions and signatures match the resolved input. Parsing, source-name resolution and the selected library semantics are inputs to these statements.
 
-Typed-storage declaration checks and instruction resolution are available in the Lean [`Vive.Values.Check.Resolve`](../Vive/Values/Check/Resolve.lean) module. Its resolution helpers do not admit a program. `Vive.Values.withChecked` still checks control-flow custody, scalar calls, finite native instantiations, disposal and tables before returning a checked program. The module split changes no ordinary source syntax, outcomes or Surface admission requirements.
+Typed-storage declaration checks and instruction resolution are available in the Lean [`Vive.Core.Check.Resolve`](../Vive/Core/Check/Resolve.lean) module. Its resolution helpers do not admit a program. `Vive.Core.withChecked` still checks control-flow custody, scalar calls, finite native instantiations, disposal and tables before returning a checked program. The module split changes no ordinary source syntax, outcomes or Surface admission requirements.
 
 For accepted common programs, represented entry states, a valid initial world and the library laws, every finite scheduler/environment choice sequence retains the modeled typing/custody properties. Any completed return has its declared type. This is prefix safety, including executions that wait forever. It is not arbitrary termination, general deadlock freedom or correctness of every foreign runtime.
 
-`LowLevel.checkExecutable` additionally selects `main`, checks exact host-entry admission with no external slots, validates fresh declared grants and requires both exits to discharge them. Plain `check` admits reusable library procedures with inputs/owners; plain acceptance does not imply executable admission. Native C emission consumes the executable certificate or the applicable export admission.
+`Vive.Core.Checked.checkExecutable` selects `main` and checks its entry and exits. A closed service starts with vacant data slots and fresh declared protocol grants, then releases owners and settles grants on both exits. Library admission accepts reusable procedures with incoming data and authority. C emission uses the common checked graph and the admission for the selected entry.
 
 ![Elaboration, Core admission and execution are separate checked stages](../../assets/spec/admission.svg)
 
@@ -1363,27 +1360,27 @@ A borrowed Rust record scan may return the fields used by a straight-line termin
 
 When both ordinary Rust block layouts would need a program-counter dispatcher, the renderer may place one copy of a loop body before its header. Side entries may enter the reachable copies while the original loop keeps its single entry. The copied graph preserves the ordered source destinations for every emitted edge. [Control-flow proof](../Vive/ControlFlow/LoopEntry.lean)
 
-The borrowed Rust backend can group a unit-stride scan of immutable bytes when each comparison uses a loop-invariant word. On a forward entry, a group of 32 matching bytes advances the cursor and records the last matching byte. If different comparisons lead to different exits, the original comparisons resume at the first mismatching byte. A short view retains the cursor and last byte visible to the source. A uniform failure may return directly when the changed slots are unobservable on both immediate refusal paths. The emitted Rust requires a 64-bit target. [Checked predicate and prefix lemmas](../Vive/Values/Optimize/BytePredicates.lean) · [Executable source and refusal cases](../bench/read-span/host/rust.py)
+The borrowed Rust backend can group a unit-stride scan of immutable bytes when each comparison uses a loop-invariant word. On a forward entry, a group of 32 matching bytes advances the cursor and records the last matching byte. If different comparisons lead to different exits, the original comparisons resume at the first mismatching byte. A short view retains the cursor and last byte visible to the source. A uniform failure may return directly when the changed slots are unobservable on both immediate refusal paths. The emitted Rust requires a 64-bit target. [Checked predicate and prefix lemmas](../Vive/Core/Optimize/BytePredicates.lean) · [Executable source and refusal cases](../bench/read-span/host/rust.py)
 
 The borrowed Rust backend may reorder checked blocks and simplify read-only spans. A reordered branch must still reach its original destination. Short inputs must preserve the order of reads and intervening calls, including word changes visible to a caller that handles refusal. `ControlFlow.Layout.target` relates reordered successors to the source graph. The word-span and byte-window replays compare compiled behavior separately. These results cover the stated graph relation and the exercised programs. Full Rust backend refinement remains open. [Control-flow proof](../Vive/ControlFlow.lean) · [Span replay](../bench/read-span/host/rust.py) · [Window replay](../bench/byte-windows/rust.py)
 
 For square root, the reference brackets the exact integer radicand between adjacent squared significands, chooses the nearest significand, and packs it once. The decoded-input proof covers every finite nonzero operand's shift onto the significand grid. Native conformance also depends on the selected floating-point environment and the platform square-root routine. [Integer bounds and rounding](../Vive/IEEE/Sqrt.lean) · [Decoded grid](../Vive/IEEE/SqrtBounds.lean)
 
-The [byte-loop proof](../Vive/Values/EqualFieldBounds.lean) establishes ordinary Core success and mismatch continuations for complete reads whose private scratch and exit results meet its premises. The Rust emitter can compare borrowed slices directly on those spans. If a bound or either view cannot cover the span, the scalar path retains the original checked reads and refusal edges. The proof concerns the Core machine. Rust rendering and the native toolchain have separate execution tests.
+The [byte-loop proof](../Vive/Core/EqualFieldBounds.lean) establishes ordinary Core success and mismatch continuations for complete reads whose private scratch and exit results meet its premises. The Rust emitter can compare borrowed slices directly on those spans. If a bound or either view cannot cover the span, the scalar path retains the original checked reads and refusal edges. The proof concerns the Core machine. Rust rendering and the native toolchain have separate execution tests.
 
-The Core optimizer applies constant propagation, access and owner-cell analysis, saved-word analysis and call-graph refinement to each concrete checked procedure. A bounds fact identifies the descriptor, index and complete access width. Each ordinary incoming edge must establish the fact, or a guarded body must establish it at its entry and preserve it to the use. Calls invalidate facts about writable actual slots and preserve facts about unpassed slots and retained formals. Byte stores retain their independent value-range refusal. The C emitter consumes the selected decisions. The read-only Rust profile uses the same optimized instructions and retains safe Rust indexing. Native rendering and host toolchains remain in the trusted boundary. [Optimizer](../Vive/Values/Optimize/Pipeline.lean) · [Width and call-footprint proofs](../Vive/Optimize/Bounds.lean)
+The Core optimizer applies constant propagation, access and owner-cell analysis, saved-word analysis and call-graph refinement to each concrete checked procedure. A bounds fact identifies the descriptor, index and complete access width. Each ordinary incoming edge must establish the fact, or a guarded body must establish it at its entry and preserve it to the use. Calls invalidate facts about writable actual slots and preserve facts about unpassed slots and retained formals. Byte stores retain their independent value-range refusal. The C emitter consumes the selected decisions. The read-only Rust profile uses the same optimized instructions and retains safe Rust indexing. Native rendering and host toolchains remain in the trusted boundary. [Optimizer](../Vive/Core/Optimize/Pipeline.lean) · [Width and call-footprint proofs](../Vive/Analysis/Bounds.lean)
 
-The [loan-state proofs](../Vive/Values/Loans.lean) establish immediate-parent retention and the universal origin-coverage test. `SlotState.joinReads_retains` requires a valid parent index below the slot-table size; alternative-parent protection and successful coverage retain their stated premises. These results and `BorrowPath.protects_root` do not establish complete checker correctness, native pointer lifetimes or provider refinement. The origin union is checked metadata; the runtime still carries one reference or slice, with no additional origin tag or host ABI change.
+The [loan-state proofs](../Vive/Core/Loans.lean) establish immediate-parent retention and the universal origin-coverage test. `SlotState.joinReads_retains` requires a valid parent index below the slot-table size; alternative-parent protection and successful coverage retain their stated premises. These results and `BorrowPath.protects_root` do not establish complete checker correctness, native pointer lifetimes or provider refinement. The origin union is checked metadata; the runtime still carries one reference or slice, with no additional origin tag or host ABI change.
 
 A word-width analysis may emit a 32-bit right shift when its closed analysis proves the source word fits 32 bits at that instruction. The selected literal count still follows the source word's modulo 64 rule: effective counts 32..63 yield zero for a proven 32-bit value. Unknown or invalidated facts keep ordinary 64-bit lowering. The analysis follows actual call/refusal histories; it does not infer a floating arithmetic contract from raw binary32 transport. This is an internal selection with no source, custody, host-ABI or Surface change; its model proof and native measurements remain separate.
 
-A separate `LowWord.select` analysis may keep a private word local in 32-bit storage on speed-optimized x86-64 GCC when every use is insensitive to its upper bits. This is a property of uses, not a bound on the source value: arithmetic still evaluates on widened 64-bit operands before a selected local assignment discards upper bits. Full-width observations, escapes and unsupported operations prevent selection; formal parameters retain their original representation. Under its local-state relation and an original nonfaulting step, `LowWord.selected_step` preserves the control-flow edge, memory and formal slots while allowing low-word representatives for selected locals; an ordinary refused byte read is included. It is a per-step representation result, not a native-renderer or C-compiler proof. [Selection](../Vive/Values/LowWordPlan.lean) · [Reference relation](../Vive/Values/LowWordBounds.lean)
+A separate `LowWord.select` analysis may keep a private word local in 32-bit storage on speed-optimized x86-64 GCC when every use is insensitive to its upper bits. This is a property of uses, not a bound on the source value: arithmetic still evaluates on widened 64-bit operands before a selected local assignment discards upper bits. Full-width observations, escapes and unsupported operations prevent selection; formal parameters retain their original representation. Under its local-state relation and an original nonfaulting step, `LowWord.selected_step` preserves the control-flow edge, memory and formal slots while allowing low-word representatives for selected locals; an ordinary refused byte read is included. It is a per-step representation result, not a native-renderer or C-compiler proof. [Selection](../Vive/Core/LowWordPlan.lean) · [Reference relation](../Vive/Core/LowWordBounds.lean)
 
-For bitwise OR, [`WordNarrow`](../Vive/Values/WordNarrow.lean) bounds the result below `2^32` only when both read operands are established below that bound. The separate private OR recurrence selection through `LowWord.select` relies on uses that discard the upper bits; it leaves the logical word and formal parameters at full width. These are distinct analysis premises, and neither result is a general proof of emitted C or the host toolchain.
+For bitwise OR, [`WordNarrow`](../Vive/Core/WordNarrow.lean) bounds the result below `2^32` only when both read operands are established below that bound. The separate private OR recurrence selection through `LowWord.select` relies on uses that discard the upper bits; it leaves the logical word and formal parameters at full width. These are distinct analysis premises, and neither result is a general proof of emitted C or the host toolchain.
 
-`StripLoop` may select an inclusive counted loop with a positive fixed stride, straight-line local-word operations and reads from at least two distinct input-view slots. The views remain read-only and may alias. Its speed-only x86-64 GCC path checks every final read extent and the nonwrapping exit index, then visits groups of eight iterations followed by a scalar tail. A failed guard or unsupported target keeps the original scalar loop, including its successful prefix and original refusal edge. Selection retains the source header, increment, latch, read layouts and destinations. The selected-load and frame theorems cover individual reference steps; `schedule_eq` and `fold_eq` preserve the iteration order under an arbitrary transition. These results do not establish whole-procedure native refinement, vectorizer correctness or a general speed improvement. Other compilers and size profiles retain scalar execution. [Loop selection](../Vive/Values/StripLoop.lean) · [Schedule and load proofs](../Vive/Values/StripLoopBounds.lean) · [Focused checks](../bench/optimizer/strip-loops/README.md)
+`StripLoop` may select an inclusive counted loop with a positive fixed stride, straight-line local-word operations and reads from at least two distinct input-view slots. The views remain read-only and may alias. Its speed-only x86-64 GCC path checks every final read extent and the nonwrapping exit index, then visits groups of eight iterations followed by a scalar tail. A failed guard or unsupported target keeps the original scalar loop, including its successful prefix and original refusal edge. Selection retains the source header, increment, latch, read layouts and destinations. The selected-load and frame theorems cover individual reference steps; `schedule_eq` and `fold_eq` preserve the iteration order under an arbitrary transition. These results do not establish whole-procedure native refinement, vectorizer correctness or a general speed improvement. Other compilers and size profiles retain scalar execution. [Loop selection](../Vive/Core/StripLoop.lean) · [Schedule and load proofs](../Vive/Core/StripLoopBounds.lean) · [Focused checks](../bench/optimizer/strip-loops/README.md)
 
-A guarded directional byte-scan selection may lower a checked load/store loop to `memmove` while preserving its final loaded byte and scalar cursor/count results. The bulk path requires nonwrapping complete source/destination extents and direction-safe overlap. Failed guards retain the original scalar control flow, including byte propagation and partial-write refusal. The [memory-snapshot results](../Vive/Values/ByteMoveMemory.lean) and [loop selection](../Vive/Values/Optimize/ByteMoveRuns.lean) retain their local premises; they do not prove whole-procedure native refinement or the C toolchain. This adds no source operation, host ABI or Surface syntax. [Directional checks](../bench/byte-ranges/README.md)
+A guarded directional byte-scan selection may lower a checked load/store loop to `memmove` while preserving its final loaded byte and scalar cursor/count results. The bulk path requires nonwrapping complete source/destination extents and direction-safe overlap. Failed guards retain the original scalar control flow, including byte propagation and partial-write refusal. The [memory-snapshot results](../Vive/Core/ByteMoveMemory.lean) and [loop selection](../Vive/Core/Optimize/ByteMoveRuns.lean) retain their local premises; they do not prove whole-procedure native refinement or the C toolchain. This adds no source operation, host ABI or Surface syntax. [Directional checks](../bench/byte-ranges/README.md)
 
 An individual checked exchange or swap can lower recursively into scalar field transfers. Record and storage-descriptor fields retain their original values and pairings; the original bounds checks precede all transfers. This changes the representation of one instruction, without replacing a library loop or changing its outcomes. The C renderer and compiler remain trusted.
 
@@ -1391,7 +1388,7 @@ For a certified read-only call input, `readOnly_reference_slot` preserves the co
 
 `ScalarInputs.preserves_slot` covers actual checked reference histories for the forwarding certificate. The separate `relation_lowering_keeps` lemma proves that comparison-result initialization and restoration of the two operands and result leave every outside caller slot unchanged, for identical operands or either ordinary call return. This is a local property of that expansion, not a proof of the complete key-lowering pass, C emission or a foreign provider. It supplies no restored caller continuation after a fault. Existing native argument selection and host ABI requirements are unchanged.
 
-The [reference frame result](../Vive/Values/RangeReference.lean) also preserves every slot outside the record and field footprint of checked `pack` and `unpack`. This supports the scalar-input certificate through disjoint record movement; it does not certify writes to a selected input or establish native-renderer refinement.
+The [reference frame result](../Vive/Core/RangeReference.lean) also preserves every slot outside the record and field footprint of checked `pack` and `unpack`. This supports the scalar-input certificate through disjoint record movement; it does not certify writes to a selected input or establish native-renderer refinement.
 
 The native renderer supplies a distinct C scalar object for each repeated input at an internal `restrict` pointer boundary. A floating input copies its representation bits. The public host ABI stays the same. The reference theorems cover the modeled machine. The C renderer and platform retain their existing trust boundary.
 
@@ -1407,13 +1404,13 @@ The certificate may carry a measured upper bound through word copies and the app
 
 For literal byte offsets, `FixedBytes.Plan` can instead establish a minimum live-view extent from a measured length, its copies and the selected unsigned-comparison edge. Incoming paths intersect their minima; bypasses and interfering changes retain the checked fallback. The closed plan's `byte_fits`, `reference_load` and `reference_store` concern actual reachable reference histories, including nested calls. Only the established extent check may disappear. An oversized store still refuses without changing that field, while writes already completed before a later refusal remain visible. The same selector serves ordinary and owning workers. The [fixed-offset fixtures](../bench/optimizer/fixed-byte-bounds/README.md) keep their reference/native scope separate; these facts prove neither native pointer validity, C-renderer refinement nor a later revision's performance.
 
-A separate `StoredWord.Plan` can discharge a store's value-width test when unsigned literal comparisons establish an upper bound for that word. Joins retain the larger incoming bound; writes, unknown effects and passed call arguments invalidate it on either outcome. A missing or exhausted closed analysis keeps the ordinary test. `Plan.value_fits` concerns every actual reachable reference visit, including restored call histories. Given readable view, index and word operands, `Plan.reference_store` retains the independent short-view refusal and its unchanged slots and memory, or the successful byte write. Only a justified value test disappears; address/extent admission remains separate. Earlier admitted writes remain visible after a later refusal. Ordinary and owning workers use this selector. These results establish neither host-pointer lifetime nor C-renderer or compiler refinement. [Plan](../Vive/Values/StoredWordPlan.lean) · [Proof](../Vive/Values/StoredWordBounds.lean) · [Fixtures](../bench/optimizer/fixed-byte-bounds/words.vive)
+A separate `StoredWord.Plan` can discharge a store's value-width test when unsigned literal comparisons establish an upper bound for that word. Joins retain the larger incoming bound; writes, unknown effects and passed call arguments invalidate it on either outcome. A missing or exhausted closed analysis keeps the ordinary test. `Plan.value_fits` concerns every actual reachable reference visit, including restored call histories. Given readable view, index and word operands, `Plan.reference_store` retains the independent short-view refusal and its unchanged slots and memory, or the successful byte write. Only a justified value test disappears; address/extent admission remains separate. Earlier admitted writes remain visible after a later refusal. Ordinary and owning workers use this selector. These results establish neither host-pointer lifetime nor C-renderer or compiler refinement. [Plan](../Vive/Core/StoredWordPlan.lean) · [Proof](../Vive/Core/StoredWordBounds.lean) · [Fixtures](../bench/optimizer/fixed-byte-bounds/words.vive)
 
-`SignedProduct.Plan` may select an existing word multiplication when both read operands are known encodings of signed 16-bit values. Facts arise from signed byte/halfword shifts, admitted word literals and copies; joins intersect them, and writes, unknown effects and passed call arguments invalidate them on either call outcome. An absent or unclosed plan keeps ordinary multiplication. `operand_bounds`, `recover` and `product` prove that the masked, sign-bit-flipped operand expression has a defined signed 32-bit product whose complete 64-bit encoding equals wrapping word multiplication. `Plan.reference_mul` connects that selection to actual reachable reference slots and unchanged memory. Ordinary and owning workers use it only for optimized x86-64 Clang speed builds with 64-bit pointers; other targets and size builds retain the ordinary expression. This adds no source instruction, numeric default or Surface support, and proves no general C-renderer, compiler or performance refinement. [Arithmetic](../Vive/Values/SignedProductArithmetic.lean) · [Reachable-step proof](../Vive/Values/SignedProductBounds.lean) · [Fixtures](../bench/optimizer/word-narrow/words.vive)
+`SignedProduct.Plan` may select an existing word multiplication when both read operands are known encodings of signed 16-bit values. Facts arise from signed byte/halfword shifts, admitted word literals and copies; joins intersect them, and writes, unknown effects and passed call arguments invalidate them on either call outcome. An absent or unclosed plan keeps ordinary multiplication. `operand_bounds`, `recover` and `product` prove that the masked, sign-bit-flipped operand expression has a defined signed 32-bit product whose complete 64-bit encoding equals wrapping word multiplication. `Plan.reference_mul` connects that selection to actual reachable reference slots and unchanged memory. Ordinary and owning workers use it only for optimized x86-64 Clang speed builds with 64-bit pointers; other targets and size builds retain the ordinary expression. This adds no source instruction, numeric default or Surface support, and proves no general C-renderer, compiler or performance refinement. [Arithmetic](../Vive/Core/SignedProductArithmetic.lean) · [Reachable-step proof](../Vive/Core/SignedProductBounds.lean) · [Fixtures](../bench/optimizer/word-narrow/words.vive)
 
-The [foreign word-return model](../Vive/Values/ForeignWords.lean) constructs the Core slots for either ordinary word-ABI completion. The host chooses status, staged words and external effects. `staged_word` relates populated originally vacant slots to the existing selected write list; `returned_input` and `caller_input` preserve each retained input and restore the complete caller slot for repeated occurrences. These are conditional return-projection results, not execution of arbitrary C providers. Ordinary and opaque reference execution still reject reachable foreign leaves; provider initialization, ABI, nounwind and external effects remain trusted.
+The [foreign word-return model](../Vive/Core/ForeignWords.lean) constructs the Core slots for either ordinary word-ABI completion. The host chooses status, staged words and external effects. `staged_word` relates populated originally vacant slots to the existing selected write list; `returned_input` and `caller_input` preserve each retained input and restore the complete caller slot for repeated occurrences. These are conditional return-projection results, not execution of arbitrary C providers. Ordinary and opaque reference execution still reject reachable foreign leaves; provider initialization, ABI, nounwind and external effects remain trusted.
 
-The reference machine now resides in `Vive.Values.Reference.Machine`; `Vive.Values.Run` imports it and retains the host driver. This module split preserves the machine definitions and host entry contracts.
+The reference machine now resides in `Vive.Core.Reference.Machine`; `Vive.Core.Run` imports it and retains the host driver. This module split preserves the machine definitions and host entry contracts.
 
 The privileged `runOpaqueObserved` reference entry accepts logical opaque identities and custody tokens, checks entry occupancy and records logical drops. It does not interpret Rust object bytes, authenticate host grants or prove that a native allocator/destructor implements those receipts. The owning-host component checks in VC-013 remain finite integration evidence, not a C/Rust refinement or terminal-protocol theorem.
 
@@ -1506,7 +1503,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. | copyable-outcome-word-boundary |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. | bounded-owners-and-private-typed-units |
@@ -1554,7 +1551,7 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
-Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Values.SourceScope` for procedure lookup and diagnostics. `Vive.Values.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Values.ByteRanges`.
+Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
 
@@ -1565,98 +1562,97 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/lakefile.toml](../lakefile.toml) |
 | [core/FrontendMain.lean](../FrontendMain.lean) |
 | [core/NativeMain.lean](../NativeMain.lean) |
-| [core/RustHostMain.lean](../RustHostMain.lean) |
+| [core/RustMain.lean](../RustMain.lean) |
 | [core/Vive/Frontend.lean](../Vive/Frontend.lean) |
-| [core/Vive/Frontend/ModelSource.lean](../Vive/Frontend/ModelSource.lean) |
+| [core/Vive/Source/Module.lean](../Vive/Source/Module.lean) |
 | [core/Vive/Frontend/Frames.lean](../Vive/Frontend/Frames.lean) |
 | [core/Vive/SourceSlots.lean](../Vive/SourceSlots.lean) |
-| [core/Vive/SourceFiles.lean](../Vive/SourceFiles.lean) |
 | [core/Vive/FrameSyntax.lean](../Vive/FrameSyntax.lean) |
 | [core/Vive/FrameCalls.lean](../Vive/FrameCalls.lean) |
 | [core/Vive/SystemOps.lean](../Vive/SystemOps.lean) |
 | [core/Vive/SystemBank.lean](../Vive/SystemBank.lean) |
 | [core/Vive/Language.lean](../Vive/Language.lean) |
-| [core/Vive/LowLevel.lean](../Vive/LowLevel.lean) |
-| [core/Vive/LowLevelRun.lean](../Vive/LowLevelRun.lean) |
+| [core/Vive/Model/Scheduler.lean](../Vive/Model/Scheduler.lean) |
+| [core/Vive/Runtime/Observation.lean](../Vive/Runtime/Observation.lean) |
 | [core/Vive/BufferExport.lean](../Vive/BufferExport.lean) |
 | [core/Vive/Std/Manifest.lean](../Vive/Std/Manifest.lean) |
 | [core/Vive/Std/Primitives.lean](../Vive/Std/Primitives.lean) |
-| [core/Vive/RustHost.lean](../Vive/RustHost.lean) |
+| [core/Vive/HostView/Rust.lean](../Vive/HostView/Rust.lean) |
 | [core/Vive/RustControl.lean](../Vive/RustControl.lean) |
-| [core/Vive/Values/Rust.lean](../Vive/Values/Rust.lean) |
-| [core/Vive/Values/Proofs.lean](../Vive/Values/Proofs.lean) |
-| [core/Vive/Values/Optimize/EqualFields.lean](../Vive/Values/Optimize/EqualFields.lean) |
-| [core/Vive/Values/EqualFieldBounds.lean](../Vive/Values/EqualFieldBounds.lean) |
+| [core/Vive/Core/Rust.lean](../Vive/Core/Rust.lean) |
+| [core/Vive/Core/Proofs.lean](../Vive/Core/Proofs.lean) |
+| [core/Vive/Core/Optimize/EqualFields.lean](../Vive/Core/Optimize/EqualFields.lean) |
+| [core/Vive/Core/EqualFieldBounds.lean](../Vive/Core/EqualFieldBounds.lean) |
 | [core/Vive/ScopedTraversal.lean](../Vive/ScopedTraversal.lean) |
-| [core/Vive/ScopedTraversalRust.lean](../Vive/ScopedTraversalRust.lean) |
-| [core/Vive/Values/IR.lean](../Vive/Values/IR.lean) |
-| [core/Vive/Frontend/Model.lean](../Vive/Frontend/Model.lean) |
-| [core/Vive/Values/Syntax/CallResults.lean](../Vive/Values/Syntax/CallResults.lean) |
-| [core/Vive/Values/ScalarInputs.lean](../Vive/Values/ScalarInputs.lean) |
-| [core/Vive/Values/Aliases.lean](../Vive/Values/Aliases.lean) |
-| [core/Vive/Values/Check.lean](../Vive/Values/Check.lean) |
-| [core/Vive/Values/Instantiation.lean](../Vive/Values/Instantiation.lean) |
+| [core/bench/defradb-slices/Emit.lean](../bench/defradb-slices/Emit.lean) |
+| [core/Vive/Core/IR.lean](../Vive/Core/IR.lean) |
+| [core/Vive/Model/Certificate.lean](../Vive/Model/Certificate.lean) |
+| [core/Vive/Core/Syntax/CallResults.lean](../Vive/Core/Syntax/CallResults.lean) |
+| [core/Vive/Core/ScalarInputs.lean](../Vive/Core/ScalarInputs.lean) |
+| [core/Vive/Core/Aliases.lean](../Vive/Core/Aliases.lean) |
+| [core/Vive/Core/Check.lean](../Vive/Core/Check.lean) |
+| [core/Vive/Core/Instantiation.lean](../Vive/Core/Instantiation.lean) |
 | [core/Vive/Compiler/Options.lean](../Vive/Compiler/Options.lean) |
-| [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) |
-| [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
-| [core/Vive/Values/ByteMap.lean](../Vive/Values/ByteMap.lean) |
-| [core/Vive/Values/LayoutFamilies.lean](../Vive/Values/LayoutFamilies.lean) |
-| [core/Vive/Values/CByteIO.lean](../Vive/Values/CByteIO.lean) |
-| [core/Vive/Values/BytePrefix.lean](../Vive/Values/BytePrefix.lean) |
-| [core/Vive/Values/LiteralTable.lean](../Vive/Values/LiteralTable.lean) |
-| [core/Vive/Values/WindowFacts.lean](../Vive/Values/WindowFacts.lean) |
-| [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
-| [core/Vive/Values/WindowBounds.lean](../Vive/Values/WindowBounds.lean) |
-| [core/Vive/Values/WindowReference.lean](../Vive/Values/WindowReference.lean) |
+| [core/Vive/Core/Run.lean](../Vive/Core/Run.lean) |
+| [core/Vive/Core/Native.lean](../Vive/Core/Native.lean) |
+| [core/Vive/Core/ByteMap.lean](../Vive/Core/ByteMap.lean) |
+| [core/Vive/Core/LayoutFamilies.lean](../Vive/Core/LayoutFamilies.lean) |
+| [core/Vive/Core/CByteIO.lean](../Vive/Core/CByteIO.lean) |
+| [core/Vive/Core/BytePrefix.lean](../Vive/Core/BytePrefix.lean) |
+| [core/Vive/Core/LiteralTable.lean](../Vive/Core/LiteralTable.lean) |
+| [core/Vive/Core/WindowFacts.lean](../Vive/Core/WindowFacts.lean) |
+| [core/Vive/Core/WindowTransfer.lean](../Vive/Core/WindowTransfer.lean) |
+| [core/Vive/Core/WindowBounds.lean](../Vive/Core/WindowBounds.lean) |
+| [core/Vive/Core/WindowReference.lean](../Vive/Core/WindowReference.lean) |
 | [core/std/byte_layouts.vive](../std/byte_layouts.vive) |
 | [core/std/owned-vector.md](../std/owned-vector.md) |
 | [core/std/owned-collections.md](../std/owned-collections.md) |
-| [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) |
-| [core/Vive/Values/KeyProcedures.lean](../Vive/Values/KeyProcedures.lean) |
-| [core/Vive/Values/Keys/Kind.lean](../Vive/Values/Keys/Kind.lean) |
+| [core/Vive/Core/KeyLower.lean](../Vive/Core/KeyLower.lean) |
+| [core/Vive/Core/KeyProcedures.lean](../Vive/Core/KeyProcedures.lean) |
+| [core/Vive/Core/Keys/Kind.lean](../Vive/Core/Keys/Kind.lean) |
 | [core/std/structural_keys.vive](../std/structural_keys.vive) |
 | [core/runtime/allocation.h](../runtime/allocation.h) |
 | [core/runtime/runtime.c](../runtime/runtime.c) |
-| [core/runtime/values.h](../runtime/values.h) |
+| [core/runtime/vive_core.h](../runtime/vive_core.h) |
 | [core/design/protocol-obligations/README.md](../design/protocol-obligations/README.md) |
 | [core/design/protocol-obligations/Custody.lean](../design/protocol-obligations/Custody.lean) |
 | [core/design/protocol-obligations/Instances.lean](../design/protocol-obligations/Instances.lean) |
-| [core/Vive/Values/CLayout.lean](../Vive/Values/CLayout.lean) |
-| [core/Vive/Values/Disposal.lean](../Vive/Values/Disposal.lean) |
-| [core/Vive/Values/ByteRanges.lean](../Vive/Values/ByteRanges.lean) |
-| [core/Vive/Values/ByteCalls.lean](../Vive/Values/ByteCalls.lean) |
-| [core/Vive/Values/Foreign.lean](../Vive/Values/Foreign.lean) |
-| [core/Vive/Values/IndexedBuffer.lean](../Vive/Values/IndexedBuffer.lean) |
-| [core/Vive/Values/TableCheck.lean](../Vive/Values/TableCheck.lean) |
-| [core/Vive/Values/Loans.lean](../Vive/Values/Loans.lean) |
+| [core/Vive/Core/CLayout.lean](../Vive/Core/CLayout.lean) |
+| [core/Vive/Core/Disposal.lean](../Vive/Core/Disposal.lean) |
+| [core/Vive/Core/ByteRanges.lean](../Vive/Core/ByteRanges.lean) |
+| [core/Vive/Core/ByteCalls.lean](../Vive/Core/ByteCalls.lean) |
+| [core/Vive/Core/Foreign.lean](../Vive/Core/Foreign.lean) |
+| [core/Vive/Core/IndexedBuffer.lean](../Vive/Core/IndexedBuffer.lean) |
+| [core/Vive/Core/TableCheck.lean](../Vive/Core/TableCheck.lean) |
+| [core/Vive/Core/Loans.lean](../Vive/Core/Loans.lean) |
 | [core/std/stable_sort.vive](../std/stable_sort.vive) |
 | [core/std/slice_stable_by.vive](../std/slice_stable_by.vive) |
 | [core/std/binary_heap.vive](../std/binary_heap.vive) |
 | [core/std/search.vive](../std/search.vive) |
 | [core/std/slice_match.vive](../std/slice_match.vive) |
 | [core/std/rearrange.vive](../std/rearrange.vive) |
-| [core/Vive/Values/ReferenceFacts.lean](../Vive/Values/ReferenceFacts.lean) |
-| [core/Vive/Values/RangeFacts.lean](../Vive/Values/RangeFacts.lean) |
-| [core/Vive/Values/RangeBounds.lean](../Vive/Values/RangeBounds.lean) |
-| [core/Vive/Values/RangeReference.lean](../Vive/Values/RangeReference.lean) |
-| [core/Vive/Values/WordInputs.lean](../Vive/Values/WordInputs.lean) |
+| [core/Vive/Core/ReferenceFacts.lean](../Vive/Core/ReferenceFacts.lean) |
+| [core/Vive/Core/RangeFacts.lean](../Vive/Core/RangeFacts.lean) |
+| [core/Vive/Core/RangeBounds.lean](../Vive/Core/RangeBounds.lean) |
+| [core/Vive/Core/RangeReference.lean](../Vive/Core/RangeReference.lean) |
+| [core/Vive/Core/WordInputs.lean](../Vive/Core/WordInputs.lean) |
 | [core/design/protocol-obligations/ForkOutcomes.lean](../design/protocol-obligations/ForkOutcomes.lean) |
-| [core/Vive/Values/ByteWindows.lean](../Vive/Values/ByteWindows.lean) |
-| [core/Vive/Values/CallBounds.lean](../Vive/Values/CallBounds.lean) |
-| [core/Vive/Values/Clamped.lean](../Vive/Values/Clamped.lean) |
-| [core/Vive/Values/ConservedBounds.lean](../Vive/Values/ConservedBounds.lean) |
-| [core/Vive/Values/ConservedFacts.lean](../Vive/Values/ConservedFacts.lean) |
-| [core/Vive/Values/ConservedFrame.lean](../Vive/Values/ConservedFrame.lean) |
-| [core/Vive/Values/ConservedReference.lean](../Vive/Values/ConservedReference.lean) |
-| [core/Vive/Values/OwnerCapacity.lean](../Vive/Values/OwnerCapacity.lean) |
-| [core/Vive/Values/OwnerHeaders.lean](../Vive/Values/OwnerHeaders.lean) |
-| [core/Vive/Values/OwnerReturns.lean](../Vive/Values/OwnerReturns.lean) |
-| [core/Vive/Values/ReferenceHistory.lean](../Vive/Values/ReferenceHistory.lean) |
-| [core/Vive/Values/CursorFacts.lean](../Vive/Values/CursorFacts.lean) |
-| [core/Vive/Values/CursorBounds.lean](../Vive/Values/CursorBounds.lean) |
-| [core/Vive/Values/CursorReference.lean](../Vive/Values/CursorReference.lean) |
-| [core/Vive/Values/CursorVacancy.lean](../Vive/Values/CursorVacancy.lean) |
-| [core/Vive/Values/CursorClose.lean](../Vive/Values/CursorClose.lean) |
+| [core/Vive/Core/ByteWindows.lean](../Vive/Core/ByteWindows.lean) |
+| [core/Vive/Core/CallBounds.lean](../Vive/Core/CallBounds.lean) |
+| [core/Vive/Core/Clamped.lean](../Vive/Core/Clamped.lean) |
+| [core/Vive/Core/ConservedBounds.lean](../Vive/Core/ConservedBounds.lean) |
+| [core/Vive/Core/ConservedFacts.lean](../Vive/Core/ConservedFacts.lean) |
+| [core/Vive/Core/ConservedFrame.lean](../Vive/Core/ConservedFrame.lean) |
+| [core/Vive/Core/ConservedReference.lean](../Vive/Core/ConservedReference.lean) |
+| [core/Vive/Core/OwnerCapacity.lean](../Vive/Core/OwnerCapacity.lean) |
+| [core/Vive/Core/OwnerHeaders.lean](../Vive/Core/OwnerHeaders.lean) |
+| [core/Vive/Core/OwnerReturns.lean](../Vive/Core/OwnerReturns.lean) |
+| [core/Vive/Core/ReferenceHistory.lean](../Vive/Core/ReferenceHistory.lean) |
+| [core/Vive/Core/CursorFacts.lean](../Vive/Core/CursorFacts.lean) |
+| [core/Vive/Core/CursorBounds.lean](../Vive/Core/CursorBounds.lean) |
+| [core/Vive/Core/CursorReference.lean](../Vive/Core/CursorReference.lean) |
+| [core/Vive/Core/CursorVacancy.lean](../Vive/Core/CursorVacancy.lean) |
+| [core/Vive/Core/CursorClose.lean](../Vive/Core/CursorClose.lean) |
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |
 | [core/Vive/OwnedSlots.lean](../Vive/OwnedSlots.lean) |
@@ -1666,41 +1662,41 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/packed_bytes.vive](../std/packed_bytes.vive) |
 | [core/std/owned_hash_map.vive](../std/owned_hash_map.vive) |
 | [core/std/owned_hash_set.vive](../std/owned_hash_set.vive) |
-| [core/Vive/Values/Compaction.lean](../Vive/Values/Compaction.lean) |
+| [core/Vive/Core/Compaction.lean](../Vive/Core/Compaction.lean) |
 | [core/std/compaction.vive](../std/compaction.vive) |
 | [core/std/dedup.vive](../std/dedup.vive) |
 | [core/Vive/IEEE.lean](../Vive/IEEE.lean) |
-| [core/Vive/Values/ScalarReference.lean](../Vive/Values/ScalarReference.lean) |
+| [core/Vive/Core/ScalarReference.lean](../Vive/Core/ScalarReference.lean) |
 | [core/runtime/ieee.h](../runtime/ieee.h) |
-| [core/Vive/Values/WordNarrow.lean](../Vive/Values/WordNarrow.lean) |
+| [core/Vive/Core/WordNarrow.lean](../Vive/Core/WordNarrow.lean) |
 | [core/std/vector_into_iter.vive](../std/vector_into_iter.vive) |
 | [core/HostOwnMain.lean](../HostOwnMain.lean) |
-| [core/Vive/Values/HostOwned.lean](../Vive/Values/HostOwned.lean) |
-| [core/Vive/Values/HostOwnedExport.lean](../Vive/Values/HostOwnedExport.lean) |
+| [core/Vive/Core/HostOwned.lean](../Vive/Core/HostOwned.lean) |
+| [core/Vive/Core/HostOwnedExport.lean](../Vive/Core/HostOwnedExport.lean) |
 | [core/runtime/host_owned_storage.h](../runtime/host_owned_storage.h) |
 | [core/tools/host_owned/render_rust.py](../tools/host_owned/render_rust.py) |
 | [core/tools/host_owned/PROVIDER.md](../tools/host_owned/PROVIDER.md) |
 | [core/Vive.lean](../Vive.lean) |
 | [core/Vive/BitCount.lean](../Vive/BitCount.lean) |
-| [core/Vive/Values/Optimize/ShiftRuns.lean](../Vive/Values/Optimize/ShiftRuns.lean) |
-| [core/Vive/Values/VacantSuffix.lean](../Vive/Values/VacantSuffix.lean) |
-| [core/Vive/Values/VacantSuffixProof.lean](../Vive/Values/VacantSuffixProof.lean) |
+| [core/Vive/Core/Optimize/ShiftRuns.lean](../Vive/Core/Optimize/ShiftRuns.lean) |
+| [core/Vive/Core/VacantSuffix.lean](../Vive/Core/VacantSuffix.lean) |
+| [core/Vive/Core/VacantSuffixProof.lean](../Vive/Core/VacantSuffixProof.lean) |
 | [core/std/bit_reader.vive](../std/bit_reader.vive) |
 | [core/std/deque_into_iter.vive](../std/deque_into_iter.vive) |
-| [core/Vive/Values/Reference/WordEntry.lean](../Vive/Values/Reference/WordEntry.lean) |
-| [core/Vive/Values/OutputPlacement.lean](../Vive/Values/OutputPlacement.lean) |
-| [core/Vive/Values/RemainingBounds.lean](../Vive/Values/RemainingBounds.lean) |
-| [core/Vive/Values/Declarations.lean](../Vive/Values/Declarations.lean) |
-| [core/Vive/Values/Declarations/Projection.lean](../Vive/Values/Declarations/Projection.lean) |
+| [core/Vive/Core/Reference/WordEntry.lean](../Vive/Core/Reference/WordEntry.lean) |
+| [core/Vive/Core/OutputPlacement.lean](../Vive/Core/OutputPlacement.lean) |
+| [core/Vive/Core/RemainingBounds.lean](../Vive/Core/RemainingBounds.lean) |
+| [core/Vive/Core/Declarations.lean](../Vive/Core/Declarations.lean) |
+| [core/Vive/Core/Declarations/Projection.lean](../Vive/Core/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Compiler/LocalExports.lean](../Vive/Compiler/LocalExports.lean) |
-| [core/Vive/Values/TableRows.lean](../Vive/Values/TableRows.lean) |
-| [core/Vive/Values/RemainingPlan.lean](../Vive/Values/RemainingPlan.lean) |
-| [core/Vive/Values/Optimize/Compaction/Close.lean](../Vive/Values/Optimize/Compaction/Close.lean) |
-| [core/Vive/Values/Optimize/Compaction/Vacancy.lean](../Vive/Values/Optimize/Compaction/Vacancy.lean) |
-| [core/Vive/Values/ResultRanges.lean](../Vive/Values/ResultRanges.lean) |
-| [core/Vive/Values/ScalarForwarding.lean](../Vive/Values/ScalarForwarding.lean) |
-| [core/Vive/Values/ScopedRecords.lean](../Vive/Values/ScopedRecords.lean) |
+| [core/Vive/Core/TableRows.lean](../Vive/Core/TableRows.lean) |
+| [core/Vive/Core/RemainingPlan.lean](../Vive/Core/RemainingPlan.lean) |
+| [core/Vive/Core/Optimize/Compaction/Close.lean](../Vive/Core/Optimize/Compaction/Close.lean) |
+| [core/Vive/Core/Optimize/Compaction/Vacancy.lean](../Vive/Core/Optimize/Compaction/Vacancy.lean) |
+| [core/Vive/Core/ResultRanges.lean](../Vive/Core/ResultRanges.lean) |
+| [core/Vive/Core/ScalarForwarding.lean](../Vive/Core/ScalarForwarding.lean) |
+| [core/Vive/Core/ScopedRecords.lean](../Vive/Core/ScopedRecords.lean) |
 | [core/std/vector_iter.vive](../std/vector_iter.vive) |
 | [core/std/btree.vive](../std/btree.vive) |
 | [core/std/btree_set.vive](../std/btree_set.vive) |
@@ -1711,8 +1707,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/shared-iteration/Reference.lean](../bench/shared-iteration/Reference.lean) |
 | [core/bench/packed-bytes/WriteReference.lean](../bench/packed-bytes/WriteReference.lean) |
 | [core/Vive/Std/Model.lean](../Vive/Std/Model.lean) |
-| [core/Vive/Values/FixedBytePlan.lean](../Vive/Values/FixedBytePlan.lean) |
-| [core/Vive/Values/FixedByteBounds.lean](../Vive/Values/FixedByteBounds.lean) |
+| [core/Vive/Core/FixedBytePlan.lean](../Vive/Core/FixedBytePlan.lean) |
+| [core/Vive/Core/FixedByteBounds.lean](../Vive/Core/FixedByteBounds.lean) |
 | [core/std/bit_count.vive](../std/bit_count.vive) |
 | [core/std/list_into_iter.vive](../std/list_into_iter.vive) |
 | [core/std/linked-list.md](../std/linked-list.md) |
@@ -1723,8 +1719,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/optimizer/fixed-byte-bounds/Reference.lean](../bench/optimizer/fixed-byte-bounds/Reference.lean) |
 | [core/bench/optimizer/fixed-byte-bounds/fields.vive](../bench/optimizer/fixed-byte-bounds/fields.vive) |
 | [core/bench/linked-list/list_iterate.vive](../bench/linked-list/list_iterate.vive) |
-| [core/Vive/Values/Reference/Machine.lean](../Vive/Values/Reference/Machine.lean) |
-| [core/Vive/Values/ForeignWords.lean](../Vive/Values/ForeignWords.lean) |
+| [core/Vive/Core/Reference/Machine.lean](../Vive/Core/Reference/Machine.lean) |
+| [core/Vive/Core/ForeignWords.lean](../Vive/Core/ForeignWords.lean) |
 | [core/design/typed-receivers/README.md](../design/typed-receivers/README.md) |
 | [core/design/typed-receivers/WindowAccess.lean](../design/typed-receivers/WindowAccess.lean) |
 | [core/bench/scalar-inputs/README.md](../bench/scalar-inputs/README.md) |
@@ -1732,18 +1728,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/host-results/README.md](../bench/host-results/README.md) |
 | [core/bench/host-results/Reference.lean](../bench/host-results/Reference.lean) |
 | [core/bench/host-results/results.vive](../bench/host-results/results.vive) |
-| [core/Vive/Values/RangeHistory.lean](../Vive/Values/RangeHistory.lean) |
-| [core/Vive/Values/StoredWordPlan.lean](../Vive/Values/StoredWordPlan.lean) |
-| [core/Vive/Values/StoredWordBounds.lean](../Vive/Values/StoredWordBounds.lean) |
+| [core/Vive/Core/RangeHistory.lean](../Vive/Core/RangeHistory.lean) |
+| [core/Vive/Core/StoredWordPlan.lean](../Vive/Core/StoredWordPlan.lean) |
+| [core/Vive/Core/StoredWordBounds.lean](../Vive/Core/StoredWordBounds.lean) |
 | [core/bench/optimizer/fixed-byte-bounds/check.py](../bench/optimizer/fixed-byte-bounds/check.py) |
 | [core/bench/optimizer/fixed-byte-bounds/words.vive](../bench/optimizer/fixed-byte-bounds/words.vive) |
-| [core/Vive/Values/ByteLayout.lean](../Vive/Values/ByteLayout.lean) |
-| [core/Vive/Values/ByteFields.lean](../Vive/Values/ByteFields.lean) |
-| [core/Vive/Values/CopyBytes.lean](../Vive/Values/CopyBytes.lean) |
-| [core/Vive/Values/FieldSlice.lean](../Vive/Values/FieldSlice.lean) |
-| [core/Vive/Values/SignedProductPlan.lean](../Vive/Values/SignedProductPlan.lean) |
-| [core/Vive/Values/SignedProductArithmetic.lean](../Vive/Values/SignedProductArithmetic.lean) |
-| [core/Vive/Values/SignedProductBounds.lean](../Vive/Values/SignedProductBounds.lean) |
+| [core/Vive/Core/ByteLayout.lean](../Vive/Core/ByteLayout.lean) |
+| [core/Vive/Core/ByteFields.lean](../Vive/Core/ByteFields.lean) |
+| [core/Vive/Core/CopyBytes.lean](../Vive/Core/CopyBytes.lean) |
+| [core/Vive/Core/FieldSlice.lean](../Vive/Core/FieldSlice.lean) |
+| [core/Vive/Core/SignedProductPlan.lean](../Vive/Core/SignedProductPlan.lean) |
+| [core/Vive/Core/SignedProductArithmetic.lean](../Vive/Core/SignedProductArithmetic.lean) |
+| [core/Vive/Core/SignedProductBounds.lean](../Vive/Core/SignedProductBounds.lean) |
 | [core/bench/scoped-records/projected.vive](../bench/scoped-records/projected.vive) |
 | [core/bench/scoped-records/projected_check.py](../bench/scoped-records/projected_check.py) |
 | [core/bench/slot-search/mask.vive](../bench/slot-search/mask.vive) |
@@ -1759,24 +1755,24 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-bounds/bounds.vive](../bench/btree-bounds/bounds.vive) |
 | [core/bench/btree-bounds/range_check.py](../bench/btree-bounds/range_check.py) |
 | [core/bench/btree-bounds/range_oracle.rs](../bench/btree-bounds/range_oracle.rs) |
-| [core/Vive/Values/Compaction/Cursor.lean](../Vive/Values/Compaction/Cursor.lean) |
-| [core/Vive/Values/Compaction/Unread.lean](../Vive/Values/Compaction/Unread.lean) |
+| [core/Vive/Core/Compaction/Cursor.lean](../Vive/Core/Compaction/Cursor.lean) |
+| [core/Vive/Core/Compaction/Unread.lean](../Vive/Core/Compaction/Unread.lean) |
 | [core/bench/scalar-inputs/borrowed.vive](../bench/scalar-inputs/borrowed.vive) |
 | [core/bench/scalar-inputs/check.py](../bench/scalar-inputs/check.py) |
 | [core/bench/scalar-inputs/native.c](../bench/scalar-inputs/native.c) |
 | [core/spec/examples/scalar-borrowed-write-refusal.vive](examples/scalar-borrowed-write-refusal.vive) |
-| [core/Vive/Values/LowWordPlan.lean](../Vive/Values/LowWordPlan.lean) |
-| [core/Vive/Values/LowWordBounds.lean](../Vive/Values/LowWordBounds.lean) |
-| [core/Vive/Values/StripLoop.lean](../Vive/Values/StripLoop.lean) |
-| [core/Vive/Values/StripLoopBounds.lean](../Vive/Values/StripLoopBounds.lean) |
+| [core/Vive/Core/LowWordPlan.lean](../Vive/Core/LowWordPlan.lean) |
+| [core/Vive/Core/LowWordBounds.lean](../Vive/Core/LowWordBounds.lean) |
+| [core/Vive/Core/StripLoop.lean](../Vive/Core/StripLoop.lean) |
+| [core/Vive/Core/StripLoopBounds.lean](../Vive/Core/StripLoopBounds.lean) |
 | [core/bench/optimizer/strip-loops/README.md](../bench/optimizer/strip-loops/README.md) |
 | [core/bench/optimizer/strip-loops/Reference.lean](../bench/optimizer/strip-loops/Reference.lean) |
 | [core/bench/optimizer/strip-loops/check.py](../bench/optimizer/strip-loops/check.py) |
 | [core/bench/optimizer/strip-loops/prefix.vive](../bench/optimizer/strip-loops/prefix.vive) |
 | [core/bench/optimizer/word-narrow/accumulators.vive](../bench/optimizer/word-narrow/accumulators.vive) |
-| [core/Vive/Values/Check/Arguments.lean](../Vive/Values/Check/Arguments.lean) |
-| [core/Vive/Values/Check/Declarations.lean](../Vive/Values/Check/Declarations.lean) |
-| [core/Vive/Values/Check/Resolve.lean](../Vive/Values/Check/Resolve.lean) |
+| [core/Vive/Core/Check/Arguments.lean](../Vive/Core/Check/Arguments.lean) |
+| [core/Vive/Core/Check/Declarations.lean](../Vive/Core/Check/Declarations.lean) |
+| [core/Vive/Core/Check/Resolve.lean](../Vive/Core/Check/Resolve.lean) |
 | [core/bench/btree-into/README.md](../bench/btree-into/README.md) |
 | [core/bench/btree-into/Shape.lean](../bench/btree-into/Shape.lean) |
 | [core/bench/btree-into/check.py](../bench/btree-into/check.py) |
@@ -1792,9 +1788,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-into/set_into.vive](../bench/btree-into/set_into.vive) |
 | [core/bench/btree-into/tagged.vive](../bench/btree-into/tagged.vive) |
 | [core/bench/btree-into/workload.vive](../bench/btree-into/workload.vive) |
-| [core/Vive/Optimize/Constants.lean](../Vive/Optimize/Constants.lean) |
-| [core/bench/value-syntax/README.md](../bench/value-syntax/README.md) |
-| [core/bench/value-syntax/word_or.py](../bench/value-syntax/word_or.py) |
+| [core/Vive/Model/Optimization/Constants.lean](../Vive/Model/Optimization/Constants.lean) |
+| [core/tests/integration/source_forms/README.md](../tests/integration/source_forms/README.md) |
+| [core/tests/integration/source_forms/word_or.py](../tests/integration/source_forms/word_or.py) |
 | [core/bench/bit-reader/check_le.py](../bench/bit-reader/check_le.py) |
 | [core/bench/byte-ranges/README.md](../bench/byte-ranges/README.md) |
 | [core/bench/byte-ranges/Reference.lean](../bench/byte-ranges/Reference.lean) |
@@ -1806,12 +1802,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/byte_ranges.vive](../std/byte_ranges.vive) |
 | [core/std/crc32.vive](../std/crc32.vive) |
 | [core/bench/scalar-inputs/inputs.vive](../bench/scalar-inputs/inputs.vive) |
-| [core/Vive/Values/ByteMoveMemory.lean](../Vive/Values/ByteMoveMemory.lean) |
-| [core/Vive/Values/Optimize/ByteMoveRuns.lean](../Vive/Values/Optimize/ByteMoveRuns.lean) |
+| [core/Vive/Core/ByteMoveMemory.lean](../Vive/Core/ByteMoveMemory.lean) |
+| [core/Vive/Core/Optimize/ByteMoveRuns.lean](../Vive/Core/Optimize/ByteMoveRuns.lean) |
 | [core/bench/byte-ranges/ScanReference.lean](../bench/byte-ranges/ScanReference.lean) |
 | [core/bench/byte-ranges/scan.vive](../bench/byte-ranges/scan.vive) |
 | [core/bench/byte-ranges/scan_host.c](../bench/byte-ranges/scan_host.c) |
-| [core/Vive/Values/Reference/Operations.lean](../Vive/Values/Reference/Operations.lean) |
+| [core/Vive/Core/Reference/Operations.lean](../Vive/Core/Reference/Operations.lean) |
 | [core/bench/btree-order/README.md](../bench/btree-order/README.md) |
 | [core/bench/btree-order/check.py](../bench/btree-order/check.py) |
 | [core/bench/btree-order/host.c](../bench/btree-order/host.c) |
@@ -1824,9 +1820,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/borrow-origins/ordered.vive](../bench/borrow-origins/ordered.vive) |
 | [core/bench/borrow-origins/slices.vive](../bench/borrow-origins/slices.vive) |
 | [core/bench/borrow-origins/union.rs](../bench/borrow-origins/union.rs) |
-| [core/Vive/Values/Native/CSignatures.lean](../Vive/Values/Native/CSignatures.lean) |
-| [core/Vive/Values/Native/HostABI.lean](../Vive/Values/Native/HostABI.lean) |
-| [core/Vive/Values/Native/Target.lean](../Vive/Values/Native/Target.lean) |
+| [core/Vive/Core/Native/CSignatures.lean](../Vive/Core/Native/CSignatures.lean) |
+| [core/Vive/Core/Native/HostABI.lean](../Vive/Core/Native/HostABI.lean) |
+| [core/Vive/Core/Native/Target.lean](../Vive/Core/Native/Target.lean) |
 | [core/std/int_float.vive](../std/int_float.vive) |
 | [core/bench/ieee/signed64/bits.vive](../bench/ieee/signed64/bits.vive) |
 | [core/bench/ieee/signed64/check.py](../bench/ieee/signed64/check.py) |
@@ -1839,24 +1835,24 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-set-algebra/check.py](../bench/btree-set-algebra/check.py) |
 | [core/bench/btree-set-algebra/stock.rs](../bench/btree-set-algebra/stock.rs) |
 | [core/spec/examples/paired-order-refusal.vive](examples/paired-order-refusal.vive) |
-| [core/Vive/Values/SourceScope.lean](../Vive/Values/SourceScope.lean) |
-| [core/Vive/Values/SlotUse.lean](../Vive/Values/SlotUse.lean) |
-| [core/Vive/Values/ByteRanges/Guards.lean](../Vive/Values/ByteRanges/Guards.lean) |
-| [core/Vive/Values/Optimize/RepeatedStores.lean](../Vive/Values/Optimize/RepeatedStores.lean) |
-| [core/Vive/Values/RepeatedStoreBounds.lean](../Vive/Values/RepeatedStoreBounds.lean) |
+| [core/Vive/Core/SourceScope.lean](../Vive/Core/SourceScope.lean) |
+| [core/Vive/Core/SlotUse.lean](../Vive/Core/SlotUse.lean) |
+| [core/Vive/Core/ByteRanges/Guards.lean](../Vive/Core/ByteRanges/Guards.lean) |
+| [core/Vive/Core/Optimize/RepeatedStores.lean](../Vive/Core/Optimize/RepeatedStores.lean) |
+| [core/Vive/Core/RepeatedStoreBounds.lean](../Vive/Core/RepeatedStoreBounds.lean) |
 | [core/Audit.lean](../Audit.lean) |
 | [core/Vive/System/SlotKind.lean](../Vive/System/SlotKind.lean) |
-| [core/Vive/Values/IndexedFillBounds.lean](../Vive/Values/IndexedFillBounds.lean) |
+| [core/Vive/Core/IndexedFillBounds.lean](../Vive/Core/IndexedFillBounds.lean) |
 | [core/Vive/C/Statement.lean](../Vive/C/Statement.lean) |
-| [core/Vive/Values/Optimize/IndexedFill.lean](../Vive/Values/Optimize/IndexedFill.lean) |
-| [core/Vive/Values/Reference/Host.lean](../Vive/Values/Reference/Host.lean) |
-| [core/Vive/Values/SlotUseReference.lean](../Vive/Values/SlotUseReference.lean) |
-| [core/Vive/Values/Tabulate.lean](../Vive/Values/Tabulate.lean) |
-| [core/Vive/Values/ValueInputs.lean](../Vive/Values/ValueInputs.lean) |
-| [core/Vive/Values/WordInputs/Select.lean](../Vive/Values/WordInputs/Select.lean) |
+| [core/Vive/Core/Optimize/IndexedFill.lean](../Vive/Core/Optimize/IndexedFill.lean) |
+| [core/Vive/Core/Reference/Host.lean](../Vive/Core/Reference/Host.lean) |
+| [core/Vive/Core/SlotUseReference.lean](../Vive/Core/SlotUseReference.lean) |
+| [core/Vive/Core/Tabulate.lean](../Vive/Core/Tabulate.lean) |
+| [core/Vive/Core/ValueInputs.lean](../Vive/Core/ValueInputs.lean) |
+| [core/Vive/Core/WordInputs/Select.lean](../Vive/Core/WordInputs/Select.lean) |
 | [core/bench/scalar-inputs/ValueBindings.lean](../bench/scalar-inputs/ValueBindings.lean) |
 | [core/bench/scalar-inputs/value-bindings.vive](../bench/scalar-inputs/value-bindings.vive) |
-| [core/Vive/Values/Span.lean](../Vive/Values/Span.lean) |
+| [core/Vive/Core/Span.lean](../Vive/Core/Span.lean) |
 | [core/bench/vector-cursor-slice/View.lean](../bench/vector-cursor-slice/View.lean) |
 | [core/spec/examples/compact-unread-slice.vive](examples/compact-unread-slice.vive) |
 | [core/spec/examples/compact-slice-release.vive](examples/compact-slice-release.vive) |
@@ -1868,10 +1864,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-windows/Windows.lean](../bench/slice-windows/Windows.lean) |
 | [core/bench/slice-windows/probe.vive](../bench/slice-windows/probe.vive) |
 | [core/std/slice_windows.vive](../std/slice_windows.vive) |
-| [core/Vive/Values/ByteRanges/AddressWord.lean](../Vive/Values/ByteRanges/AddressWord.lean) |
-| [core/Vive/Values/ByteRanges/NativeWordBounds.lean](../Vive/Values/ByteRanges/NativeWordBounds.lean) |
-| [core/Vive/Values/Optimize/WordUpdate.lean](../Vive/Values/Optimize/WordUpdate.lean) |
-| [core/Vive/Values/WordUpdateBounds.lean](../Vive/Values/WordUpdateBounds.lean) |
+| [core/Vive/Core/ByteRanges/AddressWord.lean](../Vive/Core/ByteRanges/AddressWord.lean) |
+| [core/Vive/Core/ByteRanges/NativeWordBounds.lean](../Vive/Core/ByteRanges/NativeWordBounds.lean) |
+| [core/Vive/Core/Optimize/WordUpdate.lean](../Vive/Core/Optimize/WordUpdate.lean) |
+| [core/Vive/Core/WordUpdateBounds.lean](../Vive/Core/WordUpdateBounds.lean) |
 | [core/Vive/IEEE/Sqrt.lean](../Vive/IEEE/Sqrt.lean) |
 | [core/Vive/IEEE/SqrtBounds.lean](../Vive/IEEE/SqrtBounds.lean) |
 | [core/bench/ieee/sqrt.vive](../bench/ieee/sqrt.vive) |
@@ -1881,30 +1877,30 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/byte-windows/borrowed.vive](../bench/byte-windows/borrowed.vive) |
 | [core/bench/read-span/host/calls.vive](../bench/read-span/host/calls.vive) |
 | [core/std/vector_transfer.vive](../std/vector_transfer.vive) |
-| [core/Vive/Values/Check/CallAccess.lean](../Vive/Values/Check/CallAccess.lean) |
-| [core/Vive/Values/Check/SlotDeclarations.lean](../Vive/Values/Check/SlotDeclarations.lean) |
-| [core/Vive/Values/Parallel.lean](../Vive/Values/Parallel.lean) |
-| [core/Vive/Values/Optimize/Inputs.lean](../Vive/Values/Optimize/Inputs.lean) |
-| [core/Vive/Values/Native/Workers.lean](../Vive/Values/Native/Workers.lean) |
-| [core/Vive/Values/Native/RecordFields.lean](../Vive/Values/Native/RecordFields.lean) |
-| [core/Vive/Values/Native/RecordFieldsProof.lean](../Vive/Values/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Check/CallAccess.lean](../Vive/Core/Check/CallAccess.lean) |
+| [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
+| [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
+| [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
+| [core/Vive/Core/Native/Workers.lean](../Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](../Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](../Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
 | [core/bench/concurrency/owned-channel/Queue.lean](../bench/concurrency/owned-channel/Queue.lean) |
 | [core/bench/concurrency/owned-channel/Custody.lean](../bench/concurrency/owned-channel/Custody.lean) |
 | [core/bench/concurrency/owned-channel/Reference.lean](../bench/concurrency/owned-channel/Reference.lean) |
-| [core/Vive/Values/Reference/Primitive.lean](../Vive/Values/Reference/Primitive.lean) |
+| [core/Vive/Core/Reference/Primitive.lean](../Vive/Core/Reference/Primitive.lean) |
 | [core/std/slice_range_transfer.vive](../std/slice_range_transfer.vive) |
-| [core/Vive/Values/ByteLiterals.lean](../Vive/Values/ByteLiterals.lean) |
-| [core/Vive/Values/Check/Effects.lean](../Vive/Values/Check/Effects.lean) |
-| [core/Vive/Values/Native/Instructions.lean](../Vive/Values/Native/Instructions.lean) |
-| [core/Vive/Values/Native/Operands.lean](../Vive/Values/Native/Operands.lean) |
+| [core/Vive/Core/ByteLiterals.lean](../Vive/Core/ByteLiterals.lean) |
+| [core/Vive/Core/Check/Effects.lean](../Vive/Core/Check/Effects.lean) |
+| [core/Vive/Core/Native/Instructions.lean](../Vive/Core/Native/Instructions.lean) |
+| [core/Vive/Core/Native/Operands.lean](../Vive/Core/Native/Operands.lean) |
 | [core/bench/byte-inputs/aliases.vive](../bench/byte-inputs/aliases.vive) |
 | [core/bench/byte-inputs/host.c](../bench/byte-inputs/host.c) |
-| [core/Vive/Values/WordDemand.lean](../Vive/Values/WordDemand.lean) |
-| [core/Vive/Values/WordDemandBounds.lean](../Vive/Values/WordDemandBounds.lean) |
-| [core/Vive/Values/Native/ForeignWorker.lean](../Vive/Values/Native/ForeignWorker.lean) |
+| [core/Vive/Core/WordDemand.lean](../Vive/Core/WordDemand.lean) |
+| [core/Vive/Core/WordDemandBounds.lean](../Vive/Core/WordDemandBounds.lean) |
+| [core/Vive/Core/Native/ForeignWorker.lean](../Vive/Core/Native/ForeignWorker.lean) |
 | [core/bench/foreign/readonly-view/views.vive](../bench/foreign/readonly-view/views.vive) |
 | [core/bench/foreign/readonly-view/frontend.lean](../bench/foreign/readonly-view/frontend.lean) |
 | [core/bench/foreign/readonly-view/native.c](../bench/foreign/readonly-view/native.c) |
@@ -1924,14 +1920,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/spec/examples/storage-copy-from-alias.vive](examples/storage-copy-from-alias.vive) |
 | [core/bench/typed-slice-loans/lexical/swaps.vive](../bench/typed-slice-loans/lexical/swaps.vive) |
 | [core/bench/typed-slice-loans/lexical/shared_swap.vive](../bench/typed-slice-loans/lexical/shared_swap.vive) |
-| [core/Vive/Values/Check/BufferOps.lean](../Vive/Values/Check/BufferOps.lean) |
-| [core/Vive/Values/IR/Declarations.lean](../Vive/Values/IR/Declarations.lean) |
-| [core/Vive/Values/IR/Program.lean](../Vive/Values/IR/Program.lean) |
-| [core/Vive/Values/ExclusiveSlices.lean](../Vive/Values/ExclusiveSlices.lean) |
-| [core/Vive/Values/ExclusiveSliceBounds.lean](../Vive/Values/ExclusiveSliceBounds.lean) |
+| [core/Vive/Core/Check/BufferOps.lean](../Vive/Core/Check/BufferOps.lean) |
+| [core/Vive/Core/IR/Declarations.lean](../Vive/Core/IR/Declarations.lean) |
+| [core/Vive/Core/IR/Program.lean](../Vive/Core/IR/Program.lean) |
+| [core/Vive/Core/ExclusiveSlices.lean](../Vive/Core/ExclusiveSlices.lean) |
+| [core/Vive/Core/ExclusiveSliceBounds.lean](../Vive/Core/ExclusiveSliceBounds.lean) |
 | [core/std/mutable_slice.vive](../std/mutable_slice.vive) |
 | [core/spec/examples/storage-mutable-child-swap.vive](examples/storage-mutable-child-swap.vive) |
-| [core/Vive/Values/FieldProjection.lean](../Vive/Values/FieldProjection.lean) |
+| [core/Vive/Core/FieldProjection.lean](../Vive/Core/FieldProjection.lean) |
 | [core/spec/examples/scalar-field-owner.vive](examples/scalar-field-owner.vive) |
 | [core/spec/examples/scalar-field-snapshot.vive](examples/scalar-field-snapshot.vive) |
 | [core/spec/examples/scalar-field-private.vive](examples/scalar-field-private.vive) |
@@ -1944,15 +1940,15 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/typed-slice-loans/lexical/range_frames.c](../bench/typed-slice-loans/lexical/range_frames.c) |
 | [core/bench/typed-slice-loans/lexical/range_frames.rs](../bench/typed-slice-loans/lexical/range_frames.rs) |
 | [core/bench/typed-slice-loans/lexical/range_frames.vive.in](../bench/typed-slice-loans/lexical/range_frames.vive.in) |
-| [core/Vive/Values/TypeGrowth.lean](../Vive/Values/TypeGrowth.lean) |
+| [core/Vive/Core/TypeGrowth.lean](../Vive/Core/TypeGrowth.lean) |
 | [core/bench/owned-vector/recursive.vive](../bench/owned-vector/recursive.vive) |
 | [core/spec/examples/recursive-stored-record.vive](examples/recursive-stored-record.vive) |
 | [core/spec/examples/recursive-expanding-record.vive](examples/recursive-expanding-record.vive) |
-| [core/Vive/Values/CLayout/Types.lean](../Vive/Values/CLayout/Types.lean) |
-| [core/Vive/Values/CLayout/Recursive.lean](../Vive/Values/CLayout/Recursive.lean) |
+| [core/Vive/Core/CLayout/Types.lean](../Vive/Core/CLayout/Types.lean) |
+| [core/Vive/Core/CLayout/Recursive.lean](../Vive/Core/CLayout/Recursive.lean) |
 | [core/bench/owned-vector/recursive_driver.c](../bench/owned-vector/recursive_driver.c) |
-| [core/Vive/Values/Methods.lean](../Vive/Values/Methods.lean) |
-| [core/Vive/Values/CallEffects.lean](../Vive/Values/CallEffects.lean) |
+| [core/Vive/Core/Methods.lean](../Vive/Core/Methods.lean) |
+| [core/Vive/Core/CallEffects.lean](../Vive/Core/CallEffects.lean) |
 | [core/std/slice_order_by.vive](../std/slice_order_by.vive) |
 | [core/bench/static-methods/order.vive](../bench/static-methods/order.vive) |
 | [core/bench/static-methods/effects.vive](../bench/static-methods/effects.vive) |
@@ -1964,13 +1960,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/spec/examples/storage-live-sibling-view.vive](examples/storage-live-sibling-view.vive) |
 | [core/bench/slice-bound-sort/rejected/escape-view.vive](../bench/slice-bound-sort/rejected/escape-view.vive) |
 | [core/std/slice_child_order.vive](../std/slice_child_order.vive) |
-| [core/Vive/Values/ScalarInputs/Preservation.lean](../Vive/Values/ScalarInputs/Preservation.lean) |
+| [core/Vive/Core/ScalarInputs/Preservation.lean](../Vive/Core/ScalarInputs/Preservation.lean) |
 | [core/spec/examples/storage-nested-split.vive](examples/storage-nested-split.vive) |
 | [core/spec/examples/storage-nested-live-view.vive](examples/storage-nested-live-view.vive) |
 | [core/bench/typed-slice-loans/lexical/nested_alias.vive](../bench/typed-slice-loans/lexical/nested_alias.vive) |
 | [core/std/slice_rotate.vive](../std/slice_rotate.vive) |
 | [core/bench/typed-slice-loans/lexical/end_exchanges.vive](../bench/typed-slice-loans/lexical/end_exchanges.vive) |
-| [core/Vive/Values/Native/WorkerBody.lean](../Vive/Values/Native/WorkerBody.lean) |
+| [core/Vive/Core/Native/WorkerBody.lean](../Vive/Core/Native/WorkerBody.lean) |
 | [core/std/slice_edit.vive](../std/slice_edit.vive) |
 | [core/spec/examples/storage-resident-edit.vive](examples/storage-resident-edit.vive) |
 | [core/bench/slice-edit/rejected/discard.vive](../bench/slice-edit/rejected/discard.vive) |
@@ -1982,21 +1978,21 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-edit/exception_host.c](../bench/slice-edit/exception_host.c) |
 | [core/bench/slice-edit/owners.vive](../bench/slice-edit/owners.vive) |
 | [core/bench/slice-edit/check.py](../bench/slice-edit/check.py) |
-| [core/Vive/Values/IR/ResidentCall.lean](../Vive/Values/IR/ResidentCall.lean) |
+| [core/Vive/Core/IR/ResidentCall.lean](../Vive/Core/IR/ResidentCall.lean) |
 | [core/std/slice_chunks_mut.vive](../std/slice_chunks_mut.vive) |
 | [core/bench/slice-chunks/mutable/binding.vive](../bench/slice-chunks/mutable/binding.vive) |
 | [core/bench/slice-chunks/mutable/left.vive](../bench/slice-chunks/mutable/left.vive) |
 | [core/bench/slice-chunks/mutable/right.vive](../bench/slice-chunks/mutable/right.vive) |
 | [core/bench/slice-chunks/mutable/pair-binding.vive](../bench/slice-chunks/mutable/pair-binding.vive) |
-| [core/Vive/Values/Check/SparseOps.lean](../Vive/Values/Check/SparseOps.lean) |
+| [core/Vive/Core/Check/SparseOps.lean](../Vive/Core/Check/SparseOps.lean) |
 | [core/spec/examples/storage-chunk-resident-edit.vive](examples/storage-chunk-resident-edit.vive) |
-| [core/Vive/Values/Check/ChildLoans.lean](../Vive/Values/Check/ChildLoans.lean) |
-| [core/Vive/Values/KeyLower/Concrete.lean](../Vive/Values/KeyLower/Concrete.lean) |
+| [core/Vive/Core/Check/ChildLoans.lean](../Vive/Core/Check/ChildLoans.lean) |
+| [core/Vive/Core/KeyLower/Concrete.lean](../Vive/Core/KeyLower/Concrete.lean) |
 | [core/bench/slice-edit/sibling.vive](../bench/slice-edit/sibling.vive) |
 | [core/bench/slice-edit/check_sibling_views.py](../bench/slice-edit/check_sibling_views.py) |
 | [core/bench/slice-edit/ChildClaims.lean](../bench/slice-edit/ChildClaims.lean) |
-| [core/Vive/Values/KeyLower/Clone.lean](../Vive/Values/KeyLower/Clone.lean) |
-| [core/Vive/Values/Native/CountedMap.lean](../Vive/Values/Native/CountedMap.lean) |
+| [core/Vive/Core/KeyLower/Clone.lean](../Vive/Core/KeyLower/Clone.lean) |
+| [core/Vive/Core/Native/CountedMap.lean](../Vive/Core/Native/CountedMap.lean) |
 | [core/bench/word-division/divide.vive](../bench/word-division/divide.vive) |
 | [core/bench/word-division/check.py](../bench/word-division/check.py) |
 | [core/std/deque_iter_mut.vive](../std/deque_iter_mut.vive) |
@@ -2025,15 +2021,15 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/literal.vive](../bench/utf8-mutate/literal.vive) |
 | [core/bench/utf8-mutate/split.vive](../bench/utf8-mutate/split.vive) |
 | [core/bench/utf8-mutate/literal-wrong-owner.vive](../bench/utf8-mutate/literal-wrong-owner.vive) |
-| [core/Vive/Values/Check/Flow.lean](../Vive/Values/Check/Flow.lean) |
-| [core/Vive/Values/Check/Operands.lean](../Vive/Values/Check/Operands.lean) |
-| [core/Vive/Values/Native/RecordValidation.lean](../Vive/Values/Native/RecordValidation.lean) |
-| [core/Vive/Values/Optimize/RecordReplay.lean](../Vive/Values/Optimize/RecordReplay.lean) |
-| [core/Vive/Values/Optimize/RecordValidation.lean](../Vive/Values/Optimize/RecordValidation.lean) |
-| [core/Vive/Values/Optimize/TerminalWords.lean](../Vive/Values/Optimize/TerminalWords.lean) |
-| [core/Vive/Values/RecordAddressBounds.lean](../Vive/Values/RecordAddressBounds.lean) |
-| [core/Vive/Values/RecordValidationBounds.lean](../Vive/Values/RecordValidationBounds.lean) |
-| [core/Vive/Values/RecordReplayBounds.lean](../Vive/Values/RecordReplayBounds.lean) |
+| [core/Vive/Core/Check/Flow.lean](../Vive/Core/Check/Flow.lean) |
+| [core/Vive/Core/Check/Operands.lean](../Vive/Core/Check/Operands.lean) |
+| [core/Vive/Core/Native/RecordValidation.lean](../Vive/Core/Native/RecordValidation.lean) |
+| [core/Vive/Core/Optimize/RecordReplay.lean](../Vive/Core/Optimize/RecordReplay.lean) |
+| [core/Vive/Core/Optimize/RecordValidation.lean](../Vive/Core/Optimize/RecordValidation.lean) |
+| [core/Vive/Core/Optimize/TerminalWords.lean](../Vive/Core/Optimize/TerminalWords.lean) |
+| [core/Vive/Core/RecordAddressBounds.lean](../Vive/Core/RecordAddressBounds.lean) |
+| [core/Vive/Core/RecordValidationBounds.lean](../Vive/Core/RecordValidationBounds.lean) |
+| [core/Vive/Core/RecordReplayBounds.lean](../Vive/Core/RecordReplayBounds.lean) |
 | [core/bench/concurrency/joined-bytes/fill.vive](../bench/concurrency/joined-bytes/fill.vive) |
 | [core/bench/optimizer/byte-equality/cases.vive](../bench/optimizer/byte-equality/cases.vive) |
 | [core/Vive/ControlFlow/LoopEntry.lean](../Vive/ControlFlow/LoopEntry.lean) |
@@ -2059,8 +2055,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/utf8-mutate/matches-wrong-owner.vive](../bench/utf8-mutate/matches-wrong-owner.vive) |
 | [core/bench/utf8-mutate/matches-reversed-roots.vive](../bench/utf8-mutate/matches-reversed-roots.vive) |
 | [core/bench/utf8-mutate/matches-live-pattern.vive](../bench/utf8-mutate/matches-live-pattern.vive) |
-| [core/Vive/Values/Optimize/BytePredicates.lean](../Vive/Values/Optimize/BytePredicates.lean) |
-| [core/Vive/Values/ExclusiveSlices/Lines.lean](../Vive/Values/ExclusiveSlices/Lines.lean) |
+| [core/Vive/Core/Optimize/BytePredicates.lean](../Vive/Core/Optimize/BytePredicates.lean) |
+| [core/Vive/Core/ExclusiveSlices/Lines.lean](../Vive/Core/ExclusiveSlices/Lines.lean) |
 | [core/bench/concurrency/joined-scalar-views/vector.vive](../bench/concurrency/joined-scalar-views/vector.vive) |
 | [core/runtime/ambient_f32.h](../runtime/ambient_f32.h) |
 | [core/std/ambient_f32.vive](../std/ambient_f32.vive) |
@@ -2071,18 +2067,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/spec/examples/utf8-split-outlives-pattern.vive](examples/utf8-split-outlives-pattern.vive) |
 | [core/bench/utf8-mutate/split-iter-wrong-owner.vive](../bench/utf8-mutate/split-iter-wrong-owner.vive) |
 | [core/bench/utf8-mutate/split-limit-live-pattern.vive](../bench/utf8-mutate/split-limit-live-pattern.vive) |
-| [core/Vive/Values/Native/CallOperands.lean](../Vive/Values/Native/CallOperands.lean) |
+| [core/Vive/Core/Native/CallOperands.lean](../Vive/Core/Native/CallOperands.lean) |
 | [core/bench/concurrency/mobile-buffer/admission.py](../bench/concurrency/mobile-buffer/admission.py) |
 | [core/bench/concurrency/mobile-buffer/Axioms.lean](../bench/concurrency/mobile-buffer/Axioms.lean) |
 | [core/bench/utf8-mutate/ShortPattern.lean](../bench/utf8-mutate/ShortPattern.lean) |
-| [core/Vive/Values/IdentityMap/Plan.lean](../Vive/Values/IdentityMap/Plan.lean) |
+| [core/Vive/Core/IdentityMap/Plan.lean](../Vive/Core/IdentityMap/Plan.lean) |
 | [core/bench/byte-map/Continuation.lean](../bench/byte-map/Continuation.lean) |
 | [core/bench/byte-map/SwapPair.lean](../bench/byte-map/SwapPair.lean) |
 | [core/bench/byte-map/continuation.vive](../bench/byte-map/continuation.vive) |
-| [core/Vive/Values/Optimize/ReadWindows.lean](../Vive/Values/Optimize/ReadWindows.lean) |
-| [core/Vive/Values/ScalarInputs/Forwarding.lean](../Vive/Values/ScalarInputs/Forwarding.lean) |
-| [core/Vive/Values/ScalarInputs/Plan.lean](../Vive/Values/ScalarInputs/Plan.lean) |
-| [core/Vive/Values/Native/Emitter.lean](../Vive/Values/Native/Emitter.lean) |
+| [core/Vive/Core/Optimize/ReadWindows.lean](../Vive/Core/Optimize/ReadWindows.lean) |
+| [core/Vive/Core/ScalarInputs/Forwarding.lean](../Vive/Core/ScalarInputs/Forwarding.lean) |
+| [core/Vive/Core/ScalarInputs/Plan.lean](../Vive/Core/ScalarInputs/Plan.lean) |
+| [core/Vive/Core/Native/Emitter.lean](../Vive/Core/Native/Emitter.lean) |
 | [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
 | [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
 | [core/bench/utf8-mutate/ascii_region.vive](../bench/utf8-mutate/ascii_region.vive) |
@@ -2108,7 +2104,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-iteration/profile.py](../bench/btree-iteration/profile.py) |
 | [core/bench/btree-iteration/incompatible-owner.vive](../bench/btree-iteration/incompatible-owner.vive) |
 | [core/bench/btree-iteration/README.md](../bench/btree-iteration/README.md) |
-| [core/Vive/Values/FiniteWorker/Captures.lean](../Vive/Values/FiniteWorker/Captures.lean) |
+| [core/Vive/Core/FiniteWorker/Captures.lean](../Vive/Core/FiniteWorker/Captures.lean) |
 | [core/bench/owned-octets/Collections.lean](../bench/owned-octets/Collections.lean) |
 | [core/bench/owned-octets/README.md](../bench/owned-octets/README.md) |
 | [core/bench/owned-octets/Reference.lean](../bench/owned-octets/Reference.lean) |
@@ -2147,9 +2143,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/owned-octets/non-octet-search.vive](../bench/owned-octets/non-octet-search.vive) |
 | [core/bench/owned-octets/word-needle.vive](../bench/owned-octets/word-needle.vive) |
 | [core/spec/examples/utf8-octet-search.vive](examples/utf8-octet-search.vive) |
-| [core/Vive/Values/Disposal/Unwind.lean](../Vive/Values/Disposal/Unwind.lean) |
-| [core/Vive/Values/WrittenSlots.lean](../Vive/Values/WrittenSlots.lean) |
-| [core/Vive/Values/Reference/ReleaseProof.lean](../Vive/Values/Reference/ReleaseProof.lean) |
+| [core/Vive/Core/Disposal/Unwind.lean](../Vive/Core/Disposal/Unwind.lean) |
+| [core/Vive/Core/WrittenSlots.lean](../Vive/Core/WrittenSlots.lean) |
+| [core/Vive/Core/Reference/ReleaseProof.lean](../Vive/Core/Reference/ReleaseProof.lean) |
 | [core/bench/utf8-mutate/lines.vive](../bench/utf8-mutate/lines.vive) |
 | [core/bench/utf8-mutate/lines.rs](../bench/utf8-mutate/lines.rs) |
 | [core/bench/utf8-mutate/check_lines.py](../bench/utf8-mutate/check_lines.py) |
@@ -2161,9 +2157,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/heap-storage/profile_iterator.py](../bench/heap-storage/profile_iterator.py) |
 | [core/bench/heap-storage/iterator_cost.c](../bench/heap-storage/iterator_cost.c) |
 | [core/spec/examples/shared-heap-resident.vive](examples/shared-heap-resident.vive) |
-| [core/Vive/Values/Native/RustBindings.lean](../Vive/Values/Native/RustBindings.lean) |
+| [core/Vive/Core/Native/RustBindings.lean](../Vive/Core/Native/RustBindings.lean) |
 | [core/bench/host-results/host.rs](../bench/host-results/host.rs) |
-| [core/Vive/Values/Disposal/ResourcePath.lean](../Vive/Values/Disposal/ResourcePath.lean) |
+| [core/Vive/Core/Disposal/ResourcePath.lean](../Vive/Core/Disposal/ResourcePath.lean) |
 | [core/bench/resource/escaping-choice/Nested.lean](../bench/resource/escaping-choice/Nested.lean) |
 | [core/bench/declarations/check.py](../bench/declarations/check.py) |
 | [core/bench/utf8-mutate/unicode_space.vive](../bench/utf8-mutate/unicode_space.vive) |
@@ -2197,54 +2193,53 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-iteration/wrong-owner-unpack.vive](../bench/btree-iteration/wrong-owner-unpack.vive) |
 | [core/spec/examples/same-owner-adapter.vive](examples/same-owner-adapter.vive) |
 | [core/spec/examples/projected-owned-value.vive](examples/projected-owned-value.vive) |
-| [core/Vive/Values/IndexedBuffer/Operations.lean](../Vive/Values/IndexedBuffer/Operations.lean) |
-| [core/Vive/Values/Parallel/Site.lean](../Vive/Values/Parallel/Site.lean) |
-| [core/Vive/Values/WordNarrow/Shift.lean](../Vive/Values/WordNarrow/Shift.lean) |
-| [core/Vive/Values/Disposal/Specialization.lean](../Vive/Values/Disposal/Specialization.lean) |
-| [core/Vive/Values/Disposal/CallHistory.lean](../Vive/Values/Disposal/CallHistory.lean) |
-| [core/Vive/Values/Foreign/SlotEffects.lean](../Vive/Values/Foreign/SlotEffects.lean) |
-| [core/Vive/Values/Foreign/Parameters.lean](../Vive/Values/Foreign/Parameters.lean) |
-| [core/Vive/Values/Optimize/GuardedStrides.lean](../Vive/Values/Optimize/GuardedStrides.lean) |
-| [core/Vive/Values/RustStridePairs.lean](../Vive/Values/RustStridePairs.lean) |
-| [core/Vive/Values/StridePairBounds.lean](../Vive/Values/StridePairBounds.lean) |
-| [core/Vive/Values/StridePhaseBounds.lean](../Vive/Values/StridePhaseBounds.lean) |
-| [core/Vive/Values/AdmissionInstances.lean](../Vive/Values/AdmissionInstances.lean) |
-| [core/Vive/Values/Disposal/Admission.lean](../Vive/Values/Disposal/Admission.lean) |
-| [core/Vive/Values/Disposal/SourceAdmission.lean](../Vive/Values/Disposal/SourceAdmission.lean) |
+| [core/Vive/Core/IndexedBuffer/Operations.lean](../Vive/Core/IndexedBuffer/Operations.lean) |
+| [core/Vive/Core/Parallel/Site.lean](../Vive/Core/Parallel/Site.lean) |
+| [core/Vive/Core/WordNarrow/Shift.lean](../Vive/Core/WordNarrow/Shift.lean) |
+| [core/Vive/Core/Disposal/Specialization.lean](../Vive/Core/Disposal/Specialization.lean) |
+| [core/Vive/Core/Disposal/CallHistory.lean](../Vive/Core/Disposal/CallHistory.lean) |
+| [core/Vive/Core/Foreign/SlotEffects.lean](../Vive/Core/Foreign/SlotEffects.lean) |
+| [core/Vive/Core/Foreign/Parameters.lean](../Vive/Core/Foreign/Parameters.lean) |
+| [core/Vive/Core/Optimize/GuardedStrides.lean](../Vive/Core/Optimize/GuardedStrides.lean) |
+| [core/Vive/Core/RustStridePairs.lean](../Vive/Core/RustStridePairs.lean) |
+| [core/Vive/Core/StridePairBounds.lean](../Vive/Core/StridePairBounds.lean) |
+| [core/Vive/Core/StridePhaseBounds.lean](../Vive/Core/StridePhaseBounds.lean) |
+| [core/Vive/Core/AdmissionInstances.lean](../Vive/Core/AdmissionInstances.lean) |
+| [core/Vive/Core/Disposal/Admission.lean](../Vive/Core/Disposal/Admission.lean) |
+| [core/Vive/Core/Disposal/SourceAdmission.lean](../Vive/Core/Disposal/SourceAdmission.lean) |
 | [core/bench/static-methods/check.py](../bench/static-methods/check.py) |
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
-| [core/Vive/Values/Disposal/Issued.lean](../Vive/Values/Disposal/Issued.lean) |
+| [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Values/ScalarOutputs.lean](../Vive/Values/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](../Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
-| [core/Vive/Values/Disposal/InstanceReach.lean](../Vive/Values/Disposal/InstanceReach.lean) |
+| [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |
 | [core/bench/static-methods/Reach.lean](../bench/static-methods/Reach.lean) |
-| [core/Vive/Values/Span/Project.lean](../Vive/Values/Span/Project.lean) |
-| [core/Vive/Values/Optimize/IndexedRows.lean](../Vive/Values/Optimize/IndexedRows.lean) |
-| [core/Vive/Values/ScalarInputs/WordActual.lean](../Vive/Values/ScalarInputs/WordActual.lean) |
-| [core/Vive/Values/StagedResults.lean](../Vive/Values/StagedResults.lean) |
+| [core/Vive/Core/Span/Project.lean](../Vive/Core/Span/Project.lean) |
+| [core/Vive/Core/Optimize/IndexedRows.lean](../Vive/Core/Optimize/IndexedRows.lean) |
+| [core/Vive/Core/ScalarInputs/WordActual.lean](../Vive/Core/ScalarInputs/WordActual.lean) |
+| [core/Vive/Core/StagedResults.lean](../Vive/Core/StagedResults.lean) |
 | [core/spec/examples/staged-owner-refusal.vive](examples/staged-owner-refusal.vive) |
 | [core/spec/examples/staged-scalar-results.vive](examples/staged-scalar-results.vive) |
-| [core/Vive/Values/Instantiation/Callees.lean](../Vive/Values/Instantiation/Callees.lean) |
+| [core/Vive/Core/Instantiation/Callees.lean](../Vive/Core/Instantiation/Callees.lean) |
 | [core/std/byte_difference.vive](../std/byte_difference.vive) |
-| [core/Vive/Values/SlotUse/DiscardedDivResults.lean](../Vive/Values/SlotUse/DiscardedDivResults.lean) |
-| [core/Vive/Values/Native/ContextCalls.lean](../Vive/Values/Native/ContextCalls.lean) |
+| [core/Vive/Core/SlotUse/DiscardedDivResults.lean](../Vive/Core/SlotUse/DiscardedDivResults.lean) |
+| [core/Vive/Core/Optimize/ContextCalls.lean](../Vive/Core/Optimize/ContextCalls.lean) |
 | [core/std/bit_packer.vive](../std/bit_packer.vive) |
-| [core/Vive/Values/Optimize/FixedByteFacts.lean](../Vive/Values/Optimize/FixedByteFacts.lean) |
+| [core/Vive/Core/Optimize/FixedByteFacts.lean](../Vive/Core/Optimize/FixedByteFacts.lean) |
 | [core/tests/unit/FixedByteReads.lean](../tests/unit/FixedByteReads.lean) |
 | [core/tests/integration/fixed_byte_reads.py](../tests/integration/fixed_byte_reads.py) |
 | [core/std/tests/collections/check.py](../std/tests/collections/check.py) |
-| [core/Vive/IR/Instruction.lean](../Vive/IR/Instruction.lean) |
-| [core/Vive/IR/Procedure.lean](../Vive/IR/Procedure.lean) |
-| [core/Vive/IR/Word.lean](../Vive/IR/Word.lean) |
+| [core/Vive/Core/IR/Instruction.lean](../Vive/Core/IR/Instruction.lean) |
+| [core/Vive/Core/IR/Procedure.lean](../Vive/Core/IR/Procedure.lean) |
+| [core/Vive/Core/IR/Word.lean](../Vive/Core/IR/Word.lean) |
 | [core/Vive/C/Export.lean](../Vive/C/Export.lean) |
 | [core/Vive/C/TranslationUnit.lean](../Vive/C/TranslationUnit.lean) |
 | [core/Vive/C/Word.lean](../Vive/C/Word.lean) |
 | [core/Vive/Compiler/Native.lean](../Vive/Compiler/Native.lean) |
-| [core/Vive/Compiler/Program.lean](../Vive/Compiler/Program.lean) |
+| [core/Vive/Compiler/Load.lean](../Vive/Compiler/Load.lean) |
 | [core/Vive/Compiler/Reference.lean](../Vive/Compiler/Reference.lean) |
-| [core/Vive/Source/Module.lean](../Vive/Source/Module.lean) |
 | [core/Vive/Source/Signature.lean](../Vive/Source/Signature.lean) |
 | [core/Vive/Source/Call.lean](../Vive/Source/Call.lean) |
 | [core/Vive/Frontend/Layouts.lean](../Vive/Frontend/Layouts.lean) |
@@ -2252,28 +2247,56 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Scheduler.lean](../Vive/Compiler/Scheduler.lean) |
 | [core/Vive/Compiler/Service.lean](../Vive/Compiler/Service.lean) |
 | [core/Vive/Compiler/ServiceC.lean](../Vive/Compiler/ServiceC.lean) |
-| [core/Vive/Values/Check/Capabilities.lean](../Vive/Values/Check/Capabilities.lean) |
-| [core/Vive/Values/Check/Dispatch.lean](../Vive/Values/Check/Dispatch.lean) |
+| [core/Vive/Core/Check/Capabilities.lean](../Vive/Core/Check/Capabilities.lean) |
+| [core/Vive/Core/Check/Dispatch.lean](../Vive/Core/Check/Dispatch.lean) |
 | [core/runtime/runtime.h](../runtime/runtime.h) |
-| [core/Vive/Values/Reference/Scheduler.lean](../Vive/Values/Reference/Scheduler.lean) |
-| [core/runtime/frame-values.h](../runtime/frame-values.h) |
+| [core/Vive/Core/Reference/Scheduler.lean](../Vive/Core/Reference/Scheduler.lean) |
+| [core/runtime/vive_frame.h](../runtime/vive_frame.h) |
 | [core/Vive/Compiler/RowAdapter.lean](../Vive/Compiler/RowAdapter.lean) |
 | [core/Vive/Frame/WordGraph.lean](../Vive/Frame/WordGraph.lean) |
 | [core/Vive/System/Cleanup.lean](../Vive/System/Cleanup.lean) |
-| [core/Vive/Values/Native/Frames.lean](../Vive/Values/Native/Frames.lean) |
-| [core/Vive/Values/Native/Lowering.lean](../Vive/Values/Native/Lowering.lean) |
-| [core/Vive/Values/Optimize/Pipeline.lean](../Vive/Values/Optimize/Pipeline.lean) |
-| [core/Vive/Values/Optimize/Effects.lean](../Vive/Values/Optimize/Effects.lean) |
-| [core/Vive/Values/Optimize/Constants.lean](../Vive/Values/Optimize/Constants.lean) |
-| [core/Vive/Values/Optimize/Access.lean](../Vive/Values/Optimize/Access.lean) |
-| [core/Vive/Values/Optimize/Calls.lean](../Vive/Values/Optimize/Calls.lean) |
-| [core/Vive/Values/Optimize/Versions.lean](../Vive/Values/Optimize/Versions.lean) |
-| [core/Vive/Optimize/Bounds.lean](../Vive/Optimize/Bounds.lean) |
-| [core/Vive/Optimize/CallEffects.lean](../Vive/Optimize/CallEffects.lean) |
-| [core/Vive/Optimize/ForwardLoads.lean](../Vive/Optimize/ForwardLoads.lean) |
-| [core/Vive/Optimize/Model.lean](../Vive/Optimize/Model.lean) |
+| [core/Vive/Core/Native/Frames.lean](../Vive/Core/Native/Frames.lean) |
+| [core/Vive/Core/Native/Lowering.lean](../Vive/Core/Native/Lowering.lean) |
+| [core/Vive/Core/Optimize/Pipeline.lean](../Vive/Core/Optimize/Pipeline.lean) |
+| [core/Vive/Core/Optimize/Effects.lean](../Vive/Core/Optimize/Effects.lean) |
+| [core/Vive/Core/Optimize/Constants.lean](../Vive/Core/Optimize/Constants.lean) |
+| [core/Vive/Core/Optimize/Access.lean](../Vive/Core/Optimize/Access.lean) |
+| [core/Vive/Core/Optimize/Calls.lean](../Vive/Core/Optimize/Calls.lean) |
+| [core/Vive/Core/Optimize/Versions.lean](../Vive/Core/Optimize/Versions.lean) |
+| [core/Vive/Analysis/Bounds.lean](../Vive/Analysis/Bounds.lean) |
+| [core/Vive/Analysis/CallEffects.lean](../Vive/Analysis/CallEffects.lean) |
+| [core/Vive/Analysis/ForwardLoads.lean](../Vive/Analysis/ForwardLoads.lean) |
+| [core/Vive/Model/Optimization.lean](../Vive/Model/Optimization.lean) |
 | [core/tests/integration/checked_optimizer/accesses.vive](../tests/integration/checked_optimizer/accesses.vive) |
 | [core/tests/integration/checked_optimizer/Decisions.lean](../tests/integration/checked_optimizer/Decisions.lean) |
 | [core/bench/optimizer/call-effects/Analysis.lean](../bench/optimizer/call-effects/Analysis.lean) |
-| [core/runtime/service-values.h](../runtime/service-values.h) |
+| [core/runtime/vive_service.h](../runtime/vive_service.h) |
+| [core/Vive/Core/IR/Bank.lean](../Vive/Core/IR/Bank.lean) |
+| [core/Vive/Core/IR/Grants.lean](../Vive/Core/IR/Grants.lean) |
+| [core/Vive/Model/Encoding.lean](../Vive/Model/Encoding.lean) |
+| [core/Vive/Std/Operations.lean](../Vive/Std/Operations.lean) |
+| [core/Vive/HostView/IR.lean](../Vive/HostView/IR.lean) |
+| [core/Vive/HostView/Schema.lean](../Vive/HostView/Schema.lean) |
+| [core/Vive/HostView/C.lean](../Vive/HostView/C.lean) |
+| [core/Vive/HostView/Resolve.lean](../Vive/HostView/Resolve.lean) |
+| [core/Vive/Analysis/WordFacts.lean](../Vive/Analysis/WordFacts.lean) |
+| [core/Vive/Analysis/SavedSlots.lean](../Vive/Analysis/SavedSlots.lean) |
+| [core/Vive/Analysis/SilentReturns.lean](../Vive/Analysis/SilentReturns.lean) |
+| [core/Vive/Core/Optimize/Patterns.lean](../Vive/Core/Optimize/Patterns.lean) |
+| [core/Vive/Core/Optimize/CountedMap.lean](../Vive/Core/Optimize/CountedMap.lean) |
+| [core/tests/integration/source_forms/check.py](../tests/integration/source_forms/check.py) |
+| [core/tests/integration/source_forms/hex.py](../tests/integration/source_forms/hex.py) |
+| [core/tests/integration/source_forms/propagate.py](../tests/integration/source_forms/propagate.py) |
+| [core/tests/integration/source_forms/propagate.vive](../tests/integration/source_forms/propagate.vive) |
+| [core/tests/integration/source_forms/word_or.vive](../tests/integration/source_forms/word_or.vive) |
+| [core/tests/integration/host_views.py](../tests/integration/host_views.py) |
+| [core/tests/integration/checked_optimizer/hosts.vive](../tests/integration/checked_optimizer/hosts.vive) |
+| [core/tests/integration/linked_calls.py](../tests/integration/linked_calls.py) |
+| [core/spec/examples/storage-borrowed-division.vive](examples/storage-borrowed-division.vive) |
+| [core/spec/examples/storage-table-arithmetic.vive](examples/storage-table-arithmetic.vive) |
+| [core/spec/examples/storage-byte-map.vive](examples/storage-byte-map.vive) |
+| [core/spec/examples/storage-layout-family.vive](examples/storage-layout-family.vive) |
+| [core/spec/storage/Reference.lean](storage/Reference.lean) |
+| [core/spec/storage/native.c](storage/native.c) |
+| [core/spec/storage/replay.py](storage/replay.py) |
 <!-- sources:end -->

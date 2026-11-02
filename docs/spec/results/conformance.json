@@ -3,8 +3,8 @@
   "edition": "0.1-draft.76",
   "contract_revision": 87,
   "passed": true,
-  "git_base": "14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd",
-  "reviewed_core_revision": "14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd",
+  "git_base": "a6e1dd226cb0fc0dfdcfd481ddb34576034828cf",
+  "reviewed_core_revision": "a6e1dd226cb0fc0dfdcfd481ddb34576034828cf",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -49,7 +49,7 @@
     "core/spec/examples/storage-borrowed-division.vive",
     "core/bench/host-results/results.vive",
     "core/examples/resource/read-cursors.vive",
-    "core/bench/value-syntax/propagate.vive",
+    "core/tests/integration/source_forms/propagate.vive",
     "core/bench/foreign/writebacks.vive",
     "core/bench/optimizer/value-ranges/interleave.vive",
     "core/spec/examples/nominal-phases.vive",
@@ -332,13 +332,13 @@
     },
     {
       "id": "borrowed-rust-fields",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "positive"
     },
     {
       "id": "borrowed-rust-writer",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
@@ -794,7 +794,7 @@
     },
     {
       "id": "slice-position-rust-export",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
@@ -818,7 +818,7 @@
     },
     {
       "id": "sqrt-rust-values-refusal",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
@@ -848,31 +848,31 @@
     },
     {
       "id": "borrowed-rust-span-recovery",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "positive"
     },
     {
       "id": "borrowed-rust-nested-window",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "positive"
     },
     {
       "id": "borrowed-rust-recursion",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
     {
       "id": "borrowed-rust-foreign",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
     {
       "id": "borrowed-rust-fault",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },
@@ -1034,7 +1034,7 @@
     },
     {
       "id": "byte-position-rust-local",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "outcome": "passed",
       "expected": "negative"
     },

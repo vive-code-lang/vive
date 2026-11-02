@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 87,
-  "core_reviewed_commit": "14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd",
+  "core_reviewed_commit": "a6e1dd226cb0fc0dfdcfd481ddb34576034828cf",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi.",
+      "core_status": "wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -318,7 +318,7 @@
       "profiles": [
         "storage",
         "owning-rust-host",
-        "rust-values"
+        "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-007",
       "core": "core/spec/SPEC.md#vc-007",
@@ -585,8 +585,7 @@
         "rust-host",
         "system",
         "storage",
-        "owning-rust-host",
-        "rust-values"
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-013",
       "core": "core/spec/SPEC.md#vc-013",
@@ -727,8 +726,7 @@
         "system",
         "storage",
         "rust-host",
-        "owning-rust-host",
-        "rust-values"
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-016",
       "core": "core/spec/SPEC.md#vc-016",
@@ -1035,27 +1033,21 @@
   "profiles": [
     {
       "id": "system",
-      "entry": "LowLevel.compileDocument / LowLevel.compileSource",
+      "entry": "Vive.Compiler.load / Vive.Compiler.check",
       "status": "implemented",
-      "excludes": "Surface semantics, typed storage, borrowed host views"
+      "excludes": "Scheduler-model certification requires representable word banks and protocol grants. Surface domains are checked by Surface."
     },
     {
       "id": "storage",
-      "entry": "Vive.Values / import storage",
+      "entry": "Vive.Compiler.load",
       "status": "implemented",
-      "excludes": "historical System capabilities, escaping borrows, worker borrows beyond admitted incoming byte views, opaque worker captures and joined scopes in owning-host nativeOwn admission."
+      "excludes": "Escaping loans, unsupported joined-worker captures and owning-host admission outside its documented ABI."
     },
     {
       "id": "rust-host",
-      "entry": "Vive.RustHost.compile / nativeRust export",
+      "entry": "Vive.Core.Rust.prepareChecked / nativeRust export",
       "status": "implemented-readonly",
-      "excludes": "mutation, allocation, calls, fork, retained/borrowed results; host-preservation theorem open"
-    },
-    {
-      "id": "rust-values",
-      "entry": "Vive.Values.Rust.emit / nativeRust export",
-      "status": "implemented-readonly",
-      "excludes": "non-64-bit targets, owned or mutable formals, locals other than words or immutable byte literals, returned references, recursive calls, foreign procedures, explicit faults and unsupported operations"
+      "excludes": "Non-64-bit targets, mutable storage, allocation, escaping references, recursive calls, foreign leaves, explicit faults and unsupported operations. Arbitrary host projections remain trusted."
     },
     {
       "id": "owning-rust-host",
@@ -1274,7 +1266,7 @@
     {
       "id": "borrowed-rust-fields",
       "path": "core/spec/examples/borrowed-fields.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "positive",
       "procedure": "field_pair",
       "contracts": [
@@ -1286,7 +1278,7 @@
     {
       "id": "borrowed-rust-writer",
       "path": "core/spec/examples/storage-u48.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "swap_field",
       "diagnostic": "borrowed Rust export takes words and shared word or byte views",
@@ -1616,7 +1608,7 @@
     },
     {
       "id": "ordinary-refusal-propagation",
-      "path": "core/bench/value-syntax/propagate.vive",
+      "path": "core/tests/integration/source_forms/propagate.vive",
       "profile": "storage",
       "kind": "positive",
       "check": "check",
@@ -2273,10 +2265,10 @@
     {
       "id": "slice-position-rust-export",
       "path": "core/bench/scoped-records/slice-anchor/file/file.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "begin_file",
-      "diagnostic": "value entry needs a non-generic procedure with word or borrowed word/byte views",
+      "diagnostic": "host entry requires concrete scalar results and scalar or borrowed inputs",
       "contracts": [
         "VC-005",
         "VC-007",
@@ -2323,7 +2315,7 @@
     {
       "id": "sqrt-rust-values-refusal",
       "path": "core/bench/ieee/sqrt.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "root32",
       "diagnostic": "word or initialized immutable byte locals",
@@ -2384,7 +2376,7 @@
     {
       "id": "borrowed-rust-span-recovery",
       "path": "core/bench/read-span/host/calls.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "positive",
       "procedure": "recovered_prefix",
       "contracts": [
@@ -2395,7 +2387,7 @@
     {
       "id": "borrowed-rust-nested-window",
       "path": "core/bench/byte-windows/borrowed.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "positive",
       "procedure": "nested_read",
       "contracts": [
@@ -2406,7 +2398,7 @@
     {
       "id": "borrowed-rust-recursion",
       "path": "core/spec/examples/borrowed-rust-boundaries.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "recursive",
       "diagnostic": "borrowed Rust export needs acyclic procedure calls",
@@ -2417,7 +2409,7 @@
     {
       "id": "borrowed-rust-foreign",
       "path": "core/spec/examples/borrowed-rust-boundaries.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "external",
       "diagnostic": "borrowed Rust export cannot call a foreign procedure",
@@ -2428,7 +2420,7 @@
     {
       "id": "borrowed-rust-fault",
       "path": "core/spec/examples/borrowed-rust-boundaries.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "faulting",
       "diagnostic": "borrowed Rust export cannot lower a faulting instruction",
@@ -2767,7 +2759,7 @@
     {
       "id": "byte-position-rust-local",
       "path": "core/bench/utf8/raw-view.vive",
-      "profile": "rust-values",
+      "profile": "rust-host",
       "kind": "negative",
       "procedure": "raw_first",
       "diagnostic": "borrowed Rust export needs word or initialized immutable byte locals",
@@ -3867,7 +3859,7 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with scalar Result or private named Ok/Err results of zero to three scalar fields per exit, named input mapping, independent snapshots and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer; bounded synchronous failure bindings in private root and imported resource modules under S-OWNER-012 with explicit keep/replace precedence; standalone private synchronous failure-cleanup loops with one outside-loop marked acquisition per loop-bearing function, exact continuing custody and unchanged scalar Result transport",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone Core scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with scalar Result or private named Ok/Err results of zero to three scalar fields per exit, named input mapping, independent snapshots and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer; bounded synchronous failure bindings in private root and imported resource modules under S-OWNER-012 with explicit keep/replace precedence; standalone private synchronous failure-cleanup loops with one outside-loop marked acquisition per loop-bearing function, exact continuing custody and unchanged scalar Result transport",
     "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; resource-bearing host entries, public scalar-only Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",

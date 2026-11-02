@@ -1824,3 +1824,5 @@ Interface review at `a150d7a896753fad8322ed65aad2440016a7fb4f`: Reviewed canonic
 Interface review at `c8910768f30ffa5263e71ea4bf93d88b5a962e56`: Reviewed checked occupancy, per-procedure frame and tail lowering, fork observations, saved-bank disposal, the shared C worker emitter and host packaging. Surface scalar and byte bindings retain their existing conventions.
 
 Interface review at `14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd`: Reviewed the checked-IR pass pipeline, width and slot-footprint proofs, guarded loop plans, saved-bank reachability and C and Rust consumers. Surface supplies the same Core slots and success and refusal edges.
+
+Interface review at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`: Reviewed the shared Core grammar, checked procedure graph, optimizer, frame lowering, C and Rust exports, and their integration fixtures.

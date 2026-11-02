@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd",
+  "reviewed_commit": "a6e1dd226cb0fc0dfdcfd481ddb34576034828cf",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -16,22 +16,19 @@
       "path": "core/NativeMain.lean"
     },
     {
-      "path": "core/RustHostMain.lean"
+      "path": "core/RustMain.lean"
     },
     {
       "path": "core/Vive/Frontend.lean"
     },
     {
-      "path": "core/Vive/Frontend/ModelSource.lean"
+      "path": "core/Vive/Source/Module.lean"
     },
     {
       "path": "core/Vive/Frontend/Frames.lean"
     },
     {
       "path": "core/Vive/SourceSlots.lean"
-    },
-    {
-      "path": "core/Vive/SourceFiles.lean"
     },
     {
       "path": "core/Vive/FrameSyntax.lean"
@@ -49,10 +46,10 @@
       "path": "core/Vive/Language.lean"
     },
     {
-      "path": "core/Vive/LowLevel.lean"
+      "path": "core/Vive/Model/Scheduler.lean"
     },
     {
-      "path": "core/Vive/LowLevelRun.lean"
+      "path": "core/Vive/Runtime/Observation.lean"
     },
     {
       "path": "core/Vive/BufferExport.lean"
@@ -64,85 +61,85 @@
       "path": "core/Vive/Std/Primitives.lean"
     },
     {
-      "path": "core/Vive/RustHost.lean"
+      "path": "core/Vive/HostView/Rust.lean"
     },
     {
       "path": "core/Vive/RustControl.lean"
     },
     {
-      "path": "core/Vive/Values/Rust.lean"
+      "path": "core/Vive/Core/Rust.lean"
     },
     {
-      "path": "core/Vive/Values/Proofs.lean"
+      "path": "core/Vive/Core/Proofs.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/EqualFields.lean"
+      "path": "core/Vive/Core/Optimize/EqualFields.lean"
     },
     {
-      "path": "core/Vive/Values/EqualFieldBounds.lean"
+      "path": "core/Vive/Core/EqualFieldBounds.lean"
     },
     {
       "path": "core/Vive/ScopedTraversal.lean"
     },
     {
-      "path": "core/Vive/ScopedTraversalRust.lean"
+      "path": "core/bench/defradb-slices/Emit.lean"
     },
     {
-      "path": "core/Vive/Values/IR.lean"
+      "path": "core/Vive/Core/IR.lean"
     },
     {
-      "path": "core/Vive/Frontend/Model.lean"
+      "path": "core/Vive/Model/Certificate.lean"
     },
     {
-      "path": "core/Vive/Values/Syntax/CallResults.lean"
+      "path": "core/Vive/Core/Syntax/CallResults.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarInputs.lean"
+      "path": "core/Vive/Core/ScalarInputs.lean"
     },
     {
-      "path": "core/Vive/Values/Aliases.lean"
+      "path": "core/Vive/Core/Aliases.lean"
     },
     {
-      "path": "core/Vive/Values/Check.lean"
+      "path": "core/Vive/Core/Check.lean"
     },
     {
-      "path": "core/Vive/Values/Instantiation.lean"
+      "path": "core/Vive/Core/Instantiation.lean"
     },
     {
       "path": "core/Vive/Compiler/Options.lean"
     },
     {
-      "path": "core/Vive/Values/Run.lean"
+      "path": "core/Vive/Core/Run.lean"
     },
     {
-      "path": "core/Vive/Values/Native.lean"
+      "path": "core/Vive/Core/Native.lean"
     },
     {
-      "path": "core/Vive/Values/ByteMap.lean"
+      "path": "core/Vive/Core/ByteMap.lean"
     },
     {
-      "path": "core/Vive/Values/LayoutFamilies.lean"
+      "path": "core/Vive/Core/LayoutFamilies.lean"
     },
     {
-      "path": "core/Vive/Values/CByteIO.lean"
+      "path": "core/Vive/Core/CByteIO.lean"
     },
     {
-      "path": "core/Vive/Values/BytePrefix.lean"
+      "path": "core/Vive/Core/BytePrefix.lean"
     },
     {
-      "path": "core/Vive/Values/LiteralTable.lean"
+      "path": "core/Vive/Core/LiteralTable.lean"
     },
     {
-      "path": "core/Vive/Values/WindowFacts.lean"
+      "path": "core/Vive/Core/WindowFacts.lean"
     },
     {
-      "path": "core/Vive/Values/WindowTransfer.lean"
+      "path": "core/Vive/Core/WindowTransfer.lean"
     },
     {
-      "path": "core/Vive/Values/WindowBounds.lean"
+      "path": "core/Vive/Core/WindowBounds.lean"
     },
     {
-      "path": "core/Vive/Values/WindowReference.lean"
+      "path": "core/Vive/Core/WindowReference.lean"
     },
     {
       "path": "core/std/byte_layouts.vive"
@@ -154,13 +151,13 @@
       "path": "core/std/owned-collections.md"
     },
     {
-      "path": "core/Vive/Values/KeyLower.lean"
+      "path": "core/Vive/Core/KeyLower.lean"
     },
     {
-      "path": "core/Vive/Values/KeyProcedures.lean"
+      "path": "core/Vive/Core/KeyProcedures.lean"
     },
     {
-      "path": "core/Vive/Values/Keys/Kind.lean"
+      "path": "core/Vive/Core/Keys/Kind.lean"
     },
     {
       "path": "core/std/structural_keys.vive"
@@ -172,7 +169,7 @@
       "path": "core/runtime/runtime.c"
     },
     {
-      "path": "core/runtime/values.h"
+      "path": "core/runtime/vive_core.h"
     },
     {
       "path": "core/design/protocol-obligations/README.md"
@@ -184,28 +181,28 @@
       "path": "core/design/protocol-obligations/Instances.lean"
     },
     {
-      "path": "core/Vive/Values/CLayout.lean"
+      "path": "core/Vive/Core/CLayout.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal.lean"
+      "path": "core/Vive/Core/Disposal.lean"
     },
     {
-      "path": "core/Vive/Values/ByteRanges.lean"
+      "path": "core/Vive/Core/ByteRanges.lean"
     },
     {
-      "path": "core/Vive/Values/ByteCalls.lean"
+      "path": "core/Vive/Core/ByteCalls.lean"
     },
     {
-      "path": "core/Vive/Values/Foreign.lean"
+      "path": "core/Vive/Core/Foreign.lean"
     },
     {
-      "path": "core/Vive/Values/IndexedBuffer.lean"
+      "path": "core/Vive/Core/IndexedBuffer.lean"
     },
     {
-      "path": "core/Vive/Values/TableCheck.lean"
+      "path": "core/Vive/Core/TableCheck.lean"
     },
     {
-      "path": "core/Vive/Values/Loans.lean"
+      "path": "core/Vive/Core/Loans.lean"
     },
     {
       "path": "core/std/stable_sort.vive"
@@ -226,70 +223,70 @@
       "path": "core/std/rearrange.vive"
     },
     {
-      "path": "core/Vive/Values/ReferenceFacts.lean"
+      "path": "core/Vive/Core/ReferenceFacts.lean"
     },
     {
-      "path": "core/Vive/Values/RangeFacts.lean"
+      "path": "core/Vive/Core/RangeFacts.lean"
     },
     {
-      "path": "core/Vive/Values/RangeBounds.lean"
+      "path": "core/Vive/Core/RangeBounds.lean"
     },
     {
-      "path": "core/Vive/Values/RangeReference.lean"
+      "path": "core/Vive/Core/RangeReference.lean"
     },
     {
-      "path": "core/Vive/Values/WordInputs.lean"
+      "path": "core/Vive/Core/WordInputs.lean"
     },
     {
       "path": "core/design/protocol-obligations/ForkOutcomes.lean"
     },
     {
-      "path": "core/Vive/Values/ByteWindows.lean"
+      "path": "core/Vive/Core/ByteWindows.lean"
     },
     {
-      "path": "core/Vive/Values/CallBounds.lean"
+      "path": "core/Vive/Core/CallBounds.lean"
     },
     {
-      "path": "core/Vive/Values/Clamped.lean"
+      "path": "core/Vive/Core/Clamped.lean"
     },
     {
-      "path": "core/Vive/Values/ConservedBounds.lean"
+      "path": "core/Vive/Core/ConservedBounds.lean"
     },
     {
-      "path": "core/Vive/Values/ConservedFacts.lean"
+      "path": "core/Vive/Core/ConservedFacts.lean"
     },
     {
-      "path": "core/Vive/Values/ConservedFrame.lean"
+      "path": "core/Vive/Core/ConservedFrame.lean"
     },
     {
-      "path": "core/Vive/Values/ConservedReference.lean"
+      "path": "core/Vive/Core/ConservedReference.lean"
     },
     {
-      "path": "core/Vive/Values/OwnerCapacity.lean"
+      "path": "core/Vive/Core/OwnerCapacity.lean"
     },
     {
-      "path": "core/Vive/Values/OwnerHeaders.lean"
+      "path": "core/Vive/Core/OwnerHeaders.lean"
     },
     {
-      "path": "core/Vive/Values/OwnerReturns.lean"
+      "path": "core/Vive/Core/OwnerReturns.lean"
     },
     {
-      "path": "core/Vive/Values/ReferenceHistory.lean"
+      "path": "core/Vive/Core/ReferenceHistory.lean"
     },
     {
-      "path": "core/Vive/Values/CursorFacts.lean"
+      "path": "core/Vive/Core/CursorFacts.lean"
     },
     {
-      "path": "core/Vive/Values/CursorBounds.lean"
+      "path": "core/Vive/Core/CursorBounds.lean"
     },
     {
-      "path": "core/Vive/Values/CursorReference.lean"
+      "path": "core/Vive/Core/CursorReference.lean"
     },
     {
-      "path": "core/Vive/Values/CursorVacancy.lean"
+      "path": "core/Vive/Core/CursorVacancy.lean"
     },
     {
-      "path": "core/Vive/Values/CursorClose.lean"
+      "path": "core/Vive/Core/CursorClose.lean"
     },
     {
       "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
@@ -319,7 +316,7 @@
       "path": "core/std/owned_hash_set.vive"
     },
     {
-      "path": "core/Vive/Values/Compaction.lean"
+      "path": "core/Vive/Core/Compaction.lean"
     },
     {
       "path": "core/std/compaction.vive"
@@ -331,13 +328,13 @@
       "path": "core/Vive/IEEE.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarReference.lean"
+      "path": "core/Vive/Core/ScalarReference.lean"
     },
     {
       "path": "core/runtime/ieee.h"
     },
     {
-      "path": "core/Vive/Values/WordNarrow.lean"
+      "path": "core/Vive/Core/WordNarrow.lean"
     },
     {
       "path": "core/std/vector_into_iter.vive"
@@ -346,10 +343,10 @@
       "path": "core/HostOwnMain.lean"
     },
     {
-      "path": "core/Vive/Values/HostOwned.lean"
+      "path": "core/Vive/Core/HostOwned.lean"
     },
     {
-      "path": "core/Vive/Values/HostOwnedExport.lean"
+      "path": "core/Vive/Core/HostOwnedExport.lean"
     },
     {
       "path": "core/runtime/host_owned_storage.h"
@@ -367,13 +364,13 @@
       "path": "core/Vive/BitCount.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/ShiftRuns.lean"
+      "path": "core/Vive/Core/Optimize/ShiftRuns.lean"
     },
     {
-      "path": "core/Vive/Values/VacantSuffix.lean"
+      "path": "core/Vive/Core/VacantSuffix.lean"
     },
     {
-      "path": "core/Vive/Values/VacantSuffixProof.lean"
+      "path": "core/Vive/Core/VacantSuffixProof.lean"
     },
     {
       "path": "core/std/bit_reader.vive"
@@ -382,19 +379,19 @@
       "path": "core/std/deque_into_iter.vive"
     },
     {
-      "path": "core/Vive/Values/Reference/WordEntry.lean"
+      "path": "core/Vive/Core/Reference/WordEntry.lean"
     },
     {
-      "path": "core/Vive/Values/OutputPlacement.lean"
+      "path": "core/Vive/Core/OutputPlacement.lean"
     },
     {
-      "path": "core/Vive/Values/RemainingBounds.lean"
+      "path": "core/Vive/Core/RemainingBounds.lean"
     },
     {
-      "path": "core/Vive/Values/Declarations.lean"
+      "path": "core/Vive/Core/Declarations.lean"
     },
     {
-      "path": "core/Vive/Values/Declarations/Projection.lean"
+      "path": "core/Vive/Core/Declarations/Projection.lean"
     },
     {
       "path": "core/tools/declarations.lean"
@@ -403,25 +400,25 @@
       "path": "core/Vive/Compiler/LocalExports.lean"
     },
     {
-      "path": "core/Vive/Values/TableRows.lean"
+      "path": "core/Vive/Core/TableRows.lean"
     },
     {
-      "path": "core/Vive/Values/RemainingPlan.lean"
+      "path": "core/Vive/Core/RemainingPlan.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Compaction/Close.lean"
+      "path": "core/Vive/Core/Optimize/Compaction/Close.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Compaction/Vacancy.lean"
+      "path": "core/Vive/Core/Optimize/Compaction/Vacancy.lean"
     },
     {
-      "path": "core/Vive/Values/ResultRanges.lean"
+      "path": "core/Vive/Core/ResultRanges.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarForwarding.lean"
+      "path": "core/Vive/Core/ScalarForwarding.lean"
     },
     {
-      "path": "core/Vive/Values/ScopedRecords.lean"
+      "path": "core/Vive/Core/ScopedRecords.lean"
     },
     {
       "path": "core/std/vector_iter.vive"
@@ -454,10 +451,10 @@
       "path": "core/Vive/Std/Model.lean"
     },
     {
-      "path": "core/Vive/Values/FixedBytePlan.lean"
+      "path": "core/Vive/Core/FixedBytePlan.lean"
     },
     {
-      "path": "core/Vive/Values/FixedByteBounds.lean"
+      "path": "core/Vive/Core/FixedByteBounds.lean"
     },
     {
       "path": "core/std/bit_count.vive"
@@ -490,10 +487,10 @@
       "path": "core/bench/linked-list/list_iterate.vive"
     },
     {
-      "path": "core/Vive/Values/Reference/Machine.lean"
+      "path": "core/Vive/Core/Reference/Machine.lean"
     },
     {
-      "path": "core/Vive/Values/ForeignWords.lean"
+      "path": "core/Vive/Core/ForeignWords.lean"
     },
     {
       "path": "core/design/typed-receivers/README.md"
@@ -517,13 +514,13 @@
       "path": "core/bench/host-results/results.vive"
     },
     {
-      "path": "core/Vive/Values/RangeHistory.lean"
+      "path": "core/Vive/Core/RangeHistory.lean"
     },
     {
-      "path": "core/Vive/Values/StoredWordPlan.lean"
+      "path": "core/Vive/Core/StoredWordPlan.lean"
     },
     {
-      "path": "core/Vive/Values/StoredWordBounds.lean"
+      "path": "core/Vive/Core/StoredWordBounds.lean"
     },
     {
       "path": "core/bench/optimizer/fixed-byte-bounds/check.py"
@@ -532,25 +529,25 @@
       "path": "core/bench/optimizer/fixed-byte-bounds/words.vive"
     },
     {
-      "path": "core/Vive/Values/ByteLayout.lean"
+      "path": "core/Vive/Core/ByteLayout.lean"
     },
     {
-      "path": "core/Vive/Values/ByteFields.lean"
+      "path": "core/Vive/Core/ByteFields.lean"
     },
     {
-      "path": "core/Vive/Values/CopyBytes.lean"
+      "path": "core/Vive/Core/CopyBytes.lean"
     },
     {
-      "path": "core/Vive/Values/FieldSlice.lean"
+      "path": "core/Vive/Core/FieldSlice.lean"
     },
     {
-      "path": "core/Vive/Values/SignedProductPlan.lean"
+      "path": "core/Vive/Core/SignedProductPlan.lean"
     },
     {
-      "path": "core/Vive/Values/SignedProductArithmetic.lean"
+      "path": "core/Vive/Core/SignedProductArithmetic.lean"
     },
     {
-      "path": "core/Vive/Values/SignedProductBounds.lean"
+      "path": "core/Vive/Core/SignedProductBounds.lean"
     },
     {
       "path": "core/bench/scoped-records/projected.vive"
@@ -598,10 +595,10 @@
       "path": "core/bench/btree-bounds/range_oracle.rs"
     },
     {
-      "path": "core/Vive/Values/Compaction/Cursor.lean"
+      "path": "core/Vive/Core/Compaction/Cursor.lean"
     },
     {
-      "path": "core/Vive/Values/Compaction/Unread.lean"
+      "path": "core/Vive/Core/Compaction/Unread.lean"
     },
     {
       "path": "core/bench/scalar-inputs/borrowed.vive"
@@ -616,16 +613,16 @@
       "path": "core/spec/examples/scalar-borrowed-write-refusal.vive"
     },
     {
-      "path": "core/Vive/Values/LowWordPlan.lean"
+      "path": "core/Vive/Core/LowWordPlan.lean"
     },
     {
-      "path": "core/Vive/Values/LowWordBounds.lean"
+      "path": "core/Vive/Core/LowWordBounds.lean"
     },
     {
-      "path": "core/Vive/Values/StripLoop.lean"
+      "path": "core/Vive/Core/StripLoop.lean"
     },
     {
-      "path": "core/Vive/Values/StripLoopBounds.lean"
+      "path": "core/Vive/Core/StripLoopBounds.lean"
     },
     {
       "path": "core/bench/optimizer/strip-loops/README.md"
@@ -643,13 +640,13 @@
       "path": "core/bench/optimizer/word-narrow/accumulators.vive"
     },
     {
-      "path": "core/Vive/Values/Check/Arguments.lean"
+      "path": "core/Vive/Core/Check/Arguments.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Declarations.lean"
+      "path": "core/Vive/Core/Check/Declarations.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Resolve.lean"
+      "path": "core/Vive/Core/Check/Resolve.lean"
     },
     {
       "path": "core/bench/btree-into/README.md"
@@ -697,13 +694,13 @@
       "path": "core/bench/btree-into/workload.vive"
     },
     {
-      "path": "core/Vive/Optimize/Constants.lean"
+      "path": "core/Vive/Model/Optimization/Constants.lean"
     },
     {
-      "path": "core/bench/value-syntax/README.md"
+      "path": "core/tests/integration/source_forms/README.md"
     },
     {
-      "path": "core/bench/value-syntax/word_or.py"
+      "path": "core/tests/integration/source_forms/word_or.py"
     },
     {
       "path": "core/bench/bit-reader/check_le.py"
@@ -739,10 +736,10 @@
       "path": "core/bench/scalar-inputs/inputs.vive"
     },
     {
-      "path": "core/Vive/Values/ByteMoveMemory.lean"
+      "path": "core/Vive/Core/ByteMoveMemory.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/ByteMoveRuns.lean"
+      "path": "core/Vive/Core/Optimize/ByteMoveRuns.lean"
     },
     {
       "path": "core/bench/byte-ranges/ScanReference.lean"
@@ -754,7 +751,7 @@
       "path": "core/bench/byte-ranges/scan_host.c"
     },
     {
-      "path": "core/Vive/Values/Reference/Operations.lean"
+      "path": "core/Vive/Core/Reference/Operations.lean"
     },
     {
       "path": "core/bench/btree-order/README.md"
@@ -793,13 +790,13 @@
       "path": "core/bench/borrow-origins/union.rs"
     },
     {
-      "path": "core/Vive/Values/Native/CSignatures.lean"
+      "path": "core/Vive/Core/Native/CSignatures.lean"
     },
     {
-      "path": "core/Vive/Values/Native/HostABI.lean"
+      "path": "core/Vive/Core/Native/HostABI.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Target.lean"
+      "path": "core/Vive/Core/Native/Target.lean"
     },
     {
       "path": "core/std/int_float.vive"
@@ -838,19 +835,19 @@
       "path": "core/spec/examples/paired-order-refusal.vive"
     },
     {
-      "path": "core/Vive/Values/SourceScope.lean"
+      "path": "core/Vive/Core/SourceScope.lean"
     },
     {
-      "path": "core/Vive/Values/SlotUse.lean"
+      "path": "core/Vive/Core/SlotUse.lean"
     },
     {
-      "path": "core/Vive/Values/ByteRanges/Guards.lean"
+      "path": "core/Vive/Core/ByteRanges/Guards.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/RepeatedStores.lean"
+      "path": "core/Vive/Core/Optimize/RepeatedStores.lean"
     },
     {
-      "path": "core/Vive/Values/RepeatedStoreBounds.lean"
+      "path": "core/Vive/Core/RepeatedStoreBounds.lean"
     },
     {
       "path": "core/Audit.lean"
@@ -859,28 +856,28 @@
       "path": "core/Vive/System/SlotKind.lean"
     },
     {
-      "path": "core/Vive/Values/IndexedFillBounds.lean"
+      "path": "core/Vive/Core/IndexedFillBounds.lean"
     },
     {
       "path": "core/Vive/C/Statement.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/IndexedFill.lean"
+      "path": "core/Vive/Core/Optimize/IndexedFill.lean"
     },
     {
-      "path": "core/Vive/Values/Reference/Host.lean"
+      "path": "core/Vive/Core/Reference/Host.lean"
     },
     {
-      "path": "core/Vive/Values/SlotUseReference.lean"
+      "path": "core/Vive/Core/SlotUseReference.lean"
     },
     {
-      "path": "core/Vive/Values/Tabulate.lean"
+      "path": "core/Vive/Core/Tabulate.lean"
     },
     {
-      "path": "core/Vive/Values/ValueInputs.lean"
+      "path": "core/Vive/Core/ValueInputs.lean"
     },
     {
-      "path": "core/Vive/Values/WordInputs/Select.lean"
+      "path": "core/Vive/Core/WordInputs/Select.lean"
     },
     {
       "path": "core/bench/scalar-inputs/ValueBindings.lean"
@@ -889,7 +886,7 @@
       "path": "core/bench/scalar-inputs/value-bindings.vive"
     },
     {
-      "path": "core/Vive/Values/Span.lean"
+      "path": "core/Vive/Core/Span.lean"
     },
     {
       "path": "core/bench/vector-cursor-slice/View.lean"
@@ -925,16 +922,16 @@
       "path": "core/std/slice_windows.vive"
     },
     {
-      "path": "core/Vive/Values/ByteRanges/AddressWord.lean"
+      "path": "core/Vive/Core/ByteRanges/AddressWord.lean"
     },
     {
-      "path": "core/Vive/Values/ByteRanges/NativeWordBounds.lean"
+      "path": "core/Vive/Core/ByteRanges/NativeWordBounds.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/WordUpdate.lean"
+      "path": "core/Vive/Core/Optimize/WordUpdate.lean"
     },
     {
-      "path": "core/Vive/Values/WordUpdateBounds.lean"
+      "path": "core/Vive/Core/WordUpdateBounds.lean"
     },
     {
       "path": "core/Vive/IEEE/Sqrt.lean"
@@ -964,25 +961,25 @@
       "path": "core/std/vector_transfer.vive"
     },
     {
-      "path": "core/Vive/Values/Check/CallAccess.lean"
+      "path": "core/Vive/Core/Check/CallAccess.lean"
     },
     {
-      "path": "core/Vive/Values/Check/SlotDeclarations.lean"
+      "path": "core/Vive/Core/Check/SlotDeclarations.lean"
     },
     {
-      "path": "core/Vive/Values/Parallel.lean"
+      "path": "core/Vive/Core/Parallel.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Inputs.lean"
+      "path": "core/Vive/Core/Optimize/Inputs.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Workers.lean"
+      "path": "core/Vive/Core/Native/Workers.lean"
     },
     {
-      "path": "core/Vive/Values/Native/RecordFields.lean"
+      "path": "core/Vive/Core/Native/RecordFields.lean"
     },
     {
-      "path": "core/Vive/Values/Native/RecordFieldsProof.lean"
+      "path": "core/Vive/Core/Native/RecordFieldsProof.lean"
     },
     {
       "path": "core/runtime/owned_channel.c"
@@ -1003,22 +1000,22 @@
       "path": "core/bench/concurrency/owned-channel/Reference.lean"
     },
     {
-      "path": "core/Vive/Values/Reference/Primitive.lean"
+      "path": "core/Vive/Core/Reference/Primitive.lean"
     },
     {
       "path": "core/std/slice_range_transfer.vive"
     },
     {
-      "path": "core/Vive/Values/ByteLiterals.lean"
+      "path": "core/Vive/Core/ByteLiterals.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Effects.lean"
+      "path": "core/Vive/Core/Check/Effects.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Instructions.lean"
+      "path": "core/Vive/Core/Native/Instructions.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Operands.lean"
+      "path": "core/Vive/Core/Native/Operands.lean"
     },
     {
       "path": "core/bench/byte-inputs/aliases.vive"
@@ -1027,13 +1024,13 @@
       "path": "core/bench/byte-inputs/host.c"
     },
     {
-      "path": "core/Vive/Values/WordDemand.lean"
+      "path": "core/Vive/Core/WordDemand.lean"
     },
     {
-      "path": "core/Vive/Values/WordDemandBounds.lean"
+      "path": "core/Vive/Core/WordDemandBounds.lean"
     },
     {
-      "path": "core/Vive/Values/Native/ForeignWorker.lean"
+      "path": "core/Vive/Core/Native/ForeignWorker.lean"
     },
     {
       "path": "core/bench/foreign/readonly-view/views.vive"
@@ -1093,19 +1090,19 @@
       "path": "core/bench/typed-slice-loans/lexical/shared_swap.vive"
     },
     {
-      "path": "core/Vive/Values/Check/BufferOps.lean"
+      "path": "core/Vive/Core/Check/BufferOps.lean"
     },
     {
-      "path": "core/Vive/Values/IR/Declarations.lean"
+      "path": "core/Vive/Core/IR/Declarations.lean"
     },
     {
-      "path": "core/Vive/Values/IR/Program.lean"
+      "path": "core/Vive/Core/IR/Program.lean"
     },
     {
-      "path": "core/Vive/Values/ExclusiveSlices.lean"
+      "path": "core/Vive/Core/ExclusiveSlices.lean"
     },
     {
-      "path": "core/Vive/Values/ExclusiveSliceBounds.lean"
+      "path": "core/Vive/Core/ExclusiveSliceBounds.lean"
     },
     {
       "path": "core/std/mutable_slice.vive"
@@ -1114,7 +1111,7 @@
       "path": "core/spec/examples/storage-mutable-child-swap.vive"
     },
     {
-      "path": "core/Vive/Values/FieldProjection.lean"
+      "path": "core/Vive/Core/FieldProjection.lean"
     },
     {
       "path": "core/spec/examples/scalar-field-owner.vive"
@@ -1153,7 +1150,7 @@
       "path": "core/bench/typed-slice-loans/lexical/range_frames.vive.in"
     },
     {
-      "path": "core/Vive/Values/TypeGrowth.lean"
+      "path": "core/Vive/Core/TypeGrowth.lean"
     },
     {
       "path": "core/bench/owned-vector/recursive.vive"
@@ -1165,19 +1162,19 @@
       "path": "core/spec/examples/recursive-expanding-record.vive"
     },
     {
-      "path": "core/Vive/Values/CLayout/Types.lean"
+      "path": "core/Vive/Core/CLayout/Types.lean"
     },
     {
-      "path": "core/Vive/Values/CLayout/Recursive.lean"
+      "path": "core/Vive/Core/CLayout/Recursive.lean"
     },
     {
       "path": "core/bench/owned-vector/recursive_driver.c"
     },
     {
-      "path": "core/Vive/Values/Methods.lean"
+      "path": "core/Vive/Core/Methods.lean"
     },
     {
-      "path": "core/Vive/Values/CallEffects.lean"
+      "path": "core/Vive/Core/CallEffects.lean"
     },
     {
       "path": "core/std/slice_order_by.vive"
@@ -1213,7 +1210,7 @@
       "path": "core/std/slice_child_order.vive"
     },
     {
-      "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
+      "path": "core/Vive/Core/ScalarInputs/Preservation.lean"
     },
     {
       "path": "core/spec/examples/storage-nested-split.vive"
@@ -1231,7 +1228,7 @@
       "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
     },
     {
-      "path": "core/Vive/Values/Native/WorkerBody.lean"
+      "path": "core/Vive/Core/Native/WorkerBody.lean"
     },
     {
       "path": "core/std/slice_edit.vive"
@@ -1267,7 +1264,7 @@
       "path": "core/bench/slice-edit/check.py"
     },
     {
-      "path": "core/Vive/Values/IR/ResidentCall.lean"
+      "path": "core/Vive/Core/IR/ResidentCall.lean"
     },
     {
       "path": "core/std/slice_chunks_mut.vive"
@@ -1285,16 +1282,16 @@
       "path": "core/bench/slice-chunks/mutable/pair-binding.vive"
     },
     {
-      "path": "core/Vive/Values/Check/SparseOps.lean"
+      "path": "core/Vive/Core/Check/SparseOps.lean"
     },
     {
       "path": "core/spec/examples/storage-chunk-resident-edit.vive"
     },
     {
-      "path": "core/Vive/Values/Check/ChildLoans.lean"
+      "path": "core/Vive/Core/Check/ChildLoans.lean"
     },
     {
-      "path": "core/Vive/Values/KeyLower/Concrete.lean"
+      "path": "core/Vive/Core/KeyLower/Concrete.lean"
     },
     {
       "path": "core/bench/slice-edit/sibling.vive"
@@ -1306,10 +1303,10 @@
       "path": "core/bench/slice-edit/ChildClaims.lean"
     },
     {
-      "path": "core/Vive/Values/KeyLower/Clone.lean"
+      "path": "core/Vive/Core/KeyLower/Clone.lean"
     },
     {
-      "path": "core/Vive/Values/Native/CountedMap.lean"
+      "path": "core/Vive/Core/Native/CountedMap.lean"
     },
     {
       "path": "core/bench/word-division/divide.vive"
@@ -1396,31 +1393,31 @@
       "path": "core/bench/utf8-mutate/literal-wrong-owner.vive"
     },
     {
-      "path": "core/Vive/Values/Check/Flow.lean"
+      "path": "core/Vive/Core/Check/Flow.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Operands.lean"
+      "path": "core/Vive/Core/Check/Operands.lean"
     },
     {
-      "path": "core/Vive/Values/Native/RecordValidation.lean"
+      "path": "core/Vive/Core/Native/RecordValidation.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/RecordReplay.lean"
+      "path": "core/Vive/Core/Optimize/RecordReplay.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/RecordValidation.lean"
+      "path": "core/Vive/Core/Optimize/RecordValidation.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/TerminalWords.lean"
+      "path": "core/Vive/Core/Optimize/TerminalWords.lean"
     },
     {
-      "path": "core/Vive/Values/RecordAddressBounds.lean"
+      "path": "core/Vive/Core/RecordAddressBounds.lean"
     },
     {
-      "path": "core/Vive/Values/RecordValidationBounds.lean"
+      "path": "core/Vive/Core/RecordValidationBounds.lean"
     },
     {
-      "path": "core/Vive/Values/RecordReplayBounds.lean"
+      "path": "core/Vive/Core/RecordReplayBounds.lean"
     },
     {
       "path": "core/bench/concurrency/joined-bytes/fill.vive"
@@ -1498,10 +1495,10 @@
       "path": "core/bench/utf8-mutate/matches-live-pattern.vive"
     },
     {
-      "path": "core/Vive/Values/Optimize/BytePredicates.lean"
+      "path": "core/Vive/Core/Optimize/BytePredicates.lean"
     },
     {
-      "path": "core/Vive/Values/ExclusiveSlices/Lines.lean"
+      "path": "core/Vive/Core/ExclusiveSlices/Lines.lean"
     },
     {
       "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
@@ -1534,7 +1531,7 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     },
     {
-      "path": "core/Vive/Values/Native/CallOperands.lean"
+      "path": "core/Vive/Core/Native/CallOperands.lean"
     },
     {
       "path": "core/bench/concurrency/mobile-buffer/admission.py"
@@ -1546,7 +1543,7 @@
       "path": "core/bench/utf8-mutate/ShortPattern.lean"
     },
     {
-      "path": "core/Vive/Values/IdentityMap/Plan.lean"
+      "path": "core/Vive/Core/IdentityMap/Plan.lean"
     },
     {
       "path": "core/bench/byte-map/Continuation.lean"
@@ -1558,16 +1555,16 @@
       "path": "core/bench/byte-map/continuation.vive"
     },
     {
-      "path": "core/Vive/Values/Optimize/ReadWindows.lean"
+      "path": "core/Vive/Core/Optimize/ReadWindows.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarInputs/Forwarding.lean"
+      "path": "core/Vive/Core/ScalarInputs/Forwarding.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarInputs/Plan.lean"
+      "path": "core/Vive/Core/ScalarInputs/Plan.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Emitter.lean"
+      "path": "core/Vive/Core/Native/Emitter.lean"
     },
     {
       "path": "core/bench/byte-map/host.c"
@@ -1645,7 +1642,7 @@
       "path": "core/bench/btree-iteration/README.md"
     },
     {
-      "path": "core/Vive/Values/FiniteWorker/Captures.lean"
+      "path": "core/Vive/Core/FiniteWorker/Captures.lean"
     },
     {
       "path": "core/bench/owned-octets/Collections.lean"
@@ -1762,13 +1759,13 @@
       "path": "core/spec/examples/utf8-octet-search.vive"
     },
     {
-      "path": "core/Vive/Values/Disposal/Unwind.lean"
+      "path": "core/Vive/Core/Disposal/Unwind.lean"
     },
     {
-      "path": "core/Vive/Values/WrittenSlots.lean"
+      "path": "core/Vive/Core/WrittenSlots.lean"
     },
     {
-      "path": "core/Vive/Values/Reference/ReleaseProof.lean"
+      "path": "core/Vive/Core/Reference/ReleaseProof.lean"
     },
     {
       "path": "core/bench/utf8-mutate/lines.vive"
@@ -1804,13 +1801,13 @@
       "path": "core/spec/examples/shared-heap-resident.vive"
     },
     {
-      "path": "core/Vive/Values/Native/RustBindings.lean"
+      "path": "core/Vive/Core/Native/RustBindings.lean"
     },
     {
       "path": "core/bench/host-results/host.rs"
     },
     {
-      "path": "core/Vive/Values/Disposal/ResourcePath.lean"
+      "path": "core/Vive/Core/Disposal/ResourcePath.lean"
     },
     {
       "path": "core/bench/resource/escaping-choice/Nested.lean"
@@ -1912,46 +1909,46 @@
       "path": "core/spec/examples/projected-owned-value.vive"
     },
     {
-      "path": "core/Vive/Values/IndexedBuffer/Operations.lean"
+      "path": "core/Vive/Core/IndexedBuffer/Operations.lean"
     },
     {
-      "path": "core/Vive/Values/Parallel/Site.lean"
+      "path": "core/Vive/Core/Parallel/Site.lean"
     },
     {
-      "path": "core/Vive/Values/WordNarrow/Shift.lean"
+      "path": "core/Vive/Core/WordNarrow/Shift.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal/Specialization.lean"
+      "path": "core/Vive/Core/Disposal/Specialization.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal/CallHistory.lean"
+      "path": "core/Vive/Core/Disposal/CallHistory.lean"
     },
     {
-      "path": "core/Vive/Values/Foreign/SlotEffects.lean"
+      "path": "core/Vive/Core/Foreign/SlotEffects.lean"
     },
     {
-      "path": "core/Vive/Values/Foreign/Parameters.lean"
+      "path": "core/Vive/Core/Foreign/Parameters.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/GuardedStrides.lean"
+      "path": "core/Vive/Core/Optimize/GuardedStrides.lean"
     },
     {
-      "path": "core/Vive/Values/RustStridePairs.lean"
+      "path": "core/Vive/Core/RustStridePairs.lean"
     },
     {
-      "path": "core/Vive/Values/StridePairBounds.lean"
+      "path": "core/Vive/Core/StridePairBounds.lean"
     },
     {
-      "path": "core/Vive/Values/StridePhaseBounds.lean"
+      "path": "core/Vive/Core/StridePhaseBounds.lean"
     },
     {
-      "path": "core/Vive/Values/AdmissionInstances.lean"
+      "path": "core/Vive/Core/AdmissionInstances.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal/Admission.lean"
+      "path": "core/Vive/Core/Disposal/Admission.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal/SourceAdmission.lean"
+      "path": "core/Vive/Core/Disposal/SourceAdmission.lean"
     },
     {
       "path": "core/bench/static-methods/check.py"
@@ -1960,13 +1957,13 @@
       "path": "core/bench/static-methods/nested-disposal.vive"
     },
     {
-      "path": "core/Vive/Values/Disposal/Issued.lean"
+      "path": "core/Vive/Core/Disposal/Issued.lean"
     },
     {
       "path": "core/bench/static-methods/Aliases.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarOutputs.lean"
+      "path": "core/Vive/Core/ScalarOutputs.lean"
     },
     {
       "path": "core/spec/examples/discarded-owned-result.vive"
@@ -1975,22 +1972,22 @@
       "path": "core/spec/examples/discarded-scalar-result.vive"
     },
     {
-      "path": "core/Vive/Values/Disposal/InstanceReach.lean"
+      "path": "core/Vive/Core/Disposal/InstanceReach.lean"
     },
     {
       "path": "core/bench/static-methods/Reach.lean"
     },
     {
-      "path": "core/Vive/Values/Span/Project.lean"
+      "path": "core/Vive/Core/Span/Project.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/IndexedRows.lean"
+      "path": "core/Vive/Core/Optimize/IndexedRows.lean"
     },
     {
-      "path": "core/Vive/Values/ScalarInputs/WordActual.lean"
+      "path": "core/Vive/Core/ScalarInputs/WordActual.lean"
     },
     {
-      "path": "core/Vive/Values/StagedResults.lean"
+      "path": "core/Vive/Core/StagedResults.lean"
     },
     {
       "path": "core/spec/examples/staged-owner-refusal.vive"
@@ -1999,22 +1996,22 @@
       "path": "core/spec/examples/staged-scalar-results.vive"
     },
     {
-      "path": "core/Vive/Values/Instantiation/Callees.lean"
+      "path": "core/Vive/Core/Instantiation/Callees.lean"
     },
     {
       "path": "core/std/byte_difference.vive"
     },
     {
-      "path": "core/Vive/Values/SlotUse/DiscardedDivResults.lean"
+      "path": "core/Vive/Core/SlotUse/DiscardedDivResults.lean"
     },
     {
-      "path": "core/Vive/Values/Native/ContextCalls.lean"
+      "path": "core/Vive/Core/Optimize/ContextCalls.lean"
     },
     {
       "path": "core/std/bit_packer.vive"
     },
     {
-      "path": "core/Vive/Values/Optimize/FixedByteFacts.lean"
+      "path": "core/Vive/Core/Optimize/FixedByteFacts.lean"
     },
     {
       "path": "core/tests/unit/FixedByteReads.lean"
@@ -2026,13 +2023,13 @@
       "path": "core/std/tests/collections/check.py"
     },
     {
-      "path": "core/Vive/IR/Instruction.lean"
+      "path": "core/Vive/Core/IR/Instruction.lean"
     },
     {
-      "path": "core/Vive/IR/Procedure.lean"
+      "path": "core/Vive/Core/IR/Procedure.lean"
     },
     {
-      "path": "core/Vive/IR/Word.lean"
+      "path": "core/Vive/Core/IR/Word.lean"
     },
     {
       "path": "core/Vive/C/Export.lean"
@@ -2047,13 +2044,10 @@
       "path": "core/Vive/Compiler/Native.lean"
     },
     {
-      "path": "core/Vive/Compiler/Program.lean"
+      "path": "core/Vive/Compiler/Load.lean"
     },
     {
       "path": "core/Vive/Compiler/Reference.lean"
-    },
-    {
-      "path": "core/Vive/Source/Module.lean"
     },
     {
       "path": "core/Vive/Source/Signature.lean"
@@ -2077,19 +2071,19 @@
       "path": "core/Vive/Compiler/ServiceC.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Capabilities.lean"
+      "path": "core/Vive/Core/Check/Capabilities.lean"
     },
     {
-      "path": "core/Vive/Values/Check/Dispatch.lean"
+      "path": "core/Vive/Core/Check/Dispatch.lean"
     },
     {
       "path": "core/runtime/runtime.h"
     },
     {
-      "path": "core/Vive/Values/Reference/Scheduler.lean"
+      "path": "core/Vive/Core/Reference/Scheduler.lean"
     },
     {
-      "path": "core/runtime/frame-values.h"
+      "path": "core/runtime/vive_frame.h"
     },
     {
       "path": "core/Vive/Compiler/RowAdapter.lean"
@@ -2101,40 +2095,40 @@
       "path": "core/Vive/System/Cleanup.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Frames.lean"
+      "path": "core/Vive/Core/Native/Frames.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Lowering.lean"
+      "path": "core/Vive/Core/Native/Lowering.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Pipeline.lean"
+      "path": "core/Vive/Core/Optimize/Pipeline.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Effects.lean"
+      "path": "core/Vive/Core/Optimize/Effects.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Constants.lean"
+      "path": "core/Vive/Core/Optimize/Constants.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Access.lean"
+      "path": "core/Vive/Core/Optimize/Access.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Calls.lean"
+      "path": "core/Vive/Core/Optimize/Calls.lean"
     },
     {
-      "path": "core/Vive/Values/Optimize/Versions.lean"
+      "path": "core/Vive/Core/Optimize/Versions.lean"
     },
     {
-      "path": "core/Vive/Optimize/Bounds.lean"
+      "path": "core/Vive/Analysis/Bounds.lean"
     },
     {
-      "path": "core/Vive/Optimize/CallEffects.lean"
+      "path": "core/Vive/Analysis/CallEffects.lean"
     },
     {
-      "path": "core/Vive/Optimize/ForwardLoads.lean"
+      "path": "core/Vive/Analysis/ForwardLoads.lean"
     },
     {
-      "path": "core/Vive/Optimize/Model.lean"
+      "path": "core/Vive/Model/Optimization.lean"
     },
     {
       "path": "core/tests/integration/checked_optimizer/accesses.vive"
@@ -2146,8 +2140,92 @@
       "path": "core/bench/optimizer/call-effects/Analysis.lean"
     },
     {
-      "path": "core/runtime/service-values.h"
+      "path": "core/runtime/vive_service.h"
+    },
+    {
+      "path": "core/Vive/Core/IR/Bank.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Grants.lean"
+    },
+    {
+      "path": "core/Vive/Model/Encoding.lean"
+    },
+    {
+      "path": "core/Vive/Std/Operations.lean"
+    },
+    {
+      "path": "core/Vive/HostView/IR.lean"
+    },
+    {
+      "path": "core/Vive/HostView/Schema.lean"
+    },
+    {
+      "path": "core/Vive/HostView/C.lean"
+    },
+    {
+      "path": "core/Vive/HostView/Resolve.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/WordFacts.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/SavedSlots.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/SilentReturns.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Patterns.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/CountedMap.lean"
+    },
+    {
+      "path": "core/tests/integration/source_forms/check.py"
+    },
+    {
+      "path": "core/tests/integration/source_forms/hex.py"
+    },
+    {
+      "path": "core/tests/integration/source_forms/propagate.py"
+    },
+    {
+      "path": "core/tests/integration/source_forms/propagate.vive"
+    },
+    {
+      "path": "core/tests/integration/source_forms/word_or.vive"
+    },
+    {
+      "path": "core/tests/integration/host_views.py"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/hosts.vive"
+    },
+    {
+      "path": "core/tests/integration/linked_calls.py"
+    },
+    {
+      "path": "core/spec/examples/storage-borrowed-division.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-table-arithmetic.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-byte-map.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-layout-family.vive"
+    },
+    {
+      "path": "core/spec/storage/Reference.lean"
+    },
+    {
+      "path": "core/spec/storage/native.c"
+    },
+    {
+      "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed the checked-IR pass pipeline, width and slot-footprint proofs, guarded loop plans, saved-bank reachability and C and Rust consumers. Surface supplies the same Core slots and success and refusal edges."
+  "review_reason": "Reviewed the shared Core grammar, checked procedure graph, optimizer, frame lowering, C and Rust exports, and their integration fixtures."
 }
