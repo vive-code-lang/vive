@@ -97,6 +97,29 @@ def source_run(args, data, roles, comparisons, out):
     return {**grade(out,"strategies",digest), "complete_digests": checks, "ratios": ratios(sample_rows,group_rows,comparisons)}
 
 
+def reserve_control(args, out):
+    roles = ("checked2n", "checkedn", "rust2n", "rustn")
+    rust_version = subprocess.check_output([args.rustc, "--version"], text=True).strip()
+    paired = argparse.Namespace(**(vars(args) | {"cache": args.cache / "reserve-control" / rust_version.split()[1]}))
+    for arm, language, edition, exact in (
+        ("checked2n", "after", "after", False), ("checkedn", "after", "after", True),
+        ("rust2n", "rust", "before", False), ("rustn", "rust", "before", True),
+    ):
+        built = prepare_role(paired if language == "rust" else args, language, edition, input_reserve=exact)
+        for layout in LAYOUTS:
+            program = built / f"replace_word-{language}-{layout}"
+            (out / f"replace_word-{arm}-{layout}").symlink_to(program)
+    sizes = (4096, 65536) if args.full or args.all_cells else (4096,)
+    cases = [("replace_word", size, 0, layout) for size in sizes for layout in LAYOUTS]
+    orders = [roles[i:] + roles[:i] for i in range(len(roles))]
+    measure(out, args.cpu, cases, digest, 64, modes={arm: 0 for arm in roles},
+            seed=args.seed if args.seed is not None else 349187, name="reserve", orders=orders, pilot_ms=8)
+    samples = json_lines(out / "reserve-samples.jsonl")
+    groups = json_lines(out / "reserve-groups.jsonl")
+    pairs = [("checked2n", "rust2n"), ("checkedn", "rustn"), ("checked2n", "checkedn"), ("rust2n", "rustn")]
+    return {**grade(out, "reserve", digest), "rustc": rust_version, "ratios": ratios(samples, groups, pairs)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=ROLES)
@@ -104,6 +127,7 @@ def main():
     parser.add_argument("--full", action="store_true", help="Run the full 56-cell source clock at its 175 ms historical calibration")
     parser.add_argument("--all-cells", action="store_true", help="Run every historical input and placement at the short calibration")
     parser.add_argument("--frozen", action="store_true", help="Issue the actual frozen standard libraries and clock them against independent Clang++ and Rust controls")
+    parser.add_argument("--reserve-hint-control", action="store_true", help="Compare reserving the input size or twice its size on the frozen word-set build and Rust")
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else 0)
     parser.add_argument("--seed", type=int)
@@ -130,8 +154,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="vive-set-replace-clock-") as temporary:
             out = args.artifacts or Path(temporary)
             out.mkdir(parents=True,exist_ok=True)
-            result = source_run(args,data,roles,comparisons,out)
-    result.update(stage=args.stage, source="archived processes" if args.history else "frozen source" if args.frozen else "historical source")
+            result = reserve_control(args, out) if args.reserve_hint_control else source_run(args,data,roles,comparisons,out)
+    result.update(stage=args.stage, source="archived processes" if args.history else "frozen source" if args.frozen or args.reserve_hint_control else "historical source")
     output = json.dumps(result,indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)

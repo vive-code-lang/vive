@@ -20,11 +20,12 @@ def run(*command, **options):
     subprocess.run(command, check=True, **options)
 
 
-def prepare_role(args, role, edition):
+def prepare_role(args, role, edition, *, input_reserve=False):
     source = SOURCE["roles"][edition]
-    dest = args.cache / "products" / source["source"] / role
+    product_name = role + "-input-reserve" if input_reserve else role
+    dest = args.cache / "products" / source["source"] / product_name
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with (dest.parent / (role + ".lock")).open("a") as lock:
+    with (dest.parent / (product_name + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if (dest / "build.json").is_file():
             return dest
@@ -35,6 +36,14 @@ def prepare_role(args, role, edition):
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(SOURCE["blobs"][blob])
+            if input_reserve:
+                if role == "rust":
+                    client = tree / SOURCE["rust"]
+                    client.write_text(client.read_text().replace("if mode == 6 {", "if mode == 6 || mode == 0 {"))
+                else:
+                    client = tree / SOURCE["workload"]
+                    select = "  select.eq cap mode 6 n cap\n"
+                    client.write_text(client.read_text().replace(select, select + "  select.eq cap mode 0 n cap\n"))
             products = tmp / "linked"
             products.mkdir()
             driver = tree / SOURCE["driver"]
@@ -62,6 +71,6 @@ def prepare_role(args, role, edition):
                     run(args.cxx if role == "cpp" else args.cc, "-Wl,-u," + symbol, *objects,
                         "-pthread", "-lm", "-ldl", "-o", products / (kind + "-" + role + "-" + layout))
             (products / "build.json").write_text(json.dumps({"role": role, "source": source["source"],
-                "measured_source": source.get("measured_source", source["source"]), "issuer": source["issuer"]}, indent=2) + "\n")
+                "measured_source": source.get("measured_source", source["source"]), "issuer": source["issuer"], "build_only_reserve": "input size" if input_reserve else "original"}, indent=2) + "\n")
             products.rename(dest)
     return dest
