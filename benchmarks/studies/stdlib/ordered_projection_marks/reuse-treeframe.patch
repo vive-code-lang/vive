@@ -1,0 +1,16 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+index 78ebbc5cb..4394d38ae 100644
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -933,7 +933,10 @@ backward:
+ previous:
+   sub pos pos 1
+ keep:
+-  call tree_push_path path depth node pos else empty
++  # The frame remains on this node. Only its next position changes.
++  add at depth 1
++  owner.store path at pos else empty
++  add depth depth 2
+ descend:
+   add at node 10
+   ref.load child nodes at else empty

@@ -47,7 +47,7 @@ def library(repo, cache, kind):
     return destination
 
 
-def checked(core, tree, directory, kind, cc):
+def emit_projection(core, tree, directory, kind):
     fixture = tree / "core/bench/btree-iteration"
     entry, marker, shift = ("map_trace", "BTreeKeys", "16") if kind == "keys" else ("set_trace", "BTreeValues", "32")
     body = (fixture / "projection.vive.in").read_text()
@@ -59,6 +59,10 @@ def checked(core, tree, directory, kind, cc):
     unit = directory / (kind + "-unit.c")
     with unit.open("w") as generated:
         run([core / ".lake/build/bin/nativeC", "export", source, entry, "vive_" + entry], stdout=generated)
+    return unit
+
+
+def compile_adapter(core, directory, kind, unit, cc):
     binding = SOURCES["workers"]
     adapter = (HERE / "prebuilt-adapter.c").read_text()
     for name, value in {"UNIT_C": unit.name, "TREE_TYPE": binding["type"], "BUILD_WORD_TREE": binding["build"],
@@ -68,6 +72,19 @@ def checked(core, tree, directory, kind, cc):
     src.write_text(adapter)
     obj = directory / (kind + ".o")
     run([cc, *CFLAGS, "-I", core / "runtime", "-c", src, "-o", obj])
+    return obj
+
+
+def checked(core, tree, directory, kind, cc):
+    unit = emit_projection(core, tree, directory, kind)
+    return compile_adapter(core, directory, kind, unit, cc)
+
+
+def cpp_control(directory, kind, cxx):
+    obj = directory / (kind + ".o")
+    flags = ["-DVIVE_TREE_VALUES"] if kind == "values" else []
+    run([cxx, "-std=c++20", "-O3", "-march=x86-64-v3", "-stdlib=libstdc++", *flags,
+         "-c", HERE / "std-map-traversal.cpp", "-o", obj])
     return obj
 
 
@@ -106,10 +123,7 @@ def build(repo, cache, lake, cc, cxx, rust):
                     link = [cc, "-Wl,-u,phase_prepare"]
                     libraries = ["-ldl", "-lpthread", "-lm"]
                     if role == "cpp":
-                        obj = directory / (kind + ".o")
-                        flags = ["-DVIVE_TREE_VALUES"] if kind == "values" else []
-                        run([cxx, "-std=c++20", "-O3", "-march=x86-64-v3", "-stdlib=libstdc++", *flags,
-                             "-c", HERE / "std-map-traversal.cpp", "-o", obj])
+                        obj = cpp_control(directory, kind, cxx)
                         link, libraries = [cxx, "-stdlib=libstdc++", "-Wl,-u,phase_prepare"], []
                     elif role.startswith("rust-"):
                         obj = rust_control(trees[config["library"]], directory, kind, rust)

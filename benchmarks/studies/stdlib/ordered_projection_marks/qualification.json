@@ -1,0 +1,311 @@
+{
+  "host": "Intel Xeon Platinum 8573C, x86-64 Linux, Callgrind affinity 8\u201315",
+  "tools": {
+    "Lean": "4.19.0",
+    "Clang": "18.1.3",
+    "Rust": "1.88.0",
+    "Valgrind": "valgrind-3.22.0"
+  },
+  "originals": {
+    "primary_packages": 5,
+    "primary_marks": 1008,
+    "r75_transfer_marks": 32,
+    "source_treatments": 14,
+    "distinct_actors": 32,
+    "distinct_input_frames": 16,
+    "distinct_expected_outputs": 30,
+    "distinct_marked_operations": 720,
+    "r75_distinct_new_operations": 0,
+    "exact_held_guest_counts": 720
+  },
+  "seconds": {
+    "cold_additional_issuer": 66.20531209930778,
+    "all_actor_build_with_cached_issuers": 3.084,
+    "all_held_operations": 24.06000671815127,
+    "whole_default": 0.51776,
+    "whole_all_eight_jobs": 3.441958,
+    "whole_original_regrade": 0.156785,
+    "phases_default": 0.896026,
+    "phases_all_eight_jobs": 20.7974,
+    "phases_original_regrade": 0.185917
+  },
+  "checked_source_units": [
+    {
+      "source": "projection-cost",
+      "projection": "keys",
+      "bytes": 40797,
+      "equal_original": true
+    },
+    {
+      "source": "projection-cost",
+      "projection": "values",
+      "bytes": 40797,
+      "equal_original": true
+    },
+    {
+      "source": "native-canonical-cost",
+      "projection": "keys",
+      "bytes": 40643,
+      "equal_original": true
+    },
+    {
+      "source": "native-canonical-cost",
+      "projection": "values",
+      "bytes": 40643,
+      "equal_original": true
+    },
+    {
+      "source": "ends-whole-cost",
+      "projection": "keys",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "ends-whole-cost",
+      "projection": "values",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "prebuilt-projection-cost",
+      "projection": "keys",
+      "bytes": 41066,
+      "equal_original": true
+    },
+    {
+      "source": "prebuilt-projection-cost",
+      "projection": "values",
+      "bytes": 41066,
+      "equal_original": true
+    },
+    {
+      "source": "reuse-treeframe-cost",
+      "projection": "keys",
+      "bytes": 40843,
+      "equal_original": true
+    },
+    {
+      "source": "reuse-treeframe-cost",
+      "projection": "values",
+      "bytes": 40843,
+      "equal_original": true
+    },
+    {
+      "source": "shared-tree-end-cost",
+      "projection": "keys",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "shared-tree-end-cost",
+      "projection": "values",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "whole-factor-control",
+      "projection": "keys",
+      "bytes": 41066,
+      "equal_original": true
+    },
+    {
+      "source": "whole-factor-control",
+      "projection": "values",
+      "bytes": 41066,
+      "equal_original": true
+    },
+    {
+      "source": "actual-forwarding-control-cost",
+      "projection": "keys",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "actual-forwarding-control-cost",
+      "projection": "values",
+      "bytes": 40751,
+      "equal_original": true
+    },
+    {
+      "source": "checked-forwarded-cost",
+      "projection": "keys",
+      "bytes": 40643,
+      "equal_original": true
+    },
+    {
+      "source": "checked-forwarded-cost",
+      "projection": "values",
+      "bytes": 40643,
+      "equal_original": true
+    },
+    {
+      "source": "compact-tree-leaf-cost",
+      "projection": "keys",
+      "bytes": 42068,
+      "equal_original": true
+    },
+    {
+      "source": "compact-tree-leaf-cost",
+      "projection": "values",
+      "bytes": 42068,
+      "equal_original": true
+    },
+    {
+      "source": "same-owner-forwarding-c-cost",
+      "projection": "keys",
+      "bytes": 40645,
+      "equal_original": true
+    },
+    {
+      "source": "same-owner-forwarding-c-cost",
+      "projection": "values",
+      "bytes": 40645,
+      "equal_original": true
+    },
+    {
+      "source": "tree-leaf-cost",
+      "projection": "keys",
+      "bytes": 42425,
+      "equal_original": true
+    },
+    {
+      "source": "tree-leaf-cost",
+      "projection": "values",
+      "bytes": 42425,
+      "equal_original": true
+    }
+  ],
+  "comparisons": {
+    "build": {
+      "checked_inputs": 16,
+      "unchanged_from_prior": 16,
+      "checked_over_prior_min": 1.0,
+      "checked_over_prior_max": 1.0,
+      "exact_manual_forwarding_controls": 16
+    },
+    "traverse": {
+      "checked_inputs": 16,
+      "unchanged_from_prior": 0,
+      "checked_over_prior_min": 0.8226701287056581,
+      "checked_over_prior_max": 0.9469223907225691,
+      "exact_manual_forwarding_controls": 16
+    },
+    "drop": {
+      "checked_inputs": 16,
+      "unchanged_from_prior": 16,
+      "checked_over_prior_min": 1.0,
+      "checked_over_prior_max": 1.0,
+      "exact_manual_forwarding_controls": 16
+    },
+    "canonical_exact_marks": 96,
+    "mixed_240_keys_traversal_Ir": {
+      "prebuilt-projection-cost": 66638,
+      "reuse-treeframe-cost": 62621,
+      "shared-tree-end-cost": 62621,
+      "actual-forwarding-control-cost": 62621,
+      "same-owner-forwarding-c-cost": 52293,
+      "checked-forwarded-cost": 52293,
+      "native-canonical-cost": 52293,
+      "tree-leaf-cost": 68530,
+      "compact-tree-leaf-cost": 68368,
+      "rust": 21906,
+      "cpp": 20654
+    }
+  },
+  "scopes": {
+    "whole": {
+      "original_marks": 128,
+      "distinct_operations": 96,
+      "programs": 6,
+      "verified_complete_outputs": 96,
+      "exact_original_marks": 128,
+      "unprofiled_complete_outputs": 96,
+      "default_distinct_operations": 2
+    },
+    "phases": {
+      "original_marks": 912,
+      "distinct_operations": 624,
+      "programs": 26,
+      "verified_complete_outputs": 624,
+      "exact_original_marks": 912,
+      "unprofiled_complete_outputs": 624,
+      "default_distinct_operations": 4
+    }
+  },
+  "per_treatment": {
+    "projection-cost": {
+      "original_source": "8d7138adf687d4f07e070c52ac54938cbd7744d8",
+      "original_issuer": "8d7138adf687d4f07e070c52ac54938cbd7744d8",
+      "qualified_marks": 32
+    },
+    "native-canonical-cost": {
+      "original_source": "f5f89ef45bdc8b85e73fb2912d09eda9280eda10",
+      "original_issuer": "f5f89ef45bdc8b85e73fb2912d09eda9280eda10",
+      "qualified_marks": 96
+    },
+    "tree-cxx-products": {
+      "original_source": "9ed8494ca42434fd597dff98bc6e27cb7958b7c9",
+      "original_issuer": null,
+      "qualified_marks": 48
+    },
+    "ends-whole-cost": {
+      "original_source": "16c00faa17982d6310ee6771155bd0a35db75b48",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 32
+    },
+    "prebuilt-projection-cost": {
+      "original_source": "713377bbdb6cc253f9bfd5f833a8ed119413f5d6",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    },
+    "reuse-treeframe-cost": {
+      "original_source": "812863d9657a514324bb72a509ef69e46121993f",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    },
+    "shared-tree-end-cost": {
+      "original_source": "16c00faa17982d6310ee6771155bd0a35db75b48",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    },
+    "whole-factor-control": {
+      "original_source": "713377bbdb6cc253f9bfd5f833a8ed119413f5d6",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 32
+    },
+    "75-projection-cost": {
+      "original_source": "ce79424f3d2864268ea937511580c4176b7f6daa",
+      "original_issuer": "ce79424f3d2864268ea937511580c4176b7f6daa",
+      "qualified_marks": 32
+    },
+    "actual-forwarding-control-cost": {
+      "original_source": "11ed5d59b3c22c9cf89e274ff11e400bd88225f1",
+      "original_issuer": "11ed5d59b3c22c9cf89e274ff11e400bd88225f1",
+      "qualified_marks": 96
+    },
+    "checked-forwarded-cost": {
+      "original_source": "1b79ab9261d600b4931c62b76cdae60540b27eed",
+      "original_issuer": "1b79ab9261d600b4931c62b76cdae60540b27eed",
+      "qualified_marks": 96
+    },
+    "compact-tree-leaf-cost": {
+      "original_source": "ed1b0d083c37230a00008c5839e75a5545f45184",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    },
+    "same-owner-forwarding-c-cost": {
+      "original_source": "16c00faa17982d6310ee6771155bd0a35db75b48",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    },
+    "tree-leaf-cost": {
+      "original_source": "0d494c5169c21d09ff80e253c1603bcf08066889",
+      "original_issuer": "ec7018024bbb4ac3da371343c4ba6aeed16444d4",
+      "qualified_marks": 96
+    }
+  },
+  "issue": {
+    "number": 149,
+    "scope": "The checked field-forwarding intervention isolates traversal. Further work on checked ordered ranges can use the independent Rust and Clang++ traversal frames. These profiles use their dated issuers."
+  }
+}

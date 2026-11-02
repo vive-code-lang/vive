@@ -1,0 +1,50 @@
+[
+  {
+    "id": "stdlib-ordered-projection-whole-guest",
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Complete ordered key and value projection instruction counts",
+    "metrics": [
+      "guest instructions (Ir)",
+      "complete projected frame and remaining lengths"
+    ],
+    "evidence": [
+      "8d7138adf:core/bench/btree-iteration/profile.py",
+      "benchmarks/studies/stdlib/ordered_projection_marks/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_projection_marks/sources.json"
+    ],
+    "cases": [],
+    "scope": "Rebuilds the original checked and Rust exports. Construction, cursor cloning, all projected items and remaining lengths, and cursor/tree release are inside one Callgrind region. The sixteen frames preserve key and value output and unmodified guard bytes. One earlier transfer repeats the same programs and inputs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_projection_marks/run.py",
+        "whole"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-projection-phases-guest",
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Ordered projection build, traversal and drop instruction counts",
+    "metrics": [
+      "guest instructions (Ir)",
+      "complete projected frame and remaining lengths"
+    ],
+    "evidence": [
+      "8d7138adf:core/bench/btree-iteration/profile.py",
+      "benchmarks/studies/stdlib/ordered_projection_marks/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_projection_marks/sources.json"
+    ],
+    "cases": [],
+    "scope": "Measures three original marks separately on the prepared map using checked Core, Rust BTreeMap and GNU Clang++ std::map. Includes the earlier checked issuer, frame reuse, shared endpoints, leaf trials, an explicitly modified generated-C forwarding control, checked forwarding and its canonical source replay. Every measured execution checks the entire original projected byte stream.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_projection_marks/run.py",
+        "phases"
+      ]
+    }
+  }
+]

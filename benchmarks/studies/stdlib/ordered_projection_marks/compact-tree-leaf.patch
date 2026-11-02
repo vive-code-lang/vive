@@ -1,0 +1,50 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+index 78ebbc5cb..353cf7215 100644
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -1319,9 +1319,44 @@ refused:
+   return err
+ end
+ 
++# A normal path frame holds (node, position), with position below nine.
++# A shared leaf frame holds (next handle word, last handle word). Both are
++# absolute offsets in the immutable node arena, which starts at word 20.
+ private proc tree_side_next in nodes:ref<owner> side:TreeSide reverse:word handle:word ok = err =
+-  locals path:owner depth:word slot:word
++  locals path:owner depth:word frame:word edge:word at:word last:word child:word count:word pos:word first:word next:word before:word slot:word
+   unpack side path depth
++  eq depth 0 -> empty top
++top:
++  sub frame depth 2
++  add edge frame 1
++  owner.load at path frame else empty
++  owner.load last path edge else empty
++  lt last 10 -> normal leaf
++normal:
++  add pos at 10
++  ref.load child nodes pos else empty
++  eq child 0 -> open_leaf internal
++open_leaf:
++  ref.load count nodes at else empty
++  add first at 1
++  add pos first last
++  add last at count
++  select.eq last reverse 0 last first
++  set at pos
++  owner.store path edge last else empty
++leaf:
++  ref.load slot nodes at else empty
++  eq at last -> popped retained
++retained:
++  add next at 1
++  sub before at 1
++  select.eq next reverse 0 next before
++  owner.store path frame next else empty
++  jump found
++popped:
++  set depth frame
++  jump found
++internal:
+   set slot 0
+   call tree_advance nodes path depth reverse slot -> found empty
+ found:
