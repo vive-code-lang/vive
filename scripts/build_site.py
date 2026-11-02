@@ -257,7 +257,7 @@ def build():
                         shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target.is_relative_to(ROOT / 'proofs') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'benchmarks') or target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target.is_relative_to(ROOT / 'proofs') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         kind = 'tree' if target.is_dir() else 'blob'
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/'+kind+'/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
