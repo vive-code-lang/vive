@@ -93,5 +93,32 @@
     "variants": {
       "restore-copy": "after.c"
     }
+  },
+  {
+    "key": "audio_pcm_maps",
+    "name": "pcm-linear-maps",
+    "cases": [
+      "pcm-s8-bias",
+      "pcm-s16le-copy",
+      "pcm-s16be-swap",
+      "pcm-u16be-bias",
+      "pcm-u32be-bias"
+    ],
+    "variants": {
+      "restore-counted": "after.c"
+    }
+  },
+  {
+    "key": "audio_pcm_maps",
+    "name": "pcm-daud-maps",
+    "cases": [
+      "pcm-daud-encode",
+      "pcm-daud-decode"
+    ],
+    "variants": {
+      "bitreverse": "after.c",
+      "counted": "after.c",
+      "counted-bitreverse": "after.c"
+    }
   }
 ]

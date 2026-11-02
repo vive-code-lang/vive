@@ -1,0 +1,52 @@
+--- after.c
++++ counted.c
+@@ -265,7 +265,23 @@
+ L5: if (s4 <= s10) goto L6; goto L35;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L33;
++L8:
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++if (s6 == 0 && s7 == 0 && s3 == a0.len && s3 % 2 == 0 && s3 / 2 <= a1.len / 3) {
++  size_t elements = s3 / 2;
++  for (size_t i = 0; i < elements; ++i) {
++    const uint8_t *src = a0.data + 2 * i;
++    uint8_t *dst = a1.data + 3 * i;
++    uint64_t value = (uint64_t)src[0] | ((uint64_t)src[1] << 8);
++    if (!vv_p_7(&value) || value > UINT64_C(16777215)) goto L35;
++    dst[0] = value >> 16; dst[1] = value >> 8; dst[2] = value;
++  }
++  s6 = s3;
++  s7 = elements * 3;
++  goto L33;
++}
++#endif
++if (s6 < s3) goto L9; goto L33;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9; goto L12;
+@@ -338,7 +354,23 @@
+ L5: if (s4 <= s10) goto L6; goto L35;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L33;
++L8:
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++if (s6 == 0 && s7 == 0 && s3 == a0.len && s3 % 3 == 0 && s3 / 3 <= a1.len / 2) {
++  size_t elements = s3 / 3;
++  for (size_t i = 0; i < elements; ++i) {
++    const uint8_t *src = a0.data + 3 * i;
++    uint8_t *dst = a1.data + 2 * i;
++    uint64_t value = ((uint64_t)src[0] << 16) | ((uint64_t)src[1] << 8) | src[2];
++    if (!vv_p_10(&value) || value > UINT64_C(65535)) goto L35;
++    dst[0] = value; dst[1] = value >> 8;
++  }
++  s6 = s3;
++  s7 = elements * 2;
++  goto L33;
++}
++#endif
++if (s6 < s3) goto L9; goto L33;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9 << (UINT64_C(16) & 63); goto L12;
