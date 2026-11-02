@@ -1,0 +1,353 @@
+{
+  "f51f5b96b": {
+    "panel": "scoped-rank-stock-cost",
+    "kind": "endpoint",
+    "parent": "typed-normal",
+    "parent_pin": "8b00df7c3",
+    "paths": [
+      "core/bench/slice-bound-sort/host.api",
+      "core/bench/slice-bound-sort/host.vive",
+      "core/bench/slice-bound-sort/select_meter.c",
+      "core/bench/slice-bound-sort/select_meter.rs",
+      "core/std/compaction.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_unstable_by.vive"
+    ],
+    "parent_paths": [
+      "core/std/compaction.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_unstable_by.vive"
+    ],
+    "public_paths": [
+      "core/bench/slice-bound-sort/host.api",
+      "core/bench/slice-bound-sort/host.vive",
+      "core/bench/slice-bound-sort/select_meter.c",
+      "core/bench/slice-bound-sort/select_meter.rs"
+    ],
+    "source": "f51f5b96b197b273f4436316ad18568da7ded602",
+    "present_public": [
+      "core/bench/slice-bound-sort/host.api",
+      "core/bench/slice-bound-sort/host.vive",
+      "core/bench/slice-bound-sort/select_meter.c",
+      "core/bench/slice-bound-sort/select_meter.rs"
+    ],
+    "argv0_bytes": {
+      "client": 55
+    }
+  },
+  "4a2e18508": {
+    "panel": "rank-endpoints-cost",
+    "kind": "endpoint",
+    "parent": "f51f5b96b",
+    "parent_pin": "f51f5b96b",
+    "paths": [
+      "core/bench/slice-bound-sort/host.api",
+      "core/bench/slice-bound-sort/host.vive",
+      "core/bench/slice-bound-sort/select_meter.c",
+      "core/bench/slice-bound-sort/select_meter.rs",
+      "core/std/compaction.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_unstable_by.vive"
+    ],
+    "parent_paths": [
+      "core/bench/slice-bound-sort/host.api",
+      "core/bench/slice-bound-sort/host.vive",
+      "core/bench/slice-bound-sort/select_meter.c",
+      "core/bench/slice-bound-sort/select_meter.rs",
+      "core/std/compaction.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_unstable_by.vive"
+    ],
+    "public_paths": [],
+    "source": "4a2e18508f15cb8b940ad5900ef8941eaef0a3e1",
+    "present_public": [],
+    "argv0_bytes": {
+      "client": 52
+    }
+  },
+  "3a8a4ce06": {
+    "panel": "matched-order-inner-first",
+    "kind": "order",
+    "parent": "typed-normal",
+    "parent_pin": "8b00df7c3",
+    "paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "parent_paths": [
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "public_paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs"
+    ],
+    "source": "3a8a4ce0698eb67aedba92cdb77766cd94547a3d",
+    "present_public": [
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/owner_stock.rs"
+    ],
+    "argv0_bytes": {
+      "rank": 74,
+      "policy": 76,
+      "stock": 75
+    }
+  },
+  "fb0161a99": {
+    "panel": "interior-rank-marked-r2",
+    "kind": "selection",
+    "parent": "3a8a4ce06",
+    "parent_pin": "3a8a4ce06",
+    "paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "parent_paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "public_paths": [],
+    "source": "fb0161a99eb0680b38c8f1143dfdbba63afdf416",
+    "present_public": [],
+    "argv0_bytes": {
+      "vive": 72,
+      "stock": 73
+    }
+  },
+  "e55dbc3f3": {
+    "panel": "resampled-rank-marked",
+    "kind": "selection",
+    "parent": "fb0161a99",
+    "parent_pin": "fb0161a99",
+    "paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "parent_paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "public_paths": [],
+    "source": "e55dbc3f3f9472b5e6d58a37eb8bc2d983e67a60",
+    "present_public": [],
+    "argv0_bytes": {
+      "vive": 70,
+      "stock": 71
+    }
+  },
+  "616016718": {
+    "panel": "selection-credit-marked",
+    "kind": "selection",
+    "parent": "e55dbc3f3",
+    "parent_pin": "e55dbc3f3",
+    "paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "parent_paths": [
+      "core/bench/slice-bound-sort/check_natural.py",
+      "core/bench/slice-bound-sort/check_owners.py",
+      "core/bench/slice-bound-sort/check_select_owners.py",
+      "core/bench/slice-bound-sort/check_words.py",
+      "core/bench/slice-bound-sort/natural_meter.c",
+      "core/bench/slice-bound-sort/owner_stock.rs",
+      "core/bench/slice-bound-sort/owners.vive",
+      "core/bench/slice-bound-sort/profile_natural.py",
+      "core/std/compaction.vive",
+      "core/std/key_value.vive",
+      "core/std/ordering.vive",
+      "core/std/owned_vector.vive",
+      "core/std/slice_child_order.vive",
+      "core/std/slice_natural_order.vive",
+      "core/std/slice_order_by.vive",
+      "core/std/slice_stable_by.vive",
+      "core/std/slice_unstable_by.vive",
+      "core/std/stable_sort.vive"
+    ],
+    "public_paths": [],
+    "source": "616016718d915f3c9b8bc2794d8f9af65bb94281",
+    "present_public": [],
+    "argv0_bytes": {
+      "vive": 72,
+      "stock": 73
+    }
+  },
+  "3f44c1ac9": {
+    "panel": "replacement-clang-cases",
+    "kind": "text",
+    "parent": "typed-normal",
+    "parent_pin": "8b00df7c3",
+    "paths": [
+      "core/bench/utf8-mutate/../../std/utf8_view.vive",
+      "core/bench/utf8-mutate/check.py",
+      "core/bench/utf8-mutate/profile_replace.py",
+      "core/bench/utf8-mutate/profile_replace_cpp.py",
+      "core/bench/utf8-mutate/replace.vive",
+      "core/bench/utf8-mutate/replace_cpp.cc",
+      "core/bench/utf8-mutate/replace_measure.rs",
+      "core/bench/utf8-owned-bytes/meter.c",
+      "core/std/byte_vector.vive",
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "core/std/utf8.vive",
+      "core/std/utf8_scalar.vive",
+      "core/std/utf8_view.vive",
+      "core/std/word_byte_search.vive",
+      "core/std/word_byte_window.vive"
+    ],
+    "parent_paths": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive"
+    ],
+    "public_paths": [
+      "core/bench/utf8-mutate/../../std/utf8_view.vive",
+      "core/bench/utf8-mutate/check.py",
+      "core/bench/utf8-mutate/profile_replace.py",
+      "core/bench/utf8-mutate/profile_replace_cpp.py",
+      "core/bench/utf8-mutate/replace.vive",
+      "core/bench/utf8-mutate/replace_cpp.cc",
+      "core/bench/utf8-mutate/replace_measure.rs",
+      "core/bench/utf8-owned-bytes/meter.c",
+      "core/std/byte_vector.vive",
+      "core/std/utf8.vive",
+      "core/std/utf8_scalar.vive",
+      "core/std/utf8_view.vive",
+      "core/std/word_byte_search.vive",
+      "core/std/word_byte_window.vive"
+    ],
+    "source": "3f44c1ac93461fe750bef8030988daa07f9367e2",
+    "present_public": [
+      "core/bench/utf8-mutate/check.py",
+      "core/bench/utf8-owned-bytes/meter.c",
+      "core/std/byte_vector.vive",
+      "core/std/utf8.vive",
+      "core/std/utf8_scalar.vive",
+      "core/std/utf8_view.vive",
+      "core/std/word_byte_search.vive",
+      "core/std/word_byte_window.vive"
+    ],
+    "argv0_bytes": {
+      "measure": 75
+    }
+  }
+}

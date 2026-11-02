@@ -696,7 +696,8 @@
     "evidence": [
       "core/bench/slice-bound-sort/select_meter.rs",
       "core/bench/slice-bound-sort/README.md",
-      "core/bench/slice-bound-sort/host.vive"
+      "core/bench/slice-bound-sort/host.vive",
+      "benchmarks/coverage/stdlib-scoped-rank.json"
     ],
     "cases": [
       "std-slice-bound-select-minimum",
@@ -705,7 +706,7 @@
       "std-slice-bound-select-mountain-middle",
       "std-slice-bound-select-repeated-middle"
     ],
-    "scope": "The sampled region isolates selection on the actual sibling and comparator API. The independent sorted oracle ignores legal differences in partition order."
+    "scope": "The sampled region isolates selection on the actual sibling and comparator API. The independent sorted oracle ignores legal differences in partition order. The stdlib-scoped-rank-partition and stdlib-scoped-rank-endpoint-scan studies measure the two original word stages. The comparator, pivot-release, resample and credit selectors in the same registry retain the separate mutable resident operations."
   },
   {
     "source": "core/bench/slice-match/measure.py",

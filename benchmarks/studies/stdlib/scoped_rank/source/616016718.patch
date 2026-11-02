@@ -1,0 +1,51 @@
+diff --git a/core/std/slice_unstable_by.vive b/core/std/slice_unstable_by.vive
+index f55a0c6f820d333bc5e4acde5b3c03928db91f74..9827b6467c16570e50e8060825783c9634c1d28e 100644
+--- a/core/std/slice_unstable_by.vive
++++ b/core/std/slice_unstable_by.vive
+@@ -367,7 +367,7 @@ end
+ # Charge each cheap partition against a linear budget. After exhausting it,
+ # select the median of the group medians, including during recursive pivot selection.
+ private proc child_select_range<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val rank:word val credit:word ok = err =
+-  locals lo:word hi:word budget:word width:word left:word right:word prefix:word middle:word zero:word complete:word center:word last:word outer:word pivot:word quarter:word first_sample:word last_sample:word
++  locals lo:word hi:word budget:word width:word left:word right:word prefix:word middle:word zero:word complete:word
+   set lo base
+   set hi end
+   set budget credit
+@@ -379,24 +379,7 @@ choose:
+   le width budget -> fast grouped
+ fast:
+   sub budget budget width
+-  shr center width 1
+-  add center lo center
+-  sub last hi 1
+-  call child_pivot<P,T> child policy lo center last outer ?
+-  eq outer center -> centered resample
+-centered:
+-  set pivot center
+-  jump partition
+-resample:
+-  # A center outside its two endpoints can hide an interior rise or fall.
+-  shr quarter width 2
+-  add first_sample lo quarter
+-  sub last_sample last quarter
+-  call child_pivot<P,T> child policy first_sample outer last_sample pivot ?
+-partition:
+-  drop outer
+-  call child_partition_at<P,T> child policy lo hi pivot left right ?
+-  drop pivot
++  call child_partition<P,T> child policy lo hi left right ?
+   jump narrow
+ grouped:
+   set budget 0
+@@ -478,8 +461,9 @@ exchange:
+   return ok
+ interior:
+   set zero 0
+-  add budget n n
+-  select.lt budget budget n 18446744073709551615 budget
++  # Bound total quick partitions before switching to deterministic pivots.
++  shl budget n 2
++  select.le budget n 4611686018427387903 budget 18446744073709551615
+   call child_select_range<P,T> child policy zero n rank budget ?
+ done:
+   return ok

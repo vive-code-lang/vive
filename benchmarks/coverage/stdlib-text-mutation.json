@@ -131,7 +131,8 @@
     ],
     "evidence": [
       "benchmarks/cases/stdlib/text/README.md",
-      "benchmarks/cases/stdlib/text/std_text_utf8_range/work.vive"
+      "benchmarks/cases/stdlib/text/std_text_utf8_range/work.vive",
+      "benchmarks/coverage/stdlib-scoped-rank.json"
     ],
     "cases": [
       "std-text-utf8-range-insert-front-tight-30",
@@ -174,7 +175,7 @@
       "std-text-utf8-range-grow-past-tail-spare-65540",
       "std-text-utf8-range-erase-middle-tight-65540"
     ],
-    "scope": "Construction of the source and independent output checks are outside the marked operation. Exact treatment sizes and the allocation boundary are documented alongside the cases."
+    "scope": "Construction of the source and independent output checks are outside the marked operation. Exact treatment sizes and the allocation boundary are documented alongside the cases. The stdlib-utf8-range-replacement-clang selector separately replays the twelve historical checked/raw std::string instruction measurements."
   },
   {
     "id": "std-text-utf8-indexed",

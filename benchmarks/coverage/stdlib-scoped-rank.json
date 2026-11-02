@@ -1,0 +1,156 @@
+[
+  {
+    "id": "stdlib-scoped-rank-partition",
+    "source": "f51f5b96b:core/bench/slice-bound-sort/profile_select.py",
+    "title": "Word rank selection before the endpoint scan",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "scoped-rank-stock-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-rank-endpoint-scan",
+    "source": "4a2e18508:core/bench/slice-bound-sort/profile_select.py",
+    "title": "Endpoint scan and one-swap rank selection",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "rank-endpoints-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-rank-comparator",
+    "source": "3a8a4ce06:core/bench/slice-bound-sort/profile_natural.py",
+    "title": "Declared order, rank-only comparator, two-ID policy and stock Rust",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "matched-order-inner-first"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-rank-pivot-release",
+    "source": "fb0161a99:core/bench/slice-bound-sort/profile_natural.py",
+    "title": "Interior selection after releasing the sampled pivot",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "interior-rank-marked-r2"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-rank-resample",
+    "source": "e55dbc3f3:core/bench/slice-bound-sort/profile_natural.py",
+    "title": "Interior rank selection with a resampled pivot",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "resampled-rank-marked"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-rank-credit",
+    "source": "616016718:core/bench/slice-bound-sort/profile_natural.py",
+    "title": "Interior selection with four lengths of partition credit",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "selection-credit-marked"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-range-replacement-clang",
+    "source": "3f44c1ac9:core/bench/utf8-mutate/profile_replace_cpp.py",
+    "title": "Raw and checked UTF-8 std::string edits",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_rank/source/manifest.json",
+      "benchmarks/studies/stdlib/scoped_rank/original.json.xz"
+    ],
+    "cases": [],
+    "scope": "Prepare the actual resident input, measure the single public operation with Callgrind, and check its complete original returned frame outside the mark. Use --original for the complete recorded grid.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_rank/run.py",
+        "replacement-clang-cases"
+      ]
+    }
+  }
+]

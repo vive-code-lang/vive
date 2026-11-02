@@ -1,0 +1,352 @@
+diff --git a/core/bench/slice-bound-sort/profile_natural.py b/core/bench/slice-bound-sort/profile_natural.py
+index 144fe051d2d33391e22c421b1b173efd9a909555..19e8a48feafb29840341c2427ef8f4f4291a5fce 100644
+--- a/core/bench/slice-bound-sort/profile_natural.py
++++ b/core/bench/slice-bound-sort/profile_natural.py
+@@ -1,4 +1,4 @@
+-"""Measure the checked natural order, an explicit policy and Rust on the same owned records."""
++"""Compare ordering algorithms on an already selected child and read every resulting owner."""
+ import argparse
+ import csv
+ import json
+@@ -24,21 +24,40 @@ def build(issuer, out):
+         "private foreign trusted nounwind proc seen_id c natural_read_id in id:word ok = err =\nprivate record ResidentOrder")
+     readback = body.index("  drop payload", body.index("private proc drain_residents"))
+     body = body[:readback] + "  call seen_id id -> recorded recorded\nrecorded:\n" + body[readback:]
+-    probe = out / "measured.vive"
+-    probe.write_text(body)
+-    unit = out / "unit.c"
+-    unit.write_text(run([issuer / ".lake/build/bin/nativeC", "export", probe, "natural_residents",
+-                         "vive_natural", "--trust-foreign-module", probe]))
++    body = body.replace("  call phase 1 -> sort sort\nsort:\n", "").replace("  call phase 2 -> drain drain\ndrain:\n", "")
++    start = body.index("private proc visit_child")
++    end = body.index("\nend", start)
++    visitor = body[start:end]
++    for label in ("stable", "sort", "select", "natural_stable", "natural_unstable", "natural_nth"):
++        pattern = r"(?m)^" + label + r":\n  (call slice_[^\n]+) \?\n  return ok"
++        visitor, changed = re.subn(pattern, lambda found: label + ":\n  call phase 1 -> begin_" + label
++            + " begin_" + label + "\nbegin_" + label + ":\n  " + found[1] + " -> finished refused", visitor)
++        assert changed == 1
++    visitor += "\nfinished:\n  call phase 2 -> ok_end ok_end\nok_end:\n  return ok"
++    visitor += "\nrefused:\n  call phase 2 -> err_end err_end\nerr_end:\n  return err"
++    body = body[:start] + visitor + body[end:]
+     cc = os.environ["CC"]
+     meter = HERE / "natural_meter.c"
+-    native = out / "vive"
+-    run([cc, "-O3", "-march=x86-64-v3", "-std=c11", "-I", issuer / "runtime", unit, meter, "-o", native])
++    rich_start = body.index("private proc resident_order")
++    rich_sig = body.index("\n", rich_start)
++    rich_end = body.index("end\nbind compare_by", rich_sig)
++    rank_only = body[:rich_sig] + "\n  call order_refs<SortResident> left right order ?\n  return ok\n" + body[rich_end:]
++    products = {}
++    for label, program in (("policy", body), ("rank", rank_only)):
++        probe = out / (label + ".vive")
++        probe.write_text(program)
++        unit = out / (label + ".c")
++        unit.write_text(run([issuer / ".lake/build/bin/nativeC", "export", probe, "natural_residents",
++                             "vive_natural", "--trust-foreign-module", probe]))
++        exe = out / label
++        run([cc, "-O3", "-march=x86-64-v3", "-std=c11", "-I", issuer / "runtime", unit, meter, "-o", exe])
++        products[label] = exe
+     obj = out / "rust-meter.o"
+     run([cc, "-O3", "-DRUST_METER", "-c", meter, "-o", obj])
+     stock = out / "stock"
+     run([os.environ["RUSTC"], "--edition=2021", "-O", "-Ctarget-cpu=x86-64-v3", "--cfg", "natural_meter",
+          "-Clinker=" + cc, "-Clink-arg=" + str(obj), HERE / "owner_stock.rs", "-o", stock])
+-    return native, stock
++    return products, stock
+ 
+ 
+ def cases():
+@@ -52,14 +71,14 @@ def cases():
+ 
+ def profile(issuer, out):
+     out.mkdir()
+-    native, stock = build(issuer, out)
++    products, stock = build(issuer, out)
+     rows = []
+     explicit = {5: 2, 6: 0, 7: 1}
+     for case in cases():
+         n, cut, side, shape, operation, rank = case
+         row = dict(n=n, cut=cut, side=side, shape=shape, operation=operation, rank=rank)
+         frames = {}
+-        for arm in ("declared", "explicit", "rust"):
++        for arm in ("declared", "explicit_rank", "explicit_policy", "rust"):
+             tag = "-".join(map(str, case)) + "-" + arm
+             counter = out / (tag + ".callgrind")
+             command = ["valgrind", "--tool=callgrind", "--instr-atstart=no", "--callgrind-out-file=" + str(counter)]
+@@ -67,7 +86,8 @@ def profile(issuer, out):
+                 command += [stock, "natural"]
+                 tape = " ".join(map(str, case)) + "\n"
+             else:
+-                mode = explicit[operation] if arm == "explicit" else operation
++                mode = operation if arm == "declared" else explicit[operation]
++                native = products["policy" if arm == "explicit_policy" else "rank"]
+                 command += [native, *map(str, (n, cut, side, shape, mode, rank))]
+                 tape = None
+             with (out / (tag + ".stderr")).open("w") as log:
+@@ -78,7 +98,7 @@ def profile(issuer, out):
+             assert result == (1 if arm == "rust" else image(8, ids))
+             frames[arm] = ids
+             row[arm] = int(re.search(r"^totals: (\d+)", counter.read_text(), re.M)[1])
+-        assert frames["declared"] == frames["explicit"]
++        assert frames["declared"] == frames["explicit_rank"] == frames["explicit_policy"]
+         if operation == 5:
+             assert frames["declared"] == frames["rust"]
+         rows.append(row)
+@@ -89,7 +109,7 @@ def profile(issuer, out):
+     report = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
+                   issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(),
+                   rust=run([os.environ["RUSTC"], "--version"]).strip(),
+-                  scope="Guest instructions between the markers of one prepared mutable child operation. Every original identity is read outside that interval.", rows=rows)
++                  scope="Both languages start after selecting the child and operation, immediately before the public ordering call. The explicit rank-only comparator uses the identical declared order. The separate richer policy checks two IDs and a direction. Output reads and root teardown are outside the region.", rows=rows)
+     (out / "qualification.json").write_text(json.dumps(report, indent=2) + "\n")
+     print(len(rows), "comparisons of stable sort, unstable sort and rank selection")
+ 
+diff --git a/core/bench/slice-bound-sort/check_natural.py b/core/bench/slice-bound-sort/check_natural.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..12d79dcba8385a4720c50099d8679375046b77e5
+--- /dev/null
++++ b/core/bench/slice-bound-sort/check_natural.py
+@@ -0,0 +1,140 @@
++"""Exercise natural mutable slice ordering with mandatory boxed residents and stock Rust."""
++import argparse
++import json
++import os
++from pathlib import Path
++
++from check_owners import reference_fixture, resident_rank
++from check_select_owners import image
++from check_words import CORE, HERE, run
++
++
++def cases():
++    for n in (0, 1, 2, 7, 16, 17, 33, 65, 129):
++        for cut in sorted({0, n // 2, n, n + 1}):
++            for side in (0, 1):
++                length = (cut if side == 0 else n - cut) if cut <= n else 0
++                for shape in range(5):
++                    yield n, cut, side, shape, 5, 0
++                    yield n, cut, side, shape, 6, 0
++                    for rank in sorted({0, length // 2, max(0, length - 1), length}):
++                        yield n, cut, side, shape, 7, rank
++
++
++def check_order(case, ids, ok):
++    n, cut, side, shape, operation, rank = case
++    original = list(range(1, n + 1))
++    assert sorted(ids) == original
++    first, last = (0, cut) if side == 0 else (cut, n)
++    valid = cut <= n and (operation != 7 or rank < last - first)
++    assert valid == ok
++    if not valid:
++        assert ids == original
++        return
++    assert ids[:first] == original[:first] and ids[last:] == original[last:]
++    child = ids[first:last]
++    key = lambda tag: resident_rank(n, shape, tag)
++    ordered = sorted(original[first:last], key=key)
++    if operation == 5:
++        assert child == ordered
++    elif operation == 6:
++        assert list(map(key, child)) == list(map(key, ordered))
++    else:
++        pivot = key(child[rank])
++        assert pivot == key(ordered[rank])
++        assert all(key(tag) <= pivot for tag in child[:rank])
++        assert all(key(tag) >= pivot for tag in child[rank + 1:])
++
++
++def tape(path, rows):
++    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
++    path.write_text(data)
++    return data
++
++
++def qualify(issuer, out):
++    out.mkdir()
++    source = HERE / "owners.vive"
++    native = issuer / ".lake/build/bin/nativeC"
++    joined = run([issuer / ".lake/build/bin/vive", "check", source]).strip()
++    (out / "unit.c").write_text(run([native, "export", source, "natural_residents", "vive_natural",
++                                    "--trust-foreign-module", source]))
++    rust = os.environ["RUSTC"]
++    version = run([rust, "--version"]).strip()
++    assert version.startswith("rustc 1.88.0 ")
++    stock = out / "stock"
++    run([rust, "--edition=2021", "-O", HERE / "owner_stock.rs", "-o", stock])
++    rows = list(cases())
++    data = tape(out / "cases.tsv", rows)
++    oracle = run([stock, "natural"], data)
++    (out / "stock.tsv").write_text(oracle)
++    for profile, flags in (("release", ["-O3", "-march=x86-64-v3"]),
++                           ("fatal", ["-O2", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])):
++        exe = out / profile
++        run([os.environ["CC"], *flags, "-DNATURAL_ORDER", "-DSTABLE", "-std=c11",
++             "-I", out, "-I", issuer / "runtime", HERE / "owner_host.c", "-o", exe])
++        (out / (profile + ".tsv")).write_text(run([exe], data))
++    raw = (out / "release.tsv").read_bytes()
++    assert raw == (out / "fatal.tsv").read_bytes()
++    refs, scratch, expected_stable = [], [], {}
++    stats = {name: {"success": 0, "invalid": 0, "original_owners": 0} for name in ("stable", "unstable", "nth")}
++    for case, line, gold in zip(rows, raw.decode().splitlines(), oracle.splitlines(), strict=True):
++        n, cut, side, shape, operation, rank = case
++        digest, attempts, *events = line.split()
++        handles = [tuple(map(int, event.split(":"))) for event in reversed(events)]
++        assert len({allocation for allocation, _ in handles}) == n
++        ids = [tag for _, tag in handles]
++        ok = int(digest) == image(8, ids)
++        assert ok or int(digest) == image(7, ids)
++        stock_ok, *stock_ids = map(int, gold.split())
++        assert ok == bool(stock_ok)
++        check_order(case, stock_ids, ok)
++        check_order(case, ids, ok)
++        if operation == 5:
++            assert ids == stock_ids
++            if int(attempts) == 2 and n in (33, 65) and cut == n and side == 0:
++                scratch.append(case)
++                expected_stable[case] = ids
++        else:
++            assert int(attempts) == 0
++        fact = stats[("stable", "unstable", "nth")[operation - 5]]
++        fact["success" if ok else "invalid"] += 1
++        fact["original_owners"] += n
++        if n in (2, 17, 33) and cut in (n, n + 1) and side == 0 and shape in (2, 3, 4):
++            refs.append(("natural_residents", *case, 1, digest))
++    plain = reference_fixture(source, out)
++    tape(out / "reference.tsv", refs)
++    observed = run(["lean", "--run", HERE / "Reference.lean", plain, out / "reference.tsv"]).strip()
++    denied_refs = []
++    assert scratch
++    for rejected in (0, 1):
++        inputs = tape(out / ("fallback-" + str(rejected) + ".inputs"), scratch)
++        native_results = []
++        for profile in ("release", "fatal"):
++            result = run([out / profile, str(rejected)], inputs)
++            (out / ("fallback-" + str(rejected) + "-" + profile + ".tsv")).write_text(result)
++            native_results.append(result)
++        assert native_results[0] == native_results[1]
++        for case, line in zip(scratch, native_results[0].splitlines(), strict=True):
++            digest, attempts, index, *events = line.split()
++            ids = [int(event.split(":")[1]) for event in reversed(events)]
++            assert ids == expected_stable[case] and int(digest) == image(8, ids)
++            assert int(attempts) == rejected + 1
++            if case[0] == 33:
++                denied_refs.append(("natural_residents", *case, index, 1, digest))
++    tape(out / "fallback-reference.tsv", denied_refs)
++    fallback = run(["lean", "--run", HERE / "Reference.lean", plain, out / "fallback-reference.tsv", "deny"]).strip()
++    report = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
++                  issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), checked=joined, rust=version,
++                  histories=len(rows), by_operation=stats, reference=observed,
++                  scratch_denials=2*len(scratch), scratch_reference=fallback)
++    (out / "qualification.json").write_text(json.dumps(report, indent=2) + "\n")
++    print(report)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--issuer", type=Path, required=True)
++    parser.add_argument("--out", type=Path, required=True)
++    args = parser.parse_args()
++    qualify(args.issuer, args.out)
+diff --git a/core/bench/slice-bound-sort/natural_meter.c b/core/bench/slice-bound-sort/natural_meter.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..caf906d57e3d1aa1b391603c3390fb9b97c10965
+--- /dev/null
++++ b/core/bench/slice-bound-sort/natural_meter.c
+@@ -0,0 +1,37 @@
++#include <inttypes.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <valgrind/callgrind.h>
++
++static unsigned began, ended;
++static uint64_t *ids;
++static size_t count;
++
++void select_start(void) { ++began; CALLGRIND_START_INSTRUMENTATION; }
++void select_stop(void) { CALLGRIND_STOP_INSTRUMENTATION; ++ended; }
++unsigned natural_visits(void) { return began == 1 && ended == 1; }
++
++#ifndef RUST_METER
++extern bool vive_natural(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool sort_owner_phase(uint64_t point) {
++    if (point == 1) select_start(); else select_stop();
++    return true;
++}
++bool natural_read_id(uint64_t id) { ids[count++] = id; return true; }
++
++int main(int argc, char **argv) {
++    if (argc != 7) return 1;
++    uint64_t args[6], result = 0;
++    for (int i = 0; i != 6; ++i) args[i] = strtoull(argv[i + 1], NULL, 10);
++    ids = calloc(args[0] + 1, sizeof(*ids));
++    if (!ids || !vive_natural(args[0],args[1],args[2],args[3],args[4],args[5],&result)
++        || !natural_visits() || count != args[0]) return 2;
++    printf("%" PRIu64, result);
++    while (count) printf(" %" PRIu64, ids[--count]);
++    putchar('\n');
++    free(ids);
++    return 0;
++}
++#endif
+diff --git a/core/bench/slice-bound-sort/owner_stock.rs b/core/bench/slice-bound-sort/owner_stock.rs
+index 27e7b8806644bb0f80c169fcaaeb0264cd5ee59f..135b8ecc223054c2a7d54ef5fc0f3167722145da 100644
+--- a/core/bench/slice-bound-sort/owner_stock.rs
++++ b/core/bench/slice-bound-sort/owner_stock.rs
+@@ -1,5 +1,15 @@
++#[cfg(natural_meter)]
++extern "C" {
++    fn select_start();
++    fn select_stop();
++    fn natural_visits() -> u32;
++}
+ use std::{cell::RefCell,cmp::Ordering,io::{self,BufRead},panic::{catch_unwind,AssertUnwindSafe}};
+ struct Resident{rank:u64,id:u64,owner:Box<[u64;2]>}
++impl PartialEq for Resident {fn eq(&self,other:&Self)->bool{self.rank==other.rank}}
++impl Eq for Resident {}
++impl Ord for Resident {fn cmp(&self,other:&Self)->Ordering{self.rank.cmp(&other.rank)}}
++impl PartialOrd for Resident {fn partial_cmp(&self,other:&Self)->Option<Ordering>{Some(self.cmp(other))}}
+ struct Cached<'a>{rank:u64,id:u64,ticket:Box<[u64;2]>,dropped:&'a RefCell<Vec<u64>>}
+ impl PartialEq for Cached<'_>{fn eq(&self,other:&Self)->bool{self.rank==other.rank}}
+ impl Eq for Cached<'_>{}
+@@ -9,9 +19,19 @@ impl Drop for Cached<'_>{fn drop(&mut self){
+     assert_eq!(*self.ticket,[self.id,self.id^90]);
+     self.dropped.borrow_mut().push(self.id);
+ }}
++macro_rules! measured_order {
++    ($operation:expr) => {{
++        #[cfg(natural_meter)]
++        unsafe { select_start(); }
++        let _ = $operation;
++        #[cfg(natural_meter)]
++        unsafe { select_stop(); assert_eq!(natural_visits(), 1); }
++    }}
++}
+ fn main(){
+     std::panic::set_hook(Box::new(|_|{}));
+     let mode=std::env::args().nth(1);
++    let natural=mode.as_deref()==Some("natural");
+     let stable=mode.as_deref()==Some("stable");
+     let cached=mode.as_deref()==Some("cached");
+     for line in io::stdin().lock().lines(){
+@@ -32,7 +52,17 @@ fn main(){
+                 let order=a.rank.cmp(&b.rank);if rev==0{order}else{order.reverse()}
+             };
+             catch_unwind(AssertUnwindSafe(|| {
+-                if cached {
++                if natural {
++                    match xs[4] {
++                        5 => measured_order!(child.sort()),
++                        6 => measured_order!(child.sort_unstable()),
++                        7 => {
++                            let rank = xs[5] as usize;
++                            measured_order!(child.select_nth_unstable(rank))
++                        },
++                        _ => unreachable!(),
++                    }
++                } else if cached {
+                     child.sort_by_cached_key(|item| {
+                         projected.push(item.id);
+                         if item.id==block {panic!("refused")}
