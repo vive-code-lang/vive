@@ -1,0 +1,64 @@
+[
+  {
+    "id": "vector-compact-guard-screen",
+    "source": "46e7f1c01:core/bench/compact-finish/guards/sources/screen.py",
+    "title": "Frozen compact-finish C guard removals",
+    "metrics": [
+      "paired lifecycle wall time",
+      "clocked calls",
+      "allocation counts",
+      "paired within-block quartiles"
+    ],
+    "evidence": [
+      "46e7f1c01:core/bench/compact-finish/guards/README.md",
+      "46e7f1c01:core/bench/compact-finish/guards/ratios.tsv",
+      "46e7f1c01:core/bench/compact-finish/guards/timings.tsv",
+      "46e7f1c01:core/bench/compact-finish/guards/sources/driver.c",
+      "46e7f1c01:core/bench/compact-finish/guards/sources/allocation.h",
+      "46e7f1c01:core/bench/compact-finish/guards/sources/values.h",
+      "benchmarks/studies/stdlib/vectors/compact-guards-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four emitted C roles exercise the original word and owning-pair finish and dedup clients. The ordinary receiver uses the original 4,096 and 65,536 elements and four distributions for each type. It checks all 448 digest fixtures and 128 Linux allocation records before timing. The full form runs all 24 original orders and four lifecycles per process.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vectors/compact_guards.py",
+        "screen"
+      ]
+    }
+  },
+  {
+    "id": "vector-compact-guard-promotion",
+    "source": "46e7f1c01:core/bench/compact-finish/guards/qualified/source/release.py",
+    "title": "Checked compact-finish optimizer promotion and collection controls",
+    "metrics": [
+      "paired lifecycle wall time",
+      "clocked calls",
+      "allocation counts",
+      "paired within-block quartiles",
+      "allocation refusal and release histories"
+    ],
+    "evidence": [
+      "46e7f1c01:core/bench/compact-finish/guards/qualified/README.md",
+      "46e7f1c01:core/bench/compact-finish/guards/qualified/qualified-ratios.tsv",
+      "46e7f1c01:core/bench/compact-finish/guards/qualified/qualified-timings.tsv",
+      "46e7f1c01:core/bench/compact-finish/guards/qualified/source/held-out.c",
+      "46e7f1c01:core/bench/compact-finish/guards/qualified/source/check.py",
+      "benchmarks/studies/stdlib/vectors/compact-guards-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The retained checked candidate and its parent run alongside the original Rust Vec and Clang++ vector workers. The 32 cells, digests and six-field Linux allocation records match the original study. The separate owning holdout checks all 3,936 successful and refused histories. The default rotates four orders at four calls per process. Full mode runs all 24 orders with the saved long repetition counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vectors/compact_guards.py",
+        "promotion"
+      ]
+    }
+  }
+]
