@@ -1,0 +1,34 @@
+[
+  {
+    "id": "core-backpointer-generated-moves",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "source": "49acd835ea51f475144b4378b32bec1932a3ba05:core/bench/byte-ranges/results/move/backptr-products.tsv",
+    "title": "Generated memmove calls in four original backpointer and swap exports",
+    "metrics": [
+      "generated C memmove call count",
+      "C and compiled object equivalence"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/backpointer_exports/source/original.tsv",
+      "benchmarks/studies/core/backpointer_exports/results/linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Run both original Core issuers on production backpointer copy, sequential propagation and adjacent/gapped swaps. Compile the real eight objects with GCC 13 and execute four sanitizer-linked checked clients against FFmpeg\u2019s stock AVUtil. The recorded call count is measured in generated C.",
+    "requires": [
+      "Linux x86-64",
+      "Lean 4.19.0 lake",
+      "GCC 13",
+      "FFmpeg 8.1.1 source or matching static AVUtil"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/backpointer_exports/replay.py"
+      ]
+    }
+  }
+]

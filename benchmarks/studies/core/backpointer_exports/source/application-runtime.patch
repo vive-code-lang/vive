@@ -1,0 +1,168 @@
+diff --git a/core/runtime/host_owned_storage.h b/core/runtime/host_owned_storage.h
+deleted file mode 100644
+index bd84c6ef2..000000000
+--- a/core/runtime/host_owned_storage.h
++++ /dev/null
+@@ -1,76 +0,0 @@
+-#ifndef VIVE_HOST_OWNED_STORAGE_H
+-#define VIVE_HOST_OWNED_STORAGE_H
+-
+-#include "values.h"
+-
+-/* Rust uses the same Layout tuple to allocate and release each backing block.
+-   Allocation can refuse; callbacks never unwind through native frames. */
+-extern void *vive_host_allocate(size_t bytes, size_t alignment);
+-extern void vive_host_deallocate(void *data, size_t bytes, size_t alignment);
+-
+-static inline bool vv_host_buffer_reserve(vv_buffer *buf, uint64_t count,
+-                                          size_t stride, size_t alignment) {
+-    if (count <= buf->cap) return true;
+-    if (count > SIZE_MAX / stride) return false;
+-    size_t bytes = (size_t)count * stride;
+-    void *data = vive_host_allocate(bytes, alignment);
+-    if (!data) return false;
+-    if (buf->cap) {
+-        memcpy(data, buf->data, buf->cap * stride);
+-        vive_host_deallocate(buf->data, buf->cap * stride, alignment);
+-    }
+-    buf->data = data;
+-    buf->cap = (size_t)count;
+-    return true;
+-}
+-
+-static inline bool vv_host_buffer_init(vv_buffer *out, uint64_t count,
+-                                       size_t stride, size_t alignment) {
+-    vv_buffer value = {NULL, 0, 0};
+-    if (!vv_host_buffer_reserve(&value, count, stride, alignment)) return false;
+-    *out = value;
+-    return true;
+-}
+-
+-static inline void vv_host_buffer_free(vv_buffer *buf, size_t stride, size_t alignment) {
+-    if (buf->cap) vive_host_deallocate(buf->data, buf->cap * stride, alignment);
+-    buf->data = NULL;
+-    buf->len = buf->cap = 0;
+-}
+-
+-static inline bool vv_host_slots_reserve(vv_slots *slots, uint64_t count,
+-                                         size_t stride, size_t alignment) {
+-    if (count <= slots->cap) return true;
+-    if (stride == SIZE_MAX || count > SIZE_MAX / (stride + 1)) return false;
+-    size_t capacity = (size_t)count;
+-    unsigned char *data = vive_host_allocate(capacity * (stride + 1), alignment);
+-    if (!data) return false;
+-    unsigned char *used = data + capacity * stride;
+-    if (slots->cap) {
+-        memcpy(data, slots->data, slots->cap * stride);
+-        memcpy(used, slots->used, slots->cap);
+-        vive_host_deallocate(slots->data, slots->cap * (stride + 1), alignment);
+-    }
+-    memset(used + slots->cap, 0, capacity - slots->cap);
+-    slots->data = data;
+-    slots->used = used;
+-    slots->cap = capacity;
+-    return true;
+-}
+-
+-static inline bool vv_host_slots_init(vv_slots *out, uint64_t count,
+-                                      size_t stride, size_t alignment) {
+-    vv_slots value = {NULL, NULL, 0, 0};
+-    if (!vv_host_slots_reserve(&value, count, stride, alignment)) return false;
+-    *out = value;
+-    return true;
+-}
+-
+-static inline void vv_host_slots_free(vv_slots *slots, size_t stride, size_t alignment) {
+-    if (slots->cap) vive_host_deallocate(slots->data, slots->cap * (stride + 1), alignment);
+-    slots->data = NULL;
+-    slots->used = NULL;
+-    slots->len = slots->cap = 0;
+-}
+-
+-#endif
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index c7d6d1c39..83baabc45 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -2,12 +2,21 @@
+ #define VIVE_VALUES_H
+ 
+ #include <stdbool.h>
++#include <limits.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* Enable fixed byte permutations only when the target has a native shuffle. */
++#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
++#if __has_builtin(__builtin_shufflevector)
++typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
++#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
++#endif
++#endif
++
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -26,6 +35,34 @@
+ #endif
+ #endif
+ 
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
+ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
+ #ifdef __clang__
+     return __builtin_unpredictable(test) ? yes : no;
+@@ -110,6 +147,24 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
