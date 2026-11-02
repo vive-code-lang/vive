@@ -1,0 +1,12 @@
+[
+  {
+    "id": "stdlib-deque-projected-search",
+    "source": "core/bench/deque-search/results/by-instructions.tsv",
+    "title": "Rotated deque projected search and whole caller instruction counts",
+    "metrics": ["whole-call guest instructions", "resident query guest instructions", "inclusive query call edge"],
+    "evidence": ["b7875d24f:core/bench/deque-search/results/by-instructions.tsv", "b7875d24f:core/bench/deque-search/results/by-scan-comparison.tsv", "b7875d24f:core/bench/deque-search/by-cost.py", "benchmarks/studies/stdlib/deque_projected_search/history.json.gz", "benchmarks/studies/stdlib/deque_projected_search/qualification-linux.json.gz"],
+    "scope": "Runs the original logical and physical rotated-deque searches, Rust VecDeque and Clang++ deque on a prepared 4,096-owner projected-key input. The full profile restores 48 word/owner inputs, 576 marked original-role observations, and both the 288 whole/search and 192 scan-comparison fields.",
+    "requires": ["Linux, Valgrind, Clang/Clang++ 18, Rust 1.88.0, Lean 4.19.0 and the original Core issuer"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/deque_projected_search/run.py"]}
+  }
+]
