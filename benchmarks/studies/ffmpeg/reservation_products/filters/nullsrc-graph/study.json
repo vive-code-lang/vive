@@ -1,0 +1,105 @@
+{
+  "id": "nullsrc-graph",
+  "title": "FFmpeg nullsrc allocated-frame requests",
+  "scope": "The original allocator marker verifies untouched first and last visible bytes, timestamps and surviving references across 32 registered pulls after three warmups in two formats and two dimensions.",
+  "default_jobs": [
+    "git-64x48-rgb24"
+  ],
+  "arms": {
+    "git-stock": "git/stock/guest",
+    "git-selected": "git/selected/guest",
+    "official-stock": "official/stock/guest",
+    "official-selected": "official/selected/guest"
+  },
+  "sources": {
+    "null-current": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "a424c92a95876d5760f10501ab8b430f2d1c0a70",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/signed_divmod.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/testsrc/build.py",
+        "ports/ffmpeg/avfilter/testsrc/colors.vive",
+        "ports/ffmpeg/avfilter/testsrc/colors_adapter.h",
+        "ports/ffmpeg/avfilter/testsrc/nullsrc.patch",
+        "ports/ffmpeg/avfilter/testsrc/nullsrc_build.py",
+        "ports/ffmpeg/avfilter/testsrc/vive_nullsrc.h",
+        "ports/ffmpeg/avfilter/testsrc/vive_testsrc.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/flac_metadata.vive",
+        "ports/ffmpeg/h264_nal.vive",
+        "ports/ffmpeg/png.vive",
+        "ports/ffmpeg/png_file.vive",
+        "ports/ffmpeg/png_file_raster.vive",
+        "ports/ffmpeg/png_file_samples.vive",
+        "ports/ffmpeg/wav.vive"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/ffplay-first-shared-10.patch",
+        "../sources/projects/moving-shared-13.patch",
+        "../sources/projects/moving-shared-14.patch",
+        "../sources/projects/moving-shared-15.patch",
+        "../sources/projects/moving-shared-16.patch",
+        "../sources/projects/null-current-shared-17.patch",
+        "../sources/projects/null-current-shared-18.patch",
+        "../sources/projects/imports-00.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "918b011b"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/testsrc",
+    "module": "avfilter.testsrc.nullsrc_build",
+    "members": [
+      "libavfilter/vsrc_testsrc"
+    ],
+    "actors": {
+      "stock": {
+        "source": "null-current",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_NULLSRC": 0
+        }
+      },
+      "selected": {
+        "source": "null-current",
+        "provider": true,
+        "patches": [
+          "nullsrc.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_NULLSRC": 1
+        }
+      }
+    },
+    "clients": {
+      "guest": {
+        "file": "guest.c",
+        "link_flags": [
+          "-Wl,--wrap=ff_get_video_buffer"
+        ]
+      }
+    }
+  }
+}

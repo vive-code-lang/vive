@@ -53,5 +53,31 @@
         "port-testsrc-graph"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-nullsrc-graph",
+    "source": "work/2026-10-29/ffmpeg-testsrc-f89-original-nullsrc",
+    "title": "FFmpeg nullsrc allocated-frame requests",
+    "metrics": [
+      "registered_pull_guest_Ir",
+      "32_frames_pts",
+      "retained_reference_counts"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/nullsrc-graph/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/nullsrc-graph/driver.py",
+      "a424c92a95876d5760f10501ab8b430f2d1c0a70:ports/ffmpeg/avfilter/testsrc/colors.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original allocator marker verifies untouched first and last visible bytes, timestamps and surviving references across 32 registered pulls after three warmups in two formats and two dimensions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-nullsrc-graph"
+      ]
+    }
   }
 ]
