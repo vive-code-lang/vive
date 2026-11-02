@@ -1,0 +1,220 @@
+{
+  "rows": [
+    {
+      "arm": "stock",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432,
+      "stride": 64,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "vive",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432,
+      "stride": 64,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p5-gray",
+      "frames": 256,
+      "bytes": 786432,
+      "stride": 64,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864,
+      "stride": 128,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "vive",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864,
+      "stride": 128,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p5-gray16be",
+      "frames": 256,
+      "bytes": 1572864,
+      "stride": 128,
+      "codec_name": "pgm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296,
+      "stride": 192,
+      "codec_name": "ppm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "vive",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296,
+      "stride": 192,
+      "codec_name": "ppm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p6-rgb24",
+      "frames": 256,
+      "bytes": 2359296,
+      "stride": 192,
+      "codec_name": "ppm",
+      "nb_read_packets": 256
+    },
+    {
+      "arm": "stock",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064,
+      "stride": 384,
+      "codec_name": "ppm",
+      "nb_read_packets": 227
+    },
+    {
+      "arm": "vive",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064,
+      "stride": 384,
+      "codec_name": "ppm",
+      "nb_read_packets": 227
+    },
+    {
+      "arm": "candidate",
+      "case": "64x48-p6-rgb48be",
+      "frames": 227,
+      "bytes": 4184064,
+      "stride": 384,
+      "codec_name": "ppm",
+      "nb_read_packets": 227
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200,
+      "stride": 960,
+      "codec_name": "pgm",
+      "nb_read_packets": 8
+    },
+    {
+      "arm": "vive",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200,
+      "stride": 960,
+      "codec_name": "pgm",
+      "nb_read_packets": 8
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p5-gray",
+      "frames": 8,
+      "bytes": 4147200,
+      "stride": 960,
+      "codec_name": "pgm",
+      "nb_read_packets": 8
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200,
+      "stride": 1920,
+      "codec_name": "pgm",
+      "nb_read_packets": 4
+    },
+    {
+      "arm": "vive",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200,
+      "stride": 1920,
+      "codec_name": "pgm",
+      "nb_read_packets": 4
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p5-gray16be",
+      "frames": 4,
+      "bytes": 4147200,
+      "stride": 1920,
+      "codec_name": "pgm",
+      "nb_read_packets": 4
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400,
+      "stride": 2880,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    },
+    {
+      "arm": "vive",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400,
+      "stride": 2880,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p6-rgb24",
+      "frames": 2,
+      "bytes": 3110400,
+      "stride": 2880,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    },
+    {
+      "arm": "stock",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800,
+      "stride": 5760,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    },
+    {
+      "arm": "vive",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800,
+      "stride": 5760,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    },
+    {
+      "arm": "candidate",
+      "case": "960x540-p6-rgb48be",
+      "frames": 2,
+      "bytes": 6220800,
+      "stride": 5760,
+      "codec_name": "ppm",
+      "nb_read_packets": 2
+    }
+  ]
+}

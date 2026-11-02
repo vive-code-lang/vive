@@ -1,0 +1,79 @@
+diff --git a/core/Vive/Values/IdentityMap.lean b/core/Vive/Values/IdentityMap.lean
+index 72c443235..6557d34bc 100644
+--- a/core/Vive/Values/IdentityMap.lean
++++ b/core/Vive/Values/IdentityMap.lean
+@@ -38,6 +38,12 @@ structure Body where
+   length : Nat
+   deriving DecidableEq
+ 
++/-- A disjoint forward identity map reversing the lanes of a two-byte field. -/
++def swap16 (spec : MapSpec) : Bool :=
++  !spec.inPlace && !spec.capturesWord &&
++    ((spec.input == .u16le && spec.output == .u16be) ||
++     (spec.input == .u16be && spec.output == .u16le))
++
+ private def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
+   let .step (.cmp .lt (.reg read) (.reg length)) body finish ← p.code[head]? | none
+   let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 0e8b68032..bb7d0498b 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -528,8 +528,33 @@ private def Emitter.reverseFields (e : Emitter) (q : ReverseMap.Plan p e.proc) (
+   let work := [fields, read ++ " = " ++ width ++ ";", count ++ " = 0;", written ++ " = " ++ length ++ ";", go 17]
+   "if (" ++ String.intercalate " && " checks ++ ") { " ++ String.intercalate " " work ++ " } " ++ scalar
+ 
++private inductive MapLoop where
++  | copy (head : Nat) (body : IdentityMap.Body)
++  | swap16 (head : Nat) (body : IdentityMap.Body)
++
++/-- The ordinary final iteration restores every scalar temporary and follows
++    the program's own continuation. Preflight and overlapping calls stay scalar. -/
++private def Emitter.swap16Prefix (e : Emitter) (b : IdentityMap.Body) (scalar : String) : String := Id.run do
++  let src := e.place b.source
++  let dst := e.place b.dest
++  let read := e.place b.read
++  let written := e.place b.written
++  let length := e.place b.length
++  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2",
++    s!"{length} % 2 == 0", s!"{length} == {src}.len", s!"{length} <= {dst}.len",
++    s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"]
++  let work := [s!"const size_t stop = (size_t){length} - 2;",
++    s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
++    "for (size_t pos = 0; pos < stop; pos += 2) {",
++    "  uint16_t word;", "  (memcpy)(&word, from + pos, sizeof word);",
++    "  word = (uint16_t)((word << 8) | (word >> 8));",
++    "  (memcpy)(to + pos, &word, sizeof word);", "}",
++    s!"{read} = stop;", s!"{written} = stop;"]
++  return "if (" ++ String.intercalate " && " tests ++ ") {\n" ++
++    String.intercalate "\n" work ++ "\n} " ++ scalar
++
+ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
+-    (byteLoop : Option (Nat × IdentityMap.Body))
++    (byteLoop : Option MapLoop)
+     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
+     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+   let lowTarget := if LowWord.storesBytes e.proc then
+@@ -557,7 +582,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | .jump pc => pure (go pc)
+       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+     let stmt := match byteLoop with
+-      | some (head,b) => Id.run do
++      | some (.swap16 head b) => if head == i then e.swap16Prefix b stmt else stmt
++      | some (.copy head b) => Id.run do
+         if head != i then return stmt
+         let src := e.place b.source
+         let dst := e.place b.dest
+@@ -612,9 +638,10 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+   let byteLoop := do
+     let shape ← IdentityMap.shapeOf p e.proc
+-    guard (shape.spec.input == .u8 && shape.spec.output == .u8)
+     let map ← IdentityMap.Plan.ofShape shape
+-    return (map.head,map.body)
++    if IdentityMap.swap16 shape.spec then return MapLoop.swap16 map.head map.body
++    guard (shape.spec.input == .u8 && shape.spec.output == .u8)
++    return MapLoop.copy map.head map.body
+   let code ← e.proc.reachable
+   let plans ← e.cleanups code
+   let window := Window.select e.proc

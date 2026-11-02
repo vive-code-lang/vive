@@ -1,0 +1,50 @@
+[
+  {
+    "id": "ffmpeg-port-netpbm-endian-donor",
+    "title": "Registered Netpbm decoding with the original FFmpeg port compiler donor",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-donor/study.json",
+    "metrics": [
+      "registered AVCodec process CPU and wall time per frame",
+      "complete native FFmpeg CLI child CPU and wall time per frame",
+      "complete stream pixel bytes and verified output stride",
+      "original group order, child work and sibling ticks",
+      "FFprobe packet count and registered codec name",
+      "original port compiler donor crossed with the held issuer"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-donor/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-donor.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "64x48-p5-gray-resident",
+      "64x48-p5-gray-cli",
+      "64x48-p5-gray16be-resident",
+      "64x48-p5-gray16be-cli",
+      "64x48-p6-rgb24-resident",
+      "64x48-p6-rgb24-cli",
+      "64x48-p6-rgb48be-resident",
+      "64x48-p6-rgb48be-cli",
+      "960x540-p5-gray-resident",
+      "960x540-p5-gray-cli",
+      "960x540-p5-gray16be-resident",
+      "960x540-p5-gray16be-cli",
+      "960x540-p6-rgb24-resident",
+      "960x540-p6-rgb24-cli",
+      "960x540-p6-rgb48be-resident",
+      "960x540-p6-rgb48be-cli"
+    ],
+    "scope": "The original private f4f5a67e and 7d2aa2ec compiler products decode the eight original P5/P6 inputs at 64\u00d748 and 960\u00d7540, in the reused AVCodec context and complete file program.",
+    "requires": [
+      "FFmpeg n8.1.1 Git source, Clang 18, Lean 4.19.0 and the original 196,668-byte FATE Lena PPM"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-netpbm-endian-donor"
+      ]
+    }
+  }
+]

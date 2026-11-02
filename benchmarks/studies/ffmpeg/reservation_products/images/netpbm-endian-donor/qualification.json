@@ -1,0 +1,916 @@
+{
+  "study": "ffmpeg-port-netpbm-endian-donor",
+  "source_revisions": {
+    "port": "f4f5a67e04f47c6121152881823fb14fd1de1f39",
+    "client": "2d5e429fcff3b96f443b482cfd5687d468f38ae4",
+    "held-issuer": "918b011b",
+    "candidate-issuer": "7d2aa2ec"
+  },
+  "input": {
+    "file": "lena.pnm",
+    "bytes": 196668,
+    "origin": "FFmpeg FATE sample root. The product-worker fixture is byte-identical to the original developer workdir sample."
+  },
+  "platform": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "kernel": "6.2.0-1019-azure",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "linker": "GNU ld (GNU Binutils for Ubuntu) 2.42"
+  },
+  "native_clocks": {
+    "resident": "CLOCK_PROCESS_CPUTIME_ID and CLOCK_MONOTONIC_RAW in the original reused AVCodec context. Complete frames are checked immediately before and after the measured loop.",
+    "cli": "Sum of native FFmpeg child CPU and elapsed wall time. Every returned dense frame is compared with its prepared reference.",
+    "denominator": "Decoded frames. The CLI work includes all children and every frame per child."
+  },
+  "pixel_receipts": {
+    "rows": 24,
+    "by_arm": {
+      "stock": {
+        "cases": 8,
+        "frames": 1011,
+        "bytes": 26528256
+      },
+      "vive": {
+        "cases": 8,
+        "frames": 1011,
+        "bytes": 26528256
+      },
+      "candidate": {
+        "cases": 8,
+        "frames": 1011,
+        "bytes": 26528256
+      }
+    }
+  },
+  "historical": {
+    "attempts": 503,
+    "admitted_groups": 480,
+    "excluded_attempts": 23,
+    "all_attempt_children": 6885,
+    "admitted_children": 6660,
+    "calibration_children": 48,
+    "admitted_frames": {
+      "resident": 45678060,
+      "cli": 914940
+    },
+    "cells": {
+      "960x540-p6-rgb48be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 7603050.0,
+          "vive": 8584400.0,
+          "candidate": 7476050.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 9702204.2,
+          "vive": 10701268.3,
+          "candidate": 9644031.1
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.1333214691161935,
+          "candidate/stock": 0.9875840830076399,
+          "candidate/vive": 0.8714657214195665
+        }
+      },
+      "960x540-p6-rgb24/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 4056027.777777778,
+          "vive": 4050777.777777778,
+          "candidate": 4085861.111111111
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 4867876.277777778,
+          "vive": 4878709.416666666,
+          "candidate": 4908722.583333334
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.0074767789688464,
+          "candidate/stock": 1.0061280408880253,
+          "candidate/vive": 1.0003226946267638
+        }
+      },
+      "960x540-p5-gray/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 15389.063623292594,
+          "vive": 14226.869158878504,
+          "candidate": 14448.031991373113
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 15428.974478792235,
+          "vive": 14280.492541337167,
+          "candidate": 14497.083752695902
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9226175642353467,
+          "candidate/stock": 0.9216946476058898,
+          "candidate/vive": 0.9996995417200125
+        }
+      },
+      "960x540-p5-gray16be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 47148.006932409015,
+          "vive": 434855.3148469093,
+          "candidate": 46430.84922010399
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 47289.57105719237,
+          "vive": 435010.95753899484,
+          "candidate": 46533.13835932987
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 9.204218479111852,
+          "candidate/stock": 0.9778691037342879,
+          "candidate/vive": 0.10653341670631927
+        }
+      },
+      "64x48-p6-rgb24/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 31303.22265625,
+          "vive": 30981.4453125,
+          "candidate": 31017.08984375
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 37022.185791015625,
+          "vive": 36623.12060546875,
+          "candidate": 36773.8310546875
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9904029729369814,
+          "candidate/stock": 0.9877508531545383,
+          "candidate/vive": 0.9938321268910205
+        }
+      },
+      "960x540-p6-rgb48be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 225091.6176470588,
+          "vive": 1304090.8823529412,
+          "candidate": 225777.64705882352
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 225371.3544117647,
+          "vive": 1304820.2102941177,
+          "candidate": 226350.1411764706
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 5.789752451475482,
+          "candidate/stock": 1.002307069334794,
+          "candidate/vive": 0.17308887748217017
+        }
+      },
+      "64x48-p6-rgb48be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 40309.47136563877,
+          "vive": 45395.0073421439,
+          "candidate": 40325.62408223201
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 52570.48237885462,
+          "vive": 56400.288546255506,
+          "candidate": 52826.16629955947
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.1147246049242931,
+          "candidate/stock": 1.0019611304301552,
+          "candidate/vive": 0.902731148219493
+        }
+      },
+      "64x48-p5-gray/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 21120.675223214286,
+          "vive": 21037.527901785717,
+          "candidate": 21022.600446428572
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 23730.377650669645,
+          "vive": 23661.272879464286,
+          "candidate": 23608.388671875
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9966125750891683,
+          "candidate/stock": 0.9974497403536131,
+          "candidate/vive": 0.9973511455820162
+        }
+      },
+      "64x48-p6-rgb48be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1050.0167201297977,
+          "vive": 8261.946842372523,
+          "candidate": 990.0818667096023
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 1052.998334179661,
+          "vive": 8267.58046098017,
+          "candidate": 993.4109498272253
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 7.873402196412986,
+          "candidate/stock": 0.9433116018629883,
+          "candidate/vive": 0.11988551910519689
+        }
+      },
+      "960x540-p5-gray16be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 2480604.1666666665,
+          "vive": 2848541.666666667,
+          "candidate": 2456000.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 3110235.4375,
+          "vive": 3406682.854166667,
+          "candidate": 3062067.020833333
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.1402709208718553,
+          "candidate/stock": 0.9924564370742468,
+          "candidate/vive": 0.861910500922553
+        }
+      },
+      "960x540-p5-gray/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1141229.1666666665,
+          "vive": 1135239.5833333333,
+          "candidate": 1119260.4166666665
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 1470944.0104166667,
+          "vive": 1472737.90625,
+          "candidate": 1427600.7604166667
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9857821566218681,
+          "candidate/stock": 0.9817532666815643,
+          "candidate/vive": 0.9891401612819852
+        }
+      },
+      "64x48-p5-gray16be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 25871.419270833336,
+          "vive": 27313.4765625,
+          "candidate": 25829.264322916668
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 29653.699055989586,
+          "vive": 31273.959309895836,
+          "candidate": 29610.8642578125
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.0564982149331765,
+          "candidate/stock": 1.0039590340774471,
+          "candidate/vive": 0.9439828161038741
+        }
+      },
+      "64x48-p5-gray16be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 688.3665863574763,
+          "vive": 3091.3747929528686,
+          "candidate": 665.6015660292124
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 690.4971540430658,
+          "vive": 3094.294725944888,
+          "candidate": 667.7601716608945
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 4.492744261002446,
+          "candidate/stock": 0.9677684345582199,
+          "candidate/vive": 0.21528816895327052
+        }
+      },
+      "960x540-p6-rgb24/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 101533.43091334894,
+          "vive": 102748.30210772835,
+          "candidate": 102647.59953161592
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 101724.82494145198,
+          "vive": 102971.94086651053,
+          "candidate": 102910.87880562061
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.0073727477771093,
+          "candidate/stock": 1.0040685279345953,
+          "candidate/vive": 1.0052230762981695
+        }
+      },
+      "64x48-p5-gray/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 592.5545571245186,
+          "vive": 517.9632686051172,
+          "candidate": 519.3709205262479
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 594.2354463394258,
+          "vive": 520.0526757272585,
+          "candidate": 521.1119227608317
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.8749864693609399,
+          "candidate/stock": 0.8774858231734016,
+          "candidate/vive": 1.0027043379997163
+        }
+      },
+      "64x48-p6-rgb24/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 637.1116720794486,
+          "vive": 551.0647146897354,
+          "candidate": 550.9424750276667
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 640.2758204161935,
+          "vive": 553.094424714111,
+          "candidate": 553.0811447129538
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.8644380201954602,
+          "candidate/stock": 0.8649150754913844,
+          "candidate/vive": 0.9988363691912333
+        }
+      }
+    }
+  },
+  "source_replay": {
+    "full_groups": 480,
+    "arm_observations": 1440,
+    "native_children": 6660,
+    "calibration_rows": 48,
+    "calibration_children": 48,
+    "frames": {
+      "resident": 45678060,
+      "cli": 914940
+    },
+    "bounded_jobs": 16,
+    "bounded_first_arms": 48,
+    "bounded_timed_arms": 96,
+    "cpu": 32,
+    "nice": 19,
+    "sibling": [
+      33
+    ],
+    "cells": {
+      "960x540-p6-rgb48be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 5299550.0,
+          "vive": 6195900.0,
+          "candidate": 5342550.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 6693861.1,
+          "vive": 7572228.550000001,
+          "candidate": 6727235.1
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.175497467007954,
+          "candidate/stock": 1.001972436373316,
+          "candidate/vive": 0.8547073639633054
+        }
+      },
+      "960x540-p6-rgb24/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 2909611.111111111,
+          "vive": 2943222.222222222,
+          "candidate": 2951277.777777778
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 3382667.833333333,
+          "vive": 3455359.194444444,
+          "candidate": 3415906.0555555555
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9971660793198801,
+          "candidate/stock": 1.0086594070250745,
+          "candidate/vive": 0.9979233982890204
+        }
+      },
+      "960x540-p5-gray/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 12903.720345075486,
+          "vive": 12041.229331416249,
+          "candidate": 12019.311646297629
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 12913.808860531992,
+          "vive": 12082.511772106398,
+          "candidate": 12041.557332854061
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9293155883149662,
+          "candidate/stock": 0.920457898732596,
+          "candidate/vive": 0.9931616625689021
+        }
+      },
+      "960x540-p5-gray16be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 40878.01848642403,
+          "vive": 364191.76776429807,
+          "candidate": 39525.794338532636
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 40948.20623916811,
+          "vive": 364230.0265742346,
+          "candidate": 39654.11987290584
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 8.901520162173922,
+          "candidate/stock": 0.9733505986362523,
+          "candidate/vive": 0.10739355053866048
+        }
+      },
+      "64x48-p6-rgb24/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 19808.10546875,
+          "vive": 19869.873046875,
+          "candidate": 19788.330078125
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 22120.892333984375,
+          "vive": 22202.4951171875,
+          "candidate": 22172.99951171875
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.0010856407872764,
+          "candidate/stock": 1.0022064836087186,
+          "candidate/vive": 0.9993827096088315
+        }
+      },
+      "960x540-p6-rgb48be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 202766.91176470587,
+          "vive": 1090743.8235294118,
+          "candidate": 202679.11764705883
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 202912.17058823528,
+          "vive": 1090889.3161764706,
+          "candidate": 202674.7882352941
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 5.389171038264699,
+          "candidate/stock": 1.0004612231668186,
+          "candidate/vive": 0.18504309033833163
+        }
+      },
+      "64x48-p6-rgb48be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 26299.19236417034,
+          "vive": 32541.116005873715,
+          "candidate": 26593.24522760646
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 32055.438325991192,
+          "vive": 38913.16152716593,
+          "candidate": 32206.283773861967
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.2386312353763413,
+          "candidate/stock": 0.9997244332926841,
+          "candidate/vive": 0.8090867425624391
+        }
+      },
+      "64x48-p5-gray/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 16742.606026785717,
+          "vive": 16758.091517857145,
+          "candidate": 16727.678571428572
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 18334.432896205355,
+          "vive": 18373.8154296875,
+          "candidate": 18347.995535714283
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.0027613921384413,
+          "candidate/stock": 1.000678427278058,
+          "candidate/vive": 0.9987907333249513
+        }
+      },
+      "64x48-p6-rgb48be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 892.2239011159138,
+          "vive": 6928.776581910059,
+          "candidate": 824.165541670279
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 893.0434042184268,
+          "vive": 6929.435429335777,
+          "candidate": 825.0344806232274
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 7.805887324078128,
+          "candidate/stock": 0.9285823011400565,
+          "candidate/vive": 0.11911200975956093
+        }
+      },
+      "960x540-p5-gray16be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1749291.6666666665,
+          "vive": 2031937.5,
+          "candidate": 1720250.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 2069807.6666666667,
+          "vive": 2355288.8541666665,
+          "candidate": 2065464.375
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.1871702986244141,
+          "candidate/stock": 0.9950325466906094,
+          "candidate/vive": 0.8447706940119913
+        }
+      },
+      "960x540-p5-gray/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 796822.9166666667,
+          "vive": 793947.9166666666,
+          "candidate": 788656.25
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 965971.1458333333,
+          "vive": 963621.0208333333,
+          "candidate": 955944.375
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.003420315866498,
+          "candidate/stock": 1.0020665781548856,
+          "candidate/vive": 0.9974094342316466
+        }
+      },
+      "64x48-p5-gray16be/cli": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 18157.552083333332,
+          "vive": 20732.096354166664,
+          "candidate": 18213.541666666664
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 20148.92578125,
+          "vive": 22728.371744791664,
+          "candidate": 20117.738444010414
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 1.1392922419560998,
+          "candidate/stock": 1.0043363930007922,
+          "candidate/vive": 0.8767847062959805
+        }
+      },
+      "64x48-p5-gray16be/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 581.2434121367264,
+          "vive": 2596.2091552477036,
+          "candidate": 554.2775937358831
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 581.9203207348291,
+          "vive": 2596.572319680771,
+          "candidate": 555.6796002108116
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 4.452276078390424,
+          "candidate/stock": 0.9551035850467979,
+          "candidate/vive": 0.2138360518201335
+        }
+      },
+      "960x540-p6-rgb24/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 90630.50351288056,
+          "vive": 89662.47072599531,
+          "candidate": 89561.12412177987
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 90732.81791569086,
+          "vive": 89728.52049180327,
+          "candidate": 89732.11007025761
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.9873902053050644,
+          "candidate/stock": 0.97943782625898,
+          "candidate/vive": 1.000959087184193
+        }
+      },
+      "64x48-p5-gray/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 499.57413859852886,
+          "vive": 435.5580686132676,
+          "candidate": 435.23069190591656
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 500.56731938246696,
+          "vive": 435.9649802011805,
+          "candidate": 436.81704260651634
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.8720902771666259,
+          "candidate/stock": 0.8720283743254409,
+          "candidate/vive": 0.9973897322554086
+        }
+      },
+      "64x48-p6-rgb24/resident": {
+        "groups": 30,
+        "orders": {
+          "candidate,stock,vive": 5,
+          "candidate,vive,stock": 5,
+          "stock,candidate,vive": 5,
+          "stock,vive,candidate": 5,
+          "vive,candidate,stock": 5,
+          "vive,stock,candidate": 5
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 536.4784127650032,
+          "vive": 461.4872733322243,
+          "candidate": 460.0967067622403
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 537.6885239379977,
+          "vive": 461.7351232884639,
+          "candidate": 460.77882577593255
+        },
+        "paired_cpu_ratio": {
+          "vive/stock": 0.8588018582848463,
+          "candidate/stock": 0.8566716323574456,
+          "candidate/vive": 0.9998297640326922
+        }
+      }
+    }
+  },
+  "admission": "The historical report retains every attempt and its acceptance decision. Fresh source products run each admitted order once on the ordinary Xeon and record the observed sibling jiffies.",
+  "raw_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-donor.json.gz",
+  "original_source_host": "The 503 native attempts and 48 pilots came from the original port workdir. Each of the 24 preflight streams includes its actual FFprobe packet count and registered codec name."
+}
