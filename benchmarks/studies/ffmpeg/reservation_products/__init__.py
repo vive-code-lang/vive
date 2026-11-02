@@ -18,7 +18,9 @@ class Study:
         return self.manifest['id']
 
     def source(self, sources, role):
-        return Path(sources)/'reservation-products'/self.id/role
+        base = Path(sources)/'reservation-products'
+        spec = self.manifest['sources'][role]
+        return base/'issuers'/spec['issuer'] if 'issuer' in spec else base/self.id/role
 
     def output(self, cache):
         return Path(cache)/'historical/reservation-products'/self.id

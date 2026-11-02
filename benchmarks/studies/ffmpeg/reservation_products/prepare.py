@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Restore a reserved port's source roles and build the products used by its bounded receiver."""
 import argparse
+from contextlib import contextmanager
+import fcntl
+import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -15,9 +19,24 @@ from benchmarks.studies.ffmpeg.prepare import stage_snapshot
 from reservation_products import studies
 
 
+@contextmanager
+def issuer_lock(target):
+    target.parent.mkdir(parents=True,exist_ok=True)
+    with (target.parent/(target.name+'.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        yield
+
+
 def stage(study, repo, sources):
     for role, snapshot in study.manifest.get('sources',{}).items():
         target=study.source(sources,role)
+        if 'issuer' in snapshot:
+            name=snapshot['issuer']
+            record=json.loads((HERE/'issuers'/f'{name}.json').read_text())
+            with issuer_lock(target):
+                stage_snapshot(repo,target.parent,target.name,record['base'],record,
+                               HERE/'issuers'/record['patch'],with_ffmpeg=False)
+            continue
         patch=study.directory/snapshot['patch'] if snapshot.get('patch') else None
         if 'directory' not in snapshot:
             stage_snapshot(repo,target.parent,role,snapshot['base'],snapshot,patch)
@@ -62,12 +81,20 @@ def main():
     study=catalog[args.family]
     args.repo,args.cache=args.repo.resolve(),args.cache.resolve()
     args.sources=(args.sources or args.cache/'historical/sources').resolve()
-    args.core=(args.core or args.repo/'core').resolve()
-    args.native_c=(args.native_c or args.core/'.lake/build/bin/nativeC').resolve()
     args.archive=(args.archive or args.cache/'n8.1.1.tar.gz').resolve()
     args.tools,args.inputs=named_paths(args.tool),named_paths(args.input)
     stage(study,args.repo,args.sources)
     if args.action=='build':
+        default=study.manifest.get('compiler')
+        if default and args.core is None:
+            target=study.source(args.sources,default)
+            args.core=target/'core'
+            if args.native_c is None:
+                with issuer_lock(target):
+                    if not (args.core/'.lake/build/bin/nativeC').is_file():
+                        subprocess.run([args.tools.get('lake','lake'),'build','nativeC'],cwd=args.core,check=True)
+        args.core=(args.core or args.repo/'core').resolve()
+        args.native_c=(args.native_c or args.core/'.lake/build/bin/nativeC').resolve()
         study.output(args.cache).mkdir(parents=True,exist_ok=True)
         study.driver().build(study,args)
 
