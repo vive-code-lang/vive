@@ -98,3 +98,51 @@ unit = "operation"
 units_per_call = 1
 probe_calls = 8
 max_calls = 1024
+
+[[cases]]
+name = "std-slice-chunk-by-mut-whole-singletons-4096"
+shape = "whole-singletons-4096"
+unit = "operation"
+units_per_call = 1
+probe_calls = 4
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-chunk-by-mut-whole-singletons-65536"
+shape = "whole-singletons-65536"
+unit = "operation"
+units_per_call = 1
+probe_calls = 2
+max_calls = 256
+
+[[cases]]
+name = "std-slice-chunk-by-mut-middle-singletons-65536"
+shape = "middle-singletons-65536"
+unit = "operation"
+units_per_call = 1
+probe_calls = 2
+max_calls = 256
+
+[[cases]]
+name = "std-slice-chunk-by-mut-whole-singletons-back-65536"
+shape = "whole-singletons-back-65536"
+unit = "operation"
+units_per_call = 1
+probe_calls = 2
+max_calls = 256
+
+[[cases]]
+name = "std-slice-chunk-by-mut-middle-singletons-back-65536"
+shape = "middle-singletons-back-65536"
+unit = "operation"
+units_per_call = 1
+probe_calls = 2
+max_calls = 256
+
+[[cases]]
+name = "std-slice-chunk-by-mut-middle-eights-back-65536"
+shape = "middle-eights-back-65536"
+unit = "operation"
+units_per_call = 1
+probe_calls = 2
+max_calls = 256

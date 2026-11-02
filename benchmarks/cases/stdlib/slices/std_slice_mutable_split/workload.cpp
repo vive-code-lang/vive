@@ -14,6 +14,12 @@ constexpr slice_bench::Trial<5> trials[]{
     {"detach-front", {257, 8, 8, 0, 32}, UINT64_C(12760989443084973473)},
     {"detach-back", {257, 8, 10, 0, 32}, UINT64_C(6695981597317723553)},
     {"detach-ends", {257, 8, 13, 0, 128}, UINT64_C(1555669154733216385)},
+    {"whole-singletons-4096", {4096, 0, 6, 0, UINT64_MAX}, UINT64_C(10603579222605309919)},
+    {"whole-singletons-65536", {65536, 0, 6, 0, UINT64_MAX}, UINT64_C(2827196081591451615)},
+    {"middle-singletons-65536", {65536, 0, 6, 1, UINT64_MAX}, UINT64_C(13894405000321400799)},
+    {"whole-singletons-back-65536", {65536, 0, 7, 0, UINT64_MAX}, UINT64_C(2827196081591451615)},
+    {"middle-singletons-back-65536", {65536, 0, 7, 1, UINT64_MAX}, UINT64_C(13894405000321400799)},
+    {"middle-eights-back-65536", {65536, 7, 7, 1, UINT64_MAX}, UINT64_C(5509896986912427999)},
 };
 }
 
