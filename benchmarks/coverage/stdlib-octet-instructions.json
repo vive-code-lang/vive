@@ -1,0 +1,118 @@
+[
+  {
+    "id": "stdlib-octet-append-instructions",
+    "source": "418ebbea0:core/bench/utf8-mutate/profile.py",
+    "title": "Range append, scalar push and reserve on prepared string owners",
+    "metrics": [
+      "Callgrind guest instructions",
+      "complete guarded output",
+      "public string capacity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vectors/octet_instructions/README.md",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/original.json.gz",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/qualification-linux.json",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/measurements.json.gz"
+    ],
+    "cases": [
+      "stdlib-octets-append-aligned-reserved",
+      "stdlib-octets-append-aligned-grow",
+      "stdlib-octets-append-shifted-reserved",
+      "stdlib-octets-append-shifted-grow",
+      "stdlib-octets-append-all-offsets"
+    ],
+    "scope": "Twelve source panels cover 652 original Vive/Rust marks. The interval includes the operation and public length/capacity reads. Output copy, byte checks and owner destruction follow the mark. The contiguous prototype exposes the 18 range appends.",
+    "components": [
+      "stdlib"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vectors/octet_instructions/run.py",
+        "operations"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-octet-append-alignment-instructions",
+    "source": "954e6dd43:core/bench/owned-octets/profile_append.py",
+    "title": "Range append at every source and destination octet offset",
+    "metrics": [
+      "Callgrind guest instructions",
+      "complete guarded output",
+      "public string capacity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vectors/octet_instructions/README.md",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/original.json.gz",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/qualification-linux.json",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/measurements.json.gz"
+    ],
+    "cases": [
+      "stdlib-octets-append-aligned-reserved",
+      "stdlib-octets-append-aligned-grow",
+      "stdlib-octets-append-shifted-reserved",
+      "stdlib-octets-append-shifted-grow",
+      "stdlib-octets-append-all-offsets"
+    ],
+    "scope": "Nine source panels cover 1,152 original Vive/Rust marks. Each prepared operation copies 65,528 bytes at one of 64 source/destination offset pairs. Public capacity and a complete destination digest accompany each mark.",
+    "components": [
+      "stdlib"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vectors/octet_instructions/run.py",
+        "alignment"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-octet-map-history-instructions",
+    "source": "dcb9feadc:core/bench/owned-octets/profile_collections.py",
+    "title": "Complete structural octet-key hash and ordered map histories",
+    "metrics": [
+      "Callgrind guest instructions",
+      "complete guarded output",
+      "written frame bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vectors/octet_instructions/README.md",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/original.json.gz",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/qualification-linux.json",
+      "benchmarks/studies/stdlib/vectors/octet_instructions/measurements.json.gz"
+    ],
+    "cases": [
+      "stdlib-octets-collections-empty",
+      "stdlib-octets-collections-ascending-16",
+      "stdlib-octets-collections-ascending-256",
+      "stdlib-octets-collections-reverse-256",
+      "stdlib-octets-collections-permuted-256",
+      "stdlib-octets-collections-repeated-1024",
+      "stdlib-octets-collections-eight-keys-4096"
+    ],
+    "scope": "Two source panels preserve 28 original whole-history marks. The client builds both maps, inserts and queries keys, writes the guarded answer frame, pops every ordered resident and destroys the maps. R2 recorded the stopped summary. R3 reads the positive collected totals.",
+    "components": [
+      "stdlib"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vectors/octet_instructions/run.py",
+        "map"
+      ]
+    }
+  }
+]

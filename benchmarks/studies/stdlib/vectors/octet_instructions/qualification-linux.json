@@ -1,0 +1,1266 @@
+{
+  "source_host": "Intel Xeon Platinum 8573C, x86-64 Linux",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+  "valgrind": "valgrind-3.22.0",
+  "original_directories": 23,
+  "original_packages": 6,
+  "original_events": {
+    "operations": 652,
+    "alignment": 1152,
+    "map": 28
+  },
+  "earlier_directories": 3,
+  "earlier_events": 168,
+  "earlier_joins": [
+    {
+      "source": "direct-byte-boundary-cost",
+      "target": "joined-buffer-append-cost",
+      "source_pins": [
+        "36d3ecd55d637e17f404e9e73e41b1e15a14e11c",
+        "3c916b5d9653a328eab322e20f5329e5e8803a4e"
+      ],
+      "issuer_pins": [
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "58ab612edab4dd565dcfb68b76440b0e1a567689"
+      ],
+      "arguments_equal": 28,
+      "counts_equal": {
+        "rust": 28,
+        "vive": 28
+      },
+      "complete_frames_equal": 56,
+      "generated_C_equal": true,
+      "object_text_equal": true,
+      "linked_text_equal": true,
+      "linked_file_equal": true
+    },
+    {
+      "source": "direct-byte-boundary-cost",
+      "target": "original-258b-append-cost",
+      "source_pins": [
+        "36d3ecd55d637e17f404e9e73e41b1e15a14e11c",
+        "258b54e5582e51937dae4a675499870df4ccbc9f"
+      ],
+      "issuer_pins": [
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "58ab612edab4dd565dcfb68b76440b0e1a567689"
+      ],
+      "arguments_equal": 28,
+      "counts_equal": {
+        "rust": 28,
+        "vive": 28
+      },
+      "complete_frames_equal": 56,
+      "generated_C_equal": true,
+      "object_text_equal": true,
+      "linked_text_equal": true,
+      "linked_file_equal": true
+    },
+    {
+      "source": "checked-copy-string-cost",
+      "target": "text-append-final-cost",
+      "source_pins": [
+        "8f8892298a01a0d4f72007b2f5aa9aacef8650be",
+        "801e9cd0a956e9d232c9aadc3d330fcbb0bab169"
+      ],
+      "issuer_pins": [
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07"
+      ],
+      "arguments_equal": 28,
+      "counts_equal": {
+        "rust": 28,
+        "vive": 28
+      },
+      "complete_frames_equal": 56,
+      "generated_C_equal": true,
+      "object_text_equal": true,
+      "linked_text_equal": true,
+      "linked_file_equal": true
+    },
+    {
+      "source": "typed-string-append-cost",
+      "target": "text-append-final-cost",
+      "source_pins": [
+        "a55998169726c63cc220059f92273c43d686d7f4",
+        "801e9cd0a956e9d232c9aadc3d330fcbb0bab169"
+      ],
+      "issuer_pins": [
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07"
+      ],
+      "arguments_equal": 28,
+      "counts_equal": {
+        "rust": 28,
+        "vive": 10
+      },
+      "complete_frames_equal": 56,
+      "generated_C_equal": false,
+      "object_text_equal": false,
+      "linked_text_equal": false,
+      "linked_file_equal": false
+    }
+  ],
+  "normal_commands": [
+    {
+      "id": "stdlib-octet-append-instructions",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/bench",
+        "study",
+        "stdlib-octet-append-instructions"
+      ],
+      "working_directory": "/tmp/vive-r010-octet-instructions-1606/suite",
+      "cache": "prepared original, frozen and independent language products",
+      "elapsed_seconds": [
+        2.9819330954924226,
+        2.996226635761559
+      ],
+      "cpu": 26,
+      "sibling": 27,
+      "sibling_busy_ticks": [
+        0,
+        0
+      ],
+      "profiles_per_command": [
+        15,
+        15
+      ],
+      "inputs": [
+        {
+          "case": "aligned-reserved",
+          "args": [
+            4096,
+            4096,
+            0,
+            0,
+            4096,
+            0,
+            0
+          ]
+        },
+        {
+          "case": "scalar-2048-grow",
+          "args": [
+            32,
+            7,
+            7,
+            0,
+            0,
+            1,
+            2048
+          ]
+        },
+        {
+          "case": "reserve-grows",
+          "args": [
+            4096,
+            8,
+            8,
+            0,
+            0,
+            2,
+            4088
+          ]
+        }
+      ],
+      "observations": 15
+    },
+    {
+      "id": "stdlib-octet-append-alignment-instructions",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/bench",
+        "study",
+        "stdlib-octet-append-alignment-instructions"
+      ],
+      "working_directory": "/tmp/vive-r010-octet-instructions-1606/suite",
+      "cache": "prepared original, frozen and independent language products",
+      "elapsed_seconds": [
+        1.087456232868135,
+        1.1820551007986069
+      ],
+      "cpu": 26,
+      "sibling": 27,
+      "sibling_busy_ticks": [
+        0,
+        0
+      ],
+      "profiles_per_command": [
+        5,
+        5
+      ],
+      "inputs": [
+        {
+          "case": "offset-3-5",
+          "args": [
+            65536,
+            65531,
+            3,
+            5,
+            65533,
+            0,
+            0
+          ]
+        }
+      ],
+      "observations": 5
+    },
+    {
+      "id": "stdlib-octet-map-history-instructions",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/bench",
+        "study",
+        "stdlib-octet-map-history-instructions"
+      ],
+      "working_directory": "/tmp/vive-r010-octet-instructions-1606/suite",
+      "cache": "prepared original, frozen and independent language products",
+      "elapsed_seconds": [
+        1.1154977371916175,
+        1.091538354754448
+      ],
+      "cpu": 26,
+      "sibling": 27,
+      "sibling_busy_ticks": [
+        0,
+        0
+      ],
+      "profiles_per_command": [
+        5,
+        5
+      ],
+      "inputs": [
+        {
+          "case": "ascending-16",
+          "args": [
+            0,
+            16,
+            32
+          ]
+        }
+      ],
+      "observations": 5
+    }
+  ],
+  "fresh_source_observations": {
+    "primary": 4580,
+    "earlier": 420,
+    "lazy diagnosis": 276,
+    "shipping": 396
+  },
+  "held_replays": {
+    "primary": 1832,
+    "earlier": 168,
+    "identical": 950,
+    "every_complete_output_equal": true,
+    "all_nonzero_deltas_in_glibc_memcpy": true
+  },
+  "source_reissues": {
+    "comparisons": 2000,
+    "identical": 938,
+    "net_change_entirely_in_glibc_memcpy": 2000,
+    "delta_histogram": {
+      "-32": 484,
+      "-16": 531,
+      "0": 938,
+      "32": 28,
+      "48": 19
+    }
+  },
+  "fixed_source_frozen_compilers": {
+    "comparisons": 1000,
+    "identical": 950,
+    "net_change_entirely_in_glibc_memcpy": 950,
+    "delta_histogram": {
+      "-49150": 4,
+      "-24575": 2,
+      "-3070": 4,
+      "-1535": 2,
+      "-248": 2,
+      "-22": 4,
+      "-11": 2,
+      "-7": 2,
+      "0": 950,
+      "1": 18,
+      "1496": 2,
+      "3978": 2,
+      "6389": 2,
+      "13490": 2,
+      "17111": 2
+    }
+  },
+  "source_deltas_with_other_contributions": 0,
+  "prepared_outputs": {
+    "checked_rust_before_after": 4000,
+    "all_equal": true,
+    "cpp": 1000,
+    "cpp_complete_bytes_and_guards_equal": true,
+    "cpp_same_capacity_and_digest": 888,
+    "cpp_public_capacity_differences": 112
+  },
+  "source_products": {
+    "products": [
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "418ebbea0f4a859a4e90383ad9a0c714c7cdbeca",
+        "issuer": "418ebbea0f4a859a4e90383ad9a0c714c7cdbeca",
+        "panel": "current-checked-append-alignments",
+        "generated_C_equal": true,
+        "generated_C_bytes": 32769,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3694496,
+            "source_built_file_bytes": 3694496,
+            "file_equal": false,
+            "held_text_bytes": 265947,
+            "source_built_text_bytes": 265947,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 5576,
+            "source_built_file_bytes": 5576,
+            "file_equal": true,
+            "held_text_bytes": 3574,
+            "source_built_text_bytes": 3574,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 32707,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 32533,
+            "storage_imports_removed": [
+              "std/compaction.vive",
+              "std/owned_vector.vive",
+              "std/utf8_scalar.vive",
+              "std/word_byte_window.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06",
+        "issuer": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06",
+        "panel": "fixed-release-append-alignments",
+        "generated_C_equal": true,
+        "generated_C_bytes": 32769,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3694496,
+            "source_built_file_bytes": 3694496,
+            "file_equal": false,
+            "held_text_bytes": 265947,
+            "source_built_text_bytes": 265947,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 5576,
+            "source_built_file_bytes": 5576,
+            "file_equal": true,
+            "held_text_bytes": 3574,
+            "source_built_text_bytes": 3574,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 32707,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 32533,
+            "storage_imports_removed": [
+              "std/compaction.vive",
+              "std/owned_vector.vive",
+              "std/utf8_scalar.vive",
+              "std/word_byte_window.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "c4e1be6278a57e4265db961210b26a2ff1149094",
+        "issuer": "3120fa8c82879daf0304b16c52d7a5ed7b1333ea",
+        "panel": "stock-window-append-alignments",
+        "generated_C_equal": true,
+        "generated_C_bytes": 32769,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3694496,
+            "source_built_file_bytes": 3694496,
+            "file_equal": false,
+            "held_text_bytes": 265947,
+            "source_built_text_bytes": 265947,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 5576,
+            "source_built_file_bytes": 5576,
+            "file_equal": true,
+            "held_text_bytes": 3574,
+            "source_built_text_bytes": 3574,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 32707,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 32533,
+            "storage_imports_removed": [
+              "std/compaction.vive",
+              "std/owned_vector.vive",
+              "std/utf8_scalar.vive",
+              "std/word_byte_window.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "4238a137b389cb6c9d34eb06a86853f9154da2ad",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "checked-buffer-complete-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 41983,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698688,
+            "source_built_file_bytes": 3698688,
+            "file_equal": false,
+            "held_text_bytes": 268155,
+            "source_built_text_bytes": 268155,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8104,
+            "source_built_file_bytes": 8104,
+            "file_equal": true,
+            "held_text_bytes": 5786,
+            "source_built_text_bytes": 5786,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 41983,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 41842,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "3c916b5d9653a328eab322e20f5329e5e8803a4e",
+        "issuer": "58ab612edab4dd565dcfb68b76440b0e1a567689",
+        "panel": "joined-buffer-all-offsets",
+        "generated_C_equal": true,
+        "generated_C_bytes": 42143,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698688,
+            "source_built_file_bytes": 3698688,
+            "file_equal": false,
+            "held_text_bytes": 268123,
+            "source_built_text_bytes": 268123,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8072,
+            "source_built_file_bytes": 8072,
+            "file_equal": true,
+            "held_text_bytes": 5754,
+            "source_built_text_bytes": 5754,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 42143,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 42002,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "424eb5246942221a51b22cdbd04b4024a2c88858",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "live-words-64-offsets",
+        "generated_C_equal": true,
+        "generated_C_bytes": 41983,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698688,
+            "source_built_file_bytes": 3698680,
+            "file_equal": false,
+            "held_text_bytes": 268155,
+            "source_built_text_bytes": 268155,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8104,
+            "source_built_file_bytes": 8104,
+            "file_equal": true,
+            "held_text_bytes": 5786,
+            "source_built_text_bytes": 5786,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 41983,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 41842,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "3ce2cb85848e3a775e83183e2b78cb882984bd13",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "live-words-append-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 40734,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3693832,
+            "source_built_file_bytes": 3693832,
+            "file_equal": false,
+            "held_text_bytes": 265707,
+            "source_built_text_bytes": 265707,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 7432,
+            "source_built_file_bytes": 7432,
+            "file_equal": true,
+            "held_text_bytes": 5114,
+            "source_built_text_bytes": 5114,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 40734,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 40593,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "80274b266fecfdf7606fa41b5f4490b0d1176298",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "shifted-words-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 41983,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3697928,
+            "source_built_file_bytes": 3697928,
+            "file_equal": false,
+            "held_text_bytes": 266379,
+            "source_built_text_bytes": 266379,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8104,
+            "source_built_file_bytes": 8104,
+            "file_equal": true,
+            "held_text_bytes": 5786,
+            "source_built_text_bytes": 5786,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 41983,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 41842,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "801e9cd0a956e9d232c9aadc3d330fcbb0bab169",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "text-append-final-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 43660,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3693768,
+            "source_built_file_bytes": 3693768,
+            "file_equal": false,
+            "held_text_bytes": 265307,
+            "source_built_text_bytes": 265307,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 6848,
+            "source_built_file_bytes": 6848,
+            "file_equal": true,
+            "held_text_bytes": 4716,
+            "source_built_text_bytes": 4716,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 43660,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 43486,
+            "storage_imports_removed": [
+              "std/packed_bytes.vive",
+              "std/structural_keys.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "a669c13cd3f194e639160a49062ad2ca8da028de",
+        "issuer": "e1b33184bb083ec5b94fa6ff50727050752d5912",
+        "panel": "real-utf8-octets-append-alignments",
+        "generated_C_equal": true,
+        "generated_C_bytes": 31348,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3694464,
+            "source_built_file_bytes": 3694464,
+            "file_equal": false,
+            "held_text_bytes": 265739,
+            "source_built_text_bytes": 265739,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 5280,
+            "source_built_file_bytes": 5280,
+            "file_equal": true,
+            "held_text_bytes": 3373,
+            "source_built_text_bytes": 3373,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 31348,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 31174,
+            "storage_imports_removed": [
+              "std/compaction.vive",
+              "std/owned_vector.vive",
+              "std/utf8_scalar.vive",
+              "std/word_byte_window.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "954e6dd4385406fb07db3731112440daedaed152",
+        "issuer": "22cb32b56fff8df63673eacb2764fcc0fa4cfd53",
+        "panel": "octet-append-offsets",
+        "generated_C_equal": true,
+        "generated_C_bytes": 21304,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3694432,
+            "source_built_file_bytes": 3694432,
+            "file_equal": false,
+            "held_text_bytes": 263995,
+            "source_built_text_bytes": 263995,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 3496,
+            "source_built_file_bytes": 3496,
+            "file_equal": true,
+            "held_text_bytes": 1625,
+            "source_built_text_bytes": 1625,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 21304,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 21130,
+            "storage_imports_removed": [
+              "std/compaction.vive",
+              "std/owned_vector.vive",
+              "std/utf8_scalar.vive",
+              "std/word_byte_window.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "map",
+        "source": "6292736c042c797303011d10f10179a680507ba6",
+        "issuer": "550ad2531823afcce52d55bb3a34e57fdaa5dc86",
+        "panel": "octet-map-cost-r2",
+        "generated_C_equal": true,
+        "generated_C_bytes": 47165,
+        "original_and_reissued": {
+          "vive": {
+            "held_file_bytes": 24832,
+            "source_built_file_bytes": 24832,
+            "file_equal": true,
+            "held_text_bytes": 11334,
+            "source_built_text_bytes": 11334,
+            "text_equal": true
+          },
+          "rust": {
+            "held_file_bytes": 4603808,
+            "source_built_file_bytes": 4603808,
+            "file_equal": false,
+            "held_text_bytes": 672635,
+            "source_built_text_bytes": 672635,
+            "text_equal": false
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 47165,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 46997,
+            "storage_imports_removed": [
+              "std/key_value.vive",
+              "std/owned_hash_map.vive",
+              "std/packed_bytes.vive",
+              "std/sparse_clear.vive",
+              "std/structural_keys.vive",
+              "std/word_ranges.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "map",
+        "source": "dcb9feadcbafbc6b50a4ce6cc9a012f63ae88b1f",
+        "issuer": "550ad2531823afcce52d55bb3a34e57fdaa5dc86",
+        "panel": "octet-map-cost-r3",
+        "generated_C_equal": true,
+        "generated_C_bytes": 47165,
+        "original_and_reissued": {
+          "vive": {
+            "held_file_bytes": 24832,
+            "source_built_file_bytes": 24832,
+            "file_equal": true,
+            "held_text_bytes": 11334,
+            "source_built_text_bytes": 11334,
+            "text_equal": true
+          },
+          "rust": {
+            "held_file_bytes": 4603808,
+            "source_built_file_bytes": 4603808,
+            "file_equal": false,
+            "held_text_bytes": 672635,
+            "source_built_text_bytes": 672635,
+            "text_equal": false
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 47165,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 46997,
+            "storage_imports_removed": [
+              "std/key_value.vive",
+              "std/owned_hash_map.vive",
+              "std/packed_bytes.vive",
+              "std/sparse_clear.vive",
+              "std/structural_keys.vive",
+              "std/word_ranges.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "258b54e5582e51937dae4a675499870df4ccbc9f",
+        "issuer": "58ab612edab4dd565dcfb68b76440b0e1a567689",
+        "panel": "original-258b-append-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 42143,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698688,
+            "source_built_file_bytes": 3698680,
+            "file_equal": false,
+            "held_text_bytes": 268123,
+            "source_built_text_bytes": 268123,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8072,
+            "source_built_file_bytes": 8072,
+            "file_equal": true,
+            "held_text_bytes": 5754,
+            "source_built_text_bytes": 5754,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 42143,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 42002,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "primary",
+        "kind": "append",
+        "source": "73d7c7866cda17c6a4c84af748979d60a3bb2de3",
+        "issuer": "58ab612edab4dd565dcfb68b76440b0e1a567689",
+        "panel": "shifted-append-word-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 42336,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698680,
+            "source_built_file_bytes": 3698680,
+            "file_equal": false,
+            "held_text_bytes": 268299,
+            "source_built_text_bytes": 268299,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8248,
+            "source_built_file_bytes": 8248,
+            "file_equal": true,
+            "held_text_bytes": 5930,
+            "source_built_text_bytes": 5930,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 42336,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 42195,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "earlier",
+        "kind": "append",
+        "source": "36d3ecd55d637e17f404e9e73e41b1e15a14e11c",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "direct-byte-boundary-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 42143,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3698688,
+            "source_built_file_bytes": 3698688,
+            "file_equal": false,
+            "held_text_bytes": 268123,
+            "source_built_text_bytes": 268123,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 8072,
+            "source_built_file_bytes": 8072,
+            "file_equal": true,
+            "held_text_bytes": 5754,
+            "source_built_text_bytes": 5754,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 42143,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 42002,
+            "storage_imports_removed": [
+              "std/byte_vector.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "earlier",
+        "kind": "append",
+        "source": "8f8892298a01a0d4f72007b2f5aa9aacef8650be",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "checked-copy-string-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 43660,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3693768,
+            "source_built_file_bytes": 3693768,
+            "file_equal": false,
+            "held_text_bytes": 265307,
+            "source_built_text_bytes": 265307,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 6848,
+            "source_built_file_bytes": 6848,
+            "file_equal": true,
+            "held_text_bytes": 4716,
+            "source_built_text_bytes": 4716,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 43660,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 43486,
+            "storage_imports_removed": [
+              "std/packed_bytes.vive",
+              "std/structural_keys.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      },
+      {
+        "dataset": "earlier",
+        "kind": "append",
+        "source": "a55998169726c63cc220059f92273c43d686d7f4",
+        "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+        "panel": "typed-string-append-cost",
+        "generated_C_equal": true,
+        "generated_C_bytes": 40999,
+        "original_and_reissued": {
+          "run": {
+            "held_file_bytes": 3693768,
+            "source_built_file_bytes": 3693768,
+            "file_equal": false,
+            "held_text_bytes": 264923,
+            "source_built_text_bytes": 264923,
+            "text_equal": false
+          },
+          "unit.o": {
+            "held_file_bytes": 6464,
+            "source_built_file_bytes": 6464,
+            "file_equal": true,
+            "held_text_bytes": 4332,
+            "source_built_text_bytes": 4332,
+            "text_equal": true
+          }
+        },
+        "frozen": {
+          "before": {
+            "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+            "generated_C_bytes": 40999,
+            "storage_imports_removed": []
+          },
+          "after": {
+            "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+            "generated_C_bytes": 40825,
+            "storage_imports_removed": [
+              "std/packed_bytes.vive",
+              "std/structural_keys.vive",
+              "std/utf8_scalar.vive"
+            ]
+          }
+        }
+      }
+    ],
+    "map_held_R2_R3": {
+      "generated_C_equal": true,
+      "checked": {
+        "held_file_bytes": 24832,
+        "source_built_file_bytes": 24832,
+        "file_equal": true,
+        "held_text_bytes": 11334,
+        "source_built_text_bytes": 11334,
+        "text_equal": true
+      },
+      "rust": {
+        "held_file_bytes": 4603808,
+        "source_built_file_bytes": 4603808,
+        "file_equal": true,
+        "held_text_bytes": 672635,
+        "source_built_text_bytes": 672635,
+        "text_equal": true
+      }
+    }
+  },
+  "shipping_examples": [
+    {
+      "panel": "real-utf8-octets-append-alignments",
+      "case": "offset-3-5",
+      "args": [
+        65536,
+        65531,
+        3,
+        5,
+        65533,
+        0,
+        0
+      ],
+      "counts": {
+        "shipping-before": 65582,
+        "shipping-after": 65582,
+        "shipping-rust": 65534,
+        "shipping-clang++": 65579
+      }
+    },
+    {
+      "panel": "octet-map-cost-r3",
+      "case": "ascending-16",
+      "args": [
+        0,
+        16,
+        32
+      ],
+      "counts": {
+        "shipping-before": 14389,
+        "shipping-after": 14141,
+        "shipping-rust": 16562,
+        "shipping-clang++": 21118
+      }
+    },
+    {
+      "panel": "octet-map-cost-r3",
+      "case": "eight-keys-4096",
+      "args": [
+        3,
+        4096,
+        512
+      ],
+      "counts": {
+        "shipping-before": 934779,
+        "shipping-after": 948269,
+        "shipping-rust": 731655,
+        "shipping-clang++": 627198
+      }
+    },
+    {
+      "panel": "real-utf8-octets-append-cost",
+      "case": "unaligned-reserved",
+      "args": [
+        65536,
+        65539,
+        3,
+        1,
+        65535,
+        0,
+        0
+      ],
+      "counts": {
+        "shipping-before": 65588,
+        "shipping-after": 65588,
+        "shipping-rust": 65536,
+        "shipping-clang++": 65581
+      }
+    },
+    {
+      "panel": "real-utf8-octets-append-cost",
+      "case": "scalar-2048-grow",
+      "args": [
+        32,
+        7,
+        7,
+        0,
+        0,
+        1,
+        2048
+      ],
+      "counts": {
+        "shipping-before": 181,
+        "shipping-after": 181,
+        "shipping-rust": 212,
+        "shipping-clang++": 124
+      }
+    },
+    {
+      "panel": "real-utf8-octets-append-cost",
+      "case": "reserve-grows",
+      "args": [
+        4096,
+        8,
+        8,
+        0,
+        0,
+        2,
+        4088
+      ],
+      "counts": {
+        "shipping-before": 404,
+        "shipping-after": 404,
+        "shipping-rust": 280,
+        "shipping-clang++": 290
+      }
+    }
+  ],
+  "raw_profile_recovery": {
+    "distinct size file": 756,
+    "binding": 0
+  },
+  "independent_eager_lazy_clangxx": {
+    "matched_inputs": 276,
+    "first_three_inputs": [
+      [
+        "scalar-2048-grow",
+        [
+          32,
+          7,
+          7,
+          0,
+          0,
+          1,
+          2048
+        ],
+        1238,
+        124
+      ],
+      [
+        "reserve-grows",
+        [
+          4096,
+          8,
+          8,
+          0,
+          0,
+          2,
+          4088
+        ],
+        3041,
+        290
+      ]
+    ]
+  },
+  "issue_disposition": {
+    "append": "https://github.com/vive-code-lang/vive/issues/137",
+    "map": "https://github.com/vive-code-lang/vive/issues/138",
+    "map_report_repair": "dcb9feadcbafbc6b50a4ce6cc9a012f63ae88b1f"
+  },
+  "archives": [
+    "stdlib-octet-held-instructions-linux",
+    "stdlib-octet-source-instructions-linux"
+  ]
+}
