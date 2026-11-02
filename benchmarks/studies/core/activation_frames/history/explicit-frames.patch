@@ -1,0 +1,308 @@
+diff --git a/core/Vive/Values/Check/Effects.lean b/core/Vive/Values/Check/Effects.lean
+index 21ddb0c8b..6639bc053 100644
+--- a/core/Vive/Values/Check/Effects.lean
++++ b/core/Vive/Values/Check/Effects.lean
+@@ -85,7 +85,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
+   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
+   let unchanged := fun (success : Result Live) => do return (← success, s)
+   match op with
+-  | .joinStart => pure (s, s)
++  | .joinStart | .callStart => pure (s, s)
+   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
+   | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
+diff --git a/core/Vive/Values/Check/Resolve.lean b/core/Vive/Values/Check/Resolve.lean
+index 5d442fe46..336a2ca83 100644
+--- a/core/Vive/Values/Check/Resolve.lean
++++ b/core/Vive/Values/Check/Resolve.lean
+@@ -77,6 +77,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
+     if name.startsWith "fp." then return ← resolveScalar d name target args
+   match words with
+   | ["parallel dispatch"] => return .joinStart
++  | ["call admission"] => return .callStart
+   | ["set", x, a] => return .set (← dst x) (← w a)
+   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+   | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
+diff --git a/core/Vive/Values/IR/Program.lean b/core/Vive/Values/IR/Program.lean
+index bc45aa33a..31254f81f 100644
+--- a/core/Vive/Values/IR/Program.lean
++++ b/core/Vive/Values/IR/Program.lean
+@@ -63,6 +63,8 @@ def ScalarInstr.arithmetic : ScalarInstr → Bool
+ inductive Op where
+   /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
+   | joinStart
++  /-- Reserve control storage before transferring the following call's arguments. -/
++  | callStart
+   | scalar (dst : Nat) (instr : ScalarInstr)
+   | set (dst : Nat) (a : Arg)
+   | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
+@@ -127,7 +129,7 @@ def Op.mayFail : Op → Bool
+   | .compactOpen _ _ (.lit n) => n != 0
+   | .compactOpen _ _ (.reg _) => true
+   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
+-  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
++  | .joinStart | .callStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
+   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
+   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
+diff --git a/core/Vive/Values/Native/Emitter.lean b/core/Vive/Values/Native/Emitter.lean
+index 1c68a0978..05be51959 100644
+--- a/core/Vive/Values/Native/Emitter.lean
++++ b/core/Vive/Values/Native/Emitter.lean
+@@ -32,6 +32,7 @@ structure Emitter where
+   guardWordMapCapture : Bool := false
+   narrowWordExtrema : Bool := false
+   proc : CheckedProc
++  explicitFrame : Bool := false
+   argumentCount : Nat := proc.decl.args.length
+   valueInputs : List Nat := []
+   inputsByName : InputPlan := {}
+diff --git a/core/Vive/Values/Native/Instructions.lean b/core/Vive/Values/Native/Instructions.lean
+index 8c6f03101..12d572ee6 100644
+--- a/core/Vive/Values/Native/Instructions.lean
++++ b/core/Vive/Values/Native/Instructions.lean
+@@ -247,6 +247,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (String.intercalate " " writes) ++ " }"
+   | .joinStart => e.joined p (← Parallel.site e.proc pc)
++  | .callStart => throw "native: explicit call admission requires a supported recursive worker"
+   | .cmp f x y =>
+     let test := a x ++ cmpExpr f ++ a y
+     if let some choice := LiteralBranches.find? e.proc yes no then
+diff --git a/core/Vive/Values/Native/Operands.lean b/core/Vive/Values/Native/Operands.lean
+index 214f514a7..e95b93405 100644
+--- a/core/Vive/Values/Native/Operands.lean
++++ b/core/Vive/Values/Native/Operands.lean
+@@ -15,7 +15,11 @@ def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+   return s.ty
+ 
+ def Emitter.place (e : Emitter) (i : Nat) : String :=
+-  if e.valueInputs.contains i then "a" ++ toString i
++  if e.explicitFrame then
++    if e.valueInputs.contains i then "frame->a" ++ toString i
++    else if i < e.argumentCount then "(*frame->a" ++ toString i ++ ")"
++    else "frame->s" ++ toString i
++  else if e.valueInputs.contains i then "a" ++ toString i
+   else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
+   else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
+     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
+diff --git a/core/Vive/Values/Native/RecursiveFrames.lean b/core/Vive/Values/Native/RecursiveFrames.lean
+new file mode 100644
+index 000000000..7cfcad123
+--- /dev/null
++++ b/core/Vive/Values/Native/RecursiveFrames.lean
+@@ -0,0 +1,113 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Native.Instructions
++
++/-! A native self-call can suspend a frame at its two checked successors.
++    Older frames stay at the same address while descendants borrow their slots. -/
++namespace Vive.Values.Native.RecursiveFrames
++
++open Instructions
++
++private structure CallSite where
++  pc : Nat
++  actuals : List Nat
++  yes : Nat
++  no : Nat
++  unstarted : Nat
++
++private def coreOp : Op → Bool
++  | .set .. | .bin .. | .cmp .. | .select .. | .countZeros .. | .divmod ..
++  | .move .. | .drop .. | .pack .. | .unpack .. | .init .. | .len .. | .capacity ..
++  | .reserve .. | .alloc .. | .load .. | .store .. => true
++  | _ => false
++
++private def calls? (p : Checked) (e : Emitter) (code : List (Instr × Nat)) : Option (List CallSite) := do
++  guard <| code.any (fun (i,_) => i matches .step .callStart ..)
++  let d := e.proc.decl
++  guard <| d.foreignSymbol.isNone && d.tabulate.isNone && e.stores.isNone &&
++    e.finiteRow.isNone && d.locals.all (·.byteLiteral.isNone) &&
++    d.args.all (fun s => s.loanFrom.isNone && !s.ty.isBorrowed)
++  let mut sites := []
++  for (ins,pc) in code do
++    match ins with
++    | .step .callStart next _ =>
++      guard <| next == pc+1 && (e.proc.code[next]?).any (fun i => i matches .step (.call ..) ..)
++    | .step (.call name _ args []) yes no =>
++      if name != d.name then
++        -- A foreign leaf returns to this same activation.
++        let leaf ← p.findProc? name
++        guard <| leaf.decl.foreignSymbol.isSome && !e.faulty.contains name
++        continue
++      guard (pc > 0)
++      let some (.step .callStart entry unstarted) := e.proc.code[pc-1]? | failure
++      guard <| entry == pc && name == d.name && args.zipIdx.all (fun (arg, i) =>
++        e.valueInputs.contains i || args.count arg == 1)
++      -- Only a successful reservation can reach the private call instruction.
++      guard <| !code.any fun (other,i) => i != pc-1 &&
++        (other.mapEdges () (fun _ _ => ())).any (·.1 == pc)
++      guard (unstarted != pc)
++      sites := ⟨pc,args,yes,no,unstarted⟩ :: sites
++    | .step op .. => guard (coreOp op)
++    | .fault => failure
++    | _ => pure ()
++  guard (!sites.isEmpty)
++  return sites.reverse
++
++private def params (e : Emitter) : List String :=
++  e.proc.decl.args.zipIdx.map fun (s,i) =>
++    "    " ++ e.layout.ctype s.ty ++ (if e.valueInputs.contains i then " a" else " *a") ++ toString i ++ ";"
++
++private def pushFrame (e : Emitter) (s : CallSite) : Statement := Id.run do
++  let mut stmt : Statement := "{\n    if (!page || used == page_count) {\n      Page *next = VV_FRAME_ALLOC(sizeof *next);\n      if (!next) "
++  stmt := stmt ++ go s.unstarted ++ "\n      next->previous = page; page = next; used = 0;\n    }\n    Frame *child = &page->slots[used++];\n    child->parent = frame;\n    child->resume = " ++ toString s.pc ++ ";\n"
++  for (slot,i) in s.actuals.zipIdx do
++    let operand := e.place slot
++    let addr := if e.valueInputs.contains i then operand else "&(" ++ operand ++ ")"
++    stmt := stmt ++ "    child->a" ++ toString i ++ " = " ++ addr ++ ";\n"
++  return stmt ++ "    frame = child; " ++ go 0 ++ "\n  }"
++
++private def dispatch (sites : List CallSite) : Statement := Id.run do
++  let mut stmt : Statement := Statement.mark "resume" ++ " if (!frame->parent) return ok;\n  {\n    size_t saved = frame->resume;\n    frame = frame->parent;\n    if (--used == 0) {\n      Page *old = page; page = old->previous; VV_FRAME_FREE(old);\n      used = page ? page_count : 0;\n    }\n    switch (saved) {"
++  for (s,i) in sites.zipIdx do
++    let arm := if i == 0 then "default:" else "case " ++ toString s.pc ++ ":"
++    stmt := stmt ++ "\n    " ++ arm ++ " if (ok) " ++ go s.yes ++ " " ++ go s.no
++  return stmt ++ "\n    }\n  }"
++
++def render? (p : Checked) (e : Emitter) (prototype : String)
++    (code : List (Instr × Nat)) : Result (Option String) := do
++  let some sites := calls? p e code | return none
++  let framed : Emitter := {
++    layout := e.layout
++    names := e.names
++    faulty := []
++    proc := e.proc
++    valueInputs := e.valueInputs
++    inputsByName := e.inputsByName
++    explicitFrame := true
++    ranges := {} }
++  let locals := e.proc.decl.locals.zipIdx.map fun (slot,j) =>
++    "    " ++ e.layout.ctype slot.ty ++ " s" ++ toString (e.argumentCount + j) ++ ";"
++  let fields := params e ++ locals
++  let paramsInit := e.proc.decl.args.zipIdx.map fun (_,i) =>
++    s!"  root.a{i} = a{i};"
++  let start := ["#include \"frames.h\"", prototype ++ " {",
++    "  typedef struct Frame Frame;", "  struct Frame {", "    Frame *parent;", "    size_t resume;"] ++
++    fields ++ ["  };", "  enum { page_count = 32 };",
++    "  typedef struct Page { struct Page *previous; Frame slots[page_count]; } Page;",
++    "  Frame root, *frame = &root;", "  Page *page = NULL;", "  size_t used = 0;", "  bool ok;",
++    "  root.parent = NULL;"] ++ paramsInit
++  let mut body : List Statement := []
++  for (ins, pc) in code do
++    let stmt ← match ins with
++      | .ret ok => pure <| (if ok then "ok = true; " else "ok = false; ") ++ Statement.jump "resume"
++      | .jump dst => pure (go dst)
++      | .step .callStart yes _ => pure (go yes)
++      | .step op yes no =>
++        match sites.find? (·.pc == pc) with
++        | some s => pure (pushFrame framed s)
++        | none => emitOp p framed [] pc op yes no none {} false
++      | .fault => throw "unexpected fault in explicit recursive frame"
++    body := (Statement.mark (label pc) ++ " " ++ stmt) :: body
++  let lines := [("  " ++ go 0)] ++ body.reverse ++ [dispatch sites]
++  return some (String.intercalate "\n" start ++ "\n" ++ Statement.renderLines lines ++ "\n}")
++
++end Vive.Values.Native.RecursiveFrames
+diff --git a/core/Vive/Values/Native/WorkerBody.lean b/core/Vive/Values/Native/WorkerBody.lean
+index 6318a51d7..582a76339 100644
+--- a/core/Vive/Values/Native/WorkerBody.lean
++++ b/core/Vive/Values/Native/WorkerBody.lean
+@@ -3,6 +3,7 @@ import Vive.Values.CLayout.Types
+ import Vive.Values.Native.Emitter
+ import Vive.Values.Parallel.Site
+ import Vive.Values.Native.Instructions
++import Vive.Values.Native.RecursiveFrames
+ import Vive.Values.Native.RecordValidation
+ import Vive.Values.Native.LinearByteFold
+ import Vive.Values.Native.WorkerPrototype
+@@ -564,6 +565,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
+   if let some body ← e.residentBody? p prototype then return (body,none)
+   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
+   let code ← e.proc.reachable
++  if let some body ← RecursiveFrames.render? p e prototype code then return (body,none)
+   let folds := LinearByteFold.plans p read prepared e.proc code
+   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
+   return (← e.emitWorker p read prototype code folds sites, symbols)
+diff --git a/core/Vive/Values/Reference/Primitive.lean b/core/Vive/Values/Reference/Primitive.lean
+index 58d250f84..216129635 100644
+--- a/core/Vive/Values/Reference/Primitive.lean
++++ b/core/Vive/Values/Reference/Primitive.lean
+@@ -15,6 +15,7 @@ structure RunPolicy where
+   denyAttempt : Option Nat := none
+   /-- The serial reference schedule can exercise the original, untouched dispatch failure. -/
+   admitParallel : Bool := true
++  admitCallFrame : Bool := true
+ 
+ namespace Reference
+ 
+@@ -265,6 +266,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
+     if d == 0 then return ⟨false, slots, mem⟩
+     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
+   | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
++  | .callStart => return ⟨policy.admitCallFrame, slots, mem⟩
+   | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
+   | .lookup index table => do
+     let i := (← readArg slots (.reg index)).toNat
+diff --git a/core/Vive/Values/ScalarInputs/Forwarding.lean b/core/Vive/Values/ScalarInputs/Forwarding.lean
+index 45bc7b365..24564f1b8 100644
+--- a/core/Vive/Values/ScalarInputs/Forwarding.lean
++++ b/core/Vive/Values/ScalarInputs/Forwarding.lean
+@@ -8,7 +8,7 @@ namespace Vive.Values.ScalarInputs
+     A derived comparator receives both references and its result. -/
+ def written (ok : Bool) : Op → Option (List Nat)
+   -- Dispatch chooses an edge. The worker calls account for their own writes.
+-  | .joinStart => some []
++  | .joinStart | .callStart => some []
+   | .init dst _ | .sinit dst _ | .readRef dst _ | .borrowField dst .. | .openSlice dst .. => some [dst]
+   | .relateRefs _ dst a b => some [a,b,dst]
+   | op => Range.writtenSlots ok op
+diff --git a/core/Vive/Values/Syntax/CallResults.lean b/core/Vive/Values/Syntax/CallResults.lean
+index c865749a5..90e6451f9 100644
+--- a/core/Vive/Values/Syntax/CallResults.lean
++++ b/core/Vive/Values/Syntax/CallResults.lean
+@@ -15,8 +15,15 @@ private def resultArguments : List String → Result (List (String × Option Str
+ def appendCall (records : List Record) (p : Proc) (line : Line) (callee : String) (rest : List String) : Result Proc := do
+   let elaborate := if records.isEmpty then rest.contains "=>"
+     else rest.any (fun s => s == "=>" || FieldProjection.candidate s)
+-  unless elaborate do return { p with body := p.body.push line }
+   let (args, edge) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
++  let (edge, reserve) := match edge with
++    | ["->", yes, no, unstarted] =>
++      (["->", yes, no], fun (proc : Proc) =>
++        {proc with body := proc.body.push {location := line.location, words := ["call admission", "else", unstarted]}})
++    | other => (other, id)
++  unless elaborate do
++    let proc := reserve p
++    return {proc with body := proc.body.push {line with words := "call" :: callee :: (args ++ edge)}}
+   let plain := fun words => ({ location := line.location, words } : Line)
+   let mut proc := p
+   let mut actuals := #[]
+@@ -36,6 +43,7 @@ def appendCall (records : List Record) (p : Proc) (line : Line) (callee : String
+       proc ← FieldProjection.read records proc line root fields word
+       actuals := actuals.push word
+     else actuals := actuals.push src
++  proc := reserve proc
+   if results.isEmpty then
+     return { proc with body := proc.body.push { line with words := "call" :: callee :: (actuals.toList ++ edge) } }
+   let (suffix, success) := match edge with
+diff --git a/core/runtime/frames.h b/core/runtime/frames.h
+new file mode 100644
+index 000000000..1937740b8
+--- /dev/null
++++ b/core/runtime/frames.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_FRAMES_H
++#define VIVE_FRAMES_H
++#include <stdlib.h>
++
++/* Control storage is reserved before any call arguments change hands. */
++#ifndef VV_FRAME_ALLOC
++#define VV_FRAME_ALLOC malloc
++#endif
++#ifndef VV_FRAME_FREE
++#define VV_FRAME_FREE free
++#endif
++#endif

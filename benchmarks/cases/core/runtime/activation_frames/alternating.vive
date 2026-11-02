@@ -1,0 +1,42 @@
+resource Ticket contents:buffer<word>
+
+private proc walk in val depth:word out?:word ok out err -
+  locals held:buffer<word> ticket:Ticket next:word lower?:word parity:word
+  eq depth 0 else enter
+  set out 5
+  return ok
+enter:
+  buffer.init held 1 ?
+  pack ticket held
+  sub next depth 1
+  and parity depth 1
+  eq parity 0 -> even odd
+even:
+  call walk next lower -> returned_even recover
+returned_even:
+  add out lower 3
+  unpack ticket held
+  drop held
+  return ok
+odd:
+  call walk next lower -> returned_odd refused
+returned_odd:
+  add out lower 7
+  unpack ticket held
+  drop held
+  return ok
+recover:
+  unpack ticket held
+  drop held
+  set out 1000
+  return ok
+refused:
+  unpack ticket held
+  drop held
+  return err
+end
+
+proc root in val depth:word out?:word ok out err -
+  call walk depth out ?
+  return ok
+end

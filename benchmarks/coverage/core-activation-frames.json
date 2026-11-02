@@ -1,0 +1,43 @@
+[
+  {
+    "source": "benchmarks/cases/core/runtime/activation_frames/alternating.vive",
+    "title": "Retained owning buffers across alternating recursive continuations",
+    "metrics": [
+      "complete native call ns",
+      "observable data-buffer allocations and releases",
+      "native object and linked text bytes",
+      "bounded-stack outcome"
+    ],
+    "evidence": [
+      "benchmarks/cases/core/runtime/activation_frames/alternating.vive",
+      "benchmarks/cases/core/runtime/activation_frames/baseline.cpp",
+      "benchmarks/cases/core/runtime/activation_frames/baseline.rs",
+      "a255992e6:core/Vive/Values/Native/Emitter.lean",
+      "benchmarks/studies/core/activation_frames/README.md"
+    ],
+    "cases": [
+      "core-activation-frames-0",
+      "core-activation-frames-1",
+      "core-activation-frames-32",
+      "core-activation-frames-33",
+      "core-activation-frames-255",
+      "core-activation-frames-1024"
+    ],
+    "scope": "Hold one allocated word buffer in each recursive frame. The six measured depths preserve the original zero, singleton, parity, growth and deep return paths. The four-arm native cases compare selected Vive issuers with direct Clang C++ and Rust. The diagnostic retains the direct and iterative language controls, counts data buffers through the original allocation hooks, records compiled and linked ELF sections and can replay 25,000-deep calls on a 512 KiB stack.",
+    "id": "core-activation-frame-cost",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/activation_frames/replay.py"
+      ]
+    },
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Rust",
+      "GNU binutils"
+    ]
+  }
+]
