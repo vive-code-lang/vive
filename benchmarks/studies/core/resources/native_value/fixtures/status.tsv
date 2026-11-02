@@ -1,0 +1,7 @@
+upstream/short	upstream/canonical	01711204002f80ff	8
+upstream/short-view-0	upstream/bounded-view	01711204002f80ffa56d81	0
+upstream/v0-version-nonminimal	upstream/version-or-implicit-v0	920020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f	35
+upstream/ver2-codec	upstream/version-or-implicit-v0	0271	2
+upstream/ver0-codec	upstream/version-or-implicit-v0	0071	2
+upstream/short-view-2	upstream/bounded-view	01711204002f80ffa56d81	2
+upstream/v0-view-2	upstream/bounded-view	1220000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fa56d81	2
