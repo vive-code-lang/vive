@@ -411,7 +411,10 @@
       "std-slice-split-owner-alternating",
       "std-slice-split-owner-reverse-bounded"
     ],
-    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts.",
+    "studies": [
+      "stdlib-slice-split-resident-modes"
+    ]
   },
   {
     "source": "core/bench/slice-match/workload.vive",

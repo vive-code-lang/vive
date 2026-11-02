@@ -1,0 +1,34 @@
+[
+  {
+    "id": "stdlib-slice-split-resident-modes",
+    "source": "01f515bd7256523e3a7fa553367d3df6eb113e30:core/bench/slice-split/query/measure.py",
+    "title": "Prepared cursor, direct and Rust resident split modes",
+    "metrics": [
+      "state_query guest instructions",
+      "folded piece sizes and predicate-call count"
+    ],
+    "cases": [
+      "std-slice-split-word-dense",
+      "std-slice-split-word-reverse",
+      "std-slice-split-word-alternating",
+      "std-slice-split-word-bounded",
+      "std-slice-split-word-reverse-bounded",
+      "std-slice-split-owner-alternating",
+      "std-slice-split-owner-reverse-bounded"
+    ],
+    "scope": "Seven non-equality modes cover empty, single-remainder, forward, reverse, alternating and bounded split iterators on 4,096 and 65,536 word or owning elements at two link orders. The default marks six original processes. --full marks all 168, and --events regrade verifies the original three-way table.",
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/modes.md",
+      "benchmarks/studies/stdlib/split_equality/mode-observations.json.gz",
+      "benchmarks/studies/stdlib/split_equality/mode-qualification-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/split_equality/modes.py"
+      ]
+    }
+  }
+]

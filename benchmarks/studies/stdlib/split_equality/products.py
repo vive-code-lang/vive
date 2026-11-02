@@ -145,13 +145,17 @@ def build(args, clock, key):
     return record
 
 
-def prepare(args, families, cases):
+def prepare_actors(args, selected):
     pin, _, retained = TREATMENTS["public-probed"]
     args.cache = source_cache(args.cache, "split-equality",
                               [(args.cache / "sources" / (retained or pin), HERE / "source/probed-api.patch")])
     clock=common(args)
-    selected={
-        (families[tag][side],families[tag]["kind"],families[tag]["pattern"]) for tag,*_ in cases for side in ("left","right")}
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         builds=list(pool.map(lambda key:build(args,clock,key),sorted(selected)))
     return clock,builds
+
+
+def prepare(args, families, cases):
+    selected={
+        (families[tag][side],families[tag]["kind"],families[tag]["pattern"]) for tag,*_ in cases for side in ("left","right")}
+    return prepare_actors(args, selected)
