@@ -1,0 +1,680 @@
+--- a/core/Vive/Values/CLI/LocalExports.lean
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -34,7 +34,7 @@
+   let stems := symbols.map embeddedPrefix
+   let ieee := units.any (·.fpEnvironment)
+   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
+-  let mut providers : Std.HashMap String (List Foreign.Param) := {}
++  let mut providers : Std.HashMap String (List Bool) := {}
+   let mut declarations := #[]
+   for unit in units do
+     for (name, byValue) in unit.providers do
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -1,5 +1,4 @@
+ import Vive.Values.Syntax
+-import Vive.Values.Foreign
+ import Vive.Values.ScalarInputs
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+@@ -58,7 +57,7 @@
+     checkParams r.params
+     if let some root := r.anchor then
+       unless r.isPrivate && !r.isResource do throw "an anchored record must be private"
+-      unless root == .mutbytes do validTy p r.params false root
++      validTy p r.params false root
+     unique s!"field in '{r.name}'" (r.fields.map (·.name))
+     for f in r.fields do
+       atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
+@@ -100,22 +99,14 @@
+   for n in d.keyParams ++ d.orderParams do
+     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
+-  let mut mutablePositions : List Slot := []
+   for s in d.slots do
+     if let some root := s.ty.scopeRoot? p.records then
+       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
+       let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
+-      let view := if root == .mutbytes then Ty.mutbytes else .ref root
+-      unless parent.ty == view do throw s!"scoped record '{s.name}' needs {view.spelling}"
++      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+       if d.args.any (·.name == s.name) then
+         unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
+           throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+-        if root == .mutbytes then
+-          let overlaps := mutablePositions.any fun a => a.loanFrom == s.loanFrom &&
+-            ((a.live && s.live) || (d.liveOnExit true a && d.liveOnExit true s) ||
+-              (d.liveOnExit false a && d.liveOnExit false s))
+-          if overlaps then throw "simultaneously live mutable positions require distinct descriptors"
+-          mutablePositions := s :: mutablePositions
+   for a in d.args do
+     if (a.ty.scopeRoot? p.records).isSome then continue
+     if let some src := a.loanFrom then
+@@ -143,11 +134,9 @@
+     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
+   if let some symbol := d.foreignSymbol then
+     unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+-        d.locals.isEmpty && d.labels.isEmpty &&
++        d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
+         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
+-      throw "foreign leaves must be private, non-generic declarations without a body"
+-    for slot in d.args do
+-      discard <| Foreign.checkedParam d slot
++      throw "foreign leaves must be private, non-generic, word-only declarations without a body"
+     let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
+     let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
+       "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
+@@ -497,8 +486,14 @@
+     return .borrowLocal (← localRef d a (slotAt d src).ty) src
+   | ["ref.field", a, b, field] =>
+     let src ← i b
+-    let (index, ty) ← FieldProjection.field p.records d.origin (← refElem d src) field
+-    return .borrowField (← localRef d a ty) src index
++    let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
++    let record ← findRecord p name
++    if (record.isPrivate || record.isResource) && record.origin != d.origin &&
++        !record.readableFields.contains field then
++      throw s!"record '{name}' is private to its module"
++    let fields := record.fieldsAt args
++    let some index := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
++    return .borrowField (← localRef d a fields[index]!.ty) src index
+   | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
+   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
+   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
+@@ -711,8 +706,6 @@
+     if let some root := (slotAt d dst).loanFrom then
+       let parent ← slotIndex d root
+       read parent
+-      if (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+-        throw "mutable record position requires sole access to its descriptor"
+       pure (moved.set! dst (.borrowed parent))
+     else pure (mark moved dst true)
+   | .unpack src fields => unchanged do
+@@ -762,21 +755,11 @@
+     let callee ← findProc p name
+     let mut yes := s
+     let mut no := s
+-    let bindings := args.zip callee.args
+-    for (actual, formal) in bindings do
++    for (actual, formal) in args.zip callee.args do
+       requireState d s actual formal.live
+-      if formal.ty == .mutbytes then
+-        let passed := bindings.filterMap fun (index, arg) =>
+-          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some index else none
+-        unless ScopedRecords.coversMutableLoans s actual passed do
+-          throw "mutable byte call would bypass a live record position"
+       if let some source := formal.loanFrom then
+         let parent := args[← slotIndex callee source]!
+         if (formal.ty.scopeRoot? p.records).isSome then
+-          if formal.ty.scopeRoot? p.records == some .mutbytes then
+-            let position ← slotIndex callee source
+-            if windows.any (·.position == position) then
+-              throw "mutable record position requires the whole named descriptor"
+           let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
+           unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
+           if formal.live then ScopedRecords.checkSource s[actual]! parent
+--- a/core/Vive/Values/FieldProjection.lean
++++ /dev/null
+@@ -1,64 +0,0 @@
+-import Vive.Values.IR
+-import Vive.SourceSlots
+-
+-namespace Vive.Values.FieldProjection
+-
+-def field (records : List Record) (origin : String) (ty : Ty) (name : String) : Result (Nat × Ty) := do
+-  let .named recordName args := ty | throw "ref.field requires a reference to a record"
+-  let some r := records.find? (·.name == recordName) | throw s!"unknown record '{recordName}'"
+-  if (r.isPrivate || r.isResource) && r.origin != origin && !r.readableFields.contains name then
+-    throw s!"record '{recordName}' is private to its module"
+-  let fields := r.fieldsAt args
+-  let some i := fields.findIdx? (·.name == name) | throw s!"'{recordName}' has no field '{name}'"
+-  return (i, fields[i]!.ty)
+-
+-@[inline] def candidate (s : String) := s.utf8ByteSize ≥ 3 && s.contains '.'
+-
+-def path? (s : String) : Option (String × List String) := do
+-  guard (candidate s)
+-  let root :: first :: rest := s.splitOn "." | none
+-  guard ((root :: first :: rest).all fun n => (SourceSlots.identifier n).toOption.isSome)
+-  return (root, first :: rest)
+-
+-def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (instruction {pc})"
+-
+-def isActual (name : String) := name.startsWith "field '"
+-
+-/-- Emit a complete shared read before transferring any call arguments. Each
+-    field has its own privacy check; drop child references before their parents. -/
+-def read (records : List Record) (p : Proc) (line : Line) (root : String)
+-    (fields : List String) (dst : String) : Result Proc := do
+-  let some slot := p.slots.find? (·.name == root) | throw s!"unknown slot '{root}'"
+-  let plain := fun words => ({ location := line.location, words } : Line)
+-  let mut body := p.body
+-  let mut locals := #[]
+-  let mut drops := []
+-  let mut ty := slot.ty
+-  let mut parent := root
+-  let borrow := fun (label : String) (t : Ty) (i : Nat) =>
+-    ({ name := s!"reference to {label} (field read {p.body.size}.{i})",
+-       ty := Ty.ref t, location := some line.location } : Slot)
+-  match ty with
+-  | .ref elem => ty := elem
+-  | _ =>
+-    let view := borrow root ty locals.size
+-    locals := locals.push view
+-    body := body.push (plain ["ref.local", view.name, root])
+-    parent := view.name
+-    drops := [parent]
+-  for component in fields do
+-    let (_, childTy) ← field records p.origin ty component
+-    let view := borrow component childTy locals.size
+-    body := body.push (plain ["ref.field", view.name, parent, component])
+-    locals := locals.push view
+-    parent := view.name
+-    ty := childTy
+-    drops := parent :: drops
+-  unless ty == .word do throw s!"'{String.intercalate "." (root :: fields)}' is {ty.spelling}, expected word"
+-  -- An implicit actual joins the read-only call slots when ScalarInputs elaborates the body.
+-  let op := if isActual dst then "field input" else "ref.word"
+-  body := body.push (plain [op, dst, parent])
+-  for view in drops do body := body.push (plain ["drop", view])
+-  return { p with body, locals := p.locals ++ locals.toList }
+-
+-end Vive.Values.FieldProjection
+--- a/core/Vive/Values/Foreign.lean
++++ b/core/Vive/Values/Foreign.lean
+@@ -3,36 +3,6 @@
+ namespace Vive.Values
+ 
+ namespace Foreign
+-
+-/-- Checked words have their original value/output ABI. Byte views lend data and length. -/
+-inductive Param where
+-  | wordIn | wordOut | readBytes | writeBytes
+-  deriving BEq, Repr
+-
+-def param (s : Slot) : Param :=
+-  match s.ty with
+-  | .bytes => .readBytes
+-  | .mutbytes => .writeBytes
+-  | _ => if s.live then .wordIn else .wordOut
+-
+-def checkedParam (d : Proc) (s : Slot) : Result Param := do
+-  if s.ty.isByteView then
+-    unless d.foreignMode == .noescape do throw "foreign byte views require noescape"
+-    unless s.live && d.liveOnExit true s && d.liveOnExit false s do
+-      throw "foreign byte inputs must remain live on both exits"
+-  else unless s.ty == .word do
+-    throw "foreign leaves admit only words or retained noescape byte views"
+-  return param s
+-
+-theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
+-    checkedParam d s = .ok .writeBytes ↔
+-      d.foreignMode = .noescape ∧ s.live = true ∧
+-      d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
+-  cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
+-    cases n : d.liveOnExit false s <;>
+-    simp [checkedParam, param, Ty.isByteView, ty, m, l, y, n] <;>
+-    first | rfl | exact fun impossible => nomatch impossible
+-
+ 
+ /-- The C wrapper stages every vacant word and copies only words promised on
+     the exit the provider actually takes. -/
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -215,9 +215,6 @@
+ 
+ def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
+ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
+-
+-inductive ForeignMode where | localCall | noescape
+-  deriving BEq, DecidableEq, Repr, Inhabited
+ 
+ structure Proc where
+   name : String
+@@ -235,9 +232,9 @@
+   orderParams : List String := []
+   tabulate : Option TableSpec := none
+   byteMap : Option MapSpec := none
+-  /-- The host ABI, exit occupancy, marked noescape and lack of unwinding are trusted. -/
++  /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
++      of foreign unwinding are trusted assumptions, not a checked body. -/
+   foreignSymbol : Option String := none
+-  foreignMode : ForeignMode := .localCall
+   deriving Repr, Inhabited
+ 
+ def Proc.slots (p : Proc) := p.args ++ p.locals
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -397,18 +397,14 @@
+ def exportHeader (ieee : Bool) : String :=
+   "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
+ 
+-private def foreignParams (params : List Foreign.Param) : String :=
+-  cParameters (params.flatMap fun
+-    | .wordIn => ["uint64_t"]
+-    | .wordOut => ["uint64_t *"]
+-    | .readBytes => ["const uint8_t *", "size_t"]
+-    | .writeBytes => ["uint8_t *", "size_t"])
+-
+-def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
+-  s!"extern bool {symbol}({foreignParams params});"
+-
+-def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
+-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
++private def foreignParams (byValue : List Bool) : String :=
++  cParameters (byValue.map fun input => if input then "uint64_t" else "uint64_t *")
++
++def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
++  s!"extern bool {symbol}({foreignParams byValue});"
++
++def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
++  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+ 
+ /-- Definition locals cannot capture the external function being called. -/
+ private def foreignLocalPrefix (symbol : String) : String := Id.run do
+@@ -423,19 +419,11 @@
+   let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
+   let out := fun (i : Nat) => stem ++ "out" ++ toString i
+   let status := stem ++ "status"
+-  let byValue := fun i => ByteInputs.contains e.byteInputs e.proc.decl.name i
+-  let params := args.map fun (s, i) =>
+-    if s.ty.isByteView then
+-      "const " ++ e.layout.ctype s.ty ++ (if byValue i then " " else " *") ++ arg i
+-    else "uint64_t *restrict " ++ arg i
++  let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+   let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
+     cParameters params ++ ")"
+   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+-  let actuals := args.flatMap fun (s, i) =>
+-    if s.ty.isByteView then
+-      let view := arg i ++ (if byValue i then "." else "->")
+-      [view ++ "data", view ++ "len"]
+-    else [if s.live then "*" ++ arg i else "&" ++ out i]
++  let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
+     "    *" ++ arg i ++ " = " ++ out i ++ ";"
+   return signature ++ " {\n" ++ String.intercalate "\n"
+@@ -457,9 +445,9 @@
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
+   let generated := workers.zip (names.map (procName namePrefix names))
+-  let mut shapes : List (String × List Foreign.Param) := []
++  let mut shapes : List (String × List Bool) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
+       if symbol == exported then
+@@ -470,7 +458,7 @@
+           widths.any (fun width => signedName namePrefix width == symbol) ||
+           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+-      let shape := proc.decl.args.map Foreign.param
++      let shape := proc.decl.args.map (·.live)
+       if let some prior := shapes.lookup symbol then
+         unless prior == shape do
+           throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+@@ -756,7 +744,7 @@
+ structure RenderedExport where
+   symbol : String
+   code : String
+-  providers : List (String × List Foreign.Param)
++  providers : List (String × List Bool)
+   fpEnvironment : Bool
+ 
+ /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+--- a/core/Vive/Values/ScalarInputs.lean
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -1,6 +1,5 @@
+ import Vive.Values.Syntax
+ import Vive.Values.ByteLiterals
+-import Vive.Values.FieldProjection
+ import Vive.Values.RangeFacts
+ import Vive.Values.Foreign
+ 
+@@ -66,12 +65,10 @@
+ def expandLiterals (d : Proc) : Result Proc := do
+   let hasLiteral := d.body.any fun line => match line.words with
+     | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit || token.front == '"'
+-    | ["field input", _, _] => true
+     | _ => false
+   unless hasLiteral do return d
+   let mut values : Array UInt64 := #[]
+   let mut byteSlots : Array Slot := #[]
+-  let mut fieldSlots : Array Slot := #[]
+   let mut body := #[]
+   for line in d.body do
+     match line.words with
+@@ -89,11 +86,8 @@
+           names := names.push (literalSlot value)
+         else names := names.push actual
+       body := body.push { line with words := "call" :: callee :: (names.toList ++ suffix) }
+-    | ["field input", dst, src] =>
+-      fieldSlots := fieldSlots.push { name := dst, ty := .word, location := some line.location }
+-      body := body.push { line with words := ["ref.word", dst, src] }
+     | _ => body := body.push line
+-  if values.isEmpty && byteSlots.isEmpty && fieldSlots.isEmpty then return d
++  if values.isEmpty && byteSlots.isEmpty then return d
+   let slots : List Slot := values.toList.map fun value =>
+     { name := literalSlot value, ty := .word, location := some d.location }
+   let reserved := fun (s : String) => s.startsWith "(call word "
+@@ -102,7 +96,7 @@
+   let initializers : Array Line := values.map fun value =>
+     { location := d.location, words := ["set", literalSlot value, toString value] }
+   return { d with
+-    locals := d.locals ++ byteSlots.toList ++ slots ++ fieldSlots.toList
++    locals := d.locals ++ byteSlots.toList ++ slots
+     body := initializers ++ body
+     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
+ 
+@@ -124,9 +118,7 @@
+     if selected.isEmpty then continue
+     let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+     for (slot, position) in selected do
+-      let actual := slots[slot]!.name
+-      let what := if FieldProjection.isActual actual then actual
+-        else if slot ≥ firstLiteral then "a word literal" else s!"repeated '{actual}'"
++      let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
+       problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
+ 
+ end Vive.Values.ScalarInputs
+--- a/core/Vive/Values/ScopedRecords.lean
++++ b/core/Vive/Values/ScopedRecords.lean
+@@ -13,17 +13,6 @@
+   | _ => none
+ 
+ namespace ScopedRecords
+-
+-/-- A mutable descriptor crosses a call only with every live position on it. -/
+-def coversMutableLoans (state : Array SlotState) (root : Nat) (passed : List Nat) : Bool :=
+-  (List.range state.size).all fun i => state[i]! != .borrowed root || passed.contains i
+-
+-theorem covered_mutable_position {state : Array SlotState} {root i : Nat} {passed : List Nat}
+-    (covered : coversMutableLoans state root passed = true) (valid : i < state.size)
+-    (held : state[i]! = .borrowed root) : passed.contains i = true := by
+-  unfold coversMutableLoans at covered
+-  have result := List.all_eq_true.mp covered i (List.mem_range.mpr valid)
+-  simpa [held] using result
+ 
+ /-- Only the same view slot can move or advance an already-live position. -/
+ def checkSource (held : SlotState) (root : Nat) : Result Unit :=
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -1,7 +1,6 @@
+ import Vive.Values.Aliases
+ import Vive.Values.LayoutFamilies
+ import Vive.Values.LiteralTable
+-import Vive.Values.Syntax.CallResults
+ 
+ /-! Source declarations for checked values. Imports and nominal names are resolved
+     across the linked files before instruction checking. -/
+@@ -132,20 +131,13 @@
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+            isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList, anchor }
+ 
+-private def appendInstruction (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
+-  match ln.words with
+-  | "call" :: target :: args =>
++private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
++  if let "call" :: target :: _ := ln.words then
+     let (_, spellings) ← nameArg target
+-    let line := { ln with resolvedCall := some (← spellings.mapM (resolve p.params)) }
+-    Syntax.appendCall records p line target args
+-  | ["set", dst, src] =>
+-    if !records.isEmpty then
+-      if let some (root, fields) := FieldProjection.path? src then
+-        return ← FieldProjection.read records p ln root fields dst
+-    return { p with body := p.body.push ln }
+-  | _ => return { p with body := p.body.push ln }
+-
+-private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
++    return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
++  return ln
++
++private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+   match ln.words with
+   | "tabulate" :: config =>
+     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
+@@ -167,9 +159,9 @@
+       if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
+       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
+       if rest.isEmpty then return p
+-      return ← appendInstruction resolve records p { ln with words := rest }
++      return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
+     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
+-    return ← appendInstruction resolve records p ln
++    return { p with body := p.body.push (← instruction resolve p.params ln) }
+   | [] => return p
+ 
+ private structure RawProc where
+@@ -182,7 +174,6 @@
+   mapArgs : Option (List String) := none
+   tableWidth : Option WordWidth := none
+   foreignSymbol : Option String := none
+-  foreignMode : ForeignMode := .localCall
+   deriving Inhabited
+ 
+ private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+@@ -241,8 +232,6 @@
+       | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln true args] }
+       | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
+       | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
+-      | "private" :: "foreign" :: "trusted" :: "nounwind" :: "noescape" :: "proc" :: name :: "c" :: symbol :: sig =>
+-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, foreignMode := .noescape }] }
+       | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
+         doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
+       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
+@@ -276,14 +265,14 @@
+   let files ← load path (← IO.mkRef [])
+   return files.any (fun (_, source) => usesStorage source)
+ 
+-private def procedure (resolve : Resolve) (records : List Record) (file : String) (raw : RawProc) : Result Proc := do
++private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Result Proc := do
+   let loc := raw.header.location
+   if let some spec := raw.byteMap then return spec.elaborate raw.name file loc raw.isPrivate
+   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+   if let some symbol := raw.foreignSymbol then
+-    return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
+-  for ln in raw.body do p ← problemAt ln.location (appendLine resolve records p ln)
++    return { p with foreignSymbol := some symbol }
++  for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
+   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
+   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
+   return p
+@@ -358,7 +347,7 @@
+         if let some args := d.mapArgs then
+           problemAt d.header.location (rawMaps sets d.header d.isPrivate args)
+         else pure [d]
+-      raw.mapM (procedure resolve records f.path)
++      raw.mapM (procedure resolve f.path)
+     discard <| ProcedureScope.index procs
+     return { records, procs }
+ 
+--- a/core/Vive/Values/Syntax/CallResults.lean
++++ /dev/null
+@@ -1,49 +0,0 @@
+-import Vive.Values.FieldProjection
+-
+-namespace Vive.Values.Syntax
+-
+-private def resultArguments : List String → Result (List (String × Option String))
+-  | [] => return []
+-  | "=>" :: _ | [_, "=>"] => throw "expected a word on each side of '=>'"
+-  | src :: "=>" :: dst :: rest => do
+-    if dst == "=>" then throw "expected a result word after '=>'"
+-    return (src, some dst) :: (← resultArguments rest)
+-  | arg :: rest => return (arg, none) :: (← resultArguments rest)
+-
+-/-- Pass an input through a private word, then publish the result on success.
+-    Source labels are bound before the copies and after all writebacks. -/
+-def appendCall (records : List Record) (p : Proc) (line : Line) (callee : String) (rest : List String) : Result Proc := do
+-  let elaborate := if records.isEmpty then rest.contains "=>"
+-    else rest.any (fun s => s == "=>" || FieldProjection.candidate s)
+-  unless elaborate do return { p with body := p.body.push line }
+-  let (args, edge) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
+-  let plain := fun words => ({ location := line.location, words } : Line)
+-  let mut proc := p
+-  let mut actuals := #[]
+-  let mut results : Array (String × String) := #[]
+-  for (src, dst?) in ← resultArguments args do
+-    if let some dst := dst? then
+-      if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
+-      let word := s!"(call result {p.body.size} {actuals.size})"
+-      proc := { proc with locals := proc.locals ++ [{ name := word, ty := .word, location := some line.location }] }
+-      if let some (root, fields) := FieldProjection.path? src then
+-        proc ← FieldProjection.read records proc line root fields word
+-      else proc := { proc with body := proc.body.push (plain ["set", word, src]) }
+-      actuals := actuals.push word
+-      results := results.push (dst, word)
+-    else if let some (root, fields) := FieldProjection.path? src then
+-      let word := FieldProjection.actual src callee proc.body.size
+-      proc ← FieldProjection.read records proc line root fields word
+-      actuals := actuals.push word
+-    else actuals := actuals.push src
+-  if results.isEmpty then
+-    return { proc with body := proc.body.push { line with words := "call" :: callee :: (actuals.toList ++ edge) } }
+-  let (suffix, success) := match edge with
+-    | ["->", yes, no] => (["else", no], some yes)
+-    | _ => (edge, none)
+-  let mut body := proc.body.push { line with words := "call" :: callee :: (actuals.toList ++ suffix) }
+-  for (dst, word) in results do body := body.push (plain ["set", dst, word])
+-  if let some label := success then body := body.push (plain ["jump", label])
+-  return { proc with body }
+-
+-end Vive.Values.Syntax
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -80,24 +80,6 @@
+   return err
+ end
+ 
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+-
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,14 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+-
+-# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
+-proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
+-  locals mask:word
+-  sar mask value 63 64
+-  xor magnitude value mask
+-  sub magnitude magnitude mask
+-  return ok
+-end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -36,22 +27,6 @@
+   return ok
+ end
+ 
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+-
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -75,53 +50,3 @@
+   lt a b ?
+   return ok
+ end
+-
+-# Compare elapsed time with an unsigned duration across the entire signed clock range.
+-proc i64_elapsed_lt in current:word start:word duration:word ok = err =
+-  locals elapsed:word
+-  call i64_lt current start -> before forward
+-forward: sub elapsed current start
+-  lt elapsed duration ?
+-before: return ok
+-end
+-
+-# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
+-# can span more than a signed word and the duration itself can be negative.
+-proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
+-  locals distance:word magnitude:word room:word
+-  call i64_lt current start -> earlier later
+-later: call i64_lt duration 0 -> zero elapsed
+-elapsed: sub distance current start
+-  le duration distance -> zero subtract
+-subtract: sub left duration distance
+-  return ok
+-earlier: sub distance start current
+-  call i64_lt duration 0 -> negative positive
+-positive: sub room 0x7fffffffffffffff duration
+-  le distance room -> sum high
+-sum: add left distance duration
+-  return ok
+-negative: sub magnitude 0 duration
+-  le distance magnitude -> zero difference
+-difference: sub distance distance magnitude
+-  le distance 0x7fffffffffffffff -> exact high
+-exact: set left distance
+-  return ok
+-high: set left 0x7fffffffffffffff
+-  return ok
+-zero: set left 0
+-  return ok
+-end
+-
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
+-  return ok
+-end

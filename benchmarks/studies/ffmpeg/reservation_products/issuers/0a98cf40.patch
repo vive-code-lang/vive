@@ -1,0 +1,49 @@
+--- a/core/Vive/Values/LiteralTable.lean
++++ b/core/Vive/Values/LiteralTable.lean
+@@ -1,4 +1,4 @@
+-import Vive.Values.ByteLiterals
++import Vive.Values.IR
+ 
+ /-! A dense literal table is a checked in-place word procedure. The immutable
+     data belongs to its lookup instruction, rather than to runtime storage. -/
+@@ -22,14 +22,6 @@
+ 
+ private def WordWidth.maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+ 
+-private def WordWidth.byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
+-  unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
+-  let bytes ← ByteLiterals.decode (token.drop 2)
+-  let count := width.bits / 8
+-  unless bytes.size == count do
+-    throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
+-  return bytes.foldl (fun word byte => (word <<< 8) ||| byte.toUInt64) 0
+-
+ def WordTable.check (t : WordTable) : Result Unit := do
+   TableSpec.checkCount t.words.size
+   let max := t.width.maxWord
+@@ -45,9 +37,7 @@
+       let i := data.size
+       let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
+       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+-      let n ← match ← (wordLiteral? token).mapError atRow with
+-        | some n => pure n
+-        | none => (width.byteEntry token).mapError atRow
++      let some n ← (wordLiteral? token).mapError atRow | throw <| atRow s!"expected a word literal, got '{token}'"
+       if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
+       data := data.push n
+   if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -41,12 +41,3 @@
+   set out 0
+   return ok
+ end
+-
+-# Compare signed machine words without consuming either input.
+-proc i64_lt in left:word right:word ok = err =
+-  locals a:word b:word
+-  xor a left 0x8000000000000000
+-  xor b right 0x8000000000000000
+-  lt a b ?
+-  return ok
+-end

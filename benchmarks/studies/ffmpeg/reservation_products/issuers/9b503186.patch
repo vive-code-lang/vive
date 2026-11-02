@@ -1,0 +1,804 @@
+--- a/core/Vive/IEEE.lean
++++ b/core/Vive/IEEE.lean
+@@ -100,17 +100,6 @@
+ def negate (p : Precision) (a : Raw p) : Raw p :=
+   a ^^^ BitVec.ofNat p.width (2^(p.width-1))
+ 
+-/-- An ordered comparison is unordered on either NaN. For non-NaNs,
+-    the signed magnitude encoding is monotonic and identifies both zeros. -/
+-def orderedLT (p : Precision) (a b : Raw p) : Option Bool :=
+-  match decode p a, decode p b with
+-  | .nan .., _ | _, .nan .. => none
+-  | _, _ =>
+-    let key := fun (x : Raw p) =>
+-      let sign := 2^(p.width-1)
+-      if x.toNat < sign then Int.ofNat x.toNat else -Int.ofNat (x.toNat - sign)
+-    some (decide (key a < key b))
+-
+ def add (p : Precision) (a b : Raw p) := finish p (sum (decode p a) (decode p b))
+ def sub (p : Precision) (a b : Raw p) := add p a (negate p b)
+ def mul (p : Precision) (a b : Raw p) := finish p (product (decode p a) (decode p b))
+--- a/core/Vive/Values/ByteMap.lean
++++ b/core/Vive/Values/ByteMap.lean
+@@ -57,50 +57,12 @@
+   [s!"bytes.write {view} written {layoutName layout} sample else refused",
+    s!"add written written {layout.bytes}"]
+ 
+-private def mapProcedure (spec : MapSpec) (name origin location : String) (isPrivate : Bool)
+-    (views : List (String × Ty)) (locals : List String) (blocks : List (String × List String)) : Proc := Id.run do
++def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
+     ({ name, ty, live, location := some location } : Slot)
+-  let mut labels := []
+-  let mut body := #[]
+-  for (label, lines) in blocks do
+-    if !label.isEmpty then labels := (label, body.size) :: labels
+-    for line in lines do
+-      body := body.push { location, words := line.splitOn " " }
+-  let inputs := views.map (fun (n, ty) => slot n ty true) ++
+-    (if spec.capturesWord then [slot "context" .word true] else [])
+-  let names := inputs.map (·.name)
+-  return {
+-    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
+-    args := inputs ++ [slot "out" .word false], locals := locals.map (fun n => slot n .word false),
+-    yes := names ++ ["out"], no := names, byteMap := some spec }
+-
+-/-- Zip views in destination order. Each read, mapper and write takes its ordinary
+-    refusal edge, so an incomplete final element preserves the completed prefix. -/
+-private def zipProcedure (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+-  let inputs := (spec.input :: spec.zipInputs).zipIdx
+-  let views := inputs.map (fun (_, i) => (s!"src{i}", Ty.bytes)) ++ [("dst", .mutbytes)]
+-  let locals := ["length", "written"] ++ inputs.flatMap (fun (_, i) => [s!"read{i}", s!"sample{i}"]) ++
+-    (if spec.capturesWord then ["arg"] else [])
+-  let loads := inputs.flatMap fun (layout, i) =>
+-    [s!"bytes.read sample{i} src{i} read{i} {layoutName layout} else refused",
+-     s!"add read{i} read{i} {layout.bytes}"]
+-  let args := inputs.map (fun (_, i) => s!"sample{i}") ++ (if spec.capturesWord then ["arg"] else [])
+-  let invoke := (if spec.capturesWord then ["set arg context"] else []) ++
+-    [s!"call {spec.mapper} {String.intercalate " " args} else refused"]
+-  let blocks := [
+-    ("", ["bytes.len length dst", "set written 0"] ++ inputs.map (fun (_,i) => s!"set read{i} 0")),
+-    ("loop", ["lt written length -> element done"]),
+-    ("element", loads ++ invoke ++ [s!"bytes.write dst written {layoutName spec.output} sample0 else refused",
+-      s!"add written written {spec.output.bytes}", "jump loop"]),
+-    ("done", ["set out written", "return ok"]), ("refused", ["return err"])]
+-  return mapProcedure spec name origin location isPrivate views locals blocks
+-
+-def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+-  if !spec.zipInputs.isEmpty then return zipProcedure spec name origin location isPrivate
+   let (src, dst, views) := if spec.inPlace then
+-    ("plane", "plane", [("plane", Ty.mutbytes)])
+-  else ("src", "dst", [("src", Ty.bytes), ("dst", Ty.mutbytes)])
++    ("plane", "plane", [slot "plane" .mutbytes true])
++  else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
+   let capacity := if spec.inPlace then [] else [
+     s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
+     "le count capacity else refused"]
+@@ -120,22 +82,30 @@
+     ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
+     ("done", ["set out written", "return ok"]),
+     ("refused", ["return err"])]
++  let mut labels := []
++  let mut body := #[]
++  for (label, lines) in blocks do
++    if !label.isEmpty then labels := (label, body.size) :: labels
++    for line in lines do
++      body := body.push { location, words := line.splitOn " " }
++  let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
++  let names := inputs.map (·.name)
+   let locals := ["length", "count", "residue", "read", "written", "sample"] ++
+     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capturesWord then ["arg"] else [])
+-  return mapProcedure spec name origin location isPrivate views locals blocks
++  return {
++    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
++    args := inputs ++ [slot "out" .word false],
++    locals := locals.map (fun n => slot n .word false), yes := names ++ ["out"], no := names,
++    byteMap := some spec }
+ 
+ /-- Only the scalar's interface is constrained. A mapper can allocate, refuse,
+     or fault under ordinary checked call semantics. -/
+ def MapSpec.checkMapper (spec : MapSpec) (p : Program) : Result Unit := do
+-  if !spec.zipInputs.isEmpty && (spec.reverseInput || spec.inPlace) then
+-    throw "a zipped map needs a separate forward destination"
+   if spec.reverseInput && spec.inPlace then
+     throw "reverse map requires a separate, disjoint destination"
+   let some d := p.procs.find? (·.name == spec.mapper) | throw s!"unknown map procedure '{spec.mapper}'"
+-  let shape := if !spec.zipInputs.isEmpty then "one word per zip input" ++
+-    (if spec.capturesWord then " and one captured word" else "")
+-    else if spec.capturesWord then "the element word and one captured word" else "one in-place word"
+-  unless d.args.length == 1 + spec.zipInputs.length + (if spec.capturesWord then 1 else 0) do
++  let shape := if spec.capturesWord then "the element word and one captured word" else "one in-place word"
++  unless d.args.length == (if spec.capturesWord then 2 else 1) do
+     throw s!"map procedure '{d.name}' must accept {shape}"
+   unless d.params.isEmpty && d.args.all (fun x => x.ty == .word && x.live &&
+       d.yes.contains x.name && d.no.contains x.name) do
+--- a/core/Vive/Values/CLI/LocalExports.lean
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -33,7 +33,6 @@
+   unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
+   let stems := symbols.map embeddedPrefix
+   let ieee := units.any (·.fpEnvironment)
+-  let zipRuntime := units.any (·.zipRuntime)
+   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
+   let mut providers : Std.HashMap String (List Foreign.Param) := {}
+   let mut declarations := #[]
+@@ -43,8 +42,6 @@
+         throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
+       if ieee && (name.startsWith "vv_ieee_" || ["fma","fmaf"].contains name) then
+         throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
+-      if zipRuntime && Native.ZipMap.runtimeSymbol name then
+-        throw s!"foreign C symbol '{name}' conflicts with the zip runtime"
+       if let some prior := providers[name]? then
+         unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
+       else
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -422,10 +422,6 @@
+     let [a] := args | throw "fp.bits expects one floating operand"
+     let (i,p) ← floatSlot d a
+     return .scalar (← typedSlot d dst .word) (.bits p i)
+-  if name == "fp.lt" then
+-    let [a,b] := args | throw "fp.lt expects two floating operands"
+-    let (i,p) ← floatSlot d a
+-    return .scalar (← typedSlot d dst .word) (.lt p i (← typedSlot d b (.fp p)))
+   let (i,p) ← floatSlot d dst
+   let r := fun n => typedSlot d n (.fp p)
+   let instr ← match name, args with
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -211,8 +211,6 @@
+   mapper : String
+   capturesWord : Bool := false
+   reverseInput : Bool := false
+-  /-- Additional read-only views in a destination-driven, pointwise zip. -/
+-  zipInputs : List ByteLayout := []
+   deriving Repr, Inhabited
+ 
+ def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
+@@ -311,7 +309,6 @@
+   | ofWord (p : IEEE.Precision) (a : Arg)
+   | convert (src dst : IEEE.Precision) (a : Nat)
+   | neg (p : IEEE.Precision) (a : Nat)
+-  | lt (p : IEEE.Precision) (a b : Nat)
+   | binary (p : IEEE.Precision) (op : IEEE.Binary) (a b : Nat)
+   | fma (p : IEEE.Precision) (a b c : Nat)
+   deriving Repr, Inhabited
+@@ -320,12 +317,12 @@
+   | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+   | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+   | .bits _ i | .convert _ _ i | .neg _ i => [i]
+-  | .lt _ a b | .binary _ _ a b => [a,b]
++  | .binary _ _ a b => [a,b]
+   | .fma _ a b c => [a,b,c]
+ 
+ def ScalarInstr.arithmetic : ScalarInstr → Bool
+   | .fromBits .. | .bits .. | .neg .. => false
+-  | .ofWord .. | .convert .. | .lt .. | .binary .. | .fma .. => true
++  | .ofWord .. | .convert .. | .binary .. | .fma .. => true
+ 
+ inductive Op where
+   | scalar (dst : Nat) (instr : ScalarInstr)
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -14,7 +14,6 @@
+ import Vive.Values.WordNarrow
+ import Vive.Values.LowWordPlan
+ import Vive.Values.Native.Target
+-import Vive.Values.Native.ZipMap
+ import Vive.Values.ShiftRuns
+ import Vive.Values.LoadRuns
+ import Vive.Values.CallBounds
+@@ -48,7 +47,6 @@
+   stores : Option (Conserved.Plan proc) := none
+   cursors : CursorBounds.Plan proc := []
+   vacancies : CursorVacancy.Plan proc := []
+-  zip : Option ZipMap.Lowering := none
+ 
+ private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
+ 
+@@ -158,7 +156,6 @@
+   | .bits _ i => return r i
+   | .convert p q i => return bits q (cast q (load p i))
+   | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+-  | .lt p i j => return "vv_ieee_lt" ++ toString p.width ++ "(" ++ load p i ++ ", " ++ load p j ++ ")"
+   | .binary p fn i j =>
+     let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
+     return bits p (load p i ++ token ++ load p j)
+@@ -387,8 +384,7 @@
+     else if e.valueWords.contains i then "uint64_t a" ++ toString i else
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+-  let qualifier := if outlined || (suffix.isEmpty && e.zip.any (·.outlined)) then
+-    "static __attribute__((noinline)) " else "static inline "
++  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
+     cParameters params ++ ")"
+ 
+@@ -450,21 +446,18 @@
+      ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
+ 
+-private def usesGeneratedSymbol (p : Checked) (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
++private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
+   if symbol == base then return true
+   if symbol == base ++ "_full" then return w.stores.isSome
+-  let lanes := symbol == base ++ "_lanes"
+   let fast := symbol == base ++ "_range"
+   let fallback := symbol == base ++ "_checked"
+-  if !lanes && !fast && !fallback then return false
+-  if let some row := ZipMap.render? p w.proc toString id then return lanes && !row.kernel.isEmpty
+-  return !lanes && !w.ranges.guarded.isEmpty && (fast || Range.outlinesFallback w.ranges.guards)
++  return (fast || fallback) && !w.ranges.guarded.isEmpty && (fast || Range.outlinesFallback w.ranges.guards)
+ 
+ /-- Check names after reachable specialization has fixed the generated symbols.
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment zipRuntime : Bool) : Result (List (String × List Foreign.Param)) := do
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
+   let generated := workers.zip (names.map (procName namePrefix names))
+   let mut shapes : List (String × List Foreign.Param) := []
+   for proc in p.procs do
+@@ -473,11 +466,9 @@
+         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+-      if zipRuntime && ZipMap.runtimeSymbol symbol then
+-        throw s!"foreign C symbol '{symbol}' conflicts with the zip runtime"
+       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+           widths.any (fun width => signedName namePrefix width == symbol) ||
+-          generated.any (fun (w, base) => usesGeneratedSymbol p w base symbol) then
++          generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map Foreign.param
+       if let some prior := shapes.lookup symbol then
+@@ -651,9 +642,6 @@
+   let window := Window.select e.proc
+   let plan := e.ranges
+   let ordinary := {e with stores := none}
+-  if let some row := e.zip then
+-    let body ← ordinary.emitBody p code byteLoop plans window plan false e.prototype row.entry
+-    return if row.kernel.isEmpty then body else row.kernel ++ "\n" ++ body
+   if plan.guarded.isEmpty then return ← ordinary.emitBody p code byteLoop plans window plan false e.prototype
+   let fast ← ordinary.emitBody p code byteLoop plans window plan true (e.prototype "_range")
+   let guards := plan.guards
+@@ -770,7 +758,6 @@
+   code : String
+   providers : List (String × List Foreign.Param)
+   fpEnvironment : Bool
+-  zipRuntime : Bool
+ 
+ /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+ def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
+@@ -785,10 +772,9 @@
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  let zipRuntime := workers.any (fun w => w.proc.decl.byteMap.any (fun s => !s.zipInputs.isEmpty))
+   let byteInputs := ByteInputs.build p
+   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+-  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment zipRuntime
++  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+   let layout := { layout with namePrefix }
+@@ -797,28 +783,25 @@
+   let direct := CallBounds.directCalls workers
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+-    let e : Native.Emitter :=
+-      { layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+-        ranges := w.ranges, stores := w.stores,
+-        direct := direct.getD w.proc.decl.name [], byteInputs,
+-        narrowWords := if arity then WordNarrow.select p w.proc else [],
+-        lowWords := LowWord.select w.proc,
+-        cursors := if arity then CursorBounds.select w.proc else [],
+-        vacancies := CursorVacancy.select w.proc }
+-    { e with zip := Native.ZipMap.render? p w.proc e.place (Native.procName layout.namePrefix names) }
++    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
++       ranges := w.ranges, stores := w.stores,
++       direct := direct.getD w.proc.decl.name [], byteInputs,
++       narrowWords := if arity then WordNarrow.select p w.proc else [],
++       lowWords := LowWord.select w.proc,
++       cursors := if arity then CursorBounds.select w.proc else [],
++       vacancies := CursorVacancy.select w.proc } : Native.Emitter)
+   let types ← layout.emit p
+   let declarations := emitters.flatMap fun e =>
+     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM (·.emit p)
+   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+-  let header := if zipRuntime then header ++ ["#include \"zip.h\""] else header
+   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+   let wrapper := (if embedded then "static inline " else "") ++ wrapper
+   let code := String.intercalate "\n\n"
+     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+-  return { symbol, code, providers, fpEnvironment, zipRuntime }
++  return { symbol, code, providers, fpEnvironment }
+ 
+ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+   return (← renderExport p proc symbol trustedModules false).code
+--- a/core/Vive/Values/Native/ZipMap.lean
++++ /dev/null
+@@ -1,280 +0,0 @@
+-import Vive.Values.CByteIO
+-import Vive.Values.Check
+-
+-/-! Lower a checked, pointwise zip to a counted traversal of complete views.
+-    The scalar declaration remains the fallback for short ranges and for
+-    mappers with effects, branches, or operations outside the lane model. -/
+-namespace Vive.Values.Native.ZipMap
+-
+-private structure Factor where
+-  name : String
+-  scale : Nat
+-  complement : Option (String × Nat)
+-
+-private inductive Fact where
+-  | difference (left right : String) (ceiling : Option Nat)
+-  | product (left right : Factor)
+-
+-private structure Word where
+-  text : String
+-  bound : Nat
+-  uniform : Bool := false
+-  fact : Option Fact := none
+-
+-private def Word.difference (w : Word) : Option (String × String) := do
+-  let .difference a b _ ← w.fact | none
+-  return (a,b)
+-
+-private def Word.factor (w : Word) (scale : Nat) : Factor :=
+-  let complement := match w.fact with
+-    | some (.difference _ source (some limit)) => some (source,limit)
+-    | _ => none
+-  ⟨w.text,scale,complement⟩
+-
+-theorem complementaryProducts {a b x limit k : Nat} (aBound : a ≤ k) (bBound : b ≤ k)
+-    (xBound : x ≤ limit) : a*(limit-x)+b*x ≤ k*limit := by
+-  calc
+-    _ ≤ k*(limit-x)+k*x := Nat.add_le_add (Nat.mul_le_mul_right _ aBound) (Nat.mul_le_mul_right _ bBound)
+-    _ = _ := by rw [← Nat.mul_add, Nat.sub_add_cancel xBound]
+-
+-private def complementBound (a b : Factor) (prior : Nat) : Nat :=
+-  match a.complement with
+-  | some (key,limit) => if key == b.name then min prior ((max a.scale b.scale)*limit) else prior
+-  | none => prior
+-
+-/-- Two products with complementary factors can use a tighter interval
+-    than the sum of their independent maxima. -/
+-private def sumBound (left right : Word) : Nat :=
+-  let prior := min (left.bound+right.bound) (UInt64.size - 1)
+-  match left.fact, right.fact with
+-  | some (.product a b), some (.product c d) =>
+-    [(a,c),(a,d),(b,c),(b,d)].foldl (fun n (x,y) => complementBound x y (complementBound y x n)) prior
+-  | _,_ => prior
+-
+-private def Word.vec (w : Word) (bits : Nat) :=
+-  if w.uniform then s!"vv_zip_splat{bits}({w.text})" else w.text
+-
+-private inductive Value where
+-  | word (w : Word)
+-  | float32 (text : String)
+-
+-private def Value.text : Value → String
+-  | .word w => w.text | .float32 text => text
+-
+-private def Value.named (v : Value) (name : String) : Value :=
+-  match v with
+-  | .word w => .word {w with text := name}
+-  | .float32 _ => .float32 name
+-
+-private def Value.ctype (bits : Nat) : Value → String
+-  | .word w => if w.uniform then "uint64_t" else s!"vv_v{bits}"
+-  | .float32 _ => "vv_f4"
+-
+-private abbrev Slots := Array (Option Value)
+-
+-private def word (slots : Slots) : Arg → Option Word
+-  | .lit n => some ⟨s!"UINT64_C({n})", n.toNat, true, none⟩
+-  | .reg i => do
+-    let .word w ← (slots[i]?).join | none
+-    return w
+-
+-private def fp (slots : Slots) (i : Nat) : Option String := do
+-  let .float32 text ← (slots[i]?).join | none
+-  return text
+-
+-private def cmp : Cmp → String
+-  | .eq => " == " | .lt => " < " | .le => " <= "
+-
+-private def binary (bits : Nat) (op : Bin) (a b : Word) : Option Word := do
+-  let (symbol,bound) ← match op with
+-    | .add => some (" + ", sumBound a b)
+-    | .sub => some (" - ", (UInt64.size - 1))
+-    | .mul => some (" * ", min (a.bound*b.bound) (UInt64.size - 1))
+-    | .band => some (" & ", min a.bound b.bound)
+-    | .bor => some (" | ", (UInt64.size - 1))
+-    | .xor => some (" ^ ", (UInt64.size - 1))
+-    | _ => none
+-  let uniform := a.uniform && b.uniform
+-  let render := fun (x : Word) => if uniform then x.text else x.vec bits
+-  let fact := match op with
+-    | .sub => some (.difference a.text b.text none)
+-    | .mul => some (.product (a.factor b.bound) (b.factor a.bound))
+-    | _ => none
+-  return ⟨"(" ++ render a ++ symbol ++ render b ++ ")", bound, uniform, fact⟩
+-
+-/-- Under a < b the mathematical difference b - a is bounded by b. Under
+-    its other edge a - b is bounded by a. Keep this fact when lowering the
+-    preceding unsigned subtraction modulo the packed lane width. -/
+-private def select (bits : Nat) (op : Cmp) (a b yes no : Word) : Option Word := do
+-  let ordered := match op with | .eq => false | _ => true
+-  let yesBound := if ordered && yes.difference == some (b.text,a.text) then min yes.bound b.bound else yes.bound
+-  let noBound := if ordered && no.difference == some (a.text,b.text) then min no.bound a.bound else no.bound
+-  let bound := max yesBound noBound
+-  if a.uniform && b.uniform then
+-    let uniform := yes.uniform && no.uniform
+-    let render := fun (x : Word) => if uniform then x.text else x.vec bits
+-    return ⟨"(" ++ a.text ++ cmp op ++ b.text ++ " ? " ++ render yes ++ " : " ++ render no ++ ")", bound, uniform, none⟩
+-  guard (max a.bound b.bound < 2^bits)
+-  return ⟨s!"vv_zip_select((vv_v{bits})(" ++ a.vec bits ++ cmp op ++ b.vec bits ++ "), " ++
+-    yes.vec bits ++ ", " ++ no.vec bits ++ ")", bound, false, none⟩
+-
+-private def operation (bits : Nat) (slots : Slots) : Op → Option (Nat × Value)
+-  | .set d a => do return (d,.word (← word slots a))
+-  | .bin .sub d (.lit n) b => do
+-    let a ← word slots (.lit n)
+-    let b ← word slots b
+-    let v ← binary bits .sub a b
+-    if n.toNat ≥ b.bound then
+-      return (d,.word {v with bound := n.toNat, fact := some (.difference a.text b.text (some n.toNat))})
+-    return (d,.word v)
+-  | .bin .shr d a (.lit n) => do
+-    let a ← word slots a
+-    let shift := n.toNat % 64
+-    guard (a.uniform || a.bound < 2^bits)
+-    let bound := a.bound / 2^shift
+-    if !a.uniform && shift ≥ bits then return (d,.word ⟨"UINT64_C(0)",0,true,none⟩)
+-    return (d,.word ⟨s!"({a.text} >> {shift})",bound,a.uniform,none⟩)
+-  | .bin op d a b => do return (d,.word (← binary bits op (← word slots a) (← word slots b)))
+-  | .select op d a b y n => do
+-    return (d, .word (← select bits op (← word slots a) (← word slots b) (← word slots y) (← word slots n)))
+-  | .scalar d (.fromBits .binary32 a) => do
+-    let w ← word slots a
+-    guard (bits == 32 && w.bound ≤ (UInt32.size - 1))
+-    return (d,.float32 ("vv_zip_f32(" ++ w.vec bits ++ ")"))
+-  | .scalar d (.bits .binary32 a) => do
+-    return (d,.word ⟨"vv_zip_bits32(" ++ (← fp slots a) ++ ")", (UInt32.size - 1), false, none⟩)
+-  | .scalar d (.binary .binary32 op a b) => do
+-    let f := match op with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
+-    return (d,.float32 ("(" ++ (← fp slots a) ++ f ++ (← fp slots b) ++ ")"))
+-  | .scalar d (.lt .binary32 a b) => do
+-    return (d,.word ⟨"vv_zip_lt32(" ++ (← fp slots a) ++ ", " ++ (← fp slots b) ++ ")", 1, false, none⟩)
+-  | _ => none
+-
+-private def compile (bits : Nat) (proc : CheckedProc) (args : List Word) : Option (List String × Word) := do
+-  guard (proc.decl.foreignSymbol.isNone)
+-  let mut slots : Slots := (args.map (fun x => some (.word x))).toArray ++
+-    Array.replicate proc.decl.locals.length none
+-  let mut steps := []
+-  for pc in [:proc.code.size] do
+-    match proc.code[pc]! with
+-    | .ret true =>
+-      let result ← word slots (.reg 0)
+-      return (steps.reverse,result)
+-    | .step op next _ =>
+-      guard (next == pc+1)
+-      let (dst,v) ← operation bits slots op
+-      let name := s!"z{pc}"
+-      steps := (s!"    {v.ctype bits} {name} = {v.text};") :: steps
+-      slots := slots.set! dst (some (v.named name))
+-    | _ => return ← none
+-  none
+-
+-private def big (layout : ByteLayout) := if layout.bigEndian then 1 else 0
+-
+-def runtimeSymbol (name : String) :=
+-  name.startsWith "vv_zip_" || ["vv_v8","vv_v16","vv_v32","vv_f4"].contains name
+-
+-theorem elementFits {i count width bytes : Nat} (inside : i < count) (fits : count ≤ bytes / width) :
+-    i*width + width ≤ bytes := by
+-  calc
+-    i*width + width = (i+1)*width := by simp [Nat.add_mul]
+-    _ ≤ count*width := Nat.mul_le_mul_right _ inside
+-    _ ≤ bytes / width * width := Nat.mul_le_mul_right _ fits
+-    _ ≤ bytes := Nat.div_mul_le_self _ _
+-
+-private structure Packed where
+-  kernel : String
+-  loop : List String
+-  fits : Bool
+-  widened : Bool
+-
+-private def laneIO (verb : String) (layout : ByteLayout) (bits : Nat) :=
+-  let storage := layout.bytes*8
+-  s!"vv_zip_{verb}{storage}" ++ (if storage == bits then "" else s!"as{bits}")
+-
+-private def packAt? (bits : Nat) (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+-    (place : Nat → String) (name : String) : Option Packed := do
+-  guard (spec.output.bytes*8 ≤ bits && inputs.all (fun (l,_) => l.bytes*8 ≤ bits))
+-  let lanes := 128/bits
+-  let dest := place inputs.length
+-  let capture := place (inputs.length+1)
+-  let argValues := inputs.map (fun (l,i) => (⟨s!"in{i}", l.maxValue.toNat, false, none⟩ : Word)) ++
+-    (if spec.capturesWord then [⟨"context",(UInt64.size - 1),true,none⟩] else [])
+-  let (steps,mapped) ← compile bits mapper argValues
+-  let fits := mapped.bound ≤ spec.output.maxValue.toNat
+-  -- A wider integer calculation may finish outside the destination layout.
+-  -- Replay that group in scalar order. Speculation is valid only when it
+-  -- cannot touch the environment and the wider lanes hold the true result.
+-  unless fits do
+-    guard (mapped.bound < 2^bits && !mapper.code.any fun
+-      | .step (.scalar ..) .. => true | _ => false)
+-  let address := fun (view : String) (l : ByteLayout) => s!"{view}.data + i * {l.bytes}"
+-  let loads := inputs.map fun (l,i) =>
+-    s!"    vv_v{bits} in{i} = {laneIO "load" l bits}(p{i}, {big l});"
+-  let params := inputs.map (fun (_,i) => s!"const uint8_t *p{i}") ++ ["uint8_t *out"] ++
+-    (if spec.capturesWord then ["uint64_t context"] else [])
+-  let check := if fits then [] else
+-    [s!"    if (!vv_zip_fit{bits}({mapped.vec bits}, {spec.output.maxValue})) return false;"]
+-  let returnType := if fits then "void" else "bool"
+-  let kernel := String.intercalate "\n" (["#ifdef VV_ZIP_VECTOR",
+-    "static inline " ++ returnType ++ " " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {"] ++
+-    loads ++ steps ++ check ++ [s!"    {laneIO "store" spec.output bits}(out, {mapped.vec bits}, {big spec.output});"] ++
+-    (if fits then [] else ["    return true;"]) ++ ["}", "#endif"])
+-  let actuals := inputs.map (fun (l,i) => address (place i) l) ++ [address dest spec.output] ++
+-    (if spec.capturesWord then [capture] else [])
+-  let pack := name ++ "(" ++ String.intercalate ", " actuals ++ ")"
+-  -- The last full block may reread earlier lanes. The mapper is total and
+-  -- pointwise, sources are shared, the destination is exclusive, and IEEE
+-  -- exception flags accumulate idempotently in the admitted masked environment.
+-  let body := if fits then [pack ++ ";", s!"  if (i != count && count >= {lanes})" ++ " {",
+-    s!"    i = count - {lanes}; " ++ pack ++ ";", "    i = count;", "  }"]
+-    else ["if (!" ++ pack ++ ") break;"]
+-  let loop := ["#ifdef VV_ZIP_VECTOR", s!"  for (; count - i >= {lanes}; i += {lanes})"] ++ body ++ ["#endif"]
+-  return ⟨kernel,loop,fits,spec.output.bytes*8 < bits || inputs.any (fun (l,_) => l.bytes*8 < bits)⟩
+-
+-private def packed? (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+-    (place : Nat → String) (name : String) : Option Packed := do
+-  guard (spec.output.bytes == 1 || spec.output.bytes == 2 || spec.output.bytes == 4)
+-  guard (inputs.all fun (l,_) => [1,2,4].contains l.bytes)
+-  [8,16,32].findSome? fun bits => packAt? bits spec inputs mapper place name
+-
+-structure Lowering where
+-  kernel : String
+-  entry : List String
+-  outlined : Bool
+-
+-/-- Only complete views enter the counted loop. The ordinary scalar mapper owns
+-    each input element and its private capture until it succeeds, refuses, or
+-    faults. Neither a refused mapper nor a too-wide result writes that element. -/
+-def render? (p : Checked) (proc : CheckedProc) (place : Nat → String)
+-    (procedure : String → String) : Option Lowering := do
+-  let spec ← proc.decl.byteMap
+-  guard (!spec.zipInputs.isEmpty)
+-  let mapper ← p.procs.find? (·.decl.name == spec.mapper)
+-  let inputs := (spec.input :: spec.zipInputs).zipIdx
+-  let dest := place inputs.length
+-  let capture := place (inputs.length+1)
+-  let result := place (inputs.length + (if spec.capturesWord then 2 else 1))
+-  let ranges := inputs.map fun (l,i) => s!"{dest}.len / {spec.output.bytes} <= {place i}.len / {l.bytes}"
+-  let guards := s!"{dest}.len % {spec.output.bytes} == 0" :: ranges
+-  let packed := packed? spec inputs mapper place (procedure proc.decl.name ++ "_lanes")
+-  let kernel := packed.map (·.kernel) |>.getD ""
+-  let loop := packed.map (·.loop) |>.getD []
+-  let address := fun (view : String) (l : ByteLayout) => s!"{view}.data + i * {l.bytes}"
+-  let scalars := inputs.flatMap fun (l,i) =>
+-    ["    uint64_t in" ++ toString i ++ "; {"] ++ readElement l (address (place i) l) ++ ["      in" ++ toString i ++ " = value; }"]
+-  let cap := if spec.capturesWord then [s!"    uint64_t arg = {capture};"] else []
+-  let callArgs := inputs.map (fun (_,i) => s!"&in{i}") ++ (if spec.capturesWord then ["&arg"] else [])
+-  let invoke := s!"{procedure mapper.decl.name}({String.intercalate ", " callArgs})"
+-  let call := if packed.isSome then ["    " ++ invoke ++ ";"] else
+-    ["    int status = " ++ invoke ++ ";", "    if (status != 1) return status;"]
+-  let check := if packed.any (·.fits) then [] else (oversizedElement spec.output).toList.map fun test =>
+-    "    if (" ++ test ++ ") return false;"
+-  let scalar := ["  for (; i < count; ++i) {"] ++ scalars ++ cap ++ call ++
+-    ["    const uint64_t value = in0;"] ++ check ++ writeElement spec.output (address dest spec.output) ++ ["  }"]
+-  let entry := ["if (" ++ String.intercalate " && " guards ++ ") {",
+-    s!"  const size_t count = {dest}.len / {spec.output.bytes};", "  size_t i = 0;"] ++ loop ++ scalar ++
+-    [s!"  {result} = {dest}.len; return true;", "}"]
+-  return ⟨kernel,entry,packed.any (·.widened)⟩
+-
+-end Vive.Values.Native.ZipMap
+--- a/core/Vive/Values/Run.lean
++++ b/core/Vive/Values/Run.lean
+@@ -177,9 +177,6 @@
+   | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
+   | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
+   | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
+-  | .lt p i j => do
+-    let result := IEEE.orderedLT p (← readFloat slots p i) (← readFloat slots p j)
+-    return some (.word (if result == some true then 1 else 0))
+   | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
+   | .fma p i j k => do
+     return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -188,17 +188,6 @@
+ private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
+   let name :: layouts := args | throw message
+-  if let "zip" :: rest := layouts then
+-    let (sources, tail) := rest.span (· != "to")
+-    let "to" :: dst :: mapper :: opts := tail | throw "expected 'map name zip inputs to output procedure'"
+-    let input :: more ← sources.mapM ByteLayout.parse | throw "expected at least two zip inputs"
+-    if more.isEmpty then throw "expected at least two zip inputs"
+-    let capturesWord ← match opts with
+-      | [] => pure false | ["with", "word"] => pure true | _ => throw "expected map option 'with word'"
+-    let spec : MapSpec := {
+-      input, zipInputs := more, separateOutput := some (← ByteLayout.parse dst),
+-      mapper := ← identifier mapper, capturesWord }
+-    return [{ header := ln, name := ← identifier name, sig := [], isPrivate, byteMap := some spec }]
+   let reverseInput := layouts.head? == some "reverse"
+   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
+   let capturesWord ← match opts with
+--- a/core/runtime/ieee.h
++++ b/core/runtime/ieee.h
+@@ -5,7 +5,6 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <string.h>
+-#include <fenv.h>
+ #include <float.h>
+ #include <math.h>
+ #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+@@ -33,21 +32,6 @@
+ static inline uint64_t vv_ieee_bits64(double value) {
+     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
+ }
+-
+-/* Clang honors FENV_ACCESS for a plain comparison, including when its
+-   result is discarded. GCC needs an observable unordered arm. */
+-#if defined(__clang__)
+-#define VV_IEEE_LT(a, b) ((a) < (b))
+-#else
+-static inline bool vv_ieee_unordered(void) {
+-    feraiseexcept(FE_INVALID);
+-    return false;
+-}
+-#define VV_IEEE_LT(a, b) (isunordered((a), (b)) ? vv_ieee_unordered() : (a) < (b))
+-#endif
+-static inline bool vv_ieee_lt32(float a, float b) { return VV_IEEE_LT(a, b); }
+-static inline bool vv_ieee_lt64(double a, double b) { return VV_IEEE_LT(a, b); }
+-#undef VV_IEEE_LT
+ 
+ /* An admitted synchronous export owns the thread's FP controls. Foreign calls
+    can change them. Restore the controls on both exits, before continuing. */
+--- a/core/runtime/zip.h
++++ /dev/null
+@@ -1,104 +0,0 @@
+-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+-#ifndef VIVE_ZIP_H
+-#define VIVE_ZIP_H
+-#include <stdint.h>
+-#include <string.h>
+-
+-#if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
+-    defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+-#define VV_ZIP_VECTOR 1
+-typedef uint8_t vv_v8 __attribute__((vector_size(16)));
+-typedef uint16_t vv_v16 __attribute__((vector_size(16)));
+-typedef uint32_t vv_v32 __attribute__((vector_size(16)));
+-#define vv_zip_select(mask, yes, no) (((mask) & (yes)) | (~(mask) & (no)))
+-static inline vv_v8 vv_zip_splat8(uint64_t n) { return (vv_v8){0} + (uint8_t)n; }
+-static inline vv_v16 vv_zip_splat16(uint64_t n) { return (vv_v16){0} + (uint16_t)n; }
+-static inline vv_v32 vv_zip_splat32(uint64_t n) { return (vv_v32){0} + (uint32_t)n; }
+-
+-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+-#define VV_ZIP_SWAP(big) (!(big))
+-#else
+-#define VV_ZIP_SWAP(big) (big)
+-#endif
+-static inline vv_v16 vv_zip_order16(vv_v16 v, int big) {
+-    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
+-}
+-static inline vv_v32 vv_zip_order32(vv_v32 v, int big) {
+-    if (!VV_ZIP_SWAP(big)) return v;
+-    return (v << 24) | ((v & UINT32_C(0xff00)) << 8) |
+-           ((v >> 8) & UINT32_C(0xff00)) | (v >> 24);
+-}
+-static inline vv_v8 vv_zip_load8(const uint8_t *p, int big) {
+-    vv_v8 x; (void)big; memcpy(&x,p,sizeof x); return x;
+-}
+-static inline vv_v16 vv_zip_load16(const uint8_t *p, int big) {
+-    vv_v16 x; memcpy(&x,p,sizeof x); return vv_zip_order16(x,big);
+-}
+-static inline vv_v32 vv_zip_load32(const uint8_t *p, int big) {
+-    vv_v32 x; memcpy(&x,p,sizeof x); return vv_zip_order32(x,big);
+-}
+-static inline void vv_zip_store8(uint8_t *p, vv_v8 v, int big) {
+-    (void)big; memcpy(p,&v,sizeof v);
+-}
+-static inline void vv_zip_store16(uint8_t *p, vv_v16 v, int big) {
+-    v=vv_zip_order16(v,big); memcpy(p,&v,sizeof v);
+-}
+-static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
+-    v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
+-}
+-
+-/* The load and store touch exactly as many storage elements as there are
+-   arithmetic lanes. A byte view may begin at any address. */
+-typedef uint8_t vv_zip_u8x8 __attribute__((vector_size(8)));
+-typedef uint8_t vv_zip_u8x4 __attribute__((vector_size(4)));
+-typedef uint16_t vv_zip_u16x4 __attribute__((vector_size(8)));
+-static inline vv_zip_u16x4 vv_zip_order16x4(vv_zip_u16x4 v, int big) {
+-    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
+-}
+-#define VV_ZIP_WIDEN(storage, bits, narrow, order)                            \
+-static inline vv_v##bits vv_zip_load##storage##as##bits(const uint8_t *p, int big) { \
+-    narrow v; (void)big; memcpy(&v,p,sizeof v);                                \
+-    return __builtin_convertvector(order,vv_v##bits);                         \
+-}                                                                             \
+-static inline void vv_zip_store##storage##as##bits(uint8_t *p, vv_v##bits x, int big) { \
+-    narrow v=__builtin_convertvector(x,narrow); (void)big;                     \
+-    narrow stored=order; memcpy(p,&stored,sizeof stored);                     \
+-}
+-VV_ZIP_WIDEN(8,16,vv_zip_u8x8,v)
+-VV_ZIP_WIDEN(8,32,vv_zip_u8x4,v)
+-VV_ZIP_WIDEN(16,32,vv_zip_u16x4,vv_zip_order16x4(v,big))
+-#undef VV_ZIP_WIDEN
+-
+-#define VV_ZIP_FIT(bits)                                                       \
+-static inline int vv_zip_fit##bits(vv_v##bits v, uint64_t mask) {             \
+-    uint64_t halves[2]; v &= ~vv_zip_splat##bits(mask);                         \
+-    memcpy(halves,&v,sizeof halves);                                           \
+-    return (halves[0] | halves[1]) == 0;                                      \
+-}
+-VV_ZIP_FIT(16)
+-VV_ZIP_FIT(32)
+-#undef VV_ZIP_FIT
+-typedef float vv_f4 __attribute__((vector_size(16)));
+-static inline vv_f4 vv_zip_f32(vv_v32 bits) {
+-    vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
+-}
+-static inline vv_v32 vv_zip_bits32(vv_f4 f) {
+-    vv_v32 bits; memcpy(&bits,&f,sizeof bits); return bits;
+-}
+-#endif
+-#endif
+-
+-#if defined(VV_ZIP_VECTOR) && defined(VIVE_IEEE_H) && !defined(VIVE_ZIP_IEEE_H)
+-#define VIVE_ZIP_IEEE_H
+-static inline vv_v32 vv_zip_lt32(vv_f4 a, vv_f4 b) {
+-#if !defined(__clang__)
+-    /* GCC can remove an unused comparison. Preserve invalid independently of
+-       whether its result is live, as in the scalar signaling operation. */
+-    const vv_v32 u=vv_zip_bits32(a), v=vv_zip_bits32(b);
+-    const vv_v32 nan=((u & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000)) |
+-                     ((v & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000));
+-    if (nan[0] | nan[1] | nan[2] | nan[3]) feraiseexcept(FE_INVALID);
+-#endif
+-    return ((vv_v32)(a < b)) & 1;
+-}
+-#endif
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -42,14 +42,6 @@
+   return ok
+ end
+ 
+-proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le value ?
+-  return ok
+-network: bytes.write dst offset u16be value ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -82,7 +74,10 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  call write_u16_order dst offset big bits ?
++  eq big 0 -> little network
++little: bytes.write dst offset u16le bits ?
++  return ok
++network: bytes.write dst offset u16be bits ?
+   return ok
+ end
+ 

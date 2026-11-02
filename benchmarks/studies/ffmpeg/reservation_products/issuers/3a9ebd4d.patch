@@ -1,0 +1,513 @@
+--- a/core/NativeMain.lean
++++ b/core/NativeMain.lean
+@@ -48,11 +48,10 @@
+   | [path] => do
+     if ← Values.CLI.usesFile path then return ← Values.CLI.native path
+     process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+-  | ["tables", path] => Values.CLI.front "tables" path []
+   | "reference" :: path :: flags => do
+     if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
+     process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
+   | "export" :: path :: proc :: symbol :: flags => do
+     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+   | "export-many" :: path :: out :: args => exportMany path out args
+-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
++  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
+--- a/core/Vive/Identifier.lean
++++ /dev/null
+@@ -1,9 +0,0 @@
+-namespace Vive.Identifier
+-
+-/-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
+-@[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=
+-  let first := name.front
+-  !name.isEmpty && (first.isAlpha || first == '_') && (name.toSubstring.drop 1).all (fun c =>
+-    c.isAlphanum || c == '_' || (allowHyphen && c == '-'))
+-
+-end Vive.Identifier
+--- a/core/Vive/Values/CLI.lean
++++ b/core/Vive/Values/CLI.lean
+@@ -1,4 +1,3 @@
+-import Vive.Values.CLI.TableExports
+ import Vive.Values.Check
+ import Vive.Values.Native
+ import Vive.Values.Run
+@@ -66,32 +65,23 @@
+   process path fun p => do
+     match cmd with
+     | "check" => return s!"checked {p.procs.length} typed procedures"
+-    | "tables" => tableRows p
+     | "check-exe" => checkMain p; return "checked executable entry and exits"
+     | _ => runEntry p flags
+ 
+ def native (path : String) : IO UInt32 := process path standalone
+ 
+-structure ExportOptions where
+-  trustedModules : List String := []
+-  inlinePrivate : Bool := false
+-
+-def exportOptions : List String → IO ExportOptions
+-  | [] => pure {}
++def trustedModulePaths : List String → IO (List String)
++  | [] => pure []
+   | "--trust-foreign-module" :: path :: rest => do
+     let canonical ← IO.FS.realPath path
+-    let options ← exportOptions rest
+-    return { options with trustedModules := canonical.toString :: options.trustedModules }
+-  | "--inline-private" :: rest => do
+-    let options ← exportOptions rest
+-    return { options with inlinePrivate := true }
+-  | _ => throw <| IO.userError "expected --trust-foreign-module FILE or --inline-private after the export symbol"
++    return canonical.toString :: (← trustedModulePaths rest)
++  | _ => throw <| IO.userError "expected --trust-foreign-module FILE after the export symbol"
+ 
+ /-- Share source checking across exports. Specialization and foreign admission
+     still run separately for each requested entry. -/
+ def exporter (path : String) (flags : List String) : IO (String → String → Result String) := do
+-  let options ← exportOptions flags
++  let modules ← trustedModulePaths flags
+   let p ← IO.ofExcept <| check (← readProgram path)
+-  return fun proc symbol => emitExport p proc symbol options.trustedModules options.inlinePrivate
++  return fun proc symbol => emitExport p proc symbol modules
+ 
+ end Vive.Values.CLI
+--- a/core/Vive/Values/CLI/LocalExports.lean
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -20,11 +20,11 @@
+     let (entries, flags) := args.span (!·.startsWith "--")
+     let pairs ← IO.ofExcept <| exportPairs entries
+     if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
+-    let options ← exportOptions flags
++    let trusted ← trustedModulePaths flags
+     unless ← usesFile path do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
+     let p ← IO.ofExcept <| (check (← readProgram path)).mapError (fun msg => s!"{path}: {msg}")
+     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
+-      (renderExport p proc symbol options.trustedModules true options.inlinePrivate).mapError fun msg => s!"{path}: {msg}"
++      (renderExport p proc symbol trusted true).mapError fun msg => s!"{path}: {msg}"
+ 
+ /-- Several individually admitted roots must also agree on the names and
+     provider declarations that share file scope in the host translation unit. -/
+--- a/core/Vive/Values/CLI/TableExports.lean
++++ /dev/null
+@@ -1,22 +0,0 @@
+-import Vive.Values.Run
+-
+-namespace Vive.Values.CLI
+-
+-/-- Publish the same checked words consumed by native code, including computed tables. -/
+-def tableRows (p : Checked) : Result String := do
+-  let mut entries := []
+-  for proc in p.procs do
+-    let decl := proc.decl
+-    unless decl.isPrivate do
+-      let image ← match decl.body[0]?.bind (·.literalTable), decl.tabulate with
+-        | some table, _ => pure (some (table.width, table.words))
+-        | none, some spec => do
+-          let words ← tabulateWords p decl.name spec.count spec.width.bits
+-          pure (some (spec.width, words))
+-        | none, none => pure none
+-      if let some (width, words) := image then
+-        let fields := decl.name :: toString width.bits :: words.toList.map toString
+-        entries := "\t".intercalate fields :: entries
+-  return "\n".intercalate entries.reverse
+-
+-end Vive.Values.CLI
+--- a/core/Vive/Values/LiteralTable.lean
++++ b/core/Vive/Values/LiteralTable.lean
+@@ -44,12 +44,6 @@
+     for token in row.words do
+       let i := data.size
+       let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
+-      if token.startsWith "\"" then
+-        unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
+-        let bytes ← (ByteLiterals.decode token).mapError atRow
+-        if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+-        data := bytes.foldl (fun words byte => words.push byte.toUInt64) data
+-        continue
+       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+       let n ← match ← (wordLiteral? token).mapError atRow with
+         | some n => pure n
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -37,7 +37,6 @@
+   names : List String
+   faulty : List String
+   fpEnvironment : Bool := false
+-  inlinePrivate : Bool := false
+   proc : CheckedProc
+   byteInputs : ByteInputs.Plan := []
+   valueWords : List Nat := []
+@@ -381,9 +380,6 @@
+ private def cParameters (parameters : List String) : String :=
+   if parameters.isEmpty then "void" else String.intercalate ", " parameters
+ 
+-private def inlineQualifier (force : Bool) : String :=
+-  if force then "VV_ALWAYS_INLINE " else "static inline "
+-
+ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
+   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
+     if ByteInputs.contains e.byteInputs e.proc.decl.name i then
+@@ -392,7 +388,7 @@
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+   let qualifier := if outlined || (suffix.isEmpty && e.zip.any (·.outlined)) then
+-    "static __attribute__((noinline)) " else inlineQualifier e.inlinePrivate
++    "static __attribute__((noinline)) " else "static inline "
+   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
+     cParameters params ++ ")"
+ 
+@@ -436,7 +432,7 @@
+     if s.ty.isByteView then
+       "const " ++ e.layout.ctype s.ty ++ (if byValue i then " " else " *") ++ arg i
+     else "uint64_t *restrict " ++ arg i
+-  let signature := inlineQualifier e.inlinePrivate ++ "bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
++  let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
+     cParameters params ++ ")"
+   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+   let actuals := args.flatMap fun (s, i) =>
+@@ -782,7 +778,7 @@
+ /-- Render one checked root with its own foreign grants. Embedded roots give their
+     wrapper internal linkage and qualify all file-scope private identifiers. -/
+ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+-    (embedded : Bool) (inlinePrivate : Bool := false) : Result RenderedExport := do
++    (embedded : Bool) : Result RenderedExport := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+@@ -802,7 +798,7 @@
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+     let e : Native.Emitter :=
+-      { layout, names, faulty, fpEnvironment, inlinePrivate, proc := w.proc, remaining := Remaining.analyze w.proc,
++      { layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+         ranges := w.ranges, stores := w.stores,
+         direct := direct.getD w.proc.decl.name [], byteInputs,
+         narrowWords := if arity then WordNarrow.select p w.proc else [],
+@@ -817,23 +813,22 @@
+   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+   let header := if zipRuntime then header ++ ["#include \"zip.h\""] else header
+   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+-  let wrapper := (if embedded then Native.inlineQualifier inlinePrivate else "") ++ wrapper
++  let wrapper := (if embedded then "static inline " else "") ++ wrapper
+   let code := String.intercalate "\n\n"
+     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+   return { symbol, code, providers, fpEnvironment, zipRuntime }
+ 
+-def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := [])
+-    (inlinePrivate : Bool := false) : Result String := do
+-  return (← renderExport p proc symbol trustedModules false inlinePrivate).code
++def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
++  return (← renderExport p proc symbol trustedModules false).code
+ 
+ /-- Successful native export authorizes every foreign leaf in the reachable
+     specialization by the leaf's own module identity. The host supplies the
+     module identities for programmatic inputs and the foreign ABI itself. -/
+-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded inlinePrivate : Bool} {unit : RenderedExport}
++theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded : Bool} {unit : RenderedExport}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : renderExport p proc symbol trusted embedded inlinePrivate = .ok unit) {leaf : CheckedProc}
++    (emitted : renderExport p proc symbol trusted embedded = .ok unit) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+   cases grant : checkForeignOrigins specialized trusted with
+@@ -847,12 +842,12 @@
+     cases value
+     exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+ 
+-theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String} {inlinePrivate : Bool}
++theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : emitExport p proc symbol trusted inlinePrivate = .ok code) {leaf : CheckedProc}
++    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+-  cases h : renderExport p proc symbol trusted false inlinePrivate with
++  cases h : renderExport p proc symbol trusted false with
+   | error message =>
+     unfold emitExport at emitted
+     rw [h] at emitted
+--- a/core/Vive/Values/Native/ZipMap.lean
++++ b/core/Vive/Values/Native/ZipMap.lean
+@@ -187,20 +187,19 @@
+   loop : List String
+   fits : Bool
+   widened : Bool
+-  guardedCapture : Bool
+ 
+ private def laneIO (verb : String) (layout : ByteLayout) (bits : Nat) :=
+   let storage := layout.bytes*8
+   s!"vv_zip_{verb}{storage}" ++ (if storage == bits then "" else s!"as{bits}")
+ 
+ private def packAt? (bits : Nat) (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+-    (place : Nat → String) (name : String) (captureLimit : Option Nat) : Option Packed := do
++    (place : Nat → String) (name : String) : Option Packed := do
+   guard (spec.output.bytes*8 ≤ bits && inputs.all (fun (l,_) => l.bytes*8 ≤ bits))
+   let lanes := 128/bits
+   let dest := place inputs.length
+   let capture := place (inputs.length+1)
+   let argValues := inputs.map (fun (l,i) => (⟨s!"in{i}", l.maxValue.toNat, false, none⟩ : Word)) ++
+-    (if spec.capturesWord then [⟨"context",captureLimit.getD (UInt64.size - 1),true,none⟩] else [])
++    (if spec.capturesWord then [⟨"context",(UInt64.size - 1),true,none⟩] else [])
+   let (steps,mapped) ← compile bits mapper argValues
+   let fits := mapped.bound ≤ spec.output.maxValue.toNat
+   -- A wider integer calculation may finish outside the destination layout.
+@@ -230,26 +229,14 @@
+   let body := if fits then [pack ++ ";", s!"  if (i != count && count >= {lanes})" ++ " {",
+     s!"    i = count - {lanes}; " ++ pack ++ ";", "    i = count;", "  }"]
+     else ["if (!" ++ pack ++ ") break;"]
+-  let traversal := [s!"  for (; count - i >= {lanes}; i += {lanes})"] ++ body
+-  let traversal := match captureLimit with
+-    | none => traversal
+-    | some limit => [s!"  if ({capture} <= UINT64_C({limit})) " ++ "{"] ++
+-      traversal.map (fun s => "  " ++ s) ++ ["  }"]
+-  let loop := ["#ifdef VV_ZIP_VECTOR"] ++ traversal ++ ["#endif"]
+-  return ⟨kernel,loop,fits,spec.output.bytes*8 < bits || inputs.any (fun (l,_) => l.bytes*8 < bits),
+-          captureLimit.isSome⟩
++  let loop := ["#ifdef VV_ZIP_VECTOR", s!"  for (; count - i >= {lanes}; i += {lanes})"] ++ body ++ ["#endif"]
++  return ⟨kernel,loop,fits,spec.output.bytes*8 < bits || inputs.any (fun (l,_) => l.bytes*8 < bits)⟩
+ 
+ private def packed? (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+     (place : Nat → String) (name : String) : Option Packed := do
+   guard (spec.output.bytes == 1 || spec.output.bytes == 2 || spec.output.bytes == 4)
+   guard (inputs.all fun (l,_) => [1,2,4].contains l.bytes)
+-  let pack := fun limit => [8,16,32].findSome? fun bits => packAt? bits spec inputs mapper place name limit
+-  if let some unrestricted := pack none then return unrestricted
+-  guard spec.capturesWord
+-  -- A scalar capture is fixed for the row. Check it once before packing it
+-  -- into integer lanes. Larger values keep the full-width scalar semantics.
+-  let limit := inputs.foldl (fun n (l,_) => max n l.maxValue.toNat) spec.output.maxValue.toNat
+-  pack (some limit)
++  [8,16,32].findSome? fun bits => packAt? bits spec inputs mapper place name
+ 
+ structure Lowering where
+   kernel : String
+@@ -273,41 +260,21 @@
+   let packed := packed? spec inputs mapper place (procedure proc.decl.name ++ "_lanes")
+   let kernel := packed.map (·.kernel) |>.getD ""
+   let loop := packed.map (·.loop) |>.getD []
++  let address := fun (view : String) (l : ByteLayout) => s!"{view}.data + i * {l.bytes}"
++  let scalars := inputs.flatMap fun (l,i) =>
++    ["    uint64_t in" ++ toString i ++ "; {"] ++ readElement l (address (place i) l) ++ ["      in" ++ toString i ++ " = value; }"]
++  let cap := if spec.capturesWord then [s!"    uint64_t arg = {capture};"] else []
+   let callArgs := inputs.map (fun (_,i) => s!"&in{i}") ++ (if spec.capturesWord then ["&arg"] else [])
+   let invoke := s!"{procedure mapper.decl.name}({String.intercalate ", " callArgs})"
+-  let call := if packed.any (fun shape => !shape.guardedCapture) then ["    " ++ invoke ++ ";"] else
++  let call := if packed.isSome then ["    " ++ invoke ++ ";"] else
+     ["    int status = " ++ invoke ++ ";", "    if (status != 1) return status;"]
+-  let check := if packed.any (fun shape => shape.fits && !shape.guardedCapture) then [] else (oversizedElement spec.output).toList.map fun test =>
++  let check := if packed.any (·.fits) then [] else (oversizedElement spec.output).toList.map fun test =>
+     "    if (" ++ test ++ ") return false;"
+-  let element := fun (base : Nat → String) (context : String) =>
+-    let address := fun (i : Nat) (l : ByteLayout) => s!"{base i} + i * {l.bytes}"
+-    let reads := inputs.flatMap fun (l,i) =>
+-      [s!"    uint64_t in{i}; " ++ "{"] ++ readElement l (address i l) ++ [s!"      in{i} = value; " ++ "}"]
+-    let cap := if spec.capturesWord then [s!"    uint64_t arg = {context};"] else []
+-    reads ++ cap ++ call ++ ["    const uint64_t value = in0;"] ++ check ++
+-      writeElement spec.output (address inputs.length spec.output)
+-  let scalar := ["  for (; i < count; ++i) {"] ++ element (fun i => place i ++ ".data") capture ++ ["  }"]
+-  -- Selects and moves keep the source lanes' width. Arithmetic maps retain the
+-  -- packed lowering's narrow differences and widened products.
+-  let selects := mapper.code.all fun
+-    | .step (.set ..) .. | .step (.select ..) .. | .ret true => true
+-    | _ => false
+-  let nativeLoop := selects && !spec.capturesWord && packed.any (fun shape => shape.fits && !shape.guardedCapture)
+-  let wideName := procedure proc.decl.name ++ "_avx2"
+-  let nativeArgs := inputs.map (fun (_,i) => s!"const uint8_t *p{i}") ++
+-    [s!"uint8_t *restrict p{inputs.length}", "size_t count"] ++ (if spec.capturesWord then ["uint64_t context"] else [])
+-  let wideKernel := if !nativeLoop then [] else
+-    ["#ifdef VV_ZIP_AVX2", "static VV_ZIP_AVX2 void " ++ wideName ++ "(" ++ String.intercalate ", " nativeArgs ++ ") {",
+-     "  for (size_t i = 0; i < count; ++i) {"] ++ element (fun i => s!"p{i}") "context" ++ ["  }", "}", "#endif"]
+-  let values := inputs.map (fun (_,i) => place i ++ ".data") ++ [dest ++ ".data", "count"] ++
+-    (if spec.capturesWord then [capture] else [])
+-  let wideCall := if !nativeLoop then [] else
+-    ["#ifdef VV_ZIP_AVX2", s!"  if (count >= {128 / spec.output.bytes} && __builtin_cpu_supports(\"avx2\")) " ++ "{",
+-     "    " ++ wideName ++ "(" ++ String.intercalate ", " values ++ ");",
+-     s!"    {result} = {dest}.len; return true;", "  }", "#endif"]
++  let scalar := ["  for (; i < count; ++i) {"] ++ scalars ++ cap ++ call ++
++    ["    const uint64_t value = in0;"] ++ check ++ writeElement spec.output (address dest spec.output) ++ ["  }"]
+   let entry := ["if (" ++ String.intercalate " && " guards ++ ") {",
+-    s!"  const size_t count = {dest}.len / {spec.output.bytes};", "  size_t i = 0;"] ++ wideCall ++ loop ++ scalar ++
++    s!"  const size_t count = {dest}.len / {spec.output.bytes};", "  size_t i = 0;"] ++ loop ++ scalar ++
+     [s!"  {result} = {dest}.len; return true;", "}"]
+-  return ⟨String.intercalate "\n" (kernel :: wideKernel),entry,packed.any (·.widened)⟩
++  return ⟨kernel,entry,packed.any (·.widened)⟩
+ 
+ end Vive.Values.Native.ZipMap
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -80,7 +80,7 @@
+     observation. A call can replace each of its arguments on either return. -/
+ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .drop d => some [d]
+-  | .scalar d _ | .alloc d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
++  | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+   | .byteStore .. => some []
+   | .pack dst fields | .unpack dst fields => some (dst :: fields)
+   | .move src dst => some [src,dst]
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -213,15 +213,6 @@
+   case drop d =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+-  case alloc d size =>
+-    obtain ⟨_,_,refused | granted⟩ := alloc_frame raw
+-    · rw [refused.2]
+-      exact fun _ _ => rfl
+-    · obtain ⟨ok,_,slots⟩ := granted
+-      rw [ok] at known
+-      cases known
+-      rw [slots]
+-      exact set_other d _
+   case load d src a =>
+     obtain ⟨cells,_,next⟩ := bind_ok raw
+     obtain ⟨v,_,done⟩ := bind_ok next
+--- a/core/Vive/Values/ScalarInputs.lean
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -31,8 +31,7 @@
+ 
+ def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
+   (p.procs.find? (·.decl.name == key.1)).any fun proc =>
+-    Foreign.retainedInput proc.decl key.2 ||
+-      (eligible proc key.2 && proc.code.all (permits formals key.2))
++    eligible proc key.2 && proc.code.all (permits formals key.2)
+ 
+ /-- Only visit parameters reached by forwarding this actual. Every queued
+     parameter is distinct. The program's formal count bounds the search
+--- a/core/runtime/ambient_f32.h
++++ /dev/null
+@@ -1,27 +0,0 @@
+-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+-#ifndef VIVE_AMBIENT_F32_H
+-#define VIVE_AMBIENT_F32_H
+-
+-#include "ieee.h"
+-
+-/* The caller and these operations share the thread's floating environment. */
+-static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+-{
+-    *result = vv_ieee_bits32((float)(uint32_t)value);
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f32_mul(uint64_t left, uint64_t right, uint64_t *result)
+-{
+-    *result = vv_ieee_bits32(vv_ieee_f32(left) * vv_ieee_f32(right));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f32_trunc_i32(uint64_t bits, uint64_t *result)
+-{
+-    *result = (int32_t)vv_ieee_f32(bits);
+-    return true;
+-}
+-
+-#endif
+-
+--- a/core/runtime/ambient_f64.h
++++ /dev/null
+@@ -1,46 +0,0 @@
+-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+-#ifndef VIVE_AMBIENT_F64_H
+-#define VIVE_AMBIENT_F64_H
+-#include "ieee.h"
+-
+-static inline bool vv_ambient_f64_add(uint64_t left, uint64_t right, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64(vv_ieee_f64(left) + vv_ieee_f64(right));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f64_subtract(uint64_t left, uint64_t right, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64(vv_ieee_f64(left) - vv_ieee_f64(right));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f64_multiply(uint64_t left, uint64_t right, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64(vv_ieee_f64(left) * vv_ieee_f64(right));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f64_divide(uint64_t left, uint64_t right, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64(vv_ieee_f64(left) / vv_ieee_f64(right));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f64_sqrt(uint64_t bits, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64(sqrt(vv_ieee_f64(bits)));
+-    return true;
+-}
+-
+-static inline bool vv_ambient_f64_from_i32(uint64_t value, uint64_t *result)
+-{
+-    *result = vv_ieee_bits64((double)(int32_t)value);
+-    return true;
+-}
+-static inline bool vv_ambient_f64_trunc_i32(uint64_t bits, uint64_t *result)
+-{
+-    *result = (int32_t)vv_ieee_f64(bits);
+-    return true;
+-}
+-#endif
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -8,12 +8,6 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "allocation.h"
+-
+-#if defined(__GNUC__) || defined(__clang__)
+-#define VV_ALWAYS_INLINE static inline __attribute__((always_inline))
+-#else
+-#define VV_ALWAYS_INLINE static inline
+-#endif
+ 
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+--- a/core/runtime/zip.h
++++ b/core/runtime/zip.h
+@@ -7,9 +7,6 @@
+ #if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
+     defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+ #define VV_ZIP_VECTOR 1
+-#if defined(__x86_64__) && defined(__ELF__)
+-#define VV_ZIP_AVX2 __attribute__((target("avx2")))
+-#endif
+ typedef uint8_t vv_v8 __attribute__((vector_size(16)));
+ typedef uint16_t vv_v16 __attribute__((vector_size(16)));
+ typedef uint32_t vv_v32 __attribute__((vector_size(16)));
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,14 +1,4 @@
+ import byte_copy.vive
+-
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+ 
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+@@ -131,10 +121,7 @@
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  eq count 1 -> single fill
+-single: bytes.store data first value ?
+-  return ok
+-fill: call byte_fill_view data[first,count] value ?
++  call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
