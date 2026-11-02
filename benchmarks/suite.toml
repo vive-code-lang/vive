@@ -1,0 +1,184 @@
+# Maintained workloads. Case IDs refer to their local case.toml definitions.
+
+[[workload]]
+area = "core"
+name = "Bounded byte scan"
+cases = ["opt-byte-range-sum"]
+
+[[workload]]
+area = "core"
+name = "Owned-buffer compaction"
+cases = ["compact-mixed"]
+
+[[workload]]
+area = "core"
+name = "Record decode and partial result"
+cases = ["core-record-root-partial-16-fit", "core-record-root-partial-16-short-second"]
+
+[[workload]]
+area = "core"
+name = "Recursive call-frame boundary"
+cases = ["core-activation-frames-32", "core-activation-frames-33"]
+
+[[workload]]
+area = "stdlib"
+name = "Borrowed key comparison"
+cases = ["defradb-docid-early", "defradb-docid-late"]
+
+[[workload]]
+area = "stdlib"
+name = "Owned UTF-8 construction"
+cases = ["stdlib-utf8-owned-mixed"]
+
+[[workload]]
+area = "stdlib"
+name = "Overlapping slice movement"
+cases = ["std-slice-ranges-word-overlap-right"]
+
+[[workload]]
+area = "stdlib"
+name = "Owning vector growth and reservation"
+cases = ["vector-owned-grow", "vector-owned-reserved"]
+
+[[workload]]
+area = "stdlib"
+name = "Hash-map insertion and sparse consuming iteration"
+cases = ["hash-map-owned-grow", "hash-map-iter-owners-consume-sparse"]
+
+[[workload]]
+area = "stdlib"
+name = "Owning hash-set growth and reservation"
+cases = ["hash-set-owned-grow-4096", "hash-set-owned-reserved-4096"]
+
+[[workload]]
+area = "stdlib"
+name = "Ordered-map split and retention"
+cases = ["btree-split-midpoint", "btree-retain-region-map-half"]
+
+[[workload]]
+area = "stdlib"
+name = "Wrapped deque growth"
+cases = ["wrap-words-head-quarter"]
+
+[[workload]]
+area = "stdlib"
+name = "Owning priority queue"
+cases = ["heap-owner-build-pop"]
+
+[[workload]]
+area = "surface"
+name = "Borrowed-byte header through Surface"
+cases = ["surface-av1-header"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Residual bit reads"
+cases = ["wavpack-sign"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Packed PCM copy"
+cases = ["pcm-s16le-copy"]
+
+[[workload]]
+area = "ffmpeg"
+name = "PNG row reconstruction"
+cases = ["png-paeth"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Escaped H.264 NAL scan"
+cases = ["h264-nal-plan-escaped"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Recorded Matroska packet queue"
+cases = ["mkv-packet-fifo"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Planar-to-packed pixel conversion"
+cases = ["swscale-planar-yuv420-rgb0"]
+
+[[workload]]
+area = "defradb"
+name = "Canonical last-writer-wins field encoding"
+cases = ["defradb-lww-genesis-fields"]
+
+[[workload]]
+area = "defradb"
+name = "Stored document identifiers and parent hashing"
+cases = ["db-docid-v5-stored-journal", "defradb-sha256-parent"]
+
+[[workload]]
+area = "defradb"
+name = "Index-order decision"
+cases = ["defradb-ordering-sixteen"]
+
+[[workload]]
+area = "defradb"
+name = "Regolith overlapping LZ4 match"
+cases = ["defradb-regolith-overlap"]
+
+[[study]]
+area = "core"
+id = "core-indexed-range-planning"
+purpose = "Compare a real compiler export with isolated range analysis on a checked scan graph."
+cwd = "."
+argv = ["python3", "benchmarks/studies/core/range_planning/run.py"]
+
+[[study]]
+area = "surface"
+id = "surface-provider-edits"
+purpose = "Inspect, apply and check the same ticket edit through three fresh provider processes."
+cwd = "."
+argv = ["python3", "benchmarks/studies/surface/run.py", "provider-edits"]
+
+[[study]]
+area = "stdlib"
+id = "stdlib-scalar-slice-copy-frozen"
+purpose = "Compare word, f32 and f64 slice copies across both Vive compilers, Clang++ and Rust."
+cwd = "."
+argv = ["python3", "-I", "-S", "-B", "benchmarks/studies/stdlib/scalar_slice_copy/run.py", "unification"]
+
+[[study]]
+area = "stdlib"
+id = "runtime-set-heap"
+purpose = "Measure peak live bytes and the allocation sizes of owning set keys under growth and reservation."
+cwd = "."
+argv = ["python3", "benchmarks/studies/runtime/run.py", "set-heap"]
+
+[[study]]
+area = "ffmpeg"
+id = "ffmpeg-flac-planner-avcodec"
+purpose = "Time the encoder planner inside the resident FLAC codec and check the encoded output."
+cwd = "."
+argv = ["python3", "benchmarks/studies/ffmpeg/flac_planner/observe.py"]
+
+[[study]]
+area = "ffmpeg"
+id = "ffmpeg-sobel-fma-graph-clock"
+purpose = "Time the same 1080p Sobel filter graph with stock, both Vive compilers, Clang++ and Rust, and check every output pixel."
+cwd = "."
+argv = ["python3", "benchmarks/studies/ffmpeg/sobel_graphs/run.py", "fma", "--shipping"]
+
+[[study]]
+area = "defradb"
+id = "defradb-query-node-shipping"
+purpose = "Time offset-page and exhausted-offset queries on fresh and initialized plan nodes."
+cwd = "."
+argv = ["python3", "benchmarks/studies/defradb/query_node_linker/frozen.py"]
+
+[[study]]
+area = "defradb"
+id = "defradb-index-materialization"
+purpose = "Create a persistent index over stored documents, then check query results and index use after reopening."
+cwd = "."
+argv = ["python3", "benchmarks/studies/defradb/run.py", "index-materialization", "--fetch-products"]
+
+[[study]]
+area = "defradb"
+id = "defradb-rust76-http-replication"
+purpose = "Application smoke: check documents and replica state in four stock and substituted writer/replica pairings."
+cwd = "."
+argv = ["python3", "benchmarks/studies/defradb/rust76_replication/run.py"]

@@ -13,7 +13,8 @@ import sys
 from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .comparison import compare, render_comparison
-from .coverage import describe, in_areas, lookup, records, study
+from .coverage import describe, lookup, records
+from .suite import native_cases, study
 from .measure import check, host, invoke, render, sample
 
 
@@ -67,24 +68,24 @@ def diagnose(directory, name, objdump):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="./benchmarks/bench", description="Vive native microbenchmarks")
     sub = parser.add_subparsers(dest="action", required=True)
-    listing = sub.add_parser("list", help="show native cases and their workloads")
+    listing = sub.add_parser("list", help="show maintained native cases or matching named cases")
     listing.add_argument("cases", nargs="*", help="case names or quoted shell patterns")
     listing.add_argument("--area", action="append", default=[])
     listing.add_argument("--representative", action="store_true", help="select the first shape of each kernel")
-    history = sub.add_parser("coverage", help="map historical measurements to native cases and studies")
+    history = sub.add_parser("coverage", help="look up historical evidence, native cases and study records")
     history.add_argument("query", nargs="?", help="find a case, study, source or title")
     history.add_argument("--area", action="append", default=[])
     history.add_argument("--details", action="store_true", help="show individual studies and timing boundaries")
     history.add_argument("--json", action="store_true")
     history.add_argument("--without-executable", action="store_true", help="include only records without a linked native case or bounded study")
-    experiments = sub.add_parser("study", help="list or run a bounded compiler, resource or application study")
+    experiments = sub.add_parser("study", help="list or run a maintained standalone study")
     experiments.add_argument("--area", action="append", default=[])
     experiments.add_argument("name", nargs="?")
     experiments.add_argument("extra", nargs=argparse.REMAINDER, help="arguments forwarded to the selected study")
     for action in ("prepare", "check", "run"):
         p = sub.add_parser(action)
         p.add_argument("cases", nargs="*")
-        p.add_argument("--area", action="append", default=[], help="historical family, e.g. stdlib, ffmpeg or optimizer")
+        p.add_argument("--area", action="append", default=[], help="maintained suite area (repeat to combine areas)")
         p.add_argument("--representative", action="store_true", help="select the first shape of each kernel")
         p.add_argument("--out", type=Path, help="artifact directory (default: timestamped research cache)")
         p.add_argument("--after", type=Path, default=ROOT, help="post-unification compiler checkout")
@@ -103,10 +104,10 @@ def main(argv=None):
         if action == "run":
             p.add_argument("--variant", nargs=2, action="append", default=[], metavar=("LABEL", "LIBRARY"),
                            help="pair a diagnostic library with the same exported ABI in a --built kernel")
-            p.add_argument("--quick", action="store_true", help="screen with eight paired blocks and a 1 ms target")
+            p.add_argument("--quick", action="store_true", help="use the default eight-block, 1 ms screen")
             p.add_argument("--isolated", action="store_true", help="start a fresh driver for every observation")
-            p.add_argument("--blocks", type=int)
-            p.add_argument("--sample-ms", type=float, help="target duration for the fastest arm")
+            p.add_argument("--blocks", type=int, default=8, help="paired blocks per case (default: 8)")
+            p.add_argument("--sample-ms", type=float, default=1.0, help="target milliseconds for the fastest arm (default: 1)")
     p = sub.add_parser("report")
     p.add_argument("result", type=Path)
     p.add_argument("cases", nargs="*", help="case names or quoted patterns")
@@ -145,16 +146,15 @@ def main(argv=None):
         ns, checksum = invoke(product, args.arm, case, args.calls, args.seed)
         print(f"{case.name}\t{args.arm}\t{args.calls} calls\tseed {args.seed}\t{ns} ns\tchecksum {checksum}")
         return
-    if args.action in {"coverage", "study"}:
-        rows = records(args.area)
-        if args.action == "study":
-            study(rows, args.name, args.extra)
+    if args.action == "study":
+        study(args.name, args.area, args.extra)
+        return
+    if args.action == "coverage":
+        rows = lookup(records(args.area), args.query, args.without_executable)
+        if args.json:
+            print(json.dumps(rows, indent=2))
         else:
-            rows = lookup(rows, args.query, args.without_executable)
-            if args.json:
-                print(json.dumps(rows, indent=2))
-            else:
-                describe(rows, args.details or bool(args.query))
+            describe(rows, args.details or bool(args.query))
         return
     if args.action == "report":
         report = read(args.result)
@@ -175,35 +175,33 @@ def main(argv=None):
     if args.action == "diagnose":
         diagnose(args.out.resolve(), args.case, args.objdump)
         return
-    kernels, catalog = load_catalog()
-    catalog = in_areas(catalog, args.area)
-    if args.action == "list":
-        for c in selected(catalog, args.cases, args.representative):
-            print(f"{c.name:<20} {c.units_per_call} {c.unit}/call  {kernels[c.kernel].description}")
-        return
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
-    out = (args.out or ROOT / ".research-cache/microbench" / stamp).resolve()
-    out.mkdir(parents=True, exist_ok=True)
     built = getattr(args, "built", None)
     prepared = getattr(args, "prepared", None)
     if built:
         build = read(built.resolve() / "build.json")
         meta = build["manifest"]
+        catalog = {row["name"]: Case(**row) for row in build["cases"]}
     elif prepared:
         prepared = prepared.resolve()
         meta = read(prepared / "manifest.json")
+        catalog = {row["name"]: Case(**row) for row in meta["cases"]}
     else:
-        cases = selected(catalog, args.cases, args.representative)
-        if not cases:
-            raise ValueError("no benchmark cases found")
+        kernels, catalog = load_catalog()
+    cases = native_cases(catalog, args.cases, args.area, args.representative, saved=bool(built or prepared))
+    if args.action == "list":
+        for c in cases:
+            print(f"{c.name:<20} {c.units_per_call} {c.unit}/call  {kernels[c.kernel].description}")
+        return
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    out = (args.out or ROOT / ".research-cache/microbench" / stamp).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    if not built and not prepared:
         prepared = out if args.action == "prepare" else out / "prepared"
         meta = prepare(prepared, kernels, cases, args.after, args.before, args.lake, args.jobs)
     if args.action == "prepare":
         print(f"Portable inputs: {prepared}")
         return
-    available = build["cases"] if built else meta["cases"]
-    cases = selected(in_areas({c["name"]: Case(**c) for c in available}, args.area), args.cases,
-                     args.representative)
     if not built:
         products, flags = compile_native(prepared, out / "native", meta, cases, args.cc, args.cxx, args.rustc, args.jobs)
         build = {"manifest": meta, "cases": case_rows(cases), "prepared": str(prepared),
@@ -227,10 +225,6 @@ def main(argv=None):
         if failures:
             raise RuntimeError(f"{len(failures)} cases failed. See {out / 'verification.json'}")
     if args.action == "run":
-        if args.blocks is None:
-            args.blocks = 8 if args.quick else 16
-        if args.sample_ms is None:
-            args.sample_ms = 1.0 if args.quick else 3.0
         if args.blocks < 1 or args.sample_ms <= 0:
             parser.error("--blocks and --sample-ms must be positive")
         report = {"suite_revision": meta["suite_revision"], "workload_dirty": meta["workload_dirty"],

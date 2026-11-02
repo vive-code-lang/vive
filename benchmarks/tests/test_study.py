@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import venv
 
-from benchmarks.coverage import study
+from benchmarks.suite import study
 
 
 class StudyImports(unittest.TestCase):
@@ -37,13 +37,19 @@ class StudyImports(unittest.TestCase):
 
             child_env = {**os.environ, "PYTHONSAFEPATH": "1", "PYTHONPATH": str(ambient)}
             child = partial(subprocess.run, env=child_env)
-            in_progress = {"id": "unrelated", "studies": ["pending-export"]}
-            with patch("benchmarks.coverage.sys.executable", str(python)), \
-                 patch("benchmarks.coverage.subprocess.run", child):
+            with patch("benchmarks.suite.sys.executable", str(python)), \
+                 patch("benchmarks.suite.subprocess.run", child):
                 for flags in ([], ["-I"], ["-I", "-S"], ["-I", "-S", "-B"]):
                     with self.subTest(flags=flags):
                         argv = ["python3", *flags, str(receiver)]
-                        row = {"id": "fixture", "replay": {"cwd": ".", "argv": argv}}
-                        with patch("benchmarks.coverage.records", return_value=[row]):
-                            study([row, in_progress], "fixture", ["read-only"] if "-B" in flags else [])
+                        row = {"id": "fixture", "cwd": ".", "argv": argv}
+                        with patch("benchmarks.suite.entries", return_value=[row]):
+                            study("fixture", [], ["read-only"] if "-B" in flags else [])
                         self.assertFalse(startup.exists())
+
+
+    def test_external_program_forwards_arguments_and_exit_status(self):
+        row = {"id": "external", "cwd": ".", "argv": ["/bin/sh", "-c", 'exit "$1"', "external"]}
+        with patch("benchmarks.suite.entries", return_value=[row]), self.assertRaises(SystemExit) as raised:
+            study("external", [], ["7"])
+        self.assertEqual(raised.exception.code, 7)

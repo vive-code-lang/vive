@@ -1,12 +1,13 @@
 """Find the native cases and bounded studies behind a historical measurement."""
 import json
 from fnmatch import fnmatchcase
-from pathlib import Path
 import re
-import subprocess
-import sys
 
-from .catalog import MODULE, ROOT
+from .catalog import MODULE
+from .suite import entries
+
+
+HISTORICAL_REVISION = "ffe98f2425b0adddb0297842b127ad5673c5f71c"
 
 
 GROUPS = {
@@ -67,6 +68,7 @@ def lookup(rows, query, without_executable):
 
 def describe(rows, details):
     if details:
+        maintained = {study["id"] for study in entries("study", ())}
         for row in rows:
             print(f'{row["id"]}  {row["title"]}\n  {row["scope"]}\n  Source: {row["source"]}')
             print("  Metrics: " + ", ".join(row["metrics"]))
@@ -78,7 +80,10 @@ def describe(rows, details):
             if row.get("workloads"):
                 print("  Study workloads: " + ", ".join(row["workloads"]))
             for name in linked_studies(row):
-                print(f'  Bounded study: ./benchmarks/bench study {name}')
+                if name in maintained:
+                    print(f"  Maintained study: ./benchmarks/bench study {name}")
+                else:
+                    print(f"  Historical study: {name} at {HISTORICAL_REVISION}")
         return
     print("area\thistorical records\tnative cases\tbounded studies\twithout executable")
     for area in sorted({row["area"] for row in rows}):
@@ -87,30 +92,3 @@ def describe(rows, details):
         studies = {name for row in group for name in linked_studies(row)}
         remaining = sum(not row["cases"] and not linked_studies(row) for row in group)
         print(f'{area}\t{len(group)}\t{len(names)}\t{len(studies)}\t{remaining}')
-
-
-def study(rows, name, extra):
-    catalog = {row["id"]: row for row in records() if row.get("replay")}
-    names = dict.fromkeys(key for row in rows for key in linked_studies(row))
-    if not name:
-        for key in names:
-            row = catalog[key]
-            print(f'{key}\t{", ".join(row["metrics"])}\t{row["title"]}')
-        return
-    if name not in names or name not in catalog:
-        raise ValueError(f"no bounded study named {name!r}. Run ./benchmarks/bench study to list them")
-    command = catalog[name]["replay"]
-    argv = list(command["argv"])
-    if argv[0] == "python3":
-        argv[0] = sys.executable
-        script = 1
-        while script < len(argv) and argv[script] in ("-I", "-S", "-B"):
-            script += 1
-        if script < len(argv) and Path(argv[script]).suffix == ".py":
-            flags = ["-I", "-S"]
-            if "-B" in argv[1:script]:
-                flags.append("-B")
-            argv[1:script] = [*flags, str(MODULE / "run_study.py")]
-    result = subprocess.run([*argv, *extra], cwd=ROOT / Path(command["cwd"]))
-    if result.returncode:
-        raise SystemExit(result.returncode)
