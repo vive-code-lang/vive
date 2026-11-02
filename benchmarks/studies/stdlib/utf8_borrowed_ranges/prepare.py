@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
+from benchmarks.studies.stdlib.clock_layouts import link_layouts
 
 SOURCE = "97c0af5f5bd7eff596331c26c8a15936ff26afad"
 ISSUERS = {"borrowed": "26c81bf25f8ca437271a144116630cd07861a054", "owned": "07792f6db13fe13dd6ad50cdb73853e8dcd395a9"}
@@ -68,18 +69,9 @@ def clocks(repo, cache_dir):
         with tempfile.TemporaryDirectory(dir=cache_dir) as temporary:
             product = Path(temporary) / "programs"
             product.mkdir()
-            driver, spacing = product / "clock.o", product / "spacing.o"
-            subprocess.run([cc, "-O3", "-march=x86-64-v3", "-std=c11", "-c", HERE / "clock.c", "-o", driver], check=True)
-            source = product / "spacing.S"
-            source.write_text(".text\n.p2align 4\n.fill 32,1,0x90\n.section .note.GNU-stack,\"\",@progbits\n")
-            subprocess.run([cc, "-c", source, "-o", spacing], check=True)
             roles = {"raw": (cc, raw / "vive.o", []), "owned": (cc, owned / "vive.o", []),
                      "rust": (cc, raw / "stock.a", ["-ldl", "-lm", "-lpthread"]), "icu": (cxx, raw / "icu.o", [])}
-            for name, (linker, body, libs) in roles.items():
-                path = product / name
-                path.mkdir()
-                for layout, objects in (("clock-first", [driver, body]), ("clock-padded", [driver, spacing, body])):
-                    subprocess.run([linker, *objects, *libs, "-o", path / layout], check=True)
+            link_layouts(product, HERE / "clock.c", roles, cc)
             (product / "build.json").write_text(json.dumps({"source": SOURCE, "issuers": ISSUERS,
                                                             "padding_bytes": 32}, indent=2) + "\n")
             product.rename(destination)

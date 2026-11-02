@@ -1,0 +1,51 @@
+[
+  {
+    "id": "stdlib-utf8-iterator-instructions",
+    "source": "core/bench/utf8-iter/client.vive",
+    "title": "Complete UTF-8 iterator exports and their scalar or byte loops",
+    "metrics": [
+      "guest instructions (Ir) in the export and loop",
+      "complete indexed scalar or byte records"
+    ],
+    "evidence": [
+      "7e1a91fdc:core/bench/utf8-iter/results/instructions.tsv",
+      "8a1f7ba88:core/bench/utf8-iter/cost.py",
+      "5de21946b:core/std/utf8_view.vive",
+      "5df896bf4:core/std/utf8_view.vive",
+      "benchmarks/studies/stdlib/utf8_iteration/originals.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measures whole checked, Rust and Clang++/ICU exports and the isolated char_stream or byte_stream while writing every 16-byte record. The 36 inputs cross two sizes, ASCII/mixed text, three directions, and char_indices/chars/bytes. The original, both-end ASCII trial and selected reverse-only shortcut have separate source pins.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_iteration/run.py"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-iterator-clocks",
+    "source": "core/bench/utf8-iter/client.vive",
+    "title": "Complete bidirectional UTF-8 iterator requests in two link placements",
+    "metrics": [
+      "paired complete request elapsed time",
+      "complete indexed record or byte-stream digest"
+    ],
+    "evidence": [
+      "7e1a91fdc:core/bench/utf8-iter/results/elapsed.tsv",
+      "benchmarks/studies/stdlib/utf8_iteration/elapsed.json.gz",
+      "benchmarks/studies/stdlib/utf8_iteration/clock.c"
+    ],
+    "cases": [],
+    "scope": "One call validates a 65,536-byte input, creates its owner, walks the cursor, writes every record, and destroys the owner. The original 48 cells cross eight shapes, two link placements and three alternatives to selected Vive: the earlier Vive implementation, Rust str and Clang++/ICU. The original clock checks the complete destination outside the timed batch.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_iteration/clock.py",
+        "iterator"
+      ]
+    }
+  }
+]
