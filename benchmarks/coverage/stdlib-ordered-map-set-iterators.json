@@ -1,0 +1,19 @@
+[
+  {
+    "id": "stdlib-ordered-map-set-iterator-guest",
+    "source": "core/bench/btree-iteration/map.vive",
+    "title": "Complete ordered map and set iteration with cloned cursors",
+    "metrics": ["guest instructions (Ir)", "complete item and remaining-length frames"],
+    "evidence": [
+      "7dc2c9fd9:core/bench/btree-iteration/profile.py",
+      "27c78d48f:core/bench/btree-iteration/set.vive",
+      "benchmarks/studies/stdlib/ordered_projection_marks/ordinary.json.gz"
+    ],
+    "cases": [],
+    "scope": "Rebuilds both published ordered map/set source and issuer pairs and their Rust 1.88 controls. The whole-call mark covers incremental tree insertion, iterator construction and cloning, front/back traversal, the complete item/remaining-length output and dropping both cursors and the tree. Sixteen original frames on two releases produce 64 instruction counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": ["python3", "benchmarks/studies/stdlib/ordered_projection_marks/run.py", "map-set"]
+    }
+  }
+]

@@ -1,4 +1,4 @@
-"""Count complete ordered projections or their separate construction, traversal and drop regions."""
+"""Count ordered map/set histories, projected histories and separate build, traversal and drop regions."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import argparse
@@ -12,16 +12,16 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from benchmarks.studies.stdlib.ordered_projection_marks.prepare import CACHE, ORIGINAL, REPO, actor
+from benchmarks.studies.stdlib.ordered_projection_marks.prepare import CACHE, ORDINARY, ORIGINAL, REPO, actor
 
-DEFAULTS = {"whole": ("projection-cost",), "phases": (
+DEFAULTS = {"map-set": ("exact-tree-cost",), "whole": ("projection-cost",), "phases": (
     "actual-forwarding-control-cost", "checked-forwarded-cost", "tree-cxx-products")}
 
 
-def selected(args, parser):
-    families = ORIGINAL["families"]
+def selected(args, parser, records):
+    families = records["families"]
     available = {name for name, family in families.items()
-                 if (ORIGINAL["cells"][family["occurrences"][0][1]]["phase"] == "whole") == (args.scope == "whole")}
+                 if (records["cells"][family["occurrences"][0][1]]["phase"] == "whole") == (args.scope != "phases")}
     if args.list:
         for name in sorted(available):
             family = families[name]
@@ -30,14 +30,15 @@ def selected(args, parser):
     names = args.family or (sorted(available) if args.all else DEFAULTS[args.scope])
     if any(name not in available for name in names):
         parser.error("choose a family from " + ", ".join(sorted(available)))
-    inputs = args.input or (None if args.all else ["keys-mixed"])
-    phases = args.phase or (None if args.all or args.scope == "whole" else ["traverse"])
-    if args.scope == "whole" and args.phase:
+    defaults = ["map-mixed", "set-mixed"] if args.scope == "map-set" else ["keys-mixed"]
+    inputs = args.input or (None if args.all else defaults)
+    phases = args.phase or (None if args.all or args.scope != "phases" else ["traverse"])
+    if args.scope != "phases" and args.phase:
         parser.error("--phase selects a separate construction, traversal or drop mark")
     rows = []
     for name in names:
         for label, uid, count in families[name]["occurrences"]:
-            cell = ORIGINAL["cells"][uid]
+            cell = records["cells"][uid]
             if (inputs is None or cell["input"] in inputs) and (phases is None or cell["phase"] in phases):
                 rows.append({"family": name, "case": label, "operation": uid, "actor": cell["actor"], "original_Ir": count})
     if not rows:
@@ -55,14 +56,15 @@ def count(path):
     return value
 
 
-def original_marks(rows, root):
+def original_marks(rows, root, records, family_dir=None):
     for row in rows:
-        family = ORIGINAL["families"][row["family"]]
-        stem = root / family["packet"] / row["family"] / row["case"]
-        cell = ORIGINAL["cells"][row["operation"]]
+        family = records["families"][row["family"]]
+        directory = family_dir or root / family["packet"] / row["family"]
+        stem = directory / row["case"]
+        cell = records["cells"][row["operation"]]
         if count(stem.with_suffix(".callgrind")) != row["original_Ir"]:
             raise ValueError(f"original instruction count changed for {stem}")
-        if stem.with_suffix(".stdout").read_text() != ORIGINAL["outputs"][cell["expected"]]:
+        if stem.with_suffix(".stdout").read_text() != records["outputs"][cell["expected"]]:
             raise ValueError(f"original complete output changed for {stem}")
 
 
@@ -70,34 +72,42 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scope", choices=DEFAULTS)
     parser.add_argument("--family", action="append")
-    parser.add_argument("--input", action="append", choices=sorted({c["input"] for c in ORIGINAL["cells"].values()}))
+    parser.add_argument("--input", action="append", choices=sorted({cell["input"] for data in (ORIGINAL, ORDINARY) for cell in data["cells"].values()}))
     parser.add_argument("--phase", action="append", choices=("build", "traverse", "drop"))
     parser.add_argument("--all", action="store_true", help="include every original family, input and phase in this scope")
     parser.add_argument("--list", action="store_true", help="list the historical source treatments")
     parser.add_argument("--cache", type=Path, default=CACHE)
-    parser.add_argument("--archived-products", type=Path, help="root of the original packet directories")
+    products = parser.add_mutually_exclusive_group()
+    products.add_argument("--archived-products", type=Path, help="root of the original packet directories")
+    products.add_argument("--archived-family", type=Path, help="one original or transferred family directory")
     parser.add_argument("--regrade-only", action="store_true", help="verify selected raw traces and outputs in --archived-products")
     parser.add_argument("--check-only", action="store_true", help="run and compare the complete output without Callgrind")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--out", type=Path, help="save raw Callgrind files and report.json")
     args = parser.parse_args()
-    rows = selected(args, parser)
+    records = ORDINARY if args.scope == "map-set" else ORIGINAL
+    rows = selected(args, parser, records)
     if args.list:
         return
     operations = list(dict.fromkeys(r["operation"] for r in rows))
-    programs = list(dict.fromkeys(ORIGINAL["cells"][uid]["actor"] for uid in operations))
+    programs = list(dict.fromkeys(records["cells"][uid]["actor"] for uid in operations))
     result = {"scope": args.scope, "families": sorted({r["family"] for r in rows}),
               "original_marks": len(rows), "distinct_operations": len(operations), "programs": len(programs)}
+    if args.archived_family and len(result["families"]) != 1:
+        parser.error("--archived-family selects one source treatment with --family")
     if args.regrade_only:
-        if not args.archived_products:
-            parser.error("--regrade-only requires the original packet root in --archived-products")
-        original_marks(rows, args.archived_products)
+        if not (args.archived_products or args.archived_family):
+            parser.error("--regrade-only requires --archived-products or --archived-family")
+        original_marks(rows, args.archived_products, records, args.archived_family)
         result["regraded_original_marks"] = len(rows)
     else:
         start = time.monotonic()
         with ThreadPoolExecutor(max_workers=args.jobs) as pool, tempfile.TemporaryDirectory() as temporary:
-            if args.archived_products:
-                binaries = {name: args.archived_products / ORIGINAL["actors"][name]["origins"][0] for name in programs}
+            if args.archived_family:
+                binaries = {name: args.archived_family / Path(records["actors"][name]["origins"][0]).name
+                            for name in programs}
+            elif args.archived_products:
+                binaries = {name: args.archived_products / records["actors"][name]["origins"][0] for name in programs}
             else:
                 binaries = dict(zip(programs, pool.map(lambda name: actor(REPO.resolve(), args.cache.resolve(), name),
                                                         programs), strict=True))
@@ -107,13 +117,13 @@ def main():
             raw.mkdir(parents=True, exist_ok=True)
 
             def measure(uid):
-                cell = ORIGINAL["cells"][uid]
+                cell = records["cells"][uid]
                 trace = raw / (uid + ".callgrind")
                 command = [] if args.check_only else ["valgrind", "--quiet", "--tool=callgrind", "--instr-atstart=no",
                                                        "--callgrind-out-file=" + str(trace)]
                 process = subprocess.run([*command, binaries[cell["actor"]], *cell["argv"]],
-                                         input=ORIGINAL["frames"][cell["frame"]], capture_output=True, text=True, check=True)
-                if process.stderr or process.stdout != ORIGINAL["outputs"][cell["expected"]]:
+                                         input=records["frames"][cell["frame"]], capture_output=True, text=True, check=True)
+                if process.stderr or process.stdout != records["outputs"][cell["expected"]]:
                     raise ValueError(f"{uid} changed the complete {cell['input']} output: {process.stderr[:300]}")
                 return None if args.check_only else count(trace)
 

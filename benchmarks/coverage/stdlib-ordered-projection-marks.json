@@ -34,10 +34,11 @@
     "evidence": [
       "8d7138adf:core/bench/btree-iteration/profile.py",
       "benchmarks/studies/stdlib/ordered_projection_marks/originals.json.gz",
-      "benchmarks/studies/stdlib/ordered_projection_marks/sources.json"
+      "benchmarks/studies/stdlib/ordered_projection_marks/sources.json",
+      "benchmarks/studies/stdlib/ordered_projection_marks/c78-transfer.json"
     ],
     "cases": [],
-    "scope": "Measures three original marks separately on the prepared map using checked Core, Rust BTreeMap and GNU Clang++ std::map. Includes the earlier checked issuer, frame reuse, shared endpoints, leaf trials, an explicitly modified generated-C forwarding control, checked forwarding and its canonical source replay. Every measured execution checks the entire original projected byte stream.",
+    "scope": "Measures three original marks separately on the prepared map using checked Core, Rust BTreeMap and GNU Clang++ std::map. Includes the earlier checked issuer, frame reuse, shared endpoints, leaf trials, an explicitly modified generated-C forwarding control, checked forwarding and its canonical source replay. Every measured execution checks the entire original projected byte stream. The separate C78 checkpoint reproduces the 96 native-canonical phase counts with four distinct original linked programs.",
     "replay": {
       "cwd": ".",
       "argv": [

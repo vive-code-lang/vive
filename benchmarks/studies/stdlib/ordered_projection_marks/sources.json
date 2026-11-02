@@ -20,6 +20,12 @@
     "compact-tree-leaf": {
       "parent": "endpoints",
       "patch": "compact-tree-leaf.patch"
+    },
+    "ordinary-exact": {
+      "revision": "7dc2c9fd9ec43b261801fae57c235e78fe2acb24"
+    },
+    "ordinary-public": {
+      "revision": "27c78d48f49b8cc027f8dd0707e7d60e5dd23890"
     }
   },
   "actors": {
@@ -235,6 +241,32 @@
       "library": "tree-leaf",
       "issuer": "range",
       "source_family": "tree-leaf-cost"
+    },
+    "m0": {
+      "role": "rust",
+      "projection": "map-set",
+      "library": "ordinary-exact",
+      "source_family": "exact-tree-cost"
+    },
+    "m1": {
+      "role": "vive",
+      "projection": "map-set",
+      "library": "ordinary-exact",
+      "source_family": "exact-tree-cost",
+      "issuer": "4cbcf61b4dd50ec7cd2a6c7bb93c4f35c30a2340"
+    },
+    "m2": {
+      "role": "rust",
+      "projection": "map-set",
+      "library": "ordinary-public",
+      "source_family": "tree-public-cost"
+    },
+    "m3": {
+      "role": "vive",
+      "projection": "map-set",
+      "library": "ordinary-public",
+      "source_family": "tree-public-cost",
+      "issuer": "50c0fc9e35a1cc46b6f59657d2f1e6884a48d0d8"
     }
   }
 }
