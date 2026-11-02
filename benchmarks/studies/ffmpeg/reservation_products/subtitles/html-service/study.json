@@ -1,0 +1,111 @@
+{
+  "id": "subtitle-html-service",
+  "title": "HTML markup service called from SRT and SAMI",
+  "scope": "The original registered hTML markup service called from SRT and SAMI. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "fixed": "fixed/resident",
+    "original": "original/resident",
+    "same-sdk-native": "same-sdk-native/resident",
+    "selected": "selected/resident"
+  },
+  "default_jobs": [
+    "srt-badsyntax.srt"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "0a98cf40"
+    },
+    "html-service": {
+      "shared": "subtitles/html-service-html-subtitles",
+      "port": "html_subtitles"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "original": {
+        "resident": "official/original/resident"
+      },
+      "fixed": {
+        "resident": "official/fixed/resident"
+      },
+      "selected": {
+        "resident": "official/selected/resident"
+      },
+      "same-sdk-native": {
+        "resident": "official/same-sdk-native/resident"
+      }
+    },
+    "git": {
+      "original": {
+        "resident": "git/original/resident"
+      },
+      "fixed": {
+        "resident": "git/fixed/resident"
+      },
+      "selected": {
+        "resident": "git/selected/resident"
+      },
+      "same-sdk-native": {
+        "resident": "git/same-sdk-native/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "html-lifetime-isolated.c",
+        "wrap": [
+          "ff_htmlmarkup_to_ass"
+        ]
+      }
+    },
+    "profiles": {
+      "fixed": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      },
+      "original": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      },
+      "same-sdk-native": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      },
+      "selected": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ],
+            "patches": [
+              "../bindings/html-recovery-htmlsubtitles.patch"
+            ],
+            "providers": [
+              "html-service"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "srt-badsyntax.srt"
+  ]
+}

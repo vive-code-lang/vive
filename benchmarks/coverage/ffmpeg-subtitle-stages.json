@@ -50,5 +50,31 @@
         "subtitle-html-lifetime"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-html-service",
+    "source": "FFmpeg registered HTML markup service called from SRT and SAMI",
+    "title": "HTML markup service called from SRT and SAMI",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/html-service/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/html-service/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/html-service/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/html-service/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered hTML markup service called from SRT and SAMI. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-html-service"
+      ]
+    }
   }
 ]
