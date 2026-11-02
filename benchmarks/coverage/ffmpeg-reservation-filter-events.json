@@ -70,7 +70,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
     ],
     "cases": [],
-    "scope": "Twelve marked av_buffersink_get_frame requests over 64×32 or 320×180 gray, planar YUV420 or 10-bit YUV420. The frozen and corrected providers run the native, held and scene-only branches. The input repeats the ten pictures from the original independent scene actor. The historical cost actor source was unavailable. Full planes, metadata, passed and dropped frames are checked outside the marked region.",
+    "scope": "Twelve marked av_buffersink_get_frame requests over 64\u00d732 or 320\u00d7180 gray, planar YUV420 or 10-bit YUV420. The frozen and corrected providers run the native, held and scene-only branches. The input repeats the ten pictures from the original independent scene actor. The historical cost actor source was unavailable. Full planes, metadata, passed and dropped frames are checked outside the marked region.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -124,7 +124,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
     ],
     "cases": [],
-    "scope": "Two complete 160×91 registered filter frames are counted in the named callback. The separately warmed 640×360 graph clocks the final twelve of fourteen real output pulls. Each hard/soft, held/writable, 8-/16-bit configuration has its complete visible image witness.",
+    "scope": "Two complete 160\u00d791 registered filter frames are counted in the named callback. The separately warmed 640\u00d7360 graph clocks the final twelve of fourteen real output pulls. Each hard/soft, held/writable, 8-/16-bit configuration has its complete visible image witness.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -184,6 +184,33 @@
         "python3",
         "benchmarks/studies/ffmpeg/run.py",
         "port-adelay"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-channelsplit",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/r46-channelsplit-5eb7549a",
+    "title": "FFmpeg registered channelsplit audio callback",
+    "metrics": [
+      "eight_registered_filter_frame_Ir",
+      "warm_graph_ns_per_pull",
+      "complete_channel_plane_PCM_and_ownership"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/channelsplit/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/channelsplit/driver.py",
+      "5eb7549a2b6e09cd875d9c7d2ddaffba249a76e1:ports/ffmpeg/avfilter/channelsplit/channelsplit.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "Eight warmed marked input pulls and 11 groups of 64 timed pulls exercise stereo and ten-channel S16P layouts, full or partial output selection, and retained or writable input. Complete emitted planes and metadata are serialized before timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-channelsplit"
       ]
     }
   }

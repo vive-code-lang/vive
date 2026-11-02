@@ -1,0 +1,149 @@
+{
+  "id": "channelsplit",
+  "title": "FFmpeg registered channelsplit audio callback",
+  "scope": "Eight warmed marked input pulls and 11 groups of 64 timed pulls exercise stereo and ten-channel S16P layouts, full or partial output selection, and retained or writable input. Complete emitted planes and metadata are serialized before timing.",
+  "default_jobs": [
+    "git-64-stereo-all-held0-Ir"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "git-stock-elapsed": "git/stock/elapsed",
+    "git-stock-proof": "git/stock/proof",
+    "git-native": "git/native/cost",
+    "git-native-elapsed": "git/native/elapsed",
+    "git-native-proof": "git/native/proof",
+    "git-selected": "git/selected/cost",
+    "git-selected-elapsed": "git/selected/elapsed",
+    "git-selected-proof": "git/selected/proof",
+    "official-stock": "official/stock/cost",
+    "official-stock-elapsed": "official/stock/elapsed",
+    "official-stock-proof": "official/stock/proof",
+    "official-native": "official/native/cost",
+    "official-native-elapsed": "official/native/elapsed",
+    "official-native-proof": "official/native/proof",
+    "official-selected": "official/selected/cost",
+    "official-selected-elapsed": "official/selected/elapsed",
+    "official-selected-proof": "official/selected/proof"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5eb7549a2b6e09cd875d9c7d2ddaffba249a76e1",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/channelsplit/build.py",
+        "ports/ffmpeg/avfilter/channelsplit/channelsplit.vive",
+        "ports/ffmpeg/avfilter/channelsplit/channelsplit_adapter.h",
+        "ports/ffmpeg/avfilter/channelsplit/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/channelsplit/native.patch",
+        "ports/ffmpeg/avfilter/channelsplit/vive_channelsplit.h",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/adelay-shared-06.patch",
+        "../sources/aggregate/adelay-shared-07.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/aggregate/channelsplit.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "267483de"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/channelsplit",
+    "module": "avfilter.channelsplit.build",
+    "members": [
+      "libavfilter/af_channelsplit"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_CHANNELSPLIT": 0
+        }
+      },
+      "native": {
+        "source": "selected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_CHANNELSPLIT": 0
+        },
+        "project_patches": [
+          "pristine-frame-base.patch"
+        ]
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_CHANNELSPLIT": 1
+        },
+        "project_patches": [
+          "pristine-frame-base.patch"
+        ]
+      }
+    },
+    "clients": {
+      "cost": {
+        "file": "cost.c",
+        "flags": [
+          "-DVIVE_INSTRUCTIONS_ONLY"
+        ]
+      },
+      "elapsed": {
+        "file": "cost.c"
+      },
+      "proof": {
+        "file": "cost.c",
+        "flags": [
+          "-DVIVE_FILTER_PROOF",
+          "-DVIVE_INSTRUCTIONS_ONLY"
+        ]
+      }
+    }
+  }
+}
