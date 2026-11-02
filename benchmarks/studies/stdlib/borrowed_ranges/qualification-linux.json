@@ -1,0 +1,474 @@
+{
+  "source_host_payload": "stdlib-borrowed-range-guest-linux",
+  "reissued_C": {
+    "disjoint-pair-cost": {
+      "bytes": 7753,
+      "byte_equal": true
+    },
+    "ranges-on-sibling-cost": {
+      "bytes": 7753,
+      "byte_equal": true
+    },
+    "disjoint-actual-owner-histories": {
+      "bytes": 11444,
+      "byte_equal": true
+    },
+    "ranges-on-sibling-owners": {
+      "bytes": 11444,
+      "byte_equal": true
+    },
+    "endpoint-chunk-region": {
+      "bytes": 20572,
+      "byte_equal": true
+    },
+    "indexed-chunk-rows-cost": {
+      "bytes": 33696,
+      "byte_equal": true
+    },
+    "mutable-end-owners": {
+      "bytes": 24487,
+      "byte_equal": true
+    },
+    "chunk-rows-shared-settled": {
+      "bytes": 12799,
+      "byte_equal": true
+    },
+    "chunk-rows-mutable-owners": {
+      "bytes": 33203,
+      "byte_equal": true
+    }
+  },
+  "families": {
+    "disjoint": {
+      "complete_traces": {
+        "disjoint-actual-owner-histories": {
+          "rows": 5662,
+          "original_releases": 29667
+        },
+        "ranges-on-sibling-owners": {
+          "rows": 5662,
+          "original_releases": 29667
+        }
+      },
+      "observations": {
+        "authentic": {
+          "count": 96,
+          "exact_original_counts": 96
+        },
+        "reissued": {
+          "count": 96,
+          "exact_original_counts": 96
+        },
+        "normal": {
+          "count": 16,
+          "exact_original_counts": 16
+        }
+      },
+      "quick_observations": [
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "gapped-eight-root",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 156,
+          "digest": 13426900436589909762
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "gapped-eight-root",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 132,
+          "digest": 13426900436589909762
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "gapped-eight-nested",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            1
+          ],
+          "arm": "vive",
+          "Ir": 162,
+          "digest": 6022326970597865218
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "gapped-eight-nested",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            1
+          ],
+          "arm": "rust",
+          "Ir": 140,
+          "digest": 6022326970597865218
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "inside-empty-root",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 52,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "inside-empty-root",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 39,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "inside-empty-nested",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            1
+          ],
+          "arm": "vive",
+          "Ir": 58,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "disjoint-pair-cost",
+          "n": 65536,
+          "shape": "inside-empty-nested",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            1
+          ],
+          "arm": "rust",
+          "Ir": 47,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "gapped-eight-root",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 156,
+          "digest": 13426900436589909762
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "gapped-eight-root",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 132,
+          "digest": 13426900436589909762
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "gapped-eight-nested",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            1
+          ],
+          "arm": "vive",
+          "Ir": 162,
+          "digest": 6022326970597865218
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "gapped-eight-nested",
+          "args": [
+            65536,
+            2,
+            10,
+            16,
+            24,
+            1
+          ],
+          "arm": "rust",
+          "Ir": 140,
+          "digest": 6022326970597865218
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "inside-empty-root",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 52,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "inside-empty-root",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 39,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "inside-empty-nested",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            1
+          ],
+          "arm": "vive",
+          "Ir": 58,
+          "digest": 5243701582713356288
+        },
+        {
+          "stage": "ranges-on-sibling-cost",
+          "n": 65536,
+          "shape": "inside-empty-nested",
+          "args": [
+            65536,
+            0,
+            8,
+            4,
+            4,
+            1
+          ],
+          "arm": "rust",
+          "Ir": 47,
+          "digest": 5243701582713356288
+        }
+      ]
+    },
+    "indexed": {
+      "complete_traces": {
+        "mutable-end-owners": {
+          "rows": 2920,
+          "original_releases": 20676
+        },
+        "chunk-rows-shared-settled": {
+          "rows": 1282
+        },
+        "chunk-rows-mutable-owners": {
+          "rows": 7228,
+          "original_releases": 40764
+        }
+      },
+      "observations": {
+        "authentic": {
+          "count": 152,
+          "exact_original_counts": 152
+        },
+        "reissued": {
+          "count": 152,
+          "exact_original_counts": 152
+        },
+        "normal": {
+          "count": 8,
+          "exact_original_counts": 8
+        }
+      },
+      "quick_observations": [
+        {
+          "stage": "endpoint-chunk-region",
+          "n": 65536,
+          "shape": "width-8-kind-4-side-0",
+          "args": [
+            65536,
+            8,
+            4,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 65,
+          "digest": 10892147826291350401
+        },
+        {
+          "stage": "endpoint-chunk-region",
+          "n": 65536,
+          "shape": "width-8-kind-4-side-0",
+          "args": [
+            65536,
+            8,
+            4,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 37,
+          "digest": 10892147826291350401
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-4-side-0",
+          "args": [
+            65536,
+            8,
+            4,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 68,
+          "digest": 10892147826291350401
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-4-side-0",
+          "args": [
+            65536,
+            8,
+            4,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 44,
+          "digest": 10892147826291350401
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-8-side-0",
+          "args": [
+            65536,
+            8,
+            8,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 101,
+          "digest": 4092593900353020516
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-8-side-0",
+          "args": [
+            65536,
+            8,
+            8,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 121,
+          "digest": 4092593900353020516
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-10-side-0",
+          "args": [
+            65536,
+            8,
+            10,
+            0
+          ],
+          "arm": "vive",
+          "Ir": 131,
+          "digest": 251666412807101314
+        },
+        {
+          "stage": "indexed-chunk-rows-cost",
+          "n": 65536,
+          "shape": "width-8-kind-10-side-0",
+          "args": [
+            65536,
+            8,
+            10,
+            0
+          ],
+          "arm": "rust",
+          "Ir": 48,
+          "digest": 251666412807101314
+        }
+      ]
+    }
+  },
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+  "valgrind": "valgrind-3.22.0"
+}

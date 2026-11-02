@@ -1,0 +1,15 @@
+# Disjoint ranges and indexed chunk rows
+
+These studies rebuild two public checked slice callers and their original Rust 1.88 controls. Both use the original Callgrind start and stop markers on Linux x86-64-v3. They also compare complete functional traces, including mutated contents, range outcomes and physical owner releases. Cold preparation uses Lean 4.19, Clang, Rust and Valgrind.
+
+```sh
+./benchmarks/bench study stdlib-gapped-disjoint-ranges
+./benchmarks/bench study stdlib-indexed-chunk-rows
+./benchmarks/bench study stdlib-indexed-chunk-rows -- --full --jobs 4 --output /tmp/rows.json
+```
+
+**Disjoint ranges.** Each of the two historical products requests two ranges in caller order, then reverses the granted children. The full schedule includes a gap, reversed arguments, a large pair, two placements of an empty range and an invalid bound. It runs on 4,096 and 65,536 words with both a whole parent and an existing child. All 96 marked checked/Rust observations matched the original products. On 65,536 words, the gapped eight-word reversals used 156 checked and 132 Rust instructions on the whole buffer and 162 and 140 inside the child. Both owning clients reproduced the same 5,662 complete histories and 29,667 releases. [Original timed caller](https://github.com/vive-code-lang/vive/blob/92e22a5a3/core/bench/slice-disjoint/profile.py) · [Owning receiver](https://github.com/vive-code-lang/vive/blob/0e200116c/core/bench/slice-disjoint/check.py)
+
+**Indexed chunk rows.** The earlier 30-cell schedule covers chunk walks and endpoints. The 46-cell schedule adds shared and mutable indexed rows with their remainders. Both retain the original 4,096- and 65,536-word inputs. For a width-eight middle row in 65,536 words, the forward shared caller used 101 checked and 121 Rust instructions. The forward mutable caller used 131 and 48. All 152 marked observations matched. The complete 2,920 earlier mutable endpoint histories are a subset of the 7,228 final mutable histories. The 4,308 additional histories add 20,088 original releases. The separate shared receiver covers 1,282 complete histories. [Original row and remainder caller](https://github.com/vive-code-lang/vive/blob/12228590a/core/bench/slice-chunks/mutable/measure.vive) · [Shared histories](https://github.com/vive-code-lang/vive/blob/6abf8549e/core/bench/slice-chunks/rows/check_shared.py)
+
+The default entries run 16 and eight representative marked observations respectively. `--full` runs every historical cell. The two timed clients and their functional counterparts each reproduced the original generated C for all four measured and five functional source roles. Input setup and the final whole-parent digest run outside the marked region. The neighboring row-vector flatten conversion has a separate registered `vectors-flatten-region --instructions` receiver. [Original observation tables](original.json.gz) · [Linux qualification](qualification-linux.json) · [Public Git staging](public-source.json) · [Source revisions](sources.json)

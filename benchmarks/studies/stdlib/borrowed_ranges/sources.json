@@ -1,0 +1,47 @@
+{
+  "disjoint-pair-cost": {
+    "family": "disjoint",
+    "source": "92e22a5a399b13b8be912a52a77042ffa0fe3fde",
+    "issuer": null
+  },
+  "ranges-on-sibling-cost": {
+    "family": "disjoint",
+    "source": "0e200116c19b6912824c182ff68a698926cb65ed",
+    "issuer": null
+  },
+  "disjoint-actual-owner-histories": {
+    "family": "disjoint",
+    "source": "445f17dacbaa8ebb0685cedb03011a38898723fd",
+    "issuer": "445f17dacbaa8ebb0685cedb03011a38898723fd"
+  },
+  "ranges-on-sibling-owners": {
+    "family": "disjoint",
+    "source": "0e200116c19b6912824c182ff68a698926cb65ed",
+    "issuer": "0e200116c19b6912824c182ff68a698926cb65ed"
+  },
+  "endpoint-chunk-region": {
+    "family": "indexed",
+    "source": "d7d9da7b113401647d900caee412f7a3489d5a12",
+    "issuer": null
+  },
+  "indexed-chunk-rows-cost": {
+    "family": "indexed",
+    "source": "12228590a0db19766811b2e288eccc8141f75840",
+    "issuer": null
+  },
+  "mutable-end-owners": {
+    "family": "indexed",
+    "source": "9c7e250c1e2bdc13cb617c059fec024ca6a750a5",
+    "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7"
+  },
+  "chunk-rows-shared-settled": {
+    "family": "indexed",
+    "source": "6abf8549e9a217962189ee975c0d09afb24e2d45",
+    "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7"
+  },
+  "chunk-rows-mutable-owners": {
+    "family": "indexed",
+    "source": "285927c3fa5ddce57d388ff2d335fda4af89d53f",
+    "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7"
+  }
+}

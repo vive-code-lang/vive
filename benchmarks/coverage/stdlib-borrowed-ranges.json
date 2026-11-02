@@ -1,0 +1,68 @@
+[
+  {
+    "id": "stdlib-gapped-disjoint-ranges",
+    "source": "92e22a5a3:core/bench/slice-disjoint/measure.vive",
+    "title": "Two mutable disjoint ranges on a whole buffer or existing child",
+    "metrics": [
+      "marked guest instructions",
+      "complete caller output",
+      "original owner releases"
+    ],
+    "evidence": [
+      "92e22a5a3:core/bench/slice-disjoint/profile.py",
+      "0e200116c:core/bench/slice-disjoint/owners.vive",
+      "benchmarks/studies/stdlib/borrowed_ranges/original.json.gz",
+      "benchmarks/studies/stdlib/borrowed_ranges/qualification-linux.json",
+      "benchmarks/studies/stdlib/borrowed_ranges/README.md",
+      "benchmarks/studies/stdlib/borrowed_ranges/run.py"
+    ],
+    "cases": [
+      "std-slice-disjoint-gapped",
+      "std-slice-disjoint-nested-reversed",
+      "std-slice-disjoint-overlap-refused"
+    ],
+    "scope": "Both historical issuers run the 24 original marked range-pair cells, including reversed arguments, valid and invalid empty pairs, and out-of-bounds requests. Each real caller compares the complete parent digest and the 5,662 original owning histories.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_ranges/run.py",
+        "disjoint"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-indexed-chunk-rows",
+    "source": "12228590a:core/bench/slice-chunks/mutable/profile.py",
+    "title": "Mutable and shared indexed fixed rows, remainders and endpoint controls",
+    "metrics": [
+      "marked guest instructions",
+      "complete caller output",
+      "original owner releases"
+    ],
+    "evidence": [
+      "12228590a:core/bench/slice-chunks/mutable/measure.vive",
+      "d7d9da7b1:core/bench/slice-chunks/mutable/profile.py",
+      "6abf8549e:core/bench/slice-chunks/rows/shared.vive",
+      "benchmarks/studies/stdlib/borrowed_ranges/original.json.gz",
+      "benchmarks/studies/stdlib/borrowed_ranges/qualification-linux.json",
+      "benchmarks/studies/stdlib/borrowed_ranges/README.md",
+      "benchmarks/studies/stdlib/borrowed_ranges/run.py"
+    ],
+    "cases": [
+      "std-slice-mutable-chunks-shared-middle",
+      "std-slice-mutable-chunks-shared-reverse-middle",
+      "std-slice-mutable-chunks-mutable-middle",
+      "std-slice-mutable-chunks-mutable-reverse-middle"
+    ],
+    "scope": "The 30-cell endpoint and 46-cell indexed schedules retain traversal, first/last and selected middle row/remainder operations. Each marked cell has a Vive and Rust observation. The corresponding shared, endpoint and mutable original-owner traces are compared in full. Row-vector flattening has its own vectors-flatten-region receiver.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_ranges/run.py",
+        "indexed"
+      ]
+    }
+  }
+]
