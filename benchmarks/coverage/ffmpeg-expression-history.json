@@ -1,0 +1,260 @@
+[
+  {
+    "id": "ffmpeg-avexpr-parser-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "Public AVExpr parse instructions",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/parser.json.gz"
+    ],
+    "cases": [],
+    "scope": "One av_expr_parse call for each of six successful or refused source expressions. The actor also verifies the native parse result, callback sequence and subsequent evaluations.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "parser"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-avexpr-bitwise-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "AVExpr bitwise evaluation and floating-point flags",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/bitwise.json.gz"
+    ],
+    "cases": [
+      "avexpr-bitwise-integers",
+      "avexpr-bitwise-fractional",
+      "avexpr-bitwise-wide",
+      "avexpr-bitwise-refused"
+    ],
+    "scope": "3,840 real av_expr_eval calls per registered arm and input pool. Two width predicates are measured on integer, fractional, wide and refused operands.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "bitwise"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-integral-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ integral-plane construction",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/integrals.json.gz"
+    ],
+    "cases": [
+      "geq-integral-gray8-top",
+      "geq-integral-gray8-above",
+      "geq-integral-gray16-above",
+      "geq-integral-float-above"
+    ],
+    "scope": "Two frames from the R210 FATE film at 31×17 and 320×180. The original ordinary, integral and nested expressions run through geq_filter_frame.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "integrals"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-sampling-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ integral-coordinate sampling",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/sampling.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compare the two registered checked filters on the same two-frame input. Ordinary, interior, reflected and nested coordinates select different sampler paths.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "sampling"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-output-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ row output conversion",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/output.json.gz"
+    ],
+    "cases": [],
+    "scope": "Mark slice_geq_filter over two gray8, gray16 or gray float frames. Copy, fraction, wrap and nonfinite expressions have independent complete pixel oracles.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "output"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-frame-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ frame ownership and integral dispatch",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/frame.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measure the registered geq_filter_frame transfer on two prepared gray frames, with copy, integral and nested expressions at both original sizes.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "frame"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-pixels-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ bounded pixel sampling",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/pixels.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measure the typed nearest, fractional and whole-coordinate paths on gray8, gray16 and gray float planes, including the two original integral expressions.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "pixels"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-geq-alpha-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+    "title": "GEQ opaque-alpha initialization and frame execution",
+    "metrics": [
+      "marked guest instructions",
+      "native output bytes",
+      "instrumented value and flag differences"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/alpha.json.gz"
+    ],
+    "cases": [],
+    "scope": "Mark geq_init or geq_filter_frame separately. Two frames in YUVA, 12-bit GBRA and floating GBRA distinguish default and explicit opaque alpha, checked against each recorded provider outcome.",
+    "requires": [
+      "Linux x86-64, Valgrind Callgrind and prepared FFmpeg 8.1.1 expression products",
+      "See benchmarks/studies/ffmpeg/reservation_products/filters/expressions/README.md for SDK and issuer preparation."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/receiver.py",
+        "alpha"
+      ]
+    }
+  }
+]
