@@ -1,0 +1,13 @@
+[
+  {
+    "id": "stdlib-two-buffer-deque-clock",
+    "title": "Both-end deque complete lifecycle elapsed clock",
+    "source": "benchmarks/studies/stdlib/two_buffer_deque_clock/history/cohort.json.gz",
+    "metrics": ["elapsed nanoseconds per lifecycle", "paired two-buffer/ring, Rust and C++ ratios", "output digest", "complete child clock"],
+    "cases": [],
+    "evidence": ["benchmarks/studies/stdlib/two_buffer_deque_clock/README.md", "benchmarks/studies/stdlib/two_buffer_deque_clock/results/linux.json.gz", "benchmarks/studies/stdlib/two_buffer_deque_clock/history/cohort.json.gz"],
+    "scope": "The default runs the original four ordinary providers on 4,096-word alternating removals and 4,096-owner alternating insertions and removals. --full runs the 192 original pilot inputs and all 2,304 original timed children at their frozen repeat counts and arm positions. --regrade checks the 2,496 original process outputs and all 24 cell summaries.",
+    "requires": ["Linux, the 941042fba source-prepared native deque programs, Clang/Clang++ 18 and Rust 1.95.0"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/two_buffer_deque_clock/run.py"]}
+  }
+]
