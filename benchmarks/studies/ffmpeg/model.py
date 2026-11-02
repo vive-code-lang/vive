@@ -18,3 +18,5 @@ class Job:
     qualification: Mapping[str, Sequence[str | Path | int]] | None = None
     output_files: Mapping[str, Path] | None = None
     discard_timed_stdout: bool = False
+    stdin_files: Mapping[str, Path] | None = None
+    operation_units: int | None = None
