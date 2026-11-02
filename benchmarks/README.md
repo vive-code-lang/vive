@@ -11,7 +11,7 @@ The default run compares the checked-out Vive compiler with Clang C++ and Rust. 
     ./benchmarks/bench diagnose compact-mixed --out .research-cache/microbench/compact
     ./benchmarks/bench run --area stdlib --representative --quick
 
-The native runner uses the Python 3.11+ standard library, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. Use a full suite checkout for the entire catalog. Cases import sources from Core, Surface and ports. If a sparse suite checkout omits a tracked input, run `git sparse-checkout disable` in that worktree. The runner builds Core using Lake on `PATH` or the matching toolchain in `.research-cache/toolchains/`. Use `--lake /path/to/lake` to select Lean while keeping the system Clang on `PATH`. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
+The native runner uses the Python 3.11+ standard library, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. Use a full suite checkout for the entire catalog. Cases import sources from Core, Surface and ports. If a sparse suite checkout omits a tracked input, run `git sparse-checkout disable` in that worktree. The runner builds Core using Lake on `PATH` or the matching toolchain in `.research-cache/toolchains/`. Use `--lake /path/to/lake` to select Lean while keeping the system Clang on `PATH`. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`. On macOS, the runner sets the deployment target to 14.0 for the Lake compiler build. An explicit `MACOSX_DEPLOYMENT_TARGET` takes precedence.
 
 ## Compare two compiler revisions
 

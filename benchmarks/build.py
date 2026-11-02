@@ -83,6 +83,8 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
         core = checkout.resolve() / "core"
         executable = lakes[arm]
         env = os.environ.copy()
+        if platform.system() == "Darwin":
+            env.setdefault("MACOSX_DEPLOYMENT_TARGET", "14.0")
         if os.path.dirname(executable):
             env["PATH"] = str(Path(executable).resolve().parent) + os.pathsep + env["PATH"]
         command([executable, "build", "nativeC"], cwd=core, env=env)
