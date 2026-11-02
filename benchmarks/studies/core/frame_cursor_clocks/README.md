@@ -1,13 +1,13 @@
 # DefraDB frame and cursor clocks
 
-These two source-pinned studies time one repeated query call over a prepared word frame. The limit policy receives five words and the backward cursor receives four. Both use the original `CLOCK_MONOTONIC` C host, which checks an independently computed output digest.
+These two studies time the five-word DefraDB limit policy and four-word backward cursor with the original `CLOCK_MONOTONIC` C host. The default replays the first recorded trial for each full frame at entry residue 0 modulo 64. It checks the parent and selected issuers, all seven language-control roles, the 1,024-call allocation audits and both public entry extents. Each of its 18 timed observations still executes the original 131,072 calls and checks the complete independently computed digest.
 
-| Study | Parent Core | Selected Core | Paired placement observations | Language-control observations |
+| Complete schedule | Parent Core | Selected Core | Paired placement observations | Language-control observations |
 | --- | --- | --- | ---: | ---: |
 | [Required entry spans](entry-spans.json) | `8c190fcb` | `f9f35e72` | 6,144 | 1,742 |
 | [Fixed word loads](fixed-loads.json) | `fe16c8de` | `9187b7a3` | 4,992 | 1,742 |
 
-The placement driver links each parent and selected public entry at residues 0, 16 and 32 modulo 64. It times both issuers over the same inputs and alternates their positions. The entry-span source includes the six additional empty or truncated limit and cursor shapes. Each study also retains the original search and fixed-read cases.
+The complete placement driver links each parent and selected public entry at residues 0, 16 and 32 modulo 64. It times both issuers over the same inputs and alternates their positions. The entry-span source includes the six additional empty or truncated limit and cursor shapes. Each study also retains the original search and fixed-read cases.
 
 The separate language-control driver keeps each program’s original link layout. Vive span receives the borrowed word view, Vive scalar receives the fixed fields individually and Vive copy runs the previous allocating query source through the parent issuer. The Rust and C++ controls use the original handwritten bodies. Their checked variants add the original public pointer, extent and overlap checks. The same driver measures 64-, 4,096- and 65,536-word lower, upper and binary searches with its five applicable roles.
 
@@ -24,7 +24,14 @@ Use Linux x86-64 with Lean 4.19.0, Clang/Clang++ 18, Rust 1.88.0 and the public 
 ./benchmarks/bench study core-fixed-load-frame-cursor-clocks --cache "$WORK/cache" --out "$WORK/fixed-loads" --cpu 68
 ```
 
-Use `--phase placement` or `--phase controls` for one original driver. `--stage-only` restores the source roles without running their clocks. Each run checks trial order, calls, digests, allocation rows and linked residues against its own historical tables. [Entry-span source report](../../../../core/bench/optimizer/entry-spans/RESULTS.md) · [Fixed-load source report](../../../../core/bench/optimizer/fixed-loads/RESULTS.md)
+Append `--full` to either runtime command for the complete schedule shown above. Use `--phase placement` or `--phase controls` to run one driver. `--stage-only` restores the source roles without running their clocks. The bounded command retains its native programs under `--cache` and reuses them for the same historical sources, issuers and C/C++/Rust toolchains. Each run checks trial order, calls, digests, allocation rows and linked residues against its own historical tables. [Entry-span source report](../../../../core/bench/optimizer/entry-spans/RESULTS.md) · [Fixed-load source report](../../../../core/bench/optimizer/fixed-loads/RESULTS.md)
+
+With the historical Core issuers already built on Xeon Platinum 8573C, the first bounded invocation compiled and linked its native programs. Each prepared invocation then ran both complete frames and their allocation and output checks. All 64 selected executables across the two studies matched the corresponding previously qualified and newly rebuilt full-schedule executables byte for byte. [Commands, observations and executable comparisons](../../../results/2026-11-02-history/evidence/core/frame-cursor-clocks/bounded.json.gz)
+
+| Runtime study | First program build and run | Two prepared runs | Complete schedule |
+| --- | ---: | ---: | ---: |
+| Required entry spans | 3.374 s | 0.316 s, 0.308 s | 16.847 s |
+| Fixed word loads | 3.435 s | 0.310 s, 0.300 s | 16.181 s |
 
 ## Compiler process peaks
 

@@ -1,6 +1,5 @@
 """Replay the original DefraDB frame/cursor clocks, including the linked placement and language controls."""
 import argparse
-import csv
 import json
 import os
 from pathlib import Path
@@ -12,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0,str(ROOT))
 from benchmarks.studies.core.footprints.objects import git_files,issuer_source,roles
+from benchmarks.studies.core.frame_cursor_clocks.bounded import replay,tsv
 
 SOURCES = json.loads((HERE/'sources.json').read_text())
 DRIVER_PATHS = ['core/bench/read-span/timing','core/bench/owned-vector/alloc_audit.c','core/runtime','core/std/search.vive',
@@ -35,11 +35,6 @@ def stage(family,repo,cache,overrides):
     return cores,driver,app/'ports/defradb',driver/evidence
 
 
-def tsv(path):
-    with path.open() as stream:
-        return list(csv.DictReader(stream,delimiter='\t'))
-
-
 def compare(expected_path,actual_path,ignored=()):
     expected,actual = tsv(expected_path),tsv(actual_path)
     columns = [c for c in expected[0] if c not in ignored]
@@ -49,22 +44,11 @@ def compare(expected_path,actual_path,ignored=()):
     return len(actual)
 
 
-def run(args):
-    spec = SOURCES[args.family]
-    cores,driver,ports,original = stage(args.family,args.repo,args.cache,roles(args.core))
-    if args.stage_only:
-        return
-    for core in cores.values():
-        if not (core/'.lake/build/bin/nativeC').is_file():
-            subprocess.run([args.lake,'build','nativeC'],cwd=core,check=True)
-    available = os.sched_getaffinity(0)
-    cpu = args.cpu if args.cpu is not None else (68 if 68 in available else min(available))
-    out = (args.out or args.cache/'reports'/args.family).resolve()
-    out.mkdir(parents=True,exist_ok=True)
+def replay_full(args,spec,cores,driver,ports,original,out,cpu):
     environment = os.environ|{'CC':args.cc,'CXX':args.cxx,'RUSTC':args.rustc}
     argv = ['--ports',ports,'--cpu',str(cpu),
             '--parent-revision',spec['parent'],'--candidate-revision',spec['candidate'],'--port-revision',spec['port']]
-    report = dict(study=spec['id'],source_revision=spec['source_revision'],cpu=cpu,phases={})
+    phases = {}
     for phase in args.phase or ('placement','controls'):
         if phase=='placement':
             script = driver/'core/bench/optimizer/fixed-loads/measure_fixed.py'
@@ -86,7 +70,26 @@ def run(args):
             result['different_symbol_extents'] = sizes
         else:
             result['allocation_receipts'] = compare(original/'allocations.tsv',dest/'allocations.tsv')
-        report['phases'][phase] = result
+        phases[phase] = result
+    return phases
+
+
+def run(args):
+    spec = SOURCES[args.family]
+    cores,driver,ports,original = stage(args.family,args.repo,args.cache,roles(args.core))
+    if args.stage_only:
+        return
+    for core in cores.values():
+        if not (core/'.lake/build/bin/nativeC').is_file():
+            subprocess.run([args.lake,'build','nativeC'],cwd=core,check=True)
+    available = os.sched_getaffinity(0)
+    cpu = args.cpu if args.cpu is not None else (68 if 68 in available else min(available))
+    out = (args.out or args.cache/'reports'/args.family).resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    runner = replay_full if args.full else replay
+    report = dict(study=spec['id'],source_revision=spec['source_revision'],cpu=cpu,
+                  profile='full' if args.full else 'bounded',
+                  phases=runner(args,spec,cores,driver,ports,original,out,cpu))
     (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 
@@ -98,6 +101,7 @@ def main():
     parser.add_argument('--cache',type=Path,default=Path(tempfile.gettempdir())/'vive-frame-cursor-clocks')
     parser.add_argument('--out',type=Path)
     parser.add_argument('--stage-only',action='store_true')
+    parser.add_argument('--full',action='store_true',help='run the complete original placement and language schedules')
     parser.add_argument('--phase',choices=('placement','controls'),action='append')
     parser.add_argument('--core',action='append',default=[],help='source-built parent or candidate Core directory, ROLE=PATH')
     parser.add_argument('--cpu',type=int)

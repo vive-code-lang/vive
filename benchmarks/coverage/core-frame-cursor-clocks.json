@@ -24,9 +24,10 @@
     ],
     "evidence": [
       "benchmarks/studies/core/frame_cursor_clocks/entry-spans.json",
-      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/entry-spans.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/entry-spans.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/bounded.json.gz"
     ],
-    "scope": "Run the original paired Core placement driver at addresses modulo 64 of 0, 16 and 32. The separate language-control driver calls the five-word limit frame and four-word cursor through Vive span, scalar, copy, Rust, checked Rust, C++ and checked C++ roles and runs its original search controls.",
+    "scope": "The default runs the first recorded block for the five-word limit and four-word cursor at matched entry residue 0, with parent/selected placement, all seven Vive/Rust/C++ controls and their allocator witnesses. --full runs every original block, all three placements and the original search and fixed-read cases.",
     "requires": [
       "Public historical Vive Git snapshots, Linux x86-64, Lean 4.19.0, Clang 18 and Rust 1.88.0"
     ],
@@ -64,9 +65,10 @@
     ],
     "evidence": [
       "benchmarks/studies/core/frame_cursor_clocks/fixed-loads.json",
-      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/fixed-loads.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/fixed-loads.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/bounded.json.gz"
     ],
-    "scope": "Run the original paired Core placement driver at addresses modulo 64 of 0, 16 and 32. The separate language-control driver calls the five-word limit frame and four-word cursor through Vive span, scalar, copy, Rust, checked Rust, C++ and checked C++ roles and runs its original search controls.",
+    "scope": "The default runs the first recorded block for the five-word limit and four-word cursor at matched entry residue 0, with parent/selected placement, all seven Vive/Rust/C++ controls and their allocator witnesses. --full runs every original block, all three placements and the original search and fixed-read cases.",
     "requires": [
       "Public historical Vive Git snapshots, Linux x86-64, Lean 4.19.0, Clang 18 and Rust 1.88.0"
     ],
