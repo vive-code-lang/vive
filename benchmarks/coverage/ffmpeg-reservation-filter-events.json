@@ -79,5 +79,32 @@
         "port-scdet"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-negate",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/negate-registered-frames",
+    "title": "Negate writable and shared video callback instructions",
+    "metrics": [
+      "two_registered_filter_frame_Ir",
+      "retained_writable_frames",
+      "complete_visible_pixel_output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/negate/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/negate/driver.py",
+      "54af777056e390c14407e2cd946b1e46767de85c:ports/ffmpeg/avfilter/negate/pixels.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two registered filter_frame calls use an actually writable or shared AVBuffer and emit all visible pixels. The native prerequisite, first checked ownership path and packed selected source remain distinct.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-negate"
+      ]
+    }
   }
 ]
