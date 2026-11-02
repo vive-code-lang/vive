@@ -14,7 +14,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 VIDEO = HERE.parent
 FFMPEG = VIDEO.parents[1]
-sys.path[:0] = [str(VIDEO), str(FFMPEG), str(FFMPEG / 'video')]
+sys.path[:0] = [str(VIDEO), str(FFMPEG), str(FFMPEG / 'video'), str(FFMPEG.parents[2])]
+from benchmarks.tokenizer import load_tokenizer, python_command, select_environment
 from host import activity, host, idle_enough, ticks
 from original_artifacts import extent
 from run import execute
@@ -23,8 +24,8 @@ EXPORTS = {'prores': 'prores_frame_fields', 'vp9': 'vp9_frame_class'}
 
 
 def tokens(source):
-    import tiktoken
-    encodings = {name: tiktoken.get_encoding(name) for name in ('o200k_base', 'cl100k_base')}
+    tokenizer = load_tokenizer()
+    encodings = {name: tokenizer.get_encoding(name) for name in ('o200k_base', 'cl100k_base')}
     values = {}
     for codec, proc in EXPORTS.items():
         text = (source / 'ports/ffmpeg' / codec / 'parser/frame.vive').read_text()
@@ -160,10 +161,13 @@ def main():
     p.add_argument('--before-core', type=Path, required=True)
     p.add_argument('--after-core', type=Path, required=True)
     p.add_argument('--original-capsule', type=Path, help='original R53 capsule raw directory')
+    p.add_argument('--tokenizer-env', type=Path, default=os.environ.get('VIVE_BENCH_TOKEN_ENV'),
+                   help='environment containing tiktoken')
     p.add_argument('--cpu', type=int, required=True)
     p.add_argument('--rounds', type=int, default=8)
     p.add_argument('--artifacts', type=Path, required=True)
     args = p.parse_args()
+    select_environment(args.tokenizer_env)
     metadata = host(args.cpu, 'clang-18')
     os.sched_setaffinity(0, {args.cpu})
     roots = args.sources.resolve() / 'reservation-products/prores-staged-parser'
@@ -188,10 +192,10 @@ def main():
                     output = work / issuer / spelling / policy
                     if issuer == 'archived-private':
                         project = raw / ('project' if spelling == 'staged' else 'unstaged/project')
-                        subprocess.run([sys.executable, __file__, 'emit-original', project, raw / 'nativeC',
+                        subprocess.run([*python_command(), __file__, 'emit-original', project, raw / 'nativeC',
                                         output, policy], check=True)
                     else:
-                        subprocess.run([sys.executable, VIDEO / 'provider.py', source, output, issuer,
+                        subprocess.run([*python_command(), VIDEO / 'provider.py', source, output, issuer,
                                         sdk / '.lake/build/bin/nativeC', sdk, 'clang-18', 'parser', 'vp9_parser',
                                         *(['--external-parsers'] if policy == 'external' else [])], check=True)
                     for codec in EXPORTS:
