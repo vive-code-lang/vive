@@ -1,0 +1,53 @@
+--- a/ports/ffmpeg/avfilter/adelay/native.patch
++++ b/ports/ffmpeg/avfilter/adelay/native.patch
+@@ -8,42 +8,16 @@
+  #include "avassert.h"
+  #include "buffer.h"
+  #include "dict.h"
+-@@ -688,30 +689,6 @@
+-     return 0;
+- }
+- 
+--static int audio_buffer_covers(const AVBufferRef *ref, uintptr_t ptr, size_t bytes)
+--{
+--    if (!ref || ptr < (uintptr_t)ref->data)
+--        return 0;
+--    uintptr_t offset = ptr - (uintptr_t)ref->data;
+--    return offset <= ref->size && bytes <= ref->size - offset;
+--}
+--
+--static int audio_plane_covers(const AVFrame *frame, int plane, size_t bytes)
+--{
+--    uintptr_t ptr = (uintptr_t)frame->extended_data[plane];
+--    if (!ptr)
+--        return 0;
+--    if (!bytes || !frame->buf[0])
+--        return 1;
+--    for (int i = 0; i < FF_ARRAY_ELEMS(frame->buf); i++)
+--        if (audio_buffer_covers(frame->buf[i], ptr, bytes))
+--            return 1;
+--    for (int i = 0; i < frame->nb_extended_buf; i++)
+--        if (audio_buffer_covers(frame->extended_buf[i], ptr, bytes))
+--            return 1;
+--    return 0;
+--}
+--
+- static int frame_copy_audio(AVFrame *dst, const AVFrame *src)
+- {
+-     int planar   = av_sample_fmt_is_planar(dst->format);
+-@@ -727,7 +704,7 @@
++@@ -698,8 +699,12 @@
++         av_channel_layout_compare(&dst->ch_layout, &src->ch_layout))
+          return AVERROR(EINVAL);
+-     size_t bytes = dst->nb_samples * block;
++ 
+++    int64_t block = av_get_bytes_per_sample(dst->format) * (int64_t)(planar ? 1 : channels);
+++    if (!block || dst->nb_samples > INT_MAX / block)
+++        return AVERROR(EINVAL);
+++    size_t bytes = dst->nb_samples * block;
+      for (int i = 0; i < planes; i++)
+--        if (!audio_plane_covers(src, i, bytes) || !audio_plane_covers(dst, i, bytes))
++-        if (!dst->extended_data[i] || !src->extended_data[i])
+ +        if (!ff_audio_plane_covers(src, i, bytes) || !ff_audio_plane_covers(dst, i, bytes))
+              return AVERROR(EINVAL);
+  

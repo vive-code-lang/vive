@@ -159,5 +159,32 @@
         "port-asetrate"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-adelay",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/adelay-89b39e82",
+    "title": "FFmpeg registered adelay audio callback",
+    "metrics": [
+      "eight_registered_filter_frame_Ir",
+      "warm_graph_ns_per_pull",
+      "complete_borrowed_plane_PCM_and_ownership"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/adelay/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/adelay/driver.py",
+      "89b39e825f568eb0a99cf268168da2f3d8ca9e87:ports/ffmpeg/avfilter/adelay/adelay.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "The actual stereo delay callback receives eight packed-owner input frames and drains both channel streams. Separate warmed graph pulls retain the original block and delay capacities. Both planar output wires are checked.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-adelay"
+      ]
+    }
   }
 ]

@@ -1,0 +1,140 @@
+{
+  "id": "adelay",
+  "title": "FFmpeg registered adelay audio callback",
+  "scope": "The actual stereo delay callback receives eight packed-owner input frames and drains both channel streams. Separate warmed graph pulls retain the original block and delay capacities. Both planar output wires are checked.",
+  "default_jobs": [
+    "git-s16p-64-7-Ir"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "git-stock-elapsed": "git/stock/elapsed",
+    "git-native": "git/native/cost",
+    "git-native-elapsed": "git/native/elapsed",
+    "git-selected": "git/selected/cost",
+    "git-selected-elapsed": "git/selected/elapsed",
+    "official-stock": "official/stock/cost",
+    "official-stock-elapsed": "official/stock/elapsed",
+    "official-native": "official/native/cost",
+    "official-native-elapsed": "official/native/elapsed",
+    "official-selected": "official/selected/cost",
+    "official-selected-elapsed": "official/selected/elapsed"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "89b39e825f568eb0a99cf268168da2f3d8ca9e87",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/ring_ranges.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/adelay/adelay.vive",
+        "ports/ffmpeg/avfilter/adelay/adelay_adapter.h",
+        "ports/ffmpeg/avfilter/adelay/build.py",
+        "ports/ffmpeg/avfilter/adelay/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/adelay/native.patch",
+        "ports/ffmpeg/avfilter/adelay/samples.vive",
+        "ports/ffmpeg/avfilter/adelay/vive_adelay.h",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/adelay-shared-06.patch",
+        "../sources/aggregate/adelay-shared-07.patch",
+        "../sources/aggregate/adelay.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "267483de"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/adelay",
+    "module": "avfilter.adelay.build",
+    "members": [
+      "libavfilter/af_adelay",
+      "libavutil/frame"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_ADELAY": 0
+        }
+      },
+      "native": {
+        "source": "selected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_ADELAY": 0
+        },
+        "project_patches": [
+          "pristine-frame-base.patch"
+        ]
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_ADELAY": 1
+        },
+        "project_patches": [
+          "pristine-frame-base.patch"
+        ]
+      }
+    },
+    "clients": {
+      "cost": {
+        "file": "cost.c",
+        "link_flags": [
+          "-Wl,--wrap=av_buffer_alloc",
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=ff_get_audio_buffer"
+        ]
+      },
+      "elapsed": {
+        "file": "elapsed.c"
+      }
+    }
+  }
+}
