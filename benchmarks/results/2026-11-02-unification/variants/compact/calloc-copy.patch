@@ -1,0 +1,6 @@
+--- after.c
++++ after.c
+@@ -1,2 +1,3 @@
++#define VV_MALLOC(bytes) calloc(1, (bytes))
+ #include "vive_frame.h"
+ 

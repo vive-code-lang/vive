@@ -1,0 +1,117 @@
+[
+  {
+    "key": "png",
+    "name": "png-up",
+    "cases": [
+      "png-up"
+    ],
+    "variants": {
+      "hoist-word": "after.c",
+      "one-pass-word": "after.c",
+      "two-pass-byte": "after.c",
+      "one-pass-byte": "after.c"
+    }
+  },
+  {
+    "key": "png",
+    "name": "png-paeth",
+    "cases": [
+      "png-paeth"
+    ],
+    "variants": {
+      "hoist-word": "after.c",
+      "one-pass-word": "after.c",
+      "one-pass-lanes": "after.c"
+    }
+  },
+  {
+    "key": "key_compare",
+    "name": "docid",
+    "cases": [
+      "defradb-docid-early",
+      "defradb-docid-equal",
+      "defradb-docid-late"
+    ],
+    "variants": {
+      "memcmp": "after.c"
+    }
+  },
+  {
+    "key": "defradb_limit",
+    "name": "limit",
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset"
+    ],
+    "variants": {
+      "control-admission": "after.c",
+      "exact-frame": "after.c"
+    }
+  },
+  {
+    "key": "defradb_cursor",
+    "name": "cursor",
+    "cases": [
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "variants": {
+      "control-admission": "after.c",
+      "exact-frame": "after.c"
+    }
+  },
+  {
+    "key": "wavpack",
+    "name": "bits",
+    "cases": [
+      "wavpack-sign"
+    ],
+    "variants": {
+      "one-bit": "after.c",
+      "local-cursor": "after.c",
+      "one-bit-local": "after.c",
+      "guarded-cpp": "baseline.cpp"
+    }
+  },
+  {
+    "key": "key_compare",
+    "name": "docid-prefix",
+    "cases": [
+      "defradb-docid-early",
+      "defradb-docid-equal",
+      "defradb-docid-late"
+    ],
+    "variants": {
+      "memcmp": "after.c",
+      "prefix-memcmp": "after.c"
+    }
+  },
+  {
+    "key": "compact",
+    "name": "compact",
+    "cases": [
+      "compact-mixed",
+      "compact-long"
+    ],
+    "variants": {
+      "guarded-scan": "after.c",
+      "calloc-copy": "after.c",
+      "guarded-calloc": "after.c"
+    }
+  },
+  {
+    "key": "compact",
+    "name": "compact-layout",
+    "cases": [
+      "compact-mixed",
+      "compact-long"
+    ],
+    "variants": {
+      "before-checked": "before.c",
+      "early-count": "after.c",
+      "before-worker": "after.c",
+      "trailing-clone": "after.c",
+      "carry-current": "after.c"
+    }
+  }
+]

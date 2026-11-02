@@ -1,0 +1,21 @@
+--- after.c
++++ after.c
+@@ -29,8 +29,14 @@
+ 
+ bool vive_bench_defradb_cursor(const uint64_t *p0, size_t n0, uint64_t *result) {
+-  if (!vv_byte_range_valid(result, sizeof *result)) return false;
+-  size_t b0;
+-  if (!vv_word_span_required(p0, n0, UINT64_C(3), &b0)) return false;
+-  if (!vv_byte_range_valid(p0, b0) || vv_byte_ranges_overlap(p0, b0, result, sizeof *result)) return false;
++  const uintptr_t input = (uintptr_t)p0;
++  const uintptr_t output = (uintptr_t)result;
++  if (!p0 || !result || input % _Alignof(uint64_t) ||
++      n0 < 4 || n0 > SIZE_MAX / sizeof *p0) return false;
++  const size_t input_tail = n0 * sizeof *p0 - 1;
++  const size_t output_tail = sizeof *result - 1;
++  if (input_tail > UINTPTR_MAX - input || output_tail > UINTPTR_MAX - output)
++    return false;
++  if (!(input + input_tail < output || output + output_tail < input))
++    return false;
+   vv_span x0 = { p0, n0 };
+   uint64_t x1;

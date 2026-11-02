@@ -1,0 +1,9 @@
+--- before.c
++++ before.c
+@@ -40,5 +40,5 @@
+ b10:;
+     w[3] = UINT64_C(1);
+-    goto b87;
++    goto b11;
+ b11:;
+     if (w[3] == w[2]) goto b19;

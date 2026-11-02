@@ -1,0 +1,16 @@
+--- after.c
++++ after.c
+@@ -17,5 +17,5 @@
+ L5: (*a6) = UINT64_C(0); goto L6;
+ L6: if (!(UINT64_C(0) < (*a0).len)) goto L32; (*a2) = (*a0).data[UINT64_C(0)]; goto L7;
+-L7: if ((*a2) == UINT64_C(0)) goto L26; goto L8;
++L7: if ((*a2) >= (*a0).len) goto L32; if ((*a2) == UINT64_C(0)) goto L26; goto L8;
+ L8: if (!(UINT64_C(1) < (*a0).len)) goto L32; (*a5) = (*a0).data[UINT64_C(1)]; goto L9;
+ L9: (*a4) = UINT64_C(1); goto L10;
+@@ -23,5 +23,5 @@
+ L11: if ((*a3) == (*a2)) goto L19; goto L12;
+ L12: (*a3) = (*a3) + UINT64_C(1); goto L13;
+-L13: if (!((*a3) < (*a0).len)) goto L32; (*a6) = (*a0).data[(*a3)]; goto L14;
++L13: (*a6) = (*a0).data[(*a3)]; goto L14;
+ L14: if ((*a6) == (*a5)) goto L11; goto L15;
+ L15: (*a4) = (*a4) + UINT64_C(1); goto L16;

@@ -1,0 +1,26 @@
+--- after.c
++++ after.c
+@@ -129,5 +129,4 @@
+ L4: {
+   const uint64_t offset = s6;
+-  if (a1.len < 4 || offset > a1.len - 4) goto L29;
+ #ifdef VV_LITTLE_WORD
+     uint32_t in_element;
+@@ -142,5 +141,4 @@
+ L6: {
+   const uint64_t offset = s6;
+-  if (a0.len < 4 || offset > a0.len - 4) goto L29;
+ #ifdef VV_LITTLE_WORD
+     uint32_t in_element;
+@@ -253,5 +251,4 @@
+ L4: {
+   const uint64_t offset = s3;
+-  if (a0.len < 8 || offset > a0.len - 8) goto L25;
+ #ifdef VV_LITTLE_WORD
+     uint64_t in_element;
+@@ -265,5 +262,4 @@
+ L5: {
+   const uint64_t offset = s3;
+-  if (a1.len < 8 || offset > a1.len - 8) goto L25;
+ #ifdef VV_LITTLE_WORD
+     uint64_t in_element;

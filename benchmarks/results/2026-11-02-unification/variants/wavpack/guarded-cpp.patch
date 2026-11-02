@@ -1,0 +1,47 @@
+--- baseline.cpp
++++ baseline.cpp
+@@ -3,8 +3,43 @@
+ #include <cstdint>
+ 
+-extern "C" bool cpp_wavpack(const std::uint8_t *data, std::size_t length,
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++#ifdef __clang__
++    /* Two equal power-of-two ranges aligned to their size overlap only at
++       the same address. Keep the general path for unknown caller addresses. */
++    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
++    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
++#endif
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++extern "C" bool vive_bench_wavpack(const std::uint8_t *data, std::size_t length,
+                             std::uint64_t pos, std::uint64_t gaps,
+                             std::uint64_t *complete,
+                             std::uint64_t *flags, std::uint64_t *next) {
++#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++  const uint64_t *result_group = NULL;
++  if ((uintptr_t)flags == (uintptr_t)complete + UINT64_C(8) && (uintptr_t)next == (uintptr_t)complete + UINT64_C(16)) result_group = complete;
++  else if ((uintptr_t)flags == (uintptr_t)next + UINT64_C(8) && (uintptr_t)complete == (uintptr_t)next + UINT64_C(16)) result_group = next;
++  if (vv_byte_range_valid(result_group, UINT64_C(24))) {
++    if (!vv_byte_range_valid(data, length) || vv_byte_ranges_overlap(data, length, result_group, UINT64_C(24))) return false;
++  } else
++#endif
++  {
++    if (!vv_byte_range_valid(complete, sizeof *complete)) return false;
++    if (vv_byte_ranges_overlap(complete, sizeof *complete, flags, sizeof *flags)) return false;
++    if (vv_byte_ranges_overlap(complete, sizeof *complete, next, sizeof *next)) return false;
++    if (!vv_byte_range_valid(flags, sizeof *flags)) return false;
++    if (vv_byte_ranges_overlap(flags, sizeof *flags, next, sizeof *next)) return false;
++    if (!vv_byte_range_valid(next, sizeof *next)) return false;
++    if (!vv_byte_range_valid(data, length) || vv_byte_ranges_overlap(data, length, complete, sizeof *complete) || vv_byte_ranges_overlap(data, length, flags, sizeof *flags) || vv_byte_ranges_overlap(data, length, next, sizeof *next)) return false;
++  }
+     std::uint64_t packed = 1;
+     unsigned count = 0;

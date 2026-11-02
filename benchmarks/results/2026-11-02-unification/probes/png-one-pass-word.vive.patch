@@ -1,0 +1,105 @@
+--- png.vive
++++ png.vive
+@@ -244,4 +244,46 @@
+ end
+ 
++private proc png_predict_separate in src:bytes previous:bytes row:mutbytes n:word bpp:word kind:word ok = err =
++  locals group:word i:word left:word corner:word above:word value:word pred:word packed:word
++  set group 0
++group_start:
++  set i group
++  set left 0
++  set corner 0
++pixel:
++  bytes.read packed previous i u32le else invalid
++  call png_spread4 packed above else invalid
++  bytes.read packed src i u32le else invalid
++  call png_spread4 packed value else invalid
++  eq kind 3 -> average paeth
++average:
++  add pred above left
++  shr pred pred 1
++  and pred pred 0x00ff00ff00ff00ff
++  jump reconstruct
++paeth:
++  call png_paeth4 left above corner pred else invalid
++reconstruct:
++  add left pred value
++  and left left 0x00ff00ff00ff00ff
++  shr packed left 24
++  xor packed packed left
++  and packed packed 0xffffffff
++  bytes.write row i u32le packed else invalid
++  set corner above
++  drop above
++  drop value
++  drop pred
++  add i i bpp
++  lt i n -> pixel next_group
++next_group:
++  add group group 4
++  lt group bpp -> group_start done
++done:
++  return ok
++invalid:
++  return err
++end
++
+ 
+ # Independent bytes share one modular addition inside every native word.
+@@ -286,4 +328,40 @@
+   bytes.load a src i else invalid
+   bytes.load b dst i else invalid
++  add out a b
++  and out out 255
++  bytes.store dst i out else invalid
++  drop a
++  drop b
++  drop out
++  add i i 1
++  jump tail_test
++done:
++  return ok
++invalid:
++  return err
++end
++
++private proc png_add_separate in src:bytes input:bytes dst:mutbytes n:word ok = err =
++  locals i:word limit:word tail:word a:word b:word out:word
++  and tail n 7
++  sub limit n tail
++  set i 0
++group:
++  lt i limit -> full tail_test
++full:
++  bytes.read a src i u64le else invalid
++  bytes.read b input i u64le else invalid
++  call png_add8 a b out else invalid
++  bytes.write dst i u64le out else invalid
++  drop a
++  drop b
++  drop out
++  add i i 8
++  jump group
++tail_test:
++  lt i n -> byte done
++byte:
++  bytes.load a src i else invalid
++  bytes.load b input i else invalid
+   add out a b
+   and out out 255
+@@ -386,12 +464,10 @@
+   eq tail 0 -> pack fallback
+ pack:
+-  call png_copy previous dst scratch else invalid
+-  call png_predict_inplace src dst n bpp kind else invalid
++  call png_predict_separate src previous dst n bpp kind else invalid
+   jump done
+ up:
+   eq prev 0 -> copy add_prior
+ add_prior:
+-  call png_copy src dst scratch else invalid
+-  call png_add_plane previous dst n else invalid
++  call png_add_separate previous src dst n else invalid
+   jump done
+ copy:

@@ -1,0 +1,71 @@
+--- after.c
++++ after.c
+@@ -7,62 +7,10 @@
+ 
+ static inline bool vv_p_0(const vv_bytes a0, const vv_bytes a1, uint64_t *restrict a2) {
+-  uint64_t s3;
+-  uint64_t s4;
+-  uint64_t s5;
+-  uint64_t s6;
+-  uint64_t s7;
+-  uint64_t s8;
+-  uint64_t s9;
+-  goto L0;
+-L0: s3 = a0.len; goto L1;
+-L1: s4 = a1.len; goto L2;
+-L2: s6 = UINT64_C(0); goto L3;
+-L3: if (s3 < s4) goto L4; goto L6;
+-L4: s5 = s3; goto L5;
+-L5: goto L7;
+-L6: s5 = s4; goto L7;
+-L7: s7 = s5 - s6; goto L8;
+-L8: if (s7 < UINT64_C(8)) goto L14; goto L9;
+-L9: {
+-  const uint64_t offset = s6;
+-#ifdef VV_BIG_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a0.data + offset, sizeof in_element);
+-    uint64_t value = VV_BIG_WORD(64, in_element);
+-#else
+-    uint64_t value = ((uint64_t)(a0.data + offset)[0] << 56) | ((uint64_t)(a0.data + offset)[1] << 48) | ((uint64_t)(a0.data + offset)[2] << 40) | ((uint64_t)(a0.data + offset)[3] << 32) | ((uint64_t)(a0.data + offset)[4] << 24) | ((uint64_t)(a0.data + offset)[5] << 16) | ((uint64_t)(a0.data + offset)[6] << 8) | (uint64_t)(a0.data + offset)[7];
+-#endif
+-  s8 = value; goto L10;
+-}
+-L10: {
+-  const uint64_t offset = s6;
+-#ifdef VV_BIG_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a1.data + offset, sizeof in_element);
+-    uint64_t value = VV_BIG_WORD(64, in_element);
+-#else
+-    uint64_t value = ((uint64_t)(a1.data + offset)[0] << 56) | ((uint64_t)(a1.data + offset)[1] << 48) | ((uint64_t)(a1.data + offset)[2] << 40) | ((uint64_t)(a1.data + offset)[3] << 32) | ((uint64_t)(a1.data + offset)[4] << 24) | ((uint64_t)(a1.data + offset)[5] << 16) | ((uint64_t)(a1.data + offset)[6] << 8) | (uint64_t)(a1.data + offset)[7];
+-#endif
+-  s9 = value; goto L11;
+-}
+-L11: if (s8 == s9) goto L12; goto L20;
+-L12: s6 = s6 + UINT64_C(8); goto L13;
+-L13: goto L7;
+-L14: if (s6 == s5) goto L21; goto L15;
+-L15: s8 = a0.data[s6]; goto L16;
+-L16: s9 = a1.data[s6]; goto L17;
+-L17: if (s8 == s9) goto L18; goto L20;
+-L18: s6 = s6 + UINT64_C(1); goto L19;
+-L19: goto L14;
+-L20: if (s8 < s9) goto L23; goto L27;
+-L21: if (s3 == s4) goto L25; goto L22;
+-L22: if (s3 < s4) goto L23; goto L27;
+-L23: (*a2) = UINT64_C(0); goto L24;
+-L24: return true;
+-L25: (*a2) = UINT64_C(1); goto L26;
+-L26: return true;
+-L27: (*a2) = UINT64_C(2); goto L28;
+-L28: return true;
+- return false;
++  const size_t common = a0.len < a1.len ? a0.len : a1.len;
++  int relation = common == 0 ? 0 : memcmp(a0.data, a1.data, common);
++  if (relation == 0)
++    relation = (a0.len > a1.len) - (a0.len < a1.len);
++  *a2 = (uint64_t)(1 + (relation > 0) - (relation < 0));
++  return true;
+ }
+ 

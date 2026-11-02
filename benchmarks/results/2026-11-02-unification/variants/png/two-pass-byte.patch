@@ -1,0 +1,289 @@
+--- after.c
++++ after.c
+@@ -12,6 +12,6 @@
+ static inline bool vv_p_6(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t *restrict a3);
+ static inline bool vv_p_7(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2);
+-static inline bool vv_p_8(uint64_t a0, uint64_t a1, uint64_t *restrict a2);
+-static inline bool vv_p_9(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3);
++static inline bool vv_p_8(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3);
++static inline bool vv_p_9(uint64_t a0, uint64_t a1, uint64_t *restrict a2);
+ static inline bool vv_p_10(const vv_bytes a0, const vv_bytes a1, const vv_mutbytes a2, uint64_t a3, uint64_t a4, uint64_t *restrict a5);
+ static inline bool vv_p_11(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t *restrict a4);
+@@ -51,5 +51,5 @@
+ L24: if (vv_p_2(a0, a2, &(*a5))) goto L25; goto L31;
+ L25: return true;
+-L26: if (vv_p_9(a0, a2, s6, a4)) goto L27; goto L31;
++L26: if (vv_p_8(a0, a2, s6, a4)) goto L27; goto L31;
+ L27: (*a5) = s6; goto L28;
+ L28: return true;
+@@ -244,72 +244,16 @@
+   uint64_t s5;
+   uint64_t s6;
+-  uint64_t s7;
+-  uint64_t s8;
+-  goto L0;
+-L0: s5 = a2 & UINT64_C(7); goto L1;
+-L1: s4 = a2 - s5; goto L2;
+-L2: s3 = UINT64_C(0); goto L3;
+-L3: if (s3 < s4) goto L4; goto L13;
+-L4: {
+-  const uint64_t offset = s3;
+-  if (a0.len < 8 || offset > a0.len - 8) goto L25;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a0.data + offset, sizeof in_element);
+-    uint64_t value = VV_LITTLE_WORD(64, in_element);
+-#else
+-    uint64_t value = (uint64_t)(a0.data + offset)[0] | ((uint64_t)(a0.data + offset)[1] << 8) | ((uint64_t)(a0.data + offset)[2] << 16) | ((uint64_t)(a0.data + offset)[3] << 24) | ((uint64_t)(a0.data + offset)[4] << 32) | ((uint64_t)(a0.data + offset)[5] << 40) | ((uint64_t)(a0.data + offset)[6] << 48) | ((uint64_t)(a0.data + offset)[7] << 56);
+-#endif
+-  s6 = value; goto L5;
+-}
+-L5: {
+-  const uint64_t offset = s3;
+-  if (a1.len < 8 || offset > a1.len - 8) goto L25;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a1.data + offset, sizeof in_element);
+-    uint64_t value = VV_LITTLE_WORD(64, in_element);
+-#else
+-    uint64_t value = (uint64_t)(a1.data + offset)[0] | ((uint64_t)(a1.data + offset)[1] << 8) | ((uint64_t)(a1.data + offset)[2] << 16) | ((uint64_t)(a1.data + offset)[3] << 24) | ((uint64_t)(a1.data + offset)[4] << 32) | ((uint64_t)(a1.data + offset)[5] << 40) | ((uint64_t)(a1.data + offset)[6] << 48) | ((uint64_t)(a1.data + offset)[7] << 56);
+-#endif
+-  s7 = value; goto L6;
+-}
+-L6: if (vv_p_8(s6, s7, &s8)) goto L7; goto L25;
+-L7: {
+-  const uint64_t offset = s3;
+-  const uint64_t value = s8;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t out_element = VV_LITTLE_WORD(64, (uint64_t)value);
+-    (memcpy)(a1.data + offset, &out_element, sizeof out_element);
+-#else
+-    (a1.data + offset)[0] = (uint8_t)value;
+-    (a1.data + offset)[1] = (uint8_t)(value >> 8);
+-    (a1.data + offset)[2] = (uint8_t)(value >> 16);
+-    (a1.data + offset)[3] = (uint8_t)(value >> 24);
+-    (a1.data + offset)[4] = (uint8_t)(value >> 32);
+-    (a1.data + offset)[5] = (uint8_t)(value >> 40);
+-    (a1.data + offset)[6] = (uint8_t)(value >> 48);
+-    (a1.data + offset)[7] = (uint8_t)(value >> 56);
+-#endif
+-  goto L8;
+-}
+-L8:  goto L9;
+-L9:  goto L10;
+-L10:  goto L11;
+-L11: s3 = s3 + UINT64_C(8); goto L12;
+-L12: goto L3;
+-L13: if (s3 < a2) goto L14; goto L24;
+-L14: s6 = a0.data[s3]; goto L15;
+-L15: s7 = a1.data[s3]; goto L16;
+-L16: s8 = s6 + s7; goto L17;
+-L17: s8 = s8 & UINT64_C(255); goto L18;
+-L18: a1.data[s3] = (uint8_t)s8; goto L19;
+-L19:  goto L20;
+-L20:  goto L21;
+-L21:  goto L22;
+-L22: s3 = s3 + UINT64_C(1); goto L23;
+-L23: goto L13;
+-L24: return true;
+-L25: return false;
++  goto L0;
++L0: s3 = UINT64_C(0); goto L1;
++L1: if (s3 < a2) goto L2; goto L9;
++L2: s4 = a0.data[s3]; goto L3;
++L3: s5 = a1.data[s3]; goto L4;
++L4: s6 = s4 + s5; goto L5;
++L5: s6 = s6 & UINT64_C(255); goto L6;
++L6: a1.data[s3] = (uint8_t)s6; goto L7;
++L7: s3 = s3 + UINT64_C(1); goto L8;
++L8: goto L1;
++L9: return true;
++ return false;
+ }
+ 
+@@ -319,90 +263,42 @@
+   uint64_t s5;
+   uint64_t s6;
+-  uint64_t s7;
+-  uint64_t s8;
+   if (a2 <= a1.len && a2 <= a0.len) return vv_p_7_range(a0, a1, a2);
+   goto L0;
+-L0: s5 = a2 & UINT64_C(7); goto L1;
+-L1: s4 = a2 - s5; goto L2;
+-L2: s3 = UINT64_C(0); goto L3;
+-L3: if (s3 < s4) goto L4; goto L13;
+-L4: {
+-  const uint64_t offset = s3;
+-  if (a0.len < 8 || offset > a0.len - 8) goto L25;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a0.data + offset, sizeof in_element);
+-    uint64_t value = VV_LITTLE_WORD(64, in_element);
+-#else
+-    uint64_t value = (uint64_t)(a0.data + offset)[0] | ((uint64_t)(a0.data + offset)[1] << 8) | ((uint64_t)(a0.data + offset)[2] << 16) | ((uint64_t)(a0.data + offset)[3] << 24) | ((uint64_t)(a0.data + offset)[4] << 32) | ((uint64_t)(a0.data + offset)[5] << 40) | ((uint64_t)(a0.data + offset)[6] << 48) | ((uint64_t)(a0.data + offset)[7] << 56);
+-#endif
+-  s6 = value; goto L5;
+-}
+-L5: {
+-  const uint64_t offset = s3;
+-  if (a1.len < 8 || offset > a1.len - 8) goto L25;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t in_element;
+-    (memcpy)(&in_element, a1.data + offset, sizeof in_element);
+-    uint64_t value = VV_LITTLE_WORD(64, in_element);
+-#else
+-    uint64_t value = (uint64_t)(a1.data + offset)[0] | ((uint64_t)(a1.data + offset)[1] << 8) | ((uint64_t)(a1.data + offset)[2] << 16) | ((uint64_t)(a1.data + offset)[3] << 24) | ((uint64_t)(a1.data + offset)[4] << 32) | ((uint64_t)(a1.data + offset)[5] << 40) | ((uint64_t)(a1.data + offset)[6] << 48) | ((uint64_t)(a1.data + offset)[7] << 56);
+-#endif
+-  s7 = value; goto L6;
+-}
+-L6: if (vv_p_8(s6, s7, &s8)) goto L7; goto L25;
+-L7: {
+-  const uint64_t offset = s3;
+-  const uint64_t value = s8;
+-#ifdef VV_LITTLE_WORD
+-    uint64_t out_element = VV_LITTLE_WORD(64, (uint64_t)value);
+-    (memcpy)(a1.data + offset, &out_element, sizeof out_element);
+-#else
+-    (a1.data + offset)[0] = (uint8_t)value;
+-    (a1.data + offset)[1] = (uint8_t)(value >> 8);
+-    (a1.data + offset)[2] = (uint8_t)(value >> 16);
+-    (a1.data + offset)[3] = (uint8_t)(value >> 24);
+-    (a1.data + offset)[4] = (uint8_t)(value >> 32);
+-    (a1.data + offset)[5] = (uint8_t)(value >> 40);
+-    (a1.data + offset)[6] = (uint8_t)(value >> 48);
+-    (a1.data + offset)[7] = (uint8_t)(value >> 56);
+-#endif
+-  goto L8;
+-}
+-L8:  goto L9;
+-L9:  goto L10;
+-L10:  goto L11;
+-L11: s3 = s3 + UINT64_C(8); goto L12;
+-L12: goto L3;
+-L13: if (s3 < a2) goto L14; goto L24;
+-L14: if (!(s3 < a0.len)) goto L25; s6 = a0.data[s3]; goto L15;
+-L15: if (!(s3 < a1.len)) goto L25; s7 = a1.data[s3]; goto L16;
+-L16: s8 = s6 + s7; goto L17;
+-L17: s8 = s8 & UINT64_C(255); goto L18;
+-L18: a1.data[s3] = (uint8_t)s8; goto L19;
+-L19:  goto L20;
+-L20:  goto L21;
+-L21:  goto L22;
+-L22: s3 = s3 + UINT64_C(1); goto L23;
+-L23: goto L13;
+-L24: return true;
+-L25: return false;
+-}
+-
+-static inline bool vv_p_8(uint64_t a0, uint64_t a1, uint64_t *restrict a2) {
+-  uint64_t s3;
+-  uint64_t s4;
+-  uint64_t s5;
+-  goto L0;
+-L0: s5 = a0 ^ a1; goto L1;
+-L1: s5 = s5 & UINT64_C(9259542123273814144); goto L2;
+-L2: s3 = a0 & UINT64_C(9187201950435737471); goto L3;
+-L3: s4 = a1 & UINT64_C(9187201950435737471); goto L4;
+-L4: (*a2) = s3 + s4; goto L5;
+-L5: (*a2) = (*a2) ^ s5; goto L6;
+-L6: return true;
+-}
+-
+-static inline bool vv_p_9_range(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3) {
++L0: s3 = UINT64_C(0); goto L1;
++L1: 
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++if (s3 < a2 && s3 <= a0.len && (a2 - s3) <= (a0.len - s3) / UINT64_C(1) && s3 <= a1.len && (a2 - s3) <= (a1.len - s3) / UINT64_C(1)) goto L1_bounded_1;
++L1_bounded_scalar: if (s3 < a2) goto L2; goto L9;
++#else
++if (s3 < a2) goto L2; goto L9;
++#endif
++L2: if (!(s3 < a0.len)) goto L10; s4 = a0.data[s3]; goto L3;
++L3: if (!(s3 < a1.len)) goto L10; s5 = a1.data[s3]; goto L4;
++L4: s6 = s4 + s5; goto L5;
++L5: s6 = s6 & UINT64_C(255); goto L6;
++L6: a1.data[s3] = (uint8_t)s6; goto L7;
++L7: s3 = s3 + UINT64_C(1); goto L8;
++L8: 
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++goto L1_bounded_scalar;
++#else
++goto L1;
++#endif
++L9: return true;
++L10: return false;
++
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++L1_bounded_1: if (s3 < a2) goto L2_bounded_1; goto L9;
++L2_bounded_1: s4 = a0.data[s3]; goto L3_bounded_1;
++L3_bounded_1: s5 = a1.data[s3]; goto L4_bounded_1;
++L4_bounded_1: s6 = s4 + s5; goto L5_bounded_1;
++L5_bounded_1: s6 = s6 & UINT64_C(255); goto L6_bounded_1;
++L6_bounded_1: a1.data[s3] = (uint8_t)s6; goto L7_bounded_1;
++L7_bounded_1: s3 = s3 + UINT64_C(1); goto L8_bounded_1;
++L8_bounded_1: goto L1_bounded_1;
++#endif
++}
++
++static inline bool vv_p_8_range(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3) {
+   uint64_t s4;
+   uint64_t s5;
+@@ -438,10 +334,10 @@
+   s11 = value; goto L9;
+ }
+-L9: if (vv_p_8(s11, s7, &s13)) goto L10; goto L40;
++L9: if (vv_p_9(s11, s7, &s13)) goto L10; goto L40;
+ L10:  goto L11;
+ L11: s15 = s8; goto L12;
+ L12: if (s15 < UINT64_C(64)) goto L13; goto L20;
+ L13: s12 = s13 << (s15 & 63); goto L14;
+-L14: if (vv_p_8(s13, s12, &s14)) goto L15; goto L40;
++L14: if (vv_p_9(s13, s12, &s14)) goto L15; goto L40;
+ L15: s13 = s14; goto L16;
+ L16:  goto L17;
+@@ -490,5 +386,5 @@
+ }
+ 
+-static inline bool vv_p_9(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3) {
++static inline bool vv_p_8(const vv_bytes a0, const vv_mutbytes a1, uint64_t a2, uint64_t a3) {
+   uint64_t s4;
+   uint64_t s5;
+@@ -503,5 +399,5 @@
+   uint64_t s14;
+   uint64_t s15;
+-  if (a2 <= a1.len && a2 <= a0.len) return vv_p_9_range(a0, a1, a2, a3);
++  if (a2 <= a1.len && a2 <= a0.len) return vv_p_8_range(a0, a1, a2, a3);
+   goto L0;
+ L0: s6 = a2 & UINT64_C(7); goto L1;
+@@ -525,10 +421,10 @@
+   s11 = value; goto L9;
+ }
+-L9: if (vv_p_8(s11, s7, &s13)) goto L10; goto L40;
++L9: if (vv_p_9(s11, s7, &s13)) goto L10; goto L40;
+ L10:  goto L11;
+ L11: s15 = s8; goto L12;
+ L12: if (s15 < UINT64_C(64)) goto L13; goto L20;
+ L13: s12 = s13 << (s15 & 63); goto L14;
+-L14: if (vv_p_8(s13, s12, &s14)) goto L15; goto L40;
++L14: if (vv_p_9(s13, s12, &s14)) goto L15; goto L40;
+ L15: s13 = s14; goto L16;
+ L16:  goto L17;
+@@ -575,4 +471,18 @@
+ L39: return true;
+ L40: return false;
++}
++
++static inline bool vv_p_9(uint64_t a0, uint64_t a1, uint64_t *restrict a2) {
++  uint64_t s3;
++  uint64_t s4;
++  uint64_t s5;
++  goto L0;
++L0: s5 = a0 ^ a1; goto L1;
++L1: s5 = s5 & UINT64_C(9259542123273814144); goto L2;
++L2: s3 = a0 & UINT64_C(9187201950435737471); goto L3;
++L3: s4 = a1 & UINT64_C(9187201950435737471); goto L4;
++L4: (*a2) = s3 + s4; goto L5;
++L5: (*a2) = (*a2) ^ s5; goto L6;
++L6: return true;
+ }
+ 

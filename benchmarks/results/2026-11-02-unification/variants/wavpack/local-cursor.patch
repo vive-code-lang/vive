@@ -1,0 +1,68 @@
+--- after.c
++++ after.c
+@@ -4,8 +4,8 @@
+ 
+ 
+-static inline bool vv_p_0(const vv_bytes a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5);
++static inline bool vv_p_0(const vv_bytes a0, uint64_t a1, uint64_t a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5);
+ static inline bool vv_p_1(const vv_bytes a0, uint64_t *restrict a1, uint64_t a2, uint64_t *restrict a3);
+ 
+-static inline bool vv_p_0(const vv_bytes a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5) {
++static inline bool vv_p_0(const vv_bytes a0, uint64_t a1, uint64_t a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5) {
+   uint64_t s6;
+   uint64_t s7;
+@@ -13,24 +13,28 @@
+   uint64_t s9;
+   uint64_t s10;
++  uint64_t s11;
++  uint64_t s12;
+   goto L0;
+-L0: s10 = UINT64_C(1); goto L1;
+-L1: s6 = UINT64_C(0); goto L2;
+-L2: s7 = UINT64_C(1); goto L3;
+-L3: if (vv_p_1(a0, &(*a1), s10, &s8)) goto L4; goto L15;
+-L4: s7 = s7 << (UINT64_C(1) & 63); goto L5;
+-L5: s7 = s7 | s8; goto L6;
+-L6:  goto L7;
+-L7: s6 = s6 + UINT64_C(1); goto L8;
+-L8: if (s6 == UINT64_C(16)) goto L13; goto L9;
+-L9: s9 = (*a2) & UINT64_C(15); goto L10;
+-L10: (*a1) = (*a1) + s9; goto L11;
+-L11: (*a2) = (*a2) >> (UINT64_C(4) & 63); goto L12;
+-L12: goto L3;
+-L13: (*a3) = UINT64_C(1); goto L14;
+-L14: goto L16;
+-L15: (*a3) = UINT64_C(0); goto L16;
+-L16: (*a4) = s7; goto L17;
+-L17: (*a5) = (*a1); goto L18;
+-L18: return true;
++L0: s12 = UINT64_C(1); goto L1;
++L1: s6 = a1; goto L2;
++L2: s7 = a2; goto L3;
++L3: s8 = UINT64_C(0); goto L4;
++L4: s9 = UINT64_C(1); goto L5;
++L5: if (vv_p_1(a0, &s6, s12, &s10)) goto L6; goto L17;
++L6: s9 = s9 << (UINT64_C(1) & 63); goto L7;
++L7: s9 = s9 | s10; goto L8;
++L8:  goto L9;
++L9: s8 = s8 + UINT64_C(1); goto L10;
++L10: if (s8 == UINT64_C(16)) goto L15; goto L11;
++L11: s11 = s7 & UINT64_C(15); goto L12;
++L12: s6 = s6 + s11; goto L13;
++L13: s7 = s7 >> (UINT64_C(4) & 63); goto L14;
++L14: goto L5;
++L15: (*a3) = UINT64_C(1); goto L16;
++L16: goto L18;
++L17: (*a3) = UINT64_C(0); goto L18;
++L18: (*a4) = s9; goto L19;
++L19: (*a5) = s6; goto L20;
++L20: return true;
+ }
+ 
+@@ -143,5 +147,5 @@
+   uint64_t x4;
+   uint64_t x5;
+-  if (!vv_p_0(x0, &x1, &x2, &x3, &x4, &x5)) return false;
++  if (!vv_p_0(x0, x1, x2, &x3, &x4, &x5)) return false;
+   *result0 = x3;
+   *result1 = x4;

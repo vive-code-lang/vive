@@ -1,0 +1,27 @@
+--- after.c
++++ after.c
+@@ -29,8 +29,20 @@
+ 
+ bool vive_bench_defradb_limit(const uint64_t *p0, size_t n0, uint64_t *result) {
+-  if (!vv_byte_range_valid(result, sizeof *result)) return false;
+-  size_t b0;
+-  if (!vv_word_span_required(p0, n0, UINT64_C(4), &b0)) return false;
+-  if (!vv_byte_range_valid(p0, b0) || vv_byte_ranges_overlap(p0, b0, result, sizeof *result)) return false;
++  if (n0 == 5) {
++    const uintptr_t input = (uintptr_t)p0;
++    const uintptr_t output = (uintptr_t)result;
++    const uintptr_t input_bytes = 5 * sizeof *p0;
++    const uintptr_t output_bytes = sizeof *result;
++    const uintptr_t input_last = input + (input_bytes - 1);
++    const uintptr_t output_last = output + (output_bytes - 1);
++    if (input % _Alignof(uint64_t) || input_last < input_bytes ||
++        output_last < output_bytes || output_last - input < input_bytes + (output_bytes - 1))
++      return false;
++  } else {
++    if (!vv_byte_range_valid(result, sizeof *result)) return false;
++    size_t b0;
++    if (!vv_word_span_required(p0, n0, UINT64_C(4), &b0)) return false;
++    if (!vv_byte_range_valid(p0, b0) || vv_byte_ranges_overlap(p0, b0, result, sizeof *result)) return false;
++  }
+   vv_span x0 = { p0, n0 };
+   uint64_t x1;
