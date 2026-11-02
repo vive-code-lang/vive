@@ -292,6 +292,7 @@
   },
   {
     "id": "primitive-frame-scanner",
+    "studies": ["core-specialized-frame-scanner"],
     "source": "core/bench/scanner/Rendering.lean",
     "title": "Length-prefixed frame scanner",
     "metrics": [

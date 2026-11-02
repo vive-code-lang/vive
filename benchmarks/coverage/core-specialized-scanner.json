@@ -1,0 +1,30 @@
+[
+  {
+    "id": "core-specialized-frame-scanner",
+    "source": "8cb749836:core/ScanMain.lean",
+    "title": "Specialized Lean frame scanner, index and rolling loops at two ELF offsets",
+    "metrics": [
+      "paired warmed scanner elapsed nanoseconds",
+      "checked frame count or complemented truncation offset",
+      "ELF scanner address and symbol bytes",
+      "linked text bytes and stripped shared object bytes"
+    ],
+    "evidence": [
+      "8cb749836:core/Vive/Scan.lean",
+      "8cb749836:core/bench/scanner/run.py",
+      "8cb749836:core/bench/scanner/evidence/index.c",
+      "core/bench/scanner/evidence/index.tsv",
+      "core/bench/scanner/evidence/placement.tsv",
+      "core/bench/scanner/evidence/timings.tsv",
+      "core/bench/scanner/evidence/sizes.tsv",
+      "benchmarks/studies/core/specialized_scanner/README.md",
+      "benchmarks/studies/core/specialized_scanner/qualification.json"
+    ],
+    "cases": [],
+    "scope": "The original scanC emitter supplies the rolling pointer/remaining-byte loop. The retained index C, C++ span and Rust slice controls use the same packet inputs and repeat callers. The initial three-arm index clock, two-layout placement clock, final four-input clock and eight physical ELF size products retain their separate scopes. The bounded run visits all 17 historical case/layout groups.",
+    "replay": {
+      "cwd": ".",
+      "argv": ["python3", "benchmarks/studies/core/specialized_scanner/replay.py"]
+    }
+  }
+]
