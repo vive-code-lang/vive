@@ -20,3 +20,5 @@ The M5 post/pre ratios were 1.006 and 1.000. Direct output was 1.553× and 1.581
 Use `./benchmarks/bench study core-activation-output-staging -- --built /tmp/activation-build --full --blocks 12 --seeds 4107 7112026`. Add `--counter` on Linux to collect the marked instruction counts. [Raw comparisons](core-activation-output-staging.json.gz)
 
 The two final Xeon seeds and both M5 seeds each use 12 paired blocks. The zero-depth output-array cost is tracked in [issue #205](https://github.com/vive-code-lang/vive/issues/205).
+
+The normal Linux launcher also reproduced the 45 allocation-failure positions and all six marked instruction slopes with system Clang 18. The two-block smoke and its exact checks are in `core-activation-output-staging-cli.json.gz`.
