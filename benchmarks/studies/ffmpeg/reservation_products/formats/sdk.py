@@ -38,7 +38,7 @@ def issuer(study, args):
     return args.tools.get('issuer-core', args.core)
 
 
-def sdk(args, origin, profile="format-sdks", extra=()):
+def sdk(args, origin, profile="format-sdks", extra=(), *, options=OPTIONS):
     if origin + '-stock' in args.tools:
         return args.tools[origin + '-stock']
     root = args.cache / 'historical/reservation-products' / profile / origin
@@ -56,7 +56,7 @@ def sdk(args, origin, profile="format-sdks", extra=()):
     build.mkdir(exist_ok=True)
     run(['tar', '-xf', archive, '--strip-components=1', '-C', tree])
     with (root / 'build.log').open('w') as log:
-        run([tree / 'configure', *OPTIONS, *extra, '--cc=' + args.cc], cwd=build, stdout=log, stderr=subprocess.STDOUT)
+        run([tree / 'configure', *options, *extra, '--cc=' + args.cc], cwd=build, stdout=log, stderr=subprocess.STDOUT)
         run(['make', '-j' + str(args.jobs), 'ffmpeg', 'ffprobe'], cwd=build, stdout=log, stderr=subprocess.STDOUT)
     return build
 
