@@ -1,0 +1,356 @@
+{
+  "study": "surface-av1-header-costs",
+  "date_utc": "2026-11-02",
+  "host": {
+    "cpu": "Intel Xeon Platinum 8573C",
+    "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+    "timing_cpu": 68,
+    "tools": {
+      "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)"
+    }
+  },
+  "source": {
+    "remote": "https://github.com/vive-code-lang/vive",
+    "commits": {
+      "receipt": "c76dbb0dd26034793b1dafc074263311b84f69e2",
+      "experiment": "d2bd3e5998226a0e227f2ecf763beadd2c6c4829",
+      "issuer": "497d8008c3667200bceb83e90b1275686588037c",
+      "controls": "f799c33f4e1a7701548fcb6fdfb849c96b13ff43"
+    },
+    "core_trees": {
+      "receipt": "a1eea0923b9a13fa4b268576265a580c159592ca",
+      "experiment": "a1eea0923b9a13fa4b268576265a580c159592ca",
+      "issuer": "a1eea0923b9a13fa4b268576265a580c159592ca"
+    },
+    "source_inputs_compared": 658,
+    "operator_changes": [],
+    "added_evidence_writer": [
+      "surface/tests/libraries/borrowed-bytes/av1/costs/evidence.py"
+    ]
+  },
+  "historical_clock": {
+    "runtime_rows": 126,
+    "calls_per_runtime_row": 4381000,
+    "compiler_rows": 21,
+    "footprint_groups": 21,
+    "compiler": "Clang 18.1.8",
+    "evidence": "docs/research/results/borrowed-byte-calls/header-costs.json"
+  },
+  "cold": {
+    "primary": {
+      "core_build_seconds": 107,
+      "native_issue_grade_seconds": 7.226,
+      "built_targets": [
+        "vive",
+        "nativeC",
+        "declarations"
+      ]
+    },
+    "public_only": {
+      "core_build_seconds": 106,
+      "native_issue_grade_seconds": 7.176,
+      "built_targets": [
+        "vive",
+        "nativeC",
+        "declarations"
+      ]
+    }
+  },
+  "qualifications_per_cold_build": {
+    "native_header_rows": 92001,
+    "alias_controls": 147,
+    "domain_controls": 126,
+    "baseline_header_rows": 17524,
+    "baseline_alias_controls": 28
+  },
+  "generated_c_bytes": {
+    "core": 5173,
+    "ordinary-inline": 5819,
+    "ordinary-shared": 5819,
+    "temporary-inline": 5525,
+    "temporary-shared": 5525,
+    "lazy-inline": 5525,
+    "lazy-shared": 5525
+  },
+  "code_equality": {
+    "source_groups": [
+      [
+        "core"
+      ],
+      [
+        "ordinary-inline",
+        "ordinary-shared"
+      ],
+      [
+        "temporary-inline",
+        "temporary-shared",
+        "lazy-inline",
+        "lazy-shared"
+      ]
+    ],
+    "function_and_relocation_groups": {
+      "O0": [
+        [
+          "core",
+          "ordinary-inline",
+          "ordinary-shared",
+          "temporary-inline",
+          "temporary-shared",
+          "lazy-inline",
+          "lazy-shared"
+        ]
+      ],
+      "O2": [
+        [
+          "core"
+        ],
+        [
+          "ordinary-inline",
+          "ordinary-shared",
+          "temporary-inline",
+          "temporary-shared",
+          "lazy-inline",
+          "lazy-shared"
+        ],
+        [
+          "cpp"
+        ],
+        [
+          "rust"
+        ]
+      ],
+      "Oz": [
+        [
+          "core"
+        ],
+        [
+          "ordinary-inline",
+          "ordinary-shared",
+          "temporary-inline",
+          "temporary-shared",
+          "lazy-inline",
+          "lazy-shared"
+        ],
+        [
+          "cpp"
+        ],
+        [
+          "rust"
+        ]
+      ]
+    },
+    "function_bytes": {
+      "O0": {
+        "core": 698,
+        "ordinary-inline": 698,
+        "ordinary-shared": 698,
+        "temporary-inline": 698,
+        "temporary-shared": 698,
+        "lazy-inline": 698,
+        "lazy-shared": 698
+      },
+      "O2": {
+        "core": 895,
+        "ordinary-inline": 895,
+        "ordinary-shared": 895,
+        "temporary-inline": 895,
+        "temporary-shared": 895,
+        "lazy-inline": 895,
+        "lazy-shared": 895,
+        "cpp": 628,
+        "rust": 720
+      },
+      "Oz": {
+        "core": 504,
+        "ordinary-inline": 503,
+        "ordinary-shared": 503,
+        "temporary-inline": 503,
+        "temporary-shared": 503,
+        "lazy-inline": 503,
+        "lazy-shared": 503,
+        "cpp": 370,
+        "rust": 505
+      }
+    },
+    "direct_cold_build_comparisons": 46,
+    "identical_cold_build_products": 46
+  },
+  "windows": {
+    "quick": {
+      "profile": "quick",
+      "measured_seconds": 1.0733,
+      "tape_repetitions": 32,
+      "runtime_samples": 54,
+      "calls_per_sample": 140192,
+      "compiler_trials": 7,
+      "compiler_stages": 40,
+      "independent_native_rss_stage_replays": 0,
+      "median_ns_per_header": {
+        "O2": {
+          "core": 8.8599,
+          "ordinary-inline": 8.76554,
+          "ordinary-shared": 8.77748,
+          "temporary-inline": 8.78361,
+          "temporary-shared": 8.77058,
+          "lazy-inline": 8.7774,
+          "lazy-shared": 8.8053,
+          "cpp": 9.33603,
+          "rust": 10.29984
+        },
+        "Oz": {
+          "core": 12.40543,
+          "ordinary-inline": 12.42472,
+          "ordinary-shared": 12.72755,
+          "temporary-inline": 12.43246,
+          "temporary-shared": 12.39986,
+          "lazy-inline": 12.41358,
+          "lazy-shared": 12.41994,
+          "cpp": 17.87242,
+          "rust": 23.33771
+        }
+      },
+      "compiler_median_ms": {
+        "core": 80.572,
+        "ordinary-inline": 144.322,
+        "ordinary-shared": 130.843,
+        "temporary-inline": 130.838,
+        "temporary-shared": 130.534,
+        "lazy-inline": 130.637,
+        "lazy-shared": 131.691
+      }
+    },
+    "original": {
+      "profile": "original",
+      "measured_seconds": 11.1142,
+      "tape_repetitions": 1000,
+      "runtime_samples": 162,
+      "calls_per_sample": 4381000,
+      "compiler_trials": 21,
+      "compiler_stages": 120,
+      "independent_native_rss_stage_replays": 120,
+      "median_ns_per_header": {
+        "O2": {
+          "core": 8.74133,
+          "ordinary-inline": 8.73736,
+          "ordinary-shared": 8.74298,
+          "temporary-inline": 8.74053,
+          "temporary-shared": 8.74106,
+          "lazy-inline": 8.73576,
+          "lazy-shared": 8.73634,
+          "cpp": 9.19336,
+          "rust": 10.21856
+        },
+        "Oz": {
+          "core": 12.33558,
+          "ordinary-inline": 12.33968,
+          "ordinary-shared": 12.3384,
+          "temporary-inline": 12.33527,
+          "temporary-shared": 12.33742,
+          "lazy-inline": 12.34116,
+          "lazy-shared": 12.34542,
+          "cpp": 17.63569,
+          "rust": 23.3333
+        }
+      },
+      "compiler_median_ms": {
+        "core": 74.361,
+        "ordinary-inline": 130.709,
+        "ordinary-shared": 130.748,
+        "temporary-inline": 130.923,
+        "temporary-shared": 130.825,
+        "lazy-inline": 130.768,
+        "lazy-shared": 130.574
+      }
+    },
+    "public-quick": {
+      "profile": "quick",
+      "measured_seconds": 1.068,
+      "tape_repetitions": 32,
+      "runtime_samples": 54,
+      "calls_per_sample": 140192,
+      "compiler_trials": 7,
+      "compiler_stages": 40,
+      "independent_native_rss_stage_replays": 0,
+      "median_ns_per_header": {
+        "O2": {
+          "core": 8.7754,
+          "ordinary-inline": 8.83528,
+          "ordinary-shared": 8.77452,
+          "temporary-inline": 8.79527,
+          "temporary-shared": 8.76964,
+          "lazy-inline": 8.78774,
+          "lazy-shared": 8.81147,
+          "cpp": 9.24137,
+          "rust": 10.29189
+        },
+        "Oz": {
+          "core": 12.41187,
+          "ordinary-inline": 13.92776,
+          "ordinary-shared": 12.42636,
+          "temporary-inline": 12.39841,
+          "temporary-shared": 12.40544,
+          "lazy-inline": 12.42212,
+          "lazy-shared": 12.4778,
+          "cpp": 17.81339,
+          "rust": 23.52633
+        }
+      },
+      "compiler_median_ms": {
+        "core": 78.039,
+        "ordinary-inline": 142.936,
+        "ordinary-shared": 132.465,
+        "temporary-inline": 131.76,
+        "temporary-shared": 130.771,
+        "lazy-inline": 130.89,
+        "lazy-shared": 129.604
+      }
+    },
+    "public-original": {
+      "profile": "original",
+      "measured_seconds": 11.1102,
+      "tape_repetitions": 1000,
+      "runtime_samples": 162,
+      "calls_per_sample": 4381000,
+      "compiler_trials": 21,
+      "compiler_stages": 120,
+      "independent_native_rss_stage_replays": 0,
+      "median_ns_per_header": {
+        "O2": {
+          "core": 8.74153,
+          "ordinary-inline": 8.73696,
+          "ordinary-shared": 8.73435,
+          "temporary-inline": 8.7371,
+          "temporary-shared": 8.73642,
+          "lazy-inline": 8.73226,
+          "lazy-shared": 8.73381,
+          "cpp": 9.19173,
+          "rust": 10.21613
+        },
+        "Oz": {
+          "core": 12.33182,
+          "ordinary-inline": 12.33806,
+          "ordinary-shared": 12.33936,
+          "temporary-inline": 12.34005,
+          "temporary-shared": 12.34217,
+          "lazy-inline": 12.34558,
+          "lazy-shared": 12.34122,
+          "cpp": 17.63422,
+          "rust": 23.43086
+        }
+      },
+      "compiler_median_ms": {
+        "core": 73.2,
+        "ordinary-inline": 130.81,
+        "ordinary-shared": 130.77,
+        "temporary-inline": 130.726,
+        "temporary-shared": 130.87,
+        "lazy-inline": 131.008,
+        "lazy-shared": 130.702
+      }
+    }
+  },
+  "compiler_issue": "https://github.com/vive-code-lang/vive/issues/77",
+  "evidence": "observations.json.gz"
+}

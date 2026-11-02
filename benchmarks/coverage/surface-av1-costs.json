@@ -1,0 +1,13 @@
+[
+  {
+    "id": "surface-av1-header-costs",
+    "source": "d2bd3e5998226a0e227f2ecf763beadd2c6c4829:surface/tests/libraries/borrowed-bytes/av1/costs/check.py",
+    "title": "Compare seven AV1 header source forms and their warm build pipelines",
+    "metrics": ["nanoseconds per complete AV1 header call at O2 and Oz", "warm compiler command wall and CPU seconds", "per-stage peak RSS", "ordinary ELF and generated C extents"],
+    "evidence": ["c76dbb0dd26034793b1dafc074263311b84f69e2:docs/research/results/borrowed-byte-calls/header-costs.json", "surface/tests/libraries/borrowed-bytes/av1/costs/bench.c", "surface/tests/libraries/borrowed-bytes/av1/costs/measurement.py", "benchmarks/studies/surface/av1_costs/README.md", "benchmarks/studies/surface/av1_costs/qualification.json"],
+    "cases": [],
+    "scope": "All 4,381 literal header and refusal cases run through hand Core and ordinary, temporary and lazy Surface storage with both inline and shared calls. Clang++ and Rust use the same pointer interface, tape and alias controls. The fast profile keeps 32 tape repetitions and one complete warm build per original subject. The full profile restores 126 historical runtime and 21 compiler observations, with 36 additional baseline runtime samples.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/av1_costs/run.py"]},
+    "command": {"cwd": ".", "argv": ["python3", "surface/tests/libraries/borrowed-bytes/av1/costs/check.py", "--lake", "lake", "--core-tools-built-from", "497d8008c3667200bceb83e90b1275686588037c", "--artifacts", "/tmp/vive-av1-original-qualification"]}
+  }
+]

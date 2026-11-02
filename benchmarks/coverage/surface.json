@@ -233,6 +233,7 @@
       "surface/tests/libraries/borrowed-bytes/av1/headers.bin",
       "surface/tests/libraries/borrowed-bytes/av1/aliases.c"
     ],
+    "studies": ["surface-av1-header-costs"],
     "cases": [
       "surface-av1-header"
     ],
