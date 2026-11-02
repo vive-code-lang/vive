@@ -1,0 +1,88 @@
+[
+  {
+    "name": "SubRip_capability_tester.srt",
+    "client": "resident",
+    "file": "SubRip_capability_tester.srt",
+    "original_file": "films/SubRip_capability_tester.srt",
+    "fate": "sub/SubRip_capability_tester.srt",
+    "args": [
+      "37"
+    ],
+    "units": 148,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "1f2df93b422d9e066bef16b94035ef62e012d864a4973c5e78a12e92ec4fde02",
+          "instrumented": "b58aaf19134dcc240bace2aa0dca9fa3ba0ed76c338e7a6b2d7c0aa76b3d9746"
+        }
+      },
+      "inherited": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "1f2df93b422d9e066bef16b94035ef62e012d864a4973c5e78a12e92ec4fde02",
+          "instrumented": "b58aaf19134dcc240bace2aa0dca9fa3ba0ed76c338e7a6b2d7c0aa76b3d9746"
+        }
+      },
+      "checked": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "1f2df93b422d9e066bef16b94035ef62e012d864a4973c5e78a12e92ec4fde02",
+          "instrumented": "b58aaf19134dcc240bace2aa0dca9fa3ba0ed76c338e7a6b2d7c0aa76b3d9746"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "1f2df93b422d9e066bef16b94035ef62e012d864a4973c5e78a12e92ec4fde02",
+          "instrumented": "b58aaf19134dcc240bace2aa0dca9fa3ba0ed76c338e7a6b2d7c0aa76b3d9746"
+        }
+      }
+    }
+  },
+  {
+    "name": "ticket5032-rrn.srt",
+    "client": "resident",
+    "file": "ticket5032-rrn.srt",
+    "original_file": "films/ticket5032-rrn.srt",
+    "fate": "sub/ticket5032-rrn.srt",
+    "args": [
+      "451"
+    ],
+    "units": 1804,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "258413a4ca8d192de29bb6b2e95f5b3f6bc4baf2b07e4ba0cd81cf18c2a86472",
+          "instrumented": "53acd4449efba97b678d1274c955d80e169b1a0300e51dd9962e015ba516db1a"
+        }
+      },
+      "inherited": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "258413a4ca8d192de29bb6b2e95f5b3f6bc4baf2b07e4ba0cd81cf18c2a86472",
+          "instrumented": "53acd4449efba97b678d1274c955d80e169b1a0300e51dd9962e015ba516db1a"
+        }
+      },
+      "checked": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "258413a4ca8d192de29bb6b2e95f5b3f6bc4baf2b07e4ba0cd81cf18c2a86472",
+          "instrumented": "53acd4449efba97b678d1274c955d80e169b1a0300e51dd9962e015ba516db1a"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "258413a4ca8d192de29bb6b2e95f5b3f6bc4baf2b07e4ba0cd81cf18c2a86472",
+          "instrumented": "53acd4449efba97b678d1274c955d80e169b1a0300e51dd9962e015ba516db1a"
+        }
+      }
+    }
+  }
+]

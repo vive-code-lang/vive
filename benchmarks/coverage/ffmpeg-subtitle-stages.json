@@ -310,5 +310,31 @@
         "subtitle-srt-encoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-subrip-reader",
+    "source": "FFmpeg registered SubRip demuxer line extent and packet emission",
+    "title": "SubRip demuxer line extent and packet emission",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-reader/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-reader/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-reader/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-reader/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered subRip demuxer line extent and packet emission. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-subrip-reader"
+      ]
+    }
   }
 ]
