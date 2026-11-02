@@ -1,0 +1,207 @@
+[
+  {
+    "id": "core-affine-integer-fir",
+    "title": "Checked integer FIR plane calls",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/sources/fir.cc",
+    "metrics": [
+      "CPU and wall ns per 128-output callback",
+      "marked guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/studies/core/scoped_history/audio/products/sources/fir.cc"
+    ],
+    "cases": [],
+    "scope": "Six original checked-entry implementations plus available frozen Vive compilers over 16 S16/S32, little/big endian, interpolated/non-interpolated, 16/64-tap plane frames. The original study runs both O2 and O3.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/fir.py",
+        "direct"
+      ]
+    }
+  },
+  {
+    "id": "core-affine-swr-stream",
+    "title": "Registered integer libswresample streams",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/sources/stream.c",
+    "metrics": [
+      "CPU and wall ns per complete stream",
+      "marked guest instructions",
+      "checked callback and output sample counts"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/studies/core/scoped_history/audio/products/sources/stream.c"
+    ],
+    "cases": [],
+    "scope": "A two-plane 48,000\u219244,100 Hz stream replays its real swr_convert calls and flush. Default inputs contain 2,048 samples. The original eight full streams contain 48,000 inputs and 44,100 outputs each, with seven historical roles plus available frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/fir.py",
+        "stream"
+      ]
+    }
+  },
+  {
+    "id": "core-select-store-issuer",
+    "title": "Seven whole-compiler exports after select/store bounds optimization",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/issuer.py",
+    "metrics": [
+      "whole-process guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/studies/core/scoped_history/audio/products/issuer.py"
+    ],
+    "cases": [],
+    "scope": "One checked public procedure by default. The original schedule exports the seven named 88de1b37b roots twice per issuer, including the selected 5e77e205 and predecessor a0559ad9 snapshots.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/issuer.py"
+      ]
+    }
+  },
+  {
+    "id": "core-select-store-gray",
+    "title": "FFV1 gray streams under selected checked-store lowering",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/sources/gray-timer.c",
+    "metrics": [
+      "CPU and wall ns per complete gray sequence",
+      "marked guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/studies/core/scoped_history/audio/products/fixtures/gray-frames.tar.gz"
+    ],
+    "cases": [],
+    "scope": "The original three gray images (65\u00d737, 128\u00d764, 257\u00d719), GOP 3, seven frames, encode/decode and GCC 13 O2/O3. The short default checks the first complete three-frame GOP at 65\u00d737. Predecessor, selected, byte-identical null and frozen issuer arms use the same packet and pixel fixtures.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/selected.py",
+        "gray"
+      ]
+    }
+  },
+  {
+    "id": "core-select-store-ffv1-v3",
+    "title": "FFV1 v3 Rice/range/custom10 plane and application clocks",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/selected.py",
+    "metrics": [
+      "whole CPU and wall ns per sequence",
+      "observed plane CPU ns and calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/studies/core/scoped_history/audio/products/fixtures/ffv1-v3.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original 65\u00d737 six-frame Rice, range and custom ten-bit FFV1v3 encode/decode products, three complete sequences per clock. The short default keeps the first two-frame Rice GOP. The checked plane callback remains inside the pinned application codec and every packet or decoded frame is verified.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/selected.py",
+        "v3"
+      ]
+    }
+  },
+  {
+    "id": "core-integer-fir-mode-specialization",
+    "title": "Width and endian specialization in the checked integer FIR loop",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/fir_modes.py",
+    "metrics": [
+      "marked guest instructions per three checked callbacks",
+      "paired CPU ratio at fixed input"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "ports/ffmpeg/swresample/integer.vive"
+    ],
+    "cases": [],
+    "scope": "Four checked source variants keep the outer API, output and range checks. Compare dynamic modes, constant width, constant endian and both modes constant inside the original 128-output tap callback.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/fir_modes.py"
+      ]
+    }
+  },
+  {
+    "id": "core-scoped-audio-historical-regrade",
+    "title": "Original affine FIR and selected codec observations",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/historical/events.json.gz",
+    "metrics": [
+      "historical CPU and wall medians and confidence intervals",
+      "historical plane clocks and marked instructions",
+      "compiler export instructions and emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/history.py",
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json"
+    ],
+    "cases": [],
+    "scope": "Recompute the original paired intervals from the retained streams, 16 integer callback inputs at O2/O3, selected FFV1 gray and v3 products, and the separate unselected broad select-store trial. Preserve the original qualification and compiler inventories.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/history.py"
+      ]
+    }
+  },
+  {
+    "id": "core-scoped-export-profile",
+    "title": "Frozen Core export instruction attribution on the seven original roots",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/issuer_profile.py",
+    "metrics": [
+      "whole compiler guest instructions",
+      "exclusive instructions by function",
+      "startup and single-word export instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/issuer.py",
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json"
+    ],
+    "cases": [],
+    "scope": "Separate process startup and one-word checked export from the seven measured public application exports. Compare exclusive work in the same optimizer and runtime function families across both frozen compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/issuer_profile.py"
+      ]
+    }
+  },
+  {
+    "id": "core-scoped-compiler-products",
+    "title": "Public reconstruction of the original integer FIR, codec and compiler exports",
+    "source": "benchmarks/studies/core/scoped_history/audio/products/compiler_products.py",
+    "metrics": [
+      "emitted C bytes",
+      "byte-identical original compiler products"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/products/sources.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/scoped-audio-exports.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build three historical compilers from the public Git base and source patches, then reproduce all 93 measured C sizes. Supply a prior source-host output directory to check full emitted C byte for byte.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/products/compiler_products.py"
+      ]
+    }
+  }
+]
