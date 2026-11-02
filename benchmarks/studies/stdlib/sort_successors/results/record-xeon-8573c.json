@@ -1,0 +1,4292 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64-v3, Clang 18.1.3, Rust 1.88.0, CPU56 with sibling57 parked",
+  "profiles": {
+    "check": {
+      "wall_seconds": 2.713968929834664,
+      "blocks": 0,
+      "batch_divisor": 1,
+      "seed": 670981,
+      "checks": [
+        {
+          "role": "after",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "after",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "after",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "after",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "after",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "after",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "after",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "after",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "after",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "before",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "before",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "before",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "before",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "before",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "before",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "before",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "before",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "before",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "candidate",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "candidate",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "candidate",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "candidate",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "candidate",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "candidate",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "candidate",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "candidate",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "candidate",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "cpp",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "cpp",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "cpp",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "cpp",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "cpp",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "cpp",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "cpp",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "cpp",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "cpp",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "libc",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "libc",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "libc",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "libc",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "libc",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "libc",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "libc",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "libc",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "libc",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "previous",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "previous",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "previous",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "previous",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "previous",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "previous",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "previous",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "previous",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "previous",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "rust",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "rust",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "rust",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "rust",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "rust",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        }
+      ],
+      "refusals": [
+        {
+          "role": "after",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "before",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "candidate",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "previous",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "historical",
+          "attempted": 0,
+          "accepted": 0,
+          "children": 0,
+          "scored_calls": 0,
+          "cells": []
+        },
+        {
+          "cohort": "shipping",
+          "attempted": 0,
+          "accepted": 0,
+          "children": 0,
+          "scored_calls": 0,
+          "cells": []
+        }
+      ]
+    },
+    "original": {
+      "wall_seconds": 212.787865341641,
+      "blocks": 8,
+      "batch_divisor": 1,
+      "seed": 670981,
+      "checks": [
+        {
+          "role": "candidate",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "candidate",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "candidate",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "candidate",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "candidate",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "candidate",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "candidate",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "candidate",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "candidate",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "libc",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "libc",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "libc",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "libc",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "libc",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "libc",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "libc",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "libc",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "libc",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "previous",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "previous",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "previous",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "previous",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "previous",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "previous",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "previous",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "previous",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "previous",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "rust",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "rust",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "rust",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "rust",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "rust",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        }
+      ],
+      "refusals": [
+        {
+          "role": "candidate",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "previous",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "recovered",
+          "attempted": 432,
+          "accepted": 432,
+          "children": 864,
+          "scored_calls": 581553760,
+          "cells": [
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.770895008135911
+              },
+              "medians_ns": {
+                "libc": 4206.600326264274,
+                "candidate": 20060.860075351513
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1187544229670516
+              },
+              "medians_ns": {
+                "previous": 17927.154373212587,
+                "candidate": 19961.715145376547
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 7.242970249640033
+              },
+              "medians_ns": {
+                "rust": 2764.076672862454,
+                "candidate": 20041.90817511949
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.74414923700687
+              },
+              "medians_ns": {
+                "libc": 4208.5902206580195,
+                "candidate": 20022.680065643784
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1155270150413799
+              },
+              "medians_ns": {
+                "previous": 17918.858474778866,
+                "candidate": 20024.90276117619
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 7.964552533650071
+              },
+              "medians_ns": {
+                "rust": 2515.9005364523787,
+                "candidate": 20054.854131855893
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.2929225305820704
+              },
+              "medians_ns": {
+                "libc": 3735.6220543566733,
+                "candidate": 1094.3669869567807
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.06175469573090963
+              },
+              "medians_ns": {
+                "candidate": 1102.9395502456728,
+                "previous": 17859.376307366103
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.606785521859519
+              },
+              "medians_ns": {
+                "rust": 302.861832247806,
+                "candidate": 1093.0012613521694
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.291490259579379
+              },
+              "medians_ns": {
+                "candidate": 1089.3832115334835,
+                "libc": 3736.5774905912103
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.061337934159649415
+              },
+              "medians_ns": {
+                "previous": 17863.417951168994,
+                "candidate": 1096.488718285737
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.5749219405958694
+              },
+              "medians_ns": {
+                "rust": 304.3814763869784,
+                "candidate": 1087.7363823933974
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.470507447575733
+              },
+              "medians_ns": {
+                "candidate": 99.45936609945394,
+                "libc": 67.6152779673213
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1714544615156832
+              },
+              "medians_ns": {
+                "candidate": 99.43965148391615,
+                "previous": 84.8868058614451
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.0523671480937202
+              },
+              "medians_ns": {
+                "rust": 32.51570037524226,
+                "candidate": 99.252732715792
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.4699802687904973
+              },
+              "medians_ns": {
+                "candidate": 99.41183839087185,
+                "libc": 67.68179770683446
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.172927874939789
+              },
+              "medians_ns": {
+                "previous": 85.03460943763056,
+                "candidate": 99.67502185077493
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.0239029738077794
+              },
+              "medians_ns": {
+                "rust": 32.82934142240255,
+                "candidate": 99.3486201518516
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.5908303060680591
+              },
+              "medians_ns": {
+                "candidate": 121.3110375510048,
+                "libc": 205.37135056007483
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.27807852791469007
+              },
+              "medians_ns": {
+                "previous": 435.20223749590883,
+                "candidate": 121.51487609236321
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 0.6495400926383309
+              },
+              "medians_ns": {
+                "rust": 187.04944532407083,
+                "candidate": 121.54610567901571
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.5899677276462802
+              },
+              "medians_ns": {
+                "libc": 205.84801802505442,
+                "candidate": 121.4966024742002
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.2798645476261058
+              },
+              "medians_ns": {
+                "candidate": 121.90704886049114,
+                "previous": 436.88387535107864
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 0.5743911855151617
+              },
+              "medians_ns": {
+                "rust": 211.6239906723585,
+                "candidate": 121.66886782968976
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.41498387505695744
+              },
+              "medians_ns": {
+                "libc": 3815.3037445396994,
+                "candidate": 1583.3144549043425
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09760392879207057
+              },
+              "medians_ns": {
+                "previous": 16196.720560309459,
+                "candidate": 1580.631344508264
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.7226290661646413
+              },
+              "medians_ns": {
+                "rust": 423.21803671189144,
+                "candidate": 1576.6462002305577
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.41272907629183914
+              },
+              "medians_ns": {
+                "libc": 3828.074633353925,
+                "candidate": 1575.670235888988
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09706353692807401
+              },
+              "medians_ns": {
+                "previous": 16254.574557169748,
+                "candidate": 1578.275966504175
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 4.456584020253854
+              },
+              "medians_ns": {
+                "candidate": 1571.7532592384168,
+                "rust": 352.93807447008066
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.3988871752345804
+              },
+              "medians_ns": {
+                "libc": 70.71210310001634,
+                "candidate": 98.95346399935833
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1677435431292853
+              },
+              "medians_ns": {
+                "previous": 84.63778536424311,
+                "candidate": 98.78618676781386
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 2.979595877054873
+              },
+              "medians_ns": {
+                "candidate": 98.8376404424725,
+                "rust": 33.17954546789359
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.3939039075590496
+              },
+              "medians_ns": {
+                "candidate": 98.97247716298227,
+                "libc": 70.99689363164345
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1672234840723257
+              },
+              "medians_ns": {
+                "previous": 84.67761381008198,
+                "candidate": 99.14342242023525
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 2.9796409052340147
+              },
+              "medians_ns": {
+                "candidate": 99.17490648652927,
+                "rust": 33.28508258409358
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.8168654962044529
+              },
+              "medians_ns": {
+                "candidate": 44.66258801022168,
+                "libc": 54.5709512232137
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.9770691026090889
+              },
+              "medians_ns": {
+                "previous": 45.6540014627968,
+                "candidate": 44.619605044865054
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.8335702174105173
+              },
+              "medians_ns": {
+                "candidate": 44.64561331787674,
+                "rust": 24.349108019285822
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.8163929671595149
+              },
+              "medians_ns": {
+                "candidate": 44.6523971083129,
+                "libc": 54.71562036464445
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.9762897056685218
+              },
+              "medians_ns": {
+                "previous": 45.65659744614078,
+                "candidate": 44.57159251424886
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.835919722041609
+              },
+              "medians_ns": {
+                "rust": 24.373087418380273,
+                "candidate": 44.71973807162472
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.7695768420829817
+              },
+              "medians_ns": {
+                "libc": 74.1434837328271,
+                "candidate": 56.875137641694586
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.5455469633594575
+              },
+              "medians_ns": {
+                "candidate": 56.86948817811276,
+                "previous": 104.29961841991155
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.5732238006832893
+              },
+              "medians_ns": {
+                "rust": 36.2526720122016,
+                "candidate": 56.981960438035216
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.7695156391567903
+              },
+              "medians_ns": {
+                "libc": 74.06796387099132,
+                "candidate": 56.93118895081645
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.5464032496940532
+              },
+              "medians_ns": {
+                "candidate": 56.88741175408184,
+                "previous": 104.15298482356128
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.5545435007194417
+              },
+              "medians_ns": {
+                "candidate": 56.954914435804575,
+                "rust": 36.63958635050259
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 3.417732638868098
+              },
+              "medians_ns": {
+                "candidate": 19880.481832200858,
+                "libc": 5812.515300467448
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.1226104645844441
+              },
+              "medians_ns": {
+                "candidate": 19908.7488894225,
+                "previous": 17755.681234241805
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 6.207483748919097
+              },
+              "medians_ns": {
+                "candidate": 19909.438651902496,
+                "rust": 3204.4009178061833
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 3.440500624398952
+              },
+              "medians_ns": {
+                "candidate": 19868.579704016913,
+                "libc": 5774.302255109232
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.114100164864277
+              },
+              "medians_ns": {
+                "candidate": 19883.963364109848,
+                "previous": 17824.431877367424
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 6.938488719251236
+              },
+              "medians_ns": {
+                "candidate": 19903.281791907513,
+                "rust": 2861.7820354614537
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "source": {
+      "wall_seconds": 56.211172263137996,
+      "blocks": 8,
+      "batch_divisor": 4,
+      "seed": 74931,
+      "checks": [
+        {
+          "role": "candidate",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "candidate",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "candidate",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "candidate",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "candidate",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "candidate",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "candidate",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "candidate",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "candidate",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "libc",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "libc",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "libc",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "libc",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "libc",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "libc",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "libc",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "libc",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "libc",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "previous",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "previous",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "previous",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "previous",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "previous",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "previous",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "previous",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "previous",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "previous",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "rust",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "rust",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "rust",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "rust",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "rust",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        }
+      ],
+      "refusals": [
+        {
+          "role": "candidate",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "previous",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "historical",
+          "attempted": 432,
+          "accepted": 432,
+          "children": 864,
+          "scored_calls": 145388096,
+          "cells": [
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 5.546073278046444
+              },
+              "medians_ns": {
+                "candidate": 23473.45999067744,
+                "libc": 4219.79202921069
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.206171828646676
+              },
+              "medians_ns": {
+                "previous": 19107.07149666349,
+                "candidate": 23319.231172545282
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 9.252791526470123
+              },
+              "medians_ns": {
+                "candidate": 23355.774628252788,
+                "rust": 2527.2514604354756
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 5.5795417777328815
+              },
+              "medians_ns": {
+                "libc": 4204.8895919012975,
+                "candidate": 23521.791758937045
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2532796534896247
+              },
+              "medians_ns": {
+                "previous": 18902.80200860832,
+                "candidate": 23607.577235772358
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 8.524487429665427
+              },
+              "medians_ns": {
+                "rust": 2762.5430347091933,
+                "candidate": 23584.892354596625
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.30907576084274213
+              },
+              "medians_ns": {
+                "candidate": 1160.0451874205846,
+                "libc": 3726.804201080051
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.05966268604973751
+              },
+              "medians_ns": {
+                "candidate": 1148.7371962159518,
+                "previous": 19269.436225738053
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.7805980632375396
+              },
+              "medians_ns": {
+                "rust": 304.88652070209776,
+                "candidate": 1156.4019937618496
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.306296072308301
+              },
+              "medians_ns": {
+                "candidate": 1143.3129679783335,
+                "libc": 3730.4012267006533
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.0601439860091995
+              },
+              "medians_ns": {
+                "candidate": 1156.4721182187525,
+                "previous": 19163.002429698077
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.7525182300492856
+              },
+              "medians_ns": {
+                "rust": 302.53872959589165,
+                "candidate": 1149.5660879134316
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.6124107203739997
+              },
+              "medians_ns": {
+                "libc": 66.63559427173797,
+                "candidate": 107.4880135408174
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2643563007072482
+              },
+              "medians_ns": {
+                "previous": 85.43379322815045,
+                "candidate": 108.14559855009082
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.28337639158364
+              },
+              "medians_ns": {
+                "candidate": 108.15178217309582,
+                "rust": 32.93992663886268
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.6024357574069579
+              },
+              "medians_ns": {
+                "libc": 67.10822475862317,
+                "candidate": 107.4137629661534
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2554288568737575
+              },
+              "medians_ns": {
+                "previous": 85.60715564255682,
+                "candidate": 107.06378915056973
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.299830869504804
+              },
+              "medians_ns": {
+                "rust": 32.62578843190066,
+                "candidate": 107.58960180803868
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.5858827237516224
+              },
+              "medians_ns": {
+                "libc": 206.13428652892617,
+                "candidate": 120.73699034054953
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.2784272638978409
+              },
+              "medians_ns": {
+                "candidate": 120.66045450090311,
+                "previous": 434.0432517957406
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 0.5703037281392855
+              },
+              "medians_ns": {
+                "rust": 211.6011596356794,
+                "candidate": 120.59104264950506
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.5683048506658996
+              },
+              "medians_ns": {
+                "libc": 212.09737569529813,
+                "candidate": 120.63148690224736
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.27760250133912223
+              },
+              "medians_ns": {
+                "candidate": 120.87595601229636,
+                "previous": 435.3238449886393
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 0.6449745866380177
+              },
+              "medians_ns": {
+                "rust": 187.0219835850154,
+                "candidate": 120.76432361790282
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.4138202291890666
+              },
+              "medians_ns": {
+                "candidate": 1576.9025415810129,
+                "libc": 3816.4285647542515
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09560076923019309
+              },
+              "medians_ns": {
+                "candidate": 1578.5019694269904,
+                "previous": 16494.419019037792
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 4.460816548305673
+              },
+              "medians_ns": {
+                "candidate": 1581.6031498297389,
+                "rust": 354.7412031782066
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.40040419817999273
+              },
+              "medians_ns": {
+                "libc": 3958.3573128317776,
+                "candidate": 1583.7904082006223
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09502439342616306
+              },
+              "medians_ns": {
+                "candidate": 1586.918476686939,
+                "previous": 16743.719229655373
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.727362685305687
+              },
+              "medians_ns": {
+                "candidate": 1581.0602451072346,
+                "rust": 423.8457762771212
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.4988739659700943
+              },
+              "medians_ns": {
+                "candidate": 106.72849632779281,
+                "libc": 71.081799381523
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.239559376682443
+              },
+              "medians_ns": {
+                "previous": 85.3319243851688,
+                "candidate": 105.96060319873465
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.223722118315581
+              },
+              "medians_ns": {
+                "rust": 33.310367870278284,
+                "candidate": 107.32901327862135
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 1.4972128034475423
+              },
+              "medians_ns": {
+                "libc": 70.6617417065693,
+                "candidate": 105.71093044886149
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2397063936164008
+              },
+              "medians_ns": {
+                "candidate": 105.89863211680493,
+                "previous": 85.61425390430887
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.1897828547124862
+              },
+              "medians_ns": {
+                "candidate": 106.11410426407983,
+                "rust": 33.146691773925006
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.8198348696125393
+              },
+              "medians_ns": {
+                "candidate": 44.78842103326803,
+                "libc": 54.72086096471461
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.9780015254419625
+              },
+              "medians_ns": {
+                "candidate": 44.82815764536643,
+                "previous": 45.82049543892498
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.8363101293396167
+              },
+              "medians_ns": {
+                "candidate": 44.95105208857632,
+                "rust": 24.459235126252906
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.8251459547247704
+              },
+              "medians_ns": {
+                "candidate": 44.94036591275342,
+                "libc": 54.480945096183106
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.9791068200181816
+              },
+              "medians_ns": {
+                "candidate": 44.92158210235772,
+                "previous": 45.8236285228857
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.8490305530851519
+              },
+              "medians_ns": {
+                "rust": 24.331525228621484,
+                "candidate": 44.98661291654055
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.7661258204861648
+              },
+              "medians_ns": {
+                "candidate": 56.72206437020701,
+                "libc": 73.96072408651196
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.5367518843793241
+              },
+              "medians_ns": {
+                "candidate": 56.53340880852218,
+                "previous": 105.30676091604593
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.5424710304099634
+              },
+              "medians_ns": {
+                "candidate": 56.64989551477424,
+                "rust": 36.690130742479525
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.7643149790789232
+              },
+              "medians_ns": {
+                "libc": 74.22853988029058,
+                "candidate": 56.790933459236356
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.5351246194413957
+              },
+              "medians_ns": {
+                "candidate": 56.7681954684855,
+                "previous": 106.37777730559746
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 1.5596848362319384
+              },
+              "medians_ns": {
+                "candidate": 56.54944288443538,
+                "rust": 36.22100626995423
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.015507641377541
+              },
+              "medians_ns": {
+                "libc": 5796.349142085985,
+                "candidate": 23276.984384037016
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2820615885268896
+              },
+              "medians_ns": {
+                "candidate": 23447.64985590778,
+                "previous": 18309.841978866476
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 8.147901293423692
+              },
+              "medians_ns": {
+                "candidate": 23269.293177764564,
+                "rust": 2851.6403834720572
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.061126544067083
+              },
+              "medians_ns": {
+                "candidate": 23547.027062582223,
+                "libc": 5799.3080248073675
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2682041275114542
+              },
+              "medians_ns": {
+                "previous": 18477.6484375,
+                "candidate": 23389.784327651516
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 7.355974034741228
+              },
+              "medians_ns": {
+                "rust": 3204.341971940764,
+                "candidate": 23564.566900493635
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "shipping-a": {
+      "wall_seconds": 39.57886230200529,
+      "blocks": 8,
+      "batch_divisor": 4,
+      "seed": 670981,
+      "checks": [
+        {
+          "role": "after",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "after",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "after",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "after",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "after",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "after",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "after",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "after",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "after",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "before",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "before",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "before",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "before",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "before",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "before",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "before",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "before",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "before",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "cpp",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "cpp",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "cpp",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "cpp",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "cpp",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "cpp",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "cpp",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "cpp",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "cpp",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "rust",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "rust",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "rust",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "rust",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "rust",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        }
+      ],
+      "refusals": [
+        {
+          "role": "after",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "before",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "shipping",
+          "attempted": 144,
+          "accepted": 144,
+          "children": 576,
+          "scored_calls": 116062944,
+          "cells": [
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 0.9932532195343375,
+                "rust": 9.215652315361254,
+                "cpp": 8.103685149308841
+              },
+              "medians_ns": {
+                "after": 23357.98652416357,
+                "before": 23516.597251725972,
+                "rust": 2528.007833244822,
+                "cpp": 2875.4348778544877
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 1.0016812923283565,
+                "cpp": 9.244978545017048,
+                "rust": 8.517553583020106
+              },
+              "medians_ns": {
+                "before": 23457.65742260788,
+                "after": 23534.699167448405,
+                "cpp": 2553.274976547842,
+                "rust": 2765.3949929643527
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 0.4023607637067659,
+                "before": 1.0044820574739228,
+                "rust": 3.7791216907881764
+              },
+              "medians_ns": {
+                "cpp": 2865.9983793040183,
+                "after": 1152.2826432634088,
+                "before": 1153.9385970277046,
+                "rust": 304.53519662405967
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.827732345302648,
+                "cpp": 0.44666809899562565,
+                "before": 0.9983970265109134
+              },
+              "medians_ns": {
+                "rust": 302.2448492999939,
+                "cpp": 2581.0604022742555,
+                "after": 1160.1056122760897,
+                "before": 1159.5797517882252
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 2.910765485243234,
+                "before": 1.0130997138390263,
+                "rust": 3.284594835864935
+              },
+              "medians_ns": {
+                "cpp": 37.471005353047396,
+                "after": 108.79988520386169,
+                "before": 107.3215745300379,
+                "rust": 33.07966014430811
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.2843600800341237,
+                "before": 0.9943156046840028,
+                "cpp": 2.8421484663259013
+              },
+              "medians_ns": {
+                "rust": 32.62807925433176,
+                "before": 107.4041092012034,
+                "after": 107.1164355738504,
+                "cpp": 37.68670879843224
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 0.5717742457227097,
+                "before": 0.9984498833634357,
+                "cpp": 0.8809941506125256
+              },
+              "medians_ns": {
+                "rust": 211.71867415669055,
+                "before": 120.5625323825366,
+                "after": 121.01984538190942,
+                "cpp": 137.30650241335115
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 1.1986044115254249,
+                "rust": 0.6452057327158238,
+                "before": 0.9975655108903828
+              },
+              "medians_ns": {
+                "after": 121.19772660362048,
+                "cpp": 101.93580491587859,
+                "rust": 186.96099466477096,
+                "before": 120.53100608201748
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 0.6310089374429617,
+                "rust": 4.468106624509456,
+                "before": 1.0010165553349588
+              },
+              "medians_ns": {
+                "cpp": 2502.4386350737796,
+                "rust": 353.3900397275823,
+                "before": 1576.6803703178207,
+                "after": 1580.3063989784337
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.734549128923935,
+                "before": 0.9978247495536107,
+                "cpp": 0.8685246714080754
+              },
+              "medians_ns": {
+                "rust": 423.6139248421184,
+                "before": 1592.6149878071656,
+                "after": 1587.5311698868254,
+                "cpp": 1825.061933345839
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 1.0002454189491397,
+                "cpp": 2.9210745222362373,
+                "rust": 3.1843047365101844
+              },
+              "medians_ns": {
+                "before": 106.21403065020087,
+                "after": 106.60471238354776,
+                "cpp": 36.436089293312136,
+                "rust": 33.368705575872426
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 2.9194281052384996,
+                "before": 1.001359271337348,
+                "rust": 3.1995743747797385
+              },
+              "medians_ns": {
+                "cpp": 36.15577923890611,
+                "after": 105.89848882884858,
+                "before": 106.08046618745202,
+                "rust": 33.10347023518739
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 1.005923607257511,
+                "cpp": 1.50145370452667,
+                "rust": 1.8437341259737565
+              },
+              "medians_ns": {
+                "before": 44.90263255587263,
+                "after": 44.94034330951833,
+                "cpp": 29.953445735277704,
+                "rust": 24.406538458910582
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 1.0054228787570914,
+                "rust": 1.8421574217582655,
+                "cpp": 1.4947481253596724
+              },
+              "medians_ns": {
+                "before": 44.794817377984465,
+                "rust": 24.390949616136048,
+                "cpp": 30.089452454986564,
+                "after": 45.003003953294254
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 1.5408961807235166,
+                "cpp": 1.249815796298769,
+                "before": 0.9984781287693261
+              },
+              "medians_ns": {
+                "rust": 36.7157781754057,
+                "cpp": 45.09270959839867,
+                "after": 56.514832499954686,
+                "before": 56.68866898510794
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 1.228301702807304,
+                "rust": 1.5551383025563874,
+                "before": 0.9990579877137848
+              },
+              "medians_ns": {
+                "after": 56.47636778602659,
+                "cpp": 46.021131925478585,
+                "rust": 36.27803592722237,
+                "before": 56.55762203331153
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 5.613629068345542,
+                "before": 0.9969820971245819,
+                "rust": 8.264185089273571
+              },
+              "medians_ns": {
+                "cpp": 4176.92650118906,
+                "after": 23401.276233650417,
+                "before": 23435.64298454221,
+                "rust": 2838.4769619500594
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 7.254088763821596,
+                "rust": 7.3790063686192156,
+                "before": 1.0037835248557616
+              },
+              "medians_ns": {
+                "after": 23594.0513120291,
+                "cpp": 3247.8665237724085,
+                "rust": 3197.2449987009613,
+                "before": 23489.843530787217
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "shipping-b": {
+      "wall_seconds": 26.499411737546325,
+      "blocks": 8,
+      "batch_divisor": 6,
+      "seed": 153729,
+      "checks": [
+        {
+          "role": "after",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "after",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "after",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "after",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "after",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "after",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "after",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "after",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "after",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "before",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "before",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "before",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "before",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "before",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "before",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "before",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "before",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "before",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "cpp",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "cpp",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "cpp",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "cpp",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "cpp",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "cpp",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "cpp",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "cpp",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "cpp",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        },
+        {
+          "role": "rust",
+          "mode": 0,
+          "bytes": 48,
+          "digest": 11274678827815210482
+        },
+        {
+          "role": "rust",
+          "mode": 1,
+          "bytes": 48,
+          "digest": 7069508751341161362
+        },
+        {
+          "role": "rust",
+          "mode": 2,
+          "bytes": 48,
+          "digest": 10766872189972202826
+        },
+        {
+          "role": "rust",
+          "mode": 3,
+          "bytes": 48,
+          "digest": 13425385301865952129
+        },
+        {
+          "role": "rust",
+          "mode": 4,
+          "bytes": 136,
+          "digest": 8833881534220980476
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 6,
+          "bytes": 2048,
+          "digest": 6358666603753201297
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 8,
+          "bytes": 2048,
+          "digest": 5530668932621918609
+        }
+      ],
+      "refusals": [
+        {
+          "role": "after",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "before",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "shipping",
+          "attempted": 144,
+          "accepted": 144,
+          "children": 576,
+          "scored_calls": 77375200,
+          "cells": [
+            {
+              "label": "almost-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 1.0118524072177824,
+                "cpp": 8.17789319898443,
+                "rust": 9.256432115062875
+              },
+              "medians_ns": {
+                "before": 23339.357697669788,
+                "after": 23541.113622784305,
+                "cpp": 2874.7101175064727,
+                "rust": 2526.0769766978688
+              }
+            },
+            {
+              "label": "almost-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 9.331863380402714,
+                "rust": 8.484431962775478,
+                "before": 0.9971089996867695
+              },
+              "medians_ns": {
+                "after": 23447.573702726473,
+                "cpp": 2505.7049252418647,
+                "rust": 2765.184256816183,
+                "before": 23612.351802990328
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 0.404955995046408,
+                "rust": 3.8158002495635364,
+                "before": 0.9946120754120393
+              },
+              "medians_ns": {
+                "cpp": 2871.3116227869004,
+                "rust": 304.51109989909185,
+                "before": 1163.0161453077699,
+                "after": 1163.0881111824604
+              }
+            },
+            {
+              "label": "ascending-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.7744998590909047,
+                "before": 0.9937864498524802,
+                "cpp": 0.4523517954230867
+              },
+              "medians_ns": {
+                "rust": 302.7950939935809,
+                "before": 1154.685144429161,
+                "after": 1146.3175607519488,
+                "cpp": 2498.3458963778085
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 2.898467824705409,
+                "before": 1.0060470625731046,
+                "rust": 3.2572502868182767
+              },
+              "medians_ns": {
+                "cpp": 37.59209976905312,
+                "after": 107.84327575057736,
+                "before": 107.69716581986143,
+                "rust": 32.99150854503464
+              }
+            },
+            {
+              "label": "equal",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.2874058412770975,
+                "cpp": 2.8564482272008025,
+                "before": 1.0009119576268393
+              },
+              "medians_ns": {
+                "rust": 32.61977731821707,
+                "cpp": 37.61285682632298,
+                "after": 107.3090457550131,
+                "before": 107.25032497507293
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 0.9890817887944701,
+                "cpp": 0.8776289989794166,
+                "rust": 0.5688319181927094
+              },
+              "medians_ns": {
+                "before": 120.238191412122,
+                "after": 120.52481874239433,
+                "cpp": 137.02980907873075,
+                "rust": 211.7970732904519
+              }
+            },
+            {
+              "label": "heap-17",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 0.642753407283758,
+                "before": 0.9871968275036747,
+                "cpp": 1.211553627035695
+              },
+              "medians_ns": {
+                "rust": 187.051431464208,
+                "before": 120.65707330733935,
+                "after": 120.14588225156717,
+                "cpp": 99.04349324659097
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 0.6291265532117014,
+                "rust": 4.4596975012027205,
+                "before": 0.9994974771082819
+              },
+              "medians_ns": {
+                "cpp": 2503.1437160795995,
+                "rust": 353.53517079919123,
+                "before": 1579.2654038522933,
+                "after": 1578.1279663722466
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.7270852743329996,
+                "before": 0.9900903365662453,
+                "cpp": 0.8669041944047386
+              },
+              "medians_ns": {
+                "rust": 423.78446820483964,
+                "before": 1595.2889701744512,
+                "after": 1580.715625586194,
+                "cpp": 1826.7108422434817
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.2155582017013797,
+                "before": 1.007246148796699,
+                "cpp": 2.937335131553498
+              },
+              "medians_ns": {
+                "rust": 33.26472603544272,
+                "before": 106.10182930171732,
+                "after": 106.92038700381366,
+                "cpp": 36.39113266352908
+              }
+            },
+            {
+              "label": "high",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 3.2039084843460195,
+                "before": 1.0017982231898592,
+                "cpp": 2.901787151684524
+              },
+              "medians_ns": {
+                "rust": 33.12220627051602,
+                "before": 106.01669694998392,
+                "after": 106.0625500048603,
+                "cpp": 36.51098050651652
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 1.5028389988257929,
+                "before": 1.003215878680363,
+                "rust": 1.8448734874949722
+              },
+              "medians_ns": {
+                "cpp": 29.98250369808588,
+                "after": 45.050384498443904,
+                "before": 44.798615737277046,
+                "rust": 24.468807969417767
+              }
+            },
+            {
+              "label": "natural",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 1.8488526948360304,
+                "cpp": 1.4928158218278638,
+                "before": 1.0013115789899096
+              },
+              "medians_ns": {
+                "rust": 24.3642253240142,
+                "cpp": 29.98143281692854,
+                "after": 44.9528975537272,
+                "before": 44.89723900002752
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 1.2269526403259574,
+                "rust": 1.5382265786235425,
+                "before": 0.9991165782880769
+              },
+              "medians_ns": {
+                "cpp": 46.11995439926666,
+                "rust": 36.77533481969454,
+                "before": 56.526459301151284,
+                "after": 56.43095217749328
+              }
+            },
+            {
+              "label": "reversed",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "rust": 1.5654756297371883,
+                "cpp": 1.258919901916302,
+                "before": 1.0023642533926576
+              },
+              "medians_ns": {
+                "rust": 36.187333153825435,
+                "cpp": 45.1231257452783,
+                "after": 56.72789360310805,
+                "before": 56.57208908720237
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 0.998210001878761,
+                "rust": 8.170528202562092,
+                "cpp": 5.615285303953559
+              },
+              "medians_ns": {
+                "before": 23417.1884057971,
+                "rust": 2853.396321070234,
+                "cpp": 4164.789966555184,
+                "after": 23447.33835005574
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 7.208396118679659,
+                "rust": 7.275430617098616,
+                "before": 0.9944384713578327
+              },
+              "medians_ns": {
+                "cpp": 3250.050077942323,
+                "rust": 3196.0347817614966,
+                "before": 23478.750876851132,
+                "after": 23310.22759158223
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bounded": {
+      "wall_seconds": 3.4650338236242533,
+      "blocks": 2,
+      "batch_divisor": 8,
+      "seed": 670981,
+      "checks": [
+        {
+          "role": "after",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "after",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "before",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "before",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "candidate",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "candidate",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "cpp",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "cpp",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "libc",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "libc",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "previous",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "previous",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        },
+        {
+          "role": "rust",
+          "mode": 5,
+          "bytes": 2048,
+          "digest": 6581866050764321178
+        },
+        {
+          "role": "rust",
+          "mode": 7,
+          "bytes": 2048,
+          "digest": 15846622767548554897
+        }
+      ],
+      "refusals": [
+        {
+          "role": "after",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "before",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "candidate",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        },
+        {
+          "role": "previous",
+          "observations": [
+            "invalid first/count",
+            "empty sort"
+          ]
+        }
+      ],
+      "series": [
+        {
+          "cohort": "historical",
+          "attempted": 24,
+          "accepted": 24,
+          "children": 48,
+          "scored_calls": 203724,
+          "cells": [
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.4194004196011567
+              },
+              "medians_ns": {
+                "candidate": 1599.957017379929,
+                "libc": 3814.86852924687
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09486960961921294
+              },
+              "medians_ns": {
+                "candidate": 1574.0730632151567,
+                "previous": 16593.90564622022
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 4.4452120737981815
+              },
+              "medians_ns": {
+                "rust": 352.920757661748,
+                "candidate": 1568.7796538024973
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 0.40079104623133754
+              },
+              "medians_ns": {
+                "candidate": 1578.0612300933553,
+                "libc": 3937.3649093904446
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 0.09735172680058582
+              },
+              "medians_ns": {
+                "previous": 16374.140760764625,
+                "candidate": 1594.0501061981076
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 3.725280091458842
+              },
+              "medians_ns": {
+                "rust": 424.7481865932966,
+                "candidate": 1582.3089669834917
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.061755043919179
+              },
+              "medians_ns": {
+                "candidate": 23497.509448515233,
+                "libc": 5785.063632857694
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.266127147240538
+              },
+              "medians_ns": {
+                "previous": 18321.490874159463,
+                "candidate": 23197.812680115276
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 8.350822256286023
+              },
+              "medians_ns": {
+                "rust": 2837.9224137931033,
+                "candidate": 23698.977853745542
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "libc",
+              "subject": "candidate",
+              "paired": {
+                "libc": 4.018554278841409
+              },
+              "medians_ns": {
+                "libc": 5813.041541353383,
+                "candidate": 23360.226315789474
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "previous",
+              "subject": "candidate",
+              "paired": {
+                "previous": 1.2695978795178695
+              },
+              "medians_ns": {
+                "previous": 18487.369318181816,
+                "candidate": 23469.469223484848
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "candidate",
+              "paired": {
+                "rust": 7.369398255681386
+              },
+              "medians_ns": {
+                "candidate": 23549.60067550013,
+                "rust": 3195.4219277734474
+              }
+            }
+          ]
+        },
+        {
+          "cohort": "shipping",
+          "attempted": 8,
+          "accepted": 8,
+          "children": 32,
+          "scored_calls": 178056,
+          "cells": [
+            {
+              "label": "heap-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "before": 0.9830741992143548,
+                "cpp": 0.6336763596501086,
+                "rust": 4.4388905989609695
+              },
+              "medians_ns": {
+                "before": 1619.7639755959137,
+                "after": 1592.1413876276956,
+                "cpp": 2512.5177355278092,
+                "rust": 358.6899120317821
+              }
+            },
+            {
+              "label": "heap-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 0.8654335642364364,
+                "rust": 3.733574272677548,
+                "before": 0.9896402008546399
+              },
+              "medians_ns": {
+                "after": 1724.3863181590796,
+                "cpp": 1991.3355427713855,
+                "rust": 461.46985992996497,
+                "before": 1740.5772261130564
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-first",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 5.309293315825432,
+                "rust": 7.7728702785219195,
+                "before": 0.9091173298824686
+              },
+              "medians_ns": {
+                "after": 23448.201843043997,
+                "cpp": 4416.7838882282995,
+                "rust": 3028.9234542211652,
+                "before": 26074.650416171222
+              }
+            },
+            {
+              "label": "scrambled-256",
+              "layout": "clock-padded",
+              "other": "rust",
+              "subject": "after",
+              "paired": {
+                "cpp": 7.33150612987628,
+                "rust": 8.00172455395514,
+                "before": 1.0032434905615948
+              },
+              "medians_ns": {
+                "after": 25983.016757599376,
+                "cpp": 3540.985840478046,
+                "rust": 3244.2972200571576,
+                "before": 25888.23122889062
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "issue_routes": {
+    "107": "Matched FFmpeg comparator on nearly ordered, scrambled and monotone 256-record fixtures."
+  },
+  "original": {
+    "children": 1346,
+    "pilots": 482,
+    "attempted_groups": 432,
+    "admitted_pairs": 432,
+    "cells": 54,
+    "paired_quantiles": 162,
+    "arm_medians": 108
+  },
+  "physical_comparator_calls": [
+    {
+      "role": "after",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 5
+    },
+    {
+      "role": "after",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 5
+    },
+    {
+      "role": "after",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 13
+    },
+    {
+      "role": "after",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 13
+    },
+    {
+      "role": "after",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 16
+    },
+    {
+      "role": "after",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 255
+    },
+    {
+      "role": "after",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 255
+    },
+    {
+      "role": "after",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 3299
+    },
+    {
+      "role": "after",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 3470
+    },
+    {
+      "role": "before",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 5
+    },
+    {
+      "role": "before",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 5
+    },
+    {
+      "role": "before",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 13
+    },
+    {
+      "role": "before",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 13
+    },
+    {
+      "role": "before",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 16
+    },
+    {
+      "role": "before",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 255
+    },
+    {
+      "role": "before",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 255
+    },
+    {
+      "role": "before",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 3299
+    },
+    {
+      "role": "before",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 3470
+    },
+    {
+      "role": "candidate",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 5
+    },
+    {
+      "role": "candidate",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 5
+    },
+    {
+      "role": "candidate",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 13
+    },
+    {
+      "role": "candidate",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 13
+    },
+    {
+      "role": "candidate",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 16
+    },
+    {
+      "role": "candidate",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 255
+    },
+    {
+      "role": "candidate",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 255
+    },
+    {
+      "role": "candidate",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 3299
+    },
+    {
+      "role": "candidate",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 3470
+    },
+    {
+      "role": "cpp",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 10
+    },
+    {
+      "role": "cpp",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 5
+    },
+    {
+      "role": "cpp",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 13
+    },
+    {
+      "role": "cpp",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 11
+    },
+    {
+      "role": "cpp",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 65
+    },
+    {
+      "role": "cpp",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 1578
+    },
+    {
+      "role": "cpp",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 1967
+    },
+    {
+      "role": "cpp",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 2366
+    },
+    {
+      "role": "cpp",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 1967
+    },
+    {
+      "role": "libc",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 7
+    },
+    {
+      "role": "libc",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 9
+    },
+    {
+      "role": "libc",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 9
+    },
+    {
+      "role": "libc",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 11
+    },
+    {
+      "role": "libc",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 37
+    },
+    {
+      "role": "libc",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 1024
+    },
+    {
+      "role": "libc",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 1024
+    },
+    {
+      "role": "libc",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 1748
+    },
+    {
+      "role": "libc",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 1237
+    },
+    {
+      "role": "previous",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 5
+    },
+    {
+      "role": "previous",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 15
+    },
+    {
+      "role": "previous",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 12
+    },
+    {
+      "role": "previous",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 12
+    },
+    {
+      "role": "previous",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 79
+    },
+    {
+      "role": "previous",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 3106
+    },
+    {
+      "role": "previous",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 3452
+    },
+    {
+      "role": "previous",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 3297
+    },
+    {
+      "role": "previous",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 3453
+    },
+    {
+      "role": "rust",
+      "label": "natural",
+      "complete_bytes": 48,
+      "digest": 11274678827815210482,
+      "calls": 5
+    },
+    {
+      "role": "rust",
+      "label": "reversed",
+      "complete_bytes": 48,
+      "digest": 7069508751341161362,
+      "calls": 15
+    },
+    {
+      "role": "rust",
+      "label": "equal",
+      "complete_bytes": 48,
+      "digest": 10766872189972202826,
+      "calls": 12
+    },
+    {
+      "role": "rust",
+      "label": "high",
+      "complete_bytes": 48,
+      "digest": 13425385301865952129,
+      "calls": 12
+    },
+    {
+      "role": "rust",
+      "label": "heap-17",
+      "complete_bytes": 136,
+      "digest": 8833881534220980476,
+      "calls": 136
+    },
+    {
+      "role": "rust",
+      "label": "heap-256",
+      "complete_bytes": 2048,
+      "digest": 6581866050764321178,
+      "calls": 255
+    },
+    {
+      "role": "rust",
+      "label": "ascending-256",
+      "complete_bytes": 2048,
+      "digest": 6358666603753201297,
+      "calls": 255
+    },
+    {
+      "role": "rust",
+      "label": "scrambled-256",
+      "complete_bytes": 2048,
+      "digest": 15846622767548554897,
+      "calls": 2078
+    },
+    {
+      "role": "rust",
+      "label": "almost-256",
+      "complete_bytes": 2048,
+      "digest": 5530668932621918609,
+      "calls": 1778
+    }
+  ],
+  "linked_checked_object": {
+    "before_after_byte_identical": true,
+    "selection": "The compiled record/vive.o generated from each shipping stdlib on the same Linux source/Clang recipe."
+  },
+  "qualified_groups": 1184,
+  "attempted_groups": 1184,
+  "timed_children": 2960,
+  "independent_ffmpeg_sdk_comparator": {
+    "origin": "FFmpeg n8.1.1 stock Clang 18.1.3 libavformat/brstm.o",
+    "identical_function_bytes": 15,
+    "complete_output_and_count_matches": 36
+  }
+}
