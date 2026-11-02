@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import posixpath
 import re
 import shutil
 import subprocess
@@ -20,10 +21,8 @@ from collection_counters import heap_counts
 
 SHARED = HISTORY / "owned-vector"
 REGISTRY = ROOT / "benchmarks/coverage/stdlib-allocation.json"
-PRIORITY = "afed355f8"
-PRIORITY_COMPILER = "95efa0031"
-COMPACT_RECORD = "46e7f1c01"
-COMPACT_INTRINSIC = "227911e81"
+PRIORITY_RUNTIME = "6fb4741b503f863aa42b873804904ff7a413e3b0"
+COMPACT_PREVIOUS = "227911e81"
 BOXED_SLICES = {"vector-cursor-slice": "Box::new([x, x ^ 90])",
                 "deque-transfer": "Box::new([tag,tag^90])"}
 TARGET = ["-march=x86-64-v3"] if platform.machine() == "x86_64" else []
@@ -39,7 +38,7 @@ def git_file(revision, path):
 
 def workload_rows(record, full):
     revision, path = record["evidence"][0].split(":", 1)
-    table = ROOT / path
+    table = ROOT / record.get("retained_table", path)
     content = table.read_text() if table.exists() else git_file(revision, path)
     cases = {}
     for row in csv.DictReader(io.StringIO(content), delimiter="\t"):
@@ -120,6 +119,40 @@ def client(family, kind, scratch):
     return source / "workload.vive", kind, source / "clock", "run_" + kind
 
 
+def checked_module(revision, path, root):
+    destination = root / path
+    if destination.exists():
+        return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source = git_file(revision, path).removeprefix("import storage\n")
+    destination.write_text(source)
+    for line in source.splitlines():
+        if line.startswith("import ") and line.endswith(".vive"):
+            dependency = posixpath.normpath(posixpath.join(posixpath.dirname(path), line.removeprefix("import ")))
+            checked_module(revision, dependency, root)
+    return destination
+
+
+def earlier_client(family, kind, source, scratch):
+    if family == "linked-list" and kind == "list_transfer":
+        return checked_module("38fa3de24", "core/bench/linked-list/list_transfer.vive", scratch / "original-list")
+    if family != "sequence-shrink" or kind.startswith("seq_deque"):
+        return None
+    root = scratch / "original-shrink"
+    container = kind.split("_")[1]
+    module = {"vector": "vector_transfer", "heap": "binary_heap"}[container]
+    library = checked_module("ab051bcc4", f"core/std/{module}.vive", root)
+    directory = root / "core/bench/sequence-shrink" / kind
+    directory.mkdir(parents=True, exist_ok=True)
+    # The original generated fixture differs only in which checked stdlib it imports.
+    trace = (source.parent / (container + ".vive")).read_text().splitlines(keepends=True)
+    trace[0] = "import " + os.path.relpath(library, directory) + "\n"
+    (directory / (container + ".vive")).write_text("".join(trace))
+    target = directory / "workload.vive"
+    shutil.copyfile(source, target)
+    return target
+
+
 def composed_rotate(scratch, source):
     directory = scratch / "composed/bench/deque-rotate"
     if not directory.exists():
@@ -131,6 +164,46 @@ def composed_rotate(scratch, source):
     return directory / source.name
 
 
+def occupied_swap(scratch):
+    directory = scratch / "occupied/bench/deque-swap"
+    if not directory.exists():
+        directory.mkdir(parents=True)
+        std = directory.parents[1] / "std"
+        std.mkdir()
+        base = git_file("08f18c817", "core/std/owned_deque.vive")
+        # Native.entry supplies the legacy builtin import at the old checked root.
+        body = base.removeprefix("import storage\n") + (HERE / "occupied-deque.vive.inc").read_text()
+        (std / "owned_deque.vive").write_text(body)
+        (directory / "workload.vive").write_text(git_file("9b94ea415", "core/bench/deque-swap/workload.vive"))
+    return directory / "workload.vive"
+
+
+def selected_occupied(build, kind, source):
+    name = "occupied_" + kind
+    argv = [build.bins / "nativeC", "export", build.entry(name, source), kind, "vive_" + name]
+    result = subprocess.run(list(map(str, argv)), capture_output=True, text=True)
+    if result.returncode:
+        diagnostic = (result.stderr or result.stdout).strip()
+        if "slots.swap" not in diagnostic:
+            raise RuntimeError(diagnostic)
+        return None, dict(status="refused", instruction="slots.swap", diagnostic=diagnostic.split(": ")[-1])
+    unit = build.out / (name + ".c")
+    unit.write_text(result.stdout)
+    return build.object(unit, name, flags=["-DVIVE_OBSERVE=0", *TARGET]), dict(status="accepted")
+
+
+def archived_occupied(build, kind):
+    directory = build.out / "archived-occupied"
+    directory.mkdir(exist_ok=True)
+    for name in ("values.h", "allocation.h"):
+        header = directory / name
+        if not header.exists():
+            header.write_text(git_file("08f18c817", "core/runtime/" + name))
+    unit = directory / (kind + ".c")
+    shutil.copyfile(HERE / "occupied-exports" / unit.name, unit)
+    return build.object(unit, kind + "-archived-occupied", flags=["-DVIVE_OBSERVE=0", *TARGET])
+
+
 def historical_search(build, kind, variant):
     # These are the actual two archived emitted units, with their own runtime.
     directory = build.out / "projected-search"
@@ -138,35 +211,26 @@ def historical_search(build, kind, variant):
     for name in ("values.h", "allocation.h"):
         path = directory / name
         if not path.exists():
-            path.write_text(git_file(PRIORITY_COMPILER, "core/runtime/" + name))
+            path.write_text(git_file(PRIORITY_RUNTIME, "core/runtime/" + name))
     stem = f"{kind}-{variant}"
     unit = directory / (stem + ".c")
-    unit.write_text(git_file(PRIORITY, "core/bench/priority-algorithms/results/sources/" + unit.name))
+    shutil.copyfile(HERE / "projected_search" / unit.name, unit)
     return build.object(unit, stem, flags=["-DVIVE_OBSERVE=0", *TARGET])
 
 
-def compact_control(build, kind, intrinsic):
-    # Keep the retained release caller and vary only the old finish instruction.
-    arm = "old-intrinsic-control" if intrinsic else "archived-checked"
+def compact_control(build, kind, previous):
+    arm = "archived-previous" if previous else "archived-checked"
     directory = build.out / arm
     directory.mkdir(exist_ok=True)
-    original = "core/bench/compact-finish/guards/sources/"
+    released = HISTORY / "compact-finish/guards/sources"
     for name in ("values.h", "allocation.h"):
         header = directory / name
         if not header.exists():
-            header.write_text(git_file(COMPACT_INTRINSIC, "core/runtime/" + name) if intrinsic else
-                              git_file(COMPACT_RECORD, original + name))
-    source = git_file(COMPACT_RECORD, original + "vive/" + kind + ".c")
-    if intrinsic:
-        header = r"^(static inline bool vv_p_\d+\(vv_compact \*restrict a0, vv_buffer \*restrict a1\) \{)\n"
-        element = "vv_owner" if kind.endswith("owners") else "uint64_t"
-        body = f"  *a1 = vv_compact_finish(a0, sizeof({element}));\n  return true;\n}}"
-        source, count = re.subn(header + r".*?^}", lambda match: match[1] + "\n" + body, source,
-                                flags=re.MULTILINE | re.DOTALL)
-        if count != 1:
-            raise ValueError(f"expected one retained compaction finish helper in {kind}")
-    unit = directory / (kind + ".c")
-    unit.write_text(source)
+            header.write_text(git_file(COMPACT_PREVIOUS, "core/runtime/" + name) if previous else
+                              (released / name).read_text())
+    source = (HERE / "compact-previous" if previous else released / "vive") / (kind + ".c")
+    unit = directory / source.name
+    shutil.copyfile(source, unit)
     return arm, build.object(unit, kind + "-" + arm, flags=["-DVIVE_OBSERVE=0", *TARGET])
 
 
@@ -222,7 +286,7 @@ def reference_refusal(build, source, proc, kind, n, mode, denied):
                 line=int(fault[2]), procedure=fault[3])
 
 
-def refusals(build, program, source, proc, kind, mode, model):
+def refusals(build, program, source, proc, kind, mode, model, recorded=None):
     rows = []
     for n in (0, 4):
         accepted = build.run([program, n, mode, -1])
@@ -230,10 +294,13 @@ def refusals(build, program, source, proc, kind, mode, model):
         expected, owners = model(kind, n, mode)
         if not ok or digest != expected:
             raise ValueError(f"{kind}({n}, {mode}): expected {expected}, got {accepted.stdout}")
+        if recorded is not None and recorded[kind, n, mode, -1] != dict(status="ok", result=expected):
+            raise ValueError(f"original checked reference disagrees on {kind}({n}, {mode})")
         counts = heap_counts(accepted, expected, owners)
         rows.append(dict(records=n, mode=mode, denied=-1, status="ok", attempts=attempts, **counts))
         for denied in sorted({0, (attempts - 1) // 2, attempts - 1}) if n and attempts else ():
-            ref = reference_refusal(build, source, proc, kind, n, mode, denied)
+            ref = (recorded[kind, n, mode, denied] if recorded is not None else
+                   reference_refusal(build, source, proc, kind, n, mode, denied))
             result = build.run([program, n, mode, denied])
             digest, ok, attempted = map(int, result.stdout.split())
             if bool(ok) != (ref["status"] == "ok") or ref["result"] != (digest if ok else None) or attempted <= denied:
@@ -261,9 +328,10 @@ def run(args, directory):
         observers[arm] = b.object(SHARED / "alloc_audit.c", "heap-observer", flags=["-DOWNED_AUDIT_HEAP", *TARGET])
     stock = next(iter(builds.values()))
     observer = next(iter(observers.values()))
-    controls, measured, denied, old_rows = {}, [], [], []
+    controls, measured, denied, old_rows, admission = {}, [], [], [], []
     for kind in sorted({key[0] for key in cases}):
         source, proc, control, stock_symbol = client(family, kind, directory)
+        earlier = earlier_client(family, kind, source, directory)
         programs = {}
         modes = sorted({mode for k, _, mode in cases if k == kind})
         for arm, suffix in (("rust", ".rs"), ("cpp", ".cpp")):
@@ -287,20 +355,47 @@ def run(args, directory):
             probe = refusal_program(build, kind, symbol, body, observers[arm])
             for row in refusals(build, probe, source, proc, kind, modes[-1], model):
                 denied.append(dict(kind=kind, arm=arm, **row))
+            if earlier is not None:
+                name, variant = "original_" + kind, "released-" + arm
+                body = build.object(build.export(name, earlier, proc), name, flags=["-DVIVE_OBSERVE=0", *TARGET])
+                programs[variant] = physical_program(build, variant, kind, "vive_" + name, body, observers[arm])
+                probe = refusal_program(build, name, "vive_" + name, body, observers[arm])
+                for row in refusals(build, probe, earlier, proc, kind, modes[-1], model):
+                    denied.append(dict(kind=kind, arm=variant, **row))
             if family == "deque-rotate":
                 name = "composed_" + kind
                 body = build.object(build.export(name, composed_rotate(directory, source), proc), name,
                                     flags=["-DVIVE_OBSERVE=0", *TARGET])
                 variant = "composed-" + arm
                 programs[variant] = physical_program(build, variant, kind, "vive_" + name, body, observers[arm])
+            if family == "deque-swap":
+                name, variant = "occupied_" + kind, "occupied-" + arm
+                candidate = occupied_swap(directory)
+                body, outcome = selected_occupied(build, kind, candidate)
+                admission.append(dict(kind=kind, arm=arm, provider="78399705e", **outcome))
+                if body is not None:
+                    programs[variant] = physical_program(build, variant, kind, "vive_" + name, body, observers[arm])
+                    probe = refusal_program(build, name, "vive_" + name, body, observers[arm])
+                    for row in refusals(build, probe, candidate, proc, kind, modes[-1], model):
+                        denied.append(dict(kind=kind, arm=variant, **row))
+        if family == "deque-swap":
+            variant = "archived-occupied"
+            body = archived_occupied(stock, kind)
+            symbol = "vive_" + kind
+            programs[variant] = physical_program(stock, variant, kind, symbol, body, observer)
+            probe = refusal_program(stock, "historical_" + kind, symbol, body, observer)
+            references = json.loads((HERE / "occupied-exports/reference.json").read_text())
+            recorded = {(r["kind"], r["records"], r["mode"], r["denied"]): r["reference"] for r in references}
+            for row in refusals(stock, probe, candidate, proc, kind, modes[-1], model, recorded):
+                denied.append(dict(kind=kind, arm=variant, **row))
         if family == "priority-algorithms":
             for variant in ("previous", "current"):
                 arm = "archived-" + variant
                 programs[arm] = physical_program(stock, arm, kind, "vive_" + kind,
                                                  historical_search(stock, kind, variant), observer)
         if family == "compact-finish":
-            for intrinsic in (False, True):
-                arm, body = compact_control(stock, kind, intrinsic)
+            for previous in (False, True):
+                arm, body = compact_control(stock, kind, previous)
                 programs[arm] = physical_program(stock, arm, kind, "vive_" + kind, body, observer)
         for (selected, n, mode), archived in cases.items():
             if selected != kind:
@@ -315,8 +410,10 @@ def run(args, directory):
                         raise ValueError(f"independent owner count disagrees with {kind}({n}, {mode})")
             for arm, program in programs.items():
                 counts = heap_counts(stock.run([program, n, mode, 1]), expected, owners)
-                historical_arm = {"archived-previous": "previous", "old-intrinsic-control": "previous",
+                historical_arm = {"archived-previous": "previous",
                                   "archived-current": "vive", "archived-checked": "vive"}.get(arm)
+                if arm.startswith(("occupied-", "released-")) or arm == "archived-occupied":
+                    historical_arm = "vive"
                 if historical_arm:
                     old = historical_counts(archived[historical_arm])
                     if any(counts[key] != value for key, value in old.items()):
@@ -326,7 +423,7 @@ def run(args, directory):
                 cc=stock.run([args.cc, "--version"]).stdout.splitlines()[0],
                 cxx=stock.run([args.cxx, "--version"]).stdout.splitlines()[0],
                 rustc=stock.run([args.rustc, "--version"]).stdout.strip(), libc=platform.libc_ver(),
-                allocator_rows=measured, checked_refusals=denied, historical_rows=old_rows)
+                allocator_rows=measured, checked_refusals=denied, historical_rows=old_rows, provider_admission=admission)
 
 
 def main():

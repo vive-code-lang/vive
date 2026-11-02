@@ -84,10 +84,11 @@
       "core/bench/compact-finish/measure.py",
       "core/bench/owned-vector/alloc_audit.c",
       "46e7f1c01:core/bench/compact-finish/guards/sources/vive/finish_words.c",
-      "227911e81:core/runtime/values.h"
+      "227911e81:core/runtime/values.h",
+      "benchmarks/studies/stdlib/allocation/compact-previous/finish_words.c"
     ],
     "cases": [],
-    "scope": "Count the complete original dedup_owners, dedup_words, finish_owners, finish_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. A separate retained C caller invokes the original runtime compaction intrinsic and must reproduce every historical counter of the earlier arm.",
+    "scope": "Count the complete original dedup_owners, dedup_words, finish_owners, finish_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. The four actual C exports of the earlier compiler and the four retained checked C units run with their corresponding runtime and must reproduce every historical allocator field.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -180,10 +181,14 @@
     "evidence": [
       "9b94ea4152327f46072df3c31ed0d59d20993ccc:core/bench/deque-swap/results/occupied-allocations.tsv",
       "core/bench/deque-swap/measure.py",
-      "core/bench/owned-vector/alloc_audit.c"
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/deque-swap/results/source-lineage.json",
+      "08f18c817:core/std/owned_deque.vive",
+      "benchmarks/studies/stdlib/allocation/occupied-deque.vive.inc",
+      "benchmarks/studies/stdlib/allocation/occupied-exports/reference.json"
     ],
     "cases": [],
-    "scope": "Count the complete original swap_owner, swap_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "scope": "Count the complete original swap_owner, swap_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. The recovered historical issuer supplies the experimental occupied-slot C exports and reference outcomes. Both selected compilers also report whether they admit the original checked source.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -300,10 +305,12 @@
     "evidence": [
       "4f0088599786dac617866c53603416c915ac46da:core/bench/linked-list/results/allocations.tsv",
       "core/bench/linked-list/measure.py",
-      "core/bench/owned-vector/alloc_audit.c"
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/linked-list/results/environment.json",
+      "38fa3de24:core/std/linked_list.vive"
     ],
     "cases": [],
-    "scope": "Count the complete original list_ends, list_transfer lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "scope": "Count the complete original list_ends, list_transfer lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. Both issuers replay the original transfer provider alongside its later list append and split implementation.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -422,7 +429,8 @@
       "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/prepare.py",
       "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/sources/search_owners-previous.c",
       "core/bench/vector-search/measure.py",
-      "core/bench/owned-vector/alloc_audit.c"
+      "core/bench/owned-vector/alloc_audit.c",
+      "benchmarks/studies/stdlib/allocation/projected_search/allocations.tsv"
     ],
     "cases": [],
     "scope": "Count the complete original search_owners, search_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. The archived source variants change the comparison in vector search.",
@@ -433,7 +441,8 @@
         "benchmarks/studies/stdlib/allocation/run.py",
         "priority-algorithms"
       ]
-    }
+    },
+    "retained_table": "benchmarks/studies/stdlib/allocation/projected_search/allocations.tsv"
   },
   {
     "id": "stdlib-allocation-sequence-shrink",
@@ -446,10 +455,12 @@
     "evidence": [
       "ab051bcc47e83050ef9a063e33e00ec6289be092:core/bench/sequence-shrink/results/allocations.tsv",
       "core/bench/sequence-shrink/measure.py",
-      "core/bench/owned-vector/alloc_audit.c"
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/sequence-shrink/results/environment.json",
+      "ab051bcc4:core/std/vector_transfer.vive"
     ],
     "cases": [],
-    "scope": "Count the complete original seq_deque_owner, seq_deque_word, seq_heap_owner, seq_heap_word, seq_vector_owner, seq_vector_word lifecycles in 5 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "scope": "Count the complete original seq_deque_owner, seq_deque_word, seq_heap_owner, seq_heap_word, seq_vector_owner, seq_vector_word lifecycles in 5 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. The original vector and heap providers also replay the replacement-backing strategy alongside the later live realloc.",
     "replay": {
       "cwd": ".",
       "argv": [
