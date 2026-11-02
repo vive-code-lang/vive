@@ -128,5 +128,31 @@
         "subtitle-movtext-encoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-movtext-frame",
+    "source": "FFmpeg registered MOV Text frame decoder and subtitle output",
+    "title": "MOV Text frame decoder and subtitle output",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-frame/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-frame/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-frame/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-frame/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered mOV Text frame decoder and subtitle output. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-movtext-frame"
+      ]
+    }
   }
 ]
