@@ -1,0 +1,54 @@
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 297f953..0e8b680 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -12,6 +12,8 @@ import Vive.Values.WordInputs
+ import Vive.Values.ByteInputs
+ import Vive.Values.RemainingBounds
+ import Vive.Values.WordNarrow
++import Vive.Values.LowWordPlan
++import Vive.Values.Native.Target
+ import Vive.Values.ShiftRuns
+ import Vive.Values.LoadRuns
+ import Vive.Values.CallBounds
+@@ -38,6 +40,7 @@ private structure Emitter where
+   byteInputs : ByteInputs.Plan := []
+   valueWords : List Nat := []
+   narrowWords : List Nat := []
++  lowWords : List Nat := []
+   remaining : Remaining.Plan proc := []
+   direct : List Nat := []
+   ranges : Range.Plan proc
+@@ -57,7 +60,7 @@ private def Emitter.place (e : Emitter) (i : Nat) : String :=
+ 
+ private def Emitter.arg (e : Emitter) : Arg → String
+   | .lit w => "UINT64_C(" ++ toString w ++ ")"
+-  | .reg i => e.place i
++  | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
+ 
+ private def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
+   if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
+@@ -529,8 +532,14 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+     (byteLoop : Option (Nat × IdentityMap.Body))
+     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
+     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
++  let lowTarget := if LowWord.storesBytes e.proc then
++    "(" ++ Target.gccX86Speed ++ ") || (" ++ Target.clangX86Speed ++ ")" else Target.gccX86Speed
+   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
+-    "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
++    let i := e.proc.decl.args.length + j
++    let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
++    if e.lowWords.contains i then
++      "#if " ++ lowTarget ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif"
++    else ordinary
+   let entry := match BytePrefix.entry? e.proc with
+     | none => entry
+     | some fields =>
+@@ -756,6 +765,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+        ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [], byteInputs,
+        narrowWords := if arity then WordNarrow.select p w.proc else [],
++       lowWords := LowWord.select w.proc,
+        cursors := if arity then CursorBounds.select w.proc else [],
+        vacancies := CursorVacancy.select w.proc } : Native.Emitter)
+   let types ← layout.emit p
