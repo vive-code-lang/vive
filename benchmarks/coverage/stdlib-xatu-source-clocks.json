@@ -1,0 +1,119 @@
+[
+  {
+    "id": "stdlib-utf8-fresh-search-clock",
+    "source": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_region.vive",
+    "title": "Find and split fresh contiguous or packed UTF-8 strings",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired median",
+      "whole-child CPU and wall nanoseconds",
+      "sibling busy ticks",
+      "complete output witness",
+      "original marked string guest instructions"
+    ],
+    "evidence": [
+      "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_region.vive",
+      "benchmarks/studies/stdlib/xatu_source_clocks/README.md",
+      "benchmarks/studies/stdlib/xatu_source_clocks/profiles.json",
+      "benchmarks/studies/stdlib/xatu_source_clocks/originals.json.gz",
+      "benchmarks/studies/stdlib/xatu_source_clocks/prepare.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_source_clocks/counter_controls.py"
+    ],
+    "cases": [
+      "stdlib-utf8-find-late-two",
+      "stdlib-utf8-split-dense-byte"
+    ],
+    "scope": "Clock the marked operation on fresh 65,536-byte search or 8,192-byte split strings in both link placements. Rebuild the contiguous, packed, Rust and Clang++ subjects. Validate the original 24 rows and their 700 children. Before/after Core keeps the contiguous source fixed and includes both native controls.",
+    "requires": [
+      "Linux x86-64 with AVX2, Clang/Clang++ 18 and Rust 1.88.0. The string source builds also use Lean 4.19.0."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+        "search"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-prepared-drain-clock",
+    "source": "benchmarks/studies/stdlib/xatu_source_clocks/inputs/drain-dense.c",
+    "title": "Drain a prepared 65,536-word ring with chunked and elementwise movement",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired median",
+      "whole-child CPU and wall nanoseconds",
+      "sibling busy ticks",
+      "complete output witness",
+      "marked worker machine-code bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_source_clocks/inputs/drain-dense.c",
+      "benchmarks/studies/stdlib/xatu_source_clocks/README.md",
+      "benchmarks/studies/stdlib/xatu_source_clocks/profiles.json",
+      "benchmarks/studies/stdlib/xatu_source_clocks/originals.json.gz",
+      "benchmarks/studies/stdlib/xatu_source_clocks/prepare.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/qualification-linux.json"
+    ],
+    "cases": [
+      "deque-drain-word-whole",
+      "deque-drain-word-prefix",
+      "deque-drain-word-near-front",
+      "deque-drain-word-partial-alternating"
+    ],
+    "scope": "Clock the checked chunked, buffer-backed and owner-backed word rings against Rust. Setup and the final survivor fold are outside the clock. Recompile all five actual workers, including the independently qualified Clang++ control. The 24 historical rows retain 584 children and 192 admitted pairs. This measures the prepared word ring in the archive\u2019s samples/paired.tsv. The linked native rows use a bounded 256-word ring. The chunked comparison reuses the retained emitted C.",
+    "requires": [
+      "Linux x86-64 with AVX2, Clang/Clang++ 18 and Rust 1.88.0. The string source builds also use Lean 4.19.0."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+        "drain"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-buffered-split-clock",
+    "source": "7bf2c4776b8f2d68930c24508a03a8fee7cabf72:core/bench/utf8-mutate/search_region.vive",
+    "title": "Split fresh strings using boundary lengths, a buffered iterator or the earlier fixed path",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired median",
+      "whole-child CPU and wall nanoseconds",
+      "sibling busy ticks",
+      "complete output witness",
+      "original marked string guest instructions"
+    ],
+    "evidence": [
+      "7bf2c4776b8f2d68930c24508a03a8fee7cabf72:core/bench/utf8-mutate/search_region.vive",
+      "benchmarks/studies/stdlib/xatu_source_clocks/README.md",
+      "benchmarks/studies/stdlib/xatu_source_clocks/profiles.json",
+      "benchmarks/studies/stdlib/xatu_source_clocks/originals.json.gz",
+      "benchmarks/studies/stdlib/xatu_source_clocks/prepare.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+      "benchmarks/studies/stdlib/xatu_source_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_source_clocks/counter_controls.py"
+    ],
+    "cases": [
+      "stdlib-utf8-split-dense-byte"
+    ],
+    "scope": "Reissue the three original checked procedures and compare complete split frames with Rust, in both placements. The 12 paired rows, input order seed, per-cell batches and 96/130 admission total survived. The original individual child and retry records were lost. The before/after comparison holds the deferred-length source fixed and includes Rust and Clang++.",
+    "requires": [
+      "Linux x86-64 with AVX2, Clang/Clang++ 18 and Rust 1.88.0. The string source builds also use Lean 4.19.0."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_source_clocks/run.py",
+        "split"
+      ]
+    }
+  }
+]

@@ -1,0 +1,31 @@
+{
+  "text_sources": {
+    "fixed": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06",
+    "packed": "525e9b8c39369e8ea8b300751206d561ecef13e0",
+    "boundary": "7bf2c4776b8f2d68930c24508a03a8fee7cabf72",
+    "buffered": "2686332dcd02393708ea744bf7fe920b03cedca3"
+  },
+  "text_issuers": {
+    "fixed": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06",
+    "packed": "50c0fc9e35a1cc46b6f59657d2f1e6884a48d0d8",
+    "boundary": "a5262c3303b2f8067cb482e1b7ed4d819c7af06c",
+    "buffered": "a5262c3303b2f8067cb482e1b7ed4d819c7af06c"
+  },
+  "equivalent_issuer": {
+    "a5262c3303b2f8067cb482e1b7ed4d819c7af06c": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06"
+  },
+  "drain_runtime": "07792f6db13fe13dd6ad50cdb73853e8dcd395a9",
+  "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "physical_host": "Intel Xeon Platinum 8573C",
+  "search_archive": "work/2026-10-26/xatu-xatu-vive-stdlib/payloads/original-string-search-physical",
+  "split_archive": "work/2026-10-26/xatu-xatu-vive-stdlib/payloads/buffered-split-clock-surviving-rows",
+  "drain_archive": "work/2026-10-26/xatu-xatu-vive-stdlib/recovery/utf8-qualification/clocks-replay.tgz",
+  "drain_table_member": "samples/paired.tsv",
+  "drain_sources": {
+    "dense": "edd7b6384d7e68d77281a9514bb355e0d957f8dc",
+    "buffer": "876afe90",
+    "owner": "xatu-dense-owner-5968/cost/dense.o"
+  },
+  "drain_artifact_boundary": "Original emitted C at xatu-chunk-fresh-products/{dense,buffer,owner}/timed.c and original Rust/Clang++ callers. The recovery archive retained the marked units and ten runnable products."
+}

@@ -74,13 +74,15 @@ def plan(args, original, modes):
     return jobs
 
 
-def execute(args, original, modes, resolve):
+def execute(args, original, modes, resolve, *, jobs=None):
     config = original["config"]
     historical = args.comparison == "historical"
     candidate = "candidate" if historical else "after"
     previous = "previous" if historical else "before"
     groups, summary = [], defaultdict(list)
-    for case, block, order, calls in plan(args, original, modes):
+    if jobs is None:
+        jobs = plan(args, original, modes)
+    for case, block, order, calls in jobs:
         other, _, index, layout = case
         baseline = previous if other == "previous" else other
         while True:
@@ -107,12 +109,13 @@ def execute(args, original, modes, resolve):
                     for (name, layout, other), values in sorted(summary.items())]
 
 
-def run(families, representatives, grade, resolve, cache_env, cache_name, frozen_view=None):
+def run(families, representatives, grade, resolve, cache_env, cache_name, frozen_view=None,
+        comparisons=("historical", "unification")):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=families)
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get(cache_env, ROOT / ".research-cache" / cache_name)))
     parser.add_argument("--archived-products", type=Path, help="original ELF tree with FAMILY/ROLE/LAYOUT entries")
-    parser.add_argument("--comparison", choices=("historical", "unification"), default="historical")
+    parser.add_argument("--comparison", choices=comparisons, default="historical")
     parser.add_argument("--input", action="append", help="original input label")
     parser.add_argument("--all", action="store_true", help="run every original input")
     parser.add_argument("--original-order", action="store_true", help="use the archived eight-block orders and batch counts")
