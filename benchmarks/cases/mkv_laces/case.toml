@@ -1,0 +1,36 @@
+source = "benchmarks/cases/mkv_laces/blocks.vive"
+procedure = "mkv_block_laces"
+description = "Recover Matroska frame boundaries from captured PCM16 and FLAC blocks. The timer covers one block's lace table and payload offset."
+evidence = "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/matroska/blocks/timing.json"
+support = ["benchmarks/cases/format_shared/views.hpp", "benchmarks/cases/format_shared/views.rs"]
+
+[files]
+"laces.bin" = "benchmarks/cases/mkv_shared/laces.bin"
+
+[[cases]]
+name = "mkv-block-laces-xiph"
+shape = "xiph"
+unit = "block"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "mkv-block-laces-fixed"
+shape = "fixed"
+unit = "block"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "mkv-block-laces-ebml"
+shape = "ebml"
+unit = "block"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "mkv-block-laces-max256"
+shape = "fixed256"
+unit = "block"
+units_per_call = 1
+probe_calls = 1024

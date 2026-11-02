@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Empty storage and an entry holding a packet have distinct cleanup obligations.
+# Native FFmpeg owns the packet/reference ABI. The queue commits ownership only
+# after the source packet has become refcounted and moved into its new entry.
+resource EmptyEntry h:word
+resource HeldEntry h:word
+
+private foreign trusted nounwind proc allocate c vmqd_allocate in h?:word ok h err -
+private foreign trusted nounwind proc cancel c vmqd_cancel in h:word ok - err -
+private foreign trusted nounwind proc fill c vmqd_fill in h:word source:word why?:word ok = err = why
+private foreign trusted nounwind proc link c vmqd_link in from:word to:word ok = err =
+private foreign trusted nounwind proc take c vmqd_take in h:word dest:word next?:word ok dest next err dest next
+private foreign trusted nounwind proc release c vmqd_release in h:word next?:word ok next err next
+
+private proc new_entry in slot?:EmptyEntry ok slot err -
+  locals h:word
+  call allocate h ?
+  pack slot h
+  return ok
+end
+
+private proc store_packet in slot:EmptyEntry source:word held?:HeldEntry why?:word ok source held err slot source why
+  locals h:word
+  unpack slot h
+  call fill h source why else failed
+  pack held h
+  return ok
+failed:
+  pack slot h
+  return err
+end
+
+private proc cancel_entry in slot:EmptyEntry ok - err -
+  locals h:word
+  unpack slot h
+  call cancel h -> done done
+done: return ok
+end
+
+proc mkv_queue_push in first:word last:word source:word oom:word front?:word back?:word status?:word ok = front back status err =
+  locals empty:EmptyEntry held:HeldEntry h:word head:word tail:word err:word why?:word
+  set head first
+  set tail last
+  call new_entry empty else no_memory
+  call store_packet empty source held why else refused
+  unpack held h
+  eq last 0 -> initial append
+initial:
+  set head h
+  jump committed
+append:
+  call link last h -> committed committed
+committed:
+  set tail h
+  set err 0
+  jump done
+refused:
+  set err why
+  call cancel_entry empty -> done done
+no_memory: set err oom
+done:
+  set front head
+  set back tail
+  set status err
+  return ok
+end
+
+# The root words in the Matroska context persist between calls. Closing an
+# input releases any entries still rooted there. A delivered AVPacket may
+# outlive its input because the queue moves the entire native reference.
+private proc deliver_entry in entry:HeldEntry dest:word next?:word ok dest next err dest next
+  locals h:word
+  unpack entry h
+  call take h dest next -> done done
+done: return ok
+end
+
+private proc release_entry in entry:HeldEntry next?:word ok next err next
+  locals h:word
+  unpack entry h
+  call release h next -> done done
+done: return ok
+end
+
+proc mkv_queue_pop in first:word last:word dest:word front?:word back?:word found?:word ok = front back found err =
+  locals entry:HeldEntry h:word next?:word tail:word read:word
+  set tail last
+  set read 0
+  eq first 0 -> empty pop
+pop:
+  set h first
+  pack entry h
+  call deliver_entry entry dest next -> moved moved
+moved:
+  set read 1
+  eq next 0 -> empty done
+empty:
+  set tail 0
+  set front 0
+  jump result
+done:
+  set front next
+result:
+  set back tail
+  set found read
+  return ok
+end
+
+proc mkv_queue_clear in first:word empty?:word ok = empty err =
+  locals cursor:word entry:HeldEntry next?:word
+  set cursor first
+scan:
+  eq cursor 0 -> done drop_entry
+drop_entry:
+  pack entry cursor
+  call release_entry entry next -> advance advance
+advance:
+  set cursor next
+  drop next
+  jump scan
+done:
+  set empty cursor
+  return ok
+end

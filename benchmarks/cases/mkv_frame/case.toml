@@ -1,0 +1,24 @@
+source = "benchmarks/cases/mkv_frame/acquire.vive"
+procedure = "mkv_frame_buffer"
+description = "Acquire a shared Matroska block reference or adopt a padded header-restored FLAC frame."
+evidence = "benchmarks/cases/mkv_shared/README.md"
+trusted_modules = ["benchmarks/cases/mkv_frame/acquire.vive"]
+providers = ["benchmarks/cases/mkv_shared/packet.c"]
+support = ["benchmarks/cases/mkv_shared/packet.c", "benchmarks/cases/mkv_shared/packet.h", "benchmarks/cases/mkv_shared/corpus.hpp", "benchmarks/cases/format_shared/views.hpp", "benchmarks/cases/format_shared/views.rs"]
+
+[files]
+"packets.bin" = "benchmarks/cases/mkv_shared/packets.bin"
+
+[[cases]]
+name = "mkv-frame-share"
+shape = "borrowed-block"
+unit = "frame"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "mkv-frame-adopt"
+shape = "header-stripped-flac"
+unit = "frame"
+units_per_call = 1
+probe_calls = 16384

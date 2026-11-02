@@ -1,0 +1,17 @@
+source = "benchmarks/cases/mkv_fifo/batch.vive"
+procedure = "mkv_packet_pair"
+description = "Append, drain and release two payload-bearing nodes through the registered Matroska FIFO."
+evidence = "benchmarks/cases/mkv_shared/README.md"
+trusted_modules = ["benchmarks/cases/mkv_fifo/queue.vive"]
+providers = ["benchmarks/cases/mkv_shared/packet.c"]
+support = ["benchmarks/cases/mkv_shared/packet.c", "benchmarks/cases/mkv_shared/packet.h", "benchmarks/cases/mkv_shared/corpus.hpp", "benchmarks/cases/format_shared/views.hpp", "benchmarks/cases/format_shared/views.rs"]
+
+[files]
+"packets.bin" = "benchmarks/cases/mkv_shared/packets.bin"
+
+[[cases]]
+name = "mkv-packet-fifo"
+shape = "two-node-drain"
+unit = "packet"
+units_per_call = 2
+probe_calls = 16384

@@ -1,0 +1,20 @@
+import queue.vive
+
+# Drain two adjacent packet nodes, including a nonempty append and removal.
+# A failed second insertion clears the first node before returning.
+proc mkv_packet_pair in a:word b:word x:word y:word moved?:word ok = moved err =
+  locals h1?:word t1?:word s1?:word h2?:word t2?:word s2?:word h3?:word t3?:word f3?:word h4?:word t4?:word f4?:word empty?:word
+  call mkv_queue_push 0 0 a 0xfffffffffffffff4 h1 t1 s1 ?
+  eq s1 0 ?
+  call mkv_queue_push h1 t1 b 0xfffffffffffffff4 h2 t2 s2 ?
+  eq s2 0 -> drain cleanup
+drain:
+  call mkv_queue_pop h2 t2 x h3 t3 f3 ?
+  call mkv_queue_pop h3 t3 y h4 t4 f4 ?
+  add moved f3 f4
+  return ok
+cleanup:
+  call mkv_queue_clear h2 empty -> failed failed
+failed:
+  return err
+end
