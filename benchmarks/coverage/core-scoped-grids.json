@@ -1,0 +1,31 @@
+[
+  {
+    "id": "core-strided-grid-relations",
+    "source": "core/std/strided_disjoint.vive",
+    "title": "Finite byte-grid relations for shared decoder planes",
+    "metrics": [
+      "native time per grid relation",
+      "classification or refusal"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/README.md",
+      "benchmarks/cases/core/optimizer/opt_stride_relation/case.toml"
+    ],
+    "cases": [
+      "core-stride-equal-4096",
+      "core-stride-equal-128",
+      "core-stride-equal-9",
+      "core-stride-right-singleton",
+      "core-stride-left-singleton",
+      "core-stride-ratio-3",
+      "core-stride-unequal-17",
+      "core-stride-separate",
+      "core-stride-overlap",
+      "core-stride-ratio-97",
+      "core-stride-ratio-257-128",
+      "core-stride-ratio-257-512",
+      "core-stride-ratio-257-4096"
+    ],
+    "scope": "The original fixed ten shapes and bounded 257:1 shapes call the public Core byte_rows_relation entry over dynamic coordinates. Compare both Core C issuers with the historical period-aware Clang C++ control and an independent Rust control. The historical borrowed Rust emitter and registered CYUV decoder are separate measurements."
+  }
+]
