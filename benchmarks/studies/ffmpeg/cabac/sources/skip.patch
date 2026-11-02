@@ -1,0 +1,4544 @@
+diff --git a/ports/ffmpeg/h264_cabac/bins.vive b/ports/ffmpeg/h264_cabac/bins.vive
+new file mode 100644
+index 000000000..1637fd203
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/bins.vive
+@@ -0,0 +1,173 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# The input view contains the logical slice and four readable lookahead
++# bytes from FFmpeg's padded RBSP. The reader refills in pairs.
++private proc cabac_refill in src:bytes low:word pos:word shift:word ok = err =
++  locals x:word
++  bytes.read x src pos u16be ?
++  add pos pos 2
++  shl x x 1
++  sub x x 65535
++  shl x x shift
++  add low low x
++  and low low 0xffffffff
++  return ok
++end
++
++proc cabac_load in rc:bytes low:word range:word pos:word ok = err =
++  bytes.read low rc 0 u32le ?
++  bytes.read range rc 4 u32le ?
++  bytes.read pos rc 8 u32le ?
++  le 256 range ?
++  le range 510 ?
++  return ok
++end
++
++proc cabac_save in rc:mutbytes low:word range:word pos:word ok = err =
++  bytes.write rc 0 u32le low ?
++  bytes.write rc 4 u32le range ?
++  bytes.write rc 8 u32le pos ?
++  return ok
++end
++
++# Table layout is FFmpeg's immutable 512-byte normalization table, 512-byte
++# LPS range table and 256-byte MPS/LPS transition table.
++proc cabac_regular in src:bytes tables:bytes states:mutbytes low:word range:word pos:word idx:word bit?:word ok = bit err =
++  locals state:word lps:word offset:word cut:word shift:word mask:word next:word value:word
++  bytes.load state states idx ?
++  lt state 128 ?
++  and offset range 192
++  shl offset offset 1
++  add offset offset state
++  add offset offset 512
++  bytes.load lps tables offset ?
++  sub range range lps
++  shl cut range 17
++  and value state 1
++  lt cut low -> rare common
++rare:
++  sub low low cut
++  set range lps
++  bytes.load shift tables range ?
++  sub offset 127 state
++  xor value value 1
++  jump update
++common:
++  # The most-probable interval is 128..508 before normalization.
++  select.lt shift range 256 1 0
++  add offset 128 state
++update:
++  add offset offset 1024
++  bytes.load next tables offset ?
++  bytes.store states idx next ?
++  shl range range shift
++  shl low low shift
++  and low low 0xffffffff
++  and mask low 65535
++  eq mask 0 -> refill done
++refill:
++  # The refill alignment is the number of zero bits beyond the low 16.
++  ctz shift low
++  le shift 23 ?
++  sub shift shift 16
++  call cabac_refill src low pos shift ?
++done:
++  set bit value
++  return ok
++end
++
++proc cabac_bypass in src:bytes low:word range:word pos:word hold:word bit?:word ok = bit err =
++  locals mask:word cut:word shift:word before:word n:word
++  shl low low 1
++  and low low 0xffffffff
++  and mask low 65535
++  eq mask 0 -> refill decide
++refill:
++  set shift 0
++  set before pos
++  call cabac_refill src low pos shift ?
++  eq hold 0 -> decide pointer
++pointer:
++  bytes.len n src
++  sub n n 4
++  select.lt pos before n pos before
++decide:
++  shl cut range 17
++  lt low cut -> zero one
++one:
++  sub low low cut
++  set bit 1
++  return ok
++zero:
++  set bit 0
++  return ok
++end
++
++proc cabac_terminate in src:bytes low:word range:word pos:word safe:word value?:word ok = value err =
++  locals cut:word mask:word shift:word before:word n:word
++  sub range range 2
++  shl cut range 17
++  lt low cut -> more end_slice
++end_slice:
++  set value pos
++  return ok
++more:
++  lt range 256 -> normalize check
++normalize:
++  shl range range 1
++  shl low low 1
++check:
++  and mask low 65535
++  eq mask 0 -> refill done
++refill:
++  set shift 0
++  set before pos
++  call cabac_refill src low pos shift ?
++  eq safe 0 -> done pointer
++pointer:
++  bytes.len n src
++  sub n n 4
++  select.lt pos before n pos before
++done:
++  set value 0
++  return ok
++end
++
++proc h264_cabac_end in src:bytes rc:mutbytes safe:word result?:word ok = result err =
++  locals low:word range:word pos:word value?:word
++  set low 0
++  set range 0
++  set pos 0
++  call cabac_load rc low range pos ?
++  call cabac_terminate src low range pos safe value ?
++  call cabac_save rc low range pos ?
++  set result value
++  return ok
++end
++
++# A non-MBAFF skipped macroblock goes directly from its skip flag to its
++# terminal bin. Pack the 32-bit low, range, byte advance and outcome so the
++# caller can publish one arithmetic transition on the original slice.
++proc h264_cabac_skip_end in src:bytes tables:bytes states:mutbytes low:word range:word pos:word idx:word safe:word result?:word ok = result err =
++  locals start:word skipped?:word stop?:word code:word advance:word
++  le 256 range ?
++  le range 510 ?
++  set start pos
++  set code 0
++  call cabac_regular src tables states low range pos idx skipped ?
++  eq skipped 0 -> save end_bin
++end_bin:
++  call cabac_terminate src low range pos safe stop ?
++  select.lt code 0 stop 2 1
++save:
++  sub advance pos start
++  le advance 4 ?
++  shl advance advance 42
++  shl code code 45
++  shl range range 32
++  add low low range
++  add low low advance
++  add result low code
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/build.py b/ports/ffmpeg/h264_cabac/build.py
+new file mode 100644
+index 000000000..1362eb4dd
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/build.py
+@@ -0,0 +1,127 @@
++"""Build FFmpeg 8.1.1 with stock or checked H.264 CABAC syntax decoding."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from ffmpeg.upstream.build import CACHE, REPO, prepare
++from ffmpeg.h264_entropy.source_tree import checked_sources
++
++FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++         "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
++         "--enable-demuxer=h264", "--enable-parser=h264", "--enable-decoder=h264",
++         "--enable-encoder=rawvideo", "--enable-muxer=rawvideo,null", "--enable-filter=scale,format,null",
++         "--enable-version3"]
++EXPORTS = (("bins", "h264_cabac_end"), ("bins", "h264_cabac_skip_end"),
++           ("syntax", "h264_cabac_init"), ("syntax", "h264_cabac_syntax"),
++           ("residual", "h264_cabac_residual"), ("quad", "h264_cabac_quad"),
++           ("start", "h264_cabac_start"), ("start", "h264_cabac_pcm"),
++           ("slice", "h264_cabac_header"), ("refs", "h264_cabac_refs"), ("mark", "h264_cabac_mark"),
++           ("dpb", "h264_dpb_slide"), ("dpb", "h264_dpb_targets"), ("dpb", "h264_dpb_picture"),
++           ("lists", "h264_ref_order"), ("lists", "h264_ref_default"), ("modify", "h264_ref_modify"),
++           ("mmco", "h264_mmco_command"), ("mmco", "h264_mmco_finish"),
++           ("views", "h264_ref_swap"), ("views", "h264_ref_mbaff"),
++           ("temporal", "h264_direct_scales"), ("temporal", "h264_direct_colmap"),
++           ("direct_refs", "h264_direct_ids"), ("direct_refs", "h264_direct_colocated"),
++           ("direct_cache", "h264_direct_cache"))
++
++
++def library(link, native, runtime, cc, mutation=None, cflags=()):
++    link.mkdir(parents=True, exist_ok=True)
++    with checked_sources(runtime, link) as entropy:
++        sources = entropy.parent / "h264_cabac"
++        sources.mkdir()
++        for source in HERE.glob("*.vive"):
++            shutil.copyfile(source, sources / source.name)
++        if mutation:
++            module, old, new = {
++                "motion": ("syntax", "select.eq value bit 0 magnitude sign", "select.eq value bit 0 sign magnitude"),
++                "level": ("residual", "add level level 14", "add level level 13"),
++                "quad-unscaled": ("quad", "scan factors blocks[at,span]", "scan scan[0,0] blocks[at,span]"),
++                "skip-refuse": ("bins", "  set start pos", "  lt idx 26 ?\n  set start pos"),
++                "qp": ("inter", "select.eq value code 0 negative value", "select.eq value code 0 value negative"),
++                "pcm-refuse": ("start", "  le size a ?", "  eq size 0 ?"),
++                "filter": ("slice", "  select.eq filter idc 0 1 2", "  select.eq filter idc 0 0 2"),
++                "header-refuse": ("slice", "  le qp qp_max ?", "  eq qp 0 ?"),
++                "ref-arg": ("refs", "  bytes.write out at u32le arg ?", "  select.eq one count 1 1 0\n  select.eq one op 0 one 0\n  xor arg arg one\n  bytes.write out at u32le arg ?"),
++                "list-refuse": ("refs", "  le op 2 ?", "  eq op 3 ?"),
++                "direct-list1": ("direct_cache", "  call direct_table map1 raw big index ?",
++                                 "  call direct_table map0 raw big index ?"),
++                "direct-horizontal": ("direct_cache", "  add sx sx 128", "  set sx 128"),
++                "direct-identity": ("direct_refs", "  bytes.write out dst u32le key ?",
++                                    "  xor key key 4\n  bytes.write out dst u32le key ?"),
++                "direct-parity": ("direct_refs", "  select.le index b a 1 0", "  select.le index a b 1 0"),
++                "temporal-scale": ("temporal", "  add value value 32", "  set value 0"),
++                "temporal-map": ("temporal", "  set mapped picked",
++                                 "  select.lt parity 1 n 1 0\n  select.eq mapped picked 0 parity picked"),
++                "list-swap": ("views", "same:\n  set exchange 1", "same:\n  set exchange 0"),
++                "field-origin": ("views", "  add out out 12\n  bytes.write fields out u32le value ?",
++                                 "  add out out 12\n  bytes.write fields out u32le 0 ?"),
++                "mmco-anchor": ("mmco", "  call mmco_find_short shorts frame which count ?", "  select.eq one op 3 1 0\n  xor frame frame one\n  call mmco_find_short shorts frame which count ?"),
++                "modify-target": ("modify", "  set id pred", "  set id pred\n  xor id id 1"),
++                "list-order": ("lists", "  set dir 1", "  set dir 0"),
++                "dpb-victim": ("dpb", "  sub victim shorts 1", "  set victim 0"),
++                "mark-short": ("mark", "  and short short mask", "  and short short mask\n  select.eq at op 3 1 0\n  xor short short at"),
++                "residual-refuse": ("residual", "  le max 64 ?", "  le max 3 ?"),
++                "refuse": ("syntax", "  call cabac_motion src tables states low range pos a b hold value capped ?",
++                           "  eq op 4 ?\n  call cabac_motion src tables states low range pos a b hold value capped ?"),
++            }[mutation]
++            source = sources / (module + ".vive")
++            text = source.read_text()
++            if text.count(old) != 1:
++                raise ValueError("checked-source control must change exactly one instruction")
++            source.write_text(text.replace(old, new))
++        objects = []
++        for module, name in EXPORTS:
++            c = link / (name + ".c")
++            with c.open("w") as out:
++                subprocess.run([native, "export", sources / (module + ".vive"), name, "vive_" + name],
++                               stdout=out, check=True)
++            obj = c.with_suffix(".o")
++            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", runtime, "-include", HERE / "h264_cabac_vive.h",
++                            "-c", c, "-o", obj], check=True)
++            objects.append(obj)
++    archive = link / "libvive_h264_cabac.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(out, archive, mode, native, runtime, cc, jobs):
++    out.mkdir(parents=True, exist_ok=True)
++    source, target = out / ("src-stock" if mode == "stock" else "src-vive"), out / mode
++    prepare(source, archive)
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    flags = [*FLAGS, "--cc=" + cc]
++    if mode != "stock":
++        patch = HERE / "register.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=source, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=source, env=env, check=True)
++    if mode == "vive":
++        library(out / "link", native, runtime, cc)
++        (source / "libavcodec/h264_cabac.c").touch()
++        flags += ["--enable-libvive-h264-cabac", "--extra-cflags=-I" + str(HERE),
++                  "--extra-ldflags=-L" + str(out / "link")]
++    elif mode == "disabled":
++        flags.append("--disable-libvive-h264-cabac")
++    subprocess.run([source / "configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make", f"-j{jobs}", "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++    return target
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
++    p.add_argument("--mode", choices=("stock", "vive", "disabled"), required=True)
++    p.add_argument("--native-c", type=Path, default=REPO / "core/.lake/build/bin/nativeC")
++    p.add_argument("--runtime", type=Path, default=REPO / "core/runtime")
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("-j", type=int, default=1)
++    a = p.parse_args()
++    print(build(a.out.resolve(), a.archive.resolve(), a.mode, a.native_c.resolve(), a.runtime.resolve(), a.cc, a.j))
+diff --git a/ports/ffmpeg/h264_cabac/direct_cache.vive b/ports/ffmpeg/h264_cabac/direct_cache.vive
+new file mode 100644
+index 000000000..e78be9c53
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/direct_cache.vive
+@@ -0,0 +1,160 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private proc direct_table in table:bytes index:word big:word value?:word ok = value err =
++  locals at:word
++  shl at index 2
++  eq big 0 -> little native_big
++little:
++  bytes.read value table at u32le ?
++  return ok
++native_big:
++  bytes.read value table at u32be ?
++  return ok
++end
++
++private proc direct_pack in x:word y:word big:word out?:word ok = out err =
++  and x x 65535
++  and y y 65535
++  eq big 0 -> little native_big
++little:
++  shl y y 16
++  add out y x
++  return ok
++native_big:
++  shl x x 16
++  add out x y
++  return ok
++end
++
++private proc direct_scaled_mv in units:bytes at:word mode:word scale:word big:word a?:word b?:word ok = a b err =
++  locals x:word y:word sx:word sy:word sign:word dx:word dy:word pa:word pb:word
++  bytes.read x units at u16le ?
++  add at at 2
++  bytes.read y units at u16le ?
++  sext x x 16
++  sext y y 16
++  sext scale scale 32
++  eq mode 1 -> half not_half
++half:
++  shr sign y 63
++  add y y sign
++  sar y y 1 64
++  jump multiply
++not_half:
++  eq mode 2 -> twice multiply
++twice:
++  shl y y 1
++multiply:
++  mul sx scale x
++  add sx sx 128
++  sar sx sx 8 64
++  mul sy scale y
++  add sy sy 128
++  sar sy sy 8 64
++  sub dx sx x
++  sub dy sy y
++  call direct_pack sx sy big pa ?
++  call direct_pack dx dy big pb ?
++  set a pa
++  set b pb
++  return ok
++end
++
++private proc direct_square in ref0:mutbytes ref1:mutbytes mv0:mutbytes mv1:mutbytes cell:word side:word index:word first:word second:word big:word ok = err =
++  locals y:word x:word at:word dst:word
++  set y 0
++row:
++  eq y side -> done start
++start:
++  set x 0
++col:
++  eq x side -> next put
++put:
++  shl at y 3
++  add at at cell
++  add at at x
++  bytes.store ref0 at index ?
++  bytes.store ref1 at 0 ?
++  shl dst at 2
++  eq big 0 -> little native_big
++little:
++  bytes.write mv0 dst u32le first ?
++  bytes.write mv1 dst u32le second ?
++  jump advance
++native_big:
++  bytes.write mv0 dst u32be first ?
++  bytes.write mv1 dst u32be second ?
++advance:
++  add x x 1
++  jump col
++next:
++  add y y 1
++  jump row
++done:
++  return ok
++end
++
++# FFmpeg supplies borrowed colocated vectors and frame/field tables. Each
++# descriptor writes one 4x4, 8x8 or 16x16 rectangle in both live motion caches.
++proc h264_direct_cache in units:bytes map0:bytes map1:bytes scales:bytes ref0:mutbytes ref1:mutbytes mv0:mutbytes mv1:mutbytes offset:word big:word written?:word ok = written err =
++  locals extent:word n:word tail:word i:word at:word pos:word cell:word side:word kind:word mode:word raw:word index:word scale:word first:word second:word
++  bytes.len extent units
++  and tail extent 15
++  eq tail 0 ?
++  shr n extent 4
++  le n 16 ?
++  le offset 16 ?
++  le big 1 ?
++  set i 0
++block:
++  eq i n -> done read
++read:
++  shl at i 4
++  bytes.load cell units at ?
++  add pos at 1
++  bytes.load side units pos ?
++  le 1 side ?
++  le side 4 ?
++  add pos at 2
++  bytes.load kind units pos ?
++  add pos at 3
++  bytes.load mode units pos ?
++  le mode 2 ?
++  eq kind 1 -> intra refs
++intra:
++  set index 0
++  set first 0
++  set second 0
++  jump store
++refs:
++  add pos at 4
++  bytes.load raw units pos ?
++  lt raw 128 -> list0 list1
++list0:
++  add raw raw offset
++  call direct_table map0 raw big index ?
++  add pos at 8
++  jump vector
++list1:
++  add pos at 5
++  bytes.load raw units pos ?
++  lt raw 128 ?
++  add raw raw offset
++  call direct_table map1 raw big index ?
++  add pos at 12
++vector:
++  call direct_table scales index big scale ?
++  call direct_scaled_mv units pos mode scale big first second ?
++  drop scale
++store:
++  call direct_square ref0 ref1 mv0 mv1 cell side index first second big ?
++  drop index
++  drop first
++  drop second
++  add i i 1
++  jump block
++done:
++  set written n
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/direct_refs.vive b/ports/ffmpeg/h264_cabac/direct_refs.vive
+new file mode 100644
+index 000000000..3ecbb8649
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/direct_refs.vive
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++proc h264_direct_key in frame:word reference:word key?:word ok = key err =
++  and reference reference 3
++  shl key frame 2
++  add key key reference
++  and key key 0xffffffff
++  return ok
++end
++
++# Publish the IDs later used to match a colocated reference to the active list.
++proc h264_direct_ids in refs:bytes out:mutbytes count?:word ok = count err =
++  locals size:word n:word tail:word i:word at:word frame:word mask:word key:word dst:word
++  bytes.len size refs
++  divmod n tail size 5 ?
++  eq tail 0 ?
++  le n 32 ?
++  shl size n 2
++  bytes.len tail out
++  le size tail ?
++  set i 0
++item:
++  eq i n -> done read
++read:
++  mul at i 5
++  bytes.read frame refs at u32le ?
++  add at at 4
++  bytes.load mask refs at ?
++  call h264_direct_key frame mask key ?
++  shl dst i 2
++  bytes.write out dst u32le key ?
++  drop key
++  add i i 1
++  jump item
++done:
++  set count n
++  return ok
++end
++
++private proc h264_poc_distance in a:word b:word distance?:word ok = distance err =
++  locals forward:word reverse:word
++  sext a a 32
++  sext b b 32
++  sub forward a b
++  sub reverse b a
++  select.lt distance forward 0x8000000000000000 forward reverse
++  return ok
++end
++
++# Choose the closest colocated field for a frame, or the row adjustment for opposite fields.
++proc h264_direct_colocated in picture:word reference:word mbaff:word current:word top:word bottom:word index?:word source?:word offset?:word ok = index source offset err =
++  locals a:word b:word both:word
++  le 1 picture ?
++  le picture 3 ?
++  and both reference 3
++  le 1 both ?
++  le mbaff 1 ?
++  eq picture 3 -> frame field
++frame:
++  select.eq both top 0x7fffffff 1 0
++  select.eq both bottom 0x7fffffff both 0
++  eq both 0 ?
++  call h264_poc_distance top current a ?
++  call h264_poc_distance bottom current b ?
++  select.le index b a 1 0
++  set source index
++  set offset 0
++  return ok
++field:
++  set offset 0
++  and index picture 1
++  xor index index 1
++  and source reference 1
++  xor source source 1
++  and both picture reference
++  eq both 0 -> opposite done
++opposite:
++  eq mbaff 0 -> step done
++step:
++  shl offset reference 1
++  sub offset offset 3
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/dpb.vive b/ports/ffmpeg/h264_cabac/dpb.vive
+new file mode 100644
+index 000000000..ce40c4c76
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/dpb.vive
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# 8.2.5.3 sliding-window marking. Short-term references are newest first.
++proc h264_dpb_slide in shorts:word longs:word capacity:word picture:word first_field:word current_ref:word victim?:word commands?:word ok = victim commands err =
++  locals total:word
++  set victim 0
++  set commands 0
++  eq shorts 0 -> done occupied
++occupied:
++  add total shorts longs
++  lt total capacity -> done field_test
++field_test:
++  eq picture 3 -> select first_test
++first_test:
++  eq first_field 0 -> complementary select
++complementary:
++  eq current_ref 0 -> select done
++select:
++  sub victim shorts 1
++  select.eq commands picture 3 1 2
++done:
++  return ok
++end
++
++# A field eviction generates two consecutive short picture numbers.
++proc h264_dpb_targets in frame:word commands:word first?:word second?:word ok = first second err =
++  set first frame
++  set second 0
++  eq commands 1 -> done fields
++fields:
++  shl first frame 1
++  add second first 1
++done:
++  return ok
++end
++
++# PicNum or LongTermPicNum resolves against the current picture structure.
++# Odd field numbers name the current parity, even numbers the opposite one.
++proc h264_dpb_picture in picnum:word picture:word index?:word structure?:word ok = index structure err =
++  locals odd:word
++  set index picnum
++  set structure picture
++  eq picture 3 -> done field
++field:
++  and odd picnum 1
++  shr index picnum 1
++  eq odd 1 -> done opposite
++opposite:
++  xor structure picture 3
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h
+new file mode 100644
+index 000000000..099e88487
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h
+@@ -0,0 +1,100 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "h264_cabac_vive.h"
++#include "libavutil/intreadwrite.h"
++
++/* The x86 bypass reader holds its pointer past the logical end. The sign
++ * reader follows the unchecked policy of h264_cabac.c. */
++#if ARCH_X86 && defined(get_cabac_bypass)
++#define H264_CABAC_HOLD_BYPASS 1
++#else
++#define H264_CABAC_HOLD_BYPASS (!UNCHECKED_BITSTREAM_READER)
++#endif
++
++static inline void h264_cabac_load_cursor(const CABACContext *c, uint8_t rc[12])
++{
++    AV_WL32(rc, c->low);
++    AV_WL32(rc + 4, c->range);
++    AV_WL32(rc + 8, c->bytestream - c->bytestream_start);
++}
++
++static inline void h264_cabac_save_cursor(CABACContext *c, const uint8_t rc[12])
++{
++    c->low = AV_RL32(rc);
++    c->range = AV_RL32(rc + 4);
++    c->bytestream = c->bytestream_start + AV_RL32(rc + 8);
++}
++
++static inline int h264_cabac_syntax(H264SliceContext *sl, enum H264CABACSyntax kind,
++                                    unsigned a, unsigned b, int *cache)
++{
++    CABACContext *c = &sl->cabac;
++    uint8_t rc[12];
++    uint64_t value, aux;
++    h264_cabac_load_cursor(c, rc);
++    if (!vive_h264_cabac_syntax(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
++                                ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables),
++                                sl->cabac_state, sizeof(sl->cabac_state), rc, sizeof(rc),
++                                kind, a, b, H264_CABAC_HOLD_BYPASS, &value, &aux))
++        return kind == H264_CABAC_MVD ? INT_MIN : AVERROR_INVALIDDATA;
++    h264_cabac_save_cursor(c, rc);
++    if (cache)
++        *cache = aux;
++    return (int32_t)value;
++}
++
++static inline int h264_cabac_end(CABACContext *c)
++{
++    uint8_t rc[12];
++    uint64_t result;
++    h264_cabac_load_cursor(c, rc);
++    if (!vive_h264_cabac_end(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
++                            rc, sizeof(rc), !UNCHECKED_BITSTREAM_READER, &result))
++        return AVERROR_INVALIDDATA;
++    h264_cabac_save_cursor(c, rc);
++    return result;
++}
++
++static inline int h264_cabac_read_skip(H264SliceContext *sl, unsigned ctx)
++{
++    CABACContext *c = &sl->cabac;
++    uint64_t state;
++    if (!vive_h264_cabac_skip_end(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
++            ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables), sl->cabac_state, sizeof(sl->cabac_state),
++            (uint32_t)c->low, c->range, c->bytestream - c->bytestream_start,
++            ctx, CONFIG_SAFE_BITSTREAM_READER, &state))
++        return AVERROR_INVALIDDATA;
++    c->low = (uint32_t)state;
++    c->range = (state >> 32) & 1023;
++    c->bytestream += (state >> 42) & 7;
++    return state >> 45;
++}
++
++static inline int h264_cabac_start(CABACContext *c, const uint8_t *data, size_t bytes)
++{
++    uint8_t rc[12];
++    uint64_t used;
++    if (!vive_h264_cabac_start(data, bytes + H264_CABAC_LOOKAHEAD, rc, sizeof(rc), (uintptr_t)data & 1, &used))
++        return AVERROR_INVALIDDATA;
++    c->bytestream_start = data;
++    c->bytestream_end = data + bytes;
++    h264_cabac_save_cursor(c, rc);
++    return 0;
++}
++
++static inline int h264_cabac_pcm(H264SliceContext *sl, size_t pixels)
++{
++    CABACContext *c = &sl->cabac;
++    uint8_t rc[12];
++    uint64_t first, next;
++    const uint8_t *src = c->bytestream_start;
++    size_t bytes = c->bytestream_end - src;
++    int ret;
++    h264_cabac_load_cursor(c, rc);
++    if (!vive_h264_cabac_pcm(src, bytes + H264_CABAC_LOOKAHEAD, rc, sizeof(rc), pixels, &first, &next))
++        return AVERROR_INVALIDDATA;
++    ret = h264_cabac_start(c, src + next, bytes - next);
++    if (ret < 0)
++        return ret;
++    sl->intra_pcm_ptr = src + first;
++    return 0;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_direct_cache_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_direct_cache_adapter.h
+new file mode 100644
+index 000000000..60b9391db
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_direct_cache_adapter.h
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static void h264_cabac_motion_unit(uint8_t *unit, int cell, int side, int intra, int mode,
++                                   const int8_t *const refs[2], const int16_t (*const mv[2])[2],
++                                   int refpos, int mvpos)
++{
++    unit[0]=cell; unit[1]=side; unit[2]=!!intra; unit[3]=mode;
++    if (intra)
++        return;
++    for (int list=0;list<2;list++) {
++        int ref=refs[list][refpos];
++        unit[4+list]=ref;
++        if (ref>=0) {
++            AV_WL16(unit+8+4*list, mv[list][mvpos][0]);
++            AV_WL16(unit+10+4*list, mv[list][mvpos][1]);
++        }
++    }
++}
++
++static bool h264_cabac_motion_cache(const H264Context *h, H264SliceContext *sl,
++                                    int mb_type, const int col[2], int is_b8x8, int sub_type,
++                                    int b8_stride, int b4_stride, const int8_t *r0, const int8_t *r1,
++                                    const int16_t (*mv0)[2], const int16_t (*mv1)[2],
++                                    const int *const map[2], const int *scales, int offset)
++{
++    uint8_t units[16*16] = { 0 };
++    unsigned n=0, update=0;
++    const int8_t *const refs[2]={r0,r1};
++    const int16_t (*const vectors[2])[2]={mv0,mv1};
++    int mixed=IS_INTERLACED(mb_type)!=IS_INTERLACED(col[0]);
++    uint64_t written;
++    if (!h->ps.pps || !h->ps.pps->cabac)
++        return false;
++    if (!mixed && IS_16X16(mb_type)) {
++        h264_cabac_motion_unit(units,scan8[0],4,IS_INTRA(col[0]),0,refs,vectors,0,0);
++        n=1;
++    } else {
++        for (int i8=0;i8<4;i8++) {
++            int x=i8&1, y=i8>>1;
++            if (is_b8x8 && !IS_DIRECT(sl->sub_mb_type[i8]))
++                continue;
++            update |= 1U<<i8;
++            int intra=IS_INTRA(col[mixed ? y : 0]);
++            int refpos=mixed ? x+y*b8_stride : i8;
++            if (mixed || intra || IS_SUB_8X8(sub_type)) {
++                int mode=mixed ? (IS_INTERLACED(mb_type) ? 1 : 2) : 0;
++                int mvpos=x*3+y*(mixed ? 1 : 3)*b4_stride;
++                h264_cabac_motion_unit(units+16*n++,scan8[4*i8],2,intra,mode,refs,vectors,refpos,mvpos);
++            } else {
++                for (int i4=0;i4<4;i4++) {
++                    int mvpos=2*x+(i4&1)+(2*y+(i4>>1))*b4_stride;
++                    h264_cabac_motion_unit(units+16*n++,scan8[4*i8+i4],1,0,0,refs,vectors,refpos,mvpos);
++                }
++            }
++        }
++    }
++    if (!vive_h264_direct_cache(units,16*n,(const uint8_t *)map[0],48*sizeof(int),
++                                (const uint8_t *)map[1],48*sizeof(int),(const uint8_t *)scales,32*sizeof(int),
++                                (uint8_t *)sl->ref_cache[0],sizeof(sl->ref_cache[0]),
++                                (uint8_t *)sl->ref_cache[1],sizeof(sl->ref_cache[1]),
++                                (uint8_t *)sl->mv_cache[0],sizeof(sl->mv_cache[0]),
++                                (uint8_t *)sl->mv_cache[1],sizeof(sl->mv_cache[1]),offset,HAVE_BIGENDIAN,&written))
++        return false;
++    for (int i8=0;i8<4;i8++)
++        if (update & (1U<<i8))
++            sl->sub_mb_type[i8]=sub_type;
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_direct_refs_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_direct_refs_adapter.h
+new file mode 100644
+index 000000000..e66fb9be8
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_direct_refs_adapter.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static bool h264_cabac_direct_ids(const H264Context *h, const H264SliceContext *sl, unsigned list, int *ids)
++{
++    unsigned n = sl->ref_count[list];
++    uint8_t refs[32 * 5], result[32 * 4];
++    uint64_t written;
++    if (!h->ps.pps || !h->ps.pps->cabac || n > 32)
++        return false;
++    for (unsigned i = 0; i < n; i++) {
++        const H264Ref *r = &sl->ref_list[list][i];
++        AV_WL32(refs + 5*i, r->parent->frame_num);
++        refs[5*i + 4] = r->reference;
++    }
++    if (!vive_h264_direct_ids(refs, 5*n, result, 4*n, &written))
++        return false;
++    for (unsigned i = 0; i < written; i++)
++        ids[i] = (int32_t)AV_RL32(result + 4*i);
++    return true;
++}
++
++static bool h264_cabac_direct_colocated(const H264Context *h, H264SliceContext *sl, int *sidx, int *ref1sidx)
++{
++    const H264Ref *future = &sl->ref_list[1][0];
++    uint64_t index, source, offset;
++    if (!h->ps.pps || !h->ps.pps->cabac ||
++        !vive_h264_direct_colocated(h->picture_structure, future->reference, !!future->parent->mbaff,
++                                    (uint32_t)h->cur_pic_ptr->poc, (uint32_t)future->parent->field_poc[0],
++                                    (uint32_t)future->parent->field_poc[1], &index, &source, &offset))
++        return false;
++    *sidx = index;
++    *ref1sidx = source;
++    if (h->picture_structure == PICT_FRAME)
++        sl->col_parity = index;
++    sl->col_fieldoff = (int32_t)offset;
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_dpb_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_dpb_adapter.h
+new file mode 100644
+index 000000000..cdf960eb1
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_dpb_adapter.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "h264_cabac_vive.h"
++
++static bool h264_cabac_dpb_window(H264Context *h)
++{
++    uint64_t victim, count, first, second;
++    if (!h->ps.pps || !h->ps.pps->cabac || !h->cur_pic_ptr ||
++        !vive_h264_dpb_slide(h->short_ref_count, h->long_ref_count, h->ps.sps->ref_frame_count,
++                h->picture_structure, h->first_field, h->cur_pic_ptr->reference, &victim, &count))
++        return false;
++    if (count) {
++        if (!vive_h264_dpb_targets(h->short_ref[victim]->frame_num, count, &first, &second))
++            return false;
++        h->mmco[0].opcode = MMCO_SHORT2UNUSED;
++        h->mmco[0].short_pic_num = first;
++        if (count == 2) {
++            h->mmco[1].opcode = MMCO_SHORT2UNUSED;
++            h->mmco[1].short_pic_num = second;
++        }
++    }
++    h->nb_mmco = count;
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_lists_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_lists_adapter.h
+new file mode 100644
+index 000000000..5bad72a00
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_lists_adapter.h
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static bool h264_cabac_ref_order(const H264Context *h, int current, uint8_t order[32],
++                                uint64_t *past, uint64_t *total)
++{
++    uint8_t pocs[4 * 32];
++    int n = h->short_ref_count;
++    if (!h->ps.pps || !h->ps.pps->cabac)
++        return false;
++    for (int i = 0; i < n; i++)
++        AV_WL32(pocs + 4*i, h->short_ref[i]->poc);
++    return vive_h264_ref_order(pocs, 4*n, order, 32, (uint32_t)current, past, total);
++}
++
++static int h264_cabac_default_refs(const H264Context *h, H264Ref *dest, int capacity,
++                                  H264Picture * const *input, int n, int is_long, int picture)
++{
++    uint8_t refs[32 * 5], plan[48 * 10];
++    uint64_t count;
++    if (h->ps.pps && h->ps.pps->cabac) {
++        for (int i = 0; i < n; i++) {
++            refs[5*i] = input[i] ? input[i]->reference : 0;
++            AV_WL32(refs + 5*i + 1, input[i] ? input[i]->frame_num : 0);
++        }
++        if (vive_h264_ref_default(refs, 5*n, plan, 10*capacity, picture, is_long, &count)) {
++            for (unsigned i = 0; i < count; i++) {
++                const uint8_t *entry = plan + 10*i;
++                H264Picture *source = input[entry[0]];
++                source->pic_id = (int32_t)AV_RL32(entry + 2);
++                ref_from_h264pic(dest + i, source);
++                if (entry[1] != PICT_FRAME)
++                    pic_as_field(dest + i, entry[1]);
++                dest[i].pic_id = (int32_t)AV_RL32(entry + 6);
++            }
++            return count;
++        }
++    }
++    return build_def_list(dest, capacity, input, n, is_long, picture);
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_mmco_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_mmco_adapter.h
+new file mode 100644
+index 000000000..ed1e68a74
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_mmco_adapter.h
+@@ -0,0 +1,99 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static int h264_cabac_short_slots(const H264Context *h, uint8_t *out)
++{
++    for (int i = 0; i < h->short_ref_count; i++) {
++        out[5*i] = h->short_ref[i]->reference;
++        AV_WL32(out + 5*i + 1, h->short_ref[i]->frame_num);
++    }
++    return 5 * h->short_ref_count;
++}
++
++static void h264_cabac_apply_mmco(H264Context *h, int *assigned, unsigned action, unsigned slot,
++                                 unsigned target, unsigned mask)
++{
++    switch (action) {
++    case MMCO_SHORT2UNUSED:
++        if (unreference_pic(h, h->short_ref[slot], mask))
++            remove_short_at_index(h, slot);
++        break;
++    case MMCO_LONG2UNUSED:
++        remove_long(h, slot, mask);
++        break;
++    case MMCO_SHORT2LONG: {
++        H264Picture *pic = h->short_ref[slot];
++        if (h->long_ref[target] != pic)
++            remove_long(h, target, 0);
++        remove_short_at_index(h, slot);
++        h->long_ref[target] = pic;
++        pic->long_ref = 1;
++        h->long_ref_count++;
++        break;
++    }
++    case MMCO_SET_MAX_LONG:
++    case MMCO_RESET:
++        if (action == MMCO_RESET) {
++            while (h->short_ref_count)
++                remove_short(h, h->short_ref[0]->frame_num, 0);
++            h->poc.frame_num = h->cur_pic_ptr->frame_num = 0;
++            h->mmco_reset = h->cur_pic_ptr->mmco_reset = 1;
++            for (int i = 0; i < FF_ARRAY_ELEMS(h->last_pocs); i++)
++                h->last_pocs[i] = INT_MIN;
++        }
++        for (int i = 0; i < 16; i++)
++            if (mask & (1U << i)) remove_long(h, i, 0);
++        break;
++    case MMCO_LONG:
++        remove_long(h, slot, 0);
++        h->long_ref[slot] = h->cur_pic_ptr;
++        h->cur_pic_ptr->long_ref = 1;
++        h->long_ref_count++;
++        h->cur_pic_ptr->reference |= mask;
++        *assigned = 1;
++        break;
++    }
++}
++
++static bool h264_cabac_mmco(H264Context *h, const MMCO *op, int *assigned)
++{
++    uint8_t shorts[32 * 5], longs[32 * 5];
++    uint64_t action, slot, target, mask;
++    if (!h->ps.pps || !h->ps.pps->cabac || (h->avctx->debug & FF_DEBUG_MMCO))
++        return false;
++    int n = h264_cabac_short_slots(h, shorts);
++    for (int i = 0; i < FF_ARRAY_ELEMS(h->long_ref); i++) {
++        const H264Picture *p = h->long_ref[i];
++        longs[5*i] = p ? 1 + 2*(p == h->cur_pic_ptr) + 4*p->reference : 0;
++        AV_WL32(longs + 5*i + 1, p ? p->frame_num : 0);
++    }
++    if (!vive_h264_mmco_command(shorts, n, longs, sizeof(longs), op->opcode, op->short_pic_num,
++            op->long_arg, h->picture_structure, h->short_ref_count && h->short_ref[0] == h->cur_pic_ptr,
++            h->cur_pic_ptr->long_ref, h->cur_pic_ptr->reference, &action, &slot, &target, &mask))
++        return false;
++    h264_cabac_apply_mmco(h, assigned, action, slot, target, mask);
++    return true;
++}
++
++static void h264_cabac_apply_current(H264Context *h, unsigned action, unsigned reference)
++{
++    if (action == 2) {
++        memmove(h->short_ref + 1, h->short_ref, h->short_ref_count * sizeof(*h->short_ref));
++        h->short_ref[0] = h->cur_pic_ptr;
++        h->short_ref_count++;
++    }
++    h->cur_pic_ptr->reference = reference;
++}
++
++static bool h264_cabac_finish_mmco(H264Context *h)
++{
++    uint8_t shorts[32 * 5];
++    uint64_t action, reference;
++    if (!h->ps.pps || !h->ps.pps->cabac || (h->avctx->debug & FF_DEBUG_MMCO))
++        return false;
++    int n = h264_cabac_short_slots(h, shorts);
++    if (!vive_h264_mmco_finish(shorts, n, h->cur_pic_ptr->frame_num, h->picture_structure,
++             h->short_ref_count && h->short_ref[0] == h->cur_pic_ptr, h->cur_pic_ptr->long_ref,
++             h->cur_pic_ptr->reference, &action, &reference))
++        return false;
++    h264_cabac_apply_current(h, action, reference);
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_modify_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_modify_adapter.h
+new file mode 100644
+index 000000000..e772f8b6c
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_modify_adapter.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static bool h264_cabac_modify_ref(H264Context *h, H264SliceContext *sl, int list, int index,
++                                 unsigned op, unsigned arg, int *pred)
++{
++    uint8_t pool[32 * 5], active[32 * 5];
++    H264Picture * const *resident = op == 2 ? h->long_ref : h->short_ref;
++    unsigned n = op == 2 ? FF_ARRAY_ELEMS(h->long_ref) : h->short_ref_count;
++    uint64_t next, slot, structure, shift;
++    if (!h->ps.pps || !h->ps.pps->cabac)
++        return false;
++    for (unsigned i = 0; i < n; i++) {
++        pool[5*i] = resident[i] ? resident[i]->reference : 0;
++        AV_WL32(pool + 5*i + 1, resident[i] ? resident[i]->frame_num : 0);
++    }
++    for (int i = 0; i < sl->ref_count[list]; i++) {
++        const H264Ref *r = &sl->ref_list[list][i];
++        active[5*i] = r->parent ? 1 + r->parent->long_ref : 0;
++        AV_WL32(active + 5*i + 1, r->pic_id);
++    }
++    if (!vive_h264_ref_modify(pool, 5*n, active, 5*sl->ref_count[list], op, arg, *pred,
++            sl->max_pic_num, h->picture_structure, index, &next, &slot, &structure, &shift))
++        return false;
++    H264Picture *chosen = resident[slot];
++    if (mismatches_ref(h, chosen))
++        return false;
++    H264Ref *entry = &sl->ref_list[list][index];
++    memmove(entry + 1, entry, (shift - index) * sizeof(*entry));
++    ref_from_h264pic(entry, chosen);
++    if (FIELD_PICTURE(h))
++        pic_as_field(entry, structure);
++    *pred = next;
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_ref_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_ref_adapter.h
+new file mode 100644
+index 000000000..6f0215852
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_ref_adapter.h
+@@ -0,0 +1,49 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static int h264_cabac_parse_refs(H264SliceContext *sl, const H2645NAL *nal,
++                                 const PPS *pps, int picture_structure)
++{
++    uint8_t parsed[5 + 2 * 32 * 5];
++    uint64_t next;
++    int start = get_bits_count(&sl->gb);
++    if (!vive_h264_cabac_refs(nal->data, get_bits_bytesize(&sl->gb, 1), parsed, sizeof(parsed), start,
++            nal->size_bits, sl->slice_type_nos, picture_structure, pps->ref_count[0], pps->ref_count[1], &next)) {
++        sl->list_count = sl->ref_count[0] = sl->ref_count[1] = 0;
++        return AVERROR_INVALIDDATA;
++    }
++    skip_bits_long(&sl->gb, next - start);
++    sl->list_count = parsed[0];
++    sl->ref_count[0] = parsed[1];
++    sl->ref_count[1] = parsed[2];
++    if (sl->list_count) {
++        for (int list = 0; list < 2; list++) {
++            sl->nb_ref_modifications[list] = parsed[3 + list];
++            for (int i = 0; i < sl->nb_ref_modifications[list]; i++) {
++                const uint8_t *entry = parsed + 5 + (list * 32 + i) * 5;
++                sl->ref_modifications[list][i].op = entry[0];
++                sl->ref_modifications[list][i].val = AV_RL32(entry + 1);
++            }
++        }
++    }
++    return 0;
++}
++
++static bool h264_cabac_parse_marking(H264SliceContext *sl, const H2645NAL *nal)
++{
++    uint8_t parsed[2 + H264_MAX_MMCO_COUNT * 6];
++    uint64_t next;
++    int start = get_bits_count(&sl->gb);
++    if (!vive_h264_cabac_mark(nal->data, get_bits_bytesize(&sl->gb, 1), parsed, sizeof(parsed), start,
++            nal->size_bits, nal->type == H264_NAL_IDR_SLICE, sl->curr_pic_num, sl->max_pic_num,
++            sl->picture_structure, &next))
++        return false;
++    skip_bits_long(&sl->gb, next - start);
++    sl->explicit_ref_marking = parsed[0];
++    sl->nb_mmco = parsed[1];
++    for (int i = 0; i < sl->nb_mmco; i++) {
++        const uint8_t *entry = parsed + 2 + 6*i;
++        sl->mmco[i].opcode = entry[0];
++        sl->mmco[i].long_arg = entry[1];
++        sl->mmco[i].short_pic_num = AV_RL32(entry + 2);
++    }
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_residual.h b/ports/ffmpeg/h264_cabac/h264_cabac_residual.h
+new file mode 100644
+index 000000000..e9b318f2a
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_residual.h
+@@ -0,0 +1,44 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static inline int h264_cabac_read_residual(const H264Context *h, H264SliceContext *sl,
++                                           int16_t *block, int cat, const uint8_t *scan,
++                                           const uint32_t *qmul, int max, int dc422, unsigned cbf,
++                                           unsigned sig_base, unsigned last_base, unsigned abs_base,
++                                           const uint8_t *sig_offsets, const uint8_t *last_offsets)
++{
++    CABACContext *c = &sl->cabac;
++    uint8_t cursor[12], positions[64];
++    uint64_t count;
++    /* Chroma DC coefficients occupy the first cell of each 4x4 block. */
++    size_t cells = cat == 3 ? 16 * (max - 1) + 1 : max == 64 ? 64 : 16;
++    size_t mapped = sig_offsets ? max - 1 : 0;
++    h264_cabac_load_cursor(c, cursor);
++    if (!vive_h264_cabac_residual(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
++            ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables), sl->cabac_state, sizeof(sl->cabac_state),
++            cursor, sizeof(cursor), sig_offsets, mapped, last_offsets, mapped, scan, max,
++            (const uint8_t *)qmul, qmul ? cells * sizeof(*qmul) : 0,
++            (uint8_t *)block, (cells * sizeof(*block)) << h->pixel_shift, positions, sizeof(positions),
++            max, sig_base, last_base, abs_base, dc422, h->pixel_shift, HAVE_BIGENDIAN,
++            H264_CABAC_HOLD_BYPASS, cbf, &count))
++        return AVERROR_INVALIDDATA;
++    h264_cabac_save_cursor(c, cursor);
++    return count;
++}
++
++static inline int h264_cabac_read_quad(const H264Context *h, H264SliceContext *sl, int16_t *block,
++                                       const uint8_t *scan, const uint32_t *qmul, int max, int first,
++                                       int cbf, int sig, int last, int abs)
++{
++    CABACContext *c = &sl->cabac;
++    uint8_t cursor[12], order[16];
++    uint64_t used;
++    h264_cabac_load_cursor(c, cursor);
++    if (!vive_h264_cabac_quad(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
++            ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables), sl->cabac_state, sizeof(sl->cabac_state),
++            cursor, sizeof(cursor), scan, max, (const uint8_t *)qmul, 16 * sizeof(*qmul),
++            (uint8_t *)block, 64 * sizeof(*block) << h->pixel_shift, order, sizeof(order),
++            sl->non_zero_count_cache, sizeof(sl->non_zero_count_cache),
++            max, cbf, sig, last, abs, first, h->pixel_shift, HAVE_BIGENDIAN, H264_CABAC_HOLD_BYPASS, &used))
++        return AVERROR_INVALIDDATA;
++    h264_cabac_save_cursor(c, cursor);
++    return 0;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_temporal_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_temporal_adapter.h
+new file mode 100644
+index 000000000..6fa72de58
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_temporal_adapter.h
+@@ -0,0 +1,47 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/intreadwrite.h"
++#include "h264_cabac_vive.h"
++
++static bool h264_cabac_scale_list(const H264SliceContext *sl, int poc, int poc1, unsigned base,
++                                  unsigned n, unsigned field, int *target)
++{
++    uint8_t refs[32 * 5], values[32 * 4];
++    uint64_t count;
++    if (!sl->h264->ps.pps || !sl->h264->ps.pps->cabac || n > 32)
++        return false;
++    for (unsigned i = 0; i < n; i++) {
++        const H264Ref *r = &sl->ref_list[0][base+i];
++        AV_WL32(refs + 5*i, r->poc);
++        refs[5*i + 4] = !!r->parent->long_ref;
++    }
++    if (!vive_h264_direct_scales(refs, 5*n, values, 4*n, (uint32_t)poc, (uint32_t)poc1, field, &count))
++        return false;
++    for (unsigned i = 0; i < count; i++)
++        target[i] = (int32_t)AV_RL32(values + 4*i);
++    return true;
++}
++
++static bool h264_cabac_colmap(const H264Context *h, const H264SliceContext *sl,
++                              int map[2][48], int list, int field, int colfield, int mbafi)
++{
++    const H264Picture *future = sl->ref_list[1][0].parent;
++    unsigned count = future->ref_count[colfield][list], n = sl->ref_count[0] << mbafi;
++    uint8_t old[32 * 4], refs[32 * 5], values[48];
++    unsigned base = mbafi ? 16 : 0;
++    uint64_t written;
++    if (!h->ps.pps || !h->ps.pps->cabac || count > 32 || n > 32)
++        return false;
++    for (unsigned i = 0; i < count; i++)
++        AV_WL32(old + 4*i, future->ref_poc[colfield][list][i]);
++    for (unsigned i = 0; i < n; i++) {
++        const H264Ref *r = &sl->ref_list[0][base+i];
++        AV_WL32(refs + 5*i, r->parent->frame_num);
++        refs[5*i + 4] = r->reference;
++    }
++    if (!vive_h264_direct_colmap(old, 4*count, refs, 5*n, values, sizeof(values), field,
++                                mbafi || h->picture_structure != PICT_FRAME, mbafi, !!future->mbaff, &written))
++        return false;
++    for (unsigned i = 0; i < written; i++)
++        map[list][i] = values[i];
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_views_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_views_adapter.h
+new file mode 100644
+index 000000000..f32f007f7
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_views_adapter.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static bool h264_cabac_equal_ref_lists(const H264Context *h, H264SliceContext *sl, int n)
++{
++    uint8_t pairs[32 * 16];
++    uint64_t exchange;
++    if (!h->ps.pps || !h->ps.pps->cabac)
++        return false;
++    for (int i = 0; i < n; i++)
++        for (int list = 0; list < 2; list++)
++            AV_WL64(pairs + 16*i + 8*list,
++                    (uintptr_t)sl->ref_list[list][i].parent->f->buf[0]->buffer);
++    if (!vive_h264_ref_swap(pairs, 16*n, &exchange))
++        return false;
++    if (exchange)
++        FFSWAP(H264Ref, sl->ref_list[1][0], sl->ref_list[1][1]);
++    return true;
++}
++
++static bool h264_cabac_mbaff_fields(H264SliceContext *sl, int list)
++{
++    const H264Context *h = sl->h264;
++    int n = sl->ref_count[list];
++    uint8_t frames[16 * 32], fields[16 * 36];
++    uint64_t count;
++    if (!h->ps.pps || !h->ps.pps->cabac || n > 16)
++        return false;
++    for (int i = 0; i < n; i++) {
++        const H264Ref *frame = &sl->ref_list[list][i];
++        uint8_t *in = frames + 32*i;
++        for (int j = 0; j < 3; j++) {
++            AV_WL32(in + 4*j, frame->linesize[j]);
++            AV_WL32(in + 12 + 4*j, frame->parent->f->linesize[j]);
++        }
++        AV_WL32(in + 24, frame->parent->field_poc[0]);
++        AV_WL32(in + 28, frame->parent->field_poc[1]);
++    }
++    if (!vive_h264_ref_mbaff(frames, 32*n, fields, 36*n, &count))
++        return false;
++    for (unsigned i = 0; i < count; i++) {
++        const uint8_t *p = fields + 36*i;
++        const H264Ref *frame = &sl->ref_list[list][i];
++        H264Ref *top = &sl->ref_list[list][p[0]], *bottom = top + 1;
++        *top = *frame;
++        for (int j = 0; j < 3; j++)
++            top->linesize[j] = (int32_t)AV_RL32(p + 4 + 4*j);
++        top->reference = p[1];
++        top->poc = (int32_t)AV_RL32(p + 28);
++        *bottom = *top;
++        for (int j = 0; j < 3; j++) {
++            int32_t offset = AV_RL32(p + 16 + 4*j);
++            if (offset)
++                bottom->data[j] += offset;
++        }
++        bottom->reference = p[2];
++        bottom->poc = (int32_t)AV_RL32(p + 32);
++    }
++    return true;
++}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_vive.h b/ports/ffmpeg/h264_cabac/h264_cabac_vive.h
+new file mode 100644
+index 000000000..e0546356c
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_vive.h
+@@ -0,0 +1,64 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_H264_CABAC_H
++#define VIVE_H264_CABAC_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#define H264_CABAC_LOOKAHEAD 4
++#define H264_CABAC_SKIP_LAST 2
++
++enum H264CABACSyntax {
++    H264_CABAC_MVD, H264_CABAC_INTRA_PRED, H264_CABAC_CBP_LUMA, H264_CABAC_CBP_CHROMA,
++    H264_CABAC_CHROMA_PRED, H264_CABAC_INTRA_TYPE, H264_CABAC_P_SUB, H264_CABAC_B_SUB, H264_CABAC_REF,
++    H264_CABAC_SKIP, H264_CABAC_FIELD, H264_CABAC_TRANSFORM, H264_CABAC_CBF,
++    H264_CABAC_P_TYPE, H264_CABAC_B_TYPE, H264_CABAC_QP_DELTA
++};
++bool vive_h264_cabac_init(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_end(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_skip_end(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_syntax(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                            uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_cabac_quad(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                          uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                          uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_residual(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                             uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                             const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                             uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_start(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_pcm(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_cabac_header(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
++                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_refs(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_cabac_mark(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_dpb_slide(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_dpb_targets(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_dpb_picture(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_ref_order(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_ref_default(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_ref_modify(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_h264_mmco_command(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_h264_mmco_finish(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t, uint64_t *, uint64_t *);
++bool vive_h264_ref_swap(const uint8_t *, size_t, uint64_t *);
++bool vive_h264_ref_mbaff(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
++bool vive_h264_direct_scales(const uint8_t *, size_t, uint8_t *, size_t,
++                             uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_direct_colmap(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_h264_direct_ids(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
++bool vive_h264_direct_colocated(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                uint64_t *, uint64_t *, uint64_t *);
++bool vive_h264_direct_cache(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                           const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                           uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++#endif
+diff --git a/ports/ffmpeg/h264_cabac/inter.vive b/ports/ffmpeg/h264_cabac/inter.vive
+new file mode 100644
+index 000000000..98e644398
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/inter.vive
+@@ -0,0 +1,125 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import macroblocks.vive
++
++# Value 5 selects the intra macroblock prefix of a P slice.
++proc cabac_p_type in src:bytes tables:bytes states:mutbytes low:word range:word pos:word value:word ok = err =
++  locals idx:word bit?:word
++  set idx 14
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 1 -> intra inter
++intra:
++  set value 5
++  return ok
++inter:
++  drop bit
++  set idx 15
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> square split
++square:
++  drop bit
++  set idx 16
++  call cabac_regular src tables states low range pos idx bit ?
++  mul value bit 3
++  return ok
++split:
++  drop bit
++  set idx 17
++  call cabac_regular src tables states low range pos idx bit ?
++  sub value 2 bit
++  return ok
++end
++
++# Value 23 selects the intra prefix of a B slice; inter return values
++# index FFmpeg's B macroblock partition table directly.
++proc cabac_b_type in src:bytes tables:bytes states:mutbytes low:word range:word pos:word neighbor:word value:word ok = err =
++  locals idx:word bit?:word bits:word length:word
++  add idx neighbor 27
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> direct inter
++direct:
++  set value 0
++  return ok
++inter:
++  drop bit
++  set idx 30
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> one group
++one:
++  drop bit
++  set idx 32
++  call cabac_regular src tables states low range pos idx bit ?
++  add value bit 1
++  return ok
++group:
++  drop bit
++  set idx 31
++  set bits 0
++  set length 0
++read:
++  call cabac_regular src tables states low range pos idx bit ?
++  shl bits bits 1
++  add bits bits bit
++  drop bit
++  set idx 32
++  add length length 1
++  eq length 4 -> select read
++select:
++  lt bits 8 -> basic special
++basic:
++  add value bits 3
++  return ok
++special:
++  eq bits 13 -> intra split
++intra:
++  set value 23
++  return ok
++split:
++  eq bits 14 -> cross subtype
++cross:
++  set value 11
++  return ok
++subtype:
++  eq bits 15 -> small extended
++small:
++  set value 22
++  return ok
++extended:
++  call cabac_regular src tables states low range pos idx bit ?
++  shl bits bits 1
++  add bits bits bit
++  sub value bits 4
++  return ok
++end
++
++# MB-level QP delta is a signed unary code bounded by the picture's
++# bit depth. The first bin depends on the previous macroblock's delta.
++proc cabac_qp_delta in src:bytes tables:bytes states:mutbytes low:word range:word pos:word previous:word max_qp:word value:word ok = err =
++  locals idx:word bit?:word code:word limit:word negative:word
++  add idx previous 60
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> zero more
++zero:
++  set value 0
++  return ok
++more:
++  drop bit
++  set code 1
++  set idx 62
++  shl limit max_qp 1
++read:
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> signed advance
++advance:
++  drop bit
++  add code code 1
++  le code limit ?
++  set idx 63
++  jump read
++signed:
++  add value code 1
++  shr value value 1
++  sub negative 0 value
++  and code code 1
++  select.eq value code 0 negative value
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/lists.vive b/ports/ffmpeg/h264_cabac/lists.vive
+new file mode 100644
+index 000000000..3561e0ea5
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/lists.vive
+@@ -0,0 +1,151 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Order one side of the current POC. Comparing sign-biased u32 values gives
++# signed order including streams with negative picture order counts.
++private proc h264_order_side in pocs:bytes order:mutbytes n:word limit:word descending:word used:word ok = err =
++  locals bound:word best:word picked:word i:word at:word value:word
++  set bound limit
++outer:
++  set picked 0
++  select.eq best descending 1 0 0xffffffff
++  set i 0
++scan:
++  eq i n -> found read
++read:
++  shl at i 2
++  bytes.read value pocs at u32le ?
++  xor value value 0x80000000
++  eq descending 1 -> past future
++past:
++  le value bound -> past_best advance
++past_best:
++  le best value -> choose advance
++future:
++  lt bound value -> future_best advance
++future_best:
++  lt value best -> choose advance
++choose:
++  set best value
++  set picked i
++advance:
++  add i i 1
++  jump scan
++found:
++  eq descending 1 -> past_limit future_limit
++past_limit:
++  eq best 0 -> done record
++future_limit:
++  eq best 0xffffffff -> done record
++record:
++  bytes.store order used picked ?
++  add used used 1
++  sub bound best descending
++  jump outer
++done:
++  return ok
++end
++
++# List 0 takes past pictures (descending), then future pictures (ascending).
++# List 1 starts at the returned boundary and wraps once.
++proc h264_ref_order in pocs:bytes order:mutbytes current:word past?:word total?:word ok = past total err =
++  locals extent:word n:word odd:word dir:word bound:word written:word boundary:word
++  bytes.len extent pocs
++  and odd extent 3
++  eq odd 0 ?
++  shr n extent 2
++  le n 32 ?
++  bytes.len extent order
++  le n extent ?
++  and bound current 0xffffffff
++  xor bound bound 0x80000000
++  set dir 1
++  set written 0
++  call h264_order_side pocs order n bound dir written ?
++  set boundary written
++  xor dir dir 1
++  call h264_order_side pocs order n bound dir written ?
++  set past boundary
++  set total written
++  return ok
++end
++
++private proc h264_list_next in refs:bytes slot:word count:word parity:word ok = err =
++  locals at:word flags:word
++scan:
++  eq slot count -> done read
++read:
++  mul at slot 5
++  bytes.load flags refs at ?
++  and flags flags parity
++  eq flags 0 -> advance done
++advance:
++  add slot slot 1
++  jump scan
++done:
++  return ok
++end
++
++# Each descriptor is a reference mask followed by its little-endian frame
++# number. The result identifies a source slot, parity, base ID and final ID.
++private proc h264_list_emit in refs:bytes order:mutbytes slot:word used:word parity:word add_id:word long:word ok = err =
++  locals at:word base:word id:word
++  eq long 1 -> long_id short_id
++long_id:
++  set base slot
++  jump identity
++short_id:
++  mul at slot 5
++  add at at 1
++  bytes.read base refs at u32le ?
++identity:
++  set id base
++  eq parity 3 -> store field_id
++field_id:
++  shl id id 1
++  add id id add_id
++store:
++  mul at used 10
++  bytes.store order at slot ?
++  add at at 1
++  bytes.store order at parity ?
++  add at at 1
++  bytes.write order at u32le base ?
++  add at at 4
++  bytes.write order at u32le id ?
++  add used used 1
++  return ok
++end
++
++proc h264_ref_default in refs:bytes order:mutbytes picture:word long:word used?:word ok = used err =
++  locals bytes:word count:word remain:word primary:word other:word opposite:word one:word zero:word written:word
++  bytes.len bytes refs
++  divmod count remain bytes 5 ?
++  eq remain 0 ?
++  le count 32 ?
++  set one 1
++  set zero 0
++  set primary 0
++  set other 0
++  set written 0
++  xor opposite picture 3
++next:
++  call h264_list_next refs primary count picture ?
++  call h264_list_next refs other count opposite ?
++  eq primary count -> other_test write_primary
++write_primary:
++  call h264_list_emit refs order primary written picture one long ?
++  add primary primary 1
++other_test:
++  eq other count -> finished write_other
++write_other:
++  call h264_list_emit refs order other written opposite zero long ?
++  add other other 1
++finished:
++  lt primary count -> next last_test
++last_test:
++  lt other count -> next done
++done:
++  set used written
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/macroblocks.vive b/ports/ffmpeg/h264_cabac/macroblocks.vive
+new file mode 100644
+index 000000000..1248b020c
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/macroblocks.vive
+@@ -0,0 +1,165 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import bins.vive
++
++# Contexts derived from native neighbor caches enter as words. The bin
++# sequence and its interpretation are owned by the checked slice reader.
++proc cabac_chroma_mode in src:bytes tables:bytes states:mutbytes low:word range:word pos:word neighbors:word value:word ok = err =
++  locals idx:word bit?:word
++  add idx neighbors 64
++  set value 0
++read:
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> done increase
++increase:
++  drop bit
++  add value value 1
++  eq value 3 -> done_tail next
++next:
++  set idx 67
++  jump read
++done:
++  drop bit
++done_tail:
++  return ok
++end
++
++proc cabac_intra_type in src:bytes tables:bytes states:mutbytes low:word range:word pos:word base:word flags:word value:word ok = err =
++  locals intra:word idx:word zero:word bit?:word pcm?:word t:word
++  shr intra flags 2
++  and idx flags 3
++  add idx base idx
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> four other
++four:
++  set value 0
++  return ok
++other:
++  drop bit
++  set zero 0
++  call cabac_terminate src low range pos zero pcm ?
++  eq pcm 0 -> sixteen raw
++raw:
++  set value 25
++  return ok
++sixteen:
++  shl t intra 1
++  add base base t
++  add idx base 1
++  call cabac_regular src tables states low range pos idx bit ?
++  mul value bit 12
++  drop bit
++  add value value 1
++  add idx base 2
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> no_chroma chroma
++chroma:
++  drop bit
++  add idx idx intra
++  call cabac_regular src tables states low range pos idx bit ?
++  shl t bit 2
++  add value value t
++  add value value 4
++no_chroma:
++  drop bit
++  add idx base 3
++  add idx idx intra
++  call cabac_regular src tables states low range pos idx bit ?
++  shl t bit 1
++  drop bit
++  add value value t
++  add idx idx intra
++  call cabac_regular src tables states low range pos idx bit ?
++  add value value bit
++  return ok
++end
++
++proc cabac_p_subtype in src:bytes tables:bytes states:mutbytes low:word range:word pos:word value:word ok = err =
++  locals idx:word bit?:word
++  set idx 21
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 1 -> square next
++square:
++  set value 0
++  return ok
++next:
++  drop bit
++  set idx 22
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> horizontal final
++horizontal:
++  set value 1
++  return ok
++final:
++  drop bit
++  set idx 23
++  call cabac_regular src tables states low range pos idx bit ?
++  sub value 3 bit
++  return ok
++end
++
++proc cabac_b_subtype in src:bytes tables:bytes states:mutbytes low:word range:word pos:word value:word ok = err =
++  locals idx:word bit?:word pair:word
++  set idx 36
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> direct list
++direct:
++  set value 0
++  return ok
++list:
++  drop bit
++  set idx 37
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> single size
++single:
++  drop bit
++  set idx 39
++  call cabac_regular src tables states low range pos idx bit ?
++  add value 1 bit
++  return ok
++size:
++  drop bit
++  set value 3
++  set idx 38
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> small large
++large:
++  drop bit
++  set idx 39
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> offset last
++last:
++  drop bit
++  call cabac_regular src tables states low range pos idx bit ?
++  add value 11 bit
++  return ok
++offset:
++  add value value 4
++small:
++  drop bit
++  set idx 39
++  call cabac_regular src tables states low range pos idx bit ?
++  shl pair bit 1
++  drop bit
++  call cabac_regular src tables states low range pos idx bit ?
++  add value value pair
++  add value value bit
++  return ok
++end
++
++proc cabac_reference in src:bytes tables:bytes states:mutbytes low:word range:word pos:word ctx:word value:word ok = err =
++  locals idx:word bit?:word
++  set value 0
++loop:
++  add idx ctx 54
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> done more
++more:
++  drop bit
++  add value value 1
++  lt value 32 ?
++  shr ctx ctx 2
++  add ctx ctx 4
++  jump loop
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/mark.vive b/ports/ffmpeg/h264_cabac/mark.vive
+new file mode 100644
+index 000000000..8a4e4c96a
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/mark.vive
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../h264_entropy/bits.vive
++
++# H.264 7.3.3.3. The first two bytes hold adaptive marking and command count.
++# Each command holds its opcode, long-term argument and wrapped short PicNum.
++proc h264_cabac_mark in src:bytes out:mutbytes start:word limit:word idr:word current:word max_pic:word picture:word next?:word ok = next err =
++  locals pos:word explicit:word count:word op:word short:word long:word at:word mask:word one:word field?:word code?:word
++  call h264_bit_window src start limit ?
++  bytes.len at out
++  le 404 at ?
++  set pos start
++  set count 0
++  set one 1
++  eq idr 0 -> adaptive idr_flags
++idr_flags:
++  # no_output_of_prior_pics_flag precedes long_term_reference_flag.
++  call h264_field src pos limit one field ?
++  drop field
++  call h264_field src pos limit one field ?
++  set explicit 1
++  eq field 0 -> publish idr_long
++idr_long:
++  bytes.store out 2 6 ?
++  bytes.store out 3 0 ?
++  bytes.write out 4 u32le 0 ?
++  set count 1
++  jump publish
++adaptive:
++  call h264_field src pos limit one field ?
++  set explicit field
++  eq explicit 0 -> publish command
++command:
++  call h264_code_num src pos limit code ?
++  set op code
++  drop code
++  eq op 0 -> publish operation
++operation:
++  lt count 67 ?
++  le op 6 ?
++  set short 0
++  set long 0
++  eq op 1 -> short_number short_long_test
++short_long_test:
++  eq op 3 -> short_number long_test
++short_number:
++  call h264_code_num src pos limit code ?
++  sub short current code
++  sub short short 1
++  sub mask max_pic 1
++  and short short mask
++  drop code
++long_test:
++  eq op 1 -> store reset_test
++reset_test:
++  eq op 5 -> store long_number
++long_number:
++  call h264_code_num src pos limit code ?
++  set long code
++  drop code
++  lt long 16 -> store field_test
++field_test:
++  eq op 4 -> max_index field_number
++max_index:
++  eq long 16 ?
++  jump store
++field_number:
++  eq op 2 ?
++  lt picture 3 ?
++  lt long 32 ?
++store:
++  mul at count 6
++  add at at 2
++  bytes.store out at op ?
++  add at at 1
++  bytes.store out at long ?
++  add at at 1
++  bytes.write out at u32le short ?
++  add count count 1
++  jump command
++publish:
++  bytes.store out 0 explicit ?
++  bytes.store out 1 count ?
++  set next pos
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/mmco.vive b/ports/ffmpeg/h264_cabac/mmco.vive
+new file mode 100644
+index 000000000..7df1cd5ea
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/mmco.vive
+@@ -0,0 +1,169 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import dpb.vive
++
++private proc mmco_find_short in shorts:bytes frame:word position:word count:word ok = err =
++  locals at:word candidate:word
++  set position 0
++next:
++  eq position count -> done read
++read:
++  mul at position 5
++  add at at 1
++  bytes.read candidate shorts at u32le ?
++  eq candidate frame -> done advance
++advance:
++  add position position 1
++  jump next
++done:
++  return ok
++end
++
++# Each long slot contains its presence/current flags and frame number.
++private proc mmco_long_bits in longs:bytes first:word stop:word wanted:word bits:word ok = err =
++  locals slot:word at:word flags:word bit:word
++  set bits 0
++  set slot first
++next:
++  eq slot stop -> done read
++read:
++  mul at slot 5
++  bytes.load flags longs at ?
++  and flags flags wanted
++  eq flags 0 -> advance keep
++keep:
++  shl bit 1 slot
++  xor bits bits bit
++advance:
++  add slot slot 1
++  jump next
++done:
++  return ok
++end
++
++# Emit the referenced slot and masks, before FFmpeg changes any picture.
++# Effect 0 is a successful no-op, effects 1--6 are the numbered MMCOs.
++proc h264_mmco_command in shorts:bytes longs:bytes op:word shortnum:word longarg:word picture:word first_same:word current_long:word current_flags:word effect?:word slot?:word target?:word mask?:word ok = effect slot target mask err =
++  locals n:word count:word extra:word action:word which:word dest:word bits:word at:word flags:word frame?:word parity?:word present:word current:word one:word combined:word stop:word
++  bytes.len n shorts
++  divmod count extra n 5 ?
++  eq extra 0 ?
++  le count 32 ?
++  bytes.len n longs
++  eq n 160 ?
++  set action op
++  set which 0
++  set dest 0
++  set bits 0
++  set present 1
++  set current 2
++  set stop 16
++  eq op 1 -> short_ref convert_test
++convert_test:
++  eq op 3 -> short_ref long_test
++short_ref:
++  call h264_dpb_picture shortnum picture frame parity ?
++  call mmco_find_short shorts frame which count ?
++  eq op 1 -> remove_short convert
++remove_short:
++  lt which count ?
++  xor bits parity 3
++  jump publish
++convert:
++  lt longarg 16 ?
++  set dest longarg
++  lt which count -> publish already
++already:
++  mul at longarg 5
++  bytes.load flags longs at ?
++  and flags flags present
++  lt 0 flags ?
++  add at at 1
++  bytes.read flags longs at u32le ?
++  eq flags frame ?
++  jump noop
++long_test:
++  eq op 2 -> remove_long max_test
++remove_long:
++  call h264_dpb_picture longarg picture frame parity ?
++  lt frame 32 ?
++  set which frame
++  mul at which 5
++  bytes.load flags longs at ?
++  and flags flags present
++  eq flags 0 -> noop long_mask
++long_mask:
++  xor bits parity 3
++  jump publish
++max_test:
++  eq op 4 -> truncate reset_test
++truncate:
++  le longarg 16 ?
++  call mmco_long_bits longs longarg stop present bits ?
++  jump publish
++reset_test:
++  eq op 5 -> reset assign
++reset:
++  set at 0
++  call mmco_long_bits longs at stop present bits ?
++  jump publish
++assign:
++  eq op 6 ?
++  eq first_same 0 ?
++  lt longarg 16 ?
++  set which longarg
++  mul at longarg 5
++  bytes.load flags longs at ?
++  and flags flags current
++  eq current_long 0 -> fresh resident
++resident:
++  # FFmpeg releases an existing current long-term slot before binding it again.
++  # Its delayed-frame queue can keep a reference flag after that release.
++  set at 0
++  set stop 32
++  call mmco_long_bits longs at stop current bits ?
++  shl one 1 longarg
++  eq bits one ?
++  set bits picture
++  jump publish
++fresh:
++  eq flags 0 ?
++  and one current_flags picture
++  xor combined current_flags picture
++  xor bits combined one
++  jump publish
++noop:
++  set action 0
++publish:
++  set effect action
++  set slot which
++  set target dest
++  set mask bits
++  return ok
++end
++
++# Without an explicit current long-term assignment, the second field extends
++# its existing short reference; a new picture becomes the most recent short.
++proc h264_mmco_finish in shorts:bytes frame:word picture:word same:word long:word flags:word action?:word reference?:word ok = action reference err =
++  locals n:word count:word extra:word position:word bits:word common:word mode:word
++  eq same 1 -> extend add_short
++extend:
++  set mode 1
++  jump publish
++add_short:
++  eq long 0 ?
++  bytes.len n shorts
++  divmod count extra n 5 ?
++  eq extra 0 ?
++  lt count 32 ?
++  set position 0
++  call mmco_find_short shorts frame position count ?
++  eq position count ?
++  set mode 2
++publish:
++  and common flags picture
++  xor bits flags picture
++  xor bits bits common
++  set action mode
++  set reference bits
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/modify.vive b/ports/ffmpeg/h264_cabac/modify.vive
+new file mode 100644
+index 000000000..f63eec8d2
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/modify.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import dpb.vive
++
++# Pool and active-list descriptors contain one flag byte and a u32 picture ID.
++# The caller preserves the FFmpeg picture references while applying this plan.
++proc h264_ref_modify in pool:bytes active:bytes op:word arg:word previous:word maximum:word picture:word at:word updated?:word slot?:word structure?:word shift?:word ok = updated slot structure shift err =
++  locals n:word count:word residue:word delta:word pred:word id:word frame?:word parity?:word candidate:word off:word mask:word value:word kind:word end:word last:word
++  bytes.len n pool
++  divmod n residue n 5 ?
++  eq residue 0 ?
++  le n 32 ?
++  bytes.len count active
++  divmod count residue count 5 ?
++  eq residue 0 ?
++  le count 32 ?
++  lt at count ?
++  set pred previous
++  eq op 2 -> long_number short_number
++short_number:
++  le op 1 ?
++  add delta arg 1
++  le delta maximum ?
++  eq op 0 -> subtract add_diff
++subtract:
++  sub pred previous delta
++  jump wrap
++add_diff:
++  add pred previous delta
++wrap:
++  sub mask maximum 1
++  and pred pred mask
++  set id pred
++  set kind 1
++  call h264_dpb_picture id picture frame parity ?
++  set candidate n
++short_scan:
++  lt 0 candidate ?
++  sub candidate candidate 1
++  mul off candidate 5
++  bytes.load mask pool off ?
++  and mask mask parity
++  eq mask 0 -> short_scan compare_short
++compare_short:
++  add off off 1
++  bytes.read value pool off u32le ?
++  eq frame value -> insert short_scan
++long_number:
++  set id arg
++  set kind 2
++  call h264_dpb_picture id picture frame parity ?
++  set candidate frame
++  lt candidate n ?
++  mul off candidate 5
++  bytes.load mask pool off ?
++  and mask mask parity
++  lt 0 mask ?
++insert:
++  set end at
++  sub last count 1
++scan:
++  eq end last -> publish compare
++compare:
++  mul off end 5
++  bytes.load mask active off ?
++  eq mask kind -> compare_id advance
++compare_id:
++  add off off 1
++  bytes.read value active off u32le ?
++  eq value id -> publish advance
++advance:
++  add end end 1
++  jump scan
++publish:
++  set updated pred
++  set slot candidate
++  set structure parity
++  set shift end
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/probe.vive b/ports/ffmpeg/h264_cabac/probe.vive
+new file mode 100644
+index 000000000..90414dc3e
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/probe.vive
+@@ -0,0 +1,28 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import bins.vive
++
++# Test export for comparing each arithmetic transition to FFmpeg.
++proc h264_cabac_probe in src:bytes tables:bytes states:mutbytes rc:mutbytes op:word idx:word result?:word ok = result err =
++  locals low:word range:word pos:word safe:word decoded?:word
++  set low 0
++  set range 0
++  set pos 0
++  call cabac_load rc low range pos ?
++  eq op 0 -> context bypass
++context:
++  call cabac_regular src tables states low range pos idx decoded ?
++  jump save
++bypass:
++  eq op 2 -> terminate equal
++equal:
++  select.eq safe op 1 1 0
++  call cabac_bypass src low range pos safe decoded ?
++  jump save
++terminate:
++  set safe 0
++  call cabac_terminate src low range pos safe decoded ?
++save:
++  call cabac_save rc low range pos ?
++  set result decoded
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/quad.vive b/ports/ffmpeg/h264_cabac/quad.vive
+new file mode 100644
+index 000000000..7723a0522
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/quad.vive
+@@ -0,0 +1,37 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import residual.vive
++
++# Four adjacent 4x4 transforms share the CABAC cursor, scan, and quantizers.
++# Each block's decoded count selects the coded-block context of its neighbors.
++proc h264_cabac_quad in src:bytes tables:bytes states:mutbytes rc:mutbytes scan:bytes factors:bytes blocks:mutbytes order:mutbytes nnz:mutbytes max:word cbf_base:word sig_base:word last_base:word abs_base:word first:word wide:word big:word hold:word used?:word ok = used err =
++  locals i:word span:word at:word cell:word left:word top:word col:word row:word ctx:word zero:word count?:word
++  set i 0
++  set zero 0
++  le wide 1 ?
++  shl span 32 wide
++next:
++  eq i 4 -> done block
++block:
++  and col i 1
++  and row i 2
++  shl row row 2
++  add cell first row
++  add cell cell col
++  sub at cell 1
++  bytes.load left nnz at ?
++  sub at cell 8
++  bytes.load top nnz at ?
++  select.lt left 0 left 1 0
++  select.lt top 0 top 2 0
++  add ctx cbf_base left
++  add ctx ctx top
++  mul at i span
++  call h264_cabac_residual src tables states rc scan[0,0] scan[0,0] scan factors blocks[at,span] order max sig_base last_base abs_base zero wide big hold ctx count ?
++  bytes.store nnz cell count ?
++  drop count
++  add i i 1
++  jump next
++done:
++  set used i
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/refs.vive b/ports/ffmpeg/h264_cabac/refs.vive
+new file mode 100644
+index 000000000..480d29187
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/refs.vive
+@@ -0,0 +1,94 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../h264_entropy/bits.vive
++
++# H.264 7.3.3.1. Each command is one operation followed by a 32-bit
++# argument. The terminator consumes a code but does not occupy a slot.
++private proc cabac_ref_list in src:bytes out:mutbytes pos:word limit:word base:word count:word used:word ok = err =
++  locals one:word flag?:word op?:word arg?:word at:word
++  set used 0
++  set one 1
++  call h264_field src pos limit one flag ?
++  eq flag 0 -> done command
++command:
++  call h264_code_num src pos limit op ?
++  eq op 3 -> done modify
++modify:
++  lt used count ?
++  le op 2 ?
++  call h264_code_num src pos limit arg ?
++  le arg 0xffffffff ?
++  mul at used 5
++  add at at base
++  bytes.store out at op ?
++  add at at 1
++  bytes.write out at u32le arg ?
++  drop op
++  drop arg
++  add used used 1
++  jump command
++done:
++  return ok
++end
++
++# Decode the active counts and reference-list commands together. Bytes 0–4
++# carry list_count, ref_count[2] and command_count[2]. Each list then has
++# space for its 32 maximum field references and their modification commands.
++proc h264_cabac_refs in src:bytes out:mutbytes start:word limit:word kind:word picture:word default0:word default1:word next?:word ok = next err =
++  locals pos:word lists:word a:word b:word m0:word m1:word cap:word one:word flag?:word val?:word at:word
++  call h264_bit_window src start limit ?
++  bytes.len at out
++  le 325 at ?
++  set pos start
++  set lists 0
++  set a 0
++  set b 0
++  set m0 0
++  set m1 0
++  eq kind 1 -> publish inter
++inter:
++  set one 1
++  select.eq cap picture 3 16 32
++  select.eq lists kind 3 2 1
++  set a default0
++  set b default1
++  call h264_field src pos limit one flag ?
++  eq flag 0 -> counts override
++override:
++  call h264_code_num src pos limit val ?
++  lt val cap ?
++  add a val 1
++  drop val
++  eq lists 2 -> override_b override_p
++override_b:
++  call h264_code_num src pos limit val ?
++  lt val cap ?
++  add b val 1
++  jump counts
++override_p:
++  set b 1
++counts:
++  lt 0 a ?
++  le a cap ?
++  eq lists 2 -> two_lists one_list
++two_lists:
++  lt 0 b ?
++  le b cap ?
++  jump commands
++one_list:
++  select.lt b cap b 0 b
++commands:
++  set at 5
++  call cabac_ref_list src out pos limit at a m0 ?
++  eq lists 1 -> publish second
++second:
++  set at 165
++  call cabac_ref_list src out pos limit at b m1 ?
++publish:
++  bytes.store out 0 lists ?
++  bytes.store out 1 a ?
++  bytes.store out 2 b ?
++  bytes.store out 3 m0 ?
++  bytes.store out 4 m1 ?
++  set next pos
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/register.patch b/ports/ffmpeg/h264_cabac/register.patch
+new file mode 100644
+index 000000000..90973a624
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/register.patch
+@@ -0,0 +1,1219 @@
++--- a/configure
+++++ b/configure
++@@ -329,4 +329,5 @@
++   --enable-mediafoundation enable encoding via MediaFoundation [auto]
++   --disable-metal          disable Apple Metal framework [autodetect]
+++  --enable-libvive-h264-cabac use checked H.264 CABAC syntax decoding [no]
++   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
++   --enable-ohcodec         enable OpenHarmony Codec support [no]
++@@ -2017,4 +2018,5 @@
++     mbedtls
++     rkmpp
+++    libvive_h264_cabac
++ "
++ 
++@@ -7248,4 +7250,6 @@
++                                die "ERROR: libcelt must be installed and version must be >= 0.11.0."; }
++ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+++enabled libvive_h264_cabac && { require libvive_h264_cabac h264_cabac_vive.h vive_h264_cabac_syntax -lvive_h264_cabac;
+++                                avcodec_extralibs="$avcodec_extralibs libvive_h264_cabac_extralibs"; }
++ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
++ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
++--- a/libavcodec/h264dec.h
+++++ b/libavcodec/h264dec.h
++@@ -620,5 +620,5 @@
++ int ff_h264_decode_mb_cabac(const H264Context *h, H264SliceContext *sl);
++ 
++-void ff_h264_init_cabac_states(const H264Context *h, H264SliceContext *sl);
+++int ff_h264_init_cabac_states(const H264Context *h, H264SliceContext *sl);
++ 
++ void ff_h264_direct_dist_scale_factor(const H264Context *const h, H264SliceContext *sl);
++--- a/libavcodec/h264_cabac.c
+++++ b/libavcodec/h264_cabac.c
++@@ -39,5 +39,10 @@
++ #include "h264_mvpred.h"
++ #include "mpegutils.h"
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_adapter.h"
+++#include "h264_cabac_residual.h"
+++#endif
++ 
+++#if !CONFIG_LIBVIVE_H264_CABAC
++ #if ARCH_X86
++ #include "x86/h264_cabac.c"
++@@ -45,4 +50,5 @@
++ #include "loongarch/h264_cabac.c"
++ #endif
+++#endif
++ 
++ /* Cabac pre state table */
++@@ -1260,7 +1266,6 @@
++ };
++ 
++-void ff_h264_init_cabac_states(const H264Context *h, H264SliceContext *sl)
+++int ff_h264_init_cabac_states(const H264Context *h, H264SliceContext *sl)
++ {
++-    int i;
++     const int8_t (*tab)[2];
++     const int slice_qp = av_clip(sl->qscale - 6*(h->ps.sps->bit_depth_luma-8), 0, 51);
++@@ -1269,6 +1274,12 @@
++     else                                 tab = cabac_context_init_PB[sl->cabac_init_idc];
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    uint64_t used;
+++    if (!vive_h264_cabac_init((const uint8_t *)tab, sizeof(cabac_context_init_I),
+++                              sl->cabac_state, sizeof(sl->cabac_state), slice_qp, &used))
+++        return AVERROR_INVALIDDATA;
+++#else
++     /* calculate pre-state */
++-    for( i= 0; i < 1024; i++ ) {
+++    for (int i = 0; i < 1024; i++ ) {
++         int pre = 2*(((tab[i][0] * slice_qp) >>4 ) + tab[i][1]) - 127;
++ 
++@@ -1279,4 +1290,6 @@
++         sl->cabac_state[i] =  pre;
++     }
+++#endif
+++    return 0;
++ }
++ 
++@@ -1299,5 +1312,28 @@
++     ctx += (h->cur_pic.mb_type[mbb_xy] >> 7) & (h->slice_table[mbb_xy] == sl->slice_num);
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_FIELD, 70 + ctx, 0, NULL);
+++#else
++     return get_cabac_noinline( &sl->cabac, &(sl->cabac_state+70)[ctx] );
+++#endif
+++}
+++
+++static int set_cabac_field_flag(const H264Context *h, H264SliceContext *sl)
+++{
+++    int flag = decode_cabac_field_decoding_flag(h, sl);
+++    if (flag < 0)
+++        return flag;
+++    sl->mb_mbaff = sl->mb_field_decoding_flag = flag;
+++    return 0;
+++}
+++
+++static int decode_cabac_transform_size(H264SliceContext *sl)
+++{
+++    const unsigned ctx = 399 + sl->neighbor_transform_size;
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_TRANSFORM, ctx, 0, NULL);
+++#else
+++    return get_cabac_noinline(&sl->cabac, &sl->cabac_state[ctx]);
+++#endif
++ }
++ 
++@@ -1305,4 +1341,11 @@
++                                       int ctx_base, int intra_slice)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    int flags = 0;
+++    if (intra_slice)
+++        flags = 4 + !!(sl->left_type[LTOP] & (MB_TYPE_INTRA16x16 | MB_TYPE_INTRA_PCM))
+++                  + !!(sl->top_type & (MB_TYPE_INTRA16x16 | MB_TYPE_INTRA_PCM));
+++    return h264_cabac_syntax(sl, H264_CABAC_INTRA_TYPE, ctx_base, flags, NULL);
+++#else
++     uint8_t *state= &sl->cabac_state[ctx_base];
++     int mb_type;
++@@ -1332,4 +1375,5 @@
++     mb_type += 1 * get_cabac_noinline( &sl->cabac, &state[3+2*intra_slice] );
++     return mb_type;
+++#endif
++ }
++ 
++@@ -1368,9 +1412,18 @@
++     if (sl->slice_type_nos == AV_PICTURE_TYPE_B)
++         ctx += 13;
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (!FRAME_MBAFF(h))
+++        return h264_cabac_read_skip(sl, 11 + ctx);
+++    return h264_cabac_syntax(sl, H264_CABAC_SKIP, 11 + ctx, 0, NULL);
+++#else
++     return get_cabac_noinline( &sl->cabac, &sl->cabac_state[11+ctx] );
+++#endif
++ }
++ 
++ static int decode_cabac_mb_intra4x4_pred_mode(H264SliceContext *sl, int pred_mode)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_INTRA_PRED, pred_mode, 0, NULL);
+++#else
++     int mode = 0;
++ 
++@@ -1383,4 +1436,5 @@
++ 
++     return mode + ( mode >= pred_mode );
+++#endif
++ }
++ 
++@@ -1399,4 +1453,7 @@
++         ctx++;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_CHROMA_PRED, ctx, 0, NULL);
+++#else
++     if( get_cabac_noinline( &sl->cabac, &sl->cabac_state[64+ctx] ) == 0 )
++         return 0;
++@@ -1408,8 +1465,12 @@
++     else
++         return 3;
+++#endif
++ }
++ 
++ static int decode_cabac_mb_cbp_luma(H264SliceContext *sl)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_CBP_LUMA, sl->left_cbp, sl->top_cbp, NULL);
+++#else
++     int cbp_b, cbp_a, ctx, cbp = 0;
++ 
++@@ -1426,7 +1487,11 @@
++     cbp += get_cabac_noinline(&sl->cabac, &sl->cabac_state[73 + ctx]) << 3;
++     return cbp;
+++#endif
++ }
++ static int decode_cabac_mb_cbp_chroma(H264SliceContext *sl)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_CBP_CHROMA, sl->left_cbp, sl->top_cbp, NULL);
+++#else
++     int ctx;
++     int cbp_a, cbp_b;
++@@ -1445,8 +1510,12 @@
++     if( cbp_b == 2 ) ctx += 2;
++     return 1 + get_cabac_noinline( &sl->cabac, &sl->cabac_state[77 + ctx] );
+++#endif
++ }
++ 
++ static int decode_cabac_p_mb_sub_type(H264SliceContext *sl)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_P_SUB, 0, 0, NULL);
+++#else
++     if( get_cabac( &sl->cabac, &sl->cabac_state[21] ) )
++         return 0;   /* 8x8 */
++@@ -1456,7 +1525,11 @@
++         return 2;   /* 4x8 */
++     return 3;       /* 4x4 */
+++#endif
++ }
++ static int decode_cabac_b_mb_sub_type(H264SliceContext *sl)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_B_SUB, 0, 0, NULL);
+++#else
++     int type;
++     if( !get_cabac( &sl->cabac, &sl->cabac_state[36] ) )
++@@ -1473,4 +1546,5 @@
++     type +=   get_cabac( &sl->cabac, &sl->cabac_state[39] );
++     return type;
+++#endif
++ }
++ 
++@@ -1479,5 +1553,4 @@
++     int refa = sl->ref_cache[list][scan8[n] - 1];
++     int refb = sl->ref_cache[list][scan8[n] - 8];
++-    int ref  = 0;
++     int ctx  = 0;
++ 
++@@ -1494,4 +1567,8 @@
++     }
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_REF, ctx, 0, NULL);
+++#else
+++    int ref = 0;
++     while( get_cabac( &sl->cabac, &sl->cabac_state[54+ctx] ) ) {
++         ref++;
++@@ -1502,8 +1579,12 @@
++     }
++     return ref;
+++#endif
++ }
++ 
++ static int decode_cabac_mb_mvd(H264SliceContext *sl, int ctxbase, int amvd, int *mvda)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_MVD, ctxbase, amvd, mvda);
+++#else
++     int mvd;
++ 
++@@ -1539,4 +1620,5 @@
++         *mvda=mvd;
++     return get_cabac_bypass_sign( &sl->cabac, -mvd );
+++#endif
++ }
++ 
++@@ -1556,4 +1638,17 @@
++ }
++ 
+++static const uint16_t base_ctx[14] = {85,89,93,97,101,1012,460,464,468,1016,472,476,480,1020};
+++static const int significant_coeff_flag_offset[2][14] = {
+++  { 105+0, 105+15, 105+29, 105+44, 105+47, 402, 484+0, 484+15, 484+29, 660, 528+0, 528+15, 528+29, 718 },
+++  { 277+0, 277+15, 277+29, 277+44, 277+47, 436, 776+0, 776+15, 776+29, 675, 820+0, 820+15, 820+29, 733 }
+++};
+++static const int last_coeff_flag_offset[2][14] = {
+++  { 166+0, 166+15, 166+29, 166+44, 166+47, 417, 572+0, 572+15, 572+29, 690, 616+0, 616+15, 616+29, 748 },
+++  { 338+0, 338+15, 338+29, 338+44, 338+47, 451, 864+0, 864+15, 864+29, 699, 908+0, 908+15, 908+29, 757 }
+++};
+++static const int coeff_abs_level_m1_offset[14] = {
+++    227+0, 227+10, 227+20, 227+30, 227+39, 426, 952+0, 952+10, 952+20, 708, 982+0, 982+10, 982+20, 766
+++};
+++
++ static av_always_inline int get_cabac_cbf_ctx(H264SliceContext *sl,
++                                               int cat, int idx, int max_coeff,
++@@ -1562,5 +1657,4 @@
++     int nza, nzb;
++     int ctx = 0;
++-    static const uint16_t base_ctx[14] = {85,89,93,97,101,1012,460,464,468,1016,472,476,480,1020};
++ 
++     if( is_dc ) {
++@@ -1588,5 +1682,5 @@
++ }
++ 
++-static av_always_inline void
+++static av_always_inline int
++ decode_cabac_residual_internal(const H264Context *h, H264SliceContext *sl,
++                                int16_t *block,
++@@ -1595,15 +1689,4 @@
++                                int is_dc, int chroma422)
++ {
++-    static const int significant_coeff_flag_offset[2][14] = {
++-      { 105+0, 105+15, 105+29, 105+44, 105+47, 402, 484+0, 484+15, 484+29, 660, 528+0, 528+15, 528+29, 718 },
++-      { 277+0, 277+15, 277+29, 277+44, 277+47, 436, 776+0, 776+15, 776+29, 675, 820+0, 820+15, 820+29, 733 }
++-    };
++-    static const int last_coeff_flag_offset[2][14] = {
++-      { 166+0, 166+15, 166+29, 166+44, 166+47, 417, 572+0, 572+15, 572+29, 690, 616+0, 616+15, 616+29, 748 },
++-      { 338+0, 338+15, 338+29, 338+44, 338+47, 451, 864+0, 864+15, 864+29, 699, 908+0, 908+15, 908+29, 757 }
++-    };
++-    static const int coeff_abs_level_m1_offset[14] = {
++-        227+0, 227+10, 227+20, 227+30, 227+39, 426, 952+0, 952+10, 952+20, 708, 982+0, 982+10, 982+20, 766
++-    };
++     static const uint8_t significant_coeff_flag_offset_8x8[2][63] = {
++       { 0, 1, 2, 3, 4, 5, 5, 4, 4, 3, 3, 4, 4, 4, 5, 5,
++@@ -1617,4 +1700,29 @@
++     };
++     static const uint8_t sig_coeff_offset_dc[7] = { 0, 0, 1, 1, 2, 2, 2 };
+++    int coeff_count = 0;
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    const int field = MB_FIELD(sl);
+++    const uint8_t *sig = NULL, *last_map = NULL;
+++    if (!is_dc && max_coeff == 64) {
+++        sig = significant_coeff_flag_offset_8x8[field];
+++        last_map = ff_h264_last_coeff_flag_offset_8x8;
+++    } else if (is_dc && chroma422) {
+++        sig = last_map = sig_coeff_offset_dc;
+++    }
+++    const unsigned cbf = cat == 5 && !CHROMA444(h) ? 1024 : get_cabac_cbf_ctx(sl, cat, n, max_coeff, is_dc);
+++    coeff_count = h264_cabac_read_residual(h, sl, block, cat, scantable, qmul, max_coeff,
+++                                          is_dc && chroma422, cbf, significant_coeff_flag_offset[field][cat],
+++                                          last_coeff_flag_offset[field][cat], coeff_abs_level_m1_offset[cat],
+++                                          sig, last_map);
+++    if (coeff_count < 0)
+++        return coeff_count;
+++    if (!coeff_count) {
+++        if (max_coeff == 64)
+++            fill_rectangle(&sl->non_zero_count_cache[scan8[n]], 2, 2, 8, 0, 1);
+++        else
+++            sl->non_zero_count_cache[scan8[n]] = 0;
+++        return 0;
+++    }
+++#else
++     /* node ctx: 0..3: abslevel1 (with abslevelgt1 == 0).
++      * 4..7: abslevelgt1 + 3 (and abslevel1 doesn't matter).
++@@ -1636,5 +1744,5 @@
++ 
++     int last;
++-    int coeff_count = 0;
+++
++     int node_ctx = 0;
++ 
++@@ -1703,4 +1811,5 @@
++ #endif
++     }
+++#endif
++     av_assert2(coeff_count > 0);
++ 
++@@ -1720,4 +1829,5 @@
++     }
++ 
+++#if !CONFIG_LIBVIVE_H264_CABAC
++ #define STORE_BLOCK(type) \
++     do { \
++@@ -1773,8 +1883,9 @@
++             sl->cabac.bytestream= cc.bytestream;
++ #endif
++-
+++#endif
+++    return 0;
++ }
++ 
++-static av_noinline void decode_cabac_residual_dc_internal(const H264Context *h,
+++static av_noinline int decode_cabac_residual_dc_internal(const H264Context *h,
++                                                           H264SliceContext *sl,
++                                                           int16_t *block,
++@@ -1783,8 +1894,8 @@
++                                                           int max_coeff)
++ {
++-    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 0);
+++    return decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 0);
++ }
++ 
++-static av_noinline void decode_cabac_residual_dc_internal_422(const H264Context *h,
+++static av_noinline int decode_cabac_residual_dc_internal_422(const H264Context *h,
++                                                               H264SliceContext *sl,
++                                                               int16_t *block,
++@@ -1793,8 +1904,8 @@
++                                                               int max_coeff)
++ {
++-    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 1);
+++    return decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 1);
++ }
++ 
++-static av_noinline void decode_cabac_residual_nondc_internal(const H264Context *h,
+++static av_noinline int decode_cabac_residual_nondc_internal(const H264Context *h,
++                                                              H264SliceContext *sl,
++                                                              int16_t *block,
++@@ -1804,5 +1915,5 @@
++                                                              int max_coeff)
++ {
++-    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, qmul, max_coeff, 0, 0);
+++    return decode_cabac_residual_internal(h, sl, block, cat, n, scantable, qmul, max_coeff, 0, 0);
++ }
++ 
++@@ -1819,5 +1930,5 @@
++  * as well as because most blocks have zero CBFs. */
++ 
++-static av_always_inline void decode_cabac_residual_dc(const H264Context *h,
+++static av_always_inline int decode_cabac_residual_dc(const H264Context *h,
++                                                       H264SliceContext *sl,
++                                                       int16_t *block,
++@@ -1826,13 +1937,15 @@
++                                                       int max_coeff)
++ {
+++#if !CONFIG_LIBVIVE_H264_CABAC
++     /* read coded block flag */
++-    if( get_cabac( &sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 1)]) == 0 ) {
+++    if (!get_cabac(&sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 1)])) {
++         sl->non_zero_count_cache[scan8[n]] = 0;
++-        return;
+++        return 0;
++     }
++-    decode_cabac_residual_dc_internal(h, sl, block, cat, n, scantable, max_coeff);
+++#endif
+++    return decode_cabac_residual_dc_internal(h, sl, block, cat, n, scantable, max_coeff);
++ }
++ 
++-static av_always_inline void
+++static av_always_inline int
++ decode_cabac_residual_dc_422(const H264Context *h, H264SliceContext *sl,
++                              int16_t *block,
++@@ -1840,13 +1953,15 @@
++                              int max_coeff)
++ {
+++#if !CONFIG_LIBVIVE_H264_CABAC
++     /* read coded block flag */
++-    if (get_cabac(&sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 1)]) == 0) {
+++    if (!get_cabac(&sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 1)])) {
++         sl->non_zero_count_cache[scan8[n]] = 0;
++-        return;
+++        return 0;
++     }
++-    decode_cabac_residual_dc_internal_422(h, sl, block, cat, n, scantable, max_coeff);
+++#endif
+++    return decode_cabac_residual_dc_internal_422(h, sl, block, cat, n, scantable, max_coeff);
++ }
++ 
++-static av_always_inline void decode_cabac_residual_nondc(const H264Context *h,
+++static av_always_inline int decode_cabac_residual_nondc(const H264Context *h,
++                                                          H264SliceContext *sl,
++                                                          int16_t *block,
++@@ -1856,6 +1971,8 @@
++                                                          int max_coeff)
++ {
+++#if !CONFIG_LIBVIVE_H264_CABAC
++     /* read coded block flag */
++-    if( (cat != 5 || CHROMA444(h)) && get_cabac( &sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 0)]) == 0) {
+++    if ((cat != 5 || CHROMA444(h)) &&
+++        !get_cabac(&sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 0)])) {
++         if( max_coeff == 64 ) {
++             fill_rectangle(&sl->non_zero_count_cache[scan8[n]], 2, 2, 8, 0, 1);
++@@ -1863,10 +1980,57 @@
++             sl->non_zero_count_cache[scan8[n]] = 0;
++         }
++-        return;
+++        return 0;
+++    }
+++#endif
+++    return decode_cabac_residual_nondc_internal(h, sl, block, cat, n, scantable, qmul, max_coeff);
+++}
+++
+++static int decode_cabac_qp_delta(H264SliceContext *sl, int max_qp)
+++{
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    return h264_cabac_syntax(sl, H264_CABAC_QP_DELTA, !!sl->last_qscale_diff, max_qp, NULL);
+++#else
+++    if(get_cabac_noinline( &sl->cabac, &sl->cabac_state[60 + (sl->last_qscale_diff != 0)])){
+++        int val = 1;
+++        int ctx= 2;
+++
+++        while( get_cabac_noinline( &sl->cabac, &sl->cabac_state[60 + ctx] ) ) {
+++            ctx= 3;
+++            val++;
+++            if(val > 2*max_qp){ //prevent infinite loop
+++                av_log(sl->h264->avctx, AV_LOG_ERROR, "cabac decode of qscale diff failed at %d %d\n", sl->mb_x, sl->mb_y);
+++                return AVERROR_INVALIDDATA;
+++            }
+++        }
+++
+++        if( val&0x01 )
+++            val=   (val + 1)>>1 ;
+++        else
+++            val= -((val + 1)>>1);
+++        return val;
++     }
++-    decode_cabac_residual_nondc_internal(h, sl, block, cat, n, scantable, qmul, max_coeff);
+++    return 0;
+++#endif
++ }
++ 
++-static av_always_inline void decode_cabac_luma_residual(const H264Context *h, H264SliceContext *sl,
+++/* The four 4x4 blocks of an 8x8 region are adjacent in coefficient memory. */
+++static av_always_inline int decode_cabac_four(const H264Context *h, H264SliceContext *sl,
+++                                             int16_t *block, int cat, int first,
+++                                             const uint8_t *scan, const uint32_t *qmul, int max)
+++{
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    const int field = MB_FIELD(sl);
+++    return h264_cabac_read_quad(h, sl, block, scan, qmul, max, scan8[first], base_ctx[cat],
+++                               significant_coeff_flag_offset[field][cat], last_coeff_flag_offset[field][cat],
+++                               coeff_abs_level_m1_offset[cat]);
+++#else
+++    for (int i = 0; i < 4; i++)
+++        if (decode_cabac_residual_nondc(h, sl, block + (16*i << h->pixel_shift), cat, first+i, scan, qmul, max) < 0)
+++            return AVERROR_INVALIDDATA;
+++    return 0;
+++#endif
+++}
+++
+++static av_always_inline int decode_cabac_luma_residual(const H264Context *h, H264SliceContext *sl,
++                                                         const uint8_t *scan, const uint8_t *scan8x8,
++                                                         int pixel_shift, int mb_type, int cbp, int p)
++@@ -1881,11 +2045,13 @@
++         AV_ZERO128(sl->mb_luma_dc[p]+16);
++         AV_ZERO128(sl->mb_luma_dc[p]+24);
++-        decode_cabac_residual_dc(h, sl, sl->mb_luma_dc[p], ctx_cat[0][p], LUMA_DC_BLOCK_INDEX+p, scan, 16);
+++        if (decode_cabac_residual_dc(h, sl, sl->mb_luma_dc[p], ctx_cat[0][p], LUMA_DC_BLOCK_INDEX+p, scan, 16) < 0)
+++            return AVERROR_INVALIDDATA;
++ 
++         if( cbp&15 ) {
++             qmul = h->ps.pps->dequant4_coeff[p][qscale];
++-            for( i4x4 = 0; i4x4 < 16; i4x4++ ) {
+++            for( i4x4 = 0; i4x4 < 16; i4x4 += 4 ) {
++                 const int index = 16*p + i4x4;
++-                decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[1][p], index, scan + 1, qmul, 15);
+++                if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[1][p], index, scan + 1, qmul, 15) < 0)
+++                    return AVERROR_INVALIDDATA;
++             }
++         } else {
++@@ -1898,12 +2064,12 @@
++                 if( IS_8x8DCT(mb_type) ) {
++                     const int index = 16*p + 4*i8x8;
++-                    decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[3][p], index,
++-                                                scan8x8, h->ps.pps->dequant8_coeff[cqm][qscale], 64);
+++                    if (decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[3][p], index,
+++                                                scan8x8, h->ps.pps->dequant8_coeff[cqm][qscale], 64) < 0)
+++                        return AVERROR_INVALIDDATA;
++                 } else {
++                     qmul = h->ps.pps->dequant4_coeff[cqm][qscale];
++-                    for( i4x4 = 0; i4x4 < 4; i4x4++ ) {
++-                        const int index = 16*p + 4*i8x8 + i4x4;
++-                        decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[2][p], index, scan, qmul, 16);
++-                    }
+++                    const int index = 16*p + 4*i8x8;
+++                    if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[2][p], index, scan, qmul, 16) < 0)
+++                        return AVERROR_INVALIDDATA;
++                 }
++             } else {
++@@ -1912,4 +2078,5 @@
++         }
++     }
+++    return 0;
++ }
++ 
++@@ -1937,4 +2104,6 @@
++         else
++             skip = decode_cabac_mb_skip(h, sl, sl->mb_x, sl->mb_y );
+++        if (skip < 0)
+++            return skip;
++         /* read skip flags */
++         if( skip ) {
++@@ -1942,6 +2111,6 @@
++                 h->cur_pic.mb_type[mb_xy] = MB_TYPE_SKIP;
++                 sl->next_mb_skipped = decode_cabac_mb_skip(h, sl, sl->mb_x, sl->mb_y+1 );
++-                if(!sl->next_mb_skipped)
++-                    sl->mb_mbaff = sl->mb_field_decoding_flag = decode_cabac_field_decoding_flag(h, sl);
+++                if (sl->next_mb_skipped < 0 || (!sl->next_mb_skipped && set_cabac_field_flag(h, sl) < 0))
+++                    return AVERROR_INVALIDDATA;
++             }
++ 
++@@ -1952,13 +2121,14 @@
++             sl->last_qscale_diff = 0;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            if (!FRAME_MBAFF(h))
+++                return skip;
+++#endif
++             return 0;
++ 
++         }
++     }
++-    if (FRAME_MBAFF(h)) {
++-        if ((sl->mb_y & 1) == 0)
++-            sl->mb_mbaff =
++-            sl->mb_field_decoding_flag = decode_cabac_field_decoding_flag(h, sl);
++-    }
+++    if (FRAME_MBAFF(h) && !(sl->mb_y & 1) && set_cabac_field_flag(h, sl) < 0)
+++        return AVERROR_INVALIDDATA;
++ 
++     sl->prev_mb_skipped = 0;
++@@ -1975,4 +2145,13 @@
++             ctx++;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        mb_type = h264_cabac_syntax(sl, H264_CABAC_B_TYPE, ctx, 0, NULL);
+++        if (mb_type < 0)
+++            return mb_type;
+++        if (mb_type == 23) {
+++            mb_type = decode_cabac_intra_mb_type(sl, 32, 0);
+++            goto decode_intra_mb;
+++        }
+++#else
++         if( !get_cabac_noinline( &sl->cabac, &sl->cabac_state[27+ctx] ) ){
++             mb_type= 0; /* B_Direct_16x16 */
++@@ -1999,7 +2178,19 @@
++             }
++         }
+++#endif
++             partition_count = ff_h264_b_mb_type_info[mb_type].partition_count;
++             mb_type         = ff_h264_b_mb_type_info[mb_type].type;
++     } else if (sl->slice_type_nos == AV_PICTURE_TYPE_P) {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        mb_type = h264_cabac_syntax(sl, H264_CABAC_P_TYPE, 0, 0, NULL);
+++        if (mb_type < 0)
+++            return mb_type;
+++        if (mb_type == 5) {
+++            mb_type = decode_cabac_intra_mb_type(sl, 17, 0);
+++            goto decode_intra_mb;
+++        }
+++        partition_count = ff_h264_p_mb_type_info[mb_type].partition_count;
+++        mb_type = ff_h264_p_mb_type_info[mb_type].type;
+++#else
++         if( get_cabac_noinline( &sl->cabac, &sl->cabac_state[14] ) == 0 ) {
++             /* P-type */
++@@ -2017,4 +2208,5 @@
++             goto decode_intra_mb;
++         }
+++#endif
++     } else {
++         mb_type = decode_cabac_intra_mb_type(sl, 3, 1);
++@@ -2023,4 +2215,6 @@
++         av_assert2(sl->slice_type_nos == AV_PICTURE_TYPE_I);
++ decode_intra_mb:
+++        if (mb_type < 0)
+++            return mb_type;
++         partition_count = 0;
++         cbp                      = ff_h264_i_mb_type_info[mb_type].cbp;
++@@ -2036,4 +2230,7 @@
++         const int mb_size = ff_h264_mb_sizes[sps->chroma_format_idc] *
++                             sps->bit_depth_luma >> 3;
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        int ret = h264_cabac_pcm(sl, mb_size);
+++#else
++         const uint8_t *ptr;
++         int ret;
++@@ -2055,4 +2252,5 @@
++ 
++         ret = ff_init_cabac_decoder(&sl->cabac, ptr, sl->cabac.bytestream_end - ptr);
+++#endif
++         if (ret < 0)
++             return ret;
++@@ -2075,9 +2273,14 @@
++         int i, pred_mode;
++         if( IS_INTRA4x4( mb_type ) ) {
++-            if (dct8x8_allowed && get_cabac_noinline(&sl->cabac, &sl->cabac_state[399 + sl->neighbor_transform_size])) {
+++            int transform = dct8x8_allowed ? decode_cabac_transform_size(sl) : 0;
+++            if (transform < 0)
+++                return transform;
+++            if (transform) {
++                 mb_type |= MB_TYPE_8x8DCT;
++                 for( i = 0; i < 16; i+=4 ) {
++                     int pred = pred_intra_mode(h, sl, i);
++                     int mode = decode_cabac_mb_intra4x4_pred_mode(sl, pred);
+++                    if (mode < 0)
+++                        return mode;
++                     fill_rectangle(&sl->intra4x4_pred_mode_cache[scan8[i]], 2, 2, 8, mode, 1);
++                 }
++@@ -2085,5 +2288,8 @@
++                 for( i = 0; i < 16; i++ ) {
++                     int pred = pred_intra_mode(h, sl, i);
++-                    sl->intra4x4_pred_mode_cache[scan8[i]] = decode_cabac_mb_intra4x4_pred_mode(sl, pred);
+++                    int mode = decode_cabac_mb_intra4x4_pred_mode(sl, pred);
+++                    if (mode < 0)
+++                        return mode;
+++                    sl->intra4x4_pred_mode_cache[scan8[i]] = mode;
++ 
++                     ff_tlog(h->avctx, "i4x4 pred=%d mode=%d\n", pred,
++@@ -2101,6 +2307,8 @@
++         }
++         if(decode_chroma){
++-            h->chroma_pred_mode_table[mb_xy] =
++-            pred_mode                        = decode_cabac_mb_chroma_pre_mode(h, sl);
+++            pred_mode = decode_cabac_mb_chroma_pre_mode(h, sl);
+++            if (pred_mode < 0)
+++                return pred_mode;
+++            h->chroma_pred_mode_table[mb_xy] = pred_mode;
++ 
++             pred_mode= ff_h264_check_intra_pred_mode(h->avctx, sl->top_samples_available,
++@@ -2116,5 +2324,8 @@
++         if (sl->slice_type_nos == AV_PICTURE_TYPE_B ) {
++             for( i = 0; i < 4; i++ ) {
++-                sl->sub_mb_type[i] = decode_cabac_b_mb_sub_type(sl);
+++                int subtype = decode_cabac_b_mb_sub_type(sl);
+++                if (subtype < 0)
+++                    return subtype;
+++                sl->sub_mb_type[i] = subtype;
++                 sub_partition_count[i] = ff_h264_b_sub_mb_type_info[sl->sub_mb_type[i]].partition_count;
++                 sl->sub_mb_type[i]     = ff_h264_b_sub_mb_type_info[sl->sub_mb_type[i]].type;
++@@ -2132,5 +2343,8 @@
++         } else {
++             for( i = 0; i < 4; i++ ) {
++-                sl->sub_mb_type[i] = decode_cabac_p_mb_sub_type(sl);
+++                int subtype = decode_cabac_p_mb_sub_type(sl);
+++                if (subtype < 0)
+++                    return subtype;
+++                sl->sub_mb_type[i] = subtype;
++                 sub_partition_count[i] = ff_h264_p_sub_mb_type_info[sl->sub_mb_type[i]].partition_count;
++                 sl->sub_mb_type[i]     = ff_h264_p_sub_mb_type_info[sl->sub_mb_type[i]].type;
++@@ -2333,7 +2547,13 @@
++ 
++     if( !IS_INTRA16x16( mb_type ) ) {
++-        cbp  = decode_cabac_mb_cbp_luma(sl);
++-        if(decode_chroma)
++-            cbp |= decode_cabac_mb_cbp_chroma(sl) << 4;
+++        cbp = decode_cabac_mb_cbp_luma(sl);
+++        if (cbp < 0)
+++            return cbp;
+++        if (decode_chroma) {
+++            int chroma = decode_cabac_mb_cbp_chroma(sl);
+++            if (chroma < 0)
+++                return chroma;
+++            cbp |= chroma << 4;
+++        }
++     } else {
++         if (!decode_chroma && cbp>15) {
++@@ -2346,5 +2566,8 @@
++ 
++     if( dct8x8_allowed && (cbp&15) && !IS_INTRA( mb_type ) ) {
++-        mb_type |= MB_TYPE_8x8DCT * get_cabac_noinline(&sl->cabac, &sl->cabac_state[399 + sl->neighbor_transform_size]);
+++        int transform = decode_cabac_transform_size(sl);
+++        if (transform < 0)
+++            return transform;
+++        mb_type |= MB_TYPE_8x8DCT * transform;
++     }
++ 
++@@ -2396,26 +2619,12 @@
++         const uint32_t *qmul;
++ 
++-        // decode_cabac_mb_dqp
++-        if(get_cabac_noinline( &sl->cabac, &sl->cabac_state[60 + (sl->last_qscale_diff != 0)])){
++-            int val = 1;
++-            int ctx= 2;
++-            const int max_qp = 51 + 6*(sps->bit_depth_luma-8);
++-
++-            while( get_cabac_noinline( &sl->cabac, &sl->cabac_state[60 + ctx] ) ) {
++-                ctx= 3;
++-                val++;
++-                if(val > 2*max_qp){ //prevent infinite loop
++-                    av_log(h->avctx, AV_LOG_ERROR, "cabac decode of qscale diff failed at %d %d\n", sl->mb_x, sl->mb_y);
++-                    return -1;
++-                }
++-            }
++-
++-            if( val&0x01 )
++-                val=   (val + 1)>>1 ;
++-            else
++-                val= -((val + 1)>>1);
++-            sl->last_qscale_diff = val;
++-            sl->qscale += val;
++-            if (((unsigned)sl->qscale) > max_qp){
+++        const int max_qp = 51 + 6 * (sps->bit_depth_luma - 8);
+++        int delta = decode_cabac_qp_delta(sl, max_qp);
+++        if (delta < -max_qp)
+++            return AVERROR_INVALIDDATA;
+++        sl->last_qscale_diff = delta;
+++        if (delta) {
+++            sl->qscale += delta;
+++            if (((unsigned)sl->qscale) > max_qp) {
++                 if (sl->qscale < 0) sl->qscale += max_qp + 1;
++                 else                sl->qscale -= max_qp + 1;
++@@ -2423,6 +2632,5 @@
++             sl->chroma_qp[0] = get_chroma_qp(h->ps.pps, 0, sl->qscale);
++             sl->chroma_qp[1] = get_chroma_qp(h->ps.pps, 1, sl->qscale);
++-        }else
++-            sl->last_qscale_diff=0;
+++        }
++ 
++         if(IS_INTERLACED(mb_type)){
++@@ -2434,28 +2642,31 @@
++         }
++ 
++-        decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 0);
+++        if (decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 0) < 0)
+++            return AVERROR_INVALIDDATA;
++         if (CHROMA444(h)) {
++-            decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 1);
++-            decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 2);
+++            if (decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 1) < 0)
+++                return AVERROR_INVALIDDATA;
+++            if (decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 2) < 0)
+++                return AVERROR_INVALIDDATA;
++         } else if (CHROMA422(h)) {
++             if( cbp&0x30 ){
++                 int c;
++                 for (c = 0; c < 2; c++)
++-                    decode_cabac_residual_dc_422(h, sl, sl->mb + ((256 + 16*16*c) << pixel_shift), 3,
+++                    if (decode_cabac_residual_dc_422(h, sl, sl->mb + ((256 + 16*16*c) << pixel_shift), 3,
++                                                  CHROMA_DC_BLOCK_INDEX + c,
++-                                                 ff_h264_chroma422_dc_scan, 8);
+++                                                 ff_h264_chroma422_dc_scan, 8) < 0)
+++                        return AVERROR_INVALIDDATA;
++             }
++ 
++             if( cbp&0x20 ) {
++-                int c, i, i8x8;
+++                int c, i8x8;
++                 for( c = 0; c < 2; c++ ) {
++                     int16_t *mb = sl->mb + (16*(16 + 16*c) << pixel_shift);
++                     qmul = h->ps.pps->dequant4_coeff[c+1+(IS_INTRA( mb_type ) ? 0:3)][sl->chroma_qp[c]];
++                     for (i8x8 = 0; i8x8 < 2; i8x8++) {
++-                        for (i = 0; i < 4; i++) {
++-                            const int index = 16 + 16 * c + 8*i8x8 + i;
++-                            decode_cabac_residual_nondc(h, sl, mb, 4, index, scan + 1, qmul, 15);
++-                            mb += 16<<pixel_shift;
++-                        }
+++                        const int index = 16 + 16 * c + 8*i8x8;
+++                        if (decode_cabac_four(h, sl, mb, 4, index, scan + 1, qmul, 15) < 0)
+++                            return AVERROR_INVALIDDATA;
+++                        mb += 64<<pixel_shift;
++                     }
++                 }
++@@ -2468,16 +2679,16 @@
++                 int c;
++                 for (c = 0; c < 2; c++)
++-                    decode_cabac_residual_dc(h, sl, sl->mb + ((256 + 16 * 16 * c) << pixel_shift),
++-                                             3, CHROMA_DC_BLOCK_INDEX + c, ff_h264_chroma_dc_scan, 4);
+++                    if (decode_cabac_residual_dc(h, sl, sl->mb + ((256 + 16 * 16 * c) << pixel_shift),
+++                                             3, CHROMA_DC_BLOCK_INDEX + c, ff_h264_chroma_dc_scan, 4) < 0)
+++                        return AVERROR_INVALIDDATA;
++             }
++ 
++             if( cbp&0x20 ) {
++-                int c, i;
+++                int c;
++                 for( c = 0; c < 2; c++ ) {
++                     qmul = h->ps.pps->dequant4_coeff[c+1+(IS_INTRA( mb_type ) ? 0:3)][sl->chroma_qp[c]];
++-                    for( i = 0; i < 4; i++ ) {
++-                        const int index = 16 + 16 * c + i;
++-                        decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), 4, index, scan + 1, qmul, 15);
++-                    }
+++                    const int index = 16 + 16 * c;
+++                    if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), 4, index, scan + 1, qmul, 15) < 0)
+++                        return AVERROR_INVALIDDATA;
++                 }
++             } else {
++--- a/libavcodec/h264_slice.c
+++++ b/libavcodec/h264_slice.c
++@@ -44,4 +44,8 @@
++ #include "golomb.h"
++ #include "mathops.h"
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_adapter.h"
+++#include "h264_cabac_ref_adapter.h"
+++#endif
++ #include "mpegutils.h"
++ #include "rectangle.h"
++@@ -1815,16 +1819,25 @@
++         sl->direct_spatial_mv_pred = get_bits1(&sl->gb);
++ 
++-    ret = ff_h264_parse_ref_count(&sl->list_count, sl->ref_count,
++-                                  &sl->gb, pps, sl->slice_type_nos,
++-                                  picture_structure, h->avctx);
++-    if (ret < 0)
++-        return ret;
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (pps->cabac) {
+++        ret = h264_cabac_parse_refs(sl, nal, pps, picture_structure);
+++        if (ret < 0)
+++            return ret;
+++    } else
+++#endif
+++    {
+++        ret = ff_h264_parse_ref_count(&sl->list_count, sl->ref_count,
+++                                      &sl->gb, pps, sl->slice_type_nos,
+++                                      picture_structure, h->avctx);
+++        if (ret < 0)
+++            return ret;
++ 
++-    if (sl->slice_type_nos != AV_PICTURE_TYPE_I) {
++-       ret = ff_h264_decode_ref_pic_list_reordering(sl, h->avctx);
++-       if (ret < 0) {
++-           sl->ref_count[1] = sl->ref_count[0] = 0;
++-           return ret;
++-       }
+++        if (sl->slice_type_nos != AV_PICTURE_TYPE_I) {
+++           ret = ff_h264_decode_ref_pic_list_reordering(sl, h->avctx);
+++           if (ret < 0) {
+++               sl->ref_count[1] = sl->ref_count[0] = 0;
+++               return ret;
+++           }
+++        }
++     }
++ 
++@@ -1846,9 +1859,36 @@
++     sl->explicit_ref_marking = 0;
++     if (nal->ref_idc) {
++-        ret = ff_h264_decode_ref_pic_marking(sl, &sl->gb, nal, h->avctx);
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        if (pps->cabac && h264_cabac_parse_marking(sl, nal))
+++            ret = 0;
+++        else
+++#endif
+++            ret = ff_h264_decode_ref_pic_marking(sl, &sl->gb, nal, h->avctx);
++         if (ret < 0 && (h->avctx->err_recognition & AV_EF_EXPLODE))
++             return AVERROR_INVALIDDATA;
++     }
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (pps->cabac) {
+++        uint8_t tail[5];
+++        uint64_t next;
+++        int start = get_bits_count(&sl->gb);
+++        if (!vive_h264_cabac_header(nal->data, get_bits_bytesize(&sl->gb, 1), tail, sizeof(tail),
+++                                    start, nal->size_bits, sl->slice_type, pps->init_qp, sps->bit_depth_luma,
+++                                    pps->deblocking_filter_parameters_present, &next))
+++            return AVERROR_INVALIDDATA;
+++        skip_bits_long(&sl->gb, next - start);
+++        if (sl->slice_type_nos != AV_PICTURE_TYPE_I)
+++            sl->cabac_init_idc = tail[0];
+++        sl->last_qscale_diff = 0;
+++        sl->qscale = tail[1];
+++        sl->chroma_qp[0] = get_chroma_qp(pps, 0, sl->qscale);
+++        sl->chroma_qp[1] = get_chroma_qp(pps, 1, sl->qscale);
+++        sl->deblocking_filter = tail[2];
+++        sl->slice_alpha_c0_offset = (int8_t)tail[3];
+++        sl->slice_beta_offset = (int8_t)tail[4];
+++        return 0;
+++    }
+++#endif
++     if (sl->slice_type_nos != AV_PICTURE_TYPE_I && pps->cabac) {
++         tmp = get_ue_golomb_31(&sl->gb);
++@@ -2601,11 +2641,19 @@
++ 
++         /* init cabac */
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        ret = h264_cabac_start(&sl->cabac,
+++                              sl->gb.buffer + get_bits_count(&sl->gb) / 8,
+++                              (get_bits_left(&sl->gb) + 7) / 8);
+++#else
++         ret = ff_init_cabac_decoder(&sl->cabac,
++                               sl->gb.buffer + get_bits_count(&sl->gb) / 8,
++                               (get_bits_left(&sl->gb) + 7) / 8);
+++#endif
++         if (ret < 0)
++             return ret;
++ 
++-        ff_h264_init_cabac_states(h, sl);
+++        ret = ff_h264_init_cabac_states(h, sl);
+++        if (ret < 0)
+++            return ret;
++ 
++         for (;;) {
++@@ -2634,5 +2682,12 @@
++                 sl->mb_y--;
++             }
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            /* A non-MBAFF skip has already consumed its terminal bin. */
+++            eos = ret > 0 ? ret == H264_CABAC_SKIP_LAST : h264_cabac_end(&sl->cabac);
+++            if (eos < 0)
+++                return eos;
+++#else
++             eos = get_cabac_terminate(&sl->cabac);
+++#endif
++ 
++             if ((h->workaround_bugs & FF_BUG_TRUNCATED) &&
++--- a/libavcodec/h264_refs.c
+++++ b/libavcodec/h264_refs.c
++@@ -34,6 +34,10 @@
++ #include "golomb.h"
++ #include "mpegutils.h"
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_dpb_adapter.h"
+++#endif
+++
++ #include <assert.h>
++ 
++ static void pic_as_field(H264Ref *pic, const int parity)
++@@ -122,6 +126,13 @@
++     return out_i;
++ }
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_lists_adapter.h"
+++#include "h264_cabac_views_adapter.h"
+++#else
+++#define h264_cabac_default_refs(h, ...) build_def_list(__VA_ARGS__)
+++#endif
+++
++ static int mismatches_ref(const H264Context *h, const H264Picture *pic)
++ {
++     const AVFrame *f = pic->f;
++@@ -144,14 +155,29 @@
++         else
++             cur_poc = h->cur_pic_ptr->poc;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        uint8_t order[32];
+++        uint64_t past, total;
+++        const int ranked = h264_cabac_ref_order(h, cur_poc, order, &past, &total);
+++#endif
++         for (int list = 0; list < 2; list++) {
++-            len  = add_sorted(sorted,       h->short_ref, h->short_ref_count, cur_poc, 1 ^ list);
++-            len += add_sorted(sorted + len, h->short_ref, h->short_ref_count, cur_poc, 0 ^ list);
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            if (ranked) {
+++                unsigned split = list ? past : 0;
+++                len = 0;
+++                for (unsigned i = split; i < total; i++) sorted[len++] = h->short_ref[order[i]];
+++                for (unsigned i = 0; i < split; i++) sorted[len++] = h->short_ref[order[i]];
+++            } else
+++#endif
+++            {
+++                len  = add_sorted(sorted,       h->short_ref, h->short_ref_count, cur_poc, 1 ^ list);
+++                len += add_sorted(sorted + len, h->short_ref, h->short_ref_count, cur_poc, 0 ^ list);
+++            }
++             av_assert0(len <= 32);
++ 
++-            len  = build_def_list(sl->ref_list[list], FF_ARRAY_ELEMS(sl->ref_list[0]),
+++            len  = h264_cabac_default_refs(h, sl->ref_list[list], FF_ARRAY_ELEMS(sl->ref_list[0]),
++                                   sorted, len, 0, h->picture_structure);
++-            len += build_def_list(sl->ref_list[list] + len,
+++            len += h264_cabac_default_refs(h, sl->ref_list[list] + len,
++                                   FF_ARRAY_ELEMS(sl->ref_list[0]) - len,
++                                   h->long_ref, 16, 1, h->picture_structure);
++             av_assert0(len <= 32);
++@@ -160,7 +186,11 @@
++             lens[list] = len;
++         }
++ 
++-        if (lens[0] == lens[1] && lens[1] > 1) {
+++        if (lens[0] == lens[1] && lens[1] > 1
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            && !h264_cabac_equal_ref_lists(h, sl, lens[0])
+++#endif
+++        ) {
++             int i;
++             for (i = 0; i < lens[0] &&
++                         sl->ref_list[0][i].parent->f->buf[0]->buffer ==
++@@ -170,9 +200,9 @@
++             }
++         }
++     } else {
++-        len  = build_def_list(sl->ref_list[0], FF_ARRAY_ELEMS(sl->ref_list[0]),
+++        len  = h264_cabac_default_refs(h, sl->ref_list[0], FF_ARRAY_ELEMS(sl->ref_list[0]),
++                               h->short_ref, h->short_ref_count, 0, h->picture_structure);
++-        len += build_def_list(sl->ref_list[0] + len,
+++        len += h264_cabac_default_refs(h, sl->ref_list[0] + len,
++                               FF_ARRAY_ELEMS(sl->ref_list[0]) - len,
++                               h-> long_ref, 16, 1, h->picture_structure);
++         av_assert0(len <= 32);
++@@ -254,6 +284,14 @@
++  */
++ static int pic_num_extract(const H264Context *h, int pic_num, int *structure)
++ {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    uint64_t index, resolved;
+++    if (h->ps.pps && h->ps.pps->cabac &&
+++        vive_h264_dpb_picture(pic_num, h->picture_structure, &index, &resolved)) {
+++        *structure = resolved;
+++        return index;
+++    }
+++#endif
++     *structure = h->picture_structure;
++     if (FIELD_PICTURE(h)) {
++         if (!(pic_num & 1))
++@@ -268,6 +306,10 @@
++ static void h264_fill_mbaff_ref_list(H264SliceContext *sl)
++ {
++     for (int list = 0; list < sl->list_count; list++) {
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        if (h264_cabac_mbaff_fields(sl, list))
+++            continue;
+++#endif
++         for (int i = 0; i < sl->ref_count[list]; i++) {
++             const H264Ref *frame = &sl->ref_list[list][i];
++             H264Ref *field = &sl->ref_list[list][16 + 2 * i];
++@@ -288,6 +330,10 @@
++         }
++     }
++ }
+++
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_modify_adapter.h"
+++#endif
++ 
++ int ff_h264_build_ref_list(H264Context *h, H264SliceContext *sl)
++ {
++@@ -306,6 +352,10 @@
++             int i, pic_structure;
++             H264Picture *ref = NULL;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            if (h264_cabac_modify_ref(h, sl, list, index, modification_of_pic_nums_idc, val, &pred))
+++                continue;
+++#endif
++             switch (modification_of_pic_nums_idc) {
++             case 0:
++             case 1: {
++@@ -590,6 +640,10 @@
++     MMCO *mmco = h->mmco;
++     int nb_mmco = 0;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (h264_cabac_dpb_window(h))
+++        return;
+++#endif
++     if (h->short_ref_count &&
++         h->long_ref_count + h->short_ref_count >= h->ps.sps->ref_frame_count &&
++         !(FIELD_PICTURE(h) && !h->first_field && h->cur_pic_ptr->reference)) {
++@@ -607,6 +661,10 @@
++     h->nb_mmco = nb_mmco;
++ }
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_mmco_adapter.h"
+++#endif
+++
++ int ff_h264_execute_ref_pic_marking(H264Context *h)
++ {
++     MMCO *mmco = h->mmco;
++@@ -632,6 +690,10 @@
++             av_log(h->avctx, AV_LOG_DEBUG, "mmco:%d %d %d\n", h->mmco[i].opcode,
++                    h->mmco[i].short_pic_num, h->mmco[i].long_arg);
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        if (h264_cabac_mmco(h, &mmco[i], &current_ref_assigned))
+++            continue;
+++#endif
++         switch (mmco[i].opcode) {
++         case MMCO_SHORT2UNUSED:
++         case MMCO_SHORT2LONG: {
++@@ -733,7 +795,11 @@
++         }
++     }
++ 
++-    if (!current_ref_assigned) {
+++    if (!current_ref_assigned
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        && !h264_cabac_finish_mmco(h)
+++#endif
+++       ) {
++         /* Second field of complementary field pair; the first field of
++          * which is already referenced. If short referenced, it
++          * should be first entry in short_ref. If not, it must exist
++diff --git a/libavcodec/h264_direct.c b/libavcodec/h264_direct.c
++--- a/libavcodec/h264_direct.c
+++++ b/libavcodec/h264_direct.c
++@@ -34,6 +34,12 @@
++ 
++ #include <assert.h>
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++#include "h264_cabac_temporal_adapter.h"
+++#include "h264_cabac_direct_refs_adapter.h"
+++#include "h264_cabac_direct_cache_adapter.h"
+++#endif
+++
++ static int get_scale_factor(const H264SliceContext *sl,
++                             int poc, int poc1, int i)
++ {
++@@ -70,11 +76,20 @@
++         for (field = 0; field < 2; field++) {
++             const int poc  = h->cur_pic_ptr->field_poc[field];
++             const int poc1 = sl->ref_list[1][0].parent->field_poc[field];
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            if (h264_cabac_scale_list(sl, poc, poc1, 16, 2 * sl->ref_count[0], field,
+++                                     sl->dist_scale_factor_field[field]))
+++                continue;
+++#endif
++             for (i = 0; i < 2 * sl->ref_count[0]; i++)
++                 sl->dist_scale_factor_field[field][i ^ field] =
++                     get_scale_factor(sl, poc, poc1, i + 16);
++         }
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (h264_cabac_scale_list(sl, poc, poc1, 0, sl->ref_count[0], 0, sl->dist_scale_factor))
+++        return;
+++#endif
++     for (i = 0; i < sl->ref_count[0]; i++)
++         sl->dist_scale_factor[i] = get_scale_factor(sl, poc, poc1, i);
++ }
++@@ -89,6 +104,10 @@
++     int end    = mbafi ? 16 + 2 * sl->ref_count[0] : sl->ref_count[0];
++     int interl = mbafi || h->picture_structure != PICT_FRAME;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (h264_cabac_colmap(h, sl, map, list, field, colfield, mbafi))
+++        return;
+++#endif
++     /* bogus; fills in for missing frames */
++     memset(map[list], 0, sizeof(map[list]));
++ 
++@@ -130,6 +149,10 @@
++     if (!h->setup_finished) {
++         for (list = 0; list < sl->list_count; list++) {
++             cur->ref_count[sidx][list] = sl->ref_count[list];
+++#if CONFIG_LIBVIVE_H264_CABAC
+++            if (h264_cabac_direct_ids(h, sl, list, cur->ref_poc[sidx][list]))
+++                continue;
+++#endif
++             for (int j = 0; j < sl->ref_count[list]; j++)
++                 cur->ref_poc[sidx][list][j] = 4 * sl->ref_list[list][j].parent->frame_num +
++                                                  (sl->ref_list[list][j].reference & 3);
++@@ -152,6 +175,9 @@
++     if (sl->list_count != 2 || !sl->ref_count[1])
++         return;
++ 
+++#if CONFIG_LIBVIVE_H264_CABAC
+++    if (!h264_cabac_direct_colocated(h, sl, &sidx, &ref1sidx))
+++#endif
++     if (h->picture_structure == PICT_FRAME) {
++         int cur_poc  = h->cur_pic_ptr->poc;
++         const int *col_poc = sl->ref_list[1][0].parent->field_poc;
++@@ -594,6 +620,12 @@
++             dist_scale_factor   = sl->dist_scale_factor_field[sl->mb_y & 1];
++         }
++         ref_offset = (sl->ref_list[1][0].parent->mbaff << 4) & (mb_type_col[0] >> 3);
+++#if CONFIG_LIBVIVE_H264_CABAC
+++        if (h264_cabac_motion_cache(h, sl, *mb_type, mb_type_col, is_b8x8, sub_mb_type, b8_stride,
+++                                   b4_stride, l1ref0, l1ref1, l1mv0, l1mv1, map_col_to_list0,
+++                                   dist_scale_factor, ref_offset))
+++            return;
+++#endif
++ 
++         if (IS_INTERLACED(*mb_type) != IS_INTERLACED(mb_type_col[0])) {
++             int y_shift = 2 * !IS_INTERLACED(*mb_type);
+diff --git a/ports/ffmpeg/h264_cabac/residual.vive b/ports/ffmpeg/h264_cabac/residual.vive
+new file mode 100644
+index 000000000..e8478e480
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/residual.vive
+@@ -0,0 +1,192 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Adapted from FFmpeg's CABAC residual decoder, copyright Michael Niedermayer.
++import bins.vive
++
++# H.264 tables 9-34 through 9-43 select significant and last context offsets.
++# A 4x4 block uses its scan position directly. The mapped 8x8 and chroma
++# 4:2:2 DC scans receive their offsets from FFmpeg's immutable tables.
++private proc cabac_significance in src:bytes tables:bytes states:mutbytes sig_offsets:bytes last_offsets:bytes order:mutbytes low:word range:word pos:word max:word sig_base:word last_base:word count:word ok = err =
++  locals i:word end:word mapped:word offset:word ctx:word bit?:word
++  set i 0
++  set count 0
++  sub end max 1
++  bytes.len mapped sig_offsets
++scan:
++  eq i end -> implicit significant
++significant:
++  eq mapped 0 -> linear mapped_sig
++linear:
++  set offset i
++  jump sig
++mapped_sig:
++  bytes.load offset sig_offsets i ?
++sig:
++  add ctx sig_base offset
++  call cabac_regular src tables states low range pos ctx bit ?
++  eq bit 0 -> skip found
++found:
++  drop bit
++  bytes.store order count i ?
++  add count count 1
++  eq mapped 0 -> last mapped_last
++mapped_last:
++  bytes.load offset last_offsets i ?
++last:
++  add ctx last_base offset
++  call cabac_regular src tables states low range pos ctx bit ?
++  eq bit 1 -> done skip
++skip:
++  drop bit
++  add i i 1
++  jump scan
++implicit:
++  bytes.store order count i ?
++  add count count 1
++done:
++  return ok
++end
++
++private proc cabac_level in src:bytes tables:bytes states:mutbytes low:word range:word pos:word base:word node:word dc422:word hold:word level:word ok = err =
++  locals ctx:word delta:word cap:word bit?:word k:word zero:word negative:word
++  add delta node 1
++  select.lt delta node 4 delta 0
++  add ctx base delta
++  call cabac_regular src tables states low range pos ctx bit ?
++  eq bit 0 -> one greater
++one:
++  drop bit
++  add delta node 1
++  select.lt node node 3 delta node
++  set level 1
++  jump sign
++greater:
++  drop bit
++  add delta node 2
++  select.lt delta node 4 5 delta
++  select.eq cap dc422 0 9 8
++  select.lt delta cap delta cap delta
++  add ctx base delta
++  add delta node 1
++  select.lt delta 7 delta 7 delta
++  select.lt node node 4 4 delta
++  set level 2
++unary:
++  eq level 15 -> exp_start unary_bin
++unary_bin:
++  call cabac_regular src tables states low range pos ctx bit ?
++  eq bit 0 -> unary_done unary_more
++unary_more:
++  drop bit
++  add level level 1
++  jump unary
++unary_done:
++  drop bit
++  jump sign
++exp_start:
++  set k 0
++exp:
++  call cabac_bypass src low range pos hold bit ?
++  eq bit 0 -> suffix exp_one
++exp_one:
++  eq k 23 -> suffix exp_next
++exp_next:
++  drop bit
++  add k k 1
++  jump exp
++suffix:
++  drop bit
++  set level 1
++suffix_loop:
++  eq k 0 -> bias suffix_bit
++suffix_bit:
++  sub k k 1
++  call cabac_bypass src low range pos hold bit ?
++  shl level level 1
++  add level level bit
++  drop bit
++  jump suffix_loop
++bias:
++  add level level 14
++sign:
++  sub negative 0 level
++  set zero 0
++  call cabac_bypass src low range pos zero bit ?
++  select.eq level bit 0 level negative
++  return ok
++end
++
++private proc cabac_store_level in factors:bytes plane:mutbytes j:word value:word wide:word big:word ok = err =
++  locals at:word size:word scale:word
++  bytes.len size factors
++  eq size 0 -> store scaled
++scaled:
++  shl at j 2
++  eq big 0 -> factor_le factor_be
++factor_le:
++  bytes.read scale factors at u32le ?
++  jump dequant
++factor_be:
++  bytes.read scale factors at u32be ?
++dequant:
++  mul value value scale
++  add value value 32
++  sar value value 6 32
++store:
++  eq wide 0 -> narrow full
++narrow:
++  shl at j 1
++  and value value 65535
++  eq big 0 -> u16le u16be
++u16le:
++  bytes.write plane at u16le value ?
++  return ok
++u16be:
++  bytes.write plane at u16be value ?
++  return ok
++full:
++  shl at j 2
++  and value value 0xffffffff
++  eq big 0 -> u32le u32be
++u32le:
++  bytes.write plane at u32le value ?
++  return ok
++u32be:
++  bytes.write plane at u32be value ?
++  return ok
++end
++
++# Decode a transform block, including the coded-block flag unless cbf=1024.
++# Each selected coefficient is scattered via the native scan. Other cells
++# retain their values, including transform DCs shared with later AC calls.
++proc h264_cabac_residual in src:bytes tables:bytes states:mutbytes rc:mutbytes sig_offsets:bytes last_offsets:bytes scan:bytes factors:bytes plane:mutbytes order:mutbytes max:word sig_base:word last_base:word abs_base:word dc422:word wide:word big:word hold:word cbf:word total?:word ok = total err =
++  locals low:word range:word pos:word count:word left:word node:word index:word j:word value:word flag?:word
++  lt 0 max ?
++  le max 64 ?
++  set low 0
++  set range 0
++  set pos 0
++  set count 0
++  call cabac_load rc low range pos ?
++  eq cbf 1024 -> significance coded_flag
++coded_flag:
++  call cabac_regular src tables states low range pos cbf flag ?
++  eq flag 0 -> done significance
++significance:
++  call cabac_significance src tables states sig_offsets last_offsets order low range pos max sig_base last_base count ?
++  set left count
++  set node 0
++levels:
++  eq left 0 -> done coefficient
++coefficient:
++  sub left left 1
++  bytes.load index order left ?
++  bytes.load j scan index ?
++  set value 0
++  call cabac_level src tables states low range pos abs_base node dc422 hold value ?
++  call cabac_store_level factors plane j value wide big ?
++  jump levels
++done:
++  call cabac_save rc low range pos ?
++  set total count
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/slice.vive b/ports/ffmpeg/h264_cabac/slice.vive
+new file mode 100644
+index 000000000..15e6f55af
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/slice.vive
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../h264_entropy/bits.vive
++
++private proc slice_signed in src:bytes pos:word limit:word value?:word ok = value err =
++  locals code?:word odd:word magnitude:word positive:word negative:word
++  call h264_code_num src pos limit code ?
++  and odd code 1
++  shr magnitude code 1
++  add positive magnitude 1
++  sub negative 0 magnitude
++  select.eq value odd 0 negative positive
++  return ok
++end
++
++private proc filter_offset in src:bytes pos:word limit:word value:word ok = err =
++  locals delta?:word shifted:word
++  call slice_signed src pos limit delta ?
++  add shifted delta 6
++  le shifted 12 ?
++  shl shifted delta 1
++  and value shifted 255
++  return ok
++end
++
++# H.264 7.3.3. From reference-picture marking through the first bit after
++# the deblocking parameters. Filtering uses FFmpeg's internal 0/1/2 modes.
++proc h264_cabac_header in src:bytes out:mutbytes start:word limit:word kind:word init_qp:word depth:word deblock:word next?:word ok = next err =
++  locals pos:word table:word idc?:word delta?:word qp:word qp_max:word filter:word alpha:word beta:word field?:word key:word
++  call h264_bit_window src start limit ?
++  bytes.len key out
++  le 5 key ?
++  set pos start
++  set table 3
++  set filter 1
++  set alpha 0
++  set beta 0
++  # AVPictureType I=1, SI=5. Only non-intra slices select a table.
++  and key kind 3
++  eq key 1 -> quant select_table
++select_table:
++  call h264_code_num src pos limit idc ?
++  le idc 2 ?
++  set table idc
++  drop idc
++quant:
++  call slice_signed src pos limit delta ?
++  add qp init_qp delta
++  drop delta
++  sub qp_max depth 8
++  mul qp_max qp_max 6
++  add qp_max qp_max 51
++  le qp qp_max ?
++  eq kind 6 -> sp switch_test
++sp:
++  set key 1
++  call h264_field src pos limit key field ?
++  drop field
++  jump switch_delta
++switch_test:
++  eq kind 5 -> switch_delta filter_test
++switch_delta:
++  call slice_signed src pos limit delta ?
++  drop delta
++filter_test:
++  eq deblock 0 -> publish filter_idc
++filter_idc:
++  call h264_code_num src pos limit idc ?
++  le idc 2 ?
++  eq idc 1 -> disabled offsets
++disabled:
++  set filter 0
++  jump publish
++offsets:
++  select.eq filter idc 0 1 2
++  call filter_offset src pos limit alpha ?
++  call filter_offset src pos limit beta ?
++publish:
++  bytes.store out 0 table ?
++  bytes.store out 1 qp ?
++  bytes.store out 2 filter ?
++  bytes.store out 3 alpha ?
++  bytes.store out 4 beta ?
++  set next pos
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/start.vive b/ports/ffmpeg/h264_cabac/start.vive
+new file mode 100644
+index 000000000..20ad5c90d
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/start.vive
+@@ -0,0 +1,55 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import bins.vive
++
++# FFmpeg's 16-bit reader seeds low from two or three bytes according to the
++# address alignment, so every subsequent pair refill starts aligned.
++proc h264_cabac_start in src:bytes rc:mutbytes odd:word used?:word ok = used err =
++  locals a:word b:word low:word range:word pos:word limit:word
++  bytes.load a src 0 ?
++  bytes.load b src 1 ?
++  shl low a 18
++  shl b b 10
++  add low low b
++  set range 510
++  eq odd 0 -> even odd_start
++even:
++  add low low 512
++  set pos 2
++  jump check
++odd_start:
++  bytes.load a src 2 ?
++  shl a a 2
++  add low low a
++  add low low 2
++  set pos 3
++check:
++  shl limit range 17
++  le low limit ?
++  call cabac_save rc low range pos ?
++  set used pos
++  return ok
++end
++
++# I_PCM's uncompressed samples start before the arithmetic reader's byte
++# cursor when low is carrying bits from a prefetched byte pair.
++proc h264_cabac_pcm in src:bytes rc:bytes size:word first?:word next?:word ok = first next err =
++  locals low:word pos:word n:word a:word b:word at:word end:word
++  bytes.read low rc 0 u32le ?
++  bytes.read pos rc 8 u32le ?
++  and a low 1
++  and b low 511
++  select.eq b b 0 0 1
++  add a a b
++  le a pos ?
++  sub at pos a
++  bytes.len n src
++  le 4 n ?
++  sub n n 4
++  le at n ?
++  sub a n at
++  le size a ?
++  add end at size
++  set first at
++  set next end
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/syntax.vive b/ports/ffmpeg/h264_cabac/syntax.vive
+new file mode 100644
+index 000000000..8b7fa16b0
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/syntax.vive
+@@ -0,0 +1,300 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import inter.vive
++
++# Initialize four packed (m,n) contexts at a time. Each 16-bit lane remains
++# below 8192 through the multiply and bias operations, with no cross-lane carry.
++proc h264_cabac_init in params:bytes states:mutbytes qp:word used?:word ok = used err =
++  locals i:word at:word pairs:word slopes:word offsets:word bias:word pre:word lane:word mask:word delta:word packed:word
++  le qp 51 ?
++  # Replacing m,n with m+128,n+128 adds 16*qp+256 after scaling.
++  # 3713 = 4096-256-127 leaves a +4096 bias for the sign test.
++  shl bias qp 4
++  sub bias 3713 bias
++  mul bias bias 0x0001000100010001
++  set i 0
++loop:
++  eq i 1024 -> done group
++group:
++  shl at i 1
++  bytes.read pairs params at u64le ?
++  and slopes pairs 0x00ff00ff00ff00ff
++  xor slopes slopes 0x0080008000800080
++  mul slopes slopes qp
++  shr slopes slopes 4
++  and slopes slopes 0x03ff03ff03ff03ff
++  shr offsets pairs 8
++  and offsets offsets 0x00ff00ff00ff00ff
++  xor offsets offsets 0x0080008000800080
++  add pre slopes offsets
++  shl pre pre 1
++  add pre pre bias
++  # Bit 12 signals nonnegative pre-state. Complement a negative lane to
++  # obtain FFmpeg's pre XOR (pre >> 31) before clipping.
++  shr lane pre 12
++  and lane lane 0x0001000100010001
++  xor lane lane 0x0001000100010001
++  mul mask lane 4095
++  xor pre pre mask
++  and pre pre 0x0fff0fff0fff0fff
++  # Clip to 124 plus parity. A carry to bit 12 selects the upper value.
++  add lane pre 0x0f840f840f840f84
++  shr lane lane 12
++  and lane lane 0x0001000100010001
++  mul mask lane 126
++  xor delta pre 0x007c007c007c007c
++  and delta delta mask
++  xor packed pre delta
++  and packed packed 0x007f007f007f007f
++  # Compact the four 16-bit lanes into four bytes, preserving table order.
++  shr lane packed 8
++  xor packed packed lane
++  and packed packed 0x0000ffff0000ffff
++  shr lane packed 16
++  xor packed packed lane
++  and packed packed 0xffffffff
++  bytes.write states i u32le packed ?
++  add i i 4
++  jump loop
++done:
++  set used i
++  return ok
++end
++
++# 9.3.3.2.3. Motion-vector difference is unary up to nine, then bypass
++# exponential-Golomb and a sign. The neighbor cache retains at most 70.
++private proc cabac_motion in src:bytes tables:bytes states:mutbytes low:word range:word pos:word base:word adjacent:word hold:word value:word capped:word ok = err =
++  locals idx:word more:word magnitude:word bit?:word k:word one:word sign:word unbounded:word
++  select.lt idx 2 adjacent 1 0
++  select.lt more 32 adjacent 1 0
++  add idx idx more
++  add idx idx base
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> zero nonzero
++zero:
++  set value 0
++  set capped 0
++  return ok
++nonzero:
++  drop bit
++  set magnitude 1
++  add idx base 3
++unary:
++  eq magnitude 9 -> escape next
++next:
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> sign_start progress
++progress:
++  drop bit
++  select.lt more magnitude 4 1 0
++  add idx idx more
++  add magnitude magnitude 1
++  jump unary
++escape:
++  set k 3
++exponent:
++  call cabac_bypass src low range pos hold bit ?
++  eq bit 0 -> suffix add_power
++add_power:
++  drop bit
++  lt k 24 ?
++  shl one 1 k
++  add magnitude magnitude one
++  add k k 1
++  jump exponent
++suffix:
++  drop bit
++suffix_loop:
++  eq k 0 -> sign_bit suffix_bit
++suffix_bit:
++  sub k k 1
++  call cabac_bypass src low range pos hold bit ?
++  shl more bit k
++  drop bit
++  add magnitude magnitude more
++  jump suffix_loop
++sign_start:
++  drop bit
++sign_bit:
++  set unbounded 0
++  call cabac_bypass src low range pos unbounded bit ?
++  sub sign 0 magnitude
++  select.eq value bit 0 magnitude sign
++  select.lt capped 70 magnitude 70 magnitude
++  return ok
++end
++
++private proc cabac_intra_pred in src:bytes tables:bytes states:mutbytes low:word range:word pos:word predicted:word value:word ok = err =
++  locals idx:word bit?:word i:word mode:word addend:word
++  set idx 68
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 1 -> previous remainder
++previous:
++  set value predicted
++  return ok
++remainder:
++  drop bit
++  set i 0
++  set mode 0
++  set idx 69
++read:
++  eq i 3 -> skip bin
++bin:
++  call cabac_regular src tables states low range pos idx bit ?
++  shl addend bit i
++  drop bit
++  add mode mode addend
++  add i i 1
++  jump read
++skip:
++  select.lt addend mode predicted 0 1
++  add value mode addend
++  return ok
++end
++
++private proc cabac_luma_pattern in src:bytes tables:bytes states:mutbytes low:word range:word pos:word left:word top:word value:word ok = err =
++  locals i:word a:word b:word idx:word bit?:word
++  set i 0
++  set value 0
++loop:
++  eq i 0 -> first second
++first:
++  and a left 2
++  and b top 4
++  jump context
++second:
++  eq i 1 -> upper third
++upper:
++  and a value 1
++  and b top 8
++  jump context
++third:
++  eq i 2 -> lower fourth
++lower:
++  and a left 8
++  and b value 1
++  jump context
++fourth:
++  eq i 4 -> done last
++last:
++  and a value 4
++  and b value 2
++context:
++  select.eq a a 0 1 0
++  select.eq b b 0 2 0
++  add idx a b
++  add idx idx 73
++  call cabac_regular src tables states low range pos idx bit ?
++  shl a bit i
++  drop bit
++  add value value a
++  add i i 1
++  jump loop
++done:
++  return ok
++end
++
++private proc cabac_chroma_pattern in src:bytes tables:bytes states:mutbytes low:word range:word pos:word left:word top:word value:word ok = err =
++  locals a:word b:word idx:word neighbor:word bit?:word
++  shr a left 4
++  and a a 3
++  shr b top 4
++  and b b 3
++  select.lt idx 0 a 1 0
++  select.lt neighbor 0 b 2 0
++  add idx idx neighbor
++  add idx idx 77
++  call cabac_regular src tables states low range pos idx bit ?
++  eq bit 0 -> zero again
++zero:
++  set value 0
++  return ok
++again:
++  drop bit
++  select.eq idx a 2 1 0
++  select.eq neighbor b 2 2 0
++  add idx idx neighbor
++  add idx idx 81
++  call cabac_regular src tables states low range pos idx bit ?
++  add value bit 1
++  return ok
++end
++
++# The adapter supplies context bases or neighboring native cache values.
++# A failed syntax element leaves the native arithmetic cursor unpublished.
++proc h264_cabac_syntax in src:bytes tables:bytes states:mutbytes rc:mutbytes op:word a:word b:word hold:word result?:word aux?:word ok = result aux err =
++  locals low:word range:word pos:word value:word capped:word flag?:word
++  set low 0
++  set range 0
++  set pos 0
++  set value 0
++  set capped 0
++  call cabac_load rc low range pos ?
++  eq op 0 -> motion pred
++motion:
++  call cabac_motion src tables states low range pos a b hold value capped ?
++  jump save
++pred:
++  eq op 1 -> mode luma
++mode:
++  call cabac_intra_pred src tables states low range pos a value ?
++  jump save
++luma:
++  eq op 2 -> luma_pattern chroma
++luma_pattern:
++  call cabac_luma_pattern src tables states low range pos a b value ?
++  jump save
++chroma:
++  eq op 3 -> chroma_pattern chroma_pred
++chroma_pattern:
++  call cabac_chroma_pattern src tables states low range pos a b value ?
++  jump save
++chroma_pred:
++  eq op 4 -> chroma_mode intra_type
++chroma_mode:
++  call cabac_chroma_mode src tables states low range pos a value ?
++  jump save
++intra_type:
++  eq op 5 -> intra p_subtype
++intra:
++  call cabac_intra_type src tables states low range pos a b value ?
++  jump save
++p_subtype:
++  eq op 6 -> p_sub b_subtype
++p_sub:
++  call cabac_p_subtype src tables states low range pos value ?
++  jump save
++b_subtype:
++  eq op 7 -> b_sub reference
++b_sub:
++  call cabac_b_subtype src tables states low range pos value ?
++  jump save
++reference:
++  eq op 8 -> reference_index flags
++reference_index:
++  call cabac_reference src tables states low range pos a value ?
++  jump save
++flags:
++  le op 12 -> single inter_type
++single:
++  call cabac_regular src tables states low range pos a flag ?
++  set value flag
++  jump save
++inter_type:
++  eq op 13 -> p_type b_or_qp
++p_type:
++  call cabac_p_type src tables states low range pos value ?
++  jump save
++b_or_qp:
++  eq op 14 -> b_type delta
++b_type:
++  call cabac_b_type src tables states low range pos a value ?
++  jump save
++delta:
++  eq op 15 ?
++  call cabac_qp_delta src tables states low range pos a b value ?
++save:
++  call cabac_save rc low range pos ?
++  set result value
++  set aux capped
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/temporal.vive b/ports/ffmpeg/h264_cabac/temporal.vive
+new file mode 100644
+index 000000000..0b92cb835
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/temporal.vive
+@@ -0,0 +1,188 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import direct_refs.vive
++
++# H.264 clips POC differences to signed bytes before temporal scaling.
++private proc h264_delta8 in a:word b:word out?:word ok = out err =
++  locals d:word narrow:word order:word
++  sext a a 32
++  sext b b 32
++  sub d a b
++  sext narrow d 32
++  eq narrow d ?
++  xor order d 0x8000000000000000
++  select.lt out order 0x7fffffffffffff80 0xffffffffffffff80 d
++  select.lt out 0x800000000000007f order 127 out
++  return ok
++end
++
++private proc h264_scale_one in current:word future:word past:word long:word scale?:word ok = scale err =
++  locals td:word tb:word magnitude:word numerator:word tx:word unused:word value:word order:word
++  call h264_delta8 future past td ?
++  eq td 0 -> unity reference
++reference:
++  eq long 0 -> distances unity
++unity:
++  set scale 256
++  return ok
++distances:
++  call h264_delta8 current past tb ?
++  sub magnitude 0 td
++  select.lt magnitude td 0x8000000000000000 td magnitude
++  shr numerator magnitude 1
++  add numerator numerator 16384
++  divmod tx unused numerator magnitude ?
++  sub value 0 tx
++  select.lt tx td 0x8000000000000000 tx value
++  mul value tb tx
++  add value value 32
++  sar value value 6 64
++  xor order value 0x8000000000000000
++  select.lt scale order 0x7ffffffffffffc00 0xfffffffffffffc00 value
++  select.lt scale 0x80000000000003ff order 1023 scale
++  return ok
++end
++
++# A frame list stores consecutive scales. Each MBAFF field list uses i XOR field.
++proc h264_direct_scales in refs:bytes out:mutbytes current:word future:word field:word written?:word ok = written err =
++  locals n:word tail:word extent:word i:word at:word poc:word long:word scale:word
++  bytes.len extent refs
++  divmod n tail extent 5 ?
++  eq tail 0 ?
++  le n 32 ?
++  le field 1 ?
++  and tail n field
++  eq tail 0 ?
++  shl extent n 2
++  bytes.len tail out
++  le extent tail ?
++  set i 0
++item:
++  eq i n -> done read
++read:
++  mul at i 5
++  bytes.read poc refs at u32le ?
++  add at at 4
++  bytes.load long refs at ?
++  call h264_scale_one current future poc long scale ?
++  xor at i field
++  shl at at 2
++  and scale scale 0xffffffff
++  bytes.write out at u32le scale ?
++  drop scale
++  add i i 1
++  jump item
++done:
++  set written n
++  return ok
++end
++
++# Map a colocated frame number and parity to the first matching active list 0 entry.
++private proc h264_map_find in refs:bytes n:word id:word picked?:word ok = picked err =
++  locals i:word at:word frame:word parity:word key:word
++  set i 0
++scan:
++  eq i n -> absent read
++read:
++  mul at i 5
++  bytes.read frame refs at u32le ?
++  add at at 4
++  bytes.load parity refs at ?
++  call h264_direct_key frame parity key ?
++  eq key id -> found next
++next:
++  drop key
++  add i i 1
++  jump scan
++found:
++  set picked i
++  return ok
++absent:
++  set picked n
++  return ok
++end
++
++proc h264_direct_colmap in old:bytes refs:bytes out:mutbytes field:word interl:word mbaff:word colmbaff:word written?:word ok = written err =
++  locals extent:word count:word n:word tail:word rfield:word i:word id:word parity:word at:word picked:word mapped:word
++  bytes.len extent old
++  and tail extent 3
++  eq tail 0 ?
++  shr count extent 2
++  le count 32 ?
++  bytes.len extent refs
++  divmod n tail extent 5 ?
++  eq tail 0 ?
++  le n 32 ?
++  le field 1 ?
++  le interl 1 ?
++  le mbaff interl ?
++  le colmbaff 1 ?
++  eq colmbaff 0 -> clear check_fields
++check_fields:
++  le count 16 ?
++clear:
++  bytes.len extent out
++  le 48 extent ?
++  set i 0
++zero:
++  eq i 48 -> passes zero_next
++zero_next:
++  bytes.store out i 0 ?
++  add i i 1
++  jump zero
++passes:
++  set rfield 0
++pass:
++  eq rfield 2 -> done begin
++begin:
++  set i 0
++entry:
++  eq i count -> next_field read
++read:
++  shl at i 2
++  bytes.read id old at u32le ?
++  eq interl 0 -> frame_id field_id
++frame_id:
++  and id id 0xfffffffc
++  add id id 3
++  jump find
++field_id:
++  and parity id 3
++  eq parity 3 -> split find
++split:
++  and id id 0xfffffffc
++  add id id rfield
++  add id id 1
++find:
++  call h264_map_find refs n id picked ?
++  eq picked n -> advance match
++match:
++  set mapped picked
++  eq mbaff 0 -> colocated field_index
++field_index:
++  xor mapped mapped field
++colocated:
++  eq colmbaff 0 -> plain extended
++extended:
++  shl at i 1
++  add at at 16
++  xor parity rfield field
++  add at at parity
++  bytes.store out at mapped ?
++plain:
++  eq interl 0 -> set_plain parity_matches
++parity_matches:
++  eq rfield field -> set_plain advance
++set_plain:
++  bytes.store out i mapped ?
++advance:
++  drop picked
++  add i i 1
++  jump entry
++next_field:
++  add rfield rfield 1
++  jump pass
++done:
++  set written 48
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_cabac/views.vive b/ports/ffmpeg/h264_cabac/views.vive
+new file mode 100644
+index 000000000..c4ee0f1eb
+--- /dev/null
++++ b/ports/ffmpeg/h264_cabac/views.vive
+@@ -0,0 +1,83 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Compare opaque AVBuffer identities. Identical B lists exchange their first two L1 entries.
++proc h264_ref_swap in pairs:bytes exchange?:word ok = exchange err =
++  locals n:word tail:word i:word x:word y:word
++  bytes.len n pairs
++  and tail n 15
++  eq tail 0 ?
++  le 32 n ?
++  le n 512 ?
++  set i 0
++scan:
++  eq i n -> same read
++read:
++  bytes.read x pairs i u64le ?
++  add i i 8
++  bytes.read y pairs i u64le ?
++  add i i 8
++  eq x y -> scan different
++same:
++  set exchange 1
++  return ok
++different:
++  set exchange 0
++  return ok
++end
++
++# Expand base references to top and bottom fields, preserving signed byte strides and POCs.
++proc h264_ref_mbaff in frames:bytes fields:mutbytes written?:word ok = written err =
++  locals extent:word tail:word n:word need:word i:word src:word dst:word plane:word at:word out:word value:word slot:word
++  bytes.len extent frames
++  and tail extent 31
++  eq tail 0 ?
++  shr n extent 5
++  le n 16 ?
++  mul need n 36
++  bytes.len extent fields
++  le need extent ?
++  set i 0
++frame:
++  eq i n -> done read
++read:
++  shl src i 5
++  mul dst i 36
++  shl slot i 1
++  add slot slot 16
++  bytes.store fields dst slot ?
++  add out dst 1
++  bytes.store fields out 1 ?
++  add out dst 2
++  bytes.store fields out 2 ?
++  set plane 0
++strides:
++  eq plane 12 -> poc stride
++stride:
++  add at src plane
++  bytes.read value frames at u32le ?
++  le value 0x3fffffff -> double negative
++negative:
++  le 0xc0000000 value ?
++double:
++  shl value value 1
++  add out dst plane
++  add out out 4
++  bytes.write fields out u32le value ?
++  add at at 12
++  bytes.read value frames at u32le ?
++  add out out 12
++  bytes.write fields out u32le value ?
++  add plane plane 4
++  jump strides
++poc:
++  add at src 24
++  bytes.read value frames at u64le ?
++  add out dst 28
++  bytes.write fields out u64le value ?
++  add i i 1
++  jump frame
++done:
++  set written n
++  return ok
++end
+diff --git a/ports/ffmpeg/h264_entropy/scatter.vive b/ports/ffmpeg/h264_entropy/scatter.vive
+index 7d5e36189..a27a77510 100644
+--- a/ports/ffmpeg/h264_entropy/scatter.vive
++++ b/ports/ffmpeg/h264_entropy/scatter.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # FFmpeg 8.1.1 libavcodec/h264_cavlc.c, STORE_BLOCK.
+ # Copyright (c) 2003 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+ # FFmpeg supplies an H.264 scan and optional native-endian dequantizer table.
+diff --git a/ports/ffmpeg/h264_entropy/tables.vive b/ports/ffmpeg/h264_entropy/tables.vive
+index 7d669a868..2faf4794b 100644
+--- a/ports/ffmpeg/h264_entropy/tables.vive
++++ b/ports/ffmpeg/h264_entropy/tables.vive
+@@ -2,6 +2,7 @@
+ # libavcodec/h264_cavlc.c. Copyright (c) 2003 Michael Niedermayer.
+ # Codebook data and this generated representation: LGPL-2.1-or-later.
+ # See ../upstream/licenses/COPYING.LGPLv2.1 and README.md.
++import storage
+ 
+ table cavlc_root u16
+   0 62 124 186 249 262 294 310 324 337 349 360 370 379 387 394
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

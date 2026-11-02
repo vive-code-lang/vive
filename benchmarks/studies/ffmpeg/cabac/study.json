@@ -1,0 +1,316 @@
+{
+  "samples": {
+    "dc-8": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/dc-8.h264",
+      "source_bytes": 9932,
+      "encoded_bytes": 9932,
+      "frames": 2,
+      "raw_bytes": 18432,
+      "quad_groups": 48,
+      "skip_outcomes": [
+        48,
+        0,
+        0
+      ],
+      "profile": "High 4:4:4 Predictive",
+      "pix_fmt": "yuv420p",
+      "generator": "c33d67b10e9908599957281e65f53be853a87bfa:ports/ffmpeg/h264_cabac/depth_fixtures.py"
+    },
+    "pb1-420": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/pb1-420.h264",
+      "source_bytes": 38528,
+      "encoded_bytes": 38528,
+      "frames": 21,
+      "raw_bytes": 387072,
+      "quad_groups": 1545,
+      "skip_outcomes": [
+        456,
+        0,
+        0
+      ],
+      "profile": "High",
+      "pix_fmt": "yuv420p",
+      "generator": "06a5c401e5fa614a998d0069c37d1c7b815fd401:ports/ffmpeg/h264_cabac/fixtures.py"
+    },
+    "pb2-422-field": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/pb2-422-field.h264",
+      "source_bytes": 128473,
+      "encoded_bytes": 128473,
+      "frames": 21,
+      "raw_bytes": 1032192,
+      "quad_groups": 2820,
+      "skip_outcomes": [
+        0,
+        0,
+        0
+      ],
+      "profile": "High 4:2:2",
+      "pix_fmt": "yuv422p10le",
+      "generator": "06a5c401e5fa614a998d0069c37d1c7b815fd401:ports/ffmpeg/h264_cabac/fixtures.py"
+    },
+    "ref-short": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/ref-short.h264",
+      "source_bytes": 18953,
+      "encoded_bytes": 18953,
+      "frames": 3,
+      "raw_bytes": 27648,
+      "quad_groups": 0,
+      "skip_outcomes": [
+        48,
+        0,
+        0
+      ],
+      "profile": "High 4:4:4 Predictive",
+      "pix_fmt": "yuv420p",
+      "generator": "963716c37c570b90c78bd8c7607e93a4c8485baf:ports/ffmpeg/h264_cabac/ref_fixture.py"
+    },
+    "ref-long": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/ref-long.h264",
+      "source_bytes": 18946,
+      "encoded_bytes": 18946,
+      "frames": 3,
+      "raw_bytes": 27648,
+      "quad_groups": 0,
+      "skip_outcomes": [
+        48,
+        0,
+        0
+      ],
+      "profile": "High 4:4:4 Predictive",
+      "pix_fmt": "yuv420p",
+      "generator": "963716c37c570b90c78bd8c7607e93a4c8485baf:ports/ffmpeg/h264_cabac/ref_fixture.py"
+    },
+    "mbaff-samples-tff": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/mbaff-samples-tff.h264",
+      "source_bytes": 42956,
+      "encoded_bytes": 42956,
+      "frames": 21,
+      "raw_bytes": 387072,
+      "quad_groups": 1739,
+      "skip_outcomes": [
+        0,
+        0,
+        0
+      ],
+      "profile": "High",
+      "pix_fmt": "yuv420p",
+      "generator": "ecbf4e3bec87742bf5392ef6db4ae67d7b7e8437:ports/ffmpeg/h264_cabac/views_fixture.py"
+    },
+    "720p-first6": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/fixtures/throughput-720p.h264",
+      "source_bytes": 667106,
+      "encoded_bytes": 95906,
+      "frames": 6,
+      "raw_bytes": 8294400,
+      "profile": "High",
+      "pix_fmt": "yuv420p",
+      "selection": "First six complete access units. Packet 7 begins at byte 95,906 in the pinned Annex B stream.",
+      "generator": "c33d67b10e9908599957281e65f53be853a87bfa:ports/ffmpeg/h264_cabac/fixtures.py"
+    },
+    "baseline": {
+      "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+      "source_bytes": 223327,
+      "encoded_bytes": 223327,
+      "frames": 48,
+      "raw_bytes": 4423680,
+      "quad_groups": 0,
+      "skip_outcomes": [
+        0,
+        0,
+        0
+      ],
+      "profile": "Constrained Baseline",
+      "pix_fmt": "yuv420p",
+      "generator": "c1f9a4d4090f92209ea6cf7f6fc93a5185203836:ports/ffmpeg/h264_idct_bench.py"
+    }
+  },
+  "studies": {
+    "packed": {
+      "interval": "preloaded",
+      "arms": [
+        "stock",
+        "unpacked",
+        "packed"
+      ],
+      "samples": [
+        "dc-8",
+        "pb2-422-field",
+        "720p-first6",
+        "baseline"
+      ]
+    },
+    "references": {
+      "interval": "process",
+      "arms": [
+        "stock",
+        "before-refs",
+        "refs"
+      ],
+      "samples": [
+        "ref-short",
+        "ref-long",
+        "mbaff-samples-tff"
+      ]
+    },
+    "residual": {
+      "interval": "process",
+      "arms": [
+        "stock",
+        "before-quad",
+        "scalar",
+        "quad"
+      ],
+      "samples": [
+        "pb1-420",
+        "pb2-422-field",
+        "720p-first6"
+      ]
+    },
+    "skip": {
+      "interval": "process",
+      "arms": [
+        "stock",
+        "quad",
+        "skip"
+      ],
+      "samples": [
+        "720p-first6",
+        "mbaff-samples-tff",
+        "baseline"
+      ]
+    },
+    "unification": {
+      "interval": "process",
+      "arms": [
+        "stock",
+        "before-unification",
+        "after-unification"
+      ],
+      "samples": [
+        "720p-first6",
+        "pb2-422-field"
+      ]
+    },
+    "syntax": {
+      "interval": "process",
+      "arms": [
+        "stock",
+        "quad",
+        "native-flags",
+        "native-motion",
+        "native-pattern",
+        "native-pred",
+        "native-types"
+      ],
+      "reference": "quad",
+      "samples": [
+        "720p-first6"
+      ]
+    }
+  },
+  "syntax": [
+    "motion_difference",
+    "intra_prediction",
+    "luma_pattern",
+    "chroma_pattern",
+    "chroma_prediction",
+    "intra_macroblock_type",
+    "p_submacroblock_type",
+    "b_submacroblock_type",
+    "reference_index",
+    "skip_flag",
+    "field_flag",
+    "transform_size",
+    "coded_block_flag",
+    "p_macroblock_type",
+    "b_macroblock_type",
+    "qp_delta"
+  ],
+  "syntax_families": {
+    "flags": [
+      {
+        "symbol": "SKIP",
+        "syntax": "skip_flag",
+        "line": 1414
+      },
+      {
+        "symbol": "TRANSFORM",
+        "syntax": "transform_size",
+        "line": 1333
+      },
+      {
+        "symbol": "FIELD",
+        "syntax": "field_flag",
+        "line": 1314
+      }
+    ],
+    "motion": [
+      {
+        "symbol": "MVD",
+        "syntax": "motion_difference",
+        "line": 1584
+      },
+      {
+        "symbol": "REF",
+        "syntax": "reference_index",
+        "line": 1567
+      }
+    ],
+    "pattern": [
+      {
+        "symbol": "CBP_LUMA",
+        "syntax": "luma_pattern",
+        "line": 1470
+      },
+      {
+        "symbol": "CBP_CHROMA",
+        "syntax": "chroma_pattern",
+        "line": 1491
+      }
+    ],
+    "pred": [
+      {
+        "symbol": "INTRA_PRED",
+        "syntax": "intra_prediction",
+        "line": 1423
+      },
+      {
+        "symbol": "CHROMA_PRED",
+        "syntax": "chroma_prediction",
+        "line": 1453
+      }
+    ],
+    "types": [
+      {
+        "symbol": "INTRA_TYPE",
+        "syntax": "intra_macroblock_type",
+        "line": 1343
+      },
+      {
+        "symbol": "P_SUB",
+        "syntax": "p_submacroblock_type",
+        "line": 1515
+      },
+      {
+        "symbol": "B_SUB",
+        "syntax": "b_submacroblock_type",
+        "line": 1529
+      },
+      {
+        "symbol": "P_TYPE",
+        "syntax": "p_macroblock_type",
+        "line": 2178
+      },
+      {
+        "symbol": "B_TYPE",
+        "syntax": "b_macroblock_type",
+        "line": 2141
+      },
+      {
+        "symbol": "QP_DELTA",
+        "syntax": "qp_delta",
+        "line": 1988
+      }
+    ]
+  }
+}

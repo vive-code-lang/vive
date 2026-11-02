@@ -1,0 +1,72 @@
+[
+  {
+    "id": "ffmpeg-cabac-throughput",
+    "source": "benchmarks/studies/ffmpeg/cabac/run.py",
+    "title": "Registered H.264 CABAC packed state, reference plans, grouped residuals, fused skips and syntax dispatch",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "frames_per_second",
+      "syntax_calls_per_second",
+      "provider_calls_per_second",
+      "paired_wall_over_stock",
+      "paired_candidate_over_previous",
+      "paired_wall_over_checked_reference",
+      "complete_raw_bytes",
+      "provider_calls",
+      "skip_outcomes"
+    ],
+    "evidence": [
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/timings.json",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/decoder-run.json",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_idct_bench.c",
+      "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/h264_cabac/reference-throughput/run.json",
+      "53e31974ff94a0d70587791628168a13c647efad:ports/ffmpeg/h264_cabac/quad-linux/timing.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/skip-linux/timing.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/skip-linux/syntax.json",
+      "benchmarks/studies/ffmpeg/cabac/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Eight retained H.264 inputs enter FFmpeg 8.1.1 through its registered decoder. The packed-state comparison uses the original preloaded-packet client. Reference, four-block residual, fused-skip and five native syntax-family comparisons measure one-thread rawvideo process elapsed and child CPU. Every selected product and observation binary produces complete stock pixels. Rates use observed public provider and syntax calls for the corresponding decode interval. The 720p case keeps six complete coded access units. The historical 8/16/32 buffered-skip prototype timings are retained as evidence. The live skip comparison exercises the shipped fused skip/terminate procedure.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/cabac/run.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-cabac-unification",
+    "source": "benchmarks/studies/ffmpeg/cabac/prepare_unification.py",
+    "title": "Pre- and post-unification Core at the registered H.264 decoder",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "frames_per_second",
+      "paired_wall_over_stock",
+      "paired_candidate_over_previous",
+      "provider_calls",
+      "syntax_calls_per_second",
+      "complete_raw_bytes"
+    ],
+    "evidence": [
+      "b5df8260c36f9208b1617c1a51c9fc84aace0bed:core/NativeMain.lean",
+      "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:core/NativeMain.lean",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/register.patch",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/h264_cabac/build.py",
+      "benchmarks/studies/ffmpeg/cabac/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Both public Core revisions compile the same 26 frozen CABAC procedures and stdlib bodies against their own runtime headers. The same FFmpeg objects link both archives. A six-frame 720p stream and a complete 21-frame 10-bit 4:2:2 field stream compare stock, pre- and post-unification wall and CPU with byte-identical output and identical observed calls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/cabac/run.py",
+        "--study",
+        "unification"
+      ]
+    }
+  }
+]

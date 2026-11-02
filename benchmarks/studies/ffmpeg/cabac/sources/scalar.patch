@@ -1,0 +1,831 @@
+diff --git a/ports/ffmpeg/h264_cabac/bins.vive b/ports/ffmpeg/h264_cabac/bins.vive
+index 1637fd203..143c0c7f0 100644
+--- a/ports/ffmpeg/h264_cabac/bins.vive
++++ b/ports/ffmpeg/h264_cabac/bins.vive
+@@ -145,29 +145,3 @@ proc h264_cabac_end in src:bytes rc:mutbytes safe:word result?:word ok = result
+   set result value
+   return ok
+ end
+-
+-# A non-MBAFF skipped macroblock goes directly from its skip flag to its
+-# terminal bin. Pack the 32-bit low, range, byte advance and outcome so the
+-# caller can publish one arithmetic transition on the original slice.
+-proc h264_cabac_skip_end in src:bytes tables:bytes states:mutbytes low:word range:word pos:word idx:word safe:word result?:word ok = result err =
+-  locals start:word skipped?:word stop?:word code:word advance:word
+-  le 256 range ?
+-  le range 510 ?
+-  set start pos
+-  set code 0
+-  call cabac_regular src tables states low range pos idx skipped ?
+-  eq skipped 0 -> save end_bin
+-end_bin:
+-  call cabac_terminate src low range pos safe stop ?
+-  select.lt code 0 stop 2 1
+-save:
+-  sub advance pos start
+-  le advance 4 ?
+-  shl advance advance 42
+-  shl code code 45
+-  shl range range 32
+-  add low low range
+-  add low low advance
+-  add result low code
+-  return ok
+-end
+diff --git a/ports/ffmpeg/h264_cabac/build.py b/ports/ffmpeg/h264_cabac/build.py
+index 1362eb4dd..6362ec628 100644
+--- a/ports/ffmpeg/h264_cabac/build.py
++++ b/ports/ffmpeg/h264_cabac/build.py
+@@ -16,10 +16,8 @@ FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--dis
+          "--enable-demuxer=h264", "--enable-parser=h264", "--enable-decoder=h264",
+          "--enable-encoder=rawvideo", "--enable-muxer=rawvideo,null", "--enable-filter=scale,format,null",
+          "--enable-version3"]
+-EXPORTS = (("bins", "h264_cabac_end"), ("bins", "h264_cabac_skip_end"),
+-           ("syntax", "h264_cabac_init"), ("syntax", "h264_cabac_syntax"),
+-           ("residual", "h264_cabac_residual"), ("quad", "h264_cabac_quad"),
+-           ("start", "h264_cabac_start"), ("start", "h264_cabac_pcm"),
++EXPORTS = (("bins", "h264_cabac_end"), ("syntax", "h264_cabac_init"), ("syntax", "h264_cabac_syntax"),
++           ("residual", "h264_cabac_residual"), ("start", "h264_cabac_start"), ("start", "h264_cabac_pcm"),
+            ("slice", "h264_cabac_header"), ("refs", "h264_cabac_refs"), ("mark", "h264_cabac_mark"),
+            ("dpb", "h264_dpb_slide"), ("dpb", "h264_dpb_targets"), ("dpb", "h264_dpb_picture"),
+            ("lists", "h264_ref_order"), ("lists", "h264_ref_default"), ("modify", "h264_ref_modify"),
+@@ -41,8 +39,6 @@ def library(link, native, runtime, cc, mutation=None, cflags=()):
+             module, old, new = {
+                 "motion": ("syntax", "select.eq value bit 0 magnitude sign", "select.eq value bit 0 sign magnitude"),
+                 "level": ("residual", "add level level 14", "add level level 13"),
+-                "quad-unscaled": ("quad", "scan factors blocks[at,span]", "scan scan[0,0] blocks[at,span]"),
+-                "skip-refuse": ("bins", "  set start pos", "  lt idx 26 ?\n  set start pos"),
+                 "qp": ("inter", "select.eq value code 0 negative value", "select.eq value code 0 value negative"),
+                 "pcm-refuse": ("start", "  le size a ?", "  eq size 0 ?"),
+                 "filter": ("slice", "  select.eq filter idc 0 1 2", "  select.eq filter idc 0 0 2"),
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h b/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h
+index 099e88487..96812b501 100644
+--- a/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_adapter.h
+@@ -54,21 +54,6 @@ static inline int h264_cabac_end(CABACContext *c)
+     return result;
+ }
+ 
+-static inline int h264_cabac_read_skip(H264SliceContext *sl, unsigned ctx)
+-{
+-    CABACContext *c = &sl->cabac;
+-    uint64_t state;
+-    if (!vive_h264_cabac_skip_end(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
+-            ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables), sl->cabac_state, sizeof(sl->cabac_state),
+-            (uint32_t)c->low, c->range, c->bytestream - c->bytestream_start,
+-            ctx, CONFIG_SAFE_BITSTREAM_READER, &state))
+-        return AVERROR_INVALIDDATA;
+-    c->low = (uint32_t)state;
+-    c->range = (state >> 32) & 1023;
+-    c->bytestream += (state >> 42) & 7;
+-    return state >> 45;
+-}
+-
+ static inline int h264_cabac_start(CABACContext *c, const uint8_t *data, size_t bytes)
+ {
+     uint8_t rc[12];
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_residual.h b/ports/ffmpeg/h264_cabac/h264_cabac_residual.h
+index e9b318f2a..3a1c97740 100644
+--- a/ports/ffmpeg/h264_cabac/h264_cabac_residual.h
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_residual.h
+@@ -23,22 +23,3 @@ static inline int h264_cabac_read_residual(const H264Context *h, H264SliceContex
+     h264_cabac_save_cursor(c, cursor);
+     return count;
+ }
+-
+-static inline int h264_cabac_read_quad(const H264Context *h, H264SliceContext *sl, int16_t *block,
+-                                       const uint8_t *scan, const uint32_t *qmul, int max, int first,
+-                                       int cbf, int sig, int last, int abs)
+-{
+-    CABACContext *c = &sl->cabac;
+-    uint8_t cursor[12], order[16];
+-    uint64_t used;
+-    h264_cabac_load_cursor(c, cursor);
+-    if (!vive_h264_cabac_quad(c->bytestream_start, c->bytestream_end - c->bytestream_start + H264_CABAC_LOOKAHEAD,
+-            ff_h264_cabac_tables, sizeof(ff_h264_cabac_tables), sl->cabac_state, sizeof(sl->cabac_state),
+-            cursor, sizeof(cursor), scan, max, (const uint8_t *)qmul, 16 * sizeof(*qmul),
+-            (uint8_t *)block, 64 * sizeof(*block) << h->pixel_shift, order, sizeof(order),
+-            sl->non_zero_count_cache, sizeof(sl->non_zero_count_cache),
+-            max, cbf, sig, last, abs, first, h->pixel_shift, HAVE_BIGENDIAN, H264_CABAC_HOLD_BYPASS, &used))
+-        return AVERROR_INVALIDDATA;
+-    h264_cabac_save_cursor(c, cursor);
+-    return 0;
+-}
+diff --git a/ports/ffmpeg/h264_cabac/h264_cabac_vive.h b/ports/ffmpeg/h264_cabac/h264_cabac_vive.h
+index e0546356c..6d872e109 100644
+--- a/ports/ffmpeg/h264_cabac/h264_cabac_vive.h
++++ b/ports/ffmpeg/h264_cabac/h264_cabac_vive.h
+@@ -6,7 +6,6 @@
+ #include <stdint.h>
+ 
+ #define H264_CABAC_LOOKAHEAD 4
+-#define H264_CABAC_SKIP_LAST 2
+ 
+ enum H264CABACSyntax {
+     H264_CABAC_MVD, H264_CABAC_INTRA_PRED, H264_CABAC_CBP_LUMA, H264_CABAC_CBP_CHROMA,
+@@ -16,15 +15,8 @@ enum H264CABACSyntax {
+ };
+ bool vive_h264_cabac_init(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+ bool vive_h264_cabac_end(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+-bool vive_h264_cabac_skip_end(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+-                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_h264_cabac_syntax(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                             uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+-bool vive_h264_cabac_quad(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+-                          uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+-                          uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+-                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+-                          uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_h264_cabac_residual(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                              uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                              const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+diff --git a/ports/ffmpeg/h264_cabac/quad.vive b/ports/ffmpeg/h264_cabac/quad.vive
+deleted file mode 100644
+index 7723a0522..000000000
+--- a/ports/ffmpeg/h264_cabac/quad.vive
++++ /dev/null
+@@ -1,37 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import residual.vive
+-
+-# Four adjacent 4x4 transforms share the CABAC cursor, scan, and quantizers.
+-# Each block's decoded count selects the coded-block context of its neighbors.
+-proc h264_cabac_quad in src:bytes tables:bytes states:mutbytes rc:mutbytes scan:bytes factors:bytes blocks:mutbytes order:mutbytes nnz:mutbytes max:word cbf_base:word sig_base:word last_base:word abs_base:word first:word wide:word big:word hold:word used?:word ok = used err =
+-  locals i:word span:word at:word cell:word left:word top:word col:word row:word ctx:word zero:word count?:word
+-  set i 0
+-  set zero 0
+-  le wide 1 ?
+-  shl span 32 wide
+-next:
+-  eq i 4 -> done block
+-block:
+-  and col i 1
+-  and row i 2
+-  shl row row 2
+-  add cell first row
+-  add cell cell col
+-  sub at cell 1
+-  bytes.load left nnz at ?
+-  sub at cell 8
+-  bytes.load top nnz at ?
+-  select.lt left 0 left 1 0
+-  select.lt top 0 top 2 0
+-  add ctx cbf_base left
+-  add ctx ctx top
+-  mul at i span
+-  call h264_cabac_residual src tables states rc scan[0,0] scan[0,0] scan factors blocks[at,span] order max sig_base last_base abs_base zero wide big hold ctx count ?
+-  bytes.store nnz cell count ?
+-  drop count
+-  add i i 1
+-  jump next
+-done:
+-  set used i
+-  return ok
+-end
+diff --git a/ports/ffmpeg/h264_cabac/register.patch b/ports/ffmpeg/h264_cabac/register.patch
+index 90973a624..06170f1a2 100644
+--- a/ports/ffmpeg/h264_cabac/register.patch
++++ b/ports/ffmpeg/h264_cabac/register.patch
+@@ -124,12 +124,10 @@
+ +#endif
+  }
+  
+-@@ -1368,9 +1412,18 @@
++@@ -1368,9 +1412,16 @@
+      if (sl->slice_type_nos == AV_PICTURE_TYPE_B)
+          ctx += 13;
+ +#if CONFIG_LIBVIVE_H264_CABAC
+-+    if (!FRAME_MBAFF(h))
+-+        return h264_cabac_read_skip(sl, 11 + ctx);
+ +    return h264_cabac_syntax(sl, H264_CABAC_SKIP, 11 + ctx, 0, NULL);
+ +#else
+      return get_cabac_noinline( &sl->cabac, &sl->cabac_state[11+ctx] );
+@@ -143,13 +141,13 @@
+ +#else
+      int mode = 0;
+  
+-@@ -1383,4 +1436,5 @@
++@@ -1383,4 +1434,5 @@
+  
+      return mode + ( mode >= pred_mode );
+ +#endif
+  }
+  
+-@@ -1399,4 +1453,7 @@
++@@ -1399,4 +1451,7 @@
+          ctx++;
+  
+ +#if CONFIG_LIBVIVE_H264_CABAC
+@@ -157,7 +155,7 @@
+ +#else
+      if( get_cabac_noinline( &sl->cabac, &sl->cabac_state[64+ctx] ) == 0 )
+          return 0;
+-@@ -1408,8 +1465,12 @@
++@@ -1408,8 +1463,12 @@
+      else
+          return 3;
+ +#endif
+@@ -170,7 +168,7 @@
+ +#else
+      int cbp_b, cbp_a, ctx, cbp = 0;
+  
+-@@ -1426,7 +1487,11 @@
++@@ -1426,7 +1485,11 @@
+      cbp += get_cabac_noinline(&sl->cabac, &sl->cabac_state[73 + ctx]) << 3;
+      return cbp;
+ +#endif
+@@ -182,7 +180,7 @@
+ +#else
+      int ctx;
+      int cbp_a, cbp_b;
+-@@ -1445,8 +1510,12 @@
++@@ -1445,8 +1508,12 @@
+      if( cbp_b == 2 ) ctx += 2;
+      return 1 + get_cabac_noinline( &sl->cabac, &sl->cabac_state[77 + ctx] );
+ +#endif
+@@ -195,7 +193,7 @@
+ +#else
+      if( get_cabac( &sl->cabac, &sl->cabac_state[21] ) )
+          return 0;   /* 8x8 */
+-@@ -1456,7 +1525,11 @@
++@@ -1456,7 +1523,11 @@
+          return 2;   /* 4x8 */
+      return 3;       /* 4x4 */
+ +#endif
+@@ -207,19 +205,19 @@
+ +#else
+      int type;
+      if( !get_cabac( &sl->cabac, &sl->cabac_state[36] ) )
+-@@ -1473,4 +1546,5 @@
++@@ -1473,4 +1544,5 @@
+      type +=   get_cabac( &sl->cabac, &sl->cabac_state[39] );
+      return type;
+ +#endif
+  }
+  
+-@@ -1479,5 +1553,4 @@
++@@ -1479,5 +1551,4 @@
+      int refa = sl->ref_cache[list][scan8[n] - 1];
+      int refb = sl->ref_cache[list][scan8[n] - 8];
+ -    int ref  = 0;
+      int ctx  = 0;
+  
+-@@ -1494,4 +1567,8 @@
++@@ -1494,4 +1565,8 @@
+      }
+  
+ +#if CONFIG_LIBVIVE_H264_CABAC
+@@ -228,7 +226,7 @@
+ +    int ref = 0;
+      while( get_cabac( &sl->cabac, &sl->cabac_state[54+ctx] ) ) {
+          ref++;
+-@@ -1502,8 +1579,12 @@
++@@ -1502,8 +1577,12 @@
+      }
+      return ref;
+ +#endif
+@@ -241,60 +239,20 @@
+ +#else
+      int mvd;
+  
+-@@ -1539,4 +1620,5 @@
++@@ -1539,4 +1618,5 @@
+          *mvda=mvd;
+      return get_cabac_bypass_sign( &sl->cabac, -mvd );
+ +#endif
+  }
+  
+-@@ -1556,4 +1638,17 @@
+- }
+- 
+-+static const uint16_t base_ctx[14] = {85,89,93,97,101,1012,460,464,468,1016,472,476,480,1020};
+-+static const int significant_coeff_flag_offset[2][14] = {
+-+  { 105+0, 105+15, 105+29, 105+44, 105+47, 402, 484+0, 484+15, 484+29, 660, 528+0, 528+15, 528+29, 718 },
+-+  { 277+0, 277+15, 277+29, 277+44, 277+47, 436, 776+0, 776+15, 776+29, 675, 820+0, 820+15, 820+29, 733 }
+-+};
+-+static const int last_coeff_flag_offset[2][14] = {
+-+  { 166+0, 166+15, 166+29, 166+44, 166+47, 417, 572+0, 572+15, 572+29, 690, 616+0, 616+15, 616+29, 748 },
+-+  { 338+0, 338+15, 338+29, 338+44, 338+47, 451, 864+0, 864+15, 864+29, 699, 908+0, 908+15, 908+29, 757 }
+-+};
+-+static const int coeff_abs_level_m1_offset[14] = {
+-+    227+0, 227+10, 227+20, 227+30, 227+39, 426, 952+0, 952+10, 952+20, 708, 982+0, 982+10, 982+20, 766
+-+};
+-+
+- static av_always_inline int get_cabac_cbf_ctx(H264SliceContext *sl,
+-                                               int cat, int idx, int max_coeff,
+-@@ -1562,5 +1657,4 @@
+-     int nza, nzb;
+-     int ctx = 0;
+--    static const uint16_t base_ctx[14] = {85,89,93,97,101,1012,460,464,468,1016,472,476,480,1020};
+- 
+-     if( is_dc ) {
+-@@ -1588,5 +1682,5 @@
++@@ -1588,5 +1668,5 @@
+  }
+  
+ -static av_always_inline void
+ +static av_always_inline int
+  decode_cabac_residual_internal(const H264Context *h, H264SliceContext *sl,
+                                 int16_t *block,
+-@@ -1595,15 +1689,4 @@
+-                                int is_dc, int chroma422)
+- {
+--    static const int significant_coeff_flag_offset[2][14] = {
+--      { 105+0, 105+15, 105+29, 105+44, 105+47, 402, 484+0, 484+15, 484+29, 660, 528+0, 528+15, 528+29, 718 },
+--      { 277+0, 277+15, 277+29, 277+44, 277+47, 436, 776+0, 776+15, 776+29, 675, 820+0, 820+15, 820+29, 733 }
+--    };
+--    static const int last_coeff_flag_offset[2][14] = {
+--      { 166+0, 166+15, 166+29, 166+44, 166+47, 417, 572+0, 572+15, 572+29, 690, 616+0, 616+15, 616+29, 748 },
+--      { 338+0, 338+15, 338+29, 338+44, 338+47, 451, 864+0, 864+15, 864+29, 699, 908+0, 908+15, 908+29, 757 }
+--    };
+--    static const int coeff_abs_level_m1_offset[14] = {
+--        227+0, 227+10, 227+20, 227+30, 227+39, 426, 952+0, 952+10, 952+20, 708, 982+0, 982+10, 982+20, 766
+--    };
+-     static const uint8_t significant_coeff_flag_offset_8x8[2][63] = {
+-       { 0, 1, 2, 3, 4, 5, 5, 4, 4, 3, 3, 4, 4, 4, 5, 5,
+-@@ -1617,4 +1700,29 @@
++@@ -1617,4 +1697,29 @@
+      };
+      static const uint8_t sig_coeff_offset_dc[7] = { 0, 0, 1, 1, 2, 2, 2 };
+ +    int coeff_count = 0;
+@@ -324,26 +282,26 @@
+ +#else
+      /* node ctx: 0..3: abslevel1 (with abslevelgt1 == 0).
+       * 4..7: abslevelgt1 + 3 (and abslevel1 doesn't matter).
+-@@ -1636,5 +1744,5 @@
++@@ -1636,5 +1741,5 @@
+  
+      int last;
+ -    int coeff_count = 0;
+ +
+      int node_ctx = 0;
+  
+-@@ -1703,4 +1811,5 @@
++@@ -1703,4 +1808,5 @@
+  #endif
+      }
+ +#endif
+      av_assert2(coeff_count > 0);
+  
+-@@ -1720,4 +1829,5 @@
++@@ -1720,4 +1826,5 @@
+      }
+  
+ +#if !CONFIG_LIBVIVE_H264_CABAC
+  #define STORE_BLOCK(type) \
+      do { \
+-@@ -1773,8 +1883,9 @@
++@@ -1773,8 +1880,9 @@
+              sl->cabac.bytestream= cc.bytestream;
+  #endif
+ -
+@@ -355,7 +313,7 @@
+ +static av_noinline int decode_cabac_residual_dc_internal(const H264Context *h,
+                                                            H264SliceContext *sl,
+                                                            int16_t *block,
+-@@ -1783,8 +1894,8 @@
++@@ -1783,8 +1891,8 @@
+                                                            int max_coeff)
+  {
+ -    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 0);
+@@ -366,7 +324,7 @@
+ +static av_noinline int decode_cabac_residual_dc_internal_422(const H264Context *h,
+                                                                H264SliceContext *sl,
+                                                                int16_t *block,
+-@@ -1793,8 +1904,8 @@
++@@ -1793,8 +1901,8 @@
+                                                                int max_coeff)
+  {
+ -    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, NULL, max_coeff, 1, 1);
+@@ -377,21 +335,21 @@
+ +static av_noinline int decode_cabac_residual_nondc_internal(const H264Context *h,
+                                                               H264SliceContext *sl,
+                                                               int16_t *block,
+-@@ -1804,5 +1915,5 @@
++@@ -1804,5 +1912,5 @@
+                                                               int max_coeff)
+  {
+ -    decode_cabac_residual_internal(h, sl, block, cat, n, scantable, qmul, max_coeff, 0, 0);
+ +    return decode_cabac_residual_internal(h, sl, block, cat, n, scantable, qmul, max_coeff, 0, 0);
+  }
+  
+-@@ -1819,5 +1930,5 @@
++@@ -1819,5 +1927,5 @@
+   * as well as because most blocks have zero CBFs. */
+  
+ -static av_always_inline void decode_cabac_residual_dc(const H264Context *h,
+ +static av_always_inline int decode_cabac_residual_dc(const H264Context *h,
+                                                        H264SliceContext *sl,
+                                                        int16_t *block,
+-@@ -1826,13 +1937,15 @@
++@@ -1826,13 +1934,15 @@
+                                                        int max_coeff)
+  {
+ +#if !CONFIG_LIBVIVE_H264_CABAC
+@@ -411,7 +369,7 @@
+ +static av_always_inline int
+  decode_cabac_residual_dc_422(const H264Context *h, H264SliceContext *sl,
+                               int16_t *block,
+-@@ -1840,13 +1953,15 @@
++@@ -1840,13 +1950,15 @@
+                               int max_coeff)
+  {
+ +#if !CONFIG_LIBVIVE_H264_CABAC
+@@ -431,7 +389,7 @@
+ +static av_always_inline int decode_cabac_residual_nondc(const H264Context *h,
+                                                           H264SliceContext *sl,
+                                                           int16_t *block,
+-@@ -1856,6 +1971,8 @@
++@@ -1856,6 +1968,8 @@
+                                                           int max_coeff)
+  {
+ +#if !CONFIG_LIBVIVE_H264_CABAC
+@@ -441,16 +399,18 @@
+ +        !get_cabac(&sl->cabac, &sl->cabac_state[get_cabac_cbf_ctx(sl, cat, n, max_coeff, 0)])) {
+          if( max_coeff == 64 ) {
+              fill_rectangle(&sl->non_zero_count_cache[scan8[n]], 2, 2, 8, 0, 1);
+-@@ -1863,10 +1980,57 @@
++@@ -1863,10 +1977,39 @@
+              sl->non_zero_count_cache[scan8[n]] = 0;
+          }
+ -        return;
+ +        return 0;
+-+    }
++     }
++-    decode_cabac_residual_nondc_internal(h, sl, block, cat, n, scantable, qmul, max_coeff);
+ +#endif
+ +    return decode_cabac_residual_nondc_internal(h, sl, block, cat, n, scantable, qmul, max_coeff);
+-+}
+-+
++ }
++ 
++-static av_always_inline void decode_cabac_luma_residual(const H264Context *h, H264SliceContext *sl,
+ +static int decode_cabac_qp_delta(H264SliceContext *sl, int max_qp)
+ +{
+ +#if CONFIG_LIBVIVE_H264_CABAC
+@@ -474,27 +434,7 @@
+ +        else
+ +            val= -((val + 1)>>1);
+ +        return val;
+-     }
+--    decode_cabac_residual_nondc_internal(h, sl, block, cat, n, scantable, qmul, max_coeff);
+-+    return 0;
+-+#endif
+- }
+- 
+--static av_always_inline void decode_cabac_luma_residual(const H264Context *h, H264SliceContext *sl,
+-+/* The four 4x4 blocks of an 8x8 region are adjacent in coefficient memory. */
+-+static av_always_inline int decode_cabac_four(const H264Context *h, H264SliceContext *sl,
+-+                                             int16_t *block, int cat, int first,
+-+                                             const uint8_t *scan, const uint32_t *qmul, int max)
+-+{
+-+#if CONFIG_LIBVIVE_H264_CABAC
+-+    const int field = MB_FIELD(sl);
+-+    return h264_cabac_read_quad(h, sl, block, scan, qmul, max, scan8[first], base_ctx[cat],
+-+                               significant_coeff_flag_offset[field][cat], last_coeff_flag_offset[field][cat],
+-+                               coeff_abs_level_m1_offset[cat]);
+-+#else
+-+    for (int i = 0; i < 4; i++)
+-+        if (decode_cabac_residual_nondc(h, sl, block + (16*i << h->pixel_shift), cat, first+i, scan, qmul, max) < 0)
+-+            return AVERROR_INVALIDDATA;
+++    }
+ +    return 0;
+ +#endif
+ +}
+@@ -502,7 +442,7 @@
+ +static av_always_inline int decode_cabac_luma_residual(const H264Context *h, H264SliceContext *sl,
+                                                          const uint8_t *scan, const uint8_t *scan8x8,
+                                                          int pixel_shift, int mb_type, int cbp, int p)
+-@@ -1881,11 +2045,13 @@
++@@ -1881,5 +2024,6 @@
+          AV_ZERO128(sl->mb_luma_dc[p]+16);
+          AV_ZERO128(sl->mb_luma_dc[p]+24);
+ -        decode_cabac_residual_dc(h, sl, sl->mb_luma_dc[p], ctx_cat[0][p], LUMA_DC_BLOCK_INDEX+p, scan, 16);
+@@ -510,16 +450,15 @@
+ +            return AVERROR_INVALIDDATA;
+  
+          if( cbp&15 ) {
+-             qmul = h->ps.pps->dequant4_coeff[p][qscale];
+--            for( i4x4 = 0; i4x4 < 16; i4x4++ ) {
+-+            for( i4x4 = 0; i4x4 < 16; i4x4 += 4 ) {
++@@ -1887,5 +2031,6 @@
++             for( i4x4 = 0; i4x4 < 16; i4x4++ ) {
+                  const int index = 16*p + i4x4;
+ -                decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[1][p], index, scan + 1, qmul, 15);
+-+                if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[1][p], index, scan + 1, qmul, 15) < 0)
+++                if (decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[1][p], index, scan + 1, qmul, 15) < 0)
+ +                    return AVERROR_INVALIDDATA;
+              }
+          } else {
+-@@ -1898,12 +2064,12 @@
++@@ -1898,11 +2043,13 @@
+                  if( IS_8x8DCT(mb_type) ) {
+                      const int index = 16*p + 4*i8x8;
+ -                    decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[3][p], index,
+@@ -529,29 +468,27 @@
+ +                        return AVERROR_INVALIDDATA;
+                  } else {
+                      qmul = h->ps.pps->dequant4_coeff[cqm][qscale];
+--                    for( i4x4 = 0; i4x4 < 4; i4x4++ ) {
+--                        const int index = 16*p + 4*i8x8 + i4x4;
++                     for( i4x4 = 0; i4x4 < 4; i4x4++ ) {
++                         const int index = 16*p + 4*i8x8 + i4x4;
+ -                        decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[2][p], index, scan, qmul, 16);
+--                    }
+-+                    const int index = 16*p + 4*i8x8;
+-+                    if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[2][p], index, scan, qmul, 16) < 0)
+-+                        return AVERROR_INVALIDDATA;
+++                        if (decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), ctx_cat[2][p], index, scan, qmul, 16) < 0)
+++                            return AVERROR_INVALIDDATA;
++                     }
+                  }
+-             } else {
+-@@ -1912,4 +2078,5 @@
++@@ -1912,4 +2059,5 @@
+          }
+      }
+ +    return 0;
+  }
+  
+-@@ -1937,4 +2104,6 @@
++@@ -1937,4 +2085,6 @@
+          else
+              skip = decode_cabac_mb_skip(h, sl, sl->mb_x, sl->mb_y );
+ +        if (skip < 0)
+ +            return skip;
+          /* read skip flags */
+          if( skip ) {
+-@@ -1942,6 +2111,6 @@
++@@ -1942,6 +2092,6 @@
+                  h->cur_pic.mb_type[mb_xy] = MB_TYPE_SKIP;
+                  sl->next_mb_skipped = decode_cabac_mb_skip(h, sl, sl->mb_x, sl->mb_y+1 );
+ -                if(!sl->next_mb_skipped)
+@@ -560,15 +497,7 @@
+ +                    return AVERROR_INVALIDDATA;
+              }
+  
+-@@ -1952,13 +2121,14 @@
+-             sl->last_qscale_diff = 0;
+- 
+-+#if CONFIG_LIBVIVE_H264_CABAC
+-+            if (!FRAME_MBAFF(h))
+-+                return skip;
+-+#endif
+-             return 0;
+- 
++@@ -1956,9 +2106,6 @@
+          }
+      }
+ -    if (FRAME_MBAFF(h)) {
+@@ -580,7 +509,7 @@
+ +        return AVERROR_INVALIDDATA;
+  
+      sl->prev_mb_skipped = 0;
+-@@ -1975,4 +2145,13 @@
++@@ -1975,4 +2122,13 @@
+              ctx++;
+  
+ +#if CONFIG_LIBVIVE_H264_CABAC
+@@ -594,7 +523,7 @@
+ +#else
+          if( !get_cabac_noinline( &sl->cabac, &sl->cabac_state[27+ctx] ) ){
+              mb_type= 0; /* B_Direct_16x16 */
+-@@ -1999,7 +2178,19 @@
++@@ -1999,7 +2155,19 @@
+              }
+          }
+ +#endif
+@@ -614,20 +543,20 @@
+ +#else
+          if( get_cabac_noinline( &sl->cabac, &sl->cabac_state[14] ) == 0 ) {
+              /* P-type */
+-@@ -2017,4 +2208,5 @@
++@@ -2017,4 +2185,5 @@
+              goto decode_intra_mb;
+          }
+ +#endif
+      } else {
+          mb_type = decode_cabac_intra_mb_type(sl, 3, 1);
+-@@ -2023,4 +2215,6 @@
++@@ -2023,4 +2192,6 @@
+          av_assert2(sl->slice_type_nos == AV_PICTURE_TYPE_I);
+  decode_intra_mb:
+ +        if (mb_type < 0)
+ +            return mb_type;
+          partition_count = 0;
+          cbp                      = ff_h264_i_mb_type_info[mb_type].cbp;
+-@@ -2036,4 +2230,7 @@
++@@ -2036,4 +2207,7 @@
+          const int mb_size = ff_h264_mb_sizes[sps->chroma_format_idc] *
+                              sps->bit_depth_luma >> 3;
+ +#if CONFIG_LIBVIVE_H264_CABAC
+@@ -635,13 +564,13 @@
+ +#else
+          const uint8_t *ptr;
+          int ret;
+-@@ -2055,4 +2252,5 @@
++@@ -2055,4 +2229,5 @@
+  
+          ret = ff_init_cabac_decoder(&sl->cabac, ptr, sl->cabac.bytestream_end - ptr);
+ +#endif
+          if (ret < 0)
+              return ret;
+-@@ -2075,9 +2273,14 @@
++@@ -2075,9 +2250,14 @@
+          int i, pred_mode;
+          if( IS_INTRA4x4( mb_type ) ) {
+ -            if (dct8x8_allowed && get_cabac_noinline(&sl->cabac, &sl->cabac_state[399 + sl->neighbor_transform_size])) {
+@@ -657,7 +586,7 @@
+ +                        return mode;
+                      fill_rectangle(&sl->intra4x4_pred_mode_cache[scan8[i]], 2, 2, 8, mode, 1);
+                  }
+-@@ -2085,5 +2288,8 @@
++@@ -2085,5 +2265,8 @@
+                  for( i = 0; i < 16; i++ ) {
+                      int pred = pred_intra_mode(h, sl, i);
+ -                    sl->intra4x4_pred_mode_cache[scan8[i]] = decode_cabac_mb_intra4x4_pred_mode(sl, pred);
+@@ -667,7 +596,7 @@
+ +                    sl->intra4x4_pred_mode_cache[scan8[i]] = mode;
+  
+                      ff_tlog(h->avctx, "i4x4 pred=%d mode=%d\n", pred,
+-@@ -2101,6 +2307,8 @@
++@@ -2101,6 +2284,8 @@
+          }
+          if(decode_chroma){
+ -            h->chroma_pred_mode_table[mb_xy] =
+@@ -678,7 +607,7 @@
+ +            h->chroma_pred_mode_table[mb_xy] = pred_mode;
+  
+              pred_mode= ff_h264_check_intra_pred_mode(h->avctx, sl->top_samples_available,
+-@@ -2116,5 +2324,8 @@
++@@ -2116,5 +2301,8 @@
+          if (sl->slice_type_nos == AV_PICTURE_TYPE_B ) {
+              for( i = 0; i < 4; i++ ) {
+ -                sl->sub_mb_type[i] = decode_cabac_b_mb_sub_type(sl);
+@@ -688,7 +617,7 @@
+ +                sl->sub_mb_type[i] = subtype;
+                  sub_partition_count[i] = ff_h264_b_sub_mb_type_info[sl->sub_mb_type[i]].partition_count;
+                  sl->sub_mb_type[i]     = ff_h264_b_sub_mb_type_info[sl->sub_mb_type[i]].type;
+-@@ -2132,5 +2343,8 @@
++@@ -2132,5 +2320,8 @@
+          } else {
+              for( i = 0; i < 4; i++ ) {
+ -                sl->sub_mb_type[i] = decode_cabac_p_mb_sub_type(sl);
+@@ -698,7 +627,7 @@
+ +                sl->sub_mb_type[i] = subtype;
+                  sub_partition_count[i] = ff_h264_p_sub_mb_type_info[sl->sub_mb_type[i]].partition_count;
+                  sl->sub_mb_type[i]     = ff_h264_p_sub_mb_type_info[sl->sub_mb_type[i]].type;
+-@@ -2333,7 +2547,13 @@
++@@ -2333,7 +2524,13 @@
+  
+      if( !IS_INTRA16x16( mb_type ) ) {
+ -        cbp  = decode_cabac_mb_cbp_luma(sl);
+@@ -715,7 +644,7 @@
+ +        }
+      } else {
+          if (!decode_chroma && cbp>15) {
+-@@ -2346,5 +2566,8 @@
++@@ -2346,5 +2543,8 @@
+  
+      if( dct8x8_allowed && (cbp&15) && !IS_INTRA( mb_type ) ) {
+ -        mb_type |= MB_TYPE_8x8DCT * get_cabac_noinline(&sl->cabac, &sl->cabac_state[399 + sl->neighbor_transform_size]);
+@@ -725,7 +654,7 @@
+ +        mb_type |= MB_TYPE_8x8DCT * transform;
+      }
+  
+-@@ -2396,26 +2619,12 @@
++@@ -2396,26 +2596,12 @@
+          const uint32_t *qmul;
+  
+ -        // decode_cabac_mb_dqp
+@@ -760,7 +689,7 @@
+ +            if (((unsigned)sl->qscale) > max_qp) {
+                  if (sl->qscale < 0) sl->qscale += max_qp + 1;
+                  else                sl->qscale -= max_qp + 1;
+-@@ -2423,6 +2632,5 @@
++@@ -2423,6 +2609,5 @@
+              sl->chroma_qp[0] = get_chroma_qp(h->ps.pps, 0, sl->qscale);
+              sl->chroma_qp[1] = get_chroma_qp(h->ps.pps, 1, sl->qscale);
+ -        }else
+@@ -768,7 +697,7 @@
+ +        }
+  
+          if(IS_INTERLACED(mb_type)){
+-@@ -2434,28 +2642,31 @@
++@@ -2434,15 +2619,19 @@
+          }
+  
+ -        decode_cabac_luma_residual(h, sl, scan, scan8x8, pixel_shift, mb_type, cbp, 0);
+@@ -793,25 +722,15 @@
+ +                        return AVERROR_INVALIDDATA;
+              }
+  
+-             if( cbp&0x20 ) {
+--                int c, i, i8x8;
+-+                int c, i8x8;
+-                 for( c = 0; c < 2; c++ ) {
+-                     int16_t *mb = sl->mb + (16*(16 + 16*c) << pixel_shift);
+-                     qmul = h->ps.pps->dequant4_coeff[c+1+(IS_INTRA( mb_type ) ? 0:3)][sl->chroma_qp[c]];
+-                     for (i8x8 = 0; i8x8 < 2; i8x8++) {
+--                        for (i = 0; i < 4; i++) {
+--                            const int index = 16 + 16 * c + 8*i8x8 + i;
++@@ -2455,5 +2644,6 @@
++                         for (i = 0; i < 4; i++) {
++                             const int index = 16 + 16 * c + 8*i8x8 + i;
+ -                            decode_cabac_residual_nondc(h, sl, mb, 4, index, scan + 1, qmul, 15);
+--                            mb += 16<<pixel_shift;
+--                        }
+-+                        const int index = 16 + 16 * c + 8*i8x8;
+-+                        if (decode_cabac_four(h, sl, mb, 4, index, scan + 1, qmul, 15) < 0)
+-+                            return AVERROR_INVALIDDATA;
+-+                        mb += 64<<pixel_shift;
+-                     }
+-                 }
+-@@ -2468,16 +2679,16 @@
+++                            if (decode_cabac_residual_nondc(h, sl, mb, 4, index, scan + 1, qmul, 15) < 0)
+++                                return AVERROR_INVALIDDATA;
++                             mb += 16<<pixel_shift;
++                         }
++@@ -2468,6 +2658,7 @@
+                  int c;
+                  for (c = 0; c < 2; c++)
+ -                    decode_cabac_residual_dc(h, sl, sl->mb + ((256 + 16 * 16 * c) << pixel_shift),
+@@ -821,20 +740,14 @@
+ +                        return AVERROR_INVALIDDATA;
+              }
+  
+-             if( cbp&0x20 ) {
+--                int c, i;
+-+                int c;
+-                 for( c = 0; c < 2; c++ ) {
+-                     qmul = h->ps.pps->dequant4_coeff[c+1+(IS_INTRA( mb_type ) ? 0:3)][sl->chroma_qp[c]];
+--                    for( i = 0; i < 4; i++ ) {
+--                        const int index = 16 + 16 * c + i;
++@@ -2478,5 +2669,6 @@
++                     for( i = 0; i < 4; i++ ) {
++                         const int index = 16 + 16 * c + i;
+ -                        decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), 4, index, scan + 1, qmul, 15);
+--                    }
+-+                    const int index = 16 + 16 * c;
+-+                    if (decode_cabac_four(h, sl, sl->mb + (16*index << pixel_shift), 4, index, scan + 1, qmul, 15) < 0)
+-+                        return AVERROR_INVALIDDATA;
+++                        if (decode_cabac_residual_nondc(h, sl, sl->mb + (16*index << pixel_shift), 4, index, scan + 1, qmul, 15) < 0)
+++                            return AVERROR_INVALIDDATA;
++                     }
+                  }
+-             } else {
+ --- a/libavcodec/h264_slice.c
+ +++ b/libavcodec/h264_slice.c
+ @@ -44,4 +44,8 @@
+@@ -854,6 +767,13 @@
+ -                                  picture_structure, h->avctx);
+ -    if (ret < 0)
+ -        return ret;
++-
++-    if (sl->slice_type_nos != AV_PICTURE_TYPE_I) {
++-       ret = ff_h264_decode_ref_pic_list_reordering(sl, h->avctx);
++-       if (ret < 0) {
++-           sl->ref_count[1] = sl->ref_count[0] = 0;
++-           return ret;
++-       }
+ +#if CONFIG_LIBVIVE_H264_CABAC
+ +    if (pps->cabac) {
+ +        ret = h264_cabac_parse_refs(sl, nal, pps, picture_structure);
+@@ -867,13 +787,7 @@
+ +                                      picture_structure, h->avctx);
+ +        if (ret < 0)
+ +            return ret;
+- 
+--    if (sl->slice_type_nos != AV_PICTURE_TYPE_I) {
+--       ret = ff_h264_decode_ref_pic_list_reordering(sl, h->avctx);
+--       if (ret < 0) {
+--           sl->ref_count[1] = sl->ref_count[0] = 0;
+--           return ret;
+--       }
+++
+ +        if (sl->slice_type_nos != AV_PICTURE_TYPE_I) {
+ +           ret = ff_h264_decode_ref_pic_list_reordering(sl, h->avctx);
+ +           if (ret < 0) {
+@@ -942,12 +856,11 @@
+ +            return ret;
+  
+          for (;;) {
+-@@ -2634,5 +2682,12 @@
++@@ -2634,5 +2682,11 @@
+                  sl->mb_y--;
+              }
+ +#if CONFIG_LIBVIVE_H264_CABAC
+-+            /* A non-MBAFF skip has already consumed its terminal bin. */
+-+            eos = ret > 0 ? ret == H264_CABAC_SKIP_LAST : h264_cabac_end(&sl->cabac);
+++            eos = h264_cabac_end(&sl->cabac);
+ +            if (eos < 0)
+ +                return eos;
+ +#else
+@@ -955,6 +868,7 @@
+ +#endif
+  
+              if ((h->workaround_bugs & FF_BUG_TRUNCATED) &&
++diff --git a/libavcodec/h264_refs.c b/libavcodec/h264_refs.c
+ --- a/libavcodec/h264_refs.c
+ +++ b/libavcodec/h264_refs.c
+ @@ -34,6 +34,10 @@
