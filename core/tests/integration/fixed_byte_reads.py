@@ -168,7 +168,50 @@ def word_cases():
             result = (a+b) & 0xffffffff
         yield "mix_words",data,rounds,seed,result,data
 
+def mixed_accesses():
+    data = bytes(range(1, 7))
+    for name in ("kept", "changed", "joined", "widths"):
+        for size, index, value in itertools.product((0, 1, 3, 6), (0, 2, MAX), (1, 5, 256, MAX)):
+            before = data[:size]
+            after = bytearray(before)
+            out = None
+            if name == "widths":
+                if index + 2 <= size and value <= 255:
+                    after[index] = value
+                    if index + 4 <= size:
+                        out = int.from_bytes(after[index:index + 4], "little")
+            elif index < size:
+                offset = value if name == "changed" else index
+                if offset < size:
+                    out = before[offset]
+            yield name, before, index, value, out, bytes(after)
+
+
+def rust_readers(core, work, fixture):
+    exporter = core / ".lake/build/bin/nativeRust"
+    modules = []
+    for name in ("kept", "changed", "joined"):
+        rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
+        modules.append(f"mod {name} {{\n{rust}\n}}")
+    calls = []
+    for name, data, index, value, out, _ in mixed_accesses():
+        if name == "widths":
+            continue
+        expected = "None" if out is None else f"Some({out})"
+        calls.append(f"assert_eq!({name}::evaluate(&{list(data)}, {index}, {value}), {expected});")
+    source = work / "readers.rs"
+    source.write_text("\n".join(["#![forbid(unsafe_code)]", *modules, "fn main() {", *calls, "}"]))
+    binary = work / "readers"
+    subprocess.run(["rustc", "--edition=2021", "-O", source, "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    banked = subprocess.run([exporter, "export", fixture, "banked"], capture_output=True, text=True)
+    assert banked.returncode == 1 and "read-only byte and word operations" in banked.stderr, banked.stderr
+    print(f"{len(calls)} safe Rust reads matched")
+
+
 def check(core,cc,work,source,rows):
+    work = work / source.stem
+    work.mkdir()
     encode = lambda data: ",".join(map(str,data)) or "-"
     record = work/"cases"
     record.write_text("".join(f"{name} {encode(data)} {mode} {v} {out if out is not None else '-'} {encode(after)}\n"
@@ -192,7 +235,7 @@ def check(core,cc,work,source,rows):
                 result = C.c_uint64(SENTINEL)
                 ok = fn(C.byref(storage,pad),len(data),mode,v,C.byref(result))
                 assert (ok,result.value,storage.raw) == (out is not None,out if out is not None else SENTINEL,
-                                                         initial[:pad]+after+initial[pad+len(data):]+b"\0")
+                                                         initial[:pad]+after+initial[pad+len(data):]+b"\0"), (name, data, mode, v, out, ok, result.value)
                 calls += 1
     print(f"{calls} native return, region and canary frames matched")
 
@@ -204,3 +247,9 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         for source,rows in (("fields.vive",cases()),("words.vive",word_cases()),("suffix.vive",suffix_cases())):
             check(args.core.resolve(),args.cc,Path(tmp),HERE/source,list(rows))
+        core = args.core.resolve()
+        fixture = core / "tests/integration/checked_optimizer"
+        subprocess.run(["lake", "env", "lean", "--run", fixture / "Decisions.lean",
+                        fixture / "accesses.vive"], cwd=core, check=True)
+        check(core, args.cc, Path(tmp), fixture / "accesses.vive", list(mixed_accesses()))
+        rust_readers(core, Path(tmp), fixture / "accesses.vive")

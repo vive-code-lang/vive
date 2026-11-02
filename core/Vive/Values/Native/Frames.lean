@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Values.IR.Program
 import Vive.Values.Native.InputPlan
-import Vive.Values.Native.WordFlow
+import Vive.Values.Optimize.Pipeline
 
 namespace Vive.Values.Native
 
@@ -24,10 +24,11 @@ structure Frames where
 
 def Frames.banked (frames : Frames) (name : String) := frames.banks.contains name
 
-def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (flows : WordFlow.Plans) (observe : Bool) (freshBanks := true) : Frames := Id.run do
+def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true) : Frames := Id.run do
+  let graph := optimized.graph
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
   let procedures := Std.HashMap.ofList (graph.procs.map fun p => (p.decl.name,p))
-  let mut frames : Frames := {}
+  let mut frames : Frames := {saved := optimized.saved, silent := optimized.silent}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
     for ins in p.code do
@@ -58,9 +59,6 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
         frames := {frames with banks := frames.banks.insert caller}
         pending := caller :: pending
   for p in graph.procs do
-    if saves then
-      let slots := (List.range p.decl.slots.length).filter (flows.getD p.decl.name {}).saved
-      frames := {frames with saved := frames.saved.insert p.decl.name slots}
     if frames.banked p.decl.name && !p.decl.locals.isEmpty then
       frames := {frames with privateBanks := frames.privateBanks.insert p.decl.name p.decl.locals.length}
     unless p.decl.locals.isEmpty do continue
@@ -74,21 +72,6 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
         faulty.contains name == faulty.contains p.decl.name
       let transfer := if name == p.decl.name then Tail.restart else if same then .sameABI else .direct
       frames := {frames with tails := frames.tails.insert (p.decl.name,pc) transfer}
-  if graph.procs.any (fun p => p.code.any (fun i => i matches .step .joinStart ..)) then
-    let fuel := graph.procs.foldl (fun n p => n + p.code.size) 0
-    for p in graph.procs do
-      let mut q := p
-      let mut pc : Nat := 0
-      for _ in [:fuel] do
-        match (q.code[pc]? : Option Instr) with
-        | some (.ret ok) => frames := {frames with silent := frames.silent.insert p.decl.name ok}; break
-        | some (.jump dst) => pc := dst
-        | some (.step (.call name _ _ []) ..) =>
-          if !q.decl.body[pc]!.tailCall then break
-          let some callee := procedures[name]? | break
-          q := callee
-          pc := 0
-        | _ => break
   return frames
 
 /-- Observed rows own receipt lists. In a production frame only banks that

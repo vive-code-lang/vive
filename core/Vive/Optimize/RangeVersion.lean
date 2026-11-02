@@ -63,37 +63,4 @@ theorem Plan.elides_sound {plan : Plan p} (index : (IR.Arg.reg plan.guard.index)
   Cursor.admitted_sound plan.closed (plan.guard.seed_sound index limit passed) trace.localVisit.2 access argument
     (Bool.and_eq_true_iff.mp elided).2
 
-private def candidate (p : Reach.Procedure) (pc : Nat) : Option (Plan p) := do
-  match raw : p.source.blocks[pc]? with
-  | some (ctx, .prim (.inl (.system (.test .eq (.reg i) stop))) exit next) =>
-    let some (.prim (.inl (.system (.test .eq (.reg j) limit))) yes no) := (p.code[pc]?).join | none
-    guard (j == i && limit == stop && yes == exit && no == next && next > pc && stop != .reg i)
-    let window := (List.range (min 16 (p.code.size - pc))).map (pc + ·)
-    let back ← window.reverse.find? fun k => (Reach.successors p.code k).contains pc
-    let region : Region := ⟨pc,back + 1 - pc⟩
-    let pcs := window.take region.size
-    guard (region.contains next && !region.contains exit && pcs.all fun k => (p.code[k]?).join.all LoopVersion.direct)
-    let s ← pcs.findSome? fun k => do
-      guard (!p.bounded[k]?.getD false)
-      let (s,idx) ← Bounds.access (← (p.code[k]?).join)
-      guard (idx == .reg i && ctx.1.1[s]? == some .owner)
-      return s
-    let g : Guard := ⟨i,stop,s⟩
-    if typed : g.operands.typed ctx.1.1 = true then
-      let d := g.domain
-      match checked : Cursor.solve d (region.graph (Bounds.graph p.source)) (g.seed d) with
-      | some table =>
-        let plan : Plan p := ⟨region,g,exit,next,ctx,raw,typed,d,table,checked⟩
-        guard (pcs.any fun k => !p.bounded[k]?.getD false && (p.code[k]?).join.any (plan.elides k))
-        return plan
-      | none => none
-    else none
-  | _ => none
-
-def select (p : Reach.Procedure) : Option (Plan p) := do
-  guard (p.code.size ≤ 96)
-  p.code.toList.zipIdx.findSome? fun (stmt, pc) => do
-    let some (.prim (.inl (.system (.test .eq (.reg _) _))) ..) := stmt | none
-    candidate p pc
-
 end Vive.Optimize.RangeVersion

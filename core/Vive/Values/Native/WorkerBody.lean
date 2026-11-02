@@ -14,9 +14,6 @@ import Vive.Values.PackedLane
 import Vive.Values.Native.CountedMap
 import Vive.Values.BytePrefix
 import Vive.Values.Check.CallAccess
-import Vive.Values.WindowBounds
-import Vive.Values.RangeBounds
-import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
 import Vive.Values.Optimize.CountedAccess
 import Vive.Values.SignedProductPlan
@@ -270,12 +267,12 @@ private def Emitter.shortGate (e : Emitter) (trip : StructuredLoop.ShortTrip e.p
     "\n" ++ Statement.mark (shortScalar trip.head) ++ " " ++ scalar
 
 private def Emitter.shortBody (e : Emitter) (p : Checked) (plans : List (List Nat))
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (mode : Optimizer.Body)
     (trip : StructuredLoop.ShortTrip e.proc) : Result Statement := do
   let mut copies := #[]
   let steps ← (List.range' (trip.head+1) (trip.finish-trip.head-2)).mapM fun pc => do
     let .step op yes no := e.proc.code[pc]! | throw "expected an instruction inside the short loop"
-    return (pc,yes,← emitOp p e plans pc op yes no window ranges hot)
+    return (pc,yes,← emitOp p e plans pc op yes no mode)
   for copy in [:2] do
     let name := shortLabel trip.head copy
     for (pc,yes,step) in steps do
@@ -307,7 +304,7 @@ private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc 
     Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
 
 private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List Nat))
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (mode : Optimizer.Body)
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
   let fast := countedLabel loop.head
   let test := "if (" ++ e.place loop.control ++ " < " ++ e.arg loop.bound ++ ") " ++
@@ -320,7 +317,7 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
         else
           let read := loop.fields.any (·.pc == pc) || loop.rows.any (·.reads.contains pc)
           let narrow := loop.rows.any (·.narrow.contains pc)
-          let step ← emitOp p e plans pc op yes no window ranges hot read narrow
+          let step ← emitOp p e plans pc op yes no mode read narrow
           pure (step.retarget (label yes) (fast yes))
       | _ => throw "unexpected terminal in a counted byte loop"
     return Statement.mark (fast pc) ++ " " ++ stmt
@@ -390,7 +387,7 @@ private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (
 
 /-- The fast copy uses the same instruction renderer as its fallback. Its
     additional bounds facts hold only after the lowering plan's guard. -/
-private def Emitter.ownerLoop (e : Emitter) (p : Checked) (v : WordFlow.Version)
+private def Emitter.versionBody (e : Emitter) (p : Checked) (v : Optimizer.Version)
     (code : List (Instr × Nat)) (plans : List (List Nat)) : Result (List Statement) := do
   let n := e.proc.code.size
   let (gate, pass, test, distinct) := match v.guard with
@@ -409,25 +406,24 @@ private def Emitter.ownerLoop (e : Emitter) (p : Checked) (v : WordFlow.Version)
   for (ins,pc) in code do
     unless v.region.contains pc do continue
     let stmt ← match ins.retarget (v.region.target v.header n (gate != n+v.header) true pc) with
-      | .step op yes no => emitOp p e plans pc op yes no none {} false (ownerInBounds := v.unchecked pc)
+      | .step op yes no => emitOp p e plans pc op yes no .ordinary (prechecked := v.unchecked pc)
       | .jump dst => pure (go dst)
       | .ret ok => pure (Statement.text s!"return {ok};")
       | .fault => e.faultJump plans pc []
     hot := (Statement.mark (label (n+pc)) ++ " " ++ stmt) :: hot
   return hot.reverse
 
-private def WordFlow.Version.gate (v : WordFlow.Version) (n : Nat) : Nat :=
+private def versionGate (v : Optimizer.Version) (n : Nat) : Nat :=
   (match v.guard with | .iteration _ => n | .entry _ => 2*n) + v.header
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
     (folds : List LinearByteFold.Plan) (sites : List Parallel.Site)
-    (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
-    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := [])
+    (plans : List (List Nat)) (mode : Optimizer.Body) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
   let entry := entry.map Statement.text
   let entry := (e.wordBlock.map fun plan => wordBlockEntry (e.place 0) plan).toList ++ entry
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
-  let entry := match BytePrefix.entry? e.proc with
+  let entry := match e.bytePrefix with
     | none => entry
     | some fields =>
       let test := match byteExtent? fields.fields.need with
@@ -437,7 +433,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
   let captured := if e.banked || identity.isSome || packed.isSome then none else
-    CountedMap.render? p e plans window ranges hot
+    CountedMap.render? p e plans mode
   let byteRuns := code.filterMap fun (ins,pc) => match ins with
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
     | _ => none
@@ -446,11 +442,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   -- assigns words and jumps, so it never consumes a worker call or dispatch.
   let records := if e.recordFields.isEmpty then
     RecordValidation.plans e.proc (fun _ => recordWords) else {}
-  let cycles := CounterCycles.analyze e.proc
-  let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
+  let cycles := e.cycles
+  let counted := e.counted.filter fun loop =>
     loop.rows.isSome || loop.fields.any fun field =>
-      !e.byteFits field.pc field.view field.index field.layout.bytes &&
-      !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
+      !e.toProcedure.inBounds field.pc mode
   let recovered := e.structuredLoops.filter fun loop =>
     !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
   let structured := recovered.filter fun loop => loop.limit matches .lit _
@@ -473,7 +468,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
           let limit := e.arg key.limit
           pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
         | some (.jump target) => pure (go target)
-        | none => emitOp p e plans i op yes no window ranges hot
+        | none => emitOp p e plans i op yes no mode
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := (folds.find? (·.head == i)).elim stmt fun loop =>
       Statement.whenTarget countedSpeed (e.linearByteFold loop) ++ "\n" ++ stmt
@@ -564,8 +559,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | _ => text
     let text := (records[i]?).elim text fun plan =>
       Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
-    let text := e.flow.version.elim text fun v =>
-      if i != v.header && !v.region.contains i then text.retarget (label v.header) (label (v.gate e.proc.code.size)) else text
+    let text := e.version.elim text fun v =>
+      if i != v.header && !v.region.contains i then text.retarget (label v.header) (label (versionGate v e.proc.code.size)) else text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -579,10 +574,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
   let prelude := ((← e.tabulation tableWords) ++ locals).map Statement.text
-  let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
-  let shortBodies ← short.mapM (e.shortBody p plans window ranges hot)
-  let fast ← e.flow.version.elim (pure []) fun v => e.ownerLoop p v code plans
-  let first := e.flow.version.elim 0 fun v => if v.header == 0 then v.gate e.proc.code.size else 0
+  let countedBodies ← counted.mapM (e.countedBody p plans mode)
+  let shortBodies ← short.mapM (e.shortBody p plans mode)
+  let fast ← e.version.elim (pure []) fun v => e.versionBody p v code plans
+  let first := e.version.elim 0 fun v => if v.header == 0 then versionGate v e.proc.code.size else 0
   let lines := prelude ++ entry ++ ["  " ++ go first] ++ body.toList ++ fast ++ countedBodies ++ shortBodies ++ exits
   return C.function declaration lines
 
@@ -590,32 +585,30 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
     (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan)
     (sites : List Parallel.Site) : Result String := do
   let plans ← e.cleanups code
-  let window := Window.select e.proc
   let plan := e.ranges
-  let ordinary := {e with stores := none}
   if plan.guarded.isEmpty then
-    let base ← ordinary.emitBody p read code folds sites plans window plan false prototype
+    let base ← e.emitBody p read code folds sites plans .ordinary prototype
     if e.finiteRow.isNone then return base
-    let finite ← ordinary.emitBody p read code folds sites plans window plan false (e.prototype "_finite") [] true
+    let finite ← e.emitBody p read code folds sites plans .ordinary (e.prototype "_finite") [] true
     return base ++ "\n\n#if " ++ finiteFmaTarget ++ "\n" ++ finite ++ "\n#endif"
-  let fast ← ordinary.emitBody p read code folds sites plans window plan true (e.prototype "_range")
+  let fast ← e.emitBody p read code folds sites plans .guarded (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
   let call := fun (suffix : String) (values : List Nat) =>
     let args := (List.range e.argumentCount).map fun i =>
-      (if values.contains i && !ordinary.valueInputs.contains i then "*a" else "a") ++ toString i
+      (if values.contains i && !e.valueInputs.contains i then "*a" else "a") ++ toString i
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " ((if e.banked then ["banks"] else []) ++ args) ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   let some localWords := e.checkedInputs | do
-    let body ← ordinary.emitBody p read code folds sites plans window plan false prototype [dispatch]
+    let body ← e.emitBody p read code folds sites plans .ordinary prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
-  let checked ← fallback.emitBody p read code folds sites plans window plan false (fallback.prototype "_checked" true)
+  let fallback := {e with valueInputs := e.valueInputs ++ localWords}
+  let checked ← fallback.emitBody p read code folds sites plans .ordinary (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
-    bodies := bodies ++ [← e.emitBody p read code folds sites plans window plan true (e.prototype "_full")]
+    bodies := bodies ++ [← e.emitBody p read code folds sites plans .full (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
 -- A checked resident procedure returns the selected item on both ordinary

@@ -43,23 +43,24 @@ structure Lowering where
   fixedReads : Bool
   ieee : Bool
 
-def Lowering.atLayout (graph : Checked) (layout : Layout) (inputs : InputPlan) (flows : WordFlow.Plans)
+private def Lowering.atLayout (optimized : Optimizer.Program) (layout : Layout) (inputs : InputPlan)
     (observe freshBanks admittedByteLoans : Bool) : Result Lowering := do
+  let graph := optimized.graph
   let (widths, fixedReads, ieee) ← exportUses graph
   let names := graph.procs.map (·.decl.name)
   let faulty ← graph.faultingProcs
-  let frames := Frames.lower graph inputs faulty flows observe freshBanks
-  let workers := CallBounds.plan graph
-  let emitters := Emitter.plan graph layout names faulty ieee admittedByteLoans workers inputs frames flows
+  let frames := Frames.lower optimized inputs faulty observe freshBanks
+  let emitters := Emitter.plan graph layout names faulty ieee admittedByteLoans optimized.procedures inputs frames
   return {graph, layout, inputs, names, faulty, frames, emitters, widths, fixedReads, ieee}
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
-    (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) : Result Lowering := do
-  let (graph, flows) ← WordFlow.lower graph root freshBanks
+    (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none) : Result Lowering := do
+  let optimized ← Optimizer.run graph root freshBanks
+  let graph := optimized.graph
   let layout ← match hostLayout with
     | some layout => pure layout
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
-  atLayout graph {layout with namePrefix} (inputPlan graph) flows observe freshBanks admittedByteLoans
+  atLayout optimized {layout with namePrefix} (inputs.elim (inputPlan graph) id) observe freshBanks admittedByteLoans
 
 def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :

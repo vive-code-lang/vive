@@ -1,4 +1,5 @@
 import Vive.RustControl
+import Vive.Values.Optimize.Pipeline
 import Vive.Values.ScalarInputs.Preservation
 import Vive.Values.Tabulate
 import Vive.Values.Optimize.LoadRunPlan
@@ -54,38 +55,56 @@ private def lookup (table : WordTable) (index : String) (hit miss : String) (sha
   "{\n" ++ (if shared.isSome then "" else staticTable name table ++ "\n") ++
     s!"if let Some(&value) = {name}.get({index} as usize)" ++ " { " ++ hit ++ " } " ++ miss ++ "\n}"
 
-private def opCode (op : Op) (yes no : String) (shared : Option String := none) : Result String := do
-  let next := fun msg => msg ++ " " ++ yes
-  let branch := fun cond => "if " ++ cond ++ " { " ++ yes ++ " } " ++ no
-  match op with
-  | .set dst a => return next s!"v{dst} = {arg a};"
-  | .bin f dst a b => return next s!"v{dst} = {binary f a b};"
-  | .cmp f a b => return branch (pred f a b)
-  | .select f dst a b x y =>
-    return next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
-  | .lookup i table =>
-    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") no shared
-  | .countZeros side dst a =>
+private structure Continuations where
+  yes : String
+  no : String
+  shared : Option String
+  bounded : Bool
+
+private def Continuations.next (k : Continuations) (stmt : String) := stmt ++ " " ++ k.yes
+private def Continuations.branch (k : Continuations) (cond : String) :=
+  "if " ++ cond ++ " { " ++ k.yes ++ " } " ++ k.no
+
+/-- The host profile admits exactly the primitives with a safe Rust lowering. -/
+private def primitive : Op → Option (Continuations → String)
+  | .set dst a => some fun k => k.next s!"v{dst} = {arg a};"
+  | .bin f dst a b => some fun k => k.next s!"v{dst} = {binary f a b};"
+  | .cmp f a b => some fun k => k.branch (pred f a b)
+  | .select f dst a b x y => some fun k =>
+    k.next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
+  | .lookup i table => some fun k =>
+    lookup table s!"v{i}" (k.next s!"v{i} = u64::from(value);") k.no k.shared
+  | .countZeros side dst a => some fun k =>
     let count := match side with | .high => "leading_zeros" | .low => "trailing_zeros"
-    return next s!"v{dst} = u64::from({arg a}.{count}());"
-  | .move src dst => return next s!"v{dst} = v{src};"
-  | .drop _ => return yes
-  | .len dst view => return next s!"v{dst} = v{view}.len() as u64;"
-  | .load dst view index =>
-    let load := s!"v{view}.get({arg index} as usize)"
-    return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ no
-  | .byteLoad dst view index layout | .octetLoad dst view index layout =>
-    let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
-    return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ no
-  | .octetFind dst view needle reverse =>
+    k.next s!"v{dst} = u64::from({arg a}.{count}());"
+  | .move src dst => some fun k => k.next s!"v{dst} = v{src};"
+  | .drop _ => some (·.yes)
+  | .len dst view => some fun k => k.next s!"v{dst} = v{view}.len() as u64;"
+  | .load dst view index => some fun k =>
+    if k.bounded then k.next s!"v{dst} = v{view}[{arg index} as usize];" else
+      let load := s!"v{view}.get({arg index} as usize)"
+      "if let Some(&value) = " ++ load ++ " { " ++ k.next s!"v{dst} = value;" ++ " } " ++ k.no
+  | .byteLoad dst view index layout | .octetLoad dst view index layout => some fun k =>
+    if k.bounded then
+      if layout == .u8 then k.next s!"v{dst} = u64::from(v{view}[{arg index} as usize]);"
+      else k.next s!"let b = v{view}[{arg index} as usize..].first_chunk::<{layout.bytes}>().unwrap(); v{dst} = {decoded layout};"
+    else
+      let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
+      "if let Some(b) = " ++ load ++ " { " ++ k.next s!"v{dst} = {decoded layout};" ++ " } " ++ k.no
+  | .octetFind dst view needle reverse => some fun k =>
     let position := if reverse then "rposition" else "position"
     let search := s!"v{view}.iter().{position}(|&b| b == v{needle})"
-    return "if let Some(i) = " ++ search ++ " { " ++ next s!"v{dst} = i as u64;" ++ " } " ++ no
-  | .divmod q rem a b =>
-    let x := arg a; let y := arg b
-    let refuse := if op.canTakeFailure then "if " ++ y ++ " == 0 { " ++ no ++ " } " else ""
-    return refuse ++ s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
-  | _ => throw "borrowed Rust export needs read-only byte and word operations"
+    "if let Some(i) = " ++ search ++ " { " ++ k.next s!"v{dst} = i as u64;" ++ " } " ++ k.no
+  | op@(.divmod q rem a b) => some fun k =>
+    let x := arg a
+    let y := arg b
+    let refuse := if op.canTakeFailure then "if " ++ y ++ " == 0 { " ++ k.no ++ " } " else ""
+    refuse ++ s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ k.next s!"v{q} = q; v{rem} = r;"
+  | _ => none
+
+private def opCode (op : Op) (yes no : String) (shared : Option String := none) (bounded := false) : Result String := do
+  let some render := primitive op | throw "borrowed Rust export needs read-only byte and word operations"
+  return render ⟨yes,no,shared,bounded⟩
 
 /-- Compare checked slices directly. A partial view or limit follows the scalar edge. -/
 private def equalSpan (edge : Nat → Nat → String) (plan : EqualFields.Plan p pc) (scalar : String) : String × List Nat :=
@@ -278,7 +297,7 @@ private def predicateScan (s : BytePredicates.Plan) (reject : Nat) (terminal : B
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
     (cycles : CounterCycles.Analysis p)
     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
-    (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) :
+    (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) (bounded : Bool) :
     Instr → Result Block
   | .jump dst => pure ⟨edge pc dst,[dst],[]⟩
   | .ret ok => pure ⟨"return " ++ result ok ++ ";",[],[]⟩
@@ -293,7 +312,7 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
         return ⟨s!"v{cycle.index} = v{cycle.index}.max({arg cycle.limit}); " ++ edge pc cycle.finish,
           [cycle.finish],[]⟩
       | .jump target => return ⟨edge pc target,[target],[]⟩
-    let scalar ← opCode op (edge pc yes) (edge pc no) shared
+    let scalar ← opCode op (edge pc yes) (edge pc no) shared bounded
     if let some (scan,table) := scans[pc]! then
       let terminal := scan.terminal p observed
       let (code,extra) := tableScan edge pc scan table terminal scalar
@@ -429,10 +448,34 @@ private structure Source where
 private def liveUses (blocks : List Block) (live : Array Bool) : List Reference :=
   blocks.zipIdx.flatMap fun (b,i) => if live[i]! then b.uses else []
 
-private def definition (program : Checked) (tables : PreparedTables) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result Source := do
+/-- Check the source profile and order callees before their callers, before
+    constant folding or dead-edge removal can hide a source operation or cycle. -/
+private def admission (graph : Checked) : Result (List (String × List String)) := do
+  let mut pending := graph.procs
+  let mut seen : Std.HashSet String := {}
+  let mut order := #[]
+  while !pending.isEmpty do
+    let (ready,rest) := pending.partition fun q => q.code.all fun
+      | .step (.call name ..) .. => seen.contains name
+      | _ => true
+    if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
+    for q in ready do
+      if q.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
+      let types ← argumentTypes q.decl
+      for ins in q.code do
+        match ins with
+        | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
+        | .step (.call ..) .. | .jump _ | .ret _ => pure ()
+        | .step op .. => unless (primitive op).isSome do
+            throw "borrowed Rust export needs read-only byte and word operations"
+      seen := seen.insert q.decl.name
+      order := order.push (q.decl.name,types)
+    pending := rest
+  return order.toList
+
+private def definition (program : Checked) (tables : PreparedTables) (workers : Workers) (fn : Function) (plan : Optimizer.Procedure) (types : List String) : Result Source := do
+  let proc := plan.proc
   let decl := proc.decl
-  if decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
-  let types ← argumentTypes decl
   let formals := (decl.args.zip types).zipIdx.filterMap fun ((s,ty),i) =>
     if s.live then some s!"mut v{i}: {ty}" else none
   let locals := decl.slots.zipIdx.filterMap fun (s,i) =>
@@ -453,7 +496,7 @@ private def definition (program : Checked) (tables : PreparedTables) (workers : 
     let table ← callee.octets
     return (plan,table)
   let windows := ReadWindows.select proc observed
-  let cycles := CounterCycles.analyze proc
+  let cycles := plan.cycles
   let pairs := (GuardedStrides.pairs proc).map fun _ pair =>
     (pair, (pair.commonExit proc fn.observed).map fn.returnExit)
   let paired := pairs.map fun _ (pair, terminal) => (pair, RustStridePairs.enter pair arg terminal)
@@ -478,7 +521,7 @@ private def definition (program : Checked) (tables : PreparedTables) (workers : 
           recordValidation plan fn ++ prefixEdge src dst else prefixEdge src dst
       | none => prefixEdge src dst
     proc.code.toList.zipIdx.mapM fun (ins,i) => do
-      let emit := fun _ : Unit => block enter proc workers cycles plans ranges shared observed result i ins
+      let emit := fun _ : Unit => block enter proc workers cycles plans ranges shared observed result i (plan.inBounds i) ins
       let b ← match predicates[i]? with
         | some plan => match plan.rejections with
           | .one reject => pure (predicateScan plan reject (plan.terminal proc observed reject) (enter i))
@@ -539,36 +582,33 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let outputs ← root.decl.hostEntryResults
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
-  unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
-    return header ++ "\n" ++ (← definition program tables [] (.entry outputs) root).code
-  let _ ← argumentTypes root.decl
-  let program ← lower name
-  let scannedTables := program.procs.flatMap fun p =>
+  let concrete ← if root.code.any (fun i => i matches .step (.call ..) ..) then lower name
+                 else pure {program with procs := [root]}
+  let order ← admission concrete
+  let optimized ← Optimizer.run concrete name
+  let graph := optimized.graph
+  let scannedTables := graph.procs.flatMap fun p =>
     p.code.toList.zipIdx.filterMap fun (_,pc) => (TableScans.find? p pc).map (·.accessor)
-  let mut pending := program.procs
+  let plans := Std.HashMap.ofList (optimized.procedures.map fun w => (w.proc.decl.name,w))
   let mut workers : Workers := []
   let mut sections : List (Reference × Source) := []
-  while !pending.isEmpty do
-    let (ready,rest) := pending.partition fun proc => proc.code.all fun
-      | .step (.call callee ..) .. => workers.any (·.decl.name == callee)
-      | _ => true
-    if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
-    for proc in ready do
-      if proc.decl.name == name then
-        sections := (.worker name,← definition program tables workers (.entry outputs) proc) :: sections
-      else
-        let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
-          if ScalarInputs.retainsFormal program proc i then none else some i
-        let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
-          (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
-          else none
-        if let some (symbol,table) := octets then
-          sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
-        let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
-                        writebacks, octets := octets.map Prod.fst : Worker }
-        sections := (.worker proc.decl.name,← definition program tables workers (.worker worker) proc) :: sections
-        workers := worker :: workers
-    pending := rest
+  for (callee,types) in order do
+    let some plan := plans[callee]? | continue
+    let proc := plan.proc
+    if proc.decl.name == name then
+      sections := (.worker name,← definition program tables workers (.entry outputs) plan types) :: sections
+    else
+      let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
+        if ScalarInputs.retainsFormal graph proc i then none else some i
+      let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
+        (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
+        else none
+      if let some (symbol,table) := octets then
+        sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
+      let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
+                      writebacks, octets := octets.map Prod.fst : Worker }
+      sections := (.worker proc.decl.name,← definition program tables workers (.worker worker) plan types) :: sections
+      workers := worker :: workers
   -- Definitions were lowered callee first. In reverse order, each surviving
   -- caller marks exactly the workers and tables its emitted blocks refer to.
   let mut used := [Reference.worker name]

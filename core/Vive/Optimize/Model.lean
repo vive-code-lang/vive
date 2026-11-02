@@ -1,7 +1,8 @@
 import Vive.Optimize.ForkEdges
 import Vive.Optimize.ScratchReach
 
-namespace Vive.Optimize
+/-! Composition and closure of rewrites on the modeled scheduler. -/
+namespace Vive.Optimize.Model
 
 open Language
 
@@ -34,7 +35,7 @@ private def sweep (size entry : Nat) (entryReturns : Array (Option Bool)) :
     each scratch plan on the whole retained graph before rewriting any edges.
     Each nonterminal round removes a restore or fixes a fork's continuations.
     Neither transformation introduces an instruction at a new PC. -/
-def nativePlan (program : Program Standard.Ctx Standard.Op Standard.Cut) (entry : Nat)
+def plan (program : Program Standard.Ctx Standard.Op Standard.Cut) (entry : Nat)
     (entryReturns : Array (Option Bool)) : Except String (List Reach.Procedure × Scratch.Plan) := do
   let kept ← Reach.plan program entry
   let kept := (ScratchReach.entry? entry kept).elim kept fun proc => [proc]
@@ -59,13 +60,13 @@ private theorem sweep_closed (initial : Defines entry before)
         exact ih (Reach.refine_closed result) finished
     · cases finished; exact initial
 
-/-- The renderer's final plan contains the entry and every procedure referenced
+/-- The modeled procedure graph contains the entry and every procedure referenced
     by a retained call, tail or fork, including after any number of edge rewrites. -/
-theorem nativePlan_closed {program entry entryReturns kept saved}
-    (finished : nativePlan program entry entryReturns = .ok (kept, saved)) :
+theorem plan_closed {program entry entryReturns kept saved}
+    (finished : plan program entry entryReturns = .ok (kept, saved)) :
     entry ∈ kept.map Reach.Procedure.id ∧
     ∀ p ∈ kept, ∀ id ∈ p.targets, id ∈ kept.map Reach.Procedure.id := by
-  unfold nativePlan at finished
+  unfold plan at finished
   cases first : Reach.plan program entry with
   | error => rw [first] at finished; contradiction
   | ok before =>
@@ -85,4 +86,4 @@ theorem nativePlan_closed {program entry entryReturns kept saved}
       obtain rfl := List.mem_singleton.mp member
       simp [leaf] at target
 
-end Vive.Optimize
+end Vive.Optimize.Model

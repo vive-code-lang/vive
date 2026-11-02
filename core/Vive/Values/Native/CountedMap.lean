@@ -123,7 +123,7 @@ open Instructions
 /-- Keep the scalar CFG for unmatched shapes and ranges. Inside the counted
     loop the same checked mapper runs once between each read and write. -/
 def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) :
+    (mode : Optimizer.Body) :
     Option (Nat × Statement) := do
   let spec ← e.proc.decl.byteMap
   guard e.countedWordMap
@@ -137,7 +137,7 @@ def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
     | some (.step (.call ..) ..) => true
     | _ => false
   let call ← callAt? e.proc (start+offset)
-  let invoke ← (emitOp p e plans call.pc call.op call.success call.refusal window ranges hot).toOption
+  let invoke ← (emitOp p e plans call.pc call.op call.success call.refusal mode).toOption
   let src := e.place b.source
   let dst := e.place b.dest
   let read := e.place b.read

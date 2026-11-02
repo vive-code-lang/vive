@@ -8,8 +8,6 @@ import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
 import Vive.Values.Native.FixedTripCalls
 import Vive.Values.CByteIO
-import Vive.Values.WindowBounds
-import Vive.Values.RangeBounds
 import Vive.Values.WordNarrow.Shift
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
@@ -24,12 +22,6 @@ namespace Vive.Values
 namespace Native
 
 open Target (clangX86Speed)
-
-def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
-  match index with
-  | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
-  | .reg i => e.fixedBytes.admitsIndex pc view i width || e.remaining.admits pc view index width ||
-      e.fixedGroups.any (·.admits pc view i width)
 
 /-- A C string has static storage duration. Three octal digits per byte
     keep arbitrary data independent of source encoding and adjacent digits. -/
@@ -219,8 +211,8 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
   else none
 
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
-    (precheckedByte : Bool := false) (fitsBinary32 : Bool := false) (ownerInBounds := false) : Result Statement := do
+    (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false) : Result Statement := do
+  let bounded := prechecked || e.toProcedure.inBounds pc body
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
@@ -336,13 +328,10 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return cond allocate yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
-    return if ownerInBounds || e.flow.bounded[pc]?.getD false || ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
+    return if bounded then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx | .byteLoad dst i idx .u8 =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
-    let bounded : Bool := match op with
-      | .load .. => ownerInBounds || e.flow.bounded[pc]?.getD false || window.any (·.admits pc i idx) || ranges.admits hot pc i idx
-      | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .octetFind dst src needle reverse =>
     let view := r src
@@ -354,20 +343,19 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let octets := match op with | .octetLoad .. => true | _ => false
     let address := if octets then "((const uint8_t *)" ++ src ++ ".data + offset)" else src ++ ".data + offset"
     let some short := shortByteRange src layout idx | return go no
-    let guard := if !octets && (precheckedByte || e.byteFits pc i idx layout.bytes) then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if bounded then [] else ["  if (" ++ short ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
       (readElement layout address).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
-    let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8
-    let tests := (if inside then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
+    let tests := (if bounded then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
       (if valueFits then [] else [a val ++ " <= UINT8_MAX"])
     let write := r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";"
     return if tests.isEmpty then success write else guarded (String.intercalate " && " tests) write
   | .byteStore i idx val layout =>
     let dst := r i
     let some short := shortByteRange dst layout idx | return go no
-    let tests := (if precheckedByte || e.byteFits pc i idx layout.bytes then [] else [short]) ++
+    let tests := (if bounded then [] else [short]) ++
       (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
     let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";",

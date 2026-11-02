@@ -6,8 +6,7 @@ namespace Vive.Frame.WordGraph
 
 abbrev Instruction := Language.Instr Standard.Op Standard.Cut
 
-/-- A data-flow view of contiguous word and owner operands. Native analyses
-    use the original PCs and the occupancy facts supplied by the Core checker. -/
+/-- A scheduler-model certificate uses contiguous word and owner rows. -/
 structure View where
   proc : Values.CheckedProc
   entry : Standard.Ctx
@@ -82,20 +81,8 @@ partial def view (p : CheckedProc) (lookup : String → Option (Nat × Proc)) : 
     work := Optimize.Reach.successors code pc ++ work
   return ⟨p, entry, (yes,no), code⟩
 
-def views (graph : Values.Checked) : List (Option View) :=
+def ofChecked (graph : Values.Checked) : Option (List View) :=
   let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
-  graph.procs.map (view · (targets[·]?))
-
-def ofChecked (graph : Values.Checked) : Option (List View) := (views graph).mapM id
-
-/-- These analyses only read the slot kinds of each block. Protocol state is
-    checked at admission and separately inferred for a model certificate. -/
-def View.analysis (v : View) : Language.Proc Standard.Ctx Standard.Op Standard.Cut :=
-  let blocks := v.code.toList.zipIdx.map fun (ins,pc) =>
-    let live := v.proc.occupied[pc]?.getD 0
-    let slots := v.proc.decl.args.zipIdx.map fun (s,i) =>
-      if !live.testBit i then System.Kind.vacant else if s.ty == .owner then .owner else .word
-    (((slots,v.entry.1.2),v.entry.2),ins.getD (.ret false))
-  ⟨v.entry,v.exits,blocks⟩
+  graph.procs.mapM (view · (targets[·]?))
 
 end Vive.Frame.WordGraph

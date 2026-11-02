@@ -1,11 +1,11 @@
 # Default Core optimizations
 
-The ordinary `nativeC` backend applies these passes after Core checks the entire program. They work on unannotated `.vive` sources, including procedures imported from a library. `nativeC reference` runs the original checked program and supplies an independent execution path for conformance tests.
+The Core optimizer runs on checked procedures at their original block positions. Services, callable C entries and read-only Rust exports consume its results. `nativeC reference` executes the original checked graph. [Pass pipeline](../../Vive/Values/Optimize/Pipeline.lean)
 
 | What the compiler knows | What changes in the native program |
 | --- | --- |
 | A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |
-| An access succeeds on every incoming path. | Emit the load or store without another bounds branch. Joins intersect facts. A change to the owner or index can invalidate the proof. |
+| The descriptor covers the complete access width on every incoming path. | Emit the load or store without another bounds branch. Joins intersect facts. A change to the owner or index can invalidate the proof. |
 | A checked read succeeds and another unsigned cursor stays at or below that index. | Keep the read's failure edge and omit a redundant check on that owner's next access. The proof follows assignments, comparisons and nonwrapping increments around the loop. |
 | An equality-terminated scan starts at or below a stop word that fits its owner. | [Guard the range once on entry](range-version/README.md). In the guarded copy, the compiler removes bounds checks proved across all loop backedges. |
 | A short loop body repeatedly indexes owners under the same word comparison. | Specialize the covered iterations and return to the original header at the first uncovered index. Stable owners acquired before the loop can use a local pointer and length. [Loop specialization](loop-version/README.md) |
@@ -21,9 +21,9 @@ The ordinary `nativeC` backend applies these passes after Core checks the entire
 
 Lean checks the scalar rewrite against standard-machine dispatch, including its result and shared state. The bounds and forwarding analyses justify each decision over every modeled visit to that instruction. The solver checks the entry and all incoming edges before using a result. An exhausted analysis retains the checked operations. Native pointer representation, the C runtime and the host compiler remain trusted. [Analyses and proofs](../../Vive/Optimize) · [Worker emitter](../../Vive/Values/Native/WorkerBody.lean)
 
-The same final graph determines whether a word-buffer export needs a library. For example, proving a second load cannot fail may disconnect the only FIFO call. An alternate path to that call still makes the export ineligible. A known failing fork child fixes the continuation but the active sibling still runs, writes its result and releases its owner. Removing the last path to a `save` can make a different bank's `restore` provably empty on a later pass. [Final graph and closure proof](../../Vive/Optimize/Plan.lean) · [Export regressions](reach-memory/check.py) · [Fork regressions](reach-fork/check.py)
+The same final graph determines whether a word-buffer export needs a library. For example, proving a second load cannot fail may disconnect the only FIFO call. An alternate path to that call still makes the export ineligible. A known failing fork child fixes the continuation but the active sibling still runs, writes its result and releases its owner. Removing the last path to a `save` can make a different bank's `restore` provably empty on a later pass. [Final graph and closure proof](../../Vive/Values/Optimize/Calls.lean) · [Export regressions](reach-memory/check.py) · [Fork regressions](reach-fork/check.py)
 
-For a single entry procedure with local control flow, the compiler tracks which rows may hold saved words at each instruction. A failed restore empties only its own row. Cleanup empties every row. This lets one flow analysis resolve a chain of 256 dependent restores in the stress program. Median compile time fell from 81.58 ms to 25.61 ms with identical emitted C. The original compiler took 20.09 ms on that input. Calls, forks and row moves still use the whole-program analysis. [Proof](../../Vive/Optimize/ScratchReach.lean) · [Measurements and controls](scratch-reach/RESULTS.md)
+The compiler tracks which banks can hold saved words across actual-to-formal bindings, slot moves and each procedure’s control flow. Private banks start empty. A failed restore empties only its own row. Cleanup empties every row. This lets one flow analysis resolve a chain of 256 dependent restores in the stress program. Median compile time fell from 81.58 ms to 25.61 ms with identical emitted C. The original compiler took 20.09 ms on that input. Calls, forks and row moves still use the whole-program analysis. [Proof](../../Vive/Optimize/ScratchReach.lean) · [Measurements and controls](scratch-reach/RESULTS.md)
 
 ## Native measurements
 

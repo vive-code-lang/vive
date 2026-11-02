@@ -49,6 +49,8 @@ import Vive.MobileTransit
 import Vive.Compiler.Scheduler
 import Vive.System.Cleanup
 import Vive.BufferExport
+import Vive.Optimize.Model
+import Vive.Optimize.SilentReturns
 import Vive.Optimize.ScalarFrame
 import Vive.Programs
 import Vive.References

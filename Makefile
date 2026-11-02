@@ -110,7 +110,7 @@ test-core-byte-unit:
 	cd core && lake build Vive.Values.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
 
 test-core-byte-integration:
-	cd core && lake build nativeC
+	cd core && lake build nativeC && lake build nativeRust
 	$(PYTHON) core/tests/integration/fixed_byte_reads.py
 
 test-stdlib-collections:
