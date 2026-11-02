@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 # Replay from the repository root or point to an isolated checkout.
 HERE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE))
-from check import CACHE,FORMATS,row_bytes
+from check import NATIVE_C, CACHE,FORMATS,row_bytes
 from geometry_bench import checkout_control,middle,SIZES
 from geometry_check import FILTERS,resize_stock
 import geometry_native
@@ -23,7 +23,7 @@ import geometry_native
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--original',default='ba46fd75d97413d493062d2fd1f278a140b738b3')
     p.add_argument('--selected-source',type=Path,default=HERE/'gray_resize.vive')

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from check import CACHE, FORMATS, pixels
+from check import NATIVE_C, CACHE, FORMATS, pixels
 from geometry_check import FILTERS, admitted, resize_stock
 sys.path.insert(0,str(HERE.parent/'upstream'))
 from avclient import client_link
@@ -38,7 +38,7 @@ def build_caller(cc,build,work,sanitize,control=None,candidate=HERE):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--report',type=Path)
     a=p.parse_args()

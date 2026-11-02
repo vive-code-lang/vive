@@ -1,5 +1,3 @@
-import storage
-
 # Three signed 16-bit coefficients packed R, G, B from low to high. Each
 # row is the corresponding inverse matrix quantized to FFmpeg's Q15 scale.
 proc sws_rgb_matrix in matrix:word yy?:word uu?:word vv?:word ok = yy uu vv err =

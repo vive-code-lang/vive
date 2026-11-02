@@ -1,5 +1,3 @@
-import storage
-
 private proc sws_clip_channel in value:word shift:word maximum:word ok = err =
   locals sign:word
   shr sign value 63

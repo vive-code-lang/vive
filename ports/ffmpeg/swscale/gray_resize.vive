@@ -1,4 +1,3 @@
-import storage
 import weights.vive
 
 # A gray sample enters the vertical filter with seven (8-bit) or three

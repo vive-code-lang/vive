@@ -1,5 +1,3 @@
-import storage
-
 private proc sws_down16 in value:word ok = err =
   add value value 128
   shr value value 8

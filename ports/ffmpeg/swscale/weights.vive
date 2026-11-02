@@ -1,5 +1,3 @@
-import storage
-
 # FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
 # of nine fixed-point units builds an unscaled filter.
 proc sws_resize_step in src:word dst:word step?:word ok = step err =

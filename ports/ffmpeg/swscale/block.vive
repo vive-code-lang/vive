@@ -1,4 +1,3 @@
-import storage
 import packed.vive
 
 # Two little-endian RGB24 pixels fit in six bytes; insert 0xff as each alpha.

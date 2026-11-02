@@ -1,4 +1,3 @@
-import storage
 import planar_planes.vive
 import planar_color.vive
 import planar_chroma.vive

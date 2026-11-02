@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from planar_check import BYTE,CACHE,RGB,YUV,build,load,sample,shape
+from planar_check import NATIVE_C, BYTE,CACHE,RGB,YUV,build,load,sample,shape
 from geometry_bench import middle
 
 # The player cells include the real, branch-distinguishing frame geometries,
@@ -26,7 +26,7 @@ CELLS.extend([(640,359,1,1,1,1,1,0),(640,359,1,1,1,1,1,1),(321,181,2,5,9,2,2,0),
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--profile',choices=['portable','aarch64'],default='aarch64' if platform.machine() in ('arm64','aarch64') else 'portable')
     p.add_argument('--tsv',type=Path,required=True);p.add_argument('--report',type=Path,required=True)

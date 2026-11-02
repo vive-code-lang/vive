@@ -1,5 +1,3 @@
-import storage
-
 # Stock uses four 16.16 inverse chroma coefficients for each matrix. Prepare
 # the selected table or fixed-point representation once per frame.
 private proc planar_coefficient in value:word cy:word kind:word ok = err =

@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from check import BYTE, CACHE, FORMATS, HERE, POINTER, WORD, pixels, row_bytes
+from check import NATIVE_C, BYTE, CACHE, FORMATS, HERE, POINTER, WORD, pixels, row_bytes
 
 FILTERS = ('neighbor', 'bilinear', 'bicubic')
 SEED = 225179
@@ -146,7 +146,7 @@ def all_point_colors(fn,ff):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock/ffmpeg')
     p.add_argument('--report',type=Path)
     p.add_argument('--exhaustive-point',action='store_true',help='compare every 24-bit RGB value and all alpha values to the stock scaler')

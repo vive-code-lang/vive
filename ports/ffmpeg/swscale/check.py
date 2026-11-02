@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CACHE = ROOT / '.research-cache/ffmpeg'
+NATIVE_C = ROOT / 'core/.lake/build/bin/nativeC'
 FORMATS = ('monow', 'monob', 'gray', 'gray16be', 'rgb24', 'rgb48be', 'rgba', 'ya8', 'ya16be')
 ORDINARY = [(1, 1), (2, 9), (3, 9), (7, 17), (8, 8), (9, 1), (13, 11), (31, 16),
             (32, 5), (33, 7), (64, 9), (127, 8), (128, 3), (129, 17)]
@@ -194,7 +195,7 @@ def qualify(args):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c', type=Path, default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c', type=Path, default=NATIVE_C)
     p.add_argument('--stock', type=Path, default=CACHE/'vive-media-img2dec-close-builtin/stock/ffmpeg')
     p.add_argument('--cc', default=os.getenv('CC', 'cc'))
     p.add_argument('--report', type=Path)

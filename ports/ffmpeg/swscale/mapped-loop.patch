@@ -1,13 +1,12 @@
 --- a/image.vive
 +++ b/image.vive
-@@ -1,6 +1,5 @@
- import storage
+@@ -1,5 +1,4 @@
  import packed.vive
 -import block.vive
  import matrix.vive
  
  # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
-@@ -198,7 +197,7 @@
+@@ -208,7 +207,7 @@
    return ok
  rgb:
    eq from 4 else rgb48
@@ -16,7 +15,7 @@
    return ok
  rgb48:
    eq from 5 else ya
-@@ -225,7 +224,7 @@
+@@ -235,7 +234,7 @@
    return ok
  to_rgb:
    eq to 4 else to_rgb48

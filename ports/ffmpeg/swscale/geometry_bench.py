@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from check import CACHE, FORMATS, row_bytes
+from check import NATIVE_C, CACHE, FORMATS, row_bytes
 from geometry_check import FILTERS, admitted, resize_stock
 from geometry_native import build_caller
 
@@ -37,7 +37,7 @@ def checkout_control(work, revision):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--compare',help='also compile this Git revision as a paired whole-call control')
     p.add_argument('--report',type=Path,required=True)

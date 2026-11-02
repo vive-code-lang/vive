@@ -7,7 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from check import CACHE, FORMATS, row_bytes
+from check import NATIVE_C, CACHE, FORMATS, row_bytes
 from geometry_check import compare, compile_resize, resize_stock
 
 # Include both sides of the half-width dispatch threshold, one-pixel outputs,
@@ -35,7 +35,7 @@ def source_image(fmt,w,h):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock/ffmpeg')
     p.add_argument('--report',type=Path,required=True)
     a=p.parse_args()

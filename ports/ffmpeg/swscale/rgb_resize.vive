@@ -1,4 +1,3 @@
-import storage
 import weights.vive
 
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.

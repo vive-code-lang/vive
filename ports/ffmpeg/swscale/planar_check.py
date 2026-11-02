@@ -16,7 +16,7 @@ HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent),str(HERE.parent/'upstream')]
 from pipe_test import pipe_output
 from avclient import client_link
-from check import CACHE
+from check import NATIVE_C, CACHE
 
 WORD=ct.c_uint64
 BYTE=ct.c_ubyte
@@ -238,7 +238,7 @@ def qualify_profile(binary,stock,fixtures,policy):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--player-fixtures',type=Path)
     p.add_argument('--sanitize',action='store_true')

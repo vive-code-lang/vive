@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from check import CACHE, FORMATS, compile_exports, pixels, stock
+from check import NATIVE_C, CACHE, FORMATS, compile_exports, pixels, stock
 sys.path.insert(0, str(HERE.parent/'upstream'))
 from avclient import client_link
 
@@ -47,12 +47,17 @@ def main(a):
         if a.with_control:
             original = work/'control.c'
             with original.open('wb') as sink:
-                subprocess.run([compiler,'export',variant(control_name),'sws_image','vive_sws_generic'],stdout=sink,check=True)
+                # Use the same host lane selection for both implementations' monochrome padding.
+                sink.write(b'#define vive_sws_image vive_sws_generic\n'
+                           b'#define vive_sws_image_lanes vive_sws_generic_lanes\n'
+                           b'#include "image_dispatch.c"\n')
+                sink.flush()
+                subprocess.run([compiler,'export',variant(control_name),'sws_image_lanes','vive_sws_generic_lanes'],stdout=sink,check=True)
             exports.append(original)
         exe = work/'compare'
         cmd = client_link(build)
         pos = cmd.index('ffprobe_g')
-        cmd[pos:pos+1] = [exe, '-O3', '-std=c11', '-I', HERE, '-I', compiler.parents[3]/'runtime',
+        cmd[pos:pos+1] = [exe, '-O3', '-std=c11', '-DVIVE_SWS_WITH_FFMPEG=1', '-I', HERE, '-I', compiler.parents[3]/'runtime',
                           '-I', build, '-I', (build/'src').resolve(),
                           *(['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if a.sanitize else []),
                           *(['-DCOMPARE_GENERIC'] if a.with_control else []), HERE/'compare.c', *exports]
@@ -112,7 +117,7 @@ def main(a):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--native-c',type=Path,default=CACHE/'png-samples-fc5d5d53/core/.lake/build/bin/nativeC')
+    p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--verify-only',action='store_true')
     p.add_argument('--sanitize',action='store_true')
