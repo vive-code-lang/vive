@@ -1,0 +1,27 @@
+[
+  {
+    "id": "core-sibling-read-export-clock",
+    "source": "benchmarks/studies/core/sibling_reads/README.md",
+    "title": "Six whole compiler exports across scoped sibling reads",
+    "metrics": [
+      "compiler_elapsed",
+      "compiler_elf_bytes",
+      "emitted_c_bytes",
+      "correctness"
+    ],
+    "evidence": [
+      "29d597ac6753551a722e8fb6c0cc919fcf5bd4ac:core/bench/slice-edit/check_sibling_views.py",
+      "benchmarks/studies/core/sibling_reads/original.json.gz",
+      "benchmarks/studies/core/sibling_reads/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Whole nativeC export processes for resource, worker, chunk, wide, settled and disjoint-source programs. The full historical clock runs 24 shuffled blocks, with the original two compiler ELF sizes and 12 complete output controls. Shipping compilers have separate matched entries and full generated-program checks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/sibling_reads/run.py"
+      ]
+    }
+  }
+]
