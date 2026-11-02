@@ -1,0 +1,153 @@
+[
+  {
+    "source": "benchmarks/studies/stdlib/sparse_gap_policy/source/compact.vive",
+    "title": "Sparse-gap compact whole-lifecycle clocks",
+    "metrics": [
+      "in-process wall nanoseconds per lifecycle",
+      "thread CPU nanoseconds",
+      "paired median",
+      "busy sibling ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sparse_gap_policy/history.json.gz",
+      "benchmarks/studies/stdlib/sparse_gap_policy/README.md",
+      "benchmarks/studies/stdlib/sparse_gap_policy/qualification-linux.json",
+      "benchmarks/studies/stdlib/sparse_gap_policy/source/compact.vive",
+      "benchmarks/studies/stdlib/sparse_gap_policy/measurements-linux.json.gz"
+    ],
+    "scope": "The original base/compact/Clang++ complete sparse slot lifecycle, original six triple orders at both driver placements and matched shipping issuers, extent-bearing C++ and Rust.",
+    "id": "stdlib-sparse-gap-compact-clock",
+    "requires": "Linux x86-64 with Clang/Clang++ 18, Rust 1.88 and Lean 4.19 or prepared Core SDKs. The clocks use a quiet physical CPU with SMT. The guest counters require Valgrind/Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/sparse_gap_policy/run.py",
+        "compact"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/studies/stdlib/sparse_gap_policy/source/split.vive",
+    "title": "Sparse-gap split whole-lifecycle clocks",
+    "metrics": [
+      "in-process wall nanoseconds per lifecycle",
+      "thread CPU nanoseconds",
+      "paired median",
+      "busy sibling ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sparse_gap_policy/history.json.gz",
+      "benchmarks/studies/stdlib/sparse_gap_policy/README.md",
+      "benchmarks/studies/stdlib/sparse_gap_policy/qualification-linux.json",
+      "benchmarks/studies/stdlib/sparse_gap_policy/source/split.vive",
+      "benchmarks/studies/stdlib/sparse_gap_policy/measurements-linux.json.gz"
+    ],
+    "scope": "The original base/split/Clang++ complete sparse slot lifecycle, original six triple orders at both driver placements and matched shipping issuers, extent-bearing C++ and Rust.",
+    "id": "stdlib-sparse-gap-split-clock",
+    "requires": "Linux x86-64 with Clang/Clang++ 18, Rust 1.88 and Lean 4.19 or prepared Core SDKs. The clocks use a quiet physical CPU with SMT. The guest counters require Valgrind/Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/sparse_gap_policy/run.py",
+        "split"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/studies/stdlib/sparse_gap_policy/source/dispatch.vive",
+    "title": "Sparse-gap dispatch whole-lifecycle clocks",
+    "metrics": [
+      "in-process wall nanoseconds per lifecycle",
+      "thread CPU nanoseconds",
+      "paired median",
+      "busy sibling ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sparse_gap_policy/history.json.gz",
+      "benchmarks/studies/stdlib/sparse_gap_policy/README.md",
+      "benchmarks/studies/stdlib/sparse_gap_policy/qualification-linux.json",
+      "benchmarks/studies/stdlib/sparse_gap_policy/source/dispatch.vive",
+      "benchmarks/studies/stdlib/sparse_gap_policy/measurements-linux.json.gz"
+    ],
+    "scope": "The original base/dispatch/Clang++ complete sparse slot lifecycle, original six triple orders at both driver placements and matched shipping issuers, extent-bearing C++ and Rust.",
+    "id": "stdlib-sparse-gap-dispatch-clock",
+    "requires": "Linux x86-64 with Clang/Clang++ 18, Rust 1.88 and Lean 4.19 or prepared Core SDKs. The clocks use a quiet physical CPU with SMT. The guest counters require Valgrind/Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/sparse_gap_policy/run.py",
+        "dispatch"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/studies/stdlib/sparse_gap_policy/source/reserve_loop.vive",
+    "title": "Sparse-gap capacity one-call guest instruction profiles",
+    "metrics": [
+      "inclusive guest instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sparse_gap_policy/history.json.gz",
+      "benchmarks/studies/stdlib/sparse_gap_policy/README.md",
+      "benchmarks/studies/stdlib/sparse_gap_policy/qualification-linux.json",
+      "benchmarks/studies/stdlib/sparse_gap_policy/source/base.vive",
+      "benchmarks/studies/stdlib/sparse_gap_policy/measurements-linux.json.gz"
+    ],
+    "scope": "One marked exported loop with 65,536 capacity queries, zero or 256 real insertions, five source treatments.",
+    "id": "stdlib-sparse-gap-capacity-marks",
+    "requires": "Linux x86-64 with Clang/Clang++ 18, Rust 1.88 and Lean 4.19 or prepared Core SDKs. The clocks use a quiet physical CPU with SMT. The guest counters require Valgrind/Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/sparse_gap_policy/run.py",
+        "capacity"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/studies/stdlib/sparse_gap_policy/source/words.vive",
+    "title": "Sparse-gap registered one-call guest instruction profiles",
+    "metrics": [
+      "inclusive guest instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sparse_gap_policy/history.json.gz",
+      "benchmarks/studies/stdlib/sparse_gap_policy/README.md",
+      "benchmarks/studies/stdlib/sparse_gap_policy/qualification-linux.json",
+      "benchmarks/studies/stdlib/sparse_gap_policy/source/base.vive",
+      "benchmarks/studies/stdlib/sparse_gap_policy/measurements-linux.json.gz"
+    ],
+    "scope": "The original registered whole-call profiles across ten checked sparse-gap sources, fixed and extent-bearing C++ controls and matched shipping/Rust comparisons.",
+    "id": "stdlib-sparse-gap-registered-marks",
+    "requires": "Linux x86-64 with Clang/Clang++ 18, Rust 1.88 and Lean 4.19 or prepared Core SDKs. The clocks use a quiet physical CPU with SMT. The guest counters require Valgrind/Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/sparse_gap_policy/run.py",
+        "registered"
+      ]
+    }
+  }
+]

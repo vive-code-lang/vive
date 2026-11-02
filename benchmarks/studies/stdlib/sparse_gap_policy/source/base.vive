@@ -1,0 +1,24 @@
+import storage
+
+# Grow first, then move the suffix backward into the added vacant cells.
+# A failed move denotes an empty source: every destination is vacant because
+# higher cells have already moved and reserve initialized the added tail.
+proc reserve_gap<T> in cells:slots<T> count:word cut:word ok = err =
+  locals cap:word width:word pos:word target:word
+  slots.capacity cap cells
+  le cut cap else refused
+  le count cap -> done grow
+grow:
+  slots.reserve cells count else refused
+  sub width count cap
+  set pos cap
+shift:
+  lt cut pos else done
+  sub pos pos 1
+  add target pos width
+  slots.move cells pos cells target -> shift shift
+done:
+  return ok
+refused:
+  return err
+end

@@ -1,0 +1,55 @@
+import sparse_gap.vive
+
+proc gap_lifecycle in cap:word stride:word cut:word extra:word result?:word ok = result err =
+  locals cells:slots<owner> i:word tag:word item:owner tail:word mask:word bit:word next:word
+  slots.init cells cap else refused
+  set i 0
+  sub mask stride 1
+fill:
+  lt i cap else grow
+  eq stride 0 -> advance stride_test
+stride_test:
+  and bit i mask
+  eq bit 0 else advance
+  add tag i 11
+  xor tail i 90
+  owner.from item tag tail else bad
+  slots.put cells i item else held
+advance:
+  add i i 1
+  jump fill
+grow:
+  add next cap extra
+  call reserve_gap<owner> cells next cut else bad
+  set result 17
+  set i 0
+drain:
+  lt i next else done
+  mul result result 33
+  slots.take cells i item else empty
+  owner.load tag item 0 else malformed
+  owner.load tail item 1 else malformed
+  add result result tag
+  mul result result 33
+  add result result tail
+  drop item
+empty:
+  add i i 1
+  jump drain
+done:
+  slots.release_empty cells else bad_result
+  return ok
+malformed:
+  drop item
+  drop result
+  jump bad
+held:
+  drop item
+  jump bad
+bad_result:
+  drop result
+bad:
+  drop cells
+refused:
+  return err
+end
