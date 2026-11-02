@@ -1,0 +1,44 @@
+import workload.vive
+
+proc set_words_run in n:word mode:word result?:word ok = result err =
+  locals set:HashSet<word> i:word rank:word key:word stored:word flag:word inserted:word sum:word
+  call scan_init<word> set n mode else refused
+  set rank 0
+  set i 0
+fill:
+  lt i n else choose
+  call scan_rank i rank else bad
+  set key rank
+  call set_insert<word> set key inserted else held
+  drop inserted
+  add i i 1
+  jump fill
+choose:
+  lt mode 2 -> iterate prune
+prune:
+  set i 0
+remove:
+  lt i n else iterate
+  and flag i 3
+  eq flag 0 -> advance erase
+erase:
+  call scan_rank i rank else bad
+  set key rank
+  call set_take<word> set key stored else held
+  drop stored
+  drop key
+advance:
+  add i i 1
+  jump remove
+iterate:
+  set sum 0
+  call scan_finish<word> set mode sum else refused
+  set result sum
+  return ok
+held:
+  drop key
+bad:
+  drop set
+refused:
+  return err
+end

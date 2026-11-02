@@ -1,0 +1,51 @@
+rust_cfg = ["hash_region"]
+trusted_modules = ["core/bench/hash-storage/region/clock.vive"]
+support = ["benchmarks/cases/std_hash_common/interval.c"]
+providers = ["benchmarks/cases/std_hash_common/interval.c"]
+source = "core/bench/hash-storage/lifecycle.vive.in"
+procedure = "set_word"
+description = "Measure only the marked clear interval. Setup, optional refill, checks and destruction take place outside the interval."
+evidence = "core/bench/hash-storage/region/README.md"
+cpp_symbol = "run_set_word"
+rust_symbol = "run_set_word"
+cpp_standard = "c++20"
+source_builder = "source.py"
+cpp = "core/bench/hash-storage/region/clock.cpp"
+rust = "benchmarks/cases/std_hash_common/interval.rs"
+
+[files]
+"original/clock.rs" = "core/bench/hash-storage/clock.rs"
+"history.hpp" = "benchmarks/cases/std_hash_common/history.hpp"
+"interval.hpp" = "benchmarks/cases/std_hash_common/interval.hpp"
+
+[[cases]]
+name = "hash-clear-region-set-word-empty-bracket"
+shape = "empty-bracket"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-word-dense"
+shape = "dense"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-word-sparse"
+shape = "sparse"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-word-empty-reserved"
+shape = "empty-reserved"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024

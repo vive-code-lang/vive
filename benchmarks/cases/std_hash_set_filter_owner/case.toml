@@ -1,0 +1,107 @@
+rust_cfg = ["owned", "slice_owner"]
+source = "core/bench/hash-filter/cost.vive.in"
+procedure = "hash_filter_cost"
+description = "Retain or extract all, half, or none of the resident keys, then consume the surviving set."
+evidence = "core/bench/hash-filter/README.md"
+cpp_symbol = "filter_owners"
+rust_symbol = "rust_hash_filter_work"
+cpp_standard = "c++20"
+source_builder = "source.py"
+cpp = "benchmarks/cases/std_hash_common/set_filter.cpp"
+rust = "core/bench/hash-filter/cost.rs"
+
+[files]
+"history.hpp" = "benchmarks/cases/std_hash_common/history.hpp"
+"tables.hpp" = "benchmarks/cases/std_hash_common/tables.hpp"
+"items.hpp" = "core/bench/map-filter/items.hpp"
+
+[[cases]]
+name = "hash-set-owner-retain-dense-keep"
+shape = "retain-dense-keep"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-retain-dense-remove-all"
+shape = "retain-dense-remove-all"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-retain-dense-remove-even"
+shape = "retain-dense-remove-even"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-retain-sparse-keep"
+shape = "retain-sparse-keep"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-retain-sparse-remove-all"
+shape = "retain-sparse-remove-all"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-retain-sparse-remove-even"
+shape = "retain-sparse-remove-even"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-dense-keep"
+shape = "extract-dense-keep"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-dense-remove-all"
+shape = "extract-dense-remove-all"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-dense-remove-even"
+shape = "extract-dense-remove-even"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-sparse-keep"
+shape = "extract-sparse-keep"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-sparse-remove-all"
+shape = "extract-sparse-remove-all"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-extract-sparse-remove-even"
+shape = "extract-sparse-remove-even"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owner-filter-empty-reserved"
+shape = "filter-empty-reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

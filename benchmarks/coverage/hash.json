@@ -1,0 +1,872 @@
+[
+  {
+    "source": "core/bench/owned-collections/run.py",
+    "title": "Owned deque, map and set lifecycles",
+    "metrics": [
+      "runtime",
+      "payload_allocations",
+      "backing_allocations",
+      "instructions",
+      "peak_heap_bytes"
+    ],
+    "evidence": [
+      "core/bench/owned-collections/oracle.py",
+      "core/bench/owned-collections/timings.tsv",
+      "core/bench/owned-collections/allocations.tsv",
+      "core/bench/owned-collections/profile.tsv",
+      "core/bench/owned-collections/bucket-layout.tsv",
+      "core/bench/owned-collections/set-heap.tsv",
+      "core/bench/owned-collections/set-marker.tsv"
+    ],
+    "cases": [
+      "deque-owned-grow",
+      "hash-map-owned-grow",
+      "hash-map-owned-reserved",
+      "hash-set-owned-grow",
+      "hash-set-owned-reserved",
+      "hash-set-owned-grow-after-power-of-two",
+      "hash-set-owned-grow-4096",
+      "hash-map-owned-reserved-4096",
+      "hash-set-owned-reserved-4096"
+    ],
+    "scope": "The original grow/reserve lifecycle is preserved at 128 records. The owned set also crosses a power-of-two capacity boundary at 129. The archived allocator and profile tables retain the larger 4,096 and 65,536-record measurements. Selected map and set cells also use the original 4,096-record cohort.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "owned-collections"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/owned-collections/set-diagnostics/README.md",
+    "title": "Compact set growth, sparse capacity and shuffled queries",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "peak_heap_bytes"
+    ],
+    "evidence": [
+      "core/bench/owned-collections/set-diagnostics/growth-timings.tsv",
+      "core/bench/owned-collections/set-diagnostics/growth-allocations.tsv",
+      "core/bench/owned-collections/set-diagnostics/grouped-timings.tsv",
+      "core/bench/owned-collections/set-diagnostics/shuffled-workload.patch",
+      "core/bench/owned-collections/set-diagnostics/shuffled-timings.tsv",
+      "core/bench/owned-collections/set-diagnostics/shuffled-allocations.tsv",
+      "core/bench/owned-collections/set-diagnostics/borrowed-release/timings.tsv",
+      "core/bench/owned-collections/set-diagnostics/borrowed-release/allocations.tsv"
+    ],
+    "cases": [
+      "hash-set-owned-grow",
+      "hash-set-owned-reserved",
+      "hash-set-owned-grow-after-power-of-two",
+      "hash-set-owned-grow-4096",
+      "hash-set-owned-shuffled-grow",
+      "hash-set-owned-shuffled-reserved",
+      "hash-set-owned-shuffled-reserved-4096",
+      "hash-set-owned-reserved-4096"
+    ],
+    "scope": "Grow/reserve and post-power-of-two cases exercise the shipping table. The original shuffled-access patch is applied to all three source controls. Retained raw rows distinguish the doubling, grouped, map-backed, and borrowed-release candidates.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "set-diagnostics"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/borrowed-hash/README.md",
+    "title": "Borrowed hash lookup after independent query-owner release",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "hash_calls"
+    ],
+    "evidence": [
+      "core/bench/borrowed-hash/borrowed_map.vive",
+      "core/bench/borrowed-hash/borrowed_set.vive",
+      "core/bench/borrowed_lookup/oracle.py",
+      "core/bench/borrowed_lookup/control_body.inc",
+      "core/bench/borrowed_lookup/control_body.rs",
+      "core/bench/borrowed-hash/results/timings.tsv",
+      "core/bench/borrowed-hash/results/allocations.tsv",
+      "core/bench/borrowed-hash/results/hashes.tsv"
+    ],
+    "cases": [
+      "hash-map-borrowed-ordered-hit-heavy",
+      "hash-map-borrowed-permuted-hit-heavy",
+      "hash-map-borrowed-ordered-miss-heavy",
+      "hash-map-borrowed-permuted-miss-heavy",
+      "hash-set-borrowed-ordered-hit-heavy",
+      "hash-set-borrowed-permuted-hit-heavy",
+      "hash-set-borrowed-ordered-miss-heavy",
+      "hash-set-borrowed-permuted-miss-heavy",
+      "hash-map-borrowed-permuted-miss-heavy-4096"
+    ],
+    "scope": "Ascending and permuted power-of-two corpora preserve the original three-in-four and one-in-four hit ratios and observations of resident keys and values. A 4,096-record miss-heavy cell retains the original map working set.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "borrowed-hash"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/map-entry/measure.py",
+    "title": "Cached occupied and vacant hash map entry tickets",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "dispatch"
+    ],
+    "evidence": [
+      "core/bench/map-entry/entry.vive",
+      "core/bench/map-entry/cached.vive",
+      "core/bench/map-entry/composed.vive",
+      "core/bench/map-entry/results/timings.tsv",
+      "core/bench/map-entry/results/allocations.tsv",
+      "core/bench/map-entry/results/dispatch.jsonl.gz"
+    ],
+    "cases": [
+      "hash-map-entry-hits-ordered-grow",
+      "hash-map-entry-hits-permuted-grow",
+      "hash-map-entry-hits-ordered-reserved",
+      "hash-map-entry-hits-permuted-reserved",
+      "hash-map-entry-misses-ordered-grow",
+      "hash-map-entry-misses-permuted-grow",
+      "hash-map-entry-misses-ordered-reserved",
+      "hash-map-entry-misses-permuted-reserved"
+    ],
+    "scope": "The shipping cached entry operations are tested across ordered/permuted keys, hit-heavy/miss-heavy probes, and grow/reserve. The composed comparison and original dispatch counts remain in the study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "map-entry"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/map-iteration/measure.py",
+    "title": "Shared and consuming map traversal",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "dispatch"
+    ],
+    "evidence": [
+      "core/bench/map-iteration/workload.vive",
+      "core/bench/map-iteration/keyed.vive",
+      "core/bench/map-iteration/results/timings.tsv",
+      "core/bench/map-iteration/results/allocations.tsv",
+      "core/bench/map-iteration/results/dispatch.jsonl.gz"
+    ],
+    "cases": [
+      "hash-map-iter-words-shared-dense",
+      "hash-map-iter-words-consume-dense",
+      "hash-map-iter-words-shared-sparse",
+      "hash-map-iter-words-consume-sparse",
+      "hash-map-iter-owners-shared-dense",
+      "hash-map-iter-owners-consume-dense",
+      "hash-map-iter-owners-shared-sparse",
+      "hash-map-iter-owners-consume-sparse"
+    ],
+    "scope": "Both element layouts use the original shared and consuming folds at one and eight times reserve. The archived rows include the historical keyed-visit alternative.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "map-iteration"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/set-algebra/measure.py",
+    "title": "Owning hash set union, intersection and difference",
+    "metrics": [
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/set-algebra/algebra_owners.vive",
+      "core/bench/set-algebra/results/timings.tsv",
+      "core/bench/set-algebra/results/allocations.tsv"
+    ],
+    "cases": [
+      "hash-set-algebra-union-high-overlap",
+      "hash-set-algebra-intersection-high-overlap",
+      "hash-set-algebra-difference-high-overlap",
+      "hash-set-algebra-symmetric-difference-high-overlap",
+      "hash-set-algebra-union-low-overlap",
+      "hash-set-algebra-intersection-low-overlap",
+      "hash-set-algebra-difference-low-overlap",
+      "hash-set-algebra-symmetric-difference-low-overlap"
+    ],
+    "scope": "All four algebra operations consume independently allocated inputs with one-eighth and seven-eighths overlap and check the order-independent output fold.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "set-algebra"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-bound/README.md",
+    "title": "User-defined hash policies, full collisions and reserved churn",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-bound/words.vive",
+      "core/bench/hash-bound/policies.vive",
+      "core/bench/hash-bound/profile.py",
+      "core/bench/hash-bound/stock.cpp",
+      "core/bench/hash-bound/stock.rs",
+      "core/bench/hash-bound/churn.vive",
+      "core/bench/hash-bound/check_churn.py",
+      "core/bench/hash-bound/churn_stock.rs"
+    ],
+    "cases": [
+      "hash-policy-map-rotate-grow",
+      "hash-policy-map-rotate-reserved",
+      "hash-policy-map-collision-grow",
+      "hash-policy-map-collision-reserved",
+      "hash-policy-set-rotate-grow",
+      "hash-policy-set-rotate-reserved",
+      "hash-policy-set-collision-grow",
+      "hash-policy-set-collision-reserved",
+      "hash-policy-churn-dispersed",
+      "hash-policy-churn-single-digest",
+      "hash-policy-churn-four-digests",
+      "hash-policy-map-full-collision-reserved-256",
+      "hash-policy-set-rotate-reserved-4096"
+    ],
+    "scope": "The same rotating and constant policies run through duplicate insertions, reserve, lookup, extraction and disposal. The earlier Boost flat control and original native instruction-count comparisons are documented separately from the standard C++ control. Reserved churn removes and refills alternating keys for dispersed, constant and four-group digests. An additional 256-key collision and 4,096-key dispersed cell use original profile sizes."
+  },
+  {
+    "source": "core/bench/hash-storage/measure.py",
+    "title": "Retaining hash backing across clear and refill",
+    "metrics": [
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-storage/lifecycle.vive.in",
+      "core/bench/hash-storage/results/hash-ratios.tsv",
+      "core/bench/hash-storage/results/allocations.tsv",
+      "core/bench/hash-storage/results/qualification.json"
+    ],
+    "cases": [
+      "hash-storage-map-word-keep",
+      "hash-storage-map-word-clear",
+      "hash-storage-map-word-clear-refill",
+      "hash-storage-map-word-sparse-clear-refill",
+      "hash-storage-map-word-empty-reserved-clear",
+      "hash-storage-map-word-empty-reserved-drop-4096",
+      "hash-storage-map-owner-keep",
+      "hash-storage-map-owner-clear",
+      "hash-storage-map-owner-clear-refill",
+      "hash-storage-map-owner-sparse-clear-refill",
+      "hash-storage-map-owner-empty-reserved-clear",
+      "hash-storage-map-owner-empty-reserved-drop-4096",
+      "hash-storage-set-word-keep",
+      "hash-storage-set-word-clear",
+      "hash-storage-set-word-clear-refill",
+      "hash-storage-set-word-sparse-clear-refill",
+      "hash-storage-set-word-empty-reserved-clear",
+      "hash-storage-set-word-empty-reserved-drop-4096",
+      "hash-storage-set-owner-keep",
+      "hash-storage-set-owner-clear",
+      "hash-storage-set-owner-clear-refill",
+      "hash-storage-set-owner-sparse-clear-refill",
+      "hash-storage-set-owner-empty-reserved-clear",
+      "hash-storage-set-owner-empty-reserved-drop-4096"
+    ],
+    "scope": "Map/set and word/owner retain the original five full-lifetime policies. Sparse refill uses one-sixteenth of capacity. The empty-drop case reserves 4,096 slots.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/hash-storage/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "hash-storage"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-storage/region/measure.py",
+    "title": "Isolated hash clear and empty clock intervals",
+    "metrics": [
+      "clear_nanoseconds",
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-storage/region/clock.vive",
+      "core/bench/hash-storage/region/clock.cpp",
+      "core/bench/hash-storage/region/results/region-ratios.tsv",
+      "core/bench/hash-storage/region/results/lifetime-ratios.tsv",
+      "core/bench/hash-storage/region/results/intervals.tsv.gz",
+      "core/bench/hash-storage/region/results/marker-calls.json"
+    ],
+    "cases": [
+      "hash-clear-region-map-word-empty-bracket",
+      "hash-clear-region-map-word-dense",
+      "hash-clear-region-map-word-sparse",
+      "hash-clear-region-map-word-empty-reserved",
+      "hash-clear-region-map-owner-empty-bracket",
+      "hash-clear-region-map-owner-dense",
+      "hash-clear-region-map-owner-sparse",
+      "hash-clear-region-map-owner-empty-reserved",
+      "hash-clear-region-set-word-empty-bracket",
+      "hash-clear-region-set-word-dense",
+      "hash-clear-region-set-word-sparse",
+      "hash-clear-region-set-word-empty-reserved",
+      "hash-clear-region-set-owner-empty-bracket",
+      "hash-clear-region-set-owner-dense",
+      "hash-clear-region-set-owner-sparse",
+      "hash-clear-region-set-owner-empty-reserved"
+    ],
+    "scope": "Vive, Rust and C++ mark the same operation inside a complete history. Timing sums only marked intervals. Empty brackets expose clock overhead. Setup and full-lifetime timing have separate cases.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/hash-storage/region/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "hash-storage/region"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-resize/measure.py",
+    "title": "Hash reserve, shrink and no-op capacity requests",
+    "metrics": [
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-resize/lifecycle.vive.in",
+      "core/bench/hash-resize/results/resize-ratios.tsv",
+      "core/bench/hash-resize/results/map_owner-allocations.tsv",
+      "core/bench/hash-resize/results/set_owner-allocations.tsv",
+      "core/bench/hash-resize/results/qualification.json"
+    ],
+    "cases": [
+      "hash-resize-map-word-initial-reserve",
+      "hash-resize-map-word-late-reserve",
+      "hash-resize-map-word-reserve-with-holes",
+      "hash-resize-map-word-shrink-to-fit",
+      "hash-resize-map-word-shrink-to",
+      "hash-resize-map-word-reserve-zero",
+      "hash-resize-map-word-shrink-noop",
+      "hash-resize-map-owner-initial-reserve",
+      "hash-resize-map-owner-late-reserve",
+      "hash-resize-map-owner-reserve-with-holes",
+      "hash-resize-map-owner-shrink-to-fit",
+      "hash-resize-map-owner-shrink-to",
+      "hash-resize-map-owner-reserve-zero",
+      "hash-resize-map-owner-shrink-noop",
+      "hash-resize-set-word-initial-reserve",
+      "hash-resize-set-word-late-reserve",
+      "hash-resize-set-word-reserve-with-holes",
+      "hash-resize-set-word-shrink-to-fit",
+      "hash-resize-set-word-shrink-to",
+      "hash-resize-set-word-reserve-zero",
+      "hash-resize-set-word-shrink-noop",
+      "hash-resize-set-owner-initial-reserve",
+      "hash-resize-set-owner-late-reserve",
+      "hash-resize-set-owner-reserve-with-holes",
+      "hash-resize-set-owner-shrink-to-fit",
+      "hash-resize-set-owner-shrink-to",
+      "hash-resize-set-owner-reserve-zero",
+      "hash-resize-set-owner-shrink-noop"
+    ],
+    "scope": "The original seven resize histories span the four layouts. C++ reserve receives the total minimum capacity. The output observes both the surviving count and the promised capacity bound.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/hash-resize/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "hash-resize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-drain/measure.py",
+    "title": "Full and partial hash drains, early close and retained refill",
+    "metrics": [
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-drain/read.vive.in",
+      "core/bench/hash-drain/lifecycle.vive.in",
+      "core/bench/hash-drain/resize.vive.in",
+      "core/bench/hash-drain/results/drain-ratios.tsv",
+      "core/bench/hash-drain/results/map_owner-allocations.tsv",
+      "core/bench/hash-drain/results/set_owner-allocations.tsv"
+    ],
+    "cases": [
+      "hash-drain-map-word-keep",
+      "hash-drain-map-word-close-unread",
+      "hash-drain-map-word-full",
+      "hash-drain-map-word-first-16",
+      "hash-drain-map-word-half",
+      "hash-drain-map-word-holes-refill",
+      "hash-drain-map-word-empty-reserved",
+      "hash-drain-map-owner-keep",
+      "hash-drain-map-owner-close-unread",
+      "hash-drain-map-owner-full",
+      "hash-drain-map-owner-first-16",
+      "hash-drain-map-owner-half",
+      "hash-drain-map-owner-holes-refill",
+      "hash-drain-map-owner-empty-reserved",
+      "hash-drain-set-word-keep",
+      "hash-drain-set-word-close-unread",
+      "hash-drain-set-word-full",
+      "hash-drain-set-word-first-16",
+      "hash-drain-set-word-half",
+      "hash-drain-set-word-holes-refill",
+      "hash-drain-set-word-empty-reserved",
+      "hash-drain-set-owner-keep",
+      "hash-drain-set-owner-close-unread",
+      "hash-drain-set-owner-full",
+      "hash-drain-set-owner-first-16",
+      "hash-drain-set-owner-half",
+      "hash-drain-set-owner-holes-refill",
+      "hash-drain-set-owner-empty-reserved"
+    ],
+    "scope": "The four element layouts include unread, first-sixteen, half, whole, sparse-refill and empty drains. All yielded values and remaining counts are checked. Order-dependent partial subsets have an order-independent observation.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/hash-drain/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "hash-drain"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-set-replace/measure.py",
+    "title": "Hash set replacement, displacement and spare capacity",
+    "metrics": [
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/hash-set-replace/workload.vive",
+      "core/bench/hash-set-replace/clock.rs",
+      "core/bench/hash-set-replace/results/paired-variants.tsv",
+      "core/bench/hash-set-replace/results/spare-paired-rust.tsv",
+      "core/bench/hash-set-replace/results/allocations.tsv",
+      "core/bench/hash-set-replace/results/spare-allocations.tsv"
+    ],
+    "cases": [
+      "hash-set-replace-word-build",
+      "hash-set-replace-word-ordered-hits",
+      "hash-set-replace-word-permuted-hits",
+      "hash-set-replace-word-misses",
+      "hash-set-replace-word-mixed",
+      "hash-set-replace-word-hot-key",
+      "hash-set-replace-word-growth-misses",
+      "hash-set-replace-owner-build",
+      "hash-set-replace-owner-ordered-hits",
+      "hash-set-replace-owner-permuted-hits",
+      "hash-set-replace-owner-misses",
+      "hash-set-replace-owner-mixed",
+      "hash-set-replace-owner-hot-key",
+      "hash-set-replace-owner-growth-misses"
+    ],
+    "scope": "Seven policies cover ordered and permuted hits, misses, mixed replacement, a repeatedly replaced hot key, and growth from reserved capacity. Owning replacements release the displaced two-word payload.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "hash-set-replace"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/sparse-empty-drop/README.md",
+    "title": "Empty reserved table destruction",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/sparse-empty-drop/results/physical-inputs.json",
+      "core/bench/sparse-empty-drop/results/strategies-ratios.tsv",
+      "core/bench/sparse-empty-drop/results/selection.json",
+      "core/bench/sparse-empty-drop/drop.vive"
+    ],
+    "cases": [
+      "hash-storage-map-word-empty-reserved-drop-4096",
+      "hash-storage-map-owner-empty-reserved-drop-4096",
+      "hash-storage-set-word-empty-reserved-drop-4096",
+      "hash-storage-set-owner-empty-reserved-drop-4096"
+    ],
+    "scope": "Separate word and owning map/set histories reserve 4,096 slots, clear an already empty table, then drop it. This preserves the empty-disposer scan that was compared with the count guard in the original issuer.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/sparse-empty-drop/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "sparse-empty-drop"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/slot-search/README.md",
+    "title": "Finding and masking occupied slots in checked hash traversal",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slot-search/MASK.md",
+      "core/bench/slot-search/CPP.md",
+      "core/bench/slot-search/map.cpp",
+      "core/bench/slot-search/results/ratios.tsv",
+      "core/bench/slot-search/results/mask/ratios.tsv",
+      "core/bench/slot-search/results/mask/cohorts.json",
+      "core/bench/shared-iteration/perf/map.vive",
+      "core/bench/shared-iteration/perf/set.vive",
+      "core/bench/shared-iteration/perf/clock.rs"
+    ],
+    "cases": [
+      "hash-slot-map-checked-dense-0-pass",
+      "hash-slot-map-checked-dense-1-pass",
+      "hash-slot-map-checked-dense-16-pass",
+      "hash-slot-map-raw-dense-1-pass",
+      "hash-slot-map-raw-dense-16-pass",
+      "hash-slot-map-checked-sparse-0-pass",
+      "hash-slot-map-checked-sparse-1-pass",
+      "hash-slot-map-checked-sparse-16-pass",
+      "hash-slot-map-raw-sparse-1-pass",
+      "hash-slot-map-raw-sparse-16-pass",
+      "hash-slot-set-checked-dense-0-pass",
+      "hash-slot-set-checked-dense-1-pass",
+      "hash-slot-set-checked-dense-16-pass",
+      "hash-slot-set-raw-dense-1-pass",
+      "hash-slot-set-raw-dense-16-pass",
+      "hash-slot-set-checked-sparse-0-pass",
+      "hash-slot-set-checked-sparse-1-pass",
+      "hash-slot-set-checked-sparse-16-pass",
+      "hash-slot-set-raw-sparse-1-pass",
+      "hash-slot-set-raw-sparse-16-pass"
+    ],
+    "scope": "The original map and set receivers run zero, one and sixteen passes. Sparse setup reserves eight times the initial size and erases three quarters of the keys. Checked and raw cursors remain separately selectable."
+  },
+  {
+    "source": "core/bench/map-filter/measure.py",
+    "title": "Hash map retain, extract, mutate and early close",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/map-filter/cost.vive.in",
+      "core/bench/map-filter/cost.cpp",
+      "core/bench/map-filter/items.hpp",
+      "core/bench/map-filter/results/clang-filter.tsv"
+    ],
+    "cases": [
+      "hash-map-filter-word-dense-keep",
+      "hash-map-filter-word-dense-remove-half",
+      "hash-map-filter-word-dense-remove-all",
+      "hash-map-filter-word-dense-take-first",
+      "hash-map-filter-word-dense-edit-remove-half",
+      "hash-map-filter-word-dense-close-unread",
+      "hash-map-filter-word-sparse-keep",
+      "hash-map-filter-word-sparse-remove-half",
+      "hash-map-filter-word-sparse-remove-all",
+      "hash-map-filter-word-sparse-take-first",
+      "hash-map-filter-word-sparse-edit-remove-half",
+      "hash-map-filter-word-sparse-close-unread",
+      "hash-map-filter-owner-dense-keep",
+      "hash-map-filter-owner-dense-remove-half",
+      "hash-map-filter-owner-dense-remove-all",
+      "hash-map-filter-owner-dense-take-first",
+      "hash-map-filter-owner-dense-edit-remove-half",
+      "hash-map-filter-owner-dense-close-unread",
+      "hash-map-filter-owner-sparse-keep",
+      "hash-map-filter-owner-sparse-remove-half",
+      "hash-map-filter-owner-sparse-remove-all",
+      "hash-map-filter-owner-sparse-take-first",
+      "hash-map-filter-owner-sparse-edit-remove-half",
+      "hash-map-filter-owner-sparse-close-unread"
+    ],
+    "scope": "The native cases time complete dense and four-times-reserved lifetimes including setup and draining. All six original filter policies run for word and owning keys/values. Archived instruction counts separate the whole and isolated filter call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "map-filter"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-filter/README.md",
+    "title": "Hash set retain and extract at two densities",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/hash-filter/cost.vive.in",
+      "core/bench/hash-filter/cost.rs",
+      "core/bench/hash-filter/workload.vive",
+      "core/bench/hash-filter/check.py"
+    ],
+    "cases": [
+      "hash-set-word-retain-dense-keep",
+      "hash-set-word-retain-dense-remove-all",
+      "hash-set-word-retain-dense-remove-even",
+      "hash-set-word-retain-sparse-keep",
+      "hash-set-word-retain-sparse-remove-all",
+      "hash-set-word-retain-sparse-remove-even",
+      "hash-set-word-extract-dense-keep",
+      "hash-set-word-extract-dense-remove-all",
+      "hash-set-word-extract-dense-remove-even",
+      "hash-set-word-extract-sparse-keep",
+      "hash-set-word-extract-sparse-remove-all",
+      "hash-set-word-extract-sparse-remove-even",
+      "hash-set-word-filter-empty-reserved",
+      "hash-set-owner-retain-dense-keep",
+      "hash-set-owner-retain-dense-remove-all",
+      "hash-set-owner-retain-dense-remove-even",
+      "hash-set-owner-retain-sparse-keep",
+      "hash-set-owner-retain-sparse-remove-all",
+      "hash-set-owner-retain-sparse-remove-even",
+      "hash-set-owner-extract-dense-keep",
+      "hash-set-owner-extract-dense-remove-all",
+      "hash-set-owner-extract-dense-remove-even",
+      "hash-set-owner-extract-sparse-keep",
+      "hash-set-owner-extract-sparse-remove-all",
+      "hash-set-owner-extract-sparse-remove-even",
+      "hash-set-owner-filter-empty-reserved",
+      "hash-set-thin-owner-retain-dense-even",
+      "hash-set-thin-owner-retain-sparse-even",
+      "hash-set-thin-owner-retain-empty-reserved"
+    ],
+    "scope": "The original checked predicate and Rust retain/extract implementations run on dense and eight-times-reserved sets. The empty case retains 32,768 reserved slots. Historical instruction counts isolate the filter. The fast cases time construction through disposal. The thin owning control retains the original Box<[u64; 2]> comparison alongside a wide Box<[u64]> control."
+  },
+  {
+    "source": "core/bench/map-mut/cost.py",
+    "title": "Mutable map keys/values and value-only visits",
+    "metrics": [
+      "instructions",
+      "runtime",
+      "allocations"
+    ],
+    "evidence": [
+      "core/bench/map-mut/map.vive.in",
+      "core/bench/map-mut/visit.vive.in",
+      "core/bench/map-mut/cost.cpp",
+      "core/bench/map-mut/cost.rs",
+      "core/bench/map-mut/results/instructions.tsv"
+    ],
+    "cases": [
+      "hash-map-mut-word-keys-values-dense-inspect",
+      "hash-map-mut-word-keys-values-dense-edit",
+      "hash-map-mut-word-keys-values-dense-replace",
+      "hash-map-mut-word-keys-values-dense-first-16",
+      "hash-map-mut-word-keys-values-sparse-inspect",
+      "hash-map-mut-word-keys-values-sparse-edit",
+      "hash-map-mut-word-keys-values-sparse-replace",
+      "hash-map-mut-word-keys-values-sparse-first-16",
+      "hash-map-mut-word-values-dense-inspect",
+      "hash-map-mut-word-values-dense-edit",
+      "hash-map-mut-word-values-dense-replace",
+      "hash-map-mut-word-values-dense-first-16",
+      "hash-map-mut-word-values-sparse-inspect",
+      "hash-map-mut-word-values-sparse-edit",
+      "hash-map-mut-word-values-sparse-replace",
+      "hash-map-mut-word-values-sparse-first-16",
+      "hash-map-mut-owner-keys-values-dense-inspect",
+      "hash-map-mut-owner-keys-values-dense-edit",
+      "hash-map-mut-owner-keys-values-dense-replace",
+      "hash-map-mut-owner-keys-values-dense-first-16",
+      "hash-map-mut-owner-keys-values-sparse-inspect",
+      "hash-map-mut-owner-keys-values-sparse-edit",
+      "hash-map-mut-owner-keys-values-sparse-replace",
+      "hash-map-mut-owner-keys-values-sparse-first-16",
+      "hash-map-mut-owner-values-dense-inspect",
+      "hash-map-mut-owner-values-dense-edit",
+      "hash-map-mut-owner-values-dense-replace",
+      "hash-map-mut-owner-values-dense-first-16",
+      "hash-map-mut-owner-values-sparse-inspect",
+      "hash-map-mut-owner-values-sparse-edit",
+      "hash-map-mut-owner-values-sparse-replace",
+      "hash-map-mut-owner-values-sparse-first-16"
+    ],
+    "scope": "The original exported receivers produce a full key-indexed output image. Fast cases exercise inspect, in-place edit, owner replacement and early close on dense and sparse maps. The retained instruction counts separate mutation from the complete call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "map-mut"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/hash-disjoint/README.md",
+    "title": "Simultaneous disjoint mutable hash lookup",
+    "metrics": [
+      "allocations",
+      "refusals",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/hash-disjoint/owned_keys.vive",
+      "core/bench/hash-disjoint/receiver.vive",
+      "core/bench/hash-disjoint/stock.rs",
+      "core/bench/hash-disjoint/check_owned.py",
+      "core/bench/hash-disjoint/check.py"
+    ],
+    "cases": [
+      "hash-map-disjoint-all-hits",
+      "hash-map-disjoint-mixed",
+      "hash-map-disjoint-repeated-misses",
+      "hash-map-disjoint-repeated-hit-refusal"
+    ],
+    "scope": "Small owning-key query batches preserve the original equal-content queries, repeated-hit refusal, accepted repeated misses and ordered projection. The larger value-swap, release-order and injected-allocation histories remain independently reproducible."
+  },
+  {
+    "source": "core/bench/map-residents/native.py",
+    "title": "Two simultaneous owned slot edits and emitted object size",
+    "metrics": [
+      "object_bytes",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/map-residents/client.vive.in",
+      "core/bench/map-residents/Lower.lean",
+      "core/bench/map-residents/Checker.lean",
+      "core/bench/map-residents/README.md"
+    ],
+    "cases": [
+      "hash-map-residents-swap-sparse",
+      "hash-map-residents-swap-dense",
+      "hash-map-residents-replace-sparse",
+      "hash-map-residents-replace-dense"
+    ],
+    "scope": "The historical source generator lowers the checked swap and replacement bodies on an eight-slot table. Both allocation layouts preserve the two independently owned payloads. The retained object sizes were measured with GNU size on x86-64."
+  },
+  {
+    "source": "addd9feb65:core/bench/set-iteration/README.md",
+    "title": "Shared and consuming word and owning hash set scans",
+    "metrics": [
+      "runtime",
+      "allocations",
+      "frees",
+      "reallocations",
+      "16_byte_allocations"
+    ],
+    "evidence": [
+      "addd9feb65:core/bench/set-iteration/results/RESULTS.md",
+      "addd9feb65:core/bench/set-iteration/results/ratios.tsv",
+      "addd9feb65:core/bench/set-iteration/results/allocations.tsv",
+      "benchmarks/cases/std_hash_common/set_iteration/workload.vive",
+      "benchmarks/cases/std_hash_common/set_iteration/allocations.tsv"
+    ],
+    "cases": [
+      "hash-set-words-iteration-shared-dense",
+      "hash-set-words-iteration-consuming-dense",
+      "hash-set-words-iteration-shared-sparse",
+      "hash-set-words-iteration-consuming-sparse",
+      "hash-set-owners-iteration-shared-dense",
+      "hash-set-owners-iteration-consuming-dense",
+      "hash-set-owners-iteration-shared-sparse",
+      "hash-set-owners-iteration-consuming-sparse"
+    ],
+    "scope": "The original checked receivers and native controls are restored in the suite. Sparse cases reserve eight times the initial size, remove three quarters of the residents and allocate owning removal queries. The bounded replay checks the original 48 allocation records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/cases/std_hash_common/replay.py",
+        "set-iteration"
+      ]
+    }
+  }
+]

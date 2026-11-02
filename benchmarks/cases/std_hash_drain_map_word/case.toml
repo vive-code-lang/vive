@@ -1,0 +1,64 @@
+source = "core/bench/hash-drain/lifecycle.vive.in"
+procedure = "map_word"
+description = "Drain a retained backing wholly or partially, validate every yielded payload, close and optionally refill."
+evidence = "core/bench/hash-drain/README.md"
+cpp_symbol = "run_map_word"
+rust_symbol = "run_map_word"
+cpp_standard = "c++20"
+source_builder = "source.py"
+cpp = "benchmarks/cases/std_hash_common/drain.cpp"
+rust = "core/bench/hash-drain/clock.rs"
+
+[files]
+"history.hpp" = "benchmarks/cases/std_hash_common/history.hpp"
+"tables.hpp" = "benchmarks/cases/std_hash_common/tables.hpp"
+"items.hpp" = "core/bench/map-filter/items.hpp"
+
+[[cases]]
+name = "hash-drain-map-word-keep"
+shape = "keep"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-close-unread"
+shape = "close-unread"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-full"
+shape = "full"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-first-16"
+shape = "first-16"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-half"
+shape = "half"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-holes-refill"
+shape = "holes-refill"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-drain-map-word-empty-reserved"
+shape = "empty-reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

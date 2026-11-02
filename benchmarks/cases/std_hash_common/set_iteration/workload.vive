@@ -1,0 +1,56 @@
+import ../../../../core/std/owned_hash_set.vive
+
+proc scan_rank in i:word rank:word ok = err =
+  mul rank i 2654435761
+  add rank rank 109
+  return ok
+end
+
+proc scan_init<K> in set?:HashSet<K> n:word mode:word ok = set err =
+  locals reserve:word
+  set reserve n
+  lt mode 2 -> allocate sparse
+sparse:
+  mul reserve n 8
+allocate:
+  call set_init<K> set reserve else refused
+  return ok
+refused:
+  return err
+end
+
+proc scan_finish<K:key> in set:HashSet<K> mode:word sum:word ok mode sum err mode sum
+  locals flag:word pos:word view:ref<HashSet<K>> iter:HashSetIntoIter<K> loan:ref<K> item:K hash:word
+  and flag mode 1
+  eq flag 0 -> shared consume
+shared:
+  set pos 0
+  ref.local view set
+scan:
+  call set_scan_next<K> view pos loan else closed
+  ref.hash hash loan
+  drop loan
+  add sum sum hash
+  jump scan
+closed:
+  drop view
+  drop set
+  return ok
+consume:
+  call set_into_iter<K> set iter else denied
+take:
+  call set_into_next<K> iter item else empty
+  ref.local loan item
+  ref.hash hash loan
+  drop loan
+  drop item
+  add sum sum hash
+  jump take
+empty:
+  call set_into_release_empty<K> iter -> done empty
+done:
+  return ok
+denied:
+  drop set
+  return err
+end

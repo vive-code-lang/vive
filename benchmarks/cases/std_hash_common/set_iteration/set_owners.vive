@@ -1,0 +1,46 @@
+import workload.vive
+
+proc set_owners_run in n:word mode:word result?:word ok = result err =
+  locals set:HashSet<owner> i:word rank:word guard:word key:owner stored:owner flag:word inserted:word sum:word
+  call scan_init<owner> set n mode else refused
+  set rank 0
+  set i 0
+fill:
+  lt i n else choose
+  call scan_rank i rank else bad
+  xor guard rank 90
+  owner.from key rank guard else bad
+  call set_insert<owner> set key inserted else held
+  drop inserted
+  add i i 1
+  jump fill
+choose:
+  lt mode 2 -> iterate prune
+prune:
+  set i 0
+remove:
+  lt i n else iterate
+  and flag i 3
+  eq flag 0 -> advance erase
+erase:
+  call scan_rank i rank else bad
+  xor guard rank 90
+  owner.from key rank guard else bad
+  call set_take<owner> set key stored else held
+  drop stored
+  drop key
+advance:
+  add i i 1
+  jump remove
+iterate:
+  set sum 0
+  call scan_finish<owner> set mode sum else refused
+  set result sum
+  return ok
+held:
+  drop key
+bad:
+  drop set
+refused:
+  return err
+end

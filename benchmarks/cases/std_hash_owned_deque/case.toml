@@ -1,0 +1,20 @@
+source = "core/bench/owned-collections/deque.vive"
+procedure = "deque_run"
+description = "Build, probe, edit and destroy the original two-word owning deque at small growth boundaries."
+evidence = "core/bench/owned-collections/README.md"
+cpp_symbol = "run_deque"
+rust_symbol = "run_deque"
+cpp_standard = "c++20"
+cpp = "core/bench/owned-collections/collections.cpp"
+rust = "core/bench/owned-collections/collections.rs"
+
+[files]
+"history.hpp" = "benchmarks/cases/std_hash_common/history.hpp"
+"word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "deque-owned-grow"
+shape = "grow"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

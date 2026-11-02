@@ -1,0 +1,53 @@
+rust_cfg = ["hash_region"]
+trusted_modules = ["core/bench/hash-storage/region/clock.vive"]
+support = ["benchmarks/cases/std_hash_common/interval.c"]
+providers = ["benchmarks/cases/std_hash_common/interval.c"]
+source = "core/bench/hash-storage/lifecycle.vive.in"
+procedure = "set_owner"
+description = "Measure only the marked clear interval. Setup, optional refill, checks and destruction take place outside the interval."
+evidence = "core/bench/hash-storage/region/README.md"
+cpp_symbol = "run_set_owner"
+rust_symbol = "run_set_owner"
+cpp_standard = "c++20"
+source_builder = "source.py"
+rust = "benchmarks/cases/std_hash_common/interval.rs"
+
+[files]
+"original/clock.rs" = "core/bench/hash-storage/clock.rs"
+"history.hpp" = "benchmarks/cases/std_hash_common/history.hpp"
+"interval.hpp" = "benchmarks/cases/std_hash_common/interval.hpp"
+"storage.cpp" = "benchmarks/cases/std_hash_common/storage.cpp"
+"tables.hpp" = "benchmarks/cases/std_hash_common/tables.hpp"
+"items.hpp" = "core/bench/map-filter/items.hpp"
+
+[[cases]]
+name = "hash-clear-region-set-owner-empty-bracket"
+shape = "empty-bracket"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-owner-dense"
+shape = "dense"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-owner-sparse"
+shape = "sparse"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "hash-clear-region-set-owner-empty-reserved"
+shape = "empty-reserved"
+unit = "clear_interval"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
