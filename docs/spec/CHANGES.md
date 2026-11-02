@@ -1830,3 +1830,5 @@ Interface review at `14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd`: Reviewed the che
 Interface review at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`: Reviewed the shared Core grammar, checked procedure graph, optimizer, frame lowering, C and Rust exports, and their integration fixtures.
 
 Interface review at `ec736c4dbcc0439be3094081557b37f1daff1a67`: Reviewed checked worker prototypes, foreign provider argument binding, name collisions and exit publication for C87. Surface emits the same Core signatures.
+
+Interface review at `fdfc3392e78fa2480e9a719ca24c4961650e95bf`: Reviewed shared public host admission, copied-buffer scratch, native and reference row observation, named frame expansion, and the maintained proof clients on the checked Core graph.

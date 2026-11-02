@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ec736c4dbcc0439be3094081557b37f1daff1a67",
+  "reviewed_commit": "fdfc3392e78fa2480e9a719ca24c4961650e95bf",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2230,5 +2230,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed checked worker prototypes, foreign provider argument binding, name collisions and exit publication for C87. Surface emits the same Core signatures."
+  "review_reason": "Reviewed shared public host admission, copied-buffer scratch, native and reference row observation, named frame expansion, and the maintained proof clients on the checked Core graph."
 }
