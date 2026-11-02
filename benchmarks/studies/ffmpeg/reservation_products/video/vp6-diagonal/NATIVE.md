@@ -31,3 +31,5 @@ clang -O2 benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/nati
 ```
 
 The production scalar callback already improved over the previous FFmpeg C diagonal body, from 3,075 to 2,142 guest instructions. Normal x86 dispatch still reached FFmpeg's 426-instruction SSE2 callback. Complete 12-frame decoder comparisons were close to the matched previous and stock programs. A lowering experiment should preserve those paths, both pitch signs, the complete scratch output and short-view behavior while measuring the native control comparisons again. [Registered results](../results/vp6-diagonal-products.json.gz)
+
+The six slower diagonal comparisons are tracked in [issue #233](https://github.com/vive-code-lang/vive/issues/233). [ISA receipt](../results/vp6-diagonal-native-isa.json.gz)

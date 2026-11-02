@@ -11,3 +11,5 @@ The six genuine resident VP6-family film comparisons put selected/stock at 0.991
 ```sh
 python3 benchmarks/studies/ffmpeg/reservation_products/video/native_arm64.py vp56 --native "$M5_BUILD/native/video_vp56_predictor" --input benchmarks/cases/ports/ffmpeg/video/video_vp56_predictor/vp56-vectors.tsv --output vp56-counts.json
 ```
+
+The golden-reference M5/Rust comparison is tracked in [issue #234](https://github.com/vive-code-lang/vive/issues/234). [ISA receipt](../results/vp56-vector-native-isa.json.gz)
