@@ -1,0 +1,775 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "default_seconds": 0.425,
+  "shared_sdk_preparation_seconds": 5.237,
+  "qualified_jobs": 24,
+  "qualified_arm_outputs": 72,
+  "timed_observations": 144,
+  "batches": [
+    {
+      "name": "g726-format-full",
+      "seconds": 4.057,
+      "cpu": 78,
+      "warmups": 0,
+      "jobs": 24
+    }
+  ],
+  "jobs": {
+    "official-g726-held": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24385929.0,
+          "child_cpu_ns": 24197500.0
+        },
+        "original": {
+          "wall_ns": 24308692.0,
+          "child_cpu_ns": 24114000.0
+        },
+        "numerical": {
+          "wall_ns": 24180803.5,
+          "child_cpu_ns": 23999500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.996833,
+        "numerical": 0.991588
+      }
+    },
+    "official-g726-short-avio": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24506686.5,
+          "child_cpu_ns": 24329000.0
+        },
+        "original": {
+          "wall_ns": 24541623.5,
+          "child_cpu_ns": 24362500.0
+        },
+        "numerical": {
+          "wall_ns": 24354585.5,
+          "child_cpu_ns": 24183500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.001426,
+        "numerical": 0.993793
+      }
+    },
+    "official-g726-retained-error": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 1134,
+        "original": 1134,
+        "numerical": 1134
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24058151.5,
+          "child_cpu_ns": 23884500.0
+        },
+        "original": {
+          "wall_ns": 24198063.5,
+          "child_cpu_ns": 24035000.0
+        },
+        "numerical": {
+          "wall_ns": 24259601.5,
+          "child_cpu_ns": 24053500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.005816,
+        "numerical": 1.008373
+      }
+    },
+    "official-g726-refused-stream": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 19,
+        "original": 19,
+        "numerical": 19
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24490903.5,
+          "child_cpu_ns": 24335500.0
+        },
+        "original": {
+          "wall_ns": 24908541.5,
+          "child_cpu_ns": 24694500.0
+        },
+        "numerical": {
+          "wall_ns": 24704495.0,
+          "child_cpu_ns": 24525000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.017053,
+        "numerical": 1.008721
+      }
+    },
+    "official-g726-full-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 9753448.0,
+          "child_cpu_ns": 5582500.0
+        },
+        "original": {
+          "wall_ns": 3574776.5,
+          "child_cpu_ns": 3445000.0
+        },
+        "numerical": {
+          "wall_ns": 3591660.0,
+          "child_cpu_ns": 3494000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.366514,
+        "numerical": 0.368245
+      }
+    },
+    "official-g726-full-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 2669906.5,
+          "child_cpu_ns": 2418500.0
+        },
+        "original": {
+          "wall_ns": 8906985.5,
+          "child_cpu_ns": 4791000.0
+        },
+        "numerical": {
+          "wall_ns": 2776825.5,
+          "child_cpu_ns": 2524000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 3.336066,
+        "numerical": 1.040046
+      }
+    },
+    "official-g726le-held": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24158056.5,
+          "child_cpu_ns": 23978500.0
+        },
+        "original": {
+          "wall_ns": 24132048.5,
+          "child_cpu_ns": 23955000.0
+        },
+        "numerical": {
+          "wall_ns": 24045195.5,
+          "child_cpu_ns": 23884500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.998923,
+        "numerical": 0.995328
+      }
+    },
+    "official-g726le-short-avio": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23951930.5,
+          "child_cpu_ns": 23810000.0
+        },
+        "original": {
+          "wall_ns": 24097683.0,
+          "child_cpu_ns": 23868000.0
+        },
+        "numerical": {
+          "wall_ns": 23949819.5,
+          "child_cpu_ns": 23793500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.006085,
+        "numerical": 0.999912
+      }
+    },
+    "official-g726le-retained-error": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 1134,
+        "original": 1134,
+        "numerical": 1134
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24001532.5,
+          "child_cpu_ns": 23831000.0
+        },
+        "original": {
+          "wall_ns": 24043508.5,
+          "child_cpu_ns": 23872500.0
+        },
+        "numerical": {
+          "wall_ns": 24326015.5,
+          "child_cpu_ns": 24153500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.001749,
+        "numerical": 1.013519
+      }
+    },
+    "official-g726le-refused-stream": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 19,
+        "original": 19,
+        "numerical": 19
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23895479.5,
+          "child_cpu_ns": 23723500.0
+        },
+        "original": {
+          "wall_ns": 23923368.0,
+          "child_cpu_ns": 23749500.0
+        },
+        "numerical": {
+          "wall_ns": 23855447.5,
+          "child_cpu_ns": 23685500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.001167,
+        "numerical": 0.998325
+      }
+    },
+    "official-g726le-full-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 3297601.5,
+          "child_cpu_ns": 3196500.0
+        },
+        "original": {
+          "wall_ns": 3303535.5,
+          "child_cpu_ns": 3199500.0
+        },
+        "numerical": {
+          "wall_ns": 3275164.0,
+          "child_cpu_ns": 3175500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.001799,
+        "numerical": 0.993196
+      }
+    },
+    "official-g726le-full-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 2582383.0,
+          "child_cpu_ns": 2321500.0
+        },
+        "original": {
+          "wall_ns": 2560783.0,
+          "child_cpu_ns": 2299500.0
+        },
+        "numerical": {
+          "wall_ns": 2622624.5,
+          "child_cpu_ns": 2320500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.991636,
+        "numerical": 1.015583
+      }
+    },
+    "git-g726-held": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24159157.0,
+          "child_cpu_ns": 23971000.0
+        },
+        "original": {
+          "wall_ns": 24149995.5,
+          "child_cpu_ns": 24005500.0
+        },
+        "numerical": {
+          "wall_ns": 24191736.5,
+          "child_cpu_ns": 24002500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.999621,
+        "numerical": 1.001349
+      }
+    },
+    "git-g726-short-avio": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23924687.5,
+          "child_cpu_ns": 23764000.0
+        },
+        "original": {
+          "wall_ns": 24191895.0,
+          "child_cpu_ns": 24014500.0
+        },
+        "numerical": {
+          "wall_ns": 23970311.0,
+          "child_cpu_ns": 23832000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.011169,
+        "numerical": 1.001907
+      }
+    },
+    "git-g726-retained-error": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 1134,
+        "original": 1134,
+        "numerical": 1134
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24017630.5,
+          "child_cpu_ns": 23835500.0
+        },
+        "original": {
+          "wall_ns": 23954093.0,
+          "child_cpu_ns": 23781500.0
+        },
+        "numerical": {
+          "wall_ns": 24007984.5,
+          "child_cpu_ns": 23844000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.997355,
+        "numerical": 0.999598
+      }
+    },
+    "git-g726-refused-stream": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 19,
+        "original": 19,
+        "numerical": 19
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24666056.0,
+          "child_cpu_ns": 24492000.0
+        },
+        "original": {
+          "wall_ns": 24015945.0,
+          "child_cpu_ns": 23850500.0
+        },
+        "numerical": {
+          "wall_ns": 24860615.0,
+          "child_cpu_ns": 24686000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.973643,
+        "numerical": 1.007888
+      }
+    },
+    "git-g726-full-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 7406848.5,
+          "child_cpu_ns": 5538000.0
+        },
+        "original": {
+          "wall_ns": 3533161.0,
+          "child_cpu_ns": 3403500.0
+        },
+        "numerical": {
+          "wall_ns": 3536843.5,
+          "child_cpu_ns": 3430000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.477013,
+        "numerical": 0.47751
+      }
+    },
+    "git-g726-full-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 2714322.5,
+          "child_cpu_ns": 2461000.0
+        },
+        "original": {
+          "wall_ns": 8255096.5,
+          "child_cpu_ns": 4783500.0
+        },
+        "numerical": {
+          "wall_ns": 3020357.0,
+          "child_cpu_ns": 2682000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 3.04131,
+        "numerical": 1.112748
+      }
+    },
+    "git-g726le-held": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23921985.0,
+          "child_cpu_ns": 23755000.0
+        },
+        "original": {
+          "wall_ns": 23953295.0,
+          "child_cpu_ns": 23770000.0
+        },
+        "numerical": {
+          "wall_ns": 23874632.0,
+          "child_cpu_ns": 23711500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.001309,
+        "numerical": 0.998021
+      }
+    },
+    "git-g726le-short-avio": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 2238,
+        "original": 2238,
+        "numerical": 2238
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23862726.5,
+          "child_cpu_ns": 23699000.0
+        },
+        "original": {
+          "wall_ns": 23730335.5,
+          "child_cpu_ns": 23565500.0
+        },
+        "numerical": {
+          "wall_ns": 23809101.0,
+          "child_cpu_ns": 23637500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.994452,
+        "numerical": 0.997753
+      }
+    },
+    "git-g726le-retained-error": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 1134,
+        "original": 1134,
+        "numerical": 1134
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 24184764.5,
+          "child_cpu_ns": 24005000.0
+        },
+        "original": {
+          "wall_ns": 24265580.0,
+          "child_cpu_ns": 24097000.0
+        },
+        "numerical": {
+          "wall_ns": 24114961.0,
+          "child_cpu_ns": 23927000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.003342,
+        "numerical": 0.997114
+      }
+    },
+    "git-g726le-refused-stream": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "registered input lifetime",
+      "output_bytes": {
+        "native": 19,
+        "original": 19,
+        "numerical": 19
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 23969618.0,
+          "child_cpu_ns": 23789000.0
+        },
+        "original": {
+          "wall_ns": 23765224.0,
+          "child_cpu_ns": 23589500.0
+        },
+        "numerical": {
+          "wall_ns": 23814507.0,
+          "child_cpu_ns": 23661000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.991473,
+        "numerical": 0.993529
+      }
+    },
+    "git-g726le-full-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 3335149.5,
+          "child_cpu_ns": 3194000.0
+        },
+        "original": {
+          "wall_ns": 3252675.0,
+          "child_cpu_ns": 3150000.0
+        },
+        "numerical": {
+          "wall_ns": 3352542.0,
+          "child_cpu_ns": 3243500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 0.975271,
+        "numerical": 1.005215
+      }
+    },
+    "git-g726le-full-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 202800,
+      "unit": "input byte",
+      "output_bytes": {
+        "native": 202800,
+        "original": 202800,
+        "numerical": 202800
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 2571650.0,
+          "child_cpu_ns": 2316000.0
+        },
+        "original": {
+          "wall_ns": 2577199.0,
+          "child_cpu_ns": 2316500.0
+        },
+        "numerical": {
+          "wall_ns": 2616842.5,
+          "child_cpu_ns": 2294000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "original": 1.002158,
+        "numerical": 1.017573
+      }
+    }
+  },
+  "empty_shared_cache_cohort": {
+    "family": "g726-format",
+    "fresh_build_status": 0,
+    "fresh_build_seconds": 5.629012423567474,
+    "cpu_affinity": "20-25",
+    "default_status": 0,
+    "default_seconds": 0.42989560402929783,
+    "initial_default_status": 0,
+    "prepared_default_seconds": 0.3946765726432204
+  }
+}

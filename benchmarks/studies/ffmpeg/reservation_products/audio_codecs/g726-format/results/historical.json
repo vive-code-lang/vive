@@ -1,0 +1,11 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "registered-public-API": {
+      "original_revision": "4217221a",
+      "shared_revision": "74789b7e",
+      "process_statuses_per_upstream_origin": 4524,
+      "scope": "Original registered file/pipe/error/held-packet outcomes were functional. The new timings include process setup and witness collection."
+    }
+  }
+}
