@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc decision c ff_vp6_model_probability in coder:word threshold:word bit?:word ok = bit err = bit
+private foreign trusted nounwind proc coefficient_bit c ff_vp6_vector_bit in coder:word threshold:word bit?:word ok = bit err = bit
+private foreign trusted nounwind proc bits c ff_vp6_model_bits in coder:word width:word value?:word ok = value err = value
+private foreign trusted nounwind proc tree c ff_vp6_range_tree in context:word run:word row:word value?:word ok = value err = value
+private foreign trusted nounwind proc neighbors c ff_vp6_range_neighbors in context:word block:word left?:word above?:word ok = left above err = left above
+private foreign trusted nounwind proc put_level c ff_vp6_huff_store_level in context:word block:word index:word position:word level:word ok = err =
+private foreign trusted nounwind proc finish c ff_vp6_range_finish in context:word block:word selector:word ok = err =
+
+# Decode the extended value from its highest coded bit down to bit zero.
+private proc extended_level in context:word coder:word row_offset:word probabilities:bytes lengths:bytes biases:bytes level?:word ok = level err =
+  locals category?:word digit:word threshold:word bit?:word row:word at:word magnitude:word
+  call tree context 0 row_offset category ?
+  add at category 5
+  bytes.load magnitude biases at ?
+  bytes.load digit lengths category ?
+  mul row category 11
+next:
+  add at row digit
+  bytes.load threshold probabilities at ?
+  call coefficient_bit coder threshold bit ?
+  shl bit bit digit
+  add magnitude magnitude bit
+  drop bit
+  eq digit 0 -> done lower
+lower:
+  sub digit digit 1
+  jump next
+done:
+  set level magnitude
+  return ok
+end
+
+private proc signed_level in context:word coder:word row_offset:word values:bytes choices:bytes probabilities:bytes lengths:bytes biases:bytes kind?:word level?:word ok = kind level err =
+  locals threshold:word bit?:word next_kind:word magnitude:word large?:word
+  bytes.load threshold choices 2 ?
+  call decision coder threshold bit ?
+  eq bit 0 -> unit larger
+unit:
+  set next_kind 1
+  set magnitude 1
+  jump sign
+larger:
+  set next_kind 2
+  bytes.load threshold choices 3 ?
+  drop bit
+  call decision coder threshold bit ?
+  eq bit 0 -> small extended
+extended:
+  call extended_level context coder row_offset probabilities lengths biases large ?
+  set magnitude large
+  jump sign
+small:
+  bytes.load threshold choices 4 ?
+  drop bit
+  call decision coder threshold bit ?
+  eq bit 0 -> two three
+two:
+  set magnitude 2
+  jump sign
+three:
+  bytes.load threshold values 5 ?
+  drop bit
+  call coefficient_bit coder threshold bit ?
+  add magnitude 3 bit
+sign:
+  drop bit
+  call bits coder 1 bit ?
+  set kind next_kind
+  eq bit 0 -> positive negative
+positive:
+  set level magnitude
+  return ok
+negative:
+  sub level 0 magnitude
+  return ok
+end
+
+private proc zero_run in context:word coder:word row_offset:word model:bytes run?:word ok = run err =
+  locals digit:word at:word threshold:word bit?:word short?:word count:word
+  call tree context 1 row_offset short ?
+  eq short 0 -> extended decoded
+decoded:
+  set run short
+  return ok
+extended:
+  set count 9
+  set digit 0
+next:
+  lt digit 6 -> read done
+read:
+  add at digit 8
+  bytes.load threshold model at ?
+  call coefficient_bit coder threshold bit ?
+  shl bit bit digit
+  add count count bit
+  drop bit
+  add digit digit 1
+  jump next
+done:
+  set run count
+  return ok
+end
+
+private proc ac_row in plane_base:word kind:word index:word groups:bytes row?:word ok = row err =
+  locals group:word
+  bytes.load group groups index ?
+  mul row kind 6
+  add row row group
+  mul row row 11
+  add row row plane_base
+  return ok
+end
+
+# The first value model is plane-specific; the first decision model also uses
+# both neighboring DC blocks. Subsequent symbols share one AC probability row.
+proc vp6_range_coefficients in context:word coder:word models:bytes dcct:word ract:word run_models:bytes groups:bytes probabilities:bytes lengths:bytes biases:bytes positions:bytes permutation:bytes selectors:bytes ok = err =
+  locals block:word plane:word kind:word index:word plane_base:word left?:word above?:word values:word choices:word at:word threshold:word bit?:word next_row?:word new_kind?:word level?:word decoded_run?:word position:word selected:word
+  set block 0
+next_block:
+  lt block 6 -> begin done
+begin:
+  select.lt plane block 4 0 1
+  call neighbors context block left above ?
+  mul choices plane 36
+  add choices choices left
+  add choices choices above
+  mul choices choices 5
+  add choices choices dcct
+  drop left
+  drop above
+  mul values plane 11
+  mul plane_base plane 198
+  add plane_base plane_base ract
+  set index 0
+test:
+  bytes.load threshold models choices ?
+  call decision coder threshold bit ?
+  eq bit 0 -> zero tested_level
+tested_level:
+  drop bit
+nonzero:
+  call signed_level context coder values models[values,11] models[choices,5] probabilities lengths biases new_kind level ?
+  bytes.load position positions index ?
+  bytes.load position permutation position ?
+  call put_level context block index position level ?
+  set kind new_kind
+  drop new_kind
+  drop level
+  jump advance_one
+zero:
+  drop bit
+  set kind 0
+  eq index 0 -> advance_one run_or_end
+run_or_end:
+  add at choices 1
+  bytes.load threshold models at ?
+  call decision coder threshold bit ?
+  eq bit 0 -> end_run read_run
+end_run:
+  drop bit
+  jump end_block
+read_run:
+  drop bit
+  select.lt at index 6 0 14
+  call zero_run context coder at run_models[at,14] decoded_run ?
+  add index index decoded_run
+  drop decoded_run
+  lt index 64 -> after_run end_block
+after_run:
+  # A positive AC run is immediately followed by a nonzero coefficient.
+  call ac_row plane_base 0 index groups next_row ?
+  set values next_row
+  set choices next_row
+  drop next_row
+  jump nonzero
+advance_one:
+  add index index 1
+  lt index 64 -> select_ac end_block
+select_ac:
+  call ac_row plane_base kind index groups next_row ?
+  set values next_row
+  set choices next_row
+  drop next_row
+  jump test
+end_block:
+  select.lt at index 64 index 63
+  bytes.load selected selectors at ?
+  call finish context block selected ?
+  add block block 1
+  jump next_block
+done:
+  return ok
+end

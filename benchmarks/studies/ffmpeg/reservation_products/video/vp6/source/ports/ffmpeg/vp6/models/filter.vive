@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../../core/std/signed_arithmetic.vive
+
+# FFmpeg owns the reference frame or its edge-emulation buffer. Read only the
+# four sampled pixels of each row while that frame is borrowed by vp6_filter.
+private foreign trusted nounwind proc read_row c ff_vp6_filter_row in source:word offset:word pixels?:word ok = pixels err = pixels
+
+private proc block_variance in source:word base:word stride:word variance?:word ok = variance err =
+  locals row:word offset:word step:word packed?:word column:word sample:word total:word squares:word square:word
+  set total 0
+  set squares 0
+  set row 0
+  set offset base
+  mul step stride 2
+next_row:
+  call read_row source offset packed ?
+  set column 0
+pixel:
+  and sample packed 255
+  shr packed packed 8
+  add total total sample
+  mul square sample sample
+  add squares squares square
+  add column column 1
+  lt column 4 -> pixel advance
+advance:
+  drop packed
+  add row row 1
+  add offset offset step
+  lt row 4 -> next_row done
+done:
+  mul squares squares 16
+  mul total total total
+  sub variance squares total
+  shr variance variance 8
+  return ok
+end
+
+private proc luma_filter in source:word first:word stride:word vx:word vy:word mode:word maximum:word threshold:word four?:word ok = four err =
+  locals abs_x?:word abs_y?:word extent:word variance?:word
+  eq mode 2 -> adaptive fixed
+adaptive:
+  eq maximum 0 -> threshold_test vector_limit
+vector_limit:
+  call i64_magnitude vx abs_x ?
+  call i64_magnitude vy abs_y ?
+  select.lt extent abs_x abs_y abs_y abs_x
+  lt maximum extent -> bilinear threshold_test
+threshold_test:
+  eq threshold 0 -> four_tap inspect
+inspect:
+  call block_variance source first stride variance ?
+  lt variance threshold -> bilinear four_tap
+four_tap:
+  set four 1
+  return ok
+fixed:
+  set four mode
+  return ok
+bilinear:
+  set four 0
+  return ok
+end
+
+# The action numbers identify the five native pixel routines used by vp6_filter.
+# For diagonals, opposite signs shift the reference address back by one pixel.
+proc vp6_filter_motion in source:word first:word second:word stride:word vx:word vy:word mask:word luma:word mode:word maximum:word threshold:word flip:word plan?:word ok = plan err =
+  locals four?:word delta:word negative:word sign:word x:word y:word offset:word kind:word
+  and x vx mask
+  and y vy mask
+  eq luma 0 -> chroma luma_plane
+luma_plane:
+  shl x x 1
+  shl y y 1
+  call luma_filter source first stride vx vy mode maximum threshold four ?
+  jump reference
+chroma:
+  set four 0
+reference:
+  sub delta second first
+  eq y 0 -> choose_base flipped
+flipped:
+  mul delta delta flip
+choose_base:
+  shr negative delta 63
+  select.eq offset negative 0 first second
+  eq four 0 -> two_tap four_tap
+four_tap:
+  eq y 0 -> horizontal check_vertical
+check_vertical:
+  eq x 0 -> vertical diagonal_four
+horizontal:
+  set kind 0
+  jump publish
+vertical:
+  set kind 1
+  jump publish
+diagonal_four:
+  set kind 2
+  jump diagonal
+two_tap:
+  eq x 0 -> straight check_y
+check_y:
+  eq y 0 -> straight diagonal_two
+straight:
+  set kind 3
+  jump publish
+diagonal_two:
+  set kind 4
+diagonal:
+  xor sign vx vy
+  shr sign sign 63
+  sub offset offset sign
+  jump publish
+publish:
+  # FFmpeg's signed int reference offset occupies the high 32 bits. Each
+  # fractional coordinate and the DSP selector fits in three bits.
+  shl plan offset 32
+  shl delta y 6
+  or plan plan delta
+  shl delta x 3
+  or plan plan delta
+  or plan plan kind
+  return ok
+end

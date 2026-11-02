@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+
+# counts is a view starting at the first count in FFmpeg's Node array.
+proc vp6_huff_weights in model:bytes map:bytes size:word counts:mutbytes stride:word big:word ok = err =
+  locals pos:word stop:word source:word slot:word at:word parent?:word probability:word left:word right:word child:word
+  mul source size stride
+  call write_u32_order counts source big 256 ?
+  sub stop size 1
+  set pos 0
+  set slot 0
+next: lt pos stop -> split done
+split:
+  call read_u32_order counts source big parent ?
+  bytes.load probability model pos ?
+  mul left parent probability
+  shr left left 8
+  select.eq left left 0 1 left
+  sub right 255 probability
+  mul right right parent
+  shr right right 8
+  select.eq right right 0 1 right
+  bytes.load child map slot ?
+  mul at child stride
+  call write_u32_order counts at big left ?
+  add slot slot 1
+  bytes.load child map slot ?
+  mul at child stride
+  call write_u32_order counts at big right ?
+  add slot slot 1
+  add source source stride
+  add pos pos 1
+  drop parent
+  jump next
+done: return ok
+end
+
+# FFmpeg sorts lower frequencies first, and higher symbols first at a tie.
+proc vp6_huff_compare in first:word second:word first_sym:word second_sym:word result?:word ok = result err =
+  sub result first second
+  shl result result 4
+  add result result second_sym
+  sub result result first_sym
+  sext result result 32
+  return ok
+end

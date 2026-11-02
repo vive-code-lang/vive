@@ -1,0 +1,317 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+# FFmpeg's frame, range coder, coefficient reader and decoder buffers stay
+# live in VP56Context. The header borrows the packet's padded prefix and
+# tracks the logical packet size separately, including for the alpha plane.
+private foreign trusted nounwind proc mark c ff_vp6_mark in ctx:word keymask:word quant:word ok = err =
+private foreign trusted nounwind proc flavor c ff_vp6_flavor in ctx:word filter:word interlace:word table:word ok = err =
+private foreign trusted nounwind proc shape c ff_vp6_shape in ctx:word macroblocks?:word coded_w?:word coded_h?:word width?:word height?:word extra?:word ok = macroblocks coded_w coded_h width height extra err = macroblocks coded_w coded_h width height extra
+private foreign trusted nounwind proc invalid_size c ff_vp6_invalid_size in ctx:word width:word height:word ok = err =
+private foreign trusted nounwind proc set_coded c ff_vp6_set_coded in ctx:word width:word height:word ok = err =
+private foreign trusted nounwind proc dimensions c ff_vp6_dimensions in ctx:word width:word height:word result?:word ok = result err = result
+private foreign trusted nounwind proc cropping c ff_vp6_cropping in ctx:word crop?:word width?:word height?:word ok = crop width height err = crop width height
+private foreign trusted nounwind proc set_display c ff_vp6_set_display in ctx:word width:word height:word ok = err =
+private foreign trusted nounwind proc prior c ff_vp6_prior in ctx:word version?:word filter?:word coded_w?:word coded_h?:word ok = version filter coded_w coded_h err = version filter coded_w coded_h
+private foreign trusted nounwind proc main_range c ff_vp6_main_range in ctx:word offset:word size:word result?:word ok = result err = result
+private foreign trusted nounwind proc bits c ff_vp6_bits in ctx:word count:word value?:word ok = value err = value
+private foreign trusted nounwind proc key_state c ff_vp6_key_state in ctx:word version:word golden:word ok = err =
+private foreign trusted nounwind proc golden c ff_vp6_golden in ctx:word value:word ok = err =
+private foreign trusted nounwind proc deblock c ff_vp6_deblock in ctx:word value:word ok = err =
+private foreign trusted nounwind proc mode c ff_vp6_mode in ctx:word value:word ok = err =
+private foreign trusted nounwind proc limits c ff_vp6_limits in ctx:word variance:word vector:word ok = err =
+private foreign trusted nounwind proc selection c ff_vp6_selection in ctx:word value:word ok = err =
+private foreign trusted nounwind proc default_coeff c ff_vp6_default_coeff in ctx:word huffman:word ok = err =
+private foreign trusted nounwind proc huffman_bits c ff_vp6_huffman_bits in ctx:word offset:word size:word result?:word ok = result err = result
+private foreign trusted nounwind proc coeff_range c ff_vp6_coeff_range in ctx:word offset:word size:word result?:word ok = result err = result
+private foreign trusted nounwind proc select_range c ff_vp6_select_range in ctx:word secondary:word ok = err =
+
+proc vp6_frame_tag in tag:word key?:word quant?:word split?:word ok = key quant split err =
+  locals high:word value:word
+  and high tag 128
+  select.eq key high 0 1 0
+  shr value tag 1
+  and quant value 63
+  and split tag 1
+  return ok
+end
+
+# The wire offset is relative to the frame start. Stored values zero and one
+# legally point behind the two-byte adjustment; exactly two uses the main coder.
+private proc partition in prefix:bytes separated:word filter:word field:word base?:word relative?:word ok = base relative err =
+  locals encoded?:word
+  eq separated 0 -> check_filter offset
+check_filter: eq filter 0 -> offset common
+offset:
+  bytes.read encoded prefix field u16be ?
+  sub relative encoded 2
+  set base 2
+  return ok
+common:
+  set relative 0
+  set base 0
+  return ok
+end
+
+private proc key_shape in ctx:word prefix:bytes base:word change:word bad:word resized?:word status?:word ok = resized status err =
+  locals at:word rows?:word cols?:word w:word h:word mb?:word cw?:word ch?:word ow?:word oh?:word extra?:word rounded:word rc?:word sign:word crop?:word dw?:word dh?:word x:word y:word
+  add at base 2
+  bytes.load rows prefix at ?
+  add at at 1
+  bytes.load cols prefix at ?
+  shl w cols 4
+  shl h rows 4
+  eq rows 0 -> invalid width
+width: eq cols 0 -> invalid inspect
+invalid:
+  call invalid_size ctx w h ?
+  set status bad
+  set resized 0
+  return ok
+inspect:
+  call shape ctx mb cw ch ow oh extra ?
+  eq mb 0 -> resize coded_width
+coded_width: eq cw w -> coded_height resize
+coded_height: eq ch h -> unchanged resize
+unchanged:
+  set resized 0
+  set status 0
+  return ok
+resize:
+  eq extra 0 -> aligned_w set_dimensions
+aligned_w:
+  add rounded ow 15
+  and rounded rounded 0xfffffff0
+  eq rounded w -> aligned_h set_dimensions
+aligned_h:
+  add rounded oh 15
+  and rounded rounded 0xfffffff0
+  eq rounded h -> preserve_display set_dimensions
+preserve_display:
+  call set_coded ctx w h ?
+  jump changed
+set_dimensions:
+  call dimensions ctx w h rc ?
+  shr sign rc 63
+  eq sign 0 -> perhaps_crop failed
+perhaps_crop: eq extra 1 -> crop_display changed
+crop_display:
+  call cropping ctx crop dw dh ?
+  shr x crop 4
+  and y crop 15
+  sub x dw x
+  sub y dh y
+  call set_display ctx x y ?
+changed:
+  set resized change
+  set status 0
+  return ok
+failed:
+  set resized 0
+  set status rc
+  return ok
+end
+
+private proc reset_if_changed in ctx:word resized:word ok = err =
+  locals ignored?:word
+  eq resized 0 -> done reset
+reset: call dimensions ctx 0 0 ignored ?
+done: return ok
+end
+
+private proc key_header in ctx:word prefix:bytes logical:word separated:word change:word bad:word progressive:word interlaced:word base?:word part?:word resize?:word version?:word parse?:word shift?:word status?:word ok = base part resize version parse shift status err =
+  locals byte?:word ver:word filter:word il:word table:word adjusted?:word offset?:word changed?:word rc?:word ignored?:word start:word size:word sign:word flag:word relative:word changed_dim:word parse_filter:word vrt:word code:word
+  set flag 0
+  set relative 0
+  set changed_dim 0
+  set parse_filter 0
+  set vrt 0
+  set code 0
+  bytes.load byte prefix 1 ?
+  shr ver byte 3
+  le ver 8 -> flavor_bits invalid
+flavor_bits:
+  and filter byte 6
+  and il byte 1
+  select.eq table il 0 progressive interlaced
+  call flavor ctx filter il table ?
+  call partition prefix separated filter 2 adjusted offset ?
+  set flag adjusted
+  set relative offset
+  call key_shape ctx prefix flag change bad changed rc ?
+  shr sign rc 63
+  eq sign 0 -> range failed
+range:
+  set changed_dim changed
+  add start flag 6
+  sub size logical start
+  drop rc
+  call main_range ctx start size rc ?
+  shr sign rc 63
+  eq sign 0 -> initialized abandon
+initialized:
+  call bits ctx 2 ignored ?
+  set parse_filter filter
+  select.lt vrt ver 8 5 0
+  call key_state ctx ver 0 ?
+  jump publish
+abandon:
+  call reset_if_changed ctx changed_dim ?
+failed:
+  set code rc
+  jump publish
+invalid:
+  set code bad
+publish:
+  set base flag
+  set part relative
+  set resize changed_dim
+  set version ver
+  set parse parse_filter
+  set shift vrt
+  set status code
+  return ok
+end
+
+private proc inter_header in ctx:word prefix:bytes logical:word separated:word bad:word base?:word part?:word version?:word parse?:word status?:word ok = base part version parse status err =
+  locals ver?:word filter?:word cw?:word ch?:word adjusted?:word offset?:word rc?:word value?:word start:word size:word sign:word flag:word relative:word info:word code:word
+  set flag 0
+  set relative 0
+  set info 0
+  set code 0
+  call prior ctx ver filter cw ch ?
+  eq ver 0 -> invalid width
+width: eq cw 0 -> invalid height
+height: eq ch 0 -> invalid offsets
+offsets:
+  call partition prefix separated filter 1 adjusted offset ?
+  set flag adjusted
+  set relative offset
+  add start flag 1
+  sub size logical start
+  call main_range ctx start size rc ?
+  shr sign rc 63
+  eq sign 0 -> reference failed
+reference:
+  call bits ctx 1 value ?
+  call golden ctx value ?
+  drop value
+  eq filter 0 -> publish deblock_bit
+deblock_bit:
+  call bits ctx 1 value ?
+  call deblock ctx value ?
+  eq value 0 -> check_version discard_field
+discard_field:
+  drop value
+  call bits ctx 1 value ?
+check_version:
+  le ver 7 -> publish filter_bit
+filter_bit:
+  drop value
+  call bits ctx 1 value ?
+  set info value
+  jump publish
+invalid:
+  set code bad
+  jump publish
+failed: set code rc
+publish:
+  set base flag
+  set part relative
+  set version ver
+  set parse info
+  set status code
+  return ok
+end
+
+private proc filters in ctx:word parse:word version:word shift:word ok = err =
+  locals bit?:word variance?:word vector?:word value:word limit:word
+  eq parse 0 -> done adaptive
+adaptive:
+  call bits ctx 1 bit ?
+  eq bit 0 -> simple limits
+limits:
+  call mode ctx 2 ?
+  call bits ctx 5 variance ?
+  shl value variance shift
+  call bits ctx 3 vector ?
+  set limit 2
+  shl limit limit vector
+  call limits ctx value limit ?
+  jump version_field
+simple:
+  drop bit
+  call bits ctx 1 bit ?
+  call mode ctx bit ?
+version_field: le version 7 -> fixed select_bits
+select_bits:
+  drop bit
+  call bits ctx 4 bit ?
+  call selection ctx bit ?
+  jump done
+fixed: call selection ctx 16 ?
+done: return ok
+end
+
+private proc coefficients in ctx:word logical:word base:word relative:word resized:word bad:word status?:word ok = status err =
+  locals huff?:word rc?:word at:word size:word sign:word
+  call bits ctx 1 huff ?
+  call default_coeff ctx huff ?
+  eq relative 0 -> primary offset
+primary:
+  call select_range ctx 0 ?
+  jump done
+offset:
+  add at base relative
+  le at logical -> partition invalid
+partition:
+  sub size logical at
+  eq huff 0 -> range huffman
+huffman:
+  call huffman_bits ctx at size rc ?
+  shr sign rc 63
+  eq sign 0 -> done failed
+range:
+  call coeff_range ctx at size rc ?
+  shr sign rc 63
+  eq sign 0 -> second abandon
+second:
+  call select_range ctx 1 ?
+done:
+  set status resized
+  return ok
+invalid:
+  call reset_if_changed ctx resized ?
+  set status bad
+  return ok
+abandon: call reset_if_changed ctx resized ?
+failed:
+  set status rc
+  return ok
+end
+
+proc vp6_frame_header in ctx:word prefix:bytes logical:word keymask:word change:word bad:word progressive:word interlaced:word status?:word ok = status err =
+  locals tag?:word key?:word quant?:word split?:word base?:word part?:word resized?:word version?:word parse?:word shift?:word code?:word sign:word
+  bytes.load tag prefix 0 ?
+  call vp6_frame_tag tag key quant split ?
+  eq key 0 -> inter_frame key_frame
+key_frame:
+  call mark ctx keymask quant ?
+  call key_header ctx prefix logical split change bad progressive interlaced base part resized version parse shift code ?
+  jump parsed
+inter_frame:
+  call mark ctx 0 quant ?
+  call inter_header ctx prefix logical split bad base part version parse code ?
+  set resized 0
+  set shift 0
+parsed:
+  shr sign code 63
+  eq sign 0 -> filter failed
+filter:
+  call filters ctx parse version shift ?
+  call coefficients ctx logical base part resized bad status -> done refused
+done: return ok
+failed:
+  set status code
+  return ok
+refused: return err
+end

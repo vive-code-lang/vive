@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+
+private foreign trusted nounwind proc read_code c ff_vp6_huff_read_code in context:word plane:word kind:word group:word index:word code?:word ok = code err = code
+private foreign trusted nounwind proc read_run c ff_vp6_huff_read_run in context:word band:word code?:word ok = code err = code
+private foreign trusted nounwind proc read_bit c ff_vp6_huff_read_bit in context:word value?:word ok = value err = value
+private foreign trusted nounwind proc read_bits c ff_vp6_huff_read_bits in context:word width:word value?:word ok = value err = value
+private foreign trusted nounwind proc store_level c ff_vp6_huff_store_level in context:word block:word index:word position:word level:word ok = err =
+
+# Number of following DC or first-AC blocks which omit their symbol.
+private proc null_count in context:word count?:word ok = count err =
+  locals head?:word extra?:word width:word
+  call read_bits context 2 head ?
+  lt head 2 -> short extended
+short:
+  set count head
+  return ok
+extended:
+  eq head 2 -> two wide
+two:
+  call read_bits context 2 extra ?
+  add count 2 extra
+  return ok
+wide:
+  drop head
+  call read_bit context head ?
+  shl head head 2
+  add width head 2
+  call read_bits context width extra ?
+  add count head 6
+  add count count extra
+  return ok
+end
+
+private proc signed_level in context:word code:word biases:bytes kind?:word level?:word ok = kind level err =
+  locals magnitude:word width:word extra?:word sign?:word
+  bytes.load magnitude biases code ?
+  lt 4 code -> extension kind_of_level
+extension:
+  sub width code 4
+  select.lt width 9 code 11 width
+  call read_bits context width extra ?
+  add magnitude magnitude extra
+kind_of_level:
+  call read_bit context sign ?
+  select.lt kind 1 magnitude 2 1
+  eq sign 0 -> positive negative
+positive:
+  set level magnitude
+  return ok
+negative:
+  sub level 0 magnitude
+  return ok
+end
+
+# Decode six blocks using the decoder's own VLC/bit cursor. Nonzero levels
+# are handed back in scan order for native dequantization and int16 storage.
+proc vp6_huff_coefficients in context:word pending:mutbytes groups:bytes biases:bytes positions:bytes permutation:bytes selector_table:bytes selectors:mutbytes big:word ok = err =
+  locals block:word plane:word kind:word group:word index:word run:word slot:word count?:word code?:word next_kind?:word signed?:word position:word target:word value:word
+  set block 0
+next_block:
+  lt block 6 -> begin done
+begin:
+  select.lt plane block 4 0 1
+  set index 0
+  set kind 0
+  set group 0
+symbol:
+  set run 1
+  lt index 2 -> pending_slot read
+pending_slot:
+  shl slot index 1
+  add slot slot plane
+  shl slot slot 2
+  call read_u32_order pending slot big count ?
+  eq count 0 -> no_pending skip
+no_pending:
+  drop count
+  jump read
+skip:
+  sub count count 1
+  call write_u32_order pending slot big count ?
+  drop count
+  eq index 0 -> advance finish
+read:
+  call read_code context plane kind group index code ?
+  eq code 0 -> zero end_or_level
+zero:
+  drop code
+  set kind 0
+  eq index 0 -> null_dc zero_ac
+null_dc:
+  call null_count context count ?
+  shl slot plane 2
+  call write_u32_order pending slot big count ?
+  drop count
+  jump advance
+zero_ac:
+  select.lt value index 6 0 1
+  call read_run context value code ?
+  add run code 1
+  drop code
+  lt run 9 -> advance extended_run
+extended_run:
+  call read_bits context 6 count ?
+  add run run count
+  drop count
+  jump advance
+end_or_level:
+  eq code 11 -> end_block level
+end_block:
+  drop code
+  eq index 1 -> null_ac finish
+null_ac:
+  call null_count context count ?
+  add slot plane 2
+  shl slot slot 2
+  call write_u32_order pending slot big count ?
+  drop count
+  jump finish
+level:
+  call signed_level context code biases next_kind signed ?
+  set kind next_kind
+  bytes.load position positions index ?
+  bytes.load target permutation position ?
+  call store_level context block index target signed ?
+  drop code
+  drop next_kind
+  drop signed
+advance:
+  add index index run
+  lt index 64 -> select_tree finish
+select_tree:
+  bytes.load group groups index ?
+  select.lt group 3 group 3 group
+  jump symbol
+finish:
+  select.lt position 63 index 63 index
+  bytes.load value selector_table position ?
+  shl target block 2
+  call write_u32_order selectors target big value ?
+  add block block 1
+  jump next_block
+done: return ok
+end

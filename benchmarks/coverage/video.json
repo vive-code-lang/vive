@@ -1923,5 +1923,104 @@
       ]
     },
     "scope": "Two AVParser input groups replay packet histories from the original Proxy, HQ and 4444 clips and a mixed damaged-packet tape. The public before and after issuers compile the staged source. The after issuer also compiles the previous spelling. The clock surrounds packet parsing and qualification compares every returned parser record."
+  },
+  {
+    "id": "ffmpeg-port-vp6",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vp6/study.json",
+    "title": "VP6 resident packet-to-frame decode",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6.json.gz"
+    ],
+    "cases": [],
+    "scope": "VP6 registered header, entropy, motion and four-tap decoding in the registered FFmpeg 8.1.1 caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp6"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-original-clock",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+    "title": "Original VP6 ten- and eleven-provider resident decode",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-original-clock.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-public-inputs.json.gz"
+    ],
+    "cases": [],
+    "scope": "Consume preloaded packets and check all returned pixels and retained packet/frame ownership before the CPU clock or guest instruction collection.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+        "clock"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-guest-instructions",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+    "title": "Registered VP6 decoder Callgrind instructions by function",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-original-instructions.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-public-inputs.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-public-instructions.json.gz"
+    ],
+    "cases": [],
+    "scope": "Consume preloaded packets and check all returned pixels and retained packet/frame ownership before the CPU clock or guest instruction collection.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+        "instructions"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-header-instructions",
+    "source": "VP6 original registered header parse and public FFmpeg decoder",
+    "title": "Guest instructions within the registered VP6 header parser",
+    "metrics": [
+      "guest instructions in vp6_parse_header",
+      "header function and callee instructions",
+      "complete decoded active bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/headers.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-header-instructions.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/study.json"
+    ],
+    "cases": [],
+    "scope": "Three retained films each contribute twelve decoded packets. Callgrind collects only the registered vp6_parse_header activation and its callees. Five source-built arms return identical complete decoded pixels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6/headers.py"
+      ]
+    }
   }
 ]

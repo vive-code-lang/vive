@@ -1,0 +1,434 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import tables.vive
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/signed_arithmetic.vive
+
+private foreign trusted nounwind proc probability c ff_vp6_model_probability in coder:word threshold:word bit?:word ok = bit err = bit
+private foreign trusted nounwind proc bits c ff_vp6_model_bits in coder:word width:word value?:word ok = value err = value
+private foreign trusted nounwind proc vector_bit c ff_vp6_vector_bit in coder:word threshold:word bit?:word ok = bit err = bit
+private foreign trusted nounwind proc vector_short c ff_vp6_vector_short in context:word axis:word value?:word ok = value err = value
+private foreign trusted nounwind proc refresh_order c ff_vp6_refresh_order in context:word ok = err =
+private foreign trusted nounwind proc huff_dc c ff_vp6_huff_dc in context:word plane:word status?:word ok = status err = status
+private foreign trusted nounwind proc huff_run c ff_vp6_huff_run in context:word plane:word status?:word ok = status err = status
+private foreign trusted nounwind proc huff_ac c ff_vp6_huff_ac in context:word plane:word kind:word group:word status?:word ok = status err = status
+
+# The macroblock statistics belong to the shared VP56 model. The header chose
+# the progressive or interlaced reorder table before this key-frame reset.
+private proc copy_defaults in dst:mutbytes start:word size:word ok = err =
+  locals i:word value:word
+  set i 0
+next:
+  lt i size -> entry done
+entry:
+  add value start i
+  call vp6_defaults value ?
+  bytes.store dst i value ?
+  add i i 1
+  jump next
+done: return ok
+end
+
+proc vp6_default_models in dct:mutbytes sign:mutbytes shared:bytes stats:mutbytes full:mutbytes short:mutbytes run:mutbytes initial:bytes reorder:mutbytes ok = err =
+  locals copied?:word
+  bytes.write dct 0 u16le 0xa4a2 ?
+  bytes.write sign 0 u16le 0x8080 ?
+  call byte_copy shared stats copied ?
+  call copy_defaults full 0 16 ?
+  call copy_defaults short 16 14 ?
+  call copy_defaults run 30 28 ?
+  drop copied
+  call byte_copy initial reorder copied ?
+  return ok
+end
+
+# Stable counting sort puts coefficient positions of the same rank in their
+# original order. An out-of-range rank leaves the prior trailing positions
+# intact, as in the native loop. The selector is the running maximum.
+proc vp6_coefficient_order in reorder:bytes positions:mutbytes selector:mutbytes counts:mutbytes version:word ok = err =
+  locals i:word rank:word n:word next:word sum:word highest:word offset:word value:word biased:word
+  bytes.write counts 0 u64le 0 ?
+  bytes.write counts 8 u64le 0 ?
+  set i 1
+count:
+  lt i 64 -> sample prefix_start
+sample:
+  bytes.load rank reorder i ?
+  lt rank 16 -> add_rank count_next
+add_rank:
+  bytes.load n counts rank ?
+  add n n 1
+  bytes.store counts rank n ?
+count_next:
+  add i i 1
+  jump count
+prefix_start:
+  set rank 0
+  set sum 1
+prefix:
+  lt rank 16 -> place start
+place:
+  bytes.load n counts rank ?
+  bytes.store counts rank sum ?
+  add sum sum n
+  add rank rank 1
+  jump prefix
+start:
+  bytes.store positions 0 0 ?
+  set i 1
+scatter:
+  lt i 64 -> position maximum_start
+position:
+  bytes.load rank reorder i ?
+  lt rank 16 -> write scatter_next
+write:
+  bytes.load next counts rank ?
+  bytes.store positions next i ?
+  add next next 1
+  bytes.store counts rank next ?
+scatter_next:
+  add i i 1
+  jump scatter
+maximum_start:
+  select.lt offset 6 version 1 0
+  set highest 0
+  set i 0
+maximum:
+  lt i 64 -> set_selector done
+set_selector:
+  bytes.load value positions i ?
+  select.lt highest highest value value highest
+  add biased highest offset
+  and biased biased 255
+  bytes.store selector i biased ?
+  add i i 1
+  jump maximum
+done: return ok
+end
+
+# A tree consumes its update flags in wire order. The common case leaves
+# the previous probability in place and proceeds to the next node.
+private proc update_range in coder:word dst:mutbytes start:word first:word count:word ok = err =
+  locals i:word threshold:word changed?:word raw?:word value:word at:word
+  set i 0
+next:
+  lt i count -> node done
+node:
+  add threshold first i
+  call vp6_update_probability threshold ?
+  call probability coder threshold changed ?
+  eq changed 0 -> advance read
+read:
+  call bits coder 7 raw ?
+  shl value raw 1
+  select.eq value value 0 1 value
+  add at start i
+  bytes.store dst at value ?
+  drop raw
+advance:
+  drop changed
+  add i i 1
+  jump next
+done: return ok
+end
+
+proc vp6_vector_models in coder:word dct:mutbytes sign:mutbytes short:mutbytes full:mutbytes ok = err =
+  call update_range coder dct 0 0 1 ?
+  call update_range coder sign 0 1 1 ?
+  call update_range coder dct 1 2 1 ?
+  call update_range coder sign 1 3 1 ?
+  call update_range coder short 0 4 14 ?
+  call update_range coder full 0 18 16 ?
+  return ok
+end
+
+# Long vectors encode bit three only when a higher bit is present.
+private proc long_vector in coder:word full:bytes magnitude?:word ok = magnitude err =
+  locals i:word node:word threshold:word bit?:word value:word high:word
+  set value 0
+  set i 0
+next: lt i 7 -> read middle
+read:
+  set node i
+  call vp6_vector_bit_order node ?
+  bytes.load threshold full node ?
+  call vector_bit coder threshold bit ?
+  shl bit bit node
+  or value value bit
+  drop bit
+  add i i 1
+  jump next
+middle:
+  and high value 240
+  eq high 0 -> implicit explicit
+implicit:
+  or magnitude value 8
+  return ok
+explicit:
+  bytes.load threshold full 3 ?
+  call vector_bit coder threshold bit ?
+  shl bit bit 3
+  or magnitude value bit
+  return ok
+end
+
+private proc vector_delta in context:word coder:word axis:word large:word sign:word full:bytes delta?:word ok = delta err =
+  locals bit?:word value?:word
+  call probability coder large bit ?
+  eq bit 0 -> small long
+small:
+  call vector_short context axis value ?
+  jump direction
+long:
+  call long_vector coder full value ?
+direction:
+  eq value 0 -> ready signed
+signed:
+  drop bit
+  call probability coder sign bit ?
+  eq bit 0 -> ready negative
+negative:
+  sub value 0 value
+ready:
+  set delta value
+  return ok
+end
+
+proc vp6_vector_adjustment in context:word coder:word candidate:word prior:bytes y_at:word big:word dct:bytes signs:bytes full_x:bytes full_y:bytes x?:word y?:word ok = x y err =
+  locals base_x?:word base_y?:word large:word sign:word axis:word delta?:word
+  call i64_lt candidate 2 -> inherited zero
+inherited:
+  call read_i16_order prior 0 big base_x ?
+  call read_i16_order prior y_at big base_y ?
+  jump horizontal
+zero:
+  set base_x 0
+  set base_y 0
+horizontal:
+  bytes.load large dct 0 ?
+  bytes.load sign signs 0 ?
+  set axis 0
+  call vector_delta context coder axis large sign full_x delta ?
+  add base_x base_x delta
+  drop delta
+  bytes.load large dct 1 ?
+  bytes.load sign signs 1 ?
+  set axis 1
+  call vector_delta context coder axis large sign full_y delta ?
+  add base_y base_y delta
+  sext x base_x 16
+  sext y base_y 16
+  return ok
+end
+
+# A coded update always yields a nonzero probability. Zero means reuse the
+# current model, or the running per-node defaults on a key frame.
+private proc coefficient_value in coder:word threshold:word value?:word ok = value err =
+  locals changed?:word raw?:word
+  call probability coder threshold changed ?
+  eq changed 0 -> absent read
+absent:
+  set value 0
+  return ok
+read:
+  call bits coder 7 raw ?
+  shl value raw 1
+  select.eq value value 0 1 value
+  return ok
+end
+
+private proc coefficient_group in coder:word key:word chances:bytes source_at:word model:mutbytes dest_at:word defaults:mutbytes ok = err =
+  locals node:word at:word threshold:word value?:word
+  set node 0
+next: lt node 11 -> read done
+read:
+  add at source_at node
+  bytes.load threshold chances at ?
+  call coefficient_value coder threshold value ?
+  eq value 0 -> retained update
+retained: eq key 0 -> advance prior
+prior:
+  bytes.load value defaults node ?
+  jump store
+update:
+  bytes.store defaults node value ?
+store:
+  add at dest_at node
+  bytes.store model at value ?
+advance:
+  drop value
+  add node node 1
+  jump next
+done: return ok
+end
+
+private proc read_reorder in context:word coder:word chances:bytes reorder:mutbytes ok = err =
+  locals changed?:word pos:word threshold:word value?:word
+  call bits coder 1 changed ?
+  eq changed 0 -> done entries
+entries:
+  drop changed
+  set pos 1
+next: lt pos 64 -> read apply
+read:
+  bytes.load threshold chances pos ?
+  call probability coder threshold changed ?
+  eq changed 0 -> advance replace
+replace:
+  call bits coder 4 value ?
+  bytes.store reorder pos value ?
+  drop value
+advance:
+  drop changed
+  add pos pos 1
+  jump next
+apply: call refresh_order context ?
+done: return ok
+end
+
+private proc read_runs in coder:word chances:bytes run:mutbytes ok = err =
+  locals i:word threshold:word value?:word
+  set i 0
+next: lt i 28 -> read done
+read:
+  bytes.load threshold chances i ?
+  call coefficient_value coder threshold value ?
+  eq value 0 -> advance store
+store: bytes.store run i value ?
+advance:
+  drop value
+  add i i 1
+  jump next
+done: return ok
+end
+
+# The probability table is ordered by type and then plane. The decoder model
+# stores planes first. Each plane/type contains six groups of eleven nodes.
+private proc read_ac in coder:word key:word chances:bytes ac:mutbytes defaults:mutbytes ok = err =
+  locals kind:word plane:word group:word src:word dst:word
+  set src 0
+  set kind 0
+types: lt kind 3 -> start_planes done
+start_planes: set plane 0
+planes: lt plane 2 -> start_groups next_type
+start_groups:
+  mul dst plane 3
+  add dst dst kind
+  mul dst dst 66
+  set group 0
+groups: lt group 6 -> read next_plane
+read:
+  call coefficient_group coder key chances src ac dst defaults ?
+  add src src 11
+  add dst dst 11
+  add group group 1
+  jump groups
+next_plane:
+  add plane plane 1
+  jump planes
+next_type:
+  add kind kind 1
+  jump types
+done: return ok
+end
+
+# Only the first three DC coding contexts of each VP56 plane are updated.
+private proc dc_prediction in dc:bytes linear:bytes prediction:mutbytes stride:word big:word ok = err =
+  locals plane:word i:word node:word base:word at:word count:word weight?:word offset?:word value:word
+  set plane 0
+planes: lt plane 2 -> start done
+start:
+  mul base plane 11
+  set i 0
+  set node 0
+next: lt i 15 -> project next_plane
+project:
+  add at base node
+  bytes.load count dc at ?
+  mul at i 8
+  call read_u32_order linear at big weight ?
+  add at at 4
+  call read_u32_order linear at big offset ?
+  mul value count weight
+  add value value 128
+  shr value value 8
+  sext offset offset 32
+  add value value offset
+  call i64_lt value 1 -> minimum maximum
+minimum: set value 1
+  jump store
+maximum: select.lt value 255 value 255 value
+store:
+  mul at plane stride
+  add at at i
+  bytes.store prediction at value ?
+  drop weight
+  drop offset
+  add i i 1
+  add node node 1
+  select.eq node node 5 0 node
+  jump next
+next_plane:
+  add plane plane 1
+  jump planes
+done: return ok
+end
+
+private proc huffman_models in context:word nulls:mutbytes status?:word ok = status err =
+  locals plane:word kind:word group:word result?:word
+  set plane 0
+planes: lt plane 2 -> dc clear
+dc:
+  call huff_dc context plane result ?
+  call i64_lt result 0 -> failed run
+run:
+  drop result
+  call huff_run context plane result ?
+  call i64_lt result 0 -> failed types
+types:
+  drop result
+  set kind 0
+kinds: lt kind 3 -> start_groups next_plane
+start_groups: set group 0
+groups: lt group 4 -> ac next_kind
+ac:
+  call huff_ac context plane kind group result ?
+  call i64_lt result 0 -> failed advance
+advance:
+  drop result
+  add group group 1
+  jump groups
+next_kind:
+  add kind kind 1
+  jump kinds
+next_plane:
+  add plane plane 1
+  jump planes
+failed:
+  set status result
+  return ok
+clear:
+  bytes.write nulls 0 u64le 0 ?
+  bytes.write nulls 8 u64le 0 ?
+  set status 0
+  return ok
+end
+
+proc vp6_coeff_models in context:word coder:word key:word huffman:word big:word stride:word dc:mutbytes reorder:mutbytes run:mutbytes ac:mutbytes prediction:mutbytes nulls:mutbytes defaults:mutbytes dc_chances:bytes reorder_chances:bytes run_chances:bytes ac_chances:bytes linear:bytes status?:word ok = status err =
+  bytes.write defaults 0 u64le 0x8080808080808080 ?
+  bytes.write defaults 8 u16le 0x8080 ?
+  bytes.store defaults 10 128 ?
+  call coefficient_group coder key dc_chances 0 dc 0 defaults ?
+  call coefficient_group coder key dc_chances 11 dc 11 defaults ?
+  call read_reorder context coder reorder_chances reorder ?
+  call read_runs coder run_chances run ?
+  call read_ac coder key ac_chances ac defaults ?
+  eq huffman 0 -> arithmetic tables
+arithmetic:
+  call dc_prediction dc linear prediction stride big ?
+  set status 0
+  return ok
+tables:
+  call huffman_models context nulls status ?
+  return ok
+end

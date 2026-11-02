@@ -1,0 +1,103 @@
+{
+  "id": "vp6",
+  "title": "VP6 registered header, entropy, motion and four-tap decoding",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "60f60fa0338fd5413d8fdfe89f60fa219f29a527",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp6/build.py",
+        "ports/ffmpeg/vp6/ffmpeg.patch",
+        "ports/ffmpeg/vp6/header.vive",
+        "ports/ffmpeg/vp6/models/build.py",
+        "ports/ffmpeg/vp6/models/ffmpeg.patch",
+        "ports/ffmpeg/vp6/models/filter.vive",
+        "ports/ffmpeg/vp6/models/four_tap.vive",
+        "ports/ffmpeg/vp6/models/huff_coefficients.vive",
+        "ports/ffmpeg/vp6/models/huffman.vive",
+        "ports/ffmpeg/vp6/models/models.vive",
+        "ports/ffmpeg/vp6/models/range_coefficients.vive",
+        "ports/ffmpeg/vp6/models/tables.vive",
+        "ports/ffmpeg/vp6/models/vive_vp6_models.h",
+        "ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_model_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_models_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_range_callbacks.h",
+        "ports/ffmpeg/vp6/vive_vp6_header.h",
+        "ports/ffmpeg/vp6/vp6_header_host.h",
+        "ports/ffmpeg/vp6/vp6_header_roots.h"
+      ],
+      "directory": "source"
+    },
+    "ten": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "7db5fb30499bb8cacbf47cd2c5c0236f37f2fc2a",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp6/build.py",
+        "ports/ffmpeg/vp6/ffmpeg.patch",
+        "ports/ffmpeg/vp6/header.vive",
+        "ports/ffmpeg/vp6/models/build.py",
+        "ports/ffmpeg/vp6/models/ffmpeg.patch",
+        "ports/ffmpeg/vp6/models/filter.vive",
+        "ports/ffmpeg/vp6/models/huff_coefficients.vive",
+        "ports/ffmpeg/vp6/models/huffman.vive",
+        "ports/ffmpeg/vp6/models/models.vive",
+        "ports/ffmpeg/vp6/models/range_coefficients.vive",
+        "ports/ffmpeg/vp6/models/tables.vive",
+        "ports/ffmpeg/vp6/models/vive_vp6_models.h",
+        "ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_model_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_models_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_range_callbacks.h",
+        "ports/ffmpeg/vp6/vive_vp6_header.h",
+        "ports/ffmpeg/vp6/vp6_header_host.h",
+        "ports/ffmpeg/vp6/vp6_header_roots.h"
+      ],
+      "directory": "ten"
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "ten": "ten/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg",
+    "external": "external/ffmpeg"
+  },
+  "packages": {
+    "vp6_header": "CONFIG_LIBVIVE_VP6HEADER",
+    "vp6_models": "CONFIG_LIBVIVE_VP6MODELS"
+  },
+  "codec_objects": [
+    "vp6"
+  ],
+  "clients": {
+    "registered": "registered.c"
+  },
+  "expanded_upstream": true,
+  "inputs": {},
+  "scope": "VP6 registered header, entropy, motion and four-tap decoding in the registered FFmpeg 8.1.1 caller.",
+  "arm_sources": {
+    "ten": "ten"
+  },
+  "arm_issuers": {
+    "ten": "after",
+    "external": "after"
+  },
+  "external_arms": [
+    "external"
+  ]
+}
