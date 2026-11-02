@@ -1,0 +1,1071 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "1f7a4df136d9df026231593b7b8bddc853e53264",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    },
+    "c_flags": [
+      "-O3",
+      "-mcpu=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Max",
+    "affinity": null
+  },
+  "seed": 990517,
+  "blocks": 36,
+  "sample_ms": 4.0,
+  "results": {
+    "wavpack-sign": {
+      "calls_per_sample": 399815,
+      "units_per_call": 16,
+      "unit": "bit read",
+      "samples": [
+        {
+          "seed": 7668707859708496707,
+          "order": [
+            "before",
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp"
+          ],
+          "ns": {
+            "before": 6472042,
+            "cpp": 4052667,
+            "local-cursor": 5759791,
+            "after": 6170166,
+            "same-code": 6086708,
+            "one-bit": 4853458,
+            "rust": 4457666,
+            "one-bit-local": 4435167,
+            "guarded-cpp": 5010459
+          },
+          "checksum": 10340382377777966
+        },
+        {
+          "seed": 1216745614822778556,
+          "order": [
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before"
+          ],
+          "ns": {
+            "cpp": 4004084,
+            "local-cursor": 5847667,
+            "after": 6159417,
+            "same-code": 6177750,
+            "one-bit": 4913000,
+            "rust": 4026833,
+            "one-bit-local": 4428875,
+            "guarded-cpp": 4324958,
+            "before": 6233208
+          },
+          "checksum": 10340381689751858
+        },
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "local-cursor": 5585916,
+            "after": 6190417,
+            "same-code": 6575708,
+            "one-bit": 4972917,
+            "rust": 4476500,
+            "one-bit-local": 4932875,
+            "guarded-cpp": 4289459,
+            "before": 6161875,
+            "cpp": 4434916
+          },
+          "checksum": 10340382271149300
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "after",
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor"
+          ],
+          "ns": {
+            "after": 6230916,
+            "same-code": 6161792,
+            "one-bit": 7381125,
+            "rust": 6427958,
+            "one-bit-local": 7044333,
+            "guarded-cpp": 6558833,
+            "before": 8714958,
+            "cpp": 6390458,
+            "local-cursor": 8169375
+          },
+          "checksum": 10340382081430457
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor",
+            "after"
+          ],
+          "ns": {
+            "same-code": 9046083,
+            "one-bit": 7594959,
+            "rust": 6456125,
+            "one-bit-local": 6894042,
+            "guarded-cpp": 4373833,
+            "before": 7833084,
+            "cpp": 4878000,
+            "local-cursor": 8147625,
+            "after": 6250041
+          },
+          "checksum": 10340381923437321
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "one-bit",
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "one-bit": 7351208,
+            "rust": 5724708,
+            "one-bit-local": 6964250,
+            "guarded-cpp": 6154458,
+            "before": 6178625,
+            "cpp": 6569917,
+            "local-cursor": 8201167,
+            "after": 8825333,
+            "same-code": 7101209
+          },
+          "checksum": 10340381948951646
+        },
+        {
+          "seed": 3646143114474780124,
+          "order": [
+            "rust",
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit"
+          ],
+          "ns": {
+            "rust": 5220250,
+            "one-bit-local": 4503875,
+            "guarded-cpp": 4591750,
+            "before": 6143125,
+            "cpp": 4984375,
+            "local-cursor": 6476708,
+            "after": 6107291,
+            "same-code": 6338708,
+            "one-bit": 5155959
+          },
+          "checksum": 10340382214944986
+        },
+        {
+          "seed": 4526606510695038764,
+          "order": [
+            "one-bit-local",
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit",
+            "rust"
+          ],
+          "ns": {
+            "one-bit-local": 4523250,
+            "guarded-cpp": 4539291,
+            "before": 6178459,
+            "cpp": 4264334,
+            "local-cursor": 5597209,
+            "after": 6089166,
+            "same-code": 6076334,
+            "one-bit": 4946583,
+            "rust": 4756833
+          },
+          "checksum": 10340382142534695
+        },
+        {
+          "seed": 3531965785293940741,
+          "order": [
+            "guarded-cpp",
+            "before",
+            "cpp",
+            "local-cursor",
+            "after",
+            "same-code",
+            "one-bit",
+            "rust",
+            "one-bit-local"
+          ],
+          "ns": {
+            "guarded-cpp": 4338042,
+            "before": 6209083,
+            "cpp": 4027458,
+            "local-cursor": 5607583,
+            "after": 6199750,
+            "same-code": 6162959,
+            "one-bit": 4935125,
+            "rust": 4193334,
+            "one-bit-local": 4584083
+          },
+          "checksum": 10340381898065251
+        },
+        {
+          "seed": 1776447647700753062,
+          "order": [
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp"
+          ],
+          "ns": {
+            "same-code": 6149792,
+            "rust": 4016833,
+            "local-cursor": 5566917,
+            "cpp": 4122750,
+            "after": 6213334,
+            "one-bit-local": 4557250,
+            "before": 6271250,
+            "one-bit": 5453208,
+            "guarded-cpp": 4350834
+          },
+          "checksum": 10340382874410459
+        },
+        {
+          "seed": 8367063256632389015,
+          "order": [
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code"
+          ],
+          "ns": {
+            "rust": 4035333,
+            "local-cursor": 5564542,
+            "cpp": 4017500,
+            "after": 6064792,
+            "one-bit-local": 4483541,
+            "before": 6168042,
+            "one-bit": 4936917,
+            "guarded-cpp": 4292000,
+            "same-code": 6198083
+          },
+          "checksum": 10340381760911310
+        },
+        {
+          "seed": 8463249168926288752,
+          "order": [
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust"
+          ],
+          "ns": {
+            "local-cursor": 5816667,
+            "cpp": 4020042,
+            "after": 6208250,
+            "one-bit-local": 4414166,
+            "before": 6241333,
+            "one-bit": 4994250,
+            "guarded-cpp": 4354209,
+            "same-code": 6243833,
+            "rust": 4002917
+          },
+          "checksum": 10340382626445757
+        },
+        {
+          "seed": 8820825940176416532,
+          "order": [
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor"
+          ],
+          "ns": {
+            "cpp": 4048417,
+            "after": 6219292,
+            "one-bit-local": 4473500,
+            "before": 6169083,
+            "one-bit": 4937375,
+            "guarded-cpp": 4343875,
+            "same-code": 6241000,
+            "rust": 3997792,
+            "local-cursor": 5593667
+          },
+          "checksum": 10340382029559896
+        },
+        {
+          "seed": 2248406704832912929,
+          "order": [
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp"
+          ],
+          "ns": {
+            "after": 6157917,
+            "one-bit-local": 4451542,
+            "before": 6206584,
+            "one-bit": 4931166,
+            "guarded-cpp": 4358792,
+            "same-code": 6189166,
+            "rust": 4062209,
+            "local-cursor": 6002458,
+            "cpp": 4027458
+          },
+          "checksum": 10340381785261087
+        },
+        {
+          "seed": 960983559927962958,
+          "order": [
+            "one-bit-local",
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after"
+          ],
+          "ns": {
+            "one-bit-local": 4470584,
+            "before": 6186625,
+            "one-bit": 4933208,
+            "guarded-cpp": 4396417,
+            "same-code": 6404167,
+            "rust": 4023041,
+            "local-cursor": 5529250,
+            "cpp": 4046375,
+            "after": 6410583
+          },
+          "checksum": 10340382170111568
+        },
+        {
+          "seed": 8798859107650831679,
+          "order": [
+            "before",
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local"
+          ],
+          "ns": {
+            "before": 6225750,
+            "one-bit": 4901500,
+            "guarded-cpp": 4323875,
+            "same-code": 6283041,
+            "rust": 4059666,
+            "local-cursor": 5568250,
+            "cpp": 4015583,
+            "after": 6231375,
+            "one-bit-local": 4444667
+          },
+          "checksum": 10340382344065954
+        },
+        {
+          "seed": 6810673326405125521,
+          "order": [
+            "one-bit",
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before"
+          ],
+          "ns": {
+            "one-bit": 4880417,
+            "guarded-cpp": 4294417,
+            "same-code": 6078541,
+            "rust": 4003667,
+            "local-cursor": 5557583,
+            "cpp": 4022667,
+            "after": 6266125,
+            "one-bit-local": 4477250,
+            "before": 6084833
+          },
+          "checksum": 10340382078547042
+        },
+        {
+          "seed": 3903010877050503851,
+          "order": [
+            "guarded-cpp",
+            "same-code",
+            "rust",
+            "local-cursor",
+            "cpp",
+            "after",
+            "one-bit-local",
+            "before",
+            "one-bit"
+          ],
+          "ns": {
+            "guarded-cpp": 4291042,
+            "same-code": 6266000,
+            "rust": 3985250,
+            "local-cursor": 5522459,
+            "cpp": 3968083,
+            "after": 6044666,
+            "one-bit-local": 4396500,
+            "before": 6056625,
+            "one-bit": 4916458
+          },
+          "checksum": 10340382197245669
+        },
+        {
+          "seed": 7702493544126810371,
+          "order": [
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after",
+            "one-bit"
+          ],
+          "ns": {
+            "guarded-cpp": 4282709,
+            "cpp": 3980292,
+            "before": 6145750,
+            "one-bit-local": 4430625,
+            "local-cursor": 5560959,
+            "rust": 3986458,
+            "same-code": 6125584,
+            "after": 6144542,
+            "one-bit": 4860541
+          },
+          "checksum": 10340382710679680
+        },
+        {
+          "seed": 6458653102058413472,
+          "order": [
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp"
+          ],
+          "ns": {
+            "cpp": 4010083,
+            "before": 6102958,
+            "one-bit-local": 4406042,
+            "local-cursor": 5557750,
+            "rust": 4747083,
+            "same-code": 6120709,
+            "after": 6070583,
+            "one-bit": 4910292,
+            "guarded-cpp": 4295792
+          },
+          "checksum": 10340382028107807
+        },
+        {
+          "seed": 5273946907690909248,
+          "order": [
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp"
+          ],
+          "ns": {
+            "before": 6294541,
+            "one-bit-local": 4379292,
+            "local-cursor": 5521375,
+            "rust": 3974375,
+            "same-code": 6134334,
+            "after": 6186958,
+            "one-bit": 4931459,
+            "guarded-cpp": 4285417,
+            "cpp": 3959333
+          },
+          "checksum": 10340382151789597
+        },
+        {
+          "seed": 934856740175662265,
+          "order": [
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "one-bit-local": 4439125,
+            "local-cursor": 5510000,
+            "rust": 3973583,
+            "same-code": 6140542,
+            "after": 6179291,
+            "one-bit": 4918667,
+            "guarded-cpp": 4339000,
+            "cpp": 4164875,
+            "before": 6120208
+          },
+          "checksum": 10340381710494650
+        },
+        {
+          "seed": 4086916415286687588,
+          "order": [
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local"
+          ],
+          "ns": {
+            "local-cursor": 5579209,
+            "rust": 3987042,
+            "same-code": 6195833,
+            "after": 6123250,
+            "one-bit": 4880083,
+            "guarded-cpp": 4326208,
+            "cpp": 3947583,
+            "before": 6102958,
+            "one-bit-local": 4422375
+          },
+          "checksum": 10340382235098779
+        },
+        {
+          "seed": 3334839683709071400,
+          "order": [
+            "rust",
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor"
+          ],
+          "ns": {
+            "rust": 3973708,
+            "same-code": 6110667,
+            "after": 6125458,
+            "one-bit": 4896416,
+            "guarded-cpp": 4323083,
+            "cpp": 3981375,
+            "before": 6180291,
+            "one-bit-local": 4427125,
+            "local-cursor": 5555959
+          },
+          "checksum": 10340382854317162
+        },
+        {
+          "seed": 5759965277437187270,
+          "order": [
+            "same-code",
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 6224375,
+            "after": 6150083,
+            "one-bit": 4896083,
+            "guarded-cpp": 4233000,
+            "cpp": 3969875,
+            "before": 6236167,
+            "one-bit-local": 4428333,
+            "local-cursor": 5527334,
+            "rust": 3955084
+          },
+          "checksum": 10340382605776686
+        },
+        {
+          "seed": 2804236280279884750,
+          "order": [
+            "after",
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "after": 6109084,
+            "one-bit": 4934417,
+            "guarded-cpp": 4267042,
+            "cpp": 3970459,
+            "before": 6198042,
+            "one-bit-local": 4404250,
+            "local-cursor": 5577875,
+            "rust": 4113000,
+            "same-code": 6376750
+          },
+          "checksum": 10340381722161203
+        },
+        {
+          "seed": 8803237520945507015,
+          "order": [
+            "one-bit",
+            "guarded-cpp",
+            "cpp",
+            "before",
+            "one-bit-local",
+            "local-cursor",
+            "rust",
+            "same-code",
+            "after"
+          ],
+          "ns": {
+            "one-bit": 5065291,
+            "guarded-cpp": 4370500,
+            "cpp": 4055000,
+            "before": 6153459,
+            "one-bit-local": 4466875,
+            "local-cursor": 5589583,
+            "rust": 4036458,
+            "same-code": 6144208,
+            "after": 6104208
+          },
+          "checksum": 10340382486216814
+        },
+        {
+          "seed": 7659218086056757814,
+          "order": [
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust"
+          ],
+          "ns": {
+            "one-bit": 5271084,
+            "local-cursor": 5592000,
+            "same-code": 6116250,
+            "one-bit-local": 4449375,
+            "before": 6161917,
+            "after": 6106792,
+            "cpp": 4042000,
+            "guarded-cpp": 4355000,
+            "rust": 4000667
+          },
+          "checksum": 10340382586425567
+        },
+        {
+          "seed": 5060956065983506436,
+          "order": [
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit"
+          ],
+          "ns": {
+            "local-cursor": 5867958,
+            "same-code": 6192750,
+            "one-bit-local": 4472292,
+            "before": 6224917,
+            "after": 6301917,
+            "cpp": 4042166,
+            "guarded-cpp": 4310333,
+            "rust": 4015750,
+            "one-bit": 4847917
+          },
+          "checksum": 10340382152258813
+        },
+        {
+          "seed": 3957677517557297033,
+          "order": [
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor"
+          ],
+          "ns": {
+            "same-code": 7077333,
+            "one-bit-local": 4450459,
+            "before": 6373125,
+            "after": 6314333,
+            "cpp": 4110166,
+            "guarded-cpp": 4448458,
+            "rust": 4235041,
+            "one-bit": 5004125,
+            "local-cursor": 5709667
+          },
+          "checksum": 10340381978256942
+        },
+        {
+          "seed": 7233037929194171896,
+          "order": [
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code"
+          ],
+          "ns": {
+            "one-bit-local": 4649750,
+            "before": 6433833,
+            "after": 6580042,
+            "cpp": 4055000,
+            "guarded-cpp": 4378333,
+            "rust": 4086000,
+            "one-bit": 4912042,
+            "local-cursor": 5615416,
+            "same-code": 6168584
+          },
+          "checksum": 10340381710706094
+        },
+        {
+          "seed": 6949243599404961995,
+          "order": [
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local"
+          ],
+          "ns": {
+            "before": 6262166,
+            "after": 6144667,
+            "cpp": 4108417,
+            "guarded-cpp": 4372042,
+            "rust": 4049709,
+            "one-bit": 4945583,
+            "local-cursor": 5623875,
+            "same-code": 6205833,
+            "one-bit-local": 4479875
+          },
+          "checksum": 10340381282460653
+        },
+        {
+          "seed": 2248321430313473744,
+          "order": [
+            "after",
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before"
+          ],
+          "ns": {
+            "after": 6433583,
+            "cpp": 4033875,
+            "guarded-cpp": 4624166,
+            "rust": 4008375,
+            "one-bit": 4885542,
+            "local-cursor": 5529833,
+            "same-code": 6213416,
+            "one-bit-local": 4471292,
+            "before": 6124792
+          },
+          "checksum": 10340381988519939
+        },
+        {
+          "seed": 5962107428819931979,
+          "order": [
+            "cpp",
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after"
+          ],
+          "ns": {
+            "cpp": 4066708,
+            "guarded-cpp": 5067083,
+            "rust": 4012583,
+            "one-bit": 4960959,
+            "local-cursor": 5596833,
+            "same-code": 6157917,
+            "one-bit-local": 4430792,
+            "before": 6107959,
+            "after": 6163292
+          },
+          "checksum": 10340382077407253
+        },
+        {
+          "seed": 8582411323646317936,
+          "order": [
+            "guarded-cpp",
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp"
+          ],
+          "ns": {
+            "guarded-cpp": 4321667,
+            "rust": 4046917,
+            "one-bit": 4959584,
+            "local-cursor": 5530458,
+            "same-code": 6131833,
+            "one-bit-local": 5517166,
+            "before": 6141000,
+            "after": 6153000,
+            "cpp": 4046500
+          },
+          "checksum": 10340381946964974
+        },
+        {
+          "seed": 8417580027897526975,
+          "order": [
+            "rust",
+            "one-bit",
+            "local-cursor",
+            "same-code",
+            "one-bit-local",
+            "before",
+            "after",
+            "cpp",
+            "guarded-cpp"
+          ],
+          "ns": {
+            "rust": 4006625,
+            "one-bit": 4891291,
+            "local-cursor": 5587208,
+            "same-code": 7432042,
+            "one-bit-local": 4447000,
+            "before": 6087209,
+            "after": 6084375,
+            "cpp": 4190708,
+            "guarded-cpp": 4278709
+          },
+          "checksum": 10340382588209440
+        }
+      ],
+      "ns_per_call": {
+        "before": 15.455793304403286,
+        "after": 15.423956079686857,
+        "cpp": 10.115354601503196,
+        "rust": 10.082370596400835,
+        "same-code": 15.484556607430935,
+        "one-bit": 12.34023861035729,
+        "local-cursor": 13.9774533221615,
+        "one-bit-local": 11.153179595562948,
+        "guarded-cpp": 10.858615859835174
+      },
+      "ns_per_unit": {
+        "before": 0.9659870815252054,
+        "after": 0.9639972549804285,
+        "cpp": 0.6322096625939497,
+        "rust": 0.6301481622750522,
+        "same-code": 0.9677847879644335,
+        "one-bit": 0.7712649131473306,
+        "local-cursor": 0.8735908326350937,
+        "one-bit-local": 0.6970737247226843,
+        "guarded-cpp": 0.6786634912396984
+      },
+      "after_over": {
+        "before": {
+          "median": 0.9946972824279716,
+          "interval95": [
+            0.9907750122585074,
+            1.0019540791402053
+          ]
+        },
+        "cpp": {
+          "median": 1.5261525026272993,
+          "interval95": [
+            1.509593528313628,
+            1.539370491262727
+          ]
+        },
+        "rust": {
+          "median": 1.5280184104629666,
+          "interval95": [
+            1.5122684294002315,
+            1.5416215115251293
+          ]
+        },
+        "same-code": {
+          "median": 0.9977430211727025,
+          "interval95": [
+            0.991776911848896,
+            1.0034519857275956
+          ]
+        },
+        "one-bit": {
+          "median": 1.2468005806788094,
+          "interval95": [
+            1.2380558838055236,
+            1.2562498416960057
+          ]
+        },
+        "local-cursor": {
+          "median": 1.0963736116990588,
+          "interval95": [
+            1.0898995820320883,
+            1.1082187773679375
+          ]
+        },
+        "one-bit-local": {
+          "median": 1.3841132655804862,
+          "interval95": [
+            1.3681976613447269,
+            1.3910136156244752
+          ]
+        },
+        "guarded-cpp": {
+          "median": 1.4239420333567951,
+          "interval95": [
+            1.4130456663560111,
+            1.4316906184659068
+          ]
+        }
+      }
+    }
+  }
+}

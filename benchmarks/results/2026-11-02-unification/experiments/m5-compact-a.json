@@ -1,0 +1,1740 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "37844c9d396432edda670b7a67f9541fa5a0c192",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    },
+    "c_flags": [
+      "-O3",
+      "-mcpu=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Max",
+    "affinity": null
+  },
+  "seed": 143063,
+  "blocks": 32,
+  "sample_ms": 4.0,
+  "results": {
+    "compact-mixed": {
+      "calls_per_sample": 1703,
+      "units_per_call": 4096,
+      "unit": "payload word",
+      "samples": [
+        {
+          "seed": 4827564532400106852,
+          "order": [
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "cpp": 7371417,
+            "calloc-copy": 6946333,
+            "after": 5416625,
+            "same-code": 6518208,
+            "guarded-calloc": 5477542,
+            "guarded-scan": 4125667,
+            "rust": 6786334,
+            "before": 5969791
+          },
+          "checksum": 9506371181819231490
+        },
+        {
+          "seed": 6163754868093027441,
+          "order": [
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "calloc-copy": 6951416,
+            "after": 6144375,
+            "same-code": 5547209,
+            "guarded-calloc": 6076584,
+            "guarded-scan": 3990250,
+            "rust": 7148667,
+            "before": 5375875,
+            "cpp": 6724041
+          },
+          "checksum": 7476203492956171256
+        },
+        {
+          "seed": 2718330694243570459,
+          "order": [
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy"
+          ],
+          "ns": {
+            "after": 5289167,
+            "same-code": 5148750,
+            "guarded-calloc": 5383958,
+            "guarded-scan": 4118792,
+            "rust": 7272375,
+            "before": 5261542,
+            "cpp": 6875917,
+            "calloc-copy": 6624500
+          },
+          "checksum": 6476729059029644067
+        },
+        {
+          "seed": 8153118309547807881,
+          "order": [
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after"
+          ],
+          "ns": {
+            "same-code": 6136542,
+            "guarded-calloc": 5216667,
+            "guarded-scan": 4121375,
+            "rust": 7285375,
+            "before": 5632250,
+            "cpp": 6677292,
+            "calloc-copy": 7343250,
+            "after": 5222167
+          },
+          "checksum": 14325804029568205731
+        },
+        {
+          "seed": 5310921005943547162,
+          "order": [
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-calloc": 5612583,
+            "guarded-scan": 4038333,
+            "rust": 6695792,
+            "before": 5286625,
+            "cpp": 6945084,
+            "calloc-copy": 6553750,
+            "after": 5415083,
+            "same-code": 5348875
+          },
+          "checksum": 5975127851032256421
+        },
+        {
+          "seed": 7396729799939084151,
+          "order": [
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "guarded-scan": 4609542,
+            "rust": 7524833,
+            "before": 5651125,
+            "cpp": 6159750,
+            "calloc-copy": 6386417,
+            "after": 5215417,
+            "same-code": 5612125,
+            "guarded-calloc": 5210875
+          },
+          "checksum": 11030518932389520702
+        },
+        {
+          "seed": 2011394294493670968,
+          "order": [
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan"
+          ],
+          "ns": {
+            "rust": 6707125,
+            "before": 5341583,
+            "cpp": 6392875,
+            "calloc-copy": 6776292,
+            "after": 5967750,
+            "same-code": 5208292,
+            "guarded-calloc": 5456500,
+            "guarded-scan": 3795417
+          },
+          "checksum": 3581463053012913982
+        },
+        {
+          "seed": 4207978485889225520,
+          "order": [
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust"
+          ],
+          "ns": {
+            "before": 5093208,
+            "cpp": 6295791,
+            "calloc-copy": 7167834,
+            "after": 5421833,
+            "same-code": 5469541,
+            "guarded-calloc": 5092834,
+            "guarded-scan": 4070750,
+            "rust": 7069625
+          },
+          "checksum": 12803938293158727601
+        },
+        {
+          "seed": 3971866286433381552,
+          "order": [
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "guarded-scan": 3711833,
+            "before": 4992375,
+            "calloc-copy": 6394083,
+            "same-code": 5019583,
+            "guarded-calloc": 4744125,
+            "cpp": 6331791,
+            "rust": 6225666,
+            "after": 4927375
+          },
+          "checksum": 4831098970190830634
+        },
+        {
+          "seed": 3902627345308348936,
+          "order": [
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan"
+          ],
+          "ns": {
+            "before": 5099041,
+            "calloc-copy": 6408292,
+            "same-code": 4995375,
+            "guarded-calloc": 5124000,
+            "cpp": 6470458,
+            "rust": 7312875,
+            "after": 5362000,
+            "guarded-scan": 3817750
+          },
+          "checksum": 8781157567485209010
+        },
+        {
+          "seed": 1755105629509828615,
+          "order": [
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before"
+          ],
+          "ns": {
+            "calloc-copy": 6736000,
+            "same-code": 5595542,
+            "guarded-calloc": 5826541,
+            "cpp": 6928291,
+            "rust": 7345167,
+            "after": 5328709,
+            "guarded-scan": 4007458,
+            "before": 5495917
+          },
+          "checksum": 12319434551289718596
+        },
+        {
+          "seed": 2306916231364847554,
+          "order": [
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy"
+          ],
+          "ns": {
+            "same-code": 5689500,
+            "guarded-calloc": 5286667,
+            "cpp": 6961958,
+            "rust": 7188833,
+            "after": 5806791,
+            "guarded-scan": 4096542,
+            "before": 5234667,
+            "calloc-copy": 6745542
+          },
+          "checksum": 13852070597598994698
+        },
+        {
+          "seed": 793112416475718615,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-calloc": 5315125,
+            "cpp": 7527250,
+            "rust": 7347250,
+            "after": 5404459,
+            "guarded-scan": 4028333,
+            "before": 5116167,
+            "calloc-copy": 6863834,
+            "same-code": 5191459
+          },
+          "checksum": 14257673550737407369
+        },
+        {
+          "seed": 1522458438851828201,
+          "order": [
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 6643250,
+            "rust": 6627250,
+            "after": 6625458,
+            "guarded-scan": 4393459,
+            "before": 5778208,
+            "calloc-copy": 8062958,
+            "same-code": 6505333,
+            "guarded-calloc": 6391417
+          },
+          "checksum": 2046415353195667756
+        },
+        {
+          "seed": 114496466449775645,
+          "order": [
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "rust": 7674208,
+            "after": 6252250,
+            "guarded-scan": 4158750,
+            "before": 6046125,
+            "calloc-copy": 7864375,
+            "same-code": 6186500,
+            "guarded-calloc": 5655041,
+            "cpp": 7598291
+          },
+          "checksum": 14605554666045097898
+        },
+        {
+          "seed": 5744055753098081791,
+          "order": [
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust"
+          ],
+          "ns": {
+            "after": 6942917,
+            "guarded-scan": 4064709,
+            "before": 5854000,
+            "calloc-copy": 7174917,
+            "same-code": 6244916,
+            "guarded-calloc": 5480125,
+            "cpp": 8658500,
+            "rust": 7113375
+          },
+          "checksum": 10574651232517205997
+        },
+        {
+          "seed": 8625268212937149582,
+          "order": [
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "rust": 6980792,
+            "guarded-scan": 4061083,
+            "same-code": 5492875,
+            "calloc-copy": 7373125,
+            "after": 5501625,
+            "guarded-calloc": 5205334,
+            "cpp": 7068750,
+            "before": 5797500
+          },
+          "checksum": 13760793871032629280
+        },
+        {
+          "seed": 884328676110730230,
+          "order": [
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust"
+          ],
+          "ns": {
+            "guarded-scan": 4438917,
+            "same-code": 5602375,
+            "calloc-copy": 7339417,
+            "after": 5439500,
+            "guarded-calloc": 6048042,
+            "cpp": 6806375,
+            "before": 5838625,
+            "rust": 6876250
+          },
+          "checksum": 13590981589661339785
+        },
+        {
+          "seed": 2707500681476099166,
+          "order": [
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan"
+          ],
+          "ns": {
+            "same-code": 5464875,
+            "calloc-copy": 6441583,
+            "after": 5141084,
+            "guarded-calloc": 4817792,
+            "cpp": 6378041,
+            "before": 4980666,
+            "rust": 6595125,
+            "guarded-scan": 3845292
+          },
+          "checksum": 8758301917701862119
+        },
+        {
+          "seed": 851930579940880386,
+          "order": [
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code"
+          ],
+          "ns": {
+            "calloc-copy": 6375250,
+            "after": 5081041,
+            "guarded-calloc": 5208250,
+            "cpp": 6387292,
+            "before": 4877292,
+            "rust": 6220375,
+            "guarded-scan": 3974125,
+            "same-code": 5707958
+          },
+          "checksum": 18157112976905315246
+        },
+        {
+          "seed": 8760986391240684917,
+          "order": [
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy"
+          ],
+          "ns": {
+            "after": 4886125,
+            "guarded-calloc": 4720541,
+            "cpp": 6134333,
+            "before": 5245125,
+            "rust": 6265666,
+            "guarded-scan": 3813542,
+            "same-code": 5194334,
+            "calloc-copy": 6339000
+          },
+          "checksum": 5123301603702691220
+        },
+        {
+          "seed": 3947815462798071543,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after"
+          ],
+          "ns": {
+            "guarded-calloc": 6297125,
+            "cpp": 6691917,
+            "before": 5183292,
+            "rust": 6410208,
+            "guarded-scan": 3916083,
+            "same-code": 5275875,
+            "calloc-copy": 6505333,
+            "after": 5621250
+          },
+          "checksum": 12822518966306601180
+        },
+        {
+          "seed": 5046907623656155675,
+          "order": [
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 6304708,
+            "before": 5129667,
+            "rust": 6573500,
+            "guarded-scan": 3731416,
+            "same-code": 5190750,
+            "calloc-copy": 6214875,
+            "after": 5250959,
+            "guarded-calloc": 5482333
+          },
+          "checksum": 3727980419818154169
+        },
+        {
+          "seed": 1864388623053312301,
+          "order": [
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "before": 5089833,
+            "rust": 6175417,
+            "guarded-scan": 3664791,
+            "same-code": 5592958,
+            "calloc-copy": 6687334,
+            "after": 5163958,
+            "guarded-calloc": 5003583,
+            "cpp": 6479750
+          },
+          "checksum": 13530361606555834439
+        },
+        {
+          "seed": 4176800272546448819,
+          "order": [
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan"
+          ],
+          "ns": {
+            "calloc-copy": 6195125,
+            "guarded-calloc": 4825250,
+            "cpp": 6130833,
+            "before": 4869959,
+            "after": 5599875,
+            "rust": 6318750,
+            "same-code": 5065583,
+            "guarded-scan": 3739292
+          },
+          "checksum": 3931695394332493821
+        },
+        {
+          "seed": 3842627213761858567,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy"
+          ],
+          "ns": {
+            "guarded-calloc": 4827375,
+            "cpp": 6417292,
+            "before": 4955084,
+            "after": 4990041,
+            "rust": 7006875,
+            "same-code": 4928666,
+            "guarded-scan": 3839917,
+            "calloc-copy": 7105041
+          },
+          "checksum": 16052563053110318526
+        },
+        {
+          "seed": 8686536272771380342,
+          "order": [
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 6280916,
+            "before": 5020958,
+            "after": 5651500,
+            "rust": 6609041,
+            "same-code": 5525541,
+            "guarded-scan": 3941833,
+            "calloc-copy": 7932542,
+            "guarded-calloc": 5092125
+          },
+          "checksum": 8727160130455012360
+        },
+        {
+          "seed": 3247017029038254711,
+          "order": [
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "before": 5455292,
+            "after": 5447084,
+            "rust": 7257125,
+            "same-code": 5389917,
+            "guarded-scan": 3989500,
+            "calloc-copy": 8824791,
+            "guarded-calloc": 5727333,
+            "cpp": 7298042
+          },
+          "checksum": 12771704259308056300
+        },
+        {
+          "seed": 4921410464029364176,
+          "order": [
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "after": 6470083,
+            "rust": 8858458,
+            "same-code": 5852875,
+            "guarded-scan": 4205583,
+            "calloc-copy": 7253750,
+            "guarded-calloc": 5534916,
+            "cpp": 7434375,
+            "before": 6142375
+          },
+          "checksum": 8534846182833787709
+        },
+        {
+          "seed": 5934811213530492365,
+          "order": [
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after"
+          ],
+          "ns": {
+            "rust": 11247500,
+            "same-code": 5679292,
+            "guarded-scan": 4583750,
+            "calloc-copy": 7448791,
+            "guarded-calloc": 6267834,
+            "cpp": 7446916,
+            "before": 5967458,
+            "after": 6443000
+          },
+          "checksum": 13162516290419187236
+        },
+        {
+          "seed": 8779278823222752640,
+          "order": [
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 6396875,
+            "guarded-scan": 4382625,
+            "calloc-copy": 7739667,
+            "guarded-calloc": 6017583,
+            "cpp": 7814041,
+            "before": 6149208,
+            "after": 6142875,
+            "rust": 7659000
+          },
+          "checksum": 13114392803080104881
+        },
+        {
+          "seed": 4778791950198030045,
+          "order": [
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-scan": 4183667,
+            "calloc-copy": 7593125,
+            "guarded-calloc": 5590000,
+            "cpp": 7410334,
+            "before": 5924667,
+            "after": 6440333,
+            "rust": 7207791,
+            "same-code": 5540459
+          },
+          "checksum": 10319975336017645458
+        }
+      ],
+      "ns_per_call": {
+        "before": 3120.4368761009982,
+        "after": 3188.8822665883736,
+        "cpp": 3938.9189665296535,
+        "rust": 4132.85378743394,
+        "same-code": 3248.9724016441573,
+        "guarded-scan": 2368.369348209043,
+        "calloc-copy": 4054.65854374633,
+        "guarded-calloc": 3182.7533763945976
+      },
+      "ns_per_unit": {
+        "before": 0.7618254092043453,
+        "after": 0.7785357096163021,
+        "cpp": 0.9616501383129037,
+        "rust": 1.0089975066977392,
+        "same-code": 0.7932061527451556,
+        "guarded-scan": 0.5782151729025984,
+        "calloc-copy": 0.9899068710318188,
+        "guarded-calloc": 0.7770393985338373
+      },
+      "after_over": {
+        "before": {
+          "median": 1.0331501131089358,
+          "interval95": [
+            0.9989701112728664,
+            1.0796892076994928
+          ]
+        },
+        "cpp": {
+          "median": 0.8039607252196523,
+          "interval95": [
+            0.7820785731700816,
+            0.8466929664353261
+          ]
+        },
+        "rust": {
+          "median": 0.7948140439821791,
+          "interval95": [
+            0.7505842878550391,
+            0.8168383738922492
+          ]
+        },
+        "same-code": {
+          "median": 1.0119886085660519,
+          "interval95": [
+            0.9709275084227671,
+            1.0410289284765613
+          ]
+        },
+        "guarded-scan": {
+          "median": 1.3834989540278748,
+          "interval95": [
+            1.329698028026744,
+            1.4337238538517487
+          ]
+        },
+        "calloc-copy": {
+          "median": 0.7975517861868309,
+          "interval95": [
+            0.7721998033895122,
+            0.8449017880488344
+          ]
+        },
+        "guarded-calloc": {
+          "median": 1.0328743028696696,
+          "interval95": [
+            1.0008716386403436,
+            1.0646003777071862
+          ]
+        }
+      }
+    },
+    "compact-long": {
+      "calls_per_sample": 4051,
+      "units_per_call": 4096,
+      "unit": "payload word",
+      "samples": [
+        {
+          "seed": 4827564532400106852,
+          "order": [
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "cpp": 12445125,
+            "calloc-copy": 13577500,
+            "after": 9309584,
+            "same-code": 9202708,
+            "guarded-calloc": 7083667,
+            "guarded-scan": 4031958,
+            "rust": 11412291,
+            "before": 7344000
+          },
+          "checksum": 10530213801790806970
+        },
+        {
+          "seed": 6163754868093027441,
+          "order": [
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "calloc-copy": 12318917,
+            "after": 9858708,
+            "same-code": 9551583,
+            "guarded-calloc": 8561959,
+            "guarded-scan": 4067958,
+            "rust": 11502958,
+            "before": 6610792,
+            "cpp": 11409417
+          },
+          "checksum": 14504171251679404289
+        },
+        {
+          "seed": 2718330694243570459,
+          "order": [
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy"
+          ],
+          "ns": {
+            "after": 8799250,
+            "same-code": 8762500,
+            "guarded-calloc": 7436625,
+            "guarded-scan": 4083792,
+            "rust": 11839542,
+            "before": 7085375,
+            "cpp": 12083791,
+            "calloc-copy": 12664500
+          },
+          "checksum": 134093898947732099
+        },
+        {
+          "seed": 8153118309547807881,
+          "order": [
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after"
+          ],
+          "ns": {
+            "same-code": 9691750,
+            "guarded-calloc": 6791084,
+            "guarded-scan": 3893583,
+            "rust": 14465500,
+            "before": 8938875,
+            "cpp": 13529625,
+            "calloc-copy": 14557875,
+            "after": 9904625
+          },
+          "checksum": 7116654768381624699
+        },
+        {
+          "seed": 5310921005943547162,
+          "order": [
+            "guarded-calloc",
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-calloc": 8160875,
+            "guarded-scan": 4858667,
+            "rust": 13456250,
+            "before": 8835291,
+            "cpp": 12787708,
+            "calloc-copy": 12910833,
+            "after": 9245625,
+            "same-code": 9025000
+          },
+          "checksum": 12106144647256581723
+        },
+        {
+          "seed": 7396729799939084151,
+          "order": [
+            "guarded-scan",
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "guarded-scan": 4621000,
+            "rust": 12990042,
+            "before": 9202000,
+            "cpp": 13152708,
+            "calloc-copy": 13967125,
+            "after": 10278625,
+            "same-code": 9791125,
+            "guarded-calloc": 8269292
+          },
+          "checksum": 9450251654771779865
+        },
+        {
+          "seed": 2011394294493670968,
+          "order": [
+            "rust",
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan"
+          ],
+          "ns": {
+            "rust": 13230417,
+            "before": 8433500,
+            "cpp": 12526500,
+            "calloc-copy": 14834625,
+            "after": 9571584,
+            "same-code": 10123334,
+            "guarded-calloc": 8687166,
+            "guarded-scan": 4335458
+          },
+          "checksum": 5821336276752536835
+        },
+        {
+          "seed": 4207978485889225520,
+          "order": [
+            "before",
+            "cpp",
+            "calloc-copy",
+            "after",
+            "same-code",
+            "guarded-calloc",
+            "guarded-scan",
+            "rust"
+          ],
+          "ns": {
+            "before": 7521042,
+            "cpp": 11659000,
+            "calloc-copy": 12480125,
+            "after": 9221542,
+            "same-code": 9581041,
+            "guarded-calloc": 7999333,
+            "guarded-scan": 4406583,
+            "rust": 12121375
+          },
+          "checksum": 255961978158910610
+        },
+        {
+          "seed": 3971866286433381552,
+          "order": [
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "guarded-scan": 4187708,
+            "before": 7433208,
+            "calloc-copy": 12793167,
+            "same-code": 9557000,
+            "guarded-calloc": 8652625,
+            "cpp": 12477708,
+            "rust": 12839833,
+            "after": 8834875
+          },
+          "checksum": 1529750466271812509
+        },
+        {
+          "seed": 3902627345308348936,
+          "order": [
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan"
+          ],
+          "ns": {
+            "before": 8988875,
+            "calloc-copy": 12713208,
+            "same-code": 10770542,
+            "guarded-calloc": 9294958,
+            "cpp": 12856500,
+            "rust": 11625041,
+            "after": 9779292,
+            "guarded-scan": 5100667
+          },
+          "checksum": 575049665273203690
+        },
+        {
+          "seed": 1755105629509828615,
+          "order": [
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before"
+          ],
+          "ns": {
+            "calloc-copy": 12978917,
+            "same-code": 9389375,
+            "guarded-calloc": 7574791,
+            "cpp": 11969500,
+            "rust": 15893083,
+            "after": 9769791,
+            "guarded-scan": 4563833,
+            "before": 7307250
+          },
+          "checksum": 13639499943297789674
+        },
+        {
+          "seed": 2306916231364847554,
+          "order": [
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy"
+          ],
+          "ns": {
+            "same-code": 9091000,
+            "guarded-calloc": 7123250,
+            "cpp": 10946375,
+            "rust": 11023833,
+            "after": 8870750,
+            "guarded-scan": 3842000,
+            "before": 6746416,
+            "calloc-copy": 11504375
+          },
+          "checksum": 7598965657657464302
+        },
+        {
+          "seed": 793112416475718615,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-calloc": 6738833,
+            "cpp": 10714875,
+            "rust": 10872000,
+            "after": 8690458,
+            "guarded-scan": 3862833,
+            "before": 6780667,
+            "calloc-copy": 11224292,
+            "same-code": 8790000
+          },
+          "checksum": 18319605100896193857
+        },
+        {
+          "seed": 1522458438851828201,
+          "order": [
+            "cpp",
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 10489041,
+            "rust": 10895292,
+            "after": 9560250,
+            "guarded-scan": 3865833,
+            "before": 6607917,
+            "calloc-copy": 11444792,
+            "same-code": 8280542,
+            "guarded-calloc": 6641459
+          },
+          "checksum": 16137929200636619003
+        },
+        {
+          "seed": 114496466449775645,
+          "order": [
+            "rust",
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "rust": 10702792,
+            "after": 8866792,
+            "guarded-scan": 3580958,
+            "before": 6670292,
+            "calloc-copy": 11489584,
+            "same-code": 8627000,
+            "guarded-calloc": 6392875,
+            "cpp": 10457500
+          },
+          "checksum": 3465538798807701644
+        },
+        {
+          "seed": 5744055753098081791,
+          "order": [
+            "after",
+            "guarded-scan",
+            "before",
+            "calloc-copy",
+            "same-code",
+            "guarded-calloc",
+            "cpp",
+            "rust"
+          ],
+          "ns": {
+            "after": 8478083,
+            "guarded-scan": 3821583,
+            "before": 6625250,
+            "calloc-copy": 11333166,
+            "same-code": 8711750,
+            "guarded-calloc": 6838875,
+            "cpp": 10461417,
+            "rust": 10608250
+          },
+          "checksum": 6177975339850453653
+        },
+        {
+          "seed": 8625268212937149582,
+          "order": [
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "rust": 10725875,
+            "guarded-scan": 3803666,
+            "same-code": 8676667,
+            "calloc-copy": 11257625,
+            "after": 8575334,
+            "guarded-calloc": 6876166,
+            "cpp": 10385459,
+            "before": 6694958
+          },
+          "checksum": 8988534273331578315
+        },
+        {
+          "seed": 884328676110730230,
+          "order": [
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust"
+          ],
+          "ns": {
+            "guarded-scan": 3794917,
+            "same-code": 8662166,
+            "calloc-copy": 11832584,
+            "after": 8744458,
+            "guarded-calloc": 6526333,
+            "cpp": 10513375,
+            "before": 6653083,
+            "rust": 10950000
+          },
+          "checksum": 7743426266029446422
+        },
+        {
+          "seed": 2707500681476099166,
+          "order": [
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan"
+          ],
+          "ns": {
+            "same-code": 8650250,
+            "calloc-copy": 11469375,
+            "after": 8665292,
+            "guarded-calloc": 6774959,
+            "cpp": 10280417,
+            "before": 6407834,
+            "rust": 10765708,
+            "guarded-scan": 4042791
+          },
+          "checksum": 1593372094720230763
+        },
+        {
+          "seed": 851930579940880386,
+          "order": [
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code"
+          ],
+          "ns": {
+            "calloc-copy": 11482958,
+            "after": 9304583,
+            "guarded-calloc": 6725167,
+            "cpp": 10736250,
+            "before": 7123541,
+            "rust": 10937916,
+            "guarded-scan": 3831875,
+            "same-code": 8743000
+          },
+          "checksum": 7104666967604090885
+        },
+        {
+          "seed": 8760986391240684917,
+          "order": [
+            "after",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy"
+          ],
+          "ns": {
+            "after": 8857625,
+            "guarded-calloc": 6620291,
+            "cpp": 10443583,
+            "before": 6501750,
+            "rust": 10830041,
+            "guarded-scan": 4064375,
+            "same-code": 8797250,
+            "calloc-copy": 11490209
+          },
+          "checksum": 7775282535457849935
+        },
+        {
+          "seed": 3947815462798071543,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after"
+          ],
+          "ns": {
+            "guarded-calloc": 6834958,
+            "cpp": 11921833,
+            "before": 10084708,
+            "rust": 13950167,
+            "guarded-scan": 5353541,
+            "same-code": 10561375,
+            "calloc-copy": 13600833,
+            "after": 10335167
+          },
+          "checksum": 13611300442250277627
+        },
+        {
+          "seed": 5046907623656155675,
+          "order": [
+            "cpp",
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 12460458,
+            "before": 8109750,
+            "rust": 12432833,
+            "guarded-scan": 4781625,
+            "same-code": 10019250,
+            "calloc-copy": 13660917,
+            "after": 9162750,
+            "guarded-calloc": 8279083
+          },
+          "checksum": 1941634786358924208
+        },
+        {
+          "seed": 1864388623053312301,
+          "order": [
+            "before",
+            "rust",
+            "guarded-scan",
+            "same-code",
+            "calloc-copy",
+            "after",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "before": 8890416,
+            "rust": 11453833,
+            "guarded-scan": 4899416,
+            "same-code": 8937750,
+            "calloc-copy": 11864625,
+            "after": 9006666,
+            "guarded-calloc": 6908333,
+            "cpp": 10434959
+          },
+          "checksum": 11901683333699784525
+        },
+        {
+          "seed": 4176800272546448819,
+          "order": [
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan"
+          ],
+          "ns": {
+            "calloc-copy": 11710416,
+            "guarded-calloc": 6768167,
+            "cpp": 10630333,
+            "before": 6555083,
+            "after": 8560959,
+            "rust": 10869042,
+            "same-code": 8652166,
+            "guarded-scan": 4033917
+          },
+          "checksum": 12106768690522042482
+        },
+        {
+          "seed": 3842627213761858567,
+          "order": [
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy"
+          ],
+          "ns": {
+            "guarded-calloc": 6566917,
+            "cpp": 10462541,
+            "before": 6863542,
+            "after": 8723125,
+            "rust": 10701833,
+            "same-code": 8459875,
+            "guarded-scan": 4185292,
+            "calloc-copy": 12331500
+          },
+          "checksum": 11126511121652695626
+        },
+        {
+          "seed": 8686536272771380342,
+          "order": [
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc"
+          ],
+          "ns": {
+            "cpp": 10312666,
+            "before": 6845875,
+            "after": 8368416,
+            "rust": 10420541,
+            "same-code": 8120209,
+            "guarded-scan": 3829750,
+            "calloc-copy": 11241875,
+            "guarded-calloc": 6804792
+          },
+          "checksum": 13856621056762358912
+        },
+        {
+          "seed": 3247017029038254711,
+          "order": [
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp"
+          ],
+          "ns": {
+            "before": 6927000,
+            "after": 8649458,
+            "rust": 10642625,
+            "same-code": 8579417,
+            "guarded-scan": 3839250,
+            "calloc-copy": 11089583,
+            "guarded-calloc": 6697417,
+            "cpp": 10689375
+          },
+          "checksum": 7906313790740907695
+        },
+        {
+          "seed": 4921410464029364176,
+          "order": [
+            "after",
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "after": 8637916,
+            "rust": 10641083,
+            "same-code": 8901375,
+            "guarded-scan": 3824666,
+            "calloc-copy": 11108500,
+            "guarded-calloc": 6389917,
+            "cpp": 10381625,
+            "before": 6563875
+          },
+          "checksum": 3966517655556823377
+        },
+        {
+          "seed": 5934811213530492365,
+          "order": [
+            "rust",
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after"
+          ],
+          "ns": {
+            "rust": 10503125,
+            "same-code": 8406709,
+            "guarded-scan": 3873625,
+            "calloc-copy": 11221917,
+            "guarded-calloc": 6669291,
+            "cpp": 10254959,
+            "before": 6565500,
+            "after": 8373125
+          },
+          "checksum": 2806416712144878231
+        },
+        {
+          "seed": 8779278823222752640,
+          "order": [
+            "same-code",
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 8622458,
+            "guarded-scan": 3833875,
+            "calloc-copy": 11490458,
+            "guarded-calloc": 6479666,
+            "cpp": 10367000,
+            "before": 6442375,
+            "after": 8556708,
+            "rust": 10688958
+          },
+          "checksum": 7466680916415877428
+        },
+        {
+          "seed": 4778791950198030045,
+          "order": [
+            "guarded-scan",
+            "calloc-copy",
+            "guarded-calloc",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "guarded-scan": 3839541,
+            "calloc-copy": 11379792,
+            "guarded-calloc": 6681458,
+            "cpp": 11917584,
+            "before": 6902500,
+            "after": 10188333,
+            "rust": 12073916,
+            "same-code": 9458083
+          },
+          "checksum": 991688737281955243
+        }
+      ],
+      "ns_per_call": {
+        "before": 1699.0918291779808,
+        "after": 2189.279437176006,
+        "cpp": 2647.6333004196495,
+        "rust": 2712.1492224142185,
+        "same-code": 2184.4760552949892,
+        "guarded-scan": 995.5412243890398,
+        "calloc-copy": 2905.82572204394,
+        "guarded-calloc": 1683.5040730683781
+      },
+      "ns_per_unit": {
+        "before": 0.41481734110790547,
+        "after": 0.5344920500917983,
+        "cpp": 0.646394848735266,
+        "rust": 0.6621458062534713,
+        "same-code": 0.5333193494372532,
+        "guarded-scan": 0.24305205673560543,
+        "calloc-copy": 0.7094301079208838,
+        "guarded-calloc": 0.4110117365889595
+      },
+      "after_over": {
+        "before": {
+          "median": 1.2774920550183724,
+          "interval95": [
+            1.2224026877499223,
+            1.3148833395390975
+          ]
+        },
+        "cpp": {
+          "median": 0.8138467601530692,
+          "interval95": [
+            0.7909376447379707,
+            0.8337482261718258
+          ]
+        },
+        "rust": {
+          "median": 0.7994213988124417,
+          "interval95": [
+            0.7863451475152466,
+            0.8127184787587649
+          ]
+        },
+        "same-code": {
+          "median": 1.0055284743412676,
+          "interval95": [
+            0.9883212067490893,
+            1.0244459833795014
+          ]
+        },
+        "guarded-scan": {
+          "median": 2.2131093636139574,
+          "interval95": [
+            2.1406986189021375,
+            2.258475903516804
+          ]
+        },
+        "calloc-copy": {
+          "median": 0.7504101762549966,
+          "interval95": [
+            0.7359155874956371,
+            0.7708845853021472
+          ]
+        },
+        "guarded-calloc": {
+          "median": 1.2843131896218105,
+          "interval95": [
+            1.239689715048162,
+            1.3283440311488632
+          ]
+        }
+      }
+    }
+  }
+}

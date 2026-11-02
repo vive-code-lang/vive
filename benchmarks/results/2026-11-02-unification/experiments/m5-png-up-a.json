@@ -1,0 +1,1071 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "1f7a4df136d9df026231593b7b8bddc853e53264",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    },
+    "c_flags": [
+      "-O3",
+      "-mcpu=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Max",
+    "affinity": null
+  },
+  "seed": 143063,
+  "blocks": 36,
+  "sample_ms": 4.0,
+  "results": {
+    "png-up": {
+      "calls_per_sample": 70565,
+      "units_per_call": 2048,
+      "unit": "byte",
+      "samples": [
+        {
+          "seed": 4827564532400106852,
+          "order": [
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before"
+          ],
+          "ns": {
+            "cpp": 3969750,
+            "rust": 3994584,
+            "after": 12210166,
+            "one-pass-word": 9367500,
+            "same-code": 11738458,
+            "one-pass-byte": 4013459,
+            "hoist-word": 5231709,
+            "two-pass-byte": 4941791,
+            "before": 12199333
+          },
+          "checksum": 153533862
+        },
+        {
+          "seed": 6163754868093027441,
+          "order": [
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "rust": 4103625,
+            "after": 11680833,
+            "one-pass-word": 9369125,
+            "same-code": 11536042,
+            "one-pass-byte": 3990459,
+            "hoist-word": 5086334,
+            "two-pass-byte": 4779875,
+            "before": 13889750,
+            "cpp": 4677417
+          },
+          "checksum": 153535686
+        },
+        {
+          "seed": 2718330694243570459,
+          "order": [
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust"
+          ],
+          "ns": {
+            "after": 11572250,
+            "one-pass-word": 9106291,
+            "same-code": 11907708,
+            "one-pass-byte": 3999000,
+            "hoist-word": 5106709,
+            "two-pass-byte": 4829583,
+            "before": 11419708,
+            "cpp": 3917750,
+            "rust": 3929792
+          },
+          "checksum": 153534944
+        },
+        {
+          "seed": 8153118309547807881,
+          "order": [
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "one-pass-word": 8986333,
+            "same-code": 11082208,
+            "one-pass-byte": 3985667,
+            "hoist-word": 5072125,
+            "two-pass-byte": 4849125,
+            "before": 11809167,
+            "cpp": 4090666,
+            "rust": 3963417,
+            "after": 11818208
+          },
+          "checksum": 153536486
+        },
+        {
+          "seed": 5310921005943547162,
+          "order": [
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word"
+          ],
+          "ns": {
+            "same-code": 11341792,
+            "one-pass-byte": 4143417,
+            "hoist-word": 5117000,
+            "two-pass-byte": 4940125,
+            "before": 11521667,
+            "cpp": 3942708,
+            "rust": 3939000,
+            "after": 11037083,
+            "one-pass-word": 9059750
+          },
+          "checksum": 153536548
+        },
+        {
+          "seed": 7396729799939084151,
+          "order": [
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code"
+          ],
+          "ns": {
+            "one-pass-byte": 3972959,
+            "hoist-word": 5562417,
+            "two-pass-byte": 4938833,
+            "before": 11390000,
+            "cpp": 3941166,
+            "rust": 3962417,
+            "after": 10972958,
+            "one-pass-word": 8952833,
+            "same-code": 11102750
+          },
+          "checksum": 153535361
+        },
+        {
+          "seed": 2011394294493670968,
+          "order": [
+            "hoist-word",
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte"
+          ],
+          "ns": {
+            "hoist-word": 5086875,
+            "two-pass-byte": 4796166,
+            "before": 11398042,
+            "cpp": 3921875,
+            "rust": 3939417,
+            "after": 11066792,
+            "one-pass-word": 9018708,
+            "same-code": 11135292,
+            "one-pass-byte": 3954084
+          },
+          "checksum": 153535713
+        },
+        {
+          "seed": 4207978485889225520,
+          "order": [
+            "two-pass-byte",
+            "before",
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word"
+          ],
+          "ns": {
+            "two-pass-byte": 4799292,
+            "before": 11501958,
+            "cpp": 3925333,
+            "rust": 3951834,
+            "after": 11118791,
+            "one-pass-word": 8978666,
+            "same-code": 11172625,
+            "one-pass-byte": 3960750,
+            "hoist-word": 5071333
+          },
+          "checksum": 153535398
+        },
+        {
+          "seed": 5086294411396088759,
+          "order": [
+            "before",
+            "cpp",
+            "rust",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "two-pass-byte"
+          ],
+          "ns": {
+            "before": 11525250,
+            "cpp": 3907750,
+            "rust": 3898500,
+            "after": 11268750,
+            "one-pass-word": 9041375,
+            "same-code": 11923792,
+            "one-pass-byte": 4077000,
+            "hoist-word": 5536958,
+            "two-pass-byte": 4860416
+          },
+          "checksum": 153536394
+        },
+        {
+          "seed": 3902627345308348936,
+          "order": [
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after"
+          ],
+          "ns": {
+            "one-pass-word": 9093250,
+            "same-code": 11131916,
+            "before": 11499459,
+            "rust": 3912916,
+            "hoist-word": 5073208,
+            "one-pass-byte": 3986500,
+            "cpp": 3900875,
+            "two-pass-byte": 4782959,
+            "after": 11145167
+          },
+          "checksum": 153533423
+        },
+        {
+          "seed": 1755105629509828615,
+          "order": [
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word"
+          ],
+          "ns": {
+            "same-code": 11093208,
+            "before": 11589708,
+            "rust": 3945334,
+            "hoist-word": 5090792,
+            "one-pass-byte": 3995541,
+            "cpp": 3950584,
+            "two-pass-byte": 4829208,
+            "after": 11000458,
+            "one-pass-word": 9015084
+          },
+          "checksum": 153535416
+        },
+        {
+          "seed": 2306916231364847554,
+          "order": [
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code"
+          ],
+          "ns": {
+            "before": 11449708,
+            "rust": 3901750,
+            "hoist-word": 5052625,
+            "one-pass-byte": 3995542,
+            "cpp": 3950333,
+            "two-pass-byte": 4789750,
+            "after": 11064917,
+            "one-pass-word": 8958084,
+            "same-code": 11109250
+          },
+          "checksum": 153536457
+        },
+        {
+          "seed": 793112416475718615,
+          "order": [
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before"
+          ],
+          "ns": {
+            "rust": 3958292,
+            "hoist-word": 5000667,
+            "one-pass-byte": 3981125,
+            "cpp": 3966834,
+            "two-pass-byte": 4757875,
+            "after": 11049167,
+            "one-pass-word": 8984250,
+            "same-code": 11161000,
+            "before": 11420666
+          },
+          "checksum": 153534711
+        },
+        {
+          "seed": 1522458438851828201,
+          "order": [
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust"
+          ],
+          "ns": {
+            "hoist-word": 5048875,
+            "one-pass-byte": 3973167,
+            "cpp": 3933250,
+            "two-pass-byte": 4832667,
+            "after": 11175667,
+            "one-pass-word": 8966542,
+            "same-code": 11107334,
+            "before": 11464125,
+            "rust": 3936667
+          },
+          "checksum": 153532752
+        },
+        {
+          "seed": 114496466449775645,
+          "order": [
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word"
+          ],
+          "ns": {
+            "one-pass-byte": 3972666,
+            "cpp": 3953125,
+            "two-pass-byte": 4821250,
+            "after": 11112458,
+            "one-pass-word": 9009084,
+            "same-code": 11180500,
+            "before": 11369750,
+            "rust": 3980083,
+            "hoist-word": 5067666
+          },
+          "checksum": 153534380
+        },
+        {
+          "seed": 5744055753098081791,
+          "order": [
+            "cpp",
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte"
+          ],
+          "ns": {
+            "cpp": 3925708,
+            "two-pass-byte": 4768291,
+            "after": 11193042,
+            "one-pass-word": 8986500,
+            "same-code": 12403125,
+            "before": 12880750,
+            "rust": 4064417,
+            "hoist-word": 6123583,
+            "one-pass-byte": 4672167
+          },
+          "checksum": 153533896
+        },
+        {
+          "seed": 3247849450351207935,
+          "order": [
+            "two-pass-byte",
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp"
+          ],
+          "ns": {
+            "two-pass-byte": 5830708,
+            "after": 13721375,
+            "one-pass-word": 10238500,
+            "same-code": 12348750,
+            "before": 18013875,
+            "rust": 5119459,
+            "hoist-word": 5743708,
+            "one-pass-byte": 4331917,
+            "cpp": 4724083
+          },
+          "checksum": 153535830
+        },
+        {
+          "seed": 337456684105157399,
+          "order": [
+            "after",
+            "one-pass-word",
+            "same-code",
+            "before",
+            "rust",
+            "hoist-word",
+            "one-pass-byte",
+            "cpp",
+            "two-pass-byte"
+          ],
+          "ns": {
+            "after": 11761708,
+            "one-pass-word": 9652250,
+            "same-code": 11967709,
+            "before": 11696917,
+            "rust": 4090292,
+            "hoist-word": 6471375,
+            "one-pass-byte": 4026958,
+            "cpp": 3971417,
+            "two-pass-byte": 4944208
+          },
+          "checksum": 153535609
+        },
+        {
+          "seed": 851930579940880386,
+          "order": [
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp"
+          ],
+          "ns": {
+            "rust": 3999250,
+            "one-pass-word": 9003958,
+            "after": 12008833,
+            "two-pass-byte": 4885667,
+            "before": 12368083,
+            "same-code": 12050417,
+            "one-pass-byte": 4031834,
+            "hoist-word": 5349167,
+            "cpp": 4067000
+          },
+          "checksum": 153535485
+        },
+        {
+          "seed": 8760986391240684917,
+          "order": [
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust"
+          ],
+          "ns": {
+            "one-pass-word": 9852875,
+            "after": 11532250,
+            "two-pass-byte": 5694750,
+            "before": 12098833,
+            "same-code": 11962625,
+            "one-pass-byte": 4513000,
+            "hoist-word": 5875209,
+            "cpp": 4056000,
+            "rust": 3995375
+          },
+          "checksum": 153535361
+        },
+        {
+          "seed": 3947815462798071543,
+          "order": [
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word"
+          ],
+          "ns": {
+            "after": 11704959,
+            "two-pass-byte": 4860208,
+            "before": 11678417,
+            "same-code": 11508709,
+            "one-pass-byte": 4130833,
+            "hoist-word": 5143167,
+            "cpp": 3995583,
+            "rust": 4161583,
+            "one-pass-word": 9289917
+          },
+          "checksum": 153534173
+        },
+        {
+          "seed": 5046907623656155675,
+          "order": [
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after"
+          ],
+          "ns": {
+            "two-pass-byte": 5031000,
+            "before": 11887291,
+            "same-code": 11214750,
+            "one-pass-byte": 4176583,
+            "hoist-word": 5109917,
+            "cpp": 3970375,
+            "rust": 3936250,
+            "one-pass-word": 9201125,
+            "after": 11350375
+          },
+          "checksum": 153533284
+        },
+        {
+          "seed": 1864388623053312301,
+          "order": [
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte"
+          ],
+          "ns": {
+            "before": 11999375,
+            "same-code": 11217833,
+            "one-pass-byte": 4122667,
+            "hoist-word": 5413417,
+            "cpp": 3984125,
+            "rust": 4258792,
+            "one-pass-word": 9037084,
+            "after": 13564792,
+            "two-pass-byte": 5044250
+          },
+          "checksum": 153536394
+        },
+        {
+          "seed": 5214194005138688180,
+          "order": [
+            "same-code",
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before"
+          ],
+          "ns": {
+            "same-code": 12289083,
+            "one-pass-byte": 4435667,
+            "hoist-word": 5124833,
+            "cpp": 3966542,
+            "rust": 3966333,
+            "one-pass-word": 9096042,
+            "after": 12392375,
+            "two-pass-byte": 5311541,
+            "before": 11630833
+          },
+          "checksum": 153536436
+        },
+        {
+          "seed": 1543051686734576184,
+          "order": [
+            "one-pass-byte",
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "one-pass-byte": 4389584,
+            "hoist-word": 5751875,
+            "cpp": 4448708,
+            "rust": 4005708,
+            "one-pass-word": 9095583,
+            "after": 11285917,
+            "two-pass-byte": 4920208,
+            "before": 11556625,
+            "same-code": 11226083
+          },
+          "checksum": 153533810
+        },
+        {
+          "seed": 7097174203837675817,
+          "order": [
+            "hoist-word",
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte"
+          ],
+          "ns": {
+            "hoist-word": 5126916,
+            "cpp": 3976625,
+            "rust": 3985041,
+            "one-pass-word": 9059500,
+            "after": 11220875,
+            "two-pass-byte": 4942292,
+            "before": 11564208,
+            "same-code": 11141375,
+            "one-pass-byte": 4002375
+          },
+          "checksum": 153535609
+        },
+        {
+          "seed": 5824404959077737878,
+          "order": [
+            "cpp",
+            "rust",
+            "one-pass-word",
+            "after",
+            "two-pass-byte",
+            "before",
+            "same-code",
+            "one-pass-byte",
+            "hoist-word"
+          ],
+          "ns": {
+            "cpp": 3958333,
+            "rust": 3942958,
+            "one-pass-word": 9079917,
+            "after": 11219125,
+            "two-pass-byte": 4876458,
+            "before": 11841500,
+            "same-code": 11250000,
+            "one-pass-byte": 3988667,
+            "hoist-word": 5132000
+          },
+          "checksum": 153534649
+        },
+        {
+          "seed": 6018602882166458151,
+          "order": [
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after"
+          ],
+          "ns": {
+            "one-pass-byte": 4018209,
+            "hoist-word": 5111125,
+            "before": 11463875,
+            "cpp": 3875416,
+            "one-pass-word": 9132958,
+            "rust": 3960834,
+            "same-code": 11160500,
+            "two-pass-byte": 4860334,
+            "after": 11221792
+          },
+          "checksum": 153534906
+        },
+        {
+          "seed": 6641999035217697771,
+          "order": [
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte"
+          ],
+          "ns": {
+            "hoist-word": 5261666,
+            "before": 11498875,
+            "cpp": 3988917,
+            "one-pass-word": 9089459,
+            "rust": 4113666,
+            "same-code": 11195667,
+            "two-pass-byte": 4893334,
+            "after": 11544792,
+            "one-pass-byte": 4019167
+          },
+          "checksum": 153534380
+        },
+        {
+          "seed": 1695816927753548970,
+          "order": [
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word"
+          ],
+          "ns": {
+            "before": 11932083,
+            "cpp": 4162542,
+            "one-pass-word": 9380916,
+            "rust": 3934917,
+            "same-code": 11241042,
+            "two-pass-byte": 4816250,
+            "after": 11211500,
+            "one-pass-byte": 3998542,
+            "hoist-word": 5170834
+          },
+          "checksum": 153533477
+        },
+        {
+          "seed": 7669104148698678200,
+          "order": [
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before"
+          ],
+          "ns": {
+            "cpp": 3961792,
+            "one-pass-word": 9440334,
+            "rust": 3987625,
+            "same-code": 11077333,
+            "two-pass-byte": 4778916,
+            "after": 11171750,
+            "one-pass-byte": 3993583,
+            "hoist-word": 5108167,
+            "before": 11548750
+          },
+          "checksum": 153534944
+        },
+        {
+          "seed": 3131419403785913421,
+          "order": [
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "one-pass-word": 9162125,
+            "rust": 3993042,
+            "same-code": 11158083,
+            "two-pass-byte": 4869042,
+            "after": 11601833,
+            "one-pass-byte": 4012500,
+            "hoist-word": 5334417,
+            "before": 11460084,
+            "cpp": 3966083
+          },
+          "checksum": 153534413
+        },
+        {
+          "seed": 789804271404444220,
+          "order": [
+            "rust",
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word"
+          ],
+          "ns": {
+            "rust": 3961792,
+            "same-code": 11194708,
+            "two-pass-byte": 4833417,
+            "after": 11125250,
+            "one-pass-byte": 3998542,
+            "hoist-word": 5129042,
+            "before": 11443667,
+            "cpp": 4172791,
+            "one-pass-word": 11087625
+          },
+          "checksum": 153532863
+        },
+        {
+          "seed": 188162223591063353,
+          "order": [
+            "same-code",
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 14308708,
+            "two-pass-byte": 6346875,
+            "after": 14453584,
+            "one-pass-byte": 4580584,
+            "hoist-word": 6700042,
+            "before": 18522958,
+            "cpp": 5055667,
+            "one-pass-word": 14312167,
+            "rust": 5057417
+          },
+          "checksum": 153532568
+        },
+        {
+          "seed": 7598646567857700569,
+          "order": [
+            "two-pass-byte",
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "two-pass-byte": 6682583,
+            "after": 18215000,
+            "one-pass-byte": 4939959,
+            "hoist-word": 7510708,
+            "before": 17854542,
+            "cpp": 4944834,
+            "one-pass-word": 13652333,
+            "rust": 5198459,
+            "same-code": 17966375
+          },
+          "checksum": 153534441
+        },
+        {
+          "seed": 3410819860242360246,
+          "order": [
+            "after",
+            "one-pass-byte",
+            "hoist-word",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "rust",
+            "same-code",
+            "two-pass-byte"
+          ],
+          "ns": {
+            "after": 11217833,
+            "one-pass-byte": 4068000,
+            "hoist-word": 5195291,
+            "before": 15630708,
+            "cpp": 5010667,
+            "one-pass-word": 13535708,
+            "rust": 4670542,
+            "same-code": 12904000,
+            "two-pass-byte": 10569041
+          },
+          "checksum": 153534004
+        }
+      ],
+      "ns_per_call": {
+        "before": 164.06090838234252,
+        "after": 159.36046198540353,
+        "cpp": 56.23598101041593,
+        "rust": 56.30564727556154,
+        "same-code": 159.03008573655495,
+        "hoist-word": 72.70631332813718,
+        "one-pass-word": 128.879990080068,
+        "two-pass-byte": 68.93968681357615,
+        "one-pass-byte": 56.86926238220081
+      },
+      "ns_per_unit": {
+        "before": 0.08010786542106568,
+        "after": 0.07781272557881032,
+        "cpp": 0.02745897510274215,
+        "rust": 0.027492991833770283,
+        "same-code": 0.07765140905105222,
+        "hoist-word": 0.035501129554754485,
+        "one-pass-word": 0.06292968265628321,
+        "two-pass-byte": 0.03366195645194148,
+        "one-pass-byte": 0.02776819452255899
+      },
+      "after_over": {
+        "before": {
+          "median": 0.9706243558659895,
+          "interval95": [
+            0.9633852502194907,
+            0.977744517472506
+          ]
+        },
+        "cpp": {
+          "median": 2.847236520335736,
+          "interval95": [
+            2.819872926190976,
+            2.894217152174387
+          ]
+        },
+        "rust": {
+          "median": 2.8373754524726946,
+          "interval95": [
+            2.8092461397206745,
+            2.8755179336829744
+          ]
+        },
+        "same-code": {
+          "median": 0.999281156468751,
+          "interval95": [
+            0.9938483876309665,
+            1.0085234415179176
+          ]
+        },
+        "hoist-word": {
+          "median": 2.191206660226469,
+          "interval95": [
+            2.1690697795026828,
+            2.2134964719863337
+          ]
+        },
+        "one-pass-word": {
+          "median": 1.236977213117535,
+          "interval95": [
+            1.227092838575104,
+            1.2467368083999306
+          ]
+        },
+        "two-pass-byte": {
+          "median": 2.3203823469524414,
+          "interval95": [
+            2.3048914700544465,
+            2.3532948314338498
+          ]
+        },
+        "one-pass-byte": {
+          "median": 2.801189930087262,
+          "interval95": [
+            2.7823266580668653,
+            2.8724340143119207
+          ]
+        }
+      }
+    }
+  }
+}

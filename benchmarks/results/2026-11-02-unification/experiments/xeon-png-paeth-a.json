@@ -1,0 +1,896 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "1f7a4df136d9df026231593b7b8bddc853e53264",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+    },
+    "c_flags": [
+      "-O3",
+      "-march=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Linux",
+    "architecture": "x86_64",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "affinity": [
+      84
+    ]
+  },
+  "seed": 143063,
+  "blocks": 32,
+  "sample_ms": 4.0,
+  "results": {
+    "png-paeth": {
+      "calls_per_sample": 1547,
+      "units_per_call": 2048,
+      "unit": "byte",
+      "samples": [
+        {
+          "seed": 4827564532400106852,
+          "order": [
+            "cpp",
+            "one-pass-word",
+            "after",
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "cpp": 4407678,
+            "one-pass-word": 5265924,
+            "after": 5491162,
+            "same-code": 5523049,
+            "one-pass-lanes": 4578392,
+            "hoist-word": 5484904,
+            "rust": 3822161,
+            "before": 5400954
+          },
+          "checksum": 3499662
+        },
+        {
+          "seed": 6163754868093027441,
+          "order": [
+            "one-pass-word",
+            "after",
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word",
+            "rust",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "one-pass-word": 5394292,
+            "after": 5173718,
+            "same-code": 5376077,
+            "one-pass-lanes": 3942577,
+            "hoist-word": 4720525,
+            "rust": 3910155,
+            "before": 5460408,
+            "cpp": 3814758
+          },
+          "checksum": 3502054
+        },
+        {
+          "seed": 2718330694243570459,
+          "order": [
+            "after",
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word",
+            "rust",
+            "before",
+            "cpp",
+            "one-pass-word"
+          ],
+          "ns": {
+            "after": 4659992,
+            "same-code": 5160399,
+            "one-pass-lanes": 3845673,
+            "hoist-word": 4571821,
+            "rust": 3769575,
+            "before": 5000777,
+            "cpp": 3802645,
+            "one-pass-word": 5552622
+          },
+          "checksum": 3502328
+        },
+        {
+          "seed": 8153118309547807881,
+          "order": [
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word",
+            "rust",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "after"
+          ],
+          "ns": {
+            "same-code": 5305116,
+            "one-pass-lanes": 3901666,
+            "hoist-word": 5112397,
+            "rust": 4038705,
+            "before": 4600024,
+            "cpp": 3797909,
+            "one-pass-word": 4770771,
+            "after": 4707799
+          },
+          "checksum": 3500479
+        },
+        {
+          "seed": 5310921005943547162,
+          "order": [
+            "one-pass-lanes",
+            "hoist-word",
+            "rust",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "one-pass-lanes": 3904890,
+            "hoist-word": 5347430,
+            "rust": 3890283,
+            "before": 4667571,
+            "cpp": 4300708,
+            "one-pass-word": 5571082,
+            "after": 4872581,
+            "same-code": 5272516
+          },
+          "checksum": 3501717
+        },
+        {
+          "seed": 7396729799939084151,
+          "order": [
+            "hoist-word",
+            "rust",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "after",
+            "same-code",
+            "one-pass-lanes"
+          ],
+          "ns": {
+            "hoist-word": 5467677,
+            "rust": 3521567,
+            "before": 4590930,
+            "cpp": 4134817,
+            "one-pass-word": 4826327,
+            "after": 4734943,
+            "same-code": 5298523,
+            "one-pass-lanes": 4262367
+          },
+          "checksum": 3502224
+        },
+        {
+          "seed": 2011394294493670968,
+          "order": [
+            "rust",
+            "before",
+            "cpp",
+            "one-pass-word",
+            "after",
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word"
+          ],
+          "ns": {
+            "rust": 3597749,
+            "before": 5192496,
+            "cpp": 4560346,
+            "one-pass-word": 4827372,
+            "after": 4694226,
+            "same-code": 5349562,
+            "one-pass-lanes": 4199266,
+            "hoist-word": 4636827
+          },
+          "checksum": 3501291
+        },
+        {
+          "seed": 4207978485889225520,
+          "order": [
+            "before",
+            "cpp",
+            "one-pass-word",
+            "after",
+            "same-code",
+            "one-pass-lanes",
+            "hoist-word",
+            "rust"
+          ],
+          "ns": {
+            "before": 5078784,
+            "cpp": 3813581,
+            "one-pass-word": 4632478,
+            "after": 4940460,
+            "same-code": 5302721,
+            "one-pass-lanes": 3898955,
+            "hoist-word": 5054184,
+            "rust": 4066421
+          },
+          "checksum": 3502450
+        },
+        {
+          "seed": 3971866286433381552,
+          "order": [
+            "hoist-word",
+            "before",
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes",
+            "cpp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "hoist-word": 5488987,
+            "before": 4711745,
+            "one-pass-word": 5208404,
+            "same-code": 5469635,
+            "one-pass-lanes": 4144321,
+            "cpp": 3946221,
+            "rust": 3700863,
+            "after": 4942531
+          },
+          "checksum": 3501024
+        },
+        {
+          "seed": 3902627345308348936,
+          "order": [
+            "before",
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes",
+            "cpp",
+            "rust",
+            "after",
+            "hoist-word"
+          ],
+          "ns": {
+            "before": 5156682,
+            "one-pass-word": 5403207,
+            "same-code": 5027261,
+            "one-pass-lanes": 4613713,
+            "cpp": 4546580,
+            "rust": 3683649,
+            "after": 5072779,
+            "hoist-word": 5539458
+          },
+          "checksum": 3499630
+        },
+        {
+          "seed": 1755105629509828615,
+          "order": [
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes",
+            "cpp",
+            "rust",
+            "after",
+            "hoist-word",
+            "before"
+          ],
+          "ns": {
+            "one-pass-word": 5419874,
+            "same-code": 4673661,
+            "one-pass-lanes": 3876505,
+            "cpp": 3900307,
+            "rust": 3414337,
+            "after": 5042676,
+            "hoist-word": 5312015,
+            "before": 4682477
+          },
+          "checksum": 3500743
+        },
+        {
+          "seed": 2306916231364847554,
+          "order": [
+            "same-code",
+            "one-pass-lanes",
+            "cpp",
+            "rust",
+            "after",
+            "hoist-word",
+            "before",
+            "one-pass-word"
+          ],
+          "ns": {
+            "same-code": 4853776,
+            "one-pass-lanes": 4619835,
+            "cpp": 4586401,
+            "rust": 3840925,
+            "after": 5450028,
+            "hoist-word": 5516627,
+            "before": 4920443,
+            "one-pass-word": 4946318
+          },
+          "checksum": 3502333
+        },
+        {
+          "seed": 793112416475718615,
+          "order": [
+            "one-pass-lanes",
+            "cpp",
+            "rust",
+            "after",
+            "hoist-word",
+            "before",
+            "one-pass-word",
+            "same-code"
+          ],
+          "ns": {
+            "one-pass-lanes": 3874750,
+            "cpp": 3833879,
+            "rust": 3511647,
+            "after": 5151457,
+            "hoist-word": 4762827,
+            "before": 5130652,
+            "one-pass-word": 5564631,
+            "same-code": 5254916
+          },
+          "checksum": 3501897
+        },
+        {
+          "seed": 1522458438851828201,
+          "order": [
+            "cpp",
+            "rust",
+            "after",
+            "hoist-word",
+            "before",
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes"
+          ],
+          "ns": {
+            "cpp": 4232746,
+            "rust": 3991636,
+            "after": 5522317,
+            "hoist-word": 5390841,
+            "before": 5155371,
+            "one-pass-word": 4715182,
+            "same-code": 4726736,
+            "one-pass-lanes": 3896877
+          },
+          "checksum": 3501326
+        },
+        {
+          "seed": 114496466449775645,
+          "order": [
+            "rust",
+            "after",
+            "hoist-word",
+            "before",
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes",
+            "cpp"
+          ],
+          "ns": {
+            "rust": 3790232,
+            "after": 5123164,
+            "hoist-word": 5256266,
+            "before": 5560386,
+            "one-pass-word": 5181582,
+            "same-code": 5156387,
+            "one-pass-lanes": 4530635,
+            "cpp": 4557879
+          },
+          "checksum": 3501952
+        },
+        {
+          "seed": 5744055753098081791,
+          "order": [
+            "after",
+            "hoist-word",
+            "before",
+            "one-pass-word",
+            "same-code",
+            "one-pass-lanes",
+            "cpp",
+            "rust"
+          ],
+          "ns": {
+            "after": 5159269,
+            "hoist-word": 5114827,
+            "before": 4654552,
+            "one-pass-word": 4723080,
+            "same-code": 5242674,
+            "one-pass-lanes": 4405414,
+            "cpp": 4402106,
+            "rust": 3915687
+          },
+          "checksum": 3502769
+        },
+        {
+          "seed": 8625268212937149582,
+          "order": [
+            "rust",
+            "hoist-word",
+            "same-code",
+            "one-pass-word",
+            "after",
+            "one-pass-lanes",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "rust": 4021787,
+            "hoist-word": 5273832,
+            "same-code": 5194865,
+            "one-pass-word": 5485401,
+            "after": 5454921,
+            "one-pass-lanes": 4055000,
+            "cpp": 3912037,
+            "before": 4724626
+          },
+          "checksum": 3501451
+        },
+        {
+          "seed": 884328676110730230,
+          "order": [
+            "hoist-word",
+            "same-code",
+            "one-pass-word",
+            "after",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "rust"
+          ],
+          "ns": {
+            "hoist-word": 4849023,
+            "same-code": 5359211,
+            "one-pass-word": 5528131,
+            "after": 5156615,
+            "one-pass-lanes": 4435624,
+            "cpp": 4550829,
+            "before": 5149688,
+            "rust": 3406837
+          },
+          "checksum": 3501536
+        },
+        {
+          "seed": 2707500681476099166,
+          "order": [
+            "same-code",
+            "one-pass-word",
+            "after",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "rust",
+            "hoist-word"
+          ],
+          "ns": {
+            "same-code": 5387687,
+            "one-pass-word": 5240887,
+            "after": 4624504,
+            "one-pass-lanes": 3869232,
+            "cpp": 4280406,
+            "before": 4769879,
+            "rust": 3646996,
+            "hoist-word": 5359480
+          },
+          "checksum": 3502310
+        },
+        {
+          "seed": 851930579940880386,
+          "order": [
+            "one-pass-word",
+            "after",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "rust",
+            "hoist-word",
+            "same-code"
+          ],
+          "ns": {
+            "one-pass-word": 5078999,
+            "after": 5237560,
+            "one-pass-lanes": 4560638,
+            "cpp": 4168141,
+            "before": 4718133,
+            "rust": 3888978,
+            "hoist-word": 5420428,
+            "same-code": 4834901
+          },
+          "checksum": 3501717
+        },
+        {
+          "seed": 8760986391240684917,
+          "order": [
+            "after",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "rust",
+            "hoist-word",
+            "same-code",
+            "one-pass-word"
+          ],
+          "ns": {
+            "after": 5058119,
+            "one-pass-lanes": 4274882,
+            "cpp": 3901568,
+            "before": 4919506,
+            "rust": 3779239,
+            "hoist-word": 4884990,
+            "same-code": 5063167,
+            "one-pass-word": 5508802
+          },
+          "checksum": 3501311
+        },
+        {
+          "seed": 3947815462798071543,
+          "order": [
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "rust",
+            "hoist-word",
+            "same-code",
+            "one-pass-word",
+            "after"
+          ],
+          "ns": {
+            "one-pass-lanes": 4315955,
+            "cpp": 4271210,
+            "before": 5504640,
+            "rust": 3996593,
+            "hoist-word": 5233954,
+            "same-code": 5382209,
+            "one-pass-word": 5575688,
+            "after": 5238019
+          },
+          "checksum": 3502224
+        },
+        {
+          "seed": 5046907623656155675,
+          "order": [
+            "cpp",
+            "before",
+            "rust",
+            "hoist-word",
+            "same-code",
+            "one-pass-word",
+            "after",
+            "one-pass-lanes"
+          ],
+          "ns": {
+            "cpp": 4234706,
+            "before": 5493843,
+            "rust": 3506465,
+            "hoist-word": 5399380,
+            "same-code": 5485672,
+            "one-pass-word": 4607996,
+            "after": 5101901,
+            "one-pass-lanes": 4551096
+          },
+          "checksum": 3502955
+        },
+        {
+          "seed": 1864388623053312301,
+          "order": [
+            "before",
+            "rust",
+            "hoist-word",
+            "same-code",
+            "one-pass-word",
+            "after",
+            "one-pass-lanes",
+            "cpp"
+          ],
+          "ns": {
+            "before": 5165444,
+            "rust": 3792657,
+            "hoist-word": 5372897,
+            "same-code": 5401615,
+            "one-pass-word": 5295756,
+            "after": 5520373,
+            "one-pass-lanes": 4310071,
+            "cpp": 4552944
+          },
+          "checksum": 3501952
+        },
+        {
+          "seed": 4176800272546448819,
+          "order": [
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "hoist-word"
+          ],
+          "ns": {
+            "one-pass-word": 5383935,
+            "one-pass-lanes": 4270176,
+            "cpp": 4314079,
+            "before": 5567727,
+            "after": 5476871,
+            "rust": 3794425,
+            "same-code": 4998915,
+            "hoist-word": 5510167
+          },
+          "checksum": 3502523
+        },
+        {
+          "seed": 3842627213761858567,
+          "order": [
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "hoist-word",
+            "one-pass-word"
+          ],
+          "ns": {
+            "one-pass-lanes": 4299665,
+            "cpp": 4276734,
+            "before": 5164842,
+            "after": 4730399,
+            "rust": 3631505,
+            "same-code": 5258355,
+            "hoist-word": 5248584,
+            "one-pass-word": 5145599
+          },
+          "checksum": 3502601
+        },
+        {
+          "seed": 8686536272771380342,
+          "order": [
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes"
+          ],
+          "ns": {
+            "cpp": 4372676,
+            "before": 5155603,
+            "after": 4611044,
+            "rust": 3509835,
+            "same-code": 5160545,
+            "hoist-word": 5248430,
+            "one-pass-word": 5167204,
+            "one-pass-lanes": 4270574
+          },
+          "checksum": 3501717
+        },
+        {
+          "seed": 3247017029038254711,
+          "order": [
+            "before",
+            "after",
+            "rust",
+            "same-code",
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp"
+          ],
+          "ns": {
+            "before": 5054061,
+            "after": 5465775,
+            "rust": 3846035,
+            "same-code": 4629021,
+            "hoist-word": 4628698,
+            "one-pass-word": 5324829,
+            "one-pass-lanes": 4052786,
+            "cpp": 4265215
+          },
+          "checksum": 3501724
+        },
+        {
+          "seed": 4921410464029364176,
+          "order": [
+            "after",
+            "rust",
+            "same-code",
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "after": 4850201,
+            "rust": 3438849,
+            "same-code": 4583103,
+            "hoist-word": 5011700,
+            "one-pass-word": 5169671,
+            "one-pass-lanes": 3893264,
+            "cpp": 4363550,
+            "before": 5404948
+          },
+          "checksum": 3499662
+        },
+        {
+          "seed": 5934811213530492365,
+          "order": [
+            "rust",
+            "same-code",
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "after"
+          ],
+          "ns": {
+            "rust": 3429415,
+            "same-code": 4588477,
+            "hoist-word": 5438269,
+            "one-pass-word": 5240046,
+            "one-pass-lanes": 3799371,
+            "cpp": 3894188,
+            "before": 4863941,
+            "after": 4676185
+          },
+          "checksum": 3501576
+        },
+        {
+          "seed": 8779278823222752640,
+          "order": [
+            "same-code",
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "after",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 4988926,
+            "hoist-word": 5391700,
+            "one-pass-word": 4671051,
+            "one-pass-lanes": 3817368,
+            "cpp": 4602733,
+            "before": 5361240,
+            "after": 5086665,
+            "rust": 3778821
+          },
+          "checksum": 3501657
+        },
+        {
+          "seed": 4778791950198030045,
+          "order": [
+            "hoist-word",
+            "one-pass-word",
+            "one-pass-lanes",
+            "cpp",
+            "before",
+            "after",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "hoist-word": 5229555,
+            "one-pass-word": 4664753,
+            "one-pass-lanes": 3966915,
+            "cpp": 3875163,
+            "before": 5162543,
+            "after": 5213670,
+            "rust": 3881108,
+            "same-code": 5161683
+          },
+          "checksum": 3502054
+        }
+      ],
+      "ns_per_call": {
+        "before": 3322.669683257918,
+        "after": 3293.0077569489335,
+        "cpp": 2759.0255332902393,
+        "rust": 2446.5,
+        "same-code": 3373.4773755656106,
+        "hoist-word": 3403.39301874596,
+        "one-pass-word": 3377.0038784744665,
+        "one-pass-lanes": 2696.6990950226245
+      },
+      "ns_per_unit": {
+        "before": 1.6223973062782804,
+        "after": 1.6079139438227215,
+        "cpp": 1.3471804361768747,
+        "rust": 1.194580078125,
+        "same-code": 1.6472057497878958,
+        "hoist-word": 1.6618129974345508,
+        "one-pass-word": 1.6489276750363606,
+        "one-pass-lanes": 1.3167476049915159
+      },
+      "after_over": {
+        "before": {
+          "median": 1.002700085106596,
+          "interval95": [
+            0.9515643166492268,
+            1.0439222027902735
+          ]
+        },
+        "cpp": {
+          "median": 1.218972486488803,
+          "interval95": [
+            1.1331155268633473,
+            1.269534238941846
+          ]
+        },
+        "rust": {
+          "median": 1.346434354257855,
+          "interval95": [
+            1.3175897358496733,
+            1.4104140658691324
+          ]
+        },
+        "same-code": {
+          "median": 0.9888240281762238,
+          "interval95": [
+            0.9300412055259593,
+            1.019591190568872
+          ]
+        },
+        "hoist-word": {
+          "median": 0.9827133126658976,
+          "interval95": [
+            0.943425079288536,
+            1.0123789393048306
+          ]
+        },
+        "one-pass-word": {
+          "median": 0.9767420258337952,
+          "interval95": [
+            0.9327953697189882,
+            1.0312189468830373
+          ]
+        },
+        "one-pass-lanes": {
+          "median": 1.2091809607584503,
+          "interval95": [
+            1.1711201262809807,
+            1.2808079031644721
+          ]
+        }
+      }
+    }
+  }
+}

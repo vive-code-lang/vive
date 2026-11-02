@@ -1,0 +1,2105 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "1f7a4df136d9df026231593b7b8bddc853e53264",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+    },
+    "c_flags": [
+      "-O3",
+      "-march=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Linux",
+    "architecture": "x86_64",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "affinity": [
+      84
+    ]
+  },
+  "seed": 990517,
+  "blocks": 28,
+  "sample_ms": 4.0,
+  "results": {
+    "defradb-docid-early": {
+      "calls_per_sample": 998343,
+      "units_per_call": 1,
+      "unit": "DocID comparison",
+      "samples": [
+        {
+          "seed": 4416217105777895910,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 4709097,
+            "before": 4544798,
+            "cpp": 7032375,
+            "memcmp": 5634995,
+            "rust": 5010334,
+            "same-code": 4488687,
+            "prefix-memcmp": 4456426
+          },
+          "checksum": 873600
+        },
+        {
+          "seed": 7668707859708496707,
+          "order": [
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 4889148,
+            "cpp": 7414448,
+            "memcmp": 5987026,
+            "rust": 5035867,
+            "same-code": 4795974,
+            "prefix-memcmp": 4041467,
+            "after": 4692865
+          },
+          "checksum": 873602
+        },
+        {
+          "seed": 1216745614822778556,
+          "order": [
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 7121003,
+            "memcmp": 6014707,
+            "rust": 5096275,
+            "same-code": 4731353,
+            "prefix-memcmp": 4099425,
+            "after": 4591001,
+            "before": 4651603
+          },
+          "checksum": 873606
+        },
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "memcmp": 6139264,
+            "rust": 5079906,
+            "same-code": 4528428,
+            "prefix-memcmp": 4163357,
+            "after": 4622957,
+            "before": 4682453,
+            "cpp": 7460216
+          },
+          "checksum": 873606
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 5098308,
+            "same-code": 4813205,
+            "prefix-memcmp": 4011750,
+            "after": 4322460,
+            "before": 3973754,
+            "cpp": 6857879,
+            "memcmp": 5804420
+          },
+          "checksum": 873586
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 4075980,
+            "prefix-memcmp": 3996566,
+            "after": 4247625,
+            "before": 4588617,
+            "cpp": 6513987,
+            "memcmp": 5777117,
+            "rust": 4748645
+          },
+          "checksum": 873636
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 3784272,
+            "after": 4370279,
+            "before": 4480367,
+            "cpp": 6825827,
+            "memcmp": 5962787,
+            "rust": 5040288,
+            "same-code": 4510123
+          },
+          "checksum": 873604
+        },
+        {
+          "seed": 4998962883729927217,
+          "order": [
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "cpp": 6932192,
+            "prefix-memcmp": 3865878,
+            "before": 4150807,
+            "same-code": 4340609,
+            "memcmp": 6052340,
+            "rust": 4910632,
+            "after": 4467560
+          },
+          "checksum": 873624
+        },
+        {
+          "seed": 8474345209517302682,
+          "order": [
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp"
+          ],
+          "ns": {
+            "prefix-memcmp": 3802997,
+            "before": 4369809,
+            "same-code": 3793079,
+            "memcmp": 5493223,
+            "rust": 5174387,
+            "after": 4585900,
+            "cpp": 7040443
+          },
+          "checksum": 873594
+        },
+        {
+          "seed": 3396881296376579813,
+          "order": [
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "before": 4620232,
+            "same-code": 4248836,
+            "memcmp": 5683853,
+            "rust": 4367859,
+            "after": 4088729,
+            "cpp": 6371655,
+            "prefix-memcmp": 4075167
+          },
+          "checksum": 873614
+        },
+        {
+          "seed": 6151139491627546494,
+          "order": [
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 4033615,
+            "memcmp": 5086752,
+            "rust": 4196744,
+            "after": 3797606,
+            "cpp": 5786526,
+            "prefix-memcmp": 3565917,
+            "before": 4445421
+          },
+          "checksum": 873600
+        },
+        {
+          "seed": 2044359209894683422,
+          "order": [
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "memcmp": 5641646,
+            "rust": 4709297,
+            "after": 4502243,
+            "cpp": 6780306,
+            "prefix-memcmp": 4014444,
+            "before": 4338968,
+            "same-code": 4448349
+          },
+          "checksum": 873610
+        },
+        {
+          "seed": 2354084824393832410,
+          "order": [
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4753061,
+            "after": 4416071,
+            "cpp": 6152901,
+            "prefix-memcmp": 3840609,
+            "before": 3989260,
+            "same-code": 3936839,
+            "memcmp": 5359896
+          },
+          "checksum": 873596
+        },
+        {
+          "seed": 427269646832064784,
+          "order": [
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "after": 4092294,
+            "cpp": 6032234,
+            "prefix-memcmp": 3559262,
+            "before": 3902922,
+            "same-code": 4136419,
+            "memcmp": 5489555,
+            "rust": 4444586
+          },
+          "checksum": 873600
+        },
+        {
+          "seed": 7367764364359099384,
+          "order": [
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 7193988,
+            "same-code": 4292570,
+            "prefix-memcmp": 3589277,
+            "rust": 4818175,
+            "memcmp": 5921219,
+            "after": 4473553,
+            "before": 4209905
+          },
+          "checksum": 873604
+        },
+        {
+          "seed": 4187928323360043753,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "same-code": 4557204,
+            "prefix-memcmp": 3632708,
+            "rust": 4359846,
+            "memcmp": 5253614,
+            "after": 4278354,
+            "before": 3974915,
+            "cpp": 6804242
+          },
+          "checksum": 873604
+        },
+        {
+          "seed": 2796034743269304186,
+          "order": [
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 3608852,
+            "rust": 4297115,
+            "memcmp": 4910982,
+            "after": 3957097,
+            "before": 4384130,
+            "cpp": 7051821,
+            "same-code": 4347424
+          },
+          "checksum": 873616
+        },
+        {
+          "seed": 6380018842995310236,
+          "order": [
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "rust": 4704432,
+            "memcmp": 5670785,
+            "after": 4101709,
+            "before": 3719835,
+            "cpp": 6293631,
+            "same-code": 4164662,
+            "prefix-memcmp": 3738486
+          },
+          "checksum": 873600
+        },
+        {
+          "seed": 3157933160706379629,
+          "order": [
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust"
+          ],
+          "ns": {
+            "memcmp": 5683510,
+            "after": 4075135,
+            "before": 4184683,
+            "cpp": 6305359,
+            "same-code": 4022607,
+            "prefix-memcmp": 3446991,
+            "rust": 4852369
+          },
+          "checksum": 873610
+        },
+        {
+          "seed": 5642978391939879644,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp"
+          ],
+          "ns": {
+            "after": 4540648,
+            "before": 4445122,
+            "cpp": 6937304,
+            "same-code": 3905605,
+            "prefix-memcmp": 3768936,
+            "rust": 4764273,
+            "memcmp": 6124064
+          },
+          "checksum": 873626
+        },
+        {
+          "seed": 4685673351752836814,
+          "order": [
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 3609905,
+            "cpp": 6167457,
+            "same-code": 4412213,
+            "prefix-memcmp": 3788283,
+            "rust": 4386501,
+            "memcmp": 5294605,
+            "after": 4470703
+          },
+          "checksum": 873620
+        },
+        {
+          "seed": 4973775386256188810,
+          "order": [
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "memcmp": 5366420,
+            "rust": 4709604,
+            "cpp": 6107278,
+            "before": 4588675,
+            "same-code": 4714733,
+            "prefix-memcmp": 4088495,
+            "after": 4300858
+          },
+          "checksum": 873620
+        },
+        {
+          "seed": 4895443246705184385,
+          "order": [
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4292251,
+            "cpp": 6293539,
+            "before": 4304214,
+            "same-code": 4333707,
+            "prefix-memcmp": 3918732,
+            "after": 4442149,
+            "memcmp": 5695503
+          },
+          "checksum": 873620
+        },
+        {
+          "seed": 373086373339416998,
+          "order": [
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "cpp": 6101813,
+            "before": 4062780,
+            "same-code": 4028570,
+            "prefix-memcmp": 3419246,
+            "after": 3839319,
+            "memcmp": 5786368,
+            "rust": 4703763
+          },
+          "checksum": 873612
+        },
+        {
+          "seed": 8943351041270707725,
+          "order": [
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp"
+          ],
+          "ns": {
+            "before": 4433672,
+            "same-code": 4677172,
+            "prefix-memcmp": 3885723,
+            "after": 4458170,
+            "memcmp": 5155451,
+            "rust": 4366717,
+            "cpp": 6267132
+          },
+          "checksum": 873622
+        },
+        {
+          "seed": 877130898319803341,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 4284208,
+            "prefix-memcmp": 3993883,
+            "after": 4029490,
+            "memcmp": 5120513,
+            "rust": 4241246,
+            "cpp": 5962236,
+            "before": 4530663
+          },
+          "checksum": 873592
+        },
+        {
+          "seed": 2210270586500107285,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 3852840,
+            "after": 4096371,
+            "memcmp": 5162793,
+            "rust": 4303731,
+            "cpp": 6161871,
+            "before": 4736494,
+            "same-code": 4752593
+          },
+          "checksum": 873600
+        },
+        {
+          "seed": 2303029775374402501,
+          "order": [
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 4754315,
+            "memcmp": 5121768,
+            "rust": 4792153,
+            "cpp": 6884340,
+            "before": 3955049,
+            "same-code": 3869168,
+            "prefix-memcmp": 3346043
+          },
+          "checksum": 873610
+        }
+      ],
+      "ns_per_call": {
+        "before": 4.384234176029681,
+        "after": 4.400466573111646,
+        "cpp": 6.658179102773295,
+        "rust": 4.736973665363507,
+        "same-code": 4.344356598884351,
+        "memcmp": 5.665603404841823,
+        "prefix-memcmp": 3.8531091017816523
+      },
+      "ns_per_unit": {
+        "before": 4.384234176029681,
+        "after": 4.400466573111646,
+        "cpp": 6.658179102773295,
+        "rust": 4.736973665363507,
+        "same-code": 4.344356598884351,
+        "memcmp": 5.665603404841823,
+        "prefix-memcmp": 3.8531091017816523
+      },
+      "after_over": {
+        "before": {
+          "median": 1.0135077582029695,
+          "interval95": [
+            0.9598533323188416,
+            1.0494509027740113
+          ]
+        },
+        "cpp": {
+          "median": 0.6519006904513536,
+          "interval95": [
+            0.6417059617948555,
+            0.6696310990241562
+          ]
+        },
+        "rust": {
+          "median": 0.9246737679084287,
+          "interval95": [
+            0.9048934126074881,
+            0.9500722193430893
+          ]
+        },
+        "same-code": {
+          "median": 0.9871082838778158,
+          "interval95": [
+            0.9531764065978331,
+            1.0250229191775078
+          ]
+        },
+        "memcmp": {
+          "median": 0.7716177926487333,
+          "interval95": [
+            0.7446842234021659,
+            0.801438948125566
+          ]
+        },
+        "prefix-memcmp": {
+          "median": 1.1282116991444648,
+          "interval95": [
+            1.0964974457251226,
+            1.1556391588146342
+          ]
+        }
+      }
+    },
+    "defradb-docid-equal": {
+      "calls_per_sample": 803043,
+      "units_per_call": 1,
+      "unit": "DocID comparison",
+      "samples": [
+        {
+          "seed": 4416217105777895910,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 4392380,
+            "before": 5511668,
+            "cpp": 4477455,
+            "memcmp": 4271360,
+            "rust": 3812425,
+            "same-code": 5360045,
+            "prefix-memcmp": 4392184
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 7668707859708496707,
+          "order": [
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 6647577,
+            "cpp": 5118894,
+            "memcmp": 4608437,
+            "rust": 4014438,
+            "same-code": 5951805,
+            "prefix-memcmp": 4017547,
+            "after": 5384460
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 1216745614822778556,
+          "order": [
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 4442961,
+            "memcmp": 4299997,
+            "rust": 3912230,
+            "same-code": 5811087,
+            "prefix-memcmp": 4237716,
+            "after": 6168346,
+            "before": 6426048
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "memcmp": 4564537,
+            "rust": 4254295,
+            "same-code": 6206030,
+            "prefix-memcmp": 4580963,
+            "after": 6249713,
+            "before": 6548399,
+            "cpp": 4476632
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4267990,
+            "same-code": 6199460,
+            "prefix-memcmp": 3919600,
+            "after": 6032911,
+            "before": 6268514,
+            "cpp": 4956527,
+            "memcmp": 4643271
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 6248390,
+            "prefix-memcmp": 4414515,
+            "after": 5489046,
+            "before": 6058214,
+            "cpp": 4884774,
+            "memcmp": 4791419,
+            "rust": 4566573
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 4725461,
+            "after": 6253261,
+            "before": 6406368,
+            "cpp": 4810192,
+            "memcmp": 4782815,
+            "rust": 4269715,
+            "same-code": 5431748
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4998962883729927217,
+          "order": [
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "cpp": 4920284,
+            "prefix-memcmp": 4479610,
+            "before": 5356083,
+            "same-code": 6127342,
+            "memcmp": 4545770,
+            "rust": 4266116,
+            "after": 6702721
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 8474345209517302682,
+          "order": [
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp"
+          ],
+          "ns": {
+            "prefix-memcmp": 4650653,
+            "before": 5878076,
+            "same-code": 6819996,
+            "memcmp": 4768784,
+            "rust": 4269469,
+            "after": 6810375,
+            "cpp": 4757167
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 3396881296376579813,
+          "order": [
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "before": 6259083,
+            "same-code": 6092134,
+            "memcmp": 4548125,
+            "rust": 4129958,
+            "after": 5826114,
+            "cpp": 4377882,
+            "prefix-memcmp": 3921868
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 6151139491627546494,
+          "order": [
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 5634788,
+            "memcmp": 4180066,
+            "rust": 4307813,
+            "after": 6446250,
+            "cpp": 5139573,
+            "prefix-memcmp": 4594858,
+            "before": 6437162
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 2044359209894683422,
+          "order": [
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "memcmp": 4123322,
+            "rust": 3796768,
+            "after": 5835393,
+            "cpp": 4511598,
+            "prefix-memcmp": 3839936,
+            "before": 4964557,
+            "same-code": 5575298
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 2354084824393832410,
+          "order": [
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 3882740,
+            "after": 5910065,
+            "cpp": 4218137,
+            "prefix-memcmp": 3746729,
+            "before": 5685800,
+            "same-code": 5863424,
+            "memcmp": 4605271
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 427269646832064784,
+          "order": [
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "after": 5252821,
+            "cpp": 5210257,
+            "prefix-memcmp": 3912716,
+            "before": 5956461,
+            "same-code": 5257375,
+            "memcmp": 4111884,
+            "rust": 3964986
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 7367764364359099384,
+          "order": [
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 4243109,
+            "same-code": 5796441,
+            "prefix-memcmp": 3906956,
+            "rust": 3834258,
+            "memcmp": 4549870,
+            "after": 6038640,
+            "before": 5295531
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4187928323360043753,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "same-code": 5813180,
+            "prefix-memcmp": 4826596,
+            "rust": 4427364,
+            "memcmp": 4901949,
+            "after": 6712534,
+            "before": 5883509,
+            "cpp": 4458079
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 2796034743269304186,
+          "order": [
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 3815316,
+            "rust": 3867308,
+            "memcmp": 4174257,
+            "after": 5450363,
+            "before": 5920570,
+            "cpp": 4410966,
+            "same-code": 6672288
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 6380018842995310236,
+          "order": [
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "rust": 3944281,
+            "memcmp": 4033608,
+            "after": 5429502,
+            "before": 5073212,
+            "cpp": 4538268,
+            "same-code": 6338984,
+            "prefix-memcmp": 4769147
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 3157933160706379629,
+          "order": [
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust"
+          ],
+          "ns": {
+            "memcmp": 4681815,
+            "after": 5858515,
+            "before": 5640083,
+            "cpp": 4287073,
+            "same-code": 5335574,
+            "prefix-memcmp": 4009160,
+            "rust": 4107359
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 5642978391939879644,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp"
+          ],
+          "ns": {
+            "after": 5551569,
+            "before": 5804152,
+            "cpp": 4674916,
+            "same-code": 4951438,
+            "prefix-memcmp": 4025090,
+            "rust": 3883424,
+            "memcmp": 4433451
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4685673351752836814,
+          "order": [
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 5837708,
+            "cpp": 4413034,
+            "same-code": 6694277,
+            "prefix-memcmp": 4815591,
+            "rust": 4554384,
+            "memcmp": 4845310,
+            "after": 5614953
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4973775386256188810,
+          "order": [
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "memcmp": 4563769,
+            "rust": 4582452,
+            "cpp": 4703386,
+            "before": 5548047,
+            "same-code": 5690753,
+            "prefix-memcmp": 4412705,
+            "after": 5996036
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 4895443246705184385,
+          "order": [
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4435144,
+            "cpp": 4953748,
+            "before": 5855171,
+            "same-code": 5410946,
+            "prefix-memcmp": 4576832,
+            "after": 6390162,
+            "memcmp": 4696316
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 373086373339416998,
+          "order": [
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "cpp": 5063316,
+            "before": 6729875,
+            "same-code": 6355540,
+            "prefix-memcmp": 4402486,
+            "after": 4282960,
+            "memcmp": 4075815,
+            "rust": 3845615
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 8943351041270707725,
+          "order": [
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp"
+          ],
+          "ns": {
+            "before": 5758558,
+            "same-code": 6323993,
+            "prefix-memcmp": 4359806,
+            "after": 5466619,
+            "memcmp": 4287718,
+            "rust": 3927197,
+            "cpp": 4444310
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 877130898319803341,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 5730403,
+            "prefix-memcmp": 4692028,
+            "after": 5782177,
+            "memcmp": 4751472,
+            "rust": 3883686,
+            "cpp": 4383443,
+            "before": 5400991
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 2210270586500107285,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 3870781,
+            "after": 5664183,
+            "memcmp": 4352041,
+            "rust": 4460950,
+            "cpp": 5135848,
+            "before": 6070633,
+            "same-code": 6637117
+          },
+          "checksum": 803107
+        },
+        {
+          "seed": 2303029775374402501,
+          "order": [
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 5323550,
+            "memcmp": 4068430,
+            "rust": 3990143,
+            "cpp": 4710782,
+            "before": 6098708,
+            "same-code": 6986019,
+            "prefix-memcmp": 4234954
+          },
+          "checksum": 803107
+        }
+      ],
+      "ns_per_call": {
+        "before": 7.323135249295492,
+        "after": 7.260823517545138,
+        "cpp": 5.736420092074771,
+        "rust": 5.056887987318238,
+        "same-code": 7.356535702322292,
+        "memcmp": 5.6646997732375475,
+        "prefix-memcmp": 5.449266104056694
+      },
+      "ns_per_unit": {
+        "before": 7.323135249295492,
+        "after": 7.260823517545138,
+        "cpp": 5.736420092074771,
+        "rust": 5.056887987318238,
+        "same-code": 7.356535702322292,
+        "memcmp": 5.6646997732375475,
+        "prefix-memcmp": 5.449266104056694
+      },
+      "after_over": {
+        "before": {
+          "median": 0.9621284505368264,
+          "interval95": [
+            0.9330465208488142,
+            1.0702296690932687
+          ]
+        },
+        "cpp": {
+          "median": 1.2735952660210115,
+          "interval95": [
+            1.1963819677462857,
+            1.3308065406970768
+          ]
+        },
+        "rust": {
+          "median": 1.4199355412253758,
+          "interval95": [
+            1.341273672678467,
+            1.4888374085855551
+          ]
+        },
+        "same-code": {
+          "median": 1.003086293805553,
+          "interval95": [
+            0.8784736548134799,
+            1.0536454490293288
+          ]
+        },
+        "memcmp": {
+          "median": 1.3036044566812848,
+          "interval95": [
+            1.2749483524802705,
+            1.346065854688904
+          ]
+        },
+        "prefix-memcmp": {
+          "median": 1.3849898464409198,
+          "interval95": [
+            1.323312371004649,
+            1.4612824132736035
+          ]
+        }
+      }
+    },
+    "defradb-docid-late": {
+      "calls_per_sample": 843494,
+      "units_per_call": 1,
+      "unit": "DocID comparison",
+      "samples": [
+        {
+          "seed": 4416217105777895910,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 6014936,
+            "before": 6497551,
+            "cpp": 5819261,
+            "memcmp": 4637871,
+            "rust": 4137785,
+            "same-code": 5770469,
+            "prefix-memcmp": 4326063
+          },
+          "checksum": 843556
+        },
+        {
+          "seed": 7668707859708496707,
+          "order": [
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 5691671,
+            "cpp": 5596960,
+            "memcmp": 4856506,
+            "rust": 4064877,
+            "same-code": 6429702,
+            "prefix-memcmp": 5079106,
+            "after": 6706023
+          },
+          "checksum": 843548
+        },
+        {
+          "seed": 1216745614822778556,
+          "order": [
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 5016622,
+            "memcmp": 5266026,
+            "rust": 4521697,
+            "same-code": 5592197,
+            "prefix-memcmp": 4420138,
+            "after": 6225599,
+            "before": 6105060
+          },
+          "checksum": 843558
+        },
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "memcmp",
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "memcmp": 5311842,
+            "rust": 4707133,
+            "same-code": 5858898,
+            "prefix-memcmp": 4501530,
+            "after": 6548272,
+            "before": 5937456,
+            "cpp": 5860077
+          },
+          "checksum": 843546
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "rust",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4820427,
+            "same-code": 6457578,
+            "prefix-memcmp": 4715640,
+            "after": 5813909,
+            "before": 5809807,
+            "cpp": 5594154,
+            "memcmp": 4792851
+          },
+          "checksum": 843552
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "same-code": 6155856,
+            "prefix-memcmp": 4846552,
+            "after": 5854698,
+            "before": 5440638,
+            "cpp": 5792870,
+            "memcmp": 5227245,
+            "rust": 4074144
+          },
+          "checksum": 843562
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "before",
+            "cpp",
+            "memcmp",
+            "rust",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 4552425,
+            "after": 6535859,
+            "before": 6624106,
+            "cpp": 5337963,
+            "memcmp": 4554438,
+            "rust": 4221728,
+            "same-code": 5907781
+          },
+          "checksum": 843570
+        },
+        {
+          "seed": 4998962883729927217,
+          "order": [
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after"
+          ],
+          "ns": {
+            "cpp": 5502698,
+            "prefix-memcmp": 4358372,
+            "before": 6254988,
+            "same-code": 6005874,
+            "memcmp": 4549387,
+            "rust": 4064190,
+            "after": 6434782
+          },
+          "checksum": 843560
+        },
+        {
+          "seed": 8474345209517302682,
+          "order": [
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp"
+          ],
+          "ns": {
+            "prefix-memcmp": 4774126,
+            "before": 5455187,
+            "same-code": 5447468,
+            "memcmp": 5438021,
+            "rust": 4896203,
+            "after": 5704158,
+            "cpp": 6234523
+          },
+          "checksum": 843552
+        },
+        {
+          "seed": 3396881296376579813,
+          "order": [
+            "before",
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "before": 6092001,
+            "same-code": 6135806,
+            "memcmp": 5104395,
+            "rust": 4507948,
+            "after": 6521776,
+            "cpp": 5684822,
+            "prefix-memcmp": 4933957
+          },
+          "checksum": 843558
+        },
+        {
+          "seed": 6151139491627546494,
+          "order": [
+            "same-code",
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 5929628,
+            "memcmp": 4710749,
+            "rust": 4142641,
+            "after": 5755881,
+            "cpp": 5177876,
+            "prefix-memcmp": 5157049,
+            "before": 6872814
+          },
+          "checksum": 843556
+        },
+        {
+          "seed": 2044359209894683422,
+          "order": [
+            "memcmp",
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "memcmp": 4761430,
+            "rust": 4075619,
+            "after": 5271121,
+            "cpp": 5265452,
+            "prefix-memcmp": 4320953,
+            "before": 6092836,
+            "same-code": 5768965
+          },
+          "checksum": 843562
+        },
+        {
+          "seed": 2354084824393832410,
+          "order": [
+            "rust",
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4037458,
+            "after": 5535813,
+            "cpp": 5634546,
+            "prefix-memcmp": 4516022,
+            "before": 5567108,
+            "same-code": 5799582,
+            "memcmp": 5026807
+          },
+          "checksum": 843548
+        },
+        {
+          "seed": 427269646832064784,
+          "order": [
+            "after",
+            "cpp",
+            "prefix-memcmp",
+            "before",
+            "same-code",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "after": 6705315,
+            "cpp": 6574532,
+            "prefix-memcmp": 4651879,
+            "before": 6354731,
+            "same-code": 6083677,
+            "memcmp": 4666051,
+            "rust": 4120991
+          },
+          "checksum": 843566
+        },
+        {
+          "seed": 7367764364359099384,
+          "order": [
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "cpp": 6227699,
+            "same-code": 5859495,
+            "prefix-memcmp": 4351090,
+            "rust": 4108732,
+            "memcmp": 4848232,
+            "after": 5624680,
+            "before": 5923561
+          },
+          "checksum": 843572
+        },
+        {
+          "seed": 4187928323360043753,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp"
+          ],
+          "ns": {
+            "same-code": 6240889,
+            "prefix-memcmp": 5190773,
+            "rust": 4832503,
+            "memcmp": 5525049,
+            "after": 6833292,
+            "before": 6433121,
+            "cpp": 6450989
+          },
+          "checksum": 843552
+        },
+        {
+          "seed": 2796034743269304186,
+          "order": [
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 4859778,
+            "rust": 4727534,
+            "memcmp": 5275780,
+            "after": 6288034,
+            "before": 6399565,
+            "cpp": 6422257,
+            "same-code": 5930846
+          },
+          "checksum": 843564
+        },
+        {
+          "seed": 6380018842995310236,
+          "order": [
+            "rust",
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "rust": 4408840,
+            "memcmp": 4972799,
+            "after": 5952284,
+            "before": 6748476,
+            "cpp": 6555235,
+            "same-code": 6077080,
+            "prefix-memcmp": 4589869
+          },
+          "checksum": 843568
+        },
+        {
+          "seed": 3157933160706379629,
+          "order": [
+            "memcmp",
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust"
+          ],
+          "ns": {
+            "memcmp": 4801942,
+            "after": 6552551,
+            "before": 6604082,
+            "cpp": 5586294,
+            "same-code": 6272652,
+            "prefix-memcmp": 4462879,
+            "rust": 4343439
+          },
+          "checksum": 843538
+        },
+        {
+          "seed": 5642978391939879644,
+          "order": [
+            "after",
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp"
+          ],
+          "ns": {
+            "after": 7021386,
+            "before": 6744352,
+            "cpp": 6169430,
+            "same-code": 6501421,
+            "prefix-memcmp": 5012807,
+            "rust": 4883539,
+            "memcmp": 5396882
+          },
+          "checksum": 843552
+        },
+        {
+          "seed": 4685673351752836814,
+          "order": [
+            "before",
+            "cpp",
+            "same-code",
+            "prefix-memcmp",
+            "rust",
+            "memcmp",
+            "after"
+          ],
+          "ns": {
+            "before": 5836357,
+            "cpp": 5600464,
+            "same-code": 6281960,
+            "prefix-memcmp": 5148331,
+            "rust": 4546783,
+            "memcmp": 5234704,
+            "after": 6001368
+          },
+          "checksum": 843560
+        },
+        {
+          "seed": 4973775386256188810,
+          "order": [
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after"
+          ],
+          "ns": {
+            "memcmp": 5081224,
+            "rust": 4660421,
+            "cpp": 6668771,
+            "before": 6240683,
+            "same-code": 6314922,
+            "prefix-memcmp": 4766189,
+            "after": 6885583
+          },
+          "checksum": 843560
+        },
+        {
+          "seed": 4895443246705184385,
+          "order": [
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp"
+          ],
+          "ns": {
+            "rust": 4857648,
+            "cpp": 5134937,
+            "before": 6610143,
+            "same-code": 6551088,
+            "prefix-memcmp": 4765037,
+            "after": 5719882,
+            "memcmp": 4821244
+          },
+          "checksum": 843562
+        },
+        {
+          "seed": 373086373339416998,
+          "order": [
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust"
+          ],
+          "ns": {
+            "cpp": 5402033,
+            "before": 6053135,
+            "same-code": 5971519,
+            "prefix-memcmp": 4944270,
+            "after": 6214804,
+            "memcmp": 4582427,
+            "rust": 4159682
+          },
+          "checksum": 843552
+        },
+        {
+          "seed": 8943351041270707725,
+          "order": [
+            "before",
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp"
+          ],
+          "ns": {
+            "before": 6555410,
+            "same-code": 6949711,
+            "prefix-memcmp": 4677289,
+            "after": 6183644,
+            "memcmp": 5057789,
+            "rust": 4526775,
+            "cpp": 5473622
+          },
+          "checksum": 843558
+        },
+        {
+          "seed": 877130898319803341,
+          "order": [
+            "same-code",
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before"
+          ],
+          "ns": {
+            "same-code": 6495051,
+            "prefix-memcmp": 4819654,
+            "after": 5725833,
+            "memcmp": 4912258,
+            "rust": 4701966,
+            "cpp": 6584921,
+            "before": 6636721
+          },
+          "checksum": 843556
+        },
+        {
+          "seed": 2210270586500107285,
+          "order": [
+            "prefix-memcmp",
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code"
+          ],
+          "ns": {
+            "prefix-memcmp": 4776945,
+            "after": 6646086,
+            "memcmp": 5234815,
+            "rust": 4827208,
+            "cpp": 5900098,
+            "before": 6967387,
+            "same-code": 6676481
+          },
+          "checksum": 843562
+        },
+        {
+          "seed": 2303029775374402501,
+          "order": [
+            "after",
+            "memcmp",
+            "rust",
+            "cpp",
+            "before",
+            "same-code",
+            "prefix-memcmp"
+          ],
+          "ns": {
+            "after": 5659060,
+            "memcmp": 4697749,
+            "rust": 4253264,
+            "cpp": 6549191,
+            "before": 5706268,
+            "same-code": 6277250,
+            "prefix-memcmp": 4781245
+          },
+          "checksum": 843554
+        }
+      ],
+      "ns_per_call": {
+        "before": 7.407089439877462,
+        "after": 7.349458324540542,
+        "cpp": 6.803659539961162,
+        "rust": 5.285626216665442,
+        "same-code": 7.243372804074481,
+        "memcmp": 5.859589398383391,
+        "prefix-memcmp": 5.649848131699811
+      },
+      "ns_per_unit": {
+        "before": 7.407089439877462,
+        "after": 7.349458324540542,
+        "cpp": 6.803659539961162,
+        "rust": 5.285626216665442,
+        "same-code": 7.243372804074481,
+        "memcmp": 5.859589398383391,
+        "prefix-memcmp": 5.649848131699811
+      },
+      "after_over": {
+        "before": {
+          "median": 0.9975423184681879,
+          "interval95": [
+            0.9538850073922979,
+            1.0410764444085956
+          ]
+        },
+        "cpp": {
+          "median": 1.0654233823738029,
+          "interval95": [
+            1.0106731205775377,
+            1.1297170319762673
+          ]
+        },
+        "rust": {
+          "median": 1.3831255337770583,
+          "interval95": [
+            1.350079385960933,
+            1.4467283118616274
+          ]
+        },
+        "same-code": {
+          "median": 1.0415530387583862,
+          "interval95": [
+            0.9553336856649836,
+            1.0629045312058432
+          ]
+        },
+        "memcmp": {
+          "median": 1.2222296817306733,
+          "interval95": [
+            1.186391313113379,
+            1.2969174864932638
+          ]
+        },
+        "prefix-memcmp": {
+          "median": 1.3066307159052561,
+          "interval95": [
+            1.2258162161300366,
+            1.391283759808832
+          ]
+        }
+      }
+    }
+  }
+}

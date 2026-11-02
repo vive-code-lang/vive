@@ -8,6 +8,8 @@ Run one procedure or a short recorded call sequence against its Clang C++ and Ru
 
 The runner needs Python 3.11+, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. It builds the Core compiler using Lake on `PATH` or the matching toolchain in the repository's `.research-cache/toolchains/`. Set `--lake /path/to/lake` for another installation. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
 
+The [Core unification study](results/2026-11-02-unification/README.md) compares 13 historical workloads on Apple M5 Max and Intel Xeon, with raw paired samples, controlled diagnostic variants and reproduction commands.
+
 ## Compare two compiler revisions
 
 Use separate compiler checkouts and one checkout of the benchmark suite. For the unification study the before revision is the parent of the first shared-IR change. The after revision is the published compiler after the whole-tree audit.

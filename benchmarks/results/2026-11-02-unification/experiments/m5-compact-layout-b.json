@@ -1,0 +1,2480 @@
+{
+  "suite_revision": "6e92cd45124011e862b62a848b76a017cd55b48d",
+  "workload_dirty": false,
+  "runner_revision": "3447deb8bd69b2837e2ff8e23a32d3ef9b480bec",
+  "compilers": {
+    "before": {
+      "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "storage_directive": true,
+      "core_dirty": false
+    },
+    "after": {
+      "revision": "36e7c6ace874c240f31e1272ac0de68084c01165",
+      "storage_directive": false,
+      "core_dirty": false
+    }
+  },
+  "toolchains": {
+    "versions": {
+      "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    },
+    "c_flags": [
+      "-O3",
+      "-mcpu=native",
+      "-fPIC",
+      "-pthread"
+    ],
+    "rust_flags": [
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-Copt-level=3",
+      "-Ctarget-cpu=native",
+      "-Cpanic=abort"
+    ]
+  },
+  "host": {
+    "system": "Darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Max",
+    "affinity": null
+  },
+  "seed": 990517,
+  "blocks": 40,
+  "sample_ms": 4.0,
+  "results": {
+    "compact-mixed": {
+      "calls_per_sample": 1677,
+      "units_per_call": 4096,
+      "unit": "payload word",
+      "samples": [
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone"
+          ],
+          "ns": {
+            "rust": 9134000,
+            "before": 5691416,
+            "carry-current": 4389875,
+            "cpp": 7833625,
+            "after": 7297958,
+            "same-code": 6521875,
+            "before-checked": 7481833,
+            "early-count": 4212250,
+            "before-worker": 4123167,
+            "trailing-clone": 3896625
+          },
+          "checksum": 6219075442575372908
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust"
+          ],
+          "ns": {
+            "before": 5823458,
+            "carry-current": 4170542,
+            "cpp": 7627250,
+            "after": 5518583,
+            "same-code": 5581334,
+            "before-checked": 7548500,
+            "early-count": 4024125,
+            "before-worker": 4060334,
+            "trailing-clone": 3961083,
+            "rust": 7293416
+          },
+          "checksum": 17776572884387151830
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "carry-current": 4304583,
+            "cpp": 7112125,
+            "after": 5777833,
+            "same-code": 5927166,
+            "before-checked": 7593583,
+            "early-count": 4313000,
+            "before-worker": 4257875,
+            "trailing-clone": 4219083,
+            "rust": 7224583,
+            "before": 5549292
+          },
+          "checksum": 6332069732644384315
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current"
+          ],
+          "ns": {
+            "cpp": 7618583,
+            "after": 5473083,
+            "same-code": 6397292,
+            "before-checked": 11626500,
+            "early-count": 4943250,
+            "before-worker": 4321916,
+            "trailing-clone": 4357750,
+            "rust": 7827292,
+            "before": 5222291,
+            "carry-current": 4002167
+          },
+          "checksum": 15258411469923710388
+        },
+        {
+          "seed": 3646143114474780124,
+          "order": [
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp"
+          ],
+          "ns": {
+            "after": 5271917,
+            "same-code": 5848041,
+            "before-checked": 6340125,
+            "early-count": 3586542,
+            "before-worker": 4155791,
+            "trailing-clone": 3786875,
+            "rust": 6175958,
+            "before": 4931125,
+            "carry-current": 3769709,
+            "cpp": 6269167
+          },
+          "checksum": 11246742767981955477
+        },
+        {
+          "seed": 4526606510695038764,
+          "order": [
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after"
+          ],
+          "ns": {
+            "same-code": 5957042,
+            "before-checked": 6202000,
+            "early-count": 3627708,
+            "before-worker": 3789292,
+            "trailing-clone": 3851000,
+            "rust": 7362167,
+            "before": 5299709,
+            "carry-current": 3915792,
+            "cpp": 6629916,
+            "after": 5183042
+          },
+          "checksum": 13908565796229999284
+        },
+        {
+          "seed": 3531965785293940741,
+          "order": [
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "before-checked": 6165083,
+            "early-count": 3655542,
+            "before-worker": 3799375,
+            "trailing-clone": 3821625,
+            "rust": 6371166,
+            "before": 4928791,
+            "carry-current": 3905458,
+            "cpp": 6153083,
+            "after": 4911375,
+            "same-code": 5514584
+          },
+          "checksum": 6334451337920521836
+        },
+        {
+          "seed": 4998962883729927217,
+          "order": [
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked"
+          ],
+          "ns": {
+            "early-count": 3823125,
+            "before-worker": 3628959,
+            "trailing-clone": 4026958,
+            "rust": 6352875,
+            "before": 4858792,
+            "carry-current": 3743125,
+            "cpp": 6138208,
+            "after": 5598208,
+            "same-code": 5231833,
+            "before-checked": 6133125
+          },
+          "checksum": 16250210219873311014
+        },
+        {
+          "seed": 8474345209517302682,
+          "order": [
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count"
+          ],
+          "ns": {
+            "before-worker": 3697917,
+            "trailing-clone": 3673958,
+            "rust": 6207750,
+            "before": 5581125,
+            "carry-current": 3699500,
+            "cpp": 6202875,
+            "after": 4972209,
+            "same-code": 4855834,
+            "before-checked": 6410167,
+            "early-count": 3557292
+          },
+          "checksum": 8382582788248089911
+        },
+        {
+          "seed": 3396881296376579813,
+          "order": [
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker"
+          ],
+          "ns": {
+            "trailing-clone": 3614708,
+            "rust": 6706708,
+            "before": 5424667,
+            "carry-current": 3699667,
+            "cpp": 6017833,
+            "after": 5592625,
+            "same-code": 5433792,
+            "before-checked": 6230625,
+            "early-count": 3961500,
+            "before-worker": 3880208
+          },
+          "checksum": 11482556939976513632
+        },
+        {
+          "seed": 1937136675136667791,
+          "order": [
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "before-checked": 7113334,
+            "trailing-clone": 3829500,
+            "cpp": 7997542,
+            "before-worker": 3887542,
+            "after": 5393250,
+            "early-count": 3897625,
+            "carry-current": 3728125,
+            "same-code": 5562250,
+            "rust": 8142875,
+            "before": 5361167
+          },
+          "checksum": 18146584931506903859
+        },
+        {
+          "seed": 2600282400354450667,
+          "order": [
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked"
+          ],
+          "ns": {
+            "trailing-clone": 4065833,
+            "cpp": 7136417,
+            "before-worker": 4047875,
+            "after": 5544666,
+            "early-count": 4074875,
+            "carry-current": 3868417,
+            "same-code": 5159333,
+            "rust": 7200500,
+            "before": 6103959,
+            "before-checked": 6873334
+          },
+          "checksum": 14958319756735643729
+        },
+        {
+          "seed": 7367764364359099384,
+          "order": [
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone"
+          ],
+          "ns": {
+            "cpp": 6566250,
+            "before-worker": 3736791,
+            "after": 5415875,
+            "early-count": 4065250,
+            "carry-current": 4185709,
+            "same-code": 5453917,
+            "rust": 8182250,
+            "before": 7090584,
+            "before-checked": 8177666,
+            "trailing-clone": 3960708
+          },
+          "checksum": 13470720764248982257
+        },
+        {
+          "seed": 4187928323360043753,
+          "order": [
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp"
+          ],
+          "ns": {
+            "before-worker": 4029958,
+            "after": 7239791,
+            "early-count": 4112459,
+            "carry-current": 4007625,
+            "same-code": 6451167,
+            "rust": 8504625,
+            "before": 5757334,
+            "before-checked": 7136792,
+            "trailing-clone": 4426792,
+            "cpp": 8143166
+          },
+          "checksum": 17278722692730191180
+        },
+        {
+          "seed": 2796034743269304186,
+          "order": [
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker"
+          ],
+          "ns": {
+            "after": 5787000,
+            "early-count": 4062250,
+            "carry-current": 4037750,
+            "same-code": 5227417,
+            "rust": 8188792,
+            "before": 5571917,
+            "before-checked": 7738375,
+            "trailing-clone": 4694000,
+            "cpp": 8819125,
+            "before-worker": 4307292
+          },
+          "checksum": 10979402687139294550
+        },
+        {
+          "seed": 6380018842995310236,
+          "order": [
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after"
+          ],
+          "ns": {
+            "early-count": 4108125,
+            "carry-current": 5003458,
+            "same-code": 6615000,
+            "rust": 8019417,
+            "before": 5852791,
+            "before-checked": 7175542,
+            "trailing-clone": 4573583,
+            "cpp": 6929958,
+            "before-worker": 4137875,
+            "after": 5458375
+          },
+          "checksum": 8971525866733183714
+        },
+        {
+          "seed": 3157933160706379629,
+          "order": [
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count"
+          ],
+          "ns": {
+            "carry-current": 3980208,
+            "same-code": 5863334,
+            "rust": 7887083,
+            "before": 6199666,
+            "before-checked": 8344166,
+            "trailing-clone": 4045958,
+            "cpp": 7629833,
+            "before-worker": 4097917,
+            "after": 6916125,
+            "early-count": 4012208
+          },
+          "checksum": 11985172245235020639
+        },
+        {
+          "seed": 5642978391939879644,
+          "order": [
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current"
+          ],
+          "ns": {
+            "same-code": 8453375,
+            "rust": 8330375,
+            "before": 6837500,
+            "before-checked": 8187583,
+            "trailing-clone": 3951084,
+            "cpp": 7368333,
+            "before-worker": 4272000,
+            "after": 6930666,
+            "early-count": 4545708,
+            "carry-current": 4113500
+          },
+          "checksum": 8944099133051916431
+        },
+        {
+          "seed": 4685673351752836814,
+          "order": [
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code"
+          ],
+          "ns": {
+            "rust": 7960500,
+            "before": 5955666,
+            "before-checked": 7836834,
+            "trailing-clone": 4250625,
+            "cpp": 8526750,
+            "before-worker": 4019958,
+            "after": 5525541,
+            "early-count": 4023375,
+            "carry-current": 4703458,
+            "same-code": 6519750
+          },
+          "checksum": 129431246079618984
+        },
+        {
+          "seed": 1656970118286417976,
+          "order": [
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust"
+          ],
+          "ns": {
+            "before": 5726667,
+            "before-checked": 7646209,
+            "trailing-clone": 4226083,
+            "cpp": 7565916,
+            "before-worker": 4151250,
+            "after": 6178875,
+            "early-count": 3938625,
+            "carry-current": 4112167,
+            "same-code": 5858334,
+            "rust": 8023500
+          },
+          "checksum": 10529987238345319833
+        },
+        {
+          "seed": 5759965277437187270,
+          "order": [
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone"
+          ],
+          "ns": {
+            "cpp": 8191792,
+            "before-worker": 4345250,
+            "before-checked": 8192916,
+            "rust": 7592917,
+            "carry-current": 4716708,
+            "early-count": 3938333,
+            "same-code": 6244417,
+            "after": 6472542,
+            "before": 5791708,
+            "trailing-clone": 4241417
+          },
+          "checksum": 249569850377945773
+        },
+        {
+          "seed": 2804236280279884750,
+          "order": [
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp"
+          ],
+          "ns": {
+            "before-worker": 4368708,
+            "before-checked": 7087084,
+            "rust": 7769541,
+            "carry-current": 4176208,
+            "early-count": 3969167,
+            "same-code": 5049250,
+            "after": 5448750,
+            "before": 5456250,
+            "trailing-clone": 4259042,
+            "cpp": 6675875
+          },
+          "checksum": 2686794735036256611
+        },
+        {
+          "seed": 8803237520945507015,
+          "order": [
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker"
+          ],
+          "ns": {
+            "before-checked": 6743625,
+            "rust": 6374375,
+            "carry-current": 3713041,
+            "early-count": 3585417,
+            "same-code": 5457792,
+            "after": 5106583,
+            "before": 5031125,
+            "trailing-clone": 3615333,
+            "cpp": 6041083,
+            "before-worker": 3747375
+          },
+          "checksum": 7339657536228228117
+        },
+        {
+          "seed": 7101776623131427520,
+          "order": [
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked"
+          ],
+          "ns": {
+            "rust": 6109000,
+            "carry-current": 3820041,
+            "early-count": 3684750,
+            "same-code": 5049917,
+            "after": 6026833,
+            "before": 5059250,
+            "trailing-clone": 3764291,
+            "cpp": 6259875,
+            "before-worker": 3828000,
+            "before-checked": 7028833
+          },
+          "checksum": 2262416792296682243
+        },
+        {
+          "seed": 2677140441780440003,
+          "order": [
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust"
+          ],
+          "ns": {
+            "carry-current": 3617666,
+            "early-count": 3708041,
+            "same-code": 4809041,
+            "after": 4747583,
+            "before": 4835083,
+            "trailing-clone": 3633042,
+            "cpp": 5938208,
+            "before-worker": 3783167,
+            "before-checked": 5995375,
+            "rust": 5994167
+          },
+          "checksum": 4530146201692614731
+        },
+        {
+          "seed": 144601946217265134,
+          "order": [
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current"
+          ],
+          "ns": {
+            "early-count": 3662583,
+            "same-code": 4861958,
+            "after": 5500042,
+            "before": 5003875,
+            "trailing-clone": 4198000,
+            "cpp": 7282000,
+            "before-worker": 3939458,
+            "before-checked": 6600875,
+            "rust": 6263042,
+            "carry-current": 4107291
+          },
+          "checksum": 9855863568861490841
+        },
+        {
+          "seed": 4193249374541032298,
+          "order": [
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count"
+          ],
+          "ns": {
+            "same-code": 5050458,
+            "after": 4940708,
+            "before": 4753875,
+            "trailing-clone": 3651167,
+            "cpp": 5926084,
+            "before-worker": 3728500,
+            "before-checked": 6352125,
+            "rust": 6160584,
+            "carry-current": 3603334,
+            "early-count": 3584375
+          },
+          "checksum": 11556503118123801309
+        },
+        {
+          "seed": 1121611876071849796,
+          "order": [
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code"
+          ],
+          "ns": {
+            "after": 4992666,
+            "before": 4654333,
+            "trailing-clone": 3697417,
+            "cpp": 6017959,
+            "before-worker": 3732250,
+            "before-checked": 6061916,
+            "rust": 6564833,
+            "carry-current": 3591500,
+            "early-count": 3629708,
+            "same-code": 4899959
+          },
+          "checksum": 10224828756079152069
+        },
+        {
+          "seed": 7659218086056757814,
+          "order": [
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after"
+          ],
+          "ns": {
+            "before": 4804708,
+            "trailing-clone": 3667208,
+            "cpp": 5987625,
+            "before-worker": 3741333,
+            "before-checked": 7161583,
+            "rust": 6126333,
+            "carry-current": 3707291,
+            "early-count": 3620583,
+            "same-code": 5975625,
+            "after": 5028750
+          },
+          "checksum": 7088472790258878965
+        },
+        {
+          "seed": 5060956065983506436,
+          "order": [
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "trailing-clone": 3691250,
+            "cpp": 6081666,
+            "before-worker": 3680709,
+            "before-checked": 7722208,
+            "rust": 6488083,
+            "carry-current": 3671709,
+            "early-count": 3601959,
+            "same-code": 4927750,
+            "after": 5757417,
+            "before": 4867209
+          },
+          "checksum": 4373356290498665974
+        },
+        {
+          "seed": 7145530726343043582,
+          "order": [
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count"
+          ],
+          "ns": {
+            "carry-current": 3812709,
+            "before-worker": 3741417,
+            "before": 5617625,
+            "trailing-clone": 4018541,
+            "same-code": 5154292,
+            "before-checked": 6166791,
+            "after": 4827958,
+            "rust": 6420667,
+            "cpp": 6900208,
+            "early-count": 3737083
+          },
+          "checksum": 3810988803660654058
+        },
+        {
+          "seed": 5553680885205911542,
+          "order": [
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current"
+          ],
+          "ns": {
+            "before-worker": 3700167,
+            "before": 4751708,
+            "trailing-clone": 3768792,
+            "same-code": 4938084,
+            "before-checked": 6829042,
+            "after": 5596667,
+            "rust": 6062958,
+            "cpp": 6329458,
+            "early-count": 3991667,
+            "carry-current": 3607000
+          },
+          "checksum": 1378300838555618635
+        },
+        {
+          "seed": 4377326866972008338,
+          "order": [
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker"
+          ],
+          "ns": {
+            "before": 4867542,
+            "trailing-clone": 3732833,
+            "same-code": 5624292,
+            "before-checked": 6091292,
+            "after": 4826292,
+            "rust": 6114083,
+            "cpp": 6023834,
+            "early-count": 3646000,
+            "carry-current": 3747000,
+            "before-worker": 3646042
+          },
+          "checksum": 17382237236220779575
+        },
+        {
+          "seed": 5743420914124575359,
+          "order": [
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before"
+          ],
+          "ns": {
+            "trailing-clone": 3712000,
+            "same-code": 5507625,
+            "before-checked": 6168708,
+            "after": 4820000,
+            "rust": 6021416,
+            "cpp": 5942500,
+            "early-count": 3555792,
+            "carry-current": 3589084,
+            "before-worker": 3639875,
+            "before": 4733833
+          },
+          "checksum": 10368521428986554293
+        },
+        {
+          "seed": 3301102739889466274,
+          "order": [
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone"
+          ],
+          "ns": {
+            "same-code": 4834708,
+            "before-checked": 6975000,
+            "after": 4828084,
+            "rust": 6114792,
+            "cpp": 6221250,
+            "early-count": 3672334,
+            "carry-current": 3729792,
+            "before-worker": 3843458,
+            "before": 4779375,
+            "trailing-clone": 3695958
+          },
+          "checksum": 3462232895899373147
+        },
+        {
+          "seed": 5807194924912362068,
+          "order": [
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code"
+          ],
+          "ns": {
+            "before-checked": 6948500,
+            "after": 5347917,
+            "rust": 6073292,
+            "cpp": 6206667,
+            "early-count": 3683042,
+            "carry-current": 3848292,
+            "before-worker": 3871875,
+            "before": 5050583,
+            "trailing-clone": 3710458,
+            "same-code": 4798125
+          },
+          "checksum": 5470950811912443512
+        },
+        {
+          "seed": 5447059552915325207,
+          "order": [
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked"
+          ],
+          "ns": {
+            "after": 5590500,
+            "rust": 6239917,
+            "cpp": 6032792,
+            "early-count": 3534000,
+            "carry-current": 3737333,
+            "before-worker": 4048875,
+            "before": 4741458,
+            "trailing-clone": 3854791,
+            "same-code": 5836500,
+            "before-checked": 6172791
+          },
+          "checksum": 5473589237796835250
+        },
+        {
+          "seed": 8613062152307772751,
+          "order": [
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after"
+          ],
+          "ns": {
+            "rust": 6219167,
+            "cpp": 6083792,
+            "early-count": 4272291,
+            "carry-current": 4202250,
+            "before-worker": 3780333,
+            "before": 5138333,
+            "trailing-clone": 3889541,
+            "same-code": 5867625,
+            "before-checked": 6003125,
+            "after": 4998125
+          },
+          "checksum": 15100783427506364189
+        },
+        {
+          "seed": 6575247681149599461,
+          "order": [
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust"
+          ],
+          "ns": {
+            "cpp": 6030584,
+            "early-count": 3827750,
+            "carry-current": 3943583,
+            "before-worker": 3759209,
+            "before": 5052834,
+            "trailing-clone": 3760000,
+            "same-code": 4951250,
+            "before-checked": 6833959,
+            "after": 5032166,
+            "rust": 6777292
+          },
+          "checksum": 16621142844980375478
+        },
+        {
+          "seed": 3399120136622309129,
+          "order": [
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp"
+          ],
+          "ns": {
+            "early-count": 4094125,
+            "carry-current": 3712250,
+            "before-worker": 3771959,
+            "before": 5655125,
+            "trailing-clone": 3689041,
+            "same-code": 4935292,
+            "before-checked": 6076875,
+            "after": 4914834,
+            "rust": 6716625,
+            "cpp": 6503167
+          },
+          "checksum": 14941892022906220785
+        }
+      ],
+      "ns_per_call": {
+        "before": 3137.149672033393,
+        "after": 3251.975253428742,
+        "cpp": 3826.0658914728683,
+        "rust": 3956.929338103757,
+        "same-code": 3269.3550983899822,
+        "before-checked": 4121.0,
+        "early-count": 2303.331842576029,
+        "before-worker": 2300.3378056052475,
+        "trailing-clone": 2297.4928443649374,
+        "carry-current": 2300.748062015504
+      },
+      "ns_per_unit": {
+        "before": 0.7659056816487776,
+        "after": 0.7939392708566264,
+        "cpp": 0.9340981180353682,
+        "rust": 0.9660472016854875,
+        "same-code": 0.7981823970678668,
+        "before-checked": 1.006103515625,
+        "early-count": 0.5623368756289133,
+        "before-worker": 0.5616059095715936,
+        "trailing-clone": 0.5609113389562835,
+        "carry-current": 0.5617060698280039
+      },
+      "after_over": {
+        "before": {
+          "median": 1.0245821373944963,
+          "interval95": [
+            0.9964664762616228,
+            1.0588712233815383
+          ]
+        },
+        "cpp": {
+          "median": 0.8164287868111905,
+          "interval95": [
+            0.7981974239580386,
+            0.8398572054863155
+          ]
+        },
+        "rust": {
+          "median": 0.7993672018066402,
+          "interval95": [
+            0.7700390250677036,
+            0.8208417661919455
+          ]
+        },
+        "same-code": {
+          "median": 0.9944397917801548,
+          "interval95": [
+            0.9578514520688769,
+            1.0365326338711844
+          ]
+        },
+        "before-checked": {
+          "median": 0.79094556207533,
+          "interval95": [
+            0.7688281950658409,
+            0.8195391095852097
+          ]
+        },
+        "early-count": {
+          "median": 1.386330520487559,
+          "interval95": [
+            1.3606959722690881,
+            1.4287373735703095
+          ]
+        },
+        "before-worker": {
+          "median": 1.3609272241648416,
+          "interval95": [
+            1.3377094246098198,
+            1.3873162013426479
+          ]
+        },
+        "trailing-clone": {
+          "median": 1.3655613746878084,
+          "interval95": [
+            1.3322795816039996,
+            1.40834312573443
+          ]
+        },
+        "carry-current": {
+          "median": 1.3693394715990437,
+          "interval95": [
+            1.3239501649942758,
+            1.4332239489814873
+          ]
+        }
+      }
+    },
+    "compact-long": {
+      "calls_per_sample": 4241,
+      "units_per_call": 4096,
+      "unit": "payload word",
+      "samples": [
+        {
+          "seed": 4767473443520301665,
+          "order": [
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone"
+          ],
+          "ns": {
+            "rust": 12014583,
+            "before": 7061625,
+            "carry-current": 4060334,
+            "cpp": 11550416,
+            "after": 9449000,
+            "same-code": 8933959,
+            "before-checked": 12528459,
+            "early-count": 3969834,
+            "before-worker": 4271666,
+            "trailing-clone": 3959667
+          },
+          "checksum": 15543497640174103639
+        },
+        {
+          "seed": 4376261236353636109,
+          "order": [
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust"
+          ],
+          "ns": {
+            "before": 7501958,
+            "carry-current": 4554417,
+            "cpp": 11410625,
+            "after": 8691500,
+            "same-code": 8902875,
+            "before-checked": 12652458,
+            "early-count": 4388542,
+            "before-worker": 4849834,
+            "trailing-clone": 4243000,
+            "rust": 10940375
+          },
+          "checksum": 3073114474906275872
+        },
+        {
+          "seed": 4411967897323124742,
+          "order": [
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "carry-current": 3974958,
+            "cpp": 11281708,
+            "after": 8778584,
+            "same-code": 9406625,
+            "before-checked": 17000000,
+            "early-count": 5214625,
+            "before-worker": 4722083,
+            "trailing-clone": 4980833,
+            "rust": 13485250,
+            "before": 9660375
+          },
+          "checksum": 6285641475234927230
+        },
+        {
+          "seed": 8892069891570720838,
+          "order": [
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current"
+          ],
+          "ns": {
+            "cpp": 15803833,
+            "after": 10387292,
+            "same-code": 10344500,
+            "before-checked": 13763041,
+            "early-count": 4013291,
+            "before-worker": 4676334,
+            "trailing-clone": 4382708,
+            "rust": 13638250,
+            "before": 9956000,
+            "carry-current": 4551958
+          },
+          "checksum": 4815629121164772331
+        },
+        {
+          "seed": 3646143114474780124,
+          "order": [
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp"
+          ],
+          "ns": {
+            "after": 9701417,
+            "same-code": 10699291,
+            "before-checked": 13867333,
+            "early-count": 4120375,
+            "before-worker": 4074125,
+            "trailing-clone": 4021167,
+            "rust": 11698083,
+            "before": 7136417,
+            "carry-current": 4160084,
+            "cpp": 11259916
+          },
+          "checksum": 6764831286137015798
+        },
+        {
+          "seed": 4526606510695038764,
+          "order": [
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after"
+          ],
+          "ns": {
+            "same-code": 8336083,
+            "before-checked": 13027416,
+            "early-count": 4056666,
+            "before-worker": 4028917,
+            "trailing-clone": 4026875,
+            "rust": 10926792,
+            "before": 7155750,
+            "carry-current": 4010417,
+            "cpp": 10828000,
+            "after": 8768125
+          },
+          "checksum": 8324683574981880451
+        },
+        {
+          "seed": 3531965785293940741,
+          "order": [
+            "before-checked",
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code"
+          ],
+          "ns": {
+            "before-checked": 11867333,
+            "early-count": 3982083,
+            "before-worker": 4904625,
+            "trailing-clone": 4005250,
+            "rust": 11684792,
+            "before": 7642459,
+            "carry-current": 4072459,
+            "cpp": 10705084,
+            "after": 8938584,
+            "same-code": 9098167
+          },
+          "checksum": 7019619949186478843
+        },
+        {
+          "seed": 4998962883729927217,
+          "order": [
+            "early-count",
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked"
+          ],
+          "ns": {
+            "early-count": 4048375,
+            "before-worker": 4071375,
+            "trailing-clone": 4711416,
+            "rust": 11530708,
+            "before": 7175250,
+            "carry-current": 4117208,
+            "cpp": 10947000,
+            "after": 8877917,
+            "same-code": 9479708,
+            "before-checked": 12277042
+          },
+          "checksum": 4810352527692905948
+        },
+        {
+          "seed": 8474345209517302682,
+          "order": [
+            "before-worker",
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count"
+          ],
+          "ns": {
+            "before-worker": 3994791,
+            "trailing-clone": 4003667,
+            "rust": 10880000,
+            "before": 6915083,
+            "carry-current": 3983208,
+            "cpp": 10675875,
+            "after": 9920458,
+            "same-code": 8893250,
+            "before-checked": 11683541,
+            "early-count": 4005250
+          },
+          "checksum": 3911218504633011939
+        },
+        {
+          "seed": 3396881296376579813,
+          "order": [
+            "trailing-clone",
+            "rust",
+            "before",
+            "carry-current",
+            "cpp",
+            "after",
+            "same-code",
+            "before-checked",
+            "early-count",
+            "before-worker"
+          ],
+          "ns": {
+            "trailing-clone": 3984750,
+            "rust": 10960458,
+            "before": 6870000,
+            "carry-current": 3991166,
+            "cpp": 10782500,
+            "after": 9474500,
+            "same-code": 8907750,
+            "before-checked": 11776417,
+            "early-count": 3986292,
+            "before-worker": 4188958
+          },
+          "checksum": 4207267880999945596
+        },
+        {
+          "seed": 1937136675136667791,
+          "order": [
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before"
+          ],
+          "ns": {
+            "before-checked": 11630625,
+            "trailing-clone": 3977333,
+            "cpp": 10565833,
+            "before-worker": 3992708,
+            "after": 8940708,
+            "early-count": 3992708,
+            "carry-current": 3991167,
+            "same-code": 8897416,
+            "rust": 10811666,
+            "before": 6902167
+          },
+          "checksum": 9171098179196045251
+        },
+        {
+          "seed": 2600282400354450667,
+          "order": [
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked"
+          ],
+          "ns": {
+            "trailing-clone": 3964500,
+            "cpp": 10660542,
+            "before-worker": 3934042,
+            "after": 8825917,
+            "early-count": 3970167,
+            "carry-current": 3970292,
+            "same-code": 8748833,
+            "rust": 11034167,
+            "before": 7050917,
+            "before-checked": 11805583
+          },
+          "checksum": 7517137286699258200
+        },
+        {
+          "seed": 7367764364359099384,
+          "order": [
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone"
+          ],
+          "ns": {
+            "cpp": 10948708,
+            "before-worker": 4009125,
+            "after": 9066541,
+            "early-count": 4032958,
+            "carry-current": 4004625,
+            "same-code": 8967666,
+            "rust": 11004208,
+            "before": 7051250,
+            "before-checked": 11869042,
+            "trailing-clone": 3972667
+          },
+          "checksum": 3966641588546800778
+        },
+        {
+          "seed": 4187928323360043753,
+          "order": [
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp"
+          ],
+          "ns": {
+            "before-worker": 3989584,
+            "after": 9298334,
+            "early-count": 4013875,
+            "carry-current": 3986584,
+            "same-code": 8972834,
+            "rust": 10943500,
+            "before": 7003459,
+            "before-checked": 11863458,
+            "trailing-clone": 4004959,
+            "cpp": 10827875
+          },
+          "checksum": 3573116096263352805
+        },
+        {
+          "seed": 2796034743269304186,
+          "order": [
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker"
+          ],
+          "ns": {
+            "after": 9142416,
+            "early-count": 3984167,
+            "carry-current": 3986834,
+            "same-code": 9173084,
+            "rust": 11336500,
+            "before": 6911500,
+            "before-checked": 11890708,
+            "trailing-clone": 4046542,
+            "cpp": 11368625,
+            "before-worker": 4011792
+          },
+          "checksum": 7328606915294423767
+        },
+        {
+          "seed": 6380018842995310236,
+          "order": [
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after"
+          ],
+          "ns": {
+            "early-count": 3976333,
+            "carry-current": 4971000,
+            "same-code": 8830417,
+            "rust": 11105959,
+            "before": 6900875,
+            "before-checked": 11886166,
+            "trailing-clone": 4030250,
+            "cpp": 11075041,
+            "before-worker": 4675292,
+            "after": 9133083
+          },
+          "checksum": 6427391247921968817
+        },
+        {
+          "seed": 3157933160706379629,
+          "order": [
+            "carry-current",
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count"
+          ],
+          "ns": {
+            "carry-current": 5531208,
+            "same-code": 10294458,
+            "rust": 11331416,
+            "before": 7255500,
+            "before-checked": 11509292,
+            "trailing-clone": 3846042,
+            "cpp": 10666708,
+            "before-worker": 3995000,
+            "after": 8850750,
+            "early-count": 3965583
+          },
+          "checksum": 758469403078832024
+        },
+        {
+          "seed": 5642978391939879644,
+          "order": [
+            "same-code",
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current"
+          ],
+          "ns": {
+            "same-code": 10363292,
+            "rust": 11137709,
+            "before": 7382875,
+            "before-checked": 12215917,
+            "trailing-clone": 4049791,
+            "cpp": 11130250,
+            "before-worker": 4082750,
+            "after": 8625834,
+            "early-count": 4040584,
+            "carry-current": 3978000
+          },
+          "checksum": 10274225350202149720
+        },
+        {
+          "seed": 4685673351752836814,
+          "order": [
+            "rust",
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code"
+          ],
+          "ns": {
+            "rust": 11113292,
+            "before": 7013542,
+            "before-checked": 11748541,
+            "trailing-clone": 4000750,
+            "cpp": 10784125,
+            "before-worker": 4009583,
+            "after": 8959542,
+            "early-count": 3989500,
+            "carry-current": 4044125,
+            "same-code": 8809667
+          },
+          "checksum": 1136536091487231231
+        },
+        {
+          "seed": 1656970118286417976,
+          "order": [
+            "before",
+            "before-checked",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "after",
+            "early-count",
+            "carry-current",
+            "same-code",
+            "rust"
+          ],
+          "ns": {
+            "before": 7012709,
+            "before-checked": 12468958,
+            "trailing-clone": 4997584,
+            "cpp": 12114166,
+            "before-worker": 4968625,
+            "after": 9404750,
+            "early-count": 4283958,
+            "carry-current": 4805917,
+            "same-code": 10045875,
+            "rust": 15230791
+          },
+          "checksum": 12545538952485195797
+        },
+        {
+          "seed": 5759965277437187270,
+          "order": [
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone"
+          ],
+          "ns": {
+            "cpp": 15543959,
+            "before-worker": 5379542,
+            "before-checked": 15851583,
+            "rust": 15143500,
+            "carry-current": 5296000,
+            "early-count": 4695167,
+            "same-code": 9538708,
+            "after": 9319667,
+            "before": 9885417,
+            "trailing-clone": 4596375
+          },
+          "checksum": 11189244668482556141
+        },
+        {
+          "seed": 2804236280279884750,
+          "order": [
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp"
+          ],
+          "ns": {
+            "before-worker": 5567541,
+            "before-checked": 13997292,
+            "rust": 12308958,
+            "carry-current": 4362625,
+            "early-count": 4204500,
+            "same-code": 8992500,
+            "after": 9183209,
+            "before": 7226375,
+            "trailing-clone": 4046667,
+            "cpp": 11048166
+          },
+          "checksum": 15336176780550823474
+        },
+        {
+          "seed": 8803237520945507015,
+          "order": [
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker"
+          ],
+          "ns": {
+            "before-checked": 12739042,
+            "rust": 12061041,
+            "carry-current": 4012375,
+            "early-count": 4091875,
+            "same-code": 9379167,
+            "after": 9850459,
+            "before": 8085083,
+            "trailing-clone": 4203125,
+            "cpp": 12094000,
+            "before-worker": 4154750
+          },
+          "checksum": 17708037297351312698
+        },
+        {
+          "seed": 7101776623131427520,
+          "order": [
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked"
+          ],
+          "ns": {
+            "rust": 11802791,
+            "carry-current": 4058625,
+            "early-count": 4075667,
+            "same-code": 8887333,
+            "after": 8820459,
+            "before": 7021875,
+            "trailing-clone": 4022833,
+            "cpp": 10823542,
+            "before-worker": 3991958,
+            "before-checked": 11707375
+          },
+          "checksum": 5231559626431522889
+        },
+        {
+          "seed": 2677140441780440003,
+          "order": [
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust"
+          ],
+          "ns": {
+            "carry-current": 4943375,
+            "early-count": 3991875,
+            "same-code": 9335584,
+            "after": 9106209,
+            "before": 7381042,
+            "trailing-clone": 4131708,
+            "cpp": 10878625,
+            "before-worker": 4027958,
+            "before-checked": 11436916,
+            "rust": 11068625
+          },
+          "checksum": 14948384314258535065
+        },
+        {
+          "seed": 144601946217265134,
+          "order": [
+            "early-count",
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current"
+          ],
+          "ns": {
+            "early-count": 4007750,
+            "same-code": 9024958,
+            "after": 8951250,
+            "before": 7012250,
+            "trailing-clone": 4605291,
+            "cpp": 10780334,
+            "before-worker": 4045084,
+            "before-checked": 11820250,
+            "rust": 11102042,
+            "carry-current": 4018333
+          },
+          "checksum": 3105456943435458
+        },
+        {
+          "seed": 4193249374541032298,
+          "order": [
+            "same-code",
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count"
+          ],
+          "ns": {
+            "same-code": 9164042,
+            "after": 9125459,
+            "before": 7007500,
+            "trailing-clone": 4123083,
+            "cpp": 10976750,
+            "before-worker": 4080250,
+            "before-checked": 11979500,
+            "rust": 11098334,
+            "carry-current": 4172375,
+            "early-count": 5123292
+          },
+          "checksum": 18215465298393114546
+        },
+        {
+          "seed": 1121611876071849796,
+          "order": [
+            "after",
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code"
+          ],
+          "ns": {
+            "after": 9056334,
+            "before": 7107417,
+            "trailing-clone": 4136667,
+            "cpp": 10898542,
+            "before-worker": 4035666,
+            "before-checked": 11738333,
+            "rust": 11171583,
+            "carry-current": 4061916,
+            "early-count": 4017416,
+            "same-code": 9938750
+          },
+          "checksum": 7299183407016208581
+        },
+        {
+          "seed": 7659218086056757814,
+          "order": [
+            "before",
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after"
+          ],
+          "ns": {
+            "before": 7172500,
+            "trailing-clone": 4001792,
+            "cpp": 10962625,
+            "before-worker": 3995041,
+            "before-checked": 11835000,
+            "rust": 11044750,
+            "carry-current": 3961167,
+            "early-count": 4029625,
+            "same-code": 8754208,
+            "after": 8818250
+          },
+          "checksum": 5748824396524263952
+        },
+        {
+          "seed": 5060956065983506436,
+          "order": [
+            "trailing-clone",
+            "cpp",
+            "before-worker",
+            "before-checked",
+            "rust",
+            "carry-current",
+            "early-count",
+            "same-code",
+            "after",
+            "before"
+          ],
+          "ns": {
+            "trailing-clone": 4002333,
+            "cpp": 11121125,
+            "before-worker": 4089666,
+            "before-checked": 11887625,
+            "rust": 11045291,
+            "carry-current": 4009667,
+            "early-count": 3996375,
+            "same-code": 8865834,
+            "after": 9450000,
+            "before": 6919458
+          },
+          "checksum": 9680110560758606660
+        },
+        {
+          "seed": 7145530726343043582,
+          "order": [
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count"
+          ],
+          "ns": {
+            "carry-current": 4034000,
+            "before-worker": 4055000,
+            "before": 7117916,
+            "trailing-clone": 4049875,
+            "same-code": 9266833,
+            "before-checked": 12110792,
+            "after": 9076500,
+            "rust": 11330292,
+            "cpp": 10960625,
+            "early-count": 4086375
+          },
+          "checksum": 6082235835529036521
+        },
+        {
+          "seed": 5553680885205911542,
+          "order": [
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current"
+          ],
+          "ns": {
+            "before-worker": 3976125,
+            "before": 7086000,
+            "trailing-clone": 4024833,
+            "same-code": 9156541,
+            "before-checked": 11746667,
+            "after": 9081666,
+            "rust": 13559375,
+            "cpp": 12389417,
+            "early-count": 4084541,
+            "carry-current": 4565333
+          },
+          "checksum": 2228952176623285294
+        },
+        {
+          "seed": 4377326866972008338,
+          "order": [
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker"
+          ],
+          "ns": {
+            "before": 7982250,
+            "trailing-clone": 4683208,
+            "same-code": 9256667,
+            "before-checked": 11812958,
+            "after": 9207583,
+            "rust": 11890583,
+            "cpp": 11159666,
+            "early-count": 4421625,
+            "carry-current": 4474917,
+            "before-worker": 4434416
+          },
+          "checksum": 825050568398264680
+        },
+        {
+          "seed": 5743420914124575359,
+          "order": [
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before"
+          ],
+          "ns": {
+            "trailing-clone": 4306458,
+            "same-code": 9939959,
+            "before-checked": 12042583,
+            "after": 9239750,
+            "rust": 11354208,
+            "cpp": 11604084,
+            "early-count": 4420250,
+            "carry-current": 4574375,
+            "before-worker": 4012250,
+            "before": 10323709
+          },
+          "checksum": 10490195468936507322
+        },
+        {
+          "seed": 3301102739889466274,
+          "order": [
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone"
+          ],
+          "ns": {
+            "same-code": 9384125,
+            "before-checked": 11587917,
+            "after": 9398417,
+            "rust": 11793416,
+            "cpp": 11459458,
+            "early-count": 4008625,
+            "carry-current": 4764334,
+            "before-worker": 4155084,
+            "before": 7353458,
+            "trailing-clone": 4082792
+          },
+          "checksum": 8426053017336175599
+        },
+        {
+          "seed": 5807194924912362068,
+          "order": [
+            "before-checked",
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code"
+          ],
+          "ns": {
+            "before-checked": 12243666,
+            "after": 9504750,
+            "rust": 11672166,
+            "cpp": 11752667,
+            "early-count": 4028041,
+            "carry-current": 4223708,
+            "before-worker": 4046292,
+            "before": 6968417,
+            "trailing-clone": 4012708,
+            "same-code": 9721042
+          },
+          "checksum": 16388329975688496213
+        },
+        {
+          "seed": 5447059552915325207,
+          "order": [
+            "after",
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked"
+          ],
+          "ns": {
+            "after": 8847709,
+            "rust": 10952584,
+            "cpp": 10817084,
+            "early-count": 4034917,
+            "carry-current": 3962250,
+            "before-worker": 3981708,
+            "before": 7023209,
+            "trailing-clone": 3962709,
+            "same-code": 8857542,
+            "before-checked": 11600958
+          },
+          "checksum": 12034549006207145559
+        },
+        {
+          "seed": 8613062152307772751,
+          "order": [
+            "rust",
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after"
+          ],
+          "ns": {
+            "rust": 11148458,
+            "cpp": 10969958,
+            "early-count": 4525292,
+            "carry-current": 4068666,
+            "before-worker": 3988333,
+            "before": 7092791,
+            "trailing-clone": 4039083,
+            "same-code": 9032042,
+            "before-checked": 11873208,
+            "after": 9000792
+          },
+          "checksum": 9501983427575938990
+        },
+        {
+          "seed": 6575247681149599461,
+          "order": [
+            "cpp",
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust"
+          ],
+          "ns": {
+            "cpp": 11123625,
+            "early-count": 4386875,
+            "carry-current": 4476875,
+            "before-worker": 4351333,
+            "before": 6945792,
+            "trailing-clone": 4035667,
+            "same-code": 9128709,
+            "before-checked": 12006333,
+            "after": 9321250,
+            "rust": 11333875
+          },
+          "checksum": 11890040472953580936
+        },
+        {
+          "seed": 3399120136622309129,
+          "order": [
+            "early-count",
+            "carry-current",
+            "before-worker",
+            "before",
+            "trailing-clone",
+            "same-code",
+            "before-checked",
+            "after",
+            "rust",
+            "cpp"
+          ],
+          "ns": {
+            "early-count": 4036084,
+            "carry-current": 4054584,
+            "before-worker": 4638042,
+            "before": 7052792,
+            "trailing-clone": 4060042,
+            "same-code": 9155916,
+            "before-checked": 11910458,
+            "after": 8978334,
+            "rust": 11604708,
+            "cpp": 11035583
+          },
+          "checksum": 9519167071161811502
+        }
+      ],
+      "ns_per_call": {
+        "before": 1671.6329875029473,
+        "after": 2144.2908512143363,
+        "cpp": 2595.181914642773,
+        "rust": 2671.7410987974536,
+        "same-code": 2155.6973591134165,
+        "before-checked": 2802.852039613299,
+        "early-count": 951.1760198066494,
+        "before-worker": 958.0729780712096,
+        "trailing-clone": 951.9865597736383,
+        "carry-current": 957.5866540910163
+      },
+      "ns_per_unit": {
+        "before": 0.40811352233958675,
+        "after": 0.5235085085972501,
+        "cpp": 0.6335893346295832,
+        "rust": 0.6522805416985971,
+        "same-code": 0.526293300564799,
+        "before-checked": 0.6842900487337156,
+        "early-count": 0.23222070796060776,
+        "before-worker": 0.2339045356619164,
+        "trailing-clone": 0.23241859369473591,
+        "carry-current": 0.23378580422143952
+      },
+      "after_over": {
+        "before": {
+          "median": 1.2736136510773042,
+          "interval95": [
+            1.2372972370300686,
+            1.2858062045736571
+          ]
+        },
+        "cpp": {
+          "median": 0.8225746090125292,
+          "interval95": [
+            0.8135803971570872,
+            0.830331416447765
+          ]
+        },
+        "rust": {
+          "median": 0.8043216435109359,
+          "interval95": [
+            0.7864609200335958,
+            0.8137731843559675
+          ]
+        },
+        "same-code": {
+          "median": 0.9961649178739216,
+          "interval95": [
+            0.9806046713403662,
+            1.0073155675533412
+          ]
+        },
+        "before-checked": {
+          "median": 0.7621825781684722,
+          "interval95": [
+            0.7538193745362269,
+            0.7688706172920906
+          ]
+        },
+        "early-count": {
+          "median": 2.2282036950961275,
+          "interval95": [
+            2.1927858739101698,
+            2.254268415319698
+          ]
+        },
+        "before-worker": {
+          "median": 2.228310491020949,
+          "interval95": [
+            2.2072989989339282,
+            2.2567804644195957
+          ]
+        },
+        "trailing-clone": {
+          "median": 2.2361040754068484,
+          "interval95": [
+            2.2039817431435136,
+            2.26932658407524
+          ]
+        },
+        "carry-current": {
+          "median": 2.2132940754593466,
+          "interval95": [
+            2.1683846153846154,
+            2.233001198813805
+          ]
+        }
+      }
+    }
+  }
+}

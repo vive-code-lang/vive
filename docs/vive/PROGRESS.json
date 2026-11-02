@@ -447,6 +447,20 @@
       "paired_conformance_revisions": {
         "macos": "ee51e2c7aca7f09829ec71e7d02094a61d9ba3b0",
         "linux": "8fd6259779c27a52504c4ad1ab616fd3cd871ca7"
+      },
+      "native_microbenchmarks": {
+        "report": "benchmarks/results/2026-11-02-unification/README.md",
+        "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "after": "36e7c6ace874c240f31e1272ac0de68084c01165",
+        "workloads": "6e92cd45124011e862b62a848b76a017cd55b48d",
+        "cases": 13,
+        "stock_cohorts_per_host": 2,
+        "paired_blocks_per_stock_cohort": 24,
+        "hosts": [
+          "Apple M5 Max",
+          "Intel Xeon Platinum 8573C"
+        ],
+        "scope": "Native procedure and caller-sequence timing with Clang C++ and Rust controls"
       }
     }
   }

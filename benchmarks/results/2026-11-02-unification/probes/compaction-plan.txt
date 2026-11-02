@@ -1,5 +1,88 @@
+code 38 slots [("data", Vive.Core.Ty.owner),
+ ("digest", Vive.Core.Ty.word),
+ ("n", Vive.Core.Ty.word),
+ ("read", Vive.Core.Ty.word),
+ ("kept", Vive.Core.Ty.word),
+ ("previous", Vive.Core.Ty.word),
+ ("word", Vive.Core.Ty.word)]
 selected none
+cursor solved true domain #[(Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 3), Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 2)),
+  (Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 3), Vive.Analysis.Cursor.Term.size 0),
+  (Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 2), Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 3)),
+  (Vive.Analysis.Cursor.Term.word (Vive.Core.IR.Arg.reg 2), Vive.Analysis.Cursor.Term.size 0)]
+original store Vive.Core.IR.Instruction.step (Vive.Core.Op.store 0 (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.reg 6)) 17 32; optimized Vive.Core.IR.Instruction.step (Vive.Core.Op.store 0 (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.reg 6)) 17 17
 restore original store target: header 11 region 11..19 unchecked PC13 true
+Preserve refused-store state, same targets: PC13 read < length true
+PC11 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.unknown) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.unknown)
+PC12 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.unknown) restored some (Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
 PC13 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.unknown) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
+PC14 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.strict) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
+PC15 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.strict) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
 PC16 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.strict) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
 PC17 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.unknown) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
+PC18 (read~n,n~length,read~length) stock some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.unknown, Vive.Analysis.Cursor.Order.unknown) restored some (Vive.Analysis.Cursor.Order.weak, Vive.Analysis.Cursor.Order.strict, Vive.Analysis.Cursor.Order.strict)
+0: live 1 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 1 (Vive.Core.IR.Arg.lit 0)) 1 1 none
+1: live 3 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 2 (Vive.Core.IR.Arg.lit 0)) 2 2 none
+2: live 7 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 3 (Vive.Core.IR.Arg.lit 0)) 3 3 none
+3: live 15 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 4 (Vive.Core.IR.Arg.lit 0)) 4 4 none
+4: live 31 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 5 (Vive.Core.IR.Arg.lit 0)) 5 5 none
+5: live 63 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 6 (Vive.Core.IR.Arg.lit 0)) 6 6 none
+6: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.load 2 0 (Vive.Core.IR.Arg.lit 0)) 7 32 some (0, Vive.Core.IR.Arg.lit 0, 1, false)
+7: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.cmp (Vive.Core.IR.Cmp.eq) (Vive.Core.IR.Arg.reg 2) (Vive.Core.IR.Arg.lit 0))
+  26
+  8 none
+8: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.load 5 0 (Vive.Core.IR.Arg.lit 1)) 9 32 some (0, Vive.Core.IR.Arg.lit 1, 1, false)
+9: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 4 (Vive.Core.IR.Arg.lit 1)) 10 10 none
+10: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 3 (Vive.Core.IR.Arg.lit 1)) 11 11 none
+11: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.cmp (Vive.Core.IR.Cmp.eq) (Vive.Core.IR.Arg.reg 3) (Vive.Core.IR.Arg.reg 2))
+  19
+  12 none
+12: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.bin (Vive.Core.IR.Bin.add) 3 (Vive.Core.IR.Arg.reg 3) (Vive.Core.IR.Arg.lit 1))
+  13
+  13 none
+13: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.load 6 0 (Vive.Core.IR.Arg.reg 3)) 14 32 some (0, Vive.Core.IR.Arg.reg 3, 1, false)
+14: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.cmp (Vive.Core.IR.Cmp.eq) (Vive.Core.IR.Arg.reg 6) (Vive.Core.IR.Arg.reg 5))
+  11
+  15 none
+15: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.bin (Vive.Core.IR.Bin.add) 4 (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.lit 1))
+  16
+  16 none
+16: live 127 ordinary true Vive.Core.IR.Instruction.step (Vive.Core.Op.store 0 (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.reg 6)) 17 17 some (0, Vive.Core.IR.Arg.reg 4, 1, false)
+17: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 5 (Vive.Core.IR.Arg.reg 6)) 18 18 none
+18: live 127 ordinary false Vive.Core.IR.Instruction.jump 11 none
+19: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.set 1 (Vive.Core.IR.Arg.reg 4)) 20 20 none
+20: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.cmp (Vive.Core.IR.Cmp.eq) (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.lit 0))
+  26
+  21 none
+21: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.load 6 0 (Vive.Core.IR.Arg.reg 4)) 22 32 some (0, Vive.Core.IR.Arg.reg 4, 1, false)
+22: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.bin (Vive.Core.IR.Bin.mul) 1 (Vive.Core.IR.Arg.reg 1) (Vive.Core.IR.Arg.lit 33))
+  23
+  23 none
+23: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.bin (Vive.Core.IR.Bin.xor) 1 (Vive.Core.IR.Arg.reg 1) (Vive.Core.IR.Arg.reg 6))
+  24
+  24 none
+24: live 127 ordinary false Vive.Core.IR.Instruction.step
+  (Vive.Core.Op.bin (Vive.Core.IR.Bin.sub) 4 (Vive.Core.IR.Arg.reg 4) (Vive.Core.IR.Arg.lit 1))
+  25
+  25 none
+25: live 127 ordinary false Vive.Core.IR.Instruction.jump 20 none
+26: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 2) 27 27 none
+27: live 123 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 3) 28 28 none
+28: live 115 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 4) 29 29 none
+29: live 99 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 5) 30 30 none
+30: live 67 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 6) 31 31 none
+31: live 3 ordinary false Vive.Core.IR.Instruction.ret true none
+32: live 127 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 2) 33 33 none
+33: live 123 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 3) 34 34 none
+34: live 115 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 4) 35 35 none
+35: live 99 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 5) 36 36 none
+36: live 67 ordinary false Vive.Core.IR.Instruction.step (Vive.Core.Op.clear 6) 37 37 none
+37: live 3 ordinary false Vive.Core.IR.Instruction.ret false none
