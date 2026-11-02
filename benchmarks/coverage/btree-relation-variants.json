@@ -1,0 +1,192 @@
+[
+  {
+    "id": "stdlib-btree-relation-variants",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+    "title": "Prior, combined and separate endpoint checks in complete BTreeSet histories",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Both sizes and all twelve setup/query modes reproduce the three source-built treatments. The recorded order has 144 pilots and 864 measured processes. The six original 4,096-key marked modes retain the complete checked call instruction and simulated branch counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "variants"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-relation-unification",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+    "title": "All three BTreeSet relation treatments across Core unification",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Hold each original relation implementation and the two-tree construction, query and teardown fixed across both Core issuers. The eight-arm suite adds the genuine Rust BTreeSet and original std::set algorithm built by Clang C++.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "frozen"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-relation-original-controls",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/selected.tsv",
+    "title": "Selected BTreeSet relations against the original Rust and GNU C++ programs",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/selected.tsv",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/quiet.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Rebuild the original selected, Rust 1.88 and GNU C++ 13 programs. The optional recorded controller covers all 24 size/mode pairs. Its separate quiet-sibling confirmation repeats the 36 admitted large active-case triples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "selected"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-relation-initial-controls",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+    "title": "Initial endpoint and prior BTreeSet relation programs with two native controls",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Rebuild the two original checked actors and the original Rust/GNU C++ controls. The bounded mode exercises selected actual geometries. The explicit recorded schedule preserves 192 pilots and 2,304 measured children across all 24 size/mode pairs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "first"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-relation-skew-probe",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+    "title": "Shipping ordered-set relations and skewed subset endpoint checks",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/direct-probe.patch",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Hold the original two-tree workload, Rust and Clang C++ controls fixed while using the public b5 stdlib on both issuers. The single-procedure intervention sends a sufficiently small subset directly to the original lookup scan. Compare that intervention independently on the original and shipping library/toolchain pairs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "shipping"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-relation-resident-queries",
+    "source": "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+    "title": "Eight resident subset and disjointness queries or repeated extrema on already built trees",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_relations/README.md",
+      "benchmarks/studies/stdlib/ordered_relations/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_relations/baseline.patch",
+      "benchmarks/studies/stdlib/ordered_relations/endpoints.patch",
+      "2b88ac181fe94e8aa5c57c982d75a99115137b30:core/bench/btree-relations/results/variants.tsv",
+      "benchmarks/studies/stdlib/ordered_relations/resident.py",
+      "benchmarks/studies/stdlib/ordered_relations/resident_meter.c",
+      "benchmarks/studies/stdlib/ordered_relations/RESULTS.md",
+      "benchmarks/studies/stdlib/ordered_relations/qualification.json.gz"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Time and count the original borrowed query loop after the two trees are populated and before either is destroyed. Match the same four source programs across before and after Vive, Rust BTreeSet, and Clang C++ std::set. The separate even mode measures the empty observation interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_relations/run.py",
+        "resident"
+      ]
+    }
+  }
+]
