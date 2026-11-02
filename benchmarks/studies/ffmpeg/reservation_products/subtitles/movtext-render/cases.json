@@ -1,0 +1,91 @@
+[
+  {
+    "name": "quicktime",
+    "client": "resident",
+    "file": "nova_eu_3012c01_caps.mov-captions-subtitles-in-quicktime.mov",
+    "original_file": "media/nova_eu_3012c01_caps.mov-captions-subtitles-in-quicktime.mov",
+    "fate": "sub/nova_eu_3012c01_caps.mov-captions-subtitles-in-quicktime.mov",
+    "args": [
+      "0",
+      "130"
+    ],
+    "units": 520,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native-fixed": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597",
+          "instrumented": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597"
+        }
+      },
+      "previous-frame": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597",
+          "instrumented": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597"
+        }
+      },
+      "native-character": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597",
+          "instrumented": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597"
+        }
+      },
+      "new-renderer": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597",
+          "instrumented": "bba62bd7d5b0745b8a20338522dc7f405d03ee0311feeaffd435da9e6044a597"
+        }
+      }
+    },
+    "url": "https://samples.ffmpeg.org/mov/subtitles-embedded/nova_eu_3012c01_caps.mov-captions-subtitles-in-quicktime.mov"
+  },
+  {
+    "name": "tx3g",
+    "client": "resident",
+    "file": "MovText_capability_tester.mp4",
+    "original_file": "media/MovText_capability_tester.mp4",
+    "fate": "sub/MovText_capability_tester.mp4",
+    "args": [
+      "0",
+      "6"
+    ],
+    "units": 24,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native-fixed": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608",
+          "instrumented": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608"
+        }
+      },
+      "previous-frame": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608",
+          "instrumented": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608"
+        }
+      },
+      "native-character": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608",
+          "instrumented": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608"
+        }
+      },
+      "new-renderer": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608",
+          "instrumented": "7212df677b3f6af861060ab93136babba61bd163fd5908e14db9007fe961f608"
+        }
+      }
+    }
+  }
+]
