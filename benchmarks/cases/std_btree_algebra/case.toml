@@ -1,0 +1,19 @@
+source = "benchmarks/cases/std_btree_algebra/lifecycle.vive"
+procedure = "lifecycle"
+description = "Build payload-owning ranked sets and consume their interleaved union or skewed intersection, retaining the first yielded resident."
+evidence = "core/bench/btree-set-algebra/README.md"
+support = ["benchmarks/cases/std_btree_borrowed/lifecycle.hpp", "core/bench/btree-set-algebra/stock.rs"]
+
+[[cases]]
+name = "btree-set-union"
+shape = "interleaved-union"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 16
+
+[[cases]]
+name = "btree-set-intersection"
+shape = "small-right-intersection"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 16

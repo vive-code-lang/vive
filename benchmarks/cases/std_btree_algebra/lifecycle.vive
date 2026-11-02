@@ -1,0 +1,11 @@
+import ../../../core/bench/btree-set-algebra/set_algebra.vive
+
+proc lifecycle in n:word mode:word h?:word ok = h err =
+  locals scenario:word
+  le mode 1 else refused
+  select.eq scenario mode 0 1 12
+  call set_algebra_run n scenario h ?
+  return ok
+refused:
+  return err
+end

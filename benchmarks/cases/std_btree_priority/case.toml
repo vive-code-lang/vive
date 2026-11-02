@@ -1,0 +1,11 @@
+source = "core/bench/borrowed-order/priority.vive"
+procedure = "projected"
+description = "Compare nested borrowed record priorities by tier and tie, then observe both resource payloads after the loans close."
+evidence = "core/bench/borrowed-order/README.md"
+
+[[cases]]
+name = "btree-priority-compare"
+shape = "mixed-tier-tie-and-equal"
+unit = "comparison"
+units_per_call = 1
+probe_calls = 131072

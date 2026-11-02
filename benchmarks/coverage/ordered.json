@@ -1,0 +1,522 @@
+[
+  {
+    "source": "core/bench/ordered/README.md",
+    "title": "Ordered map and set mutation lifecycles",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/ordered/RESULTS.md",
+      "core/bench/ordered/results/timings.tsv",
+      "core/bench/ordered/results/allocations.tsv",
+      "core/bench/ordered/results/node-scan/timings.tsv",
+      "core/bench/ordered/results/node-scan/allocations.tsv"
+    ],
+    "cases": [
+      "btree-map-mutate",
+      "btree-set-mutate"
+    ],
+    "scope": "The 128-key map and set exercise duplicate refusal, contains, extraction and ordered drain. The map also updates payloads through ranges. Historical 4,096/65,536-key runs compare insertion orders, node search implementations and allocation counts.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/ordered/check.py",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/borrowed-tree/README.md",
+    "title": "Borrowed ordered map and set lookups",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/borrowed-tree/RESULTS.md",
+      "core/bench/borrowed-tree/results/timings.tsv",
+      "core/bench/borrowed-tree/results/allocations.tsv",
+      "core/bench/borrowed-tree/results/environment.json"
+    ],
+    "cases": [
+      "btree-map-lookup",
+      "btree-set-lookup"
+    ],
+    "scope": "The 128-key map mixes borrowed bindings and values at three-quarter hits. The set reads the borrowed resident at one-quarter hits. Both build and dispose of independently owned two-word keys and temporary queries. The retained four-mode studies also cover ascending inputs, payload allocation counts and balanced frees."
+  },
+  {
+    "source": "core/bench/ordered-entry/README.md",
+    "title": "Occupied replacement and vacant cancellation",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/ordered-entry/RESULTS.md",
+      "core/bench/ordered-entry/results/timings.tsv",
+      "core/bench/ordered-entry/results/allocations.tsv"
+    ],
+    "cases": [
+      "btree-entry-update",
+      "btree-entry-cancel"
+    ],
+    "scope": "The fast cases retain the checked ticket, key and payload protocol for 128 entries. Retained data covers both insertion orders and hit mixes at 4,096 and 65,536 entries."
+  },
+  {
+    "source": "core/bench/borrowed-order/README.md",
+    "title": "Ordering by selected fields of borrowed resources",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/borrowed-order/priority.vive",
+      "core/bench/borrowed-order/check.py",
+      "core/bench/borrowed-order/README.md"
+    ],
+    "cases": [
+      "btree-priority-compare"
+    ],
+    "scope": "The fast case measures the projected tier/tie comparator, including observing both original payloads. The source study records 625 nested comparisons, reference outputs and rejected ownership/type operations. It supplies no historical latency.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/borrowed-order/check.py",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-bounds/bounds.vive",
+    "title": "Borrowed and owning ordered endpoints",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "comparisons"
+    ],
+    "evidence": [
+      "f850b4edc:core/bench/btree-bounds/README.md",
+      "f850b4edc:core/bench/btree-bounds/results/ratios.tsv",
+      "f850b4edc:core/bench/btree-bounds/results/selected/ratios.tsv",
+      "f850b4edc:core/bench/btree-bounds/results/word-search/ratios.tsv",
+      "f850b4edc:core/bench/btree-bounds/results/word-search/counts.tsv",
+      "core/bench/btree-bounds/check.py"
+    ],
+    "cases": [
+      "btree-bound-borrowed",
+      "btree-bound-cursor"
+    ],
+    "scope": "Both rows use the historical word-map sweep, prune and refill, then run two passes of forward/reverse, strict/inclusive endpoint queries. Git retains the original eight-pass measurements and per-node policy counters. The stock controls return the same observed endpoint in both rows.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/btree-bounds/check.py",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-bounds/aux.vive",
+    "title": "Synthetic ordered bounds on composite auxiliary keys",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "f850b4edc:core/bench/btree-bounds/README.md",
+      "f850b4edc:core/bench/btree-bounds/results/packed-search/ratios.tsv",
+      "f850b4edc:core/bench/btree-bounds/packed_sweep.vive",
+      "f850b4edc:core/bench/btree-bounds/packed_study.py"
+    ],
+    "cases": [
+      "btree-packed-bounds-short-ordered",
+      "btree-packed-bounds-short-mixed",
+      "btree-packed-bounds-long-ordered",
+      "btree-packed-bounds-long-mixed"
+    ],
+    "scope": "The four 64-resident historical cells compare zero- and 64-byte common prefixes with ordered and mixed probes. Each call builds the tagged map, performs four complete forward/reverse inclusive/strict bound sweeps, observes each selected resident ID and drops the tree. The archived 4,096/65,536-resident and alternative intra-node search cohorts remain separate."
+  },
+  {
+    "source": "core/bench/btree-bounds/aux_study.py",
+    "title": "Linked DefraDB MemoryNodeStore prefix iteration",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "f850b4edc:core/bench/btree-bounds/README.md",
+      "f850b4edc:core/bench/btree-bounds/results/selected/aux-clang-rt.jsonl.gz",
+      "f850b4edc:core/bench/btree-bounds/results/aux-link.jsonl.gz",
+      "core/bench/btree-bounds/build_oracle.py",
+      "core/bench/btree-bounds/aux_study.py",
+      "core/bench/btree-bounds/aux_full_check.py",
+      "ac0629bab:core/bench/btree-bounds/aux.vive",
+      "core/bench/btree-bounds/aux_oracle.rs",
+      "core/bench/btree-bounds/aux_clock.rs"
+    ],
+    "cases": [],
+    "scope": "The bounded checked replay verifies 32 complete first key/value frames, 24 refused short or malformed inputs, and four 96-resident full-callback histories, including zero visits and long shared prefixes. With the pinned Rust76 Linux Cargo release artifacts, the same command also compares linked MemoryNodeStore first results and separately clocks range, reseek, actual store callbacks and a direct Rust map. The original linked first-result cohort records 400 complete outputs and 201 refusals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/aux_store.py",
+        "--linked"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-set-ranges/README.md",
+    "title": "Shared ordered-set ranges from alternating ends",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/btree-set-ranges/results/ratios.tsv",
+      "core/bench/btree-set-ranges/results/allocations.tsv",
+      "core/bench/btree-set-ranges/results/contrasts.tsv"
+    ],
+    "cases": [
+      "btree-range-bounded",
+      "btree-range-full"
+    ],
+    "scope": "The fast cases traverse bounded 16-key windows or the entire 128-key set, including construction and destruction. Retained controls additionally cover setup-only, single-key, forward-only and repeated full scans.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/btree-bounds/range_check.py",
+        "--set",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-relations/README.md",
+    "title": "Ordered-set subset, disjoint and extrema queries",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/btree-relations/results/selected.tsv",
+      "core/bench/btree-relations/results/quiet.tsv",
+      "core/bench/btree-relations/results/variants.tsv",
+      "core/bench/btree-relations/results/allocations.tsv"
+    ],
+    "cases": [
+      "btree-disjoint",
+      "btree-subset"
+    ],
+    "scope": "Fast rows cover interleaved equal-cardinality disjoint sets and a 1-to-32 contained subset. Original cohorts cover equal sets, separated and skewed intervals, repeated extrema and construction-only controls.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/btree-relations/check.py",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-set-algebra/README.md",
+    "title": "Lazy ordered-set algebra",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-set-algebra/results/complete-lifecycles.tsv",
+      "core/bench/btree-set-algebra/algebra.vive",
+      "core/bench/btree-set-algebra/stock.rs"
+    ],
+    "cases": [
+      "btree-set-union",
+      "btree-set-intersection"
+    ],
+    "scope": "The fast cases consume an interleaved union and small-right intersection, observe tagged payloads and read the held first resident again. The original study covers union, intersection, difference and symmetric difference over six layouts.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/btree-set-algebra/check.py",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-set-algebra/clone_clock.vive",
+    "title": "Independently forked ordered-set algebra",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-set-algebra/clone_clock.vive",
+      "core/bench/btree-set-algebra/stock.rs",
+      "core/bench/btree-set-algebra/check_clone.py",
+      "core/bench/btree-set-algebra/results/clones.tsv"
+    ],
+    "cases": [
+      "btree-set-clone-union",
+      "btree-set-fork-window"
+    ],
+    "scope": "The two fast whole-lifecycle cases use historical clone_clock modes 0 and 24. They build tagged, payload-owning sets, independently consume a cloned interleaved union or fork an equal-set union for eight-item look-ahead, and dispose of all residents in ascending order. The original 28-mode cohort also includes intersections, differences and exhausted positions."
+  },
+  {
+    "source": "core/bench/btree-set-algebra/hints.vive",
+    "title": "Per-yield ordered-set size hints and allocation accounting",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-set-algebra/hints.vive",
+      "core/bench/btree-set-algebra/check_hints.py",
+      "core/bench/btree-set-algebra/measure.py",
+      "core/bench/btree-set-algebra/README.md"
+    ],
+    "cases": [],
+    "scope": "The bounded historical client compares reading iterator size hints on opening and after every yield. It builds and destroys both tagged sets, observes the stock Rust digest and reports the allocation ledger separately from elapsed time.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/clock.py",
+        "hints"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-into/README.md",
+    "title": "Consuming ordered map and set iterators",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/btree-into/results/selected.tsv",
+      "core/bench/btree-into/results/quiet.tsv",
+      "core/bench/btree-into/results/allocations.tsv",
+      "core/bench/btree-into/results/split-routing.tsv"
+    ],
+    "cases": [
+      "btree-map-consume",
+      "btree-set-consume"
+    ],
+    "scope": "Fast cases abandon an owning map after a quarter drain and alternate ends on a pruned/refilled set. Historical data includes build-only, complete forward/reverse and alternating traversal, plus insertion routing after a split."
+  },
+  {
+    "source": "core/bench/btree-into/clear_clock.vive",
+    "title": "Releasing storage or retaining capacity across refills",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "memory"
+    ],
+    "evidence": [
+      "core/bench/btree-into/README.md",
+      "core/bench/btree-into/results/clear-ratios.tsv",
+      "core/bench/btree-into/results/clear-allocations.tsv",
+      "core/bench/btree-into/results/clear-memory.tsv"
+    ],
+    "cases": [
+      "btree-map-clear",
+      "btree-map-clear-reuse"
+    ],
+    "scope": "The fast map rows build and refill four times. Stock Rust and C++ clear the map in both rows. The historical map and set controls distinguish live heap blocks, usable bytes at full/empty/end, releases, resizes and complete-lifecycle time. The fast timer checks the original cardinality digest."
+  },
+  {
+    "source": "core/bench/btree-retain/README.md",
+    "title": "In-place ordered map and set retention",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-retain/results/elapsed.tsv",
+      "core/bench/btree-retain/results/instructions.tsv",
+      "core/bench/btree-retain/held.vive",
+      "core/bench/btree-retain/check_held.py"
+    ],
+    "cases": [
+      "btree-map-retain-all",
+      "btree-set-retain-half"
+    ],
+    "scope": "Fast cases include construction, retention and complete survivor drain. Retained region measurements exclude construction and final drain and compare predicate masks, insertion layouts and map/set variants. Ownership traces separately cover interruption, release and retry."
+  },
+  {
+    "source": "core/bench/btree-order/keys.vive",
+    "title": "Split an ordered map or set at a borrowed key",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-order/README.md",
+      "core/bench/btree-order/results/split-off-elapsed.tsv",
+      "core/bench/btree-order/results/split-off-packed-elapsed.tsv",
+      "core/bench/btree-order/results/split-off-rank-elapsed.tsv",
+      "core/bench/btree-order/results/split-off-linear-elapsed.tsv",
+      "core/bench/btree-order/results/split-off-partitions.tsv",
+      "core/bench/btree-order/check_split_refill.py"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "The fast row splits a 128-key word map at its midpoint and consumes both output maps. The original operation-only clocks include map and set layouts, endpoint splits, several sizes and competing partition strategies. Separate allocation-denial histories preserve both outputs."
+  },
+  {
+    "source": "core/bench/btree-order/append.vive",
+    "title": "Append ordered maps and sets with overlapping keys",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-order/README.md",
+      "core/bench/btree-order/results/append-elapsed.tsv",
+      "core/bench/btree-order/check_append.py",
+      "core/bench/btree-order/append_cost.vive"
+    ],
+    "cases": [
+      "btree-append-interleaved",
+      "btree-append-equal"
+    ],
+    "scope": "Fast word maps cover interleaved and duplicate keys, the value retained from the source and the emptied source map. Historical clocks isolate append and include set, empty, skewed and disjoint shapes. The owning fixtures check allocation denial and drop order."
+  },
+  {
+    "source": "core/bench/btree-order/README.md",
+    "title": "Recovered entry candidates and replacing stored set keys",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-order/results/entry-recovery.tsv",
+      "core/bench/btree-order/results/set-replace.tsv",
+      "core/bench/btree-order/results/set-replace-allocations.tsv",
+      "core/bench/btree-order/results/rust-btreeset-1.88.tsv",
+      "core/bench/btree-order/recover_check.py",
+      "core/bench/btree-order/check_replace.py"
+    ],
+    "cases": [],
+    "scope": "The bounded complete replacement clock compares direct replacement and composed take/insert for occupied and mixed ranks against Rust, observes resident and candidate payloads, and reports allocation and resize events separately. The original larger recovery and count tables retain their input sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/clock.py",
+        "replacement"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-iteration/README.md",
+    "title": "Shared iterator clones and projected map keys/values",
+    "metrics": [
+      "instruction count",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-iteration/README.md",
+      "core/bench/btree-iteration/profile.py",
+      "core/bench/btree-iteration/check.py",
+      "core/bench/btree-iteration/trace.rs"
+    ],
+    "cases": [],
+    "scope": "The bounded replay compares eight complete map/set histories with stock Rust, including empty, forward, independently advanced and exhausted clones. It checks the full emitted byte frame and denial outcomes. Linux Callgrind counts construction, cloned positions, reads, caller-frame writes and destruction inside the original harness.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/replay.py",
+        "iteration",
+        "--instructions"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Projected key and value clone histories",
+    "metrics": [
+      "instruction count",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/btree-iteration/projection.vive.in",
+      "core/bench/btree-iteration/trace.rs",
+      "core/bench/btree-iteration/README.md",
+      "core/bench/btree-iteration/profile.py"
+    ],
+    "cases": [],
+    "scope": "Eight projected key/value histories run the original generated checked procedures, compare every remaining length and value with stock Rust, and inject each allocation refusal on the small forward histories. The optional Linux Callgrind path records full-lifecycle guest instruction totals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/replay.py",
+        "projection",
+        "--instructions"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-mut/README.md",
+    "title": "Mutable ordered iterators, ranges and owner replacement",
+    "metrics": [
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/btree-mut/history.vive",
+      "core/bench/btree-mut/stock.rs",
+      "core/bench/btree-mut/README.md",
+      "core/bench/btree-mut/check.py"
+    ],
+    "cases": [],
+    "scope": "Nineteen bounded histories run all six mutable traversal forms against the original stock Rust and checked owner ledger. They include opposite-end reads, one refused interval, complete resident frames and 82 byte-identical boxed replacements. Each replacement refusal is compared to the exact stopped-prefix frame and owner identities.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/replay.py",
+        "mutable"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/btree-order/mutate_cost.vive",
+    "title": "Full and bounded mutable ordered-map operation clock",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/btree-order/mutate_perf.py",
+      "core/bench/btree-order/mutate_cost.cpp",
+      "core/bench/btree-order/mutate_cost.rs",
+      "1c056f97b:core/bench/btree-order/mutate_perf.py"
+    ],
+    "cases": [],
+    "scope": "The historical driver isolates opening, editing and closing the mutable iterator. Setup and full ordered readback occur outside its interval. This registry has the driver and controls but no retained elapsed table for this isolated region.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/btree-order/mutate_perf.py",
+        ".",
+        "/tmp/vive-coverage-btree-mutate-clock"
+      ]
+    }
+  }
+]

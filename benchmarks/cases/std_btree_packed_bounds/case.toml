@@ -1,0 +1,33 @@
+source = "benchmarks/cases/std_btree_packed_bounds/packed_sweep.vive"
+procedure = "packed_sweep"
+description = "Historical 64-row composite-key BTreeMap build and four full inclusive/strict forward/reverse bound sweeps"
+evidence = "core/bench/btree-bounds/aux.vive"
+support = ["benchmarks/cases/video_common/ranges.hpp", "benchmarks/cases/video_common/ranges.rs"]
+
+[[cases]]
+name = "btree-packed-bounds-short-ordered"
+shape = "short-ordered"
+unit = "probe"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "btree-packed-bounds-short-mixed"
+shape = "short-mixed"
+unit = "probe"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "btree-packed-bounds-long-ordered"
+shape = "long-ordered"
+unit = "probe"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "btree-packed-bounds-long-mixed"
+shape = "long-mixed"
+unit = "probe"
+units_per_call = 256
+probe_calls = 16

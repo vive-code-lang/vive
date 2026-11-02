@@ -1,0 +1,77 @@
+# Retained f850b4edc packed sweep, using the current checked composite-key loader.
+import ../../../core/bench/btree-bounds/aux.vive
+
+# The payload carries a unique big-endian row number. Reading its low four
+# bytes identifies the exact resident selected by each bound.
+private proc sweep_probe in tree:ref<BTreeMap<AuxKey,PackedBytes>> query:ref<AuxKey> flags:word h:word ok = err =
+  locals strict:word reverse:word pair:ref<KeyValue<AuxKey,PackedBytes>> value:ref<PackedBytes> i:word x:word id:word
+  and strict flags 1
+  shr reverse flags 1
+  mul h h 33
+  call btree_bound<AuxKey,PackedBytes> tree query strict reverse pair else done
+  ref.field value pair value
+  set id 0
+  set i 0
+read:
+  lt i 4 else found
+  call packed_get value i x else bad
+  shl id id 8
+  add id id x
+  drop x
+  add i i 1
+  jump read
+found:
+  add h h id
+  drop value
+  drop pair
+done:
+  return ok
+bad:
+  drop value
+  drop pair
+  return err
+end
+
+# Each query has [tag, bound flags, key length, key bytes].
+proc packed_sweep in rows:bytes queries:bytes passes:word result?:word ok = result err =
+  locals tree:BTreeMap<AuxKey,PackedBytes> view:ref<BTreeMap<AuxKey,PackedBytes>> n:word round:word at:word tag:word flags:word len:word text:PackedBytes key:AuxKey probe:ref<AuxKey>
+  call aux_load rows tree ?
+  ref.local view tree
+  bytes.len n queries
+  set result 7
+  set round 0
+sweep:
+  lt round passes else done
+  set at 0
+query:
+  lt at n else next
+  bytes.load tag queries at else bad
+  add at at 1
+  bytes.load flags queries at else bad
+  add at at 1
+  bytes.load len queries at else bad
+  add at at 1
+  call packed_from queries at len text else bad
+  add at at len
+  pack key tag text
+  ref.local probe key
+  call sweep_probe view probe flags result else bad_key
+  drop probe
+  drop key
+  jump query
+next:
+  add round round 1
+  jump sweep
+done:
+  drop view
+  drop tree
+  return ok
+bad_key:
+  drop probe
+  drop key
+bad:
+  drop result
+  drop view
+  drop tree
+  return err
+end
