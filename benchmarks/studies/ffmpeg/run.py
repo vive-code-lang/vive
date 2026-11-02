@@ -15,6 +15,7 @@ from time import perf_counter_ns
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from model import HERE, ROOT, PORT
+import sibling_ticks
 sys.path[:0] = [str(PORT),str(ROOT)]
 
 
@@ -70,7 +71,7 @@ def write_pipe(stream, data):
         pass
 
 
-def execute(command, output, stdin=None):
+def execute(command, output, stdin=None, sibling=None):
     argv = [str(a) for a in command]
 
     def expired(signum, frame):
@@ -80,6 +81,7 @@ def execute(command, output, stdin=None):
         previous = signal.signal(signal.SIGALRM, expired)
         signal.alarm(90)
         try:
+            before = sibling_ticks.sample(sibling)
             start = perf_counter_ns()
             child = subprocess.Popen(argv, stdin=subprocess.PIPE if stdin is not None else None,
                                      stdout=out, stderr=err)
@@ -97,6 +99,7 @@ def execute(command, output, stdin=None):
                 if writer:
                     writer.join()
             elapsed = perf_counter_ns()-start
+            after = sibling_ticks.sample(sibling)
             child.returncode=os.waitstatus_to_exitcode(status)
         finally:
             signal.alarm(0)
@@ -109,7 +112,8 @@ def execute(command, output, stdin=None):
     rss=usage.ru_maxrss*(1 if sys.platform=='darwin' else 1024)
     return dict(wall_ns=elapsed,child_cpu_ns=user_ns+system_ns,user_ns=user_ns,system_ns=system_ns,
                 max_rss_bytes=rss,stdout_bytes=output.stat().st_size,
-                voluntary_switches=usage.ru_nvcsw,involuntary_switches=usage.ru_nivcsw)
+                voluntary_switches=usage.ru_nvcsw,involuntary_switches=usage.ru_nivcsw,
+                **sibling_ticks.delta(sibling,before,after))
 
 
 def summarize(samples, reference, units, operation_units=None):
@@ -153,6 +157,7 @@ def main():
         parser.error('--rounds must be positive')
     if args.cpu is not None:
         os.sched_setaffinity(0,{args.cpu})
+    sibling = sibling_ticks.sibling_of(args.cpu)
     if args.cache is None:
         common=Path(subprocess.check_output(['git','-C',ROOT,'rev-parse','--path-format=absolute','--git-common-dir'],text=True).strip())
         args.cache=common.parent/'.research-cache/ffmpeg'
@@ -181,7 +186,7 @@ def main():
                 qualified[arm] = (folder/f'{job.name}-{arm}.qualified'
                                   if job.qualification or job.discard_timed_stdout else output[arm])
                 commands[arm] = command
-                first_qualification[arm] = execute((job.qualification or commands)[arm],qualified[arm],stdin.get(arm))
+                first_qualification[arm] = execute((job.qualification or commands)[arm],qualified[arm],stdin.get(arm),sibling)
             observed = job.output_files or qualified
             qualified_bytes = {arm: path.stat().st_size for arm, path in observed.items()}
             reference = job.observe(observed['stock'] if 'stock' in observed else next(iter(observed.values())))
@@ -190,7 +195,7 @@ def main():
                     raise RuntimeError(f'{job.name}: {arm} output differs from the stock observation')
             for _ in range(args.warmups):
                 for arm, command in commands.items():
-                    execute(command, Path(os.devnull) if job.discard_timed_stdout else output[arm],stdin.get(arm))
+                    execute(command, Path(os.devnull) if job.discard_timed_stdout else output[arm],stdin.get(arm),sibling)
             samples=[]
             for round_id in range(args.rounds):
                 order = list(commands)
@@ -202,7 +207,7 @@ def main():
                 elif round_id%2:
                     order.reverse()
                 for arm in order:
-                    sample = execute(commands[arm], Path(os.devnull) if job.discard_timed_stdout else output[arm],stdin.get(arm))
+                    sample = execute(commands[arm], Path(os.devnull) if job.discard_timed_stdout else output[arm],stdin.get(arm),sibling)
                     if job.output_files:
                         sample['output_file_bytes'] = job.output_files[arm].stat().st_size
                     if job.inner_timer:
