@@ -1,0 +1,336 @@
+{
+  "host": "Intel Xeon Platinum 8573C",
+  "os": "Linux x86-64 6.2.0-1019-azure",
+  "cc": "Ubuntu Clang 18.1.3",
+  "linker": "GNU ld 2.42",
+  "upstream_git": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "fresh_windows": "Two rotating rounds on an ordinary Linux worker. This qualification does not repeat the original reserved scheduling windows.",
+  "archive": {
+    "table_locations": 46,
+    "distinct_tables": 44,
+    "groups": 5564,
+    "arm_samples": 21240,
+    "verified_paired_medians": 168
+  },
+  "studies": {
+    "ffmpeg-port-sgi": {
+      "source_revision": "ed2ecbe002b417579ee886e6466676748bc2b49b",
+      "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+      "emission": {
+        "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+        "emitted_c_and_headers": 23,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 2,
+      "archive_aliases": 0,
+      "archive_groups": 240,
+      "archive_arm_samples": 480,
+      "runs": {
+        "retained original FFmpeg release tar": {
+          "jobs": 12,
+          "arm_samples": 48,
+          "qualified_output_bytes": 8405092
+        },
+        "retained original FFmpeg Git release": {
+          "jobs": 12,
+          "arm_samples": 48,
+          "qualified_output_bytes": 8405092
+        },
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 12,
+          "arm_samples": 48,
+          "qualified_output_bytes": 8405092
+        }
+      },
+      "complete_output_comparisons": {
+        "official": {
+          "whole_output_comparisons": 24,
+          "bytes_per_side": 8405092
+        },
+        "git": {
+          "whole_output_comparisons": 24,
+          "bytes_per_side": 8405092
+        }
+      }
+    },
+    "ffmpeg-port-sgi-repeat": {
+      "source_revision": "074bfb9ee99bb218152e23902eb3475747017df8",
+      "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+      "emission": {
+        "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+        "emitted_c_and_headers": 69,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 10,
+      "archive_aliases": 0,
+      "archive_groups": 684,
+      "archive_arm_samples": 3768,
+      "runs": {
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 18,
+          "arm_samples": 96,
+          "qualified_output_bytes": 16577852
+        }
+      },
+      "layout": {
+        "text_symbols": 767,
+        "checked_text_sizes": {
+          "base": 1808,
+          "split": 2568,
+          "blocks64": 2934,
+          "standardhybrid": 3049
+        },
+        "shared_size": 3049
+      }
+    },
+    "ffmpeg-port-sunrast": {
+      "source_revision": "8d27408d4d1f744c4c1203b53a5742f09b6d061d",
+      "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+      "emission": {
+        "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+        "emitted_c_and_headers": 26,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 2,
+      "archive_aliases": 0,
+      "archive_groups": 340,
+      "archive_arm_samples": 680,
+      "runs": {
+        "retained original FFmpeg release tar": {
+          "jobs": 17,
+          "arm_samples": 68,
+          "qualified_output_bytes": 19394234
+        },
+        "retained original FFmpeg Git release": {
+          "jobs": 17,
+          "arm_samples": 68,
+          "qualified_output_bytes": 19394234
+        },
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 17,
+          "arm_samples": 68,
+          "qualified_output_bytes": 19394234
+        }
+      },
+      "complete_output_comparisons": {
+        "official": {
+          "whole_output_comparisons": 34,
+          "bytes_per_side": 19394234
+        },
+        "git": {
+          "whole_output_comparisons": 34,
+          "bytes_per_side": 19394234
+        }
+      }
+    },
+    "ffmpeg-port-sunrast-literals": {
+      "source_revision": "82803865d63958141effc85d6accd82c7ac3e869",
+      "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+      "emission": {
+        "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+        "emitted_c_and_headers": 52,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 6,
+      "archive_aliases": 0,
+      "archive_groups": 644,
+      "archive_arm_samples": 1784,
+      "runs": {
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 32,
+          "arm_samples": 174,
+          "qualified_output_bytes": 29891578
+        }
+      },
+      "layout": {
+        "descriptors": {
+          "ff_sun_trial_c": "000000000007aa90",
+          "ff_sun_trial_old": "000000000007ac20",
+          "ff_sun_trial_literals": "000000000007adb0",
+          "ff_sun_trial_selected": "000000000007af40"
+        }
+      }
+    },
+    "ffmpeg-port-targa": {
+      "source_revision": "d1506629c1354a8cce3daced234f860d6e27460d",
+      "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+      "emission": {
+        "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+        "emitted_c_and_headers": 33,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 2,
+      "archive_aliases": 0,
+      "archive_groups": 260,
+      "archive_arm_samples": 520,
+      "runs": {
+        "retained original FFmpeg release tar": {
+          "jobs": 13,
+          "arm_samples": 52,
+          "qualified_output_bytes": 1793040
+        },
+        "retained original FFmpeg Git release": {
+          "jobs": 13,
+          "arm_samples": 52,
+          "qualified_output_bytes": 1793040
+        },
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 13,
+          "arm_samples": 52,
+          "qualified_output_bytes": 1793040
+        }
+      },
+      "complete_output_comparisons": {
+        "official": {
+          "whole_output_comparisons": 26,
+          "bytes_per_side": 1793040
+        },
+        "git": {
+          "whole_output_comparisons": 26,
+          "bytes_per_side": 1793040
+        }
+      }
+    },
+    "ffmpeg-port-targa-bulk": {
+      "source_revision": "d7e2228b846a7e1c24bd930e3e174a2d7b05af3c",
+      "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+      "emission": {
+        "issuer": "51cc2bed86a2f47908636470682629cc1a4f073f",
+        "emitted_c_and_headers": 66,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 6,
+      "archive_aliases": 0,
+      "archive_groups": 436,
+      "archive_arm_samples": 1224,
+      "runs": {
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 21,
+          "arm_samples": 116,
+          "qualified_output_bytes": 3485096
+        }
+      },
+      "layout": {
+        "descriptors": {
+          "ff_targa_trial_c": "000000000007fcc0",
+          "ff_targa_trial_old": "000000000007fd80",
+          "ff_targa_trial_standard": "000000000007fe40",
+          "ff_targa_trial_selected": "000000000007ff00"
+        }
+      }
+    },
+    "ffmpeg-port-xwd": {
+      "source_revision": "b1852c92a205261ef05edbbfbaa018a4d6d3d21f",
+      "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+      "emission": {
+        "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+        "emitted_c_and_headers": 24,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 6,
+      "archive_aliases": 0,
+      "archive_groups": 800,
+      "archive_arm_samples": 2656,
+      "runs": {
+        "retained original FFmpeg release tar": {
+          "jobs": 12,
+          "arm_samples": 72,
+          "qualified_output_bytes": 59484144
+        },
+        "retained original FFmpeg Git release": {
+          "jobs": 12,
+          "arm_samples": 72,
+          "qualified_output_bytes": 59484144
+        },
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 12,
+          "arm_samples": 72,
+          "qualified_output_bytes": 59484144
+        }
+      },
+      "complete_output_comparisons": {
+        "official": {
+          "whole_output_comparisons": 36,
+          "bytes_per_side": 59484144
+        },
+        "git": {
+          "whole_output_comparisons": 36,
+          "bytes_per_side": 59484144
+        }
+      }
+    },
+    "ffmpeg-port-xwd-tight": {
+      "source_revision": "ea24f0ea14c13835b595f185e8f00353c1c6d834",
+      "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+      "emission": {
+        "issuer": "29176212064cd86d664c2aeecfbbbe8a110623db",
+        "emitted_c_and_headers": 72,
+        "byte_equal": true,
+        "issuer_built_from_public_source": true
+      },
+      "archive_locations": 12,
+      "archive_aliases": 2,
+      "archive_groups": 2160,
+      "archive_arm_samples": 10128,
+      "runs": {
+        "fresh source-built FFmpeg n8.1.1": {
+          "jobs": 64,
+          "arm_samples": 528,
+          "qualified_output_bytes": 530664576
+        },
+        "original registered call counts on freshly built FFmpeg": {
+          "jobs": 16,
+          "arm_samples": 48
+        }
+      },
+      "layout": {
+        "symbols": {
+          "ff_xwd_output": "00000000000504e0",
+          "ff_xwd_get_packet": "0000000000051400",
+          "ff_xwd_read_image": "000000000004ce80",
+          "ff_xwd_put_image": "000000000004e500",
+          "xwd_parse": "00000000000e5f30",
+          "ff_xwd_decoder_native": "00000000002ca080",
+          "ff_xwd_encoder_native": "00000000002ca140",
+          "ff_xwd_decoder_repaired": "00000000002ca200",
+          "ff_xwd_encoder_repaired": "00000000002ca2c0",
+          "ff_xwd_decoder_signed": "00000000002ca380",
+          "ff_xwd_encoder_signed": "00000000002ca440",
+          "ff_xwd_decoder_palette": "00000000002ca500",
+          "ff_xwd_encoder_palette": "00000000002ca5c0",
+          "ff_xwd_decoder_rectangular": "00000000002ca680",
+          "ff_xwd_encoder_rectangular": "00000000002ca740",
+          "ff_xwd_decoder_tight": "00000000002ca800",
+          "ff_xwd_encoder_tight": "00000000002ca8c0",
+          "ff_xwd_decoder": "00000000002ca980",
+          "ff_xwd_encoder": "00000000002caa40",
+          "ff_xwd_parser": "00000000002e6c00"
+        },
+        "parser": "00000000000e5f30"
+      }
+    }
+  },
+  "fresh_build": {
+    "recipe": "Source-stage both historical Lean issuers, build nativeC with Lean 4.19.0, emit the checked C and headers, then compile and link the registered FFmpeg products.",
+    "issuer_source_files_per_revision": 151,
+    "archived_units_required": 0,
+    "original_origin_complete_output_comparisons_per_origin": 120,
+    "complete_output_bytes_per_origin": 89076510,
+    "public_selected_pair_admission": {
+      "b5df8260c": "All four original foundation provider commands refused their historical --inline-private request.",
+      "c6014b6e7": "All four original foundation provider commands refused the historical request. The current loader also refused the original storage declaration."
+    }
+  },
+  "fresh_source_jobs": 189,
+  "fresh_source_arm_samples": 1154,
+  "fresh_source_qualified_output_bytes": 669695612,
+  "retained_original_jobs": 108,
+  "freshly_emitted_c_and_headers": 365
+}
