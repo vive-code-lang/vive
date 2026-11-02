@@ -175,8 +175,12 @@ def public_registered(a,metadata):
                 if not reference or pixels.read_bytes()!=reference:
                     raise ValueError(f'{arm} changed full VC-3 output for {name}')
             checks[name]={'active_bytes':len(reference),'crc32':f'{zlib.crc32(reference):08x}'}
+    clock_films=movies
+    if a.mode=='original-decoder' and not a.all_films:
+        representative='tall' if 'tall' in movies else next(iter(movies))
+        clock_films={representative:movies[representative]}
     cells={}
-    for name,movie in movies.items():
+    for name,movie in clock_films.items():
         expected=None
         def measure(arm):
             nonlocal expected
@@ -249,6 +253,7 @@ def main():
     p.add_argument('--rounds',type=int,default=8)
     p.add_argument('--iterations',type=int,default=65536)
     p.add_argument('--passes',type=int,default=2)
+    p.add_argument('--all-films',action='store_true',help='time each source-built original-decoder film after checking all supplied outputs')
     p.add_argument('--output',type=Path,required=True)
     a=p.parse_args();a.seed=a.seed or [8911,31891]
     if a.cache and a.mode!='direct' and not a.input: p.error('source-built decoder qualification needs --input NAME=MOVIE')

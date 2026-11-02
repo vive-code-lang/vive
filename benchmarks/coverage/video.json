@@ -2103,7 +2103,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/decoder-cohorts.json.gz"
     ],
     "cases": [],
-    "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses. With --capsule, the restored c, vive and public-provider clients consume all four films in one interval. With --cache, stock, previous, before and after run each film separately. Both schedules use eight admitted groups per seed.",
+    "scope": "The restored --capsule clients c, vive and public-provider decode all four original films in one interval. The source-built --cache clients stock, previous, before and after verify the complete decoded bytes and CRCs for all four films, then time the original 256×1536 DNxHR LB film. Pass --all-films to time HR, 4:4:4, interlaced and tall inputs separately under all four source-built programs. Each timed film or combined group uses eight admitted blocks per seed.",
     "replay": {
       "cwd": ".",
       "argv": [
