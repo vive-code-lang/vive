@@ -60,7 +60,8 @@ def selected_arms(sdks, requested, full):
     elif full:
         names = list(sdks)
     else:
-        candidate = "historical" if "historical" in sdks else "after"
+        checked = [name for name in sdks if name not in ("stock", "stock-repeat") and not name.startswith("native-unit-")]
+        candidate = next((name for name in ("historical", "after") if name in checked), checked[0])
         names = ["stock", "stock-repeat", candidate, "native-unit-" + candidate]
     return list(dict.fromkeys(names))
 
@@ -77,15 +78,20 @@ def invoke(binary, job, sample, packet_file, remux, lifetimes, profile=None, val
     assert witness == expected, (binary, job, witness)
     if not profile:
         return witness, None
-    # The termination profile is written after STOP resets the simulator.
-    # Read the explicit in-region dump and its summed per-instruction costs.
+    return witness, marked_instructions(profile)
+
+
+def marked_instructions(profile):
+    # STOP resets the simulator. The named dump retains the measured region.
     marked = Path(str(profile) + ".1")
     lines = marked.read_text().splitlines()
     fields = dict(line.split(": ", 1) for line in lines if line.startswith(("events: ", "summary: ", "totals: ")))
-    assert any(line.startswith("desc: Trigger:") and "SCC lifetime region" in line for line in lines), marked
+    if not any(line.startswith("desc: Trigger:") and "SCC lifetime region" in line for line in lines):
+        raise ValueError(f"{marked} does not contain the SCC lifetime region")
     total = int(fields["totals"])
-    assert fields["events"] == "Ir" and 0 < total < 2**63 and 0 < int(fields["summary"]) < 2**63, (marked, fields)
-    return witness, total
+    if fields["events"] != "Ir" or not (0 < total < 2**63 and 0 < int(fields["summary"]) < 2**63):
+        raise ValueError(f"{marked} has invalid SCC instruction counts {fields}")
+    return total
 
 
 def qualify_public(repo, config, sdk, arms, sample, work):
