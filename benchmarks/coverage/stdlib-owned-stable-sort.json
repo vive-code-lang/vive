@@ -1,0 +1,110 @@
+[
+  {
+    "id": "stdlib-owned-stable-sort-direct",
+    "source": "benchmarks/studies/stdlib/owning_stable_sort/README.md",
+    "title": "Public owning tagged stable sort with direct merge",
+    "metrics": [
+      "marked public owning call guest instructions",
+      "stable tagged output",
+      "checked owner and refusal histories"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/owning_stable_sort/original.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/sources.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/xeon-8573c.json",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/profiles.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Original prepared Words::stable_child and Rust sort_by over 28 suffix and direction frames. The direct merge treatment has its own source and 56 historical language counts. Construction and complete drain are outside the marker.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "direct"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "direct"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-owned-stable-sort-indirect",
+    "source": "benchmarks/studies/stdlib/owning_stable_sort/README.md",
+    "title": "Public owning tagged stable sort with index permutation",
+    "metrics": [
+      "marked public owning call guest instructions",
+      "stable tagged output",
+      "checked owner and refusal histories"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/owning_stable_sort/original.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/sources.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/xeon-8573c.json",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/profiles.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Original prepared Words::stable_child and Rust sort_by over 28 suffix and direction frames. The index permutation treatment has its own source and 56 historical language counts. Construction and complete drain are outside the marker.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "indirect"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "indirect"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-owned-stable-sort-natural",
+    "source": "benchmarks/studies/stdlib/owning_stable_sort/README.md",
+    "title": "Public owning tagged stable sort with natural-run merge",
+    "metrics": [
+      "marked public owning call guest instructions",
+      "stable tagged output",
+      "checked owner and refusal histories"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/owning_stable_sort/original.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/sources.json.gz",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/xeon-8573c.json",
+      "benchmarks/studies/stdlib/owning_stable_sort/results/profiles.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Original prepared Words::stable_child and Rust sort_by over 28 suffix and direction frames. The natural-run merge treatment has its own source and 56 historical language counts. Construction and complete drain are outside the marker.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "natural"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/owning_stable_sort/replay.py",
+        "--treatment",
+        "natural"
+      ]
+    }
+  }
+]
