@@ -15,6 +15,17 @@
 #define VV_HAS_BUILTIN(op) 0
 #endif
 
+/* The checked lane graph supplies unsigned operands of the same width.
+   A min and a max of the same pair can each issue as one instruction. */
+#if VV_HAS_BUILTIN(__builtin_elementwise_min) && VV_HAS_BUILTIN(__builtin_elementwise_max)
+#define VV_LANE_MIN(T, a, b) __builtin_elementwise_min((a), (b))
+#define VV_LANE_MAX(T, a, b) __builtin_elementwise_max((a), (b))
+#else
+#define VV_LANE_PICK(T, pred, a, b) (((T)(pred) & (a)) | (~(T)(pred) & (b)))
+#define VV_LANE_MIN(T, a, b) VV_LANE_PICK(T, (a) < (b), a, b)
+#define VV_LANE_MAX(T, a, b) VV_LANE_PICK(T, (a) > (b), a, b)
+#endif
+
 /* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
 #if defined(__i386__) || defined(__x86_64__)
 #define VV_DIRECT_ROTATE(width) 1

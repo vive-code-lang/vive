@@ -3,6 +3,13 @@ import Vive.Core.Optimize.Loops.Lanes.Body
 
 namespace Vive.Core.Loops.Lanes
 
+/-- Either orientation of the original unsigned comparison can select an
+    extremum. Equal operands produce the same bits for either arm. -/
+def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value → String) : Option String := do
+  let name ← if t.isMinimum yes no then some "VV_LANE_MIN"
+    else if t.isMinimum no yes then some "VV_LANE_MAX" else none
+  return s!"{name}({ty}, {operand t.left}, {operand t.right})"
+
 /-- Clip an iteration count to the maximal non-wrapping prefix whose
     complete elements fit. All capacity calculations subtract before dividing.
     In the clipping branch, the first excluded cursor is at most the last

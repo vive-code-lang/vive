@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
+import Vive.Core.Native.LaneAccess
 import Vive.Core.Optimize.Loops.Channels
 
 namespace Vive.Core.Native.ChannelLoop
@@ -28,6 +29,7 @@ private def node (e : Emitter) (p : Plan) (i : Nat) (term : Term) : String := Id
       | _,_ => v b
     return assign ++ v a ++ " " ++ symbol ++ " " ++ rhs ++ ";"
   | .select t yes no =>
+    if let some x := t.cExtremum? yes no "vec" v then return assign ++ x ++ ";"
     let cmp := match t.cmp with | .eq => "==" | .lt => "<" | .le => "<="
     let a := v (if t.takeTrue then yes else no)
     let b := v (if t.takeTrue then no else yes)
