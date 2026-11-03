@@ -4,6 +4,8 @@
 
 The `loops` stage compares two built Core checkouts. The pass clock times the shared optimizer on an admitted, specialized export graph. The worker clock times C body rendering from its prepared lowering. The complete-export clock launches `nativeC` and writes the generated source to the null device. Clang compilation and generated-program execution are separate measurements. The candidate reports whole-export literal-input and callee-effect costs. Per-procedure clocks isolate topology, scalar facts, recipes, ordered and lane plans, affine schedules and plan selection. A recorded instance name distinguishes an inspected helper from its export root. The reserved constant-hash case follows the actual private `policy_find` worker and counts its fitted metadata and occupied-cell proofs.
 
+Use `--case fresh-owner` to time a joined allocation whose defaults can be omitted. Use `--case channel-recurrence` to time the single instantiated scan worker that carries the independent channels. The stage witness counts the selected allocation or the carried values and expression terms, respectively.
+
 ```sh
 ./benchmarks/bench study core-indexed-range-planning -- --stage loops --list-cases
 ./benchmarks/bench study core-indexed-range-planning -- --stage loops \

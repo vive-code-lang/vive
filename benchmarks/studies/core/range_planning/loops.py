@@ -33,6 +33,8 @@ CASES = {
     "sobel-fused": Case("benchmarks/studies/ffmpeg/sobel_frames/rows.vive", "sobel_icl", "sobel_row", True),
     "planar": Case("benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive", "planar_band", "planar_direct"),
     "owned-utf8": Case("core/bench/utf8/client.vive", "owned", "byte_vector_from_bytes"),
+    "fresh-owner": Case("core/tests/integration/initialization/owners.vive", "filled", "filled"),
+    "channel-recurrence": Case("core/tests/integration/channel_recurrences/rows.vive", "rolling_row", "channel_scan"),
     "hash-probe": Case("core/bench/hash-bound/words.vive", "constant_set", "policy_find"),
     "idct": Case("benchmarks/studies/core/range_planning/idct.vive", "idct_export", "jpeg_idct_equation"),
     "deep-nest": Case("", "probe", "probe"),
