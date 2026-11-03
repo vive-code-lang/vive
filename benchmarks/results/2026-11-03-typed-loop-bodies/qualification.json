@@ -1,0 +1,463 @@
+{
+  "release": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+  "candidate": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+  "workloads": {
+    "suite_revision": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+    "native_cases": 44,
+    "native_kernels": 32,
+    "prior_cases": 39,
+    "added_cases": [
+      "hash-policy-growing-collisions",
+      "wrap-words-phase-fill",
+      "wrap-words-phase-rotate",
+      "wrap-words-phase-grow",
+      "wrap-words-phase-drain"
+    ],
+    "compiler_inputs": 15,
+    "external_compiler_kernels_timed": 5
+  },
+  "seeds": [
+    20261102,
+    7112026
+  ],
+  "hosts": {
+    "m5": {
+      "host": {
+        "system": "Darwin",
+        "architecture": "arm64",
+        "cpu": "Apple M5 Max",
+        "affinity": null
+      },
+      "core_build": "lake build passed",
+      "theorem_declarations": 9879,
+      "theorem_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "ordered_native_frames": 934,
+      "typed_lane_reference_and_native_frames": 65,
+      "floating_environment_probes": 3,
+      "complete_row_fp_status_errno_comparisons": 212992,
+      "rounding_modes": 4,
+      "preflight_benchmark_oracles": {
+        "opt-byte-range-sum": 34146,
+        "compact-mixed": 10732722504617054368,
+        "core-record-root-partial-16-fit": 2,
+        "core-record-root-partial-16-short-second": 35608,
+        "core-activation-frames-32": 330,
+        "core-activation-frames-33": 344,
+        "defradb-docid-early": 4,
+        "defradb-docid-late": 4,
+        "stdlib-utf8-owned-mixed": 2180,
+        "std-slice-ranges-word-overlap-right": 8139752645319095631,
+        "vector-owned-grow": 17468798105447168000,
+        "vector-owned-reserved": 17468798105447168000,
+        "hash-map-owned-grow": 9273591070970305920,
+        "hash-map-iter-owners-consume-sparse": 9541005764123639934,
+        "hash-set-owned-grow-4096": 7763734551318736896,
+        "hash-set-owned-reserved-4096": 7763734551318736896,
+        "btree-split-midpoint": 8042256271583321512,
+        "btree-retain-region-map-half": 4078962580302778368,
+        "wrap-words-head-quarter": 6018630641815716096,
+        "heap-owner-build-pop": 14047983713310151886,
+        "surface-av1-header": 2,
+        "wavpack-sign": 51778635782,
+        "pcm-s16le-copy": 4424,
+        "png-paeth": 4606,
+        "h264-nal-plan-escaped": 280100587241474,
+        "mkv-packet-fifo": 2692,
+        "swscale-planar-yuv420-rgb0": 2048,
+        "defradb-lww-genesis-fields": 1160,
+        "db-docid-v5-stored-journal": 17415714802076100684,
+        "defradb-sha256-parent": 378,
+        "defradb-ordering-sixteen": 4,
+        "defradb-regolith-overlap": 398,
+        "opt-checked-byte-add-full": 20,
+        "opt-checked-byte-add-middle": 20,
+        "opt-checked-byte-add-first": 398,
+        "hash-policy-reserved-collisions": 18031427914614997004,
+        "hash-policy-reserved-dispersed": 5886371227772077550,
+        "hash-policy-growing-collisions": 18031427914614997004,
+        "ffmpeg-transpose-rgba-padded": 320,
+        "ffmpeg-sobel-fused-row": 98,
+        "wrap-words-phase-drain": 6018630641815716096,
+        "wrap-words-phase-fill": 6018630641815716096,
+        "wrap-words-phase-grow": 6018630641815716096,
+        "wrap-words-phase-rotate": 6018630641815716096
+      },
+      "machine_instructions_and_relocations_equal": {
+        "opt_byte_sum": true,
+        "compact": true,
+        "opt_record_root_partial": true,
+        "activation_frames": true,
+        "key_compare": true,
+        "std_primitive_utf8_owned": false,
+        "std_slice_ranges_word": true,
+        "std_vector_owned": true,
+        "std_hash_owned_map": true,
+        "std_hash_iter_owners": true,
+        "std_hash_owned_set": true,
+        "std_btree_bulk": true,
+        "std_btree_retain_region": true,
+        "std_queue_wrap_words": false,
+        "std_queue_heap_owner": true,
+        "surface_av1_header": true,
+        "wavpack": true,
+        "audio_pcm_maps": true,
+        "png": true,
+        "format_nal": true,
+        "mkv_fifo": true,
+        "video_swscale_planar": false,
+        "db_lww_field": true,
+        "db_docid_v5": false,
+        "db_block_sha256": false,
+        "db_ordering": true,
+        "db_regolith_match": true,
+        "checked_byte_lanes": true,
+        "hash_policy_probe": false,
+        "transpose": true,
+        "sobel_rows": false,
+        "std_queue_wrap_phases": false
+      },
+      "emitted_c_equal": {
+        "opt_byte_sum": false,
+        "compact": true,
+        "opt_record_root_partial": true,
+        "activation_frames": true,
+        "key_compare": false,
+        "std_primitive_utf8_owned": false,
+        "std_slice_ranges_word": true,
+        "std_vector_owned": true,
+        "std_hash_owned_map": true,
+        "std_hash_iter_owners": true,
+        "std_hash_owned_set": true,
+        "std_btree_bulk": true,
+        "std_btree_retain_region": true,
+        "std_queue_wrap_words": false,
+        "std_queue_heap_owner": true,
+        "surface_av1_header": true,
+        "wavpack": true,
+        "audio_pcm_maps": true,
+        "png": false,
+        "format_nal": true,
+        "mkv_fifo": true,
+        "video_swscale_planar": false,
+        "db_lww_field": true,
+        "db_docid_v5": false,
+        "db_block_sha256": false,
+        "db_ordering": true,
+        "db_regolith_match": false,
+        "checked_byte_lanes": false,
+        "hash_policy_probe": false,
+        "transpose": true,
+        "sobel_rows": false,
+        "std_queue_wrap_phases": false
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+        },
+        "c_flags": [
+          "-O3",
+          "-mcpu=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "compiler_sources": {
+        "before": {
+          "revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+          "core_tree": "be76fcbef711a8e188e51c4d7508e7407e78a1b8",
+          "core_dirty": false,
+          "storage_directive": false
+        },
+        "after": {
+          "revision": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+          "core_tree": "824580f2164e68c11fdf66b26377973e9212cf55",
+          "core_dirty": false,
+          "storage_directive": false
+        }
+      }
+    },
+    "xeon": {
+      "host": {
+        "system": "Linux",
+        "architecture": "x86_64",
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "affinity": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "core_build": "lake build passed",
+      "theorem_declarations": 9879,
+      "theorem_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "ordered_native_frames": 934,
+      "typed_lane_reference_and_native_frames": 65,
+      "floating_environment_probes": 3,
+      "complete_row_fp_status_errno_comparisons": 212992,
+      "rounding_modes": 4,
+      "preflight_benchmark_oracles": {
+        "opt-byte-range-sum": 34146,
+        "compact-mixed": 10732722504617054368,
+        "core-record-root-partial-16-fit": 2,
+        "core-record-root-partial-16-short-second": 35608,
+        "core-activation-frames-32": 330,
+        "core-activation-frames-33": 344,
+        "defradb-docid-early": 4,
+        "defradb-docid-late": 4,
+        "stdlib-utf8-owned-mixed": 2180,
+        "std-slice-ranges-word-overlap-right": 8139752645319095631,
+        "vector-owned-grow": 17468798105447168000,
+        "vector-owned-reserved": 17468798105447168000,
+        "hash-map-owned-grow": 9273591070970305920,
+        "hash-map-iter-owners-consume-sparse": 9541005764123639934,
+        "hash-set-owned-grow-4096": 7763734551318736896,
+        "hash-set-owned-reserved-4096": 7763734551318736896,
+        "btree-split-midpoint": 8042256271583321512,
+        "btree-retain-region-map-half": 4078962580302778368,
+        "wrap-words-head-quarter": 6018630641815716096,
+        "heap-owner-build-pop": 14047983713310151886,
+        "surface-av1-header": 2,
+        "wavpack-sign": 51778635782,
+        "pcm-s16le-copy": 4424,
+        "png-paeth": 4606,
+        "h264-nal-plan-escaped": 280100587241474,
+        "mkv-packet-fifo": 2692,
+        "swscale-planar-yuv420-rgb0": 2048,
+        "defradb-lww-genesis-fields": 1160,
+        "db-docid-v5-stored-journal": 17415714802076100684,
+        "defradb-sha256-parent": 378,
+        "defradb-ordering-sixteen": 4,
+        "defradb-regolith-overlap": 398,
+        "opt-checked-byte-add-full": 20,
+        "opt-checked-byte-add-middle": 20,
+        "opt-checked-byte-add-first": 398,
+        "hash-policy-reserved-collisions": 18031427914614997004,
+        "hash-policy-reserved-dispersed": 5886371227772077550,
+        "hash-policy-growing-collisions": 18031427914614997004,
+        "ffmpeg-transpose-rgba-padded": 320,
+        "ffmpeg-sobel-fused-row": 98,
+        "wrap-words-phase-drain": 6018630641815716096,
+        "wrap-words-phase-fill": 6018630641815716096,
+        "wrap-words-phase-grow": 6018630641815716096,
+        "wrap-words-phase-rotate": 6018630641815716096
+      },
+      "machine_instructions_and_relocations_equal": {
+        "opt_byte_sum": true,
+        "compact": true,
+        "opt_record_root_partial": true,
+        "activation_frames": true,
+        "key_compare": true,
+        "std_primitive_utf8_owned": false,
+        "std_slice_ranges_word": true,
+        "std_vector_owned": true,
+        "std_hash_owned_map": true,
+        "std_hash_iter_owners": true,
+        "std_hash_owned_set": true,
+        "std_btree_bulk": true,
+        "std_btree_retain_region": true,
+        "std_queue_wrap_words": true,
+        "std_queue_heap_owner": true,
+        "surface_av1_header": true,
+        "wavpack": true,
+        "audio_pcm_maps": true,
+        "png": true,
+        "format_nal": true,
+        "mkv_fifo": true,
+        "video_swscale_planar": false,
+        "db_lww_field": true,
+        "db_docid_v5": false,
+        "db_block_sha256": false,
+        "db_ordering": true,
+        "db_regolith_match": true,
+        "checked_byte_lanes": true,
+        "hash_policy_probe": false,
+        "transpose": true,
+        "sobel_rows": false,
+        "std_queue_wrap_phases": true
+      },
+      "emitted_c_equal": {
+        "opt_byte_sum": false,
+        "compact": true,
+        "opt_record_root_partial": true,
+        "activation_frames": true,
+        "key_compare": false,
+        "std_primitive_utf8_owned": false,
+        "std_slice_ranges_word": true,
+        "std_vector_owned": true,
+        "std_hash_owned_map": true,
+        "std_hash_iter_owners": true,
+        "std_hash_owned_set": true,
+        "std_btree_bulk": true,
+        "std_btree_retain_region": true,
+        "std_queue_wrap_words": false,
+        "std_queue_heap_owner": true,
+        "surface_av1_header": true,
+        "wavpack": true,
+        "audio_pcm_maps": true,
+        "png": false,
+        "format_nal": true,
+        "mkv_fifo": true,
+        "video_swscale_planar": false,
+        "db_lww_field": true,
+        "db_docid_v5": false,
+        "db_block_sha256": false,
+        "db_ordering": true,
+        "db_regolith_match": false,
+        "checked_byte_lanes": false,
+        "hash_policy_probe": false,
+        "transpose": true,
+        "sobel_rows": false,
+        "std_queue_wrap_phases": false
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+        },
+        "c_flags": [
+          "-O3",
+          "-march=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "compiler_sources": {
+        "before": {
+          "revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+          "core_tree": "be76fcbef711a8e188e51c4d7508e7407e78a1b8",
+          "core_dirty": false,
+          "storage_directive": false
+        },
+        "after": {
+          "revision": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+          "core_tree": "824580f2164e68c11fdf66b26377973e9212cf55",
+          "core_dirty": false,
+          "storage_directive": false
+        }
+      },
+      "core_loop_suite": "make test-core-loops passed",
+      "hash_histories": {
+        "source": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+        "issuer": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+        "tools": {
+          "vive": 53311792,
+          "nativeC": 51517176
+        },
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+        "cases": 672,
+        "reference": "64 bound histories",
+        "indirect_calls": {
+          "rotate_map": 0,
+          "constant_map": 0,
+          "rotate_set": 0,
+          "constant_set": 0
+        },
+        "crossed": "$RUN/crossed.vive:3: 'incoming': expected ConstantBuilder, found RotateBuilder"
+      },
+      "owned_utf8_histories": {
+        "source": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+        "issuer": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+        "checked": "checked 168 procedures",
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+        "ordinary": 15412,
+        "denials": 1475,
+        "reached_transfer": 15738,
+        "setup_refusals": 1149,
+        "growth_refusals": 326,
+        "unchanged_backings": 15738,
+        "outcome_tags": {
+          "0": 10225,
+          "2": 3,
+          "1": 2958,
+          "3": 2552
+        },
+        "reference": "153 complete owned text frames",
+        "rejections": {
+          "check": "$VIVE/core/bench/utf8-owned-bytes/borrowed.vive:7: 'text' has a live read span or reference (still_borrowed/2: call utf8_string_clear text else viewed)",
+          "reference": "$VIVE/core/bench/utf8-owned-bytes/borrowed.vive:7: 'text' has a live read span or reference (still_borrowed/2: call utf8_string_clear text else viewed)",
+          "export": "$VIVE/core/bench/utf8-owned-bytes/borrowed.vive: $VIVE/core/bench/utf8-owned-bytes/borrowed.vive:7: 'text' has a live read span or reference (still_borrowed/2: call utf8_string_clear text else viewed)"
+        }
+      },
+      "timing_affinity": {
+        "pinned_logical_cpu": 6,
+        "sibling_cpu": 7,
+        "sibling_activity": {
+          "clocks-20261102": {
+            "total_ticks": 2703,
+            "idle_or_iowait_ticks": 2656
+          },
+          "clocks-7112026": {
+            "total_ticks": 2617,
+            "idle_or_iowait_ticks": 2581
+          },
+          "downstream-20261102": {
+            "total_ticks": 3278,
+            "idle_or_iowait_ticks": 3214
+          },
+          "downstream-7112026": {
+            "total_ticks": 3252,
+            "idle_or_iowait_ticks": 3158
+          },
+          "native-20261102": {
+            "total_ticks": 1015,
+            "idle_or_iowait_ticks": 946
+          },
+          "native-7112026": {
+            "total_ticks": 1020,
+            "idle_or_iowait_ticks": 1007
+          }
+        }
+      }
+    }
+  },
+  "native_regressions_over_5_percent": {
+    "m5": [],
+    "xeon": []
+  },
+  "at_least_25_percent_over_both_controls_across_hosts_and_seeds": [],
+  "complete_export_increases_over_5_percent": {
+    "m5": [],
+    "xeon": [
+      "planar"
+    ]
+  },
+  "host_decision_reports_match_after_path_normalization": true
+}

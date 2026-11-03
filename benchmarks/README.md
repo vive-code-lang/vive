@@ -13,6 +13,8 @@ The [32-case unification comparison](results/2026-11-02-curated/README.md) took 
 
 The [checked SSA study](results/2026-11-03-checked-ssa/README.md) measures procedure construction and complete C export. It includes a stage profile for PNG and a comparison of every observed bounds decision. The [Core compile-time comparison](results/2026-11-03-core-compile-time/README.md) measures faster SSA construction on linked modules and wide frames, with byte-for-byte C and Rust output comparisons.
 
+The [typed loop and container comparison](results/2026-11-03-typed-loop-bodies/README.md) separates runtime, Core optimization, C export and Clang compilation across 44 native cases on M5 Max and Xeon 8573C.
+
 The first run builds the checked-out Core compiler and native products as needed. The last command reuses the build on the same host. The runner needs Python 3.11 or later, Lake, Clang, clang++ and rustc. It can use the matching Lean toolchain in `.research-cache/toolchains/` or one selected with `--lake`. Use a full checkout so the original workload sources and fixtures are available.
 
 | Area | Native cases | Operations |
