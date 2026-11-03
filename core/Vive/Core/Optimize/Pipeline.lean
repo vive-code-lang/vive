@@ -38,7 +38,7 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
 structure Procedure extends CallBounds.Worker where
   bitDemand : BitDemand.Plan := {}
   callContext : Option ContextCalls.Choice := none
-  freshOwners : Std.HashSet Nat := {}
+  freshOwners : Initialization.Plan := {}
   inlineCalls : List Nat := []
   bounds : Array BoundsAt
   checkedInputs : Option (List Nat)

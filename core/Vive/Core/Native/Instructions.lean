@@ -302,10 +302,17 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
     return success (String.intercalate " " assigns)
   | .alloc i n =>
-    let allocation := if e.freshOwners.contains pc then "vv_owner_overwrite" else "vv_owner_new"
+    let defaults := e.freshOwners[pc]?
+    let allocation := if defaults.isSome then "vv_owner_overwrite" else "vv_owner_new"
     let allocate := s!"{allocation}(&{r i}, {a n})"
-    if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
-    return cond allocate yes no
+    let zeros := (defaults.getD []).map fun (lo,hi) =>
+      if hi == lo+1 then s!"{r i}.data[{lo}] = 0;"
+      else s!"(memset)({r i}.data + {lo}, 0, {hi-lo} * sizeof(uint64_t));"
+    if e.banked then
+      let test := s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate
+      return guarded test (String.intercalate " " (zeros ++ [s!"vv_issue_owner({e.bank i}, &{r i});"]))
+    if zeros.isEmpty then return cond allocate yes no
+    return guarded allocate (String.intercalate " " zeros)
   | .fromWords i words =>
     let initial := if words.isEmpty then "NULL" else
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"

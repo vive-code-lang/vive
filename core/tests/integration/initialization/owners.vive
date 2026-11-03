@@ -47,3 +47,32 @@ discard:
 failed:
   return err
 end
+
+# A dynamic read can observe every offset. Only the gap in the definite
+# writes still needs its allocation default.
+proc gap in val index:word result?:word ok = result err =
+  locals data:owner
+  owner.new data 6 ?
+  owner.store data 0 5 else discard
+  owner.store data 3 8 else discard
+  owner.store data 4 9 else discard
+  owner.store data 5 10 else discard
+  owner.load result data index else discard
+  drop data
+  return ok
+discard:
+  drop data
+  return err
+end
+
+proc mostly_zero in val index:word result?:word ok = result err =
+  locals data:owner
+  owner.new data 6 ?
+  owner.store data 5 10 else discard
+  owner.load result data index else discard
+  drop data
+  return ok
+discard:
+  drop data
+  return err
+end

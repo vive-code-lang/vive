@@ -81,18 +81,50 @@ private def advances (program : Procedures) (words : Nat) (point : Point) : Opti
       if i == point.owner then
         let at_ := offset.toNat
         if at_ ≥ words then return [next no]
-        guard (point.written.contains at_)
         return [next yes]
     | _ => pure ()
     guard (!op.foldOperands false (fun hit _ i => hit || i == point.owner) (fun hit _ => hit))
     return (Instr.successors ins).map next
 
-private def closes (program : Procedures) (p : CheckedProc) (owner words start : Nat) : Bool := Id.run do
+abbrev ZeroRanges := List (Nat × Nat)
+abbrev Plan := Std.HashMap Nat ZeroRanges
+
+private structure Observed where
+  reads : Std.HashSet Nat := {}
+  /-- Intersection of completed writes at every opaque use or publication. -/
+  escapes : Option Written := none
+
+/-- Missing defaults are emitted on allocation success, before any branch can
+    replace one. Distinguish a literal observation from publication of the
+    whole owner. Preserve demand-zero allocation for default-heavy storage. -/
+private def Observed.ranges (o : Observed) (words : Nat) : Option ZeroRanges := Id.run do
+  let sparse := o.reads.toList.filter fun i => o.escapes.all (·.contains i)
+  let missing := sparse.length + o.escapes.elim 0 (fun w => words-w.size)
+  if missing == 0 then return some []
+  -- Charge an explicit zero store and its possible first touch against the
+  -- default stores the overwrite route can avoid.
+  if missing > words-missing then return none
+  let mut ranges := sparse.map fun i => (i,i+1)
+  if let some w := o.escapes then
+    let mut at_ := w.contiguous
+    for i in w.other.toList.mergeSort do
+      if at_ < i then ranges := (at_,i) :: ranges
+      at_ := i+1
+    if at_ < words then ranges := (at_,words) :: ranges
+  let mut merged : ZeroRanges := []
+  for (lo,hi) in ranges.mergeSort (fun a b => a.1 ≤ b.1) do
+    match merged with
+    | (first,last) :: rest =>
+      if lo ≤ last then merged := (first,max hi last) :: rest else merged := (lo,hi) :: merged
+    | [] => merged := [(lo,hi)]
+  return some merged.reverse
+
+private def defaults (program : Procedures) (p : CheckedProc) (owner words start : Nat) : Option ZeroRanges := Id.run do
   let mut pending : List Point := [{proc := p, pc := start, owner}]
   let mut seen : Std.HashMap (List (String × Nat) × Nat × Nat) Written := {}
-  -- A long or repeatedly weakening solve simply retains zero initialization.
+  let mut observed : Observed := {}
   for _ in [:(4 * p.code.size + 1)] do
-    let point :: rest := pending | return true
+    let point :: rest := pending | return observed.ranges words
     pending := rest
     let key := (point.stack,point.pc,point.owner)
     let mut state := point.written
@@ -100,17 +132,25 @@ private def closes (program : Procedures) (p : CheckedProc) (owner words start :
       state := old.meet state
       if state.size == old.size then continue
     seen := seen.insert key state
-    let some successors := advances program words {point with written := state} | return false
-    pending := successors ++ pending
-  return pending.isEmpty
+    if let some (.step (.load _ src (.lit i)) ..) := point.proc.code[point.pc]? then
+      if src == point.owner && i.toNat < words && !state.contains i.toNat then
+        observed := {observed with reads := observed.reads.insert i.toNat}
+    if let some successors := advances program words {point with written := state} then
+      pending := successors ++ pending
+    else
+      let common := observed.escapes.elim state (·.meet state)
+      if common.size == 0 then return none
+      observed := {observed with escapes := some common}
+  return if pending.isEmpty then observed.ranges words else none
 
-/-- Successful allocation sites whose physical default writes have no
-    observable consumer. Allocation itself and its checked outcomes survive. -/
-def select (program : Thunk (Std.HashMap String CheckedProc)) (p : CheckedProc) : Std.HashSet Nat := Id.run do
+/-- Each entry lists the original default words that still need a physical
+    store. Unlisted sites retain the original allocator and zero policy. -/
+def select (program : Thunk (Std.HashMap String CheckedProc)) (p : CheckedProc) : Plan := Id.run do
   let mut result := {}
   for h : pc in [:p.code.size] do
     if let .step (.alloc owner (.lit words)) start _ := p.code[pc] then
-      if words != 0 && closes program p owner words.toNat start then result := result.insert pc
+      if words != 0 then
+        if let some ranges := defaults program p owner words.toNat start then result := result.insert pc ranges
   return result
 
 end Vive.Core.Initialization
