@@ -52,6 +52,7 @@ def prepare(folder, compiler):
                 stem = f"{group}-{rows}-{cols}-{pad}-{size}"
                 src = folder / f"{stem}.vive"
                 src.write_text(source(rows, cols, pad, size))
+                start = len(products)
                 for tile in (1, 2, 4, 8, 16, 32):
                     # Ask only for widths the portable geometry offers.
                     lanes, line = 16 // size, 64 // size
@@ -67,8 +68,11 @@ def prepare(folder, compiler):
                     # A sample is meaningful only if lowering used the requested tile.
                     unit = (folder / f"{name}.c").read_text()
                     if f"aff_row_start + {tile};" not in unit:
+                        (folder / f"{name}.c").unlink()
                         continue
                     products.append(name)
+                if len(products) - start < 2:
+                    raise ValueError(f"fewer than two legal tile treatments for {stem}")
     (folder/"products.json").write_text(json.dumps(products)+"\n")
 
 

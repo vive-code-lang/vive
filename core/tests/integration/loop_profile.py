@@ -65,6 +65,20 @@ fn main() {
             ok = fn(data,16,start,stop,ctypes.byref(output))
             expected = sum(range(start,stop)) if start>=stop or stop<=16 else None
             assert (ok,output.value)==(expected is not None,expected if expected is not None else 12345)
+    # One target calibration applies across procedures. A deployment can
+    # supply a cost for an individual procedure without changing its ABI.
+    transpose = CORE.parent/'benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive'
+    def tile_width():
+        report = json.loads(emit([BIN/'vive', 'loops', transpose, 'transpose_rgba', '--json'], measured))
+        tile, = [o['tiling'] for o in report['profiles'][0]['plan']['offers']
+                 if o['kind']=='affine' and o['disposition']=='selected']
+        return tile['width']
+    path.write_text("transpose\t*\tc\t4\t2\tfull\t100\ntranspose\t*\tc\t4\t8\tfull\t900\n"
+                    "transpose\t*\tc\t4\t8\tboth\t1\n")
+    assert tile_width() == 2
+    with path.open('a') as profile:
+        profile.write("transpose\ttranspose_rgba\tc\t4\t8\tfull\t100\n")
+    assert tile_width() == 8
     print('800 profiled C and Rust range outcomes matched')
 
 
