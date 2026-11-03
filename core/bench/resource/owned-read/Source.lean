@@ -48,15 +48,15 @@ private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matc
     | [] => .ok (.returned (gen == received) (matchingSlots gen received),mem)
     | k :: tail => Machine.exec p policy fuel ⟨k.caller.proc, if gen == received then k.yes else k.no,
         restoreArgs k.caller.slots k.args (restoreParents k.parents (matchingSlots gen received))⟩ tail mem := by
-  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
+  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
   change code = matched at body
-  subst code
+  subst body
   by_cases same : gen = received
   · subst received
-    cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
+    cases stack <;> simp [Machine.exec,Machine.advance,CheckedProc.code,matched,runOp,matchingSlots,readArg,liveAt,
        Vive.Core.IR.Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
   · have h : (gen == received) = false := beq_eq_false_iff_ne.mpr same
-    cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
+    cases stack <;> simp [Machine.exec,Machine.advance,CheckedProc.code,matched,runOp,matchingSlots,readArg,liveAt,
        Vive.Core.IR.Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- The actual library comparison preserves the affine generation and chooses the
@@ -114,11 +114,11 @@ theorem recycle_generation (p : Checked) (d : CheckedProc) (body : d.code = rene
     (policy : RunPolicy) (mem : Memory) (view : Value) (g : UInt64) :
     Machine.exec p policy 7 ⟨d,0,renewIn view g⟩ [] mem =
     .ok (.returned (decide (g < 18446744073709551615)) (renewOut view g), mem) := by
-  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
+  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
   change code = renewed at body
-  subst code
+  subst body
   by_cases room : g < 18446744073709551615 <;>
-    simp [Machine.exec,Machine.advance,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
+    simp [Machine.exec,Machine.advance,CheckedProc.code,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
        Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- Map each public receipt procedure to the type of operation it consumes

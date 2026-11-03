@@ -1,115 +1,154 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.WordFacts
-import Vive.Core.IR.ValueIdentity
-import Vive.Core.IR.WordOperands
+import Vive.Core.SSA.Coalescing
+import Vive.Core.SSA.Arguments
 import Vive.Core.Optimize.Effects
 import Vive.Core.Instantiation.Callees
 
-namespace Vive.Core.Optimizer
+namespace Vive.Core.Optimizer.WordPropagation
 
 open Vive.Analysis
 
-namespace WordPropagation
+private abbrev Facts := SSA.Environment
 
-private structure State where
-  words : WordFacts.Facts
-  identities : IR.ValueIdentity.Facts
-  deriving BEq, Inhabited
+private instance : BEq Facts where
+  beq a b := a.size == b.size && a.toList.all fun (v,n) => b[v]? == some n
 
-private def State.meet (a b : State) : State :=
-  ⟨WordFacts.meet a.words b.words, IR.ValueIdentity.meet a.identities b.identities⟩
+private def meet (a b : Facts) : Facts :=
+  a.filter fun v n => b[v]? == some n
 
-private def State.read (s : State) : Arg → Arg
+private def read (g : SSA.Graph) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
+  match a with
   | .reg i =>
-    let slot := IR.ValueIdentity.representative s.identities i
-    WordFacts.substArg s.words (.reg slot)
-  | a => a
+    match (g.valueAt? pc i).bind (SSA.Environment.read facts) with
+    | some n => .lit n
+    | none => g.operand pc a
+  | .lit _ => a
 
-@[specialize] private def rewrite (g : Arg → Arg) : Instr → Instr
-  | .step op yes no =>
-    let step := fun (o : Op) => (.step o yes no : Instr)
-    match op.mapWordReads g with
-    | o@(.bin f d a b) => step ((WordFacts.foldBin f a b).elim o (.set d))
-    | o@(.cmp c a b) => (WordFacts.foldCmp c a b).elim (step o) fun ok => .jump (if ok then yes else no)
-    | .countZeros side d (.lit n) => step (.set d (.lit (side.count n)))
-    | o => step o
-  | i => i
+private def same (g : SSA.Graph) (pc : Nat) (a b : Arg) : Bool :=
+  match a,b with
+  | .reg x,.reg y => (g.valueAt? pc x).any fun v => v != .vacant && g.valueAt? pc y == some v
+  | _,_ => a == b
 
-@[inline] private def transferWords (s : WordFacts.Facts) (op : Op) (ok : Bool)
-    (changed : Unit → List Nat) : WordFacts.Facts :=
-  match op with
-  | .set d (.reg src) => s.setIfInBounds d s[src]?.join
-  | .set d (.lit n) => s.setIfInBounds d (some n)
-  | .move a b => (s.setIfInBounds a none).setIfInBounds b s[a]?.join
-  | .cmp .eq a b => if ok then WordFacts.onEqual s a b else s
-  | _ => (changed ()).foldl (fun facts i => facts.setIfInBounds i none) s
+private def rewrite (g : SSA.Graph) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
+  let .step original yes no := ins | return (ins,false)
+  let word := fun a => show StateM Bool Arg from do
+    let r := read g pc facts a
+    if r != a then set true
+    return r
+  let (op,changed) := (original.traverse (fun _ s => pure s) word).run false
+  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
+  match op,original with
+  | .bin f d a b, .bin _ _ x y =>
+    if let some v := WordFacts.foldBin f a (if same g pc x y then a else b) then return folded (.set d v)
+  | .cmp c a b, .cmp _ x y =>
+    if let some ok := WordFacts.foldCmp c a (if same g pc x y then a else b) then
+      return (.jump (if ok then yes else no), true)
+  | .countZeros side d (.lit n), _ => return folded (.set d (.lit (side.count n)))
+  | .select f d a b x y, _ =>
+    if let some ok := WordFacts.foldCmp f a b then return folded (.set d (if ok then x else y))
+  | _,_ => pure ()
+  return (.step op yes no,changed)
 
-private def transfer (inputs : InputPlan) (s : State) (original : Instr) (op : Op) (ok : Bool) : State :=
-  let changed := writes inputs s.words.size op ok
-  let words := transferWords s.words op ok fun _ => changed
-  match original, op with
-  -- Keep the copy even when the rewritten source is a literal. Different
-  -- literals on two paths can still establish the same equality at the join.
-  | .step (.set d (.reg src)) .., _ => ⟨words, IR.ValueIdentity.copy s.identities d src⟩
-  | _, .move src dst =>
-    ⟨words, IR.ValueIdentity.forget (IR.ValueIdentity.copy s.identities dst src) [src]⟩
-  | _, .cmp .eq (.reg i) (.lit n) | _, .cmp .eq (.lit n) (.reg i) =>
-    if ok then
-      ⟨(IR.ValueIdentity.members s.identities i).foldl (fun w j => w.setIfInBounds j (some n)) words,
-       s.identities⟩
-    else s
-  | _, _ => ⟨words, IR.ValueIdentity.forget s.identities changed⟩
+private def bindResult (site : SSA.Site) (out : Facts) (pc slot : Nat) (n : UInt64) : Facts :=
+  let v := SSA.Value.result pc slot true
+  if site.results.contains v then out.insert v n else out
 
-private def savedPair (code : Array Instr) : Instr → Instr
-  | ins@(.step (.bank (.save s a)) next _) =>
-    match code[next]? with
-    | some (.step (.bank (.restore dst src)) yes _) => if s == src then .step (.set dst a) yes yes else ins
-    | _ => ins
-  | ins => ins
+private def transfer (g : SSA.Graph) (pc : Nat) (s : Facts) (original : Instr)
+    (rewritten : Instr) (exit : SSA.Exit) : Facts := Id.run do
+  if exit == .preflight then return g.enter (.from pc exit) s
+  let ok := exit == .success
+  let mut out := s
+  let site := g.sites[pc]!
+  for v in site.results do
+    if let .result _ _ side := v then
+      if side == ok then out := out.erase v
+  if ok then
+    match rewritten with
+    | .step (.set d (.lit n)) .. => out := bindResult site out pc d n
+    | .step (.divmod q r (.lit a) (.lit b)) .. =>
+      if b != 0 then out := bindResult site (bindResult site out pc q (a / b)) pc r (a % b)
+    | _ => pure ()
+    if let .step (.cmp .eq a b) .. := original then
+      for (src,other) in [(a,b),(b,a)] do
+        if let .reg i := src then
+          if let some v := g.valueAt? pc i then
+            if let .lit n := read g pc s other then out := out.insert v n
+  return g.enter (.from pc exit) out
 
-/-- Facts belong to the checked graph on which they were solved. Consumers
-    can query the incoming value or materialize those reads at stable PCs. -/
+private def successors (q : CheckedProc) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
+  let ins := q.code[pc]!
+  let (changed,_) := rewrite q.graph pc s ins
+  let edge := fun (dst : Nat) exit => (dst,transfer q.graph pc s ins changed exit)
+  match ins,changed with
+  | .step (.cmp c a b) yes no,.jump _ =>
+    -- Both outcomes may name the same successor. An equality on its true edge
+    -- is usable only if this particular evaluation was folded to true.
+    let x := read q.graph pc s a
+    let y := if same q.graph pc a b then x else read q.graph pc s b
+    let ok := (WordFacts.foldCmp c x y).getD false
+    return [edge (if ok then yes else no) (if ok then .success else .refusal)]
+  | _,.jump dst => return [edge dst .success]
+  | _,.step op yes no =>
+    let mut edges := [edge yes .success]
+    if op.canTakeFailure then edges := edge no .refusal :: edges
+    if op matches .call _ _ _ (_ :: _) then edges := edge no .preflight :: edges
+    return edges
+  | _,_ => return []
+
+private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
+  let .step (.bank (.save s a)) next _ := ins | none
+  let .step (.bank (.restore dst src)) yes _ ← code[next]? | none
+  guard (s == src)
+  return .step (.set dst a) yes yes
+
 structure Plan (q : CheckedProc) where
-  private carrier : Type
-  private read : carrier → Arg → Arg
-  private states : Array (Option carrier)
+  private states : Array (Option Facts)
 
-@[specialize] private def solve [BEq α] [Inhabited α] (q : CheckedProc) (entry : α)
-    (meet : α → α → α) (read : α → Arg → Arg) (step : α → Instr → Op → Bool → α) :
-    Option (Plan q) :=
-  let next := fun pc s =>
-    let ins := q.code[pc]!
-    Instr.edges (rewrite (read s) ins) s (step s ins)
-  match forward q.code.size entry meet next with
-  | some states => some ⟨α, read, states⟩
-  | none => none
-
-/-- The copy-free domain needs only the literal array. Both domains run the
-    same edge solver, folds, and materializer. Only checked word copies create
-    nontrivial identities. -/
-def analyze (q : CheckedProc) (inputs : InputPlan) : Option (Plan q) :=
-  let words := Array.replicate q.decl.slots.length none
-  if q.code.any (fun i => i matches .step (.set _ (.reg _)) ..) then
-    solve q (State.mk words IR.ValueIdentity.empty) State.meet State.read (transfer inputs)
-  else
-    solve q words WordFacts.meet WordFacts.substArg fun s _ op ok =>
-      transferWords s op ok fun _ => writes inputs s.size op ok
+def analyze (q : CheckedProc) : Option (Plan q) :=
+  (forward q.code.size (q.graph.enter .entry {}) meet (successors q)).map Plan.mk
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
-  (plan.states[pc]?.join).elim a fun s => plan.read s a
+  (plan.states[pc]?.join).elim a fun f => read q.graph pc f a
 
-def Plan.materialize (plan : Plan q) : CheckedProc :=
-  let code := q.code.zipWith (fun ins s => s.elim (.ret false) (fun f => rewrite (plan.read f) ins)) plan.states
-  {q with code := code.map (savedPair code)}
+def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.run do
+  let mut code := q.code
+  let mut changed := false
+  for h : pc in [:q.code.size] do
+    let original := q.code[pc]
+    let (ins,edit) := match plan.states[pc]! with
+      | some facts => rewrite q.graph pc facts original
+      | none => (.ret false, !(original matches .ret false))
+    if edit then
+      changed := true
+      code := code.set! pc ins
+  let before := code
+  for h : pc in [:before.size] do
+    if let some ins := savedPair before before[pc] then
+      changed := true
+      code := code.set! pc ins
+  if let some coalesced := SSA.coalesce q code then
+    return q.withCode coalesced (inputs.getD · [])
+  return if changed then q.withCode code (inputs.getD · []) else q
 
-end WordPropagation
+end Vive.Core.Optimizer.WordPropagation
 
-def constants (q : CheckedProc) (retained : InputPlan) : CheckedProc :=
-  (WordPropagation.analyze q retained).elim q (·.materialize)
+namespace Vive.Core.Optimizer
+
+def constants (q : CheckedProc) (inputs : InputPlan) : CheckedProc :=
+  let q := if q.code.any (fun | .step (.call name _ _ _) .. => !(inputs.getD name []).isEmpty | _ => false)
+    then q.withCode q.code (inputs.getD · []) else q
+  (WordPropagation.analyze q).elim q (·.materialize inputs)
 
 def prune (p : CheckedProc) : Result CheckedProc := do
   if p.code.isEmpty then return p
   let mask ← p.reachableMask
-  return {p with code := p.code.zipWith (fun i live => if live then i else .ret false) mask}
+  let mut code := p.code
+  let mut changed := false
+  for h : pc in [:p.code.size] do
+    if !mask[pc]! && !(p.code[pc] matches .ret false) then
+      changed := true
+      code := code.set! pc (.ret false)
+  return if changed then p.withCode code else p
 
 end Vive.Core.Optimizer

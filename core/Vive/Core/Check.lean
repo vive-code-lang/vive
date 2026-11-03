@@ -57,9 +57,9 @@ private def checkBindings (p : Program) (rechecking : Bool)
     | some source => source.linkMethods scope sourceMethods
   -- Resolve each body once. Retain errors in declaration order while making
   -- the actual exits of a later callee available to an earlier caller.
-  let resolved := p.procs.map fun d => show Result (CheckedProc × Proc) from do
+  let resolved := p.procs.map fun d => show Result (Proc × Array Instr × Proc) from do
     if d.foreignSymbol.isSome || d.isMethod then
-      return ({ decl := d, code := #[] }, d)
+      return (d, #[], d)
     let d ← Check.dispatch bodyCalls d
     let d ← ScalarInputs.expandLiterals d
     let d ← ScalarOutputs.expand bodyCalls d
@@ -70,17 +70,18 @@ private def checkBindings (p : Program) (rechecking : Bool)
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
       code := code.push (← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line))
-    return ({ decl := d, code }, body)
+    return (d, code, body)
   let mut withoutErr : Std.HashSet String := {}
   for result in resolved do
-    if let .ok (proc, _) := result then
-      if !proc.code.isEmpty && !proc.code.any (fun ins => ins matches .ret false) then
-        withoutErr := withoutErr.insert proc.decl.name
+    if let .ok (decl, code, _) := result then
+      if !code.isEmpty && !code.any (fun ins => ins matches .ret false) then
+        withoutErr := withoutErr.insert decl.name
+  let signatures := SSA.signatures p.procs
   let procs ← resolved.mapM fun result => do
-    let (proc, body) ← result
-    if proc.decl.foreignSymbol.isSome || proc.decl.isMethod then return proc
-    let (unwind, occupied) ← Check.flow p body proc.code withoutErr
-    return {proc with unwind, occupied}
+    let (decl, code, body) ← result
+    if decl.foreignSymbol.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
+    let (unwind, occupied) ← Check.flow p body code withoutErr
+    return CheckedProc.ofCode decl code unwind occupied signatures
   let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
   let specialized := methods.any (·.2.hasDefault)
   unless specialized do ScalarInputs.checkCalls checked p.procs

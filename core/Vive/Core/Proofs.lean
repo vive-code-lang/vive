@@ -9,6 +9,7 @@ import Vive.Core.ScalarForwarding
 import Vive.Core.ForeignWords
 import Vive.Core.CallBounds
 import Vive.Core.Difference.Reference
+import Vive.Core.SSA.Correctness
 import Vive.Core.ReadWindowBounds
 import Vive.Core.Optimize.LoadRuns
 import Vive.Core.FixedByteBounds

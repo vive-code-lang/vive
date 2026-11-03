@@ -120,7 +120,7 @@ test-core-linked-calls:
 	$(PYTHON) core/tests/integration/linked_calls.py
 
 test-core-word-unit:
-	cd core && lake build Vive.Core.IR.ValueIdentity && lake env lean tests/unit/ValueIdentity.lean
+	cd core && lake build Vive.Core.SSA.Build && lake env lean tests/unit/WordSSA.lean
 
 test-core-byte-unit:
 	cd core && lake build Vive.Core.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean

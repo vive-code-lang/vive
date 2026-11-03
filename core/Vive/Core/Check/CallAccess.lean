@@ -44,7 +44,7 @@ def windowsApart : Option CallWindow → Option CallWindow → Bool
 
 /-- The second window's start check already validates the whole prefix.
     Only a non-prefix can supply this check, so two windows never rely on each other. -/
-def CallWindow.needsBounds (w : CallWindow) (args : List Nat) (windows : List CallWindow) : Bool :=
+def CallRange.needsBounds (w : CallWindow) (args : List Nat) (windows : List CallWindow) : Bool :=
   if w.start != .lit 0 then true else
     match args[w.position]? with
     | none => true
@@ -61,5 +61,9 @@ structure WindowActual where
 def WindowActual.compatible (a b : WindowActual) : Bool :=
   a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
     ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
+
+namespace CallWindow
+export CallRange (needsBounds)
+end CallWindow
 
 end Vive.Core

@@ -9,10 +9,10 @@ open Vive.Core Vive.Core.AdmissionInstances
 private def marks (count : Nat) : String := String.mk (List.replicate count '\'')
 
 private def generic (name : String) : CheckedProc :=
-  { decl := { (default : Proc) with name, params := ["T"], args := [{name := "value", ty := .var "T"}] }, code := #[] }
+  CheckedProc.ofCode { (default : Proc) with name, params := ["T"], args := [{name := "value", ty := .var "T"}] } #[]
 
 private def occupied (name : String) : CheckedProc :=
-  { decl := { (default : Proc) with name }, code := #[] }
+  CheckedProc.ofCode { (default : Proc) with name } #[]
 
 private def exercise (root : String) (collisions : Nat) : Result Nat := do
   let base := root ++ "<word>"

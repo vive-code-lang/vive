@@ -35,18 +35,23 @@ def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) : Result (CheckedPro
   let owned := fun i => (slots[i]?).any (·.ty == .owner)
   let forwards := if p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false)
     then (ForwardLoads.solve (effects p inputs .cells)).getD #[] else #[]
-  let code := p.code.mapIdx fun pc ins => Id.run do
-    let .step op yes no := ins | return ins
+  let mut code := p.code
+  let mut changed := false
+  for h : pc in [:p.code.size] do
+    let .step op yes no := p.code[pc] | continue
     if let .load dst s i := op then
       if owned s then
         let available := fun (a : Arg) => match a with
           | .lit _ => true
           | .reg r => (p.occupied[pc]?.getD 0).testBit r && (slots[r]?).any (·.ty == .word)
         if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
-          return .step (.set dst v) yes yes
-    if bounds[pc]?.getD false && (op matches .host (.get ..) | .load .. | .store .. | .byteLoad .. | .octetLoad ..) then
-      return .step op yes yes
-    return .step op yes no
-  return (← prune {p with code},bounds)
+          code := code.set! pc (.step (.set dst v) yes yes)
+          changed := true
+          continue
+    if yes != no && bounds[pc]?.getD false &&
+        (op matches .host (.get ..) | .load .. | .store .. | .byteLoad .. | .octetLoad ..) then
+      code := code.set! pc (.step op yes yes)
+      changed := true
+  return (← prune (if changed then p.withCode code (inputs.getD · []) else p),bounds)
 
 end Vive.Core.Optimizer

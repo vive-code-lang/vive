@@ -7,17 +7,27 @@ import Vive.Std.Manifest
 namespace Vive.Std
 
 /-- The checked operations supplied by Core's protocol libraries. -/
-inductive Operation where
+inductive ProtocolOp (Slot : Type) where
   | channel (op : Channel.Op)
-  | sendWord (blocking : Bool) (slot : Nat)
-  | recvWord (blocking : Bool) (slot : Nat)
+  | sendWord (blocking : Bool) (slot : Slot)
+  | recvWord (blocking : Bool) (slot : Slot)
   | publication (op : AtomicLibrary.Op)
   | transaction (op : ProtocolLibrary.Op)
   deriving Repr, Inhabited
 
-def Operation.library : Operation → Library
+abbrev Operation := ProtocolOp Nat
+
+namespace Operation
+export ProtocolOp (channel sendWord recvWord publication transaction)
+end Operation
+
+def ProtocolOp.library : Operation → Library
   | .channel _ | .sendWord .. | .recvWord .. => .channel
   | .publication _ => .publication
   | .transaction _ => .transaction
+
+namespace Operation
+export ProtocolOp (library)
+end Operation
 
 end Vive.Std

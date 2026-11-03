@@ -142,10 +142,7 @@ theorem keyPrefix (s : Source) (site serial : UInt64) (stack : List Continuation
     let v := some (Value.reference (ticket site serial))
     ∃ final, ordinarySteps s.program 8 ⟨frame s.key #[v,none,none],stack,m⟩ =
       .ok ⟨⟨s.key, 8, #[v,some (.word site),some (.word serial),none,none]⟩,stack,final⟩ := by
-  obtain ⟨p, ⟨⟨decl, body⟩, unwind, occupied⟩, submit, driver, reads, h, n, rest⟩ := s
-  change body = keyCode at h
-  subst body
-  let proc : CheckedProc := ⟨⟨decl, keyCode⟩, unwind, occupied⟩
+  obtain ⟨p, proc, submit, driver, reads, h, n, rest⟩ := s
   change VacantLocals proc 2 at n
   let view := some (Value.reference (ticket site serial))
   let tx := some (Value.reference (.record [.word site, .word serial]))
@@ -163,14 +160,14 @@ theorem keyPrefix (s : Source) (site serial : UInt64) (stack : List Continuation
   refine ⟨m3, ?_⟩
   change ordinarySteps p 8 ⟨frame proc #[view, none, none],stack,m⟩ = _
   rw [entry]
-  refine (nextPrefix p (f := atPc 1 none none tx none) (stack := stack) (m := m) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 2 none none tx ra) (stack := stack) (m := m) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 3 a none tx ra) (stack := stack) (m := m) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 4 a none tx none) (stack := stack) (m := m1) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 5 a none tx rb) (stack := stack) (m := m1) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 6 a b tx rb) (stack := stack) (m := m1) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 7 a b tx none) (stack := stack) (m := m2) (by rfl)).trans ?_
-  refine (nextPrefix p (f := atPc 8 a b none none) (stack := stack) (m := m3) (by rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 1 none none tx none) (stack := stack) (m := m) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 2 none none tx ra) (stack := stack) (m := m) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 3 a none tx ra) (stack := stack) (m := m) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 4 a none tx none) (stack := stack) (m := m1) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 5 a none tx rb) (stack := stack) (m := m1) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 6 a b tx rb) (stack := stack) (m := m1) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 7 a b tx none) (stack := stack) (m := m2) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
+  refine (nextPrefix p (f := atPc 8 a b none none) (stack := stack) (m := m3) (by simp only [Machine.advance, atPc, h] <;> rfl)).trans ?_
   rfl
 
 /-- The actual checked key procedure returns both words in declaration order

@@ -105,7 +105,7 @@ private def refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Boo
         code := code.set! pc (.step .joinStart site.leftPC (target false false))
         changed := true
     | _ => pure ()
-  if changed then return some (← prune {q with code}) else return none
+  if changed then return some (← prune (q.withCode code)) else return none
 
 structure CallPlan where
   graph : Checked

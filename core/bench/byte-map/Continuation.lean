@@ -17,7 +17,7 @@ private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
   for code in [proc.code.set! (body+1) (.step (.byteLoad dst src (.lit 0) layout) yes no),
                proc.code.set! (body+2) (.step (.bin .shl byte arg (.lit 7)) more bad),
                proc.code.set! back (.jump finish)] do
-    if (IdentityMap.analyze p {proc with code}).isSome then
+    if (IdentityMap.analyze p (proc.withCode code)).isSome then
       throw (IO.userError "changed input offset, lane shift or exit was optimized")
 
 def main (args : List String) : IO Unit := do

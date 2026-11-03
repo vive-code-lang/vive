@@ -1,5 +1,9 @@
 # Specification changes
 
+## Checked word SSA
+
+Core represents ordinary words by definition and uses block arguments at control-flow joins. The public source, VC-002 and VC-005 call bindings, success and refusal results, custody, and host ABI retain the same semantics. Surface continues to emit the same Core source. The paired edition and contract revision therefore stay at 0.1-draft.76 and 87.
+
 ## 0.1-draft.76 - procedure frames and calls
 
 VC-002 and VC-005 define the same operand binding for data and protocol procedures. Ordinary calls can reorder named locations, mutate a private by-value copy and pass owners, borrowed windows or grants through nested calls. The host signature selects a scalar result or a service report. A closed scalar main can request a full report with `--observe`. Surface continues to emit its declared word and byte-view interfaces.

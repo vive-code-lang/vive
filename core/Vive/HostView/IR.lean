@@ -21,23 +21,33 @@ def Kind.spelling : Kind → String
   | .text => "str" | .record n => n
   | .slice .text => "slice.str" | .slice (.record n) => "slice." ++ n
 
-inductive Op where
-  | field (dst source : Nat) (record member : String) (index : Nat)
-  | get (dst source : Nat) (index : Vive.Core.IR.Arg)
-  | textEq (a b : Nat)
+inductive Operation (Slot Word : Type) where
+  | field (dst source : Slot) (record member : String) (index : Nat)
+  | get (dst source : Slot) (index : Word)
+  | textEq (a b : Slot)
   deriving Repr, Inhabited
 
-def Op.destination : Op → Option Nat
+abbrev Op := Operation Nat Vive.Core.IR.Arg
+
+namespace Op
+export Operation (field get textEq)
+end Op
+
+def Operation.destination : Op → Option Nat
   | .field d .. | .get d .. => some d
   | .textEq .. => none
 
-def Op.reads : Op → List Nat
+def Operation.reads : Op → List Nat
   | .field _ s .. | .get _ s (.lit _) => [s]
   | .get _ s (.reg i) => [s,i]
   | .textEq a b => [a,b]
 
-def Op.mayFail : Op → Bool
+def Operation.mayFail : Op → Bool
   | .get .. | .textEq .. => true
   | .field .. => false
+
+namespace Op
+export Operation (destination reads mayFail)
+end Op
 
 end Vive.HostView

@@ -3,6 +3,7 @@ import Vive.Analysis.Difference
 import Vive.Analysis.Flow
 import Vive.Core.WrittenSlots
 import Vive.Core.Optimize.IndexedAccess
+import Vive.Core.SSA.Dependencies
 
 namespace Vive.Core.GapPlan
 open Vive.Analysis.Difference
@@ -25,45 +26,28 @@ structure Slice where
   words : Std.HashSet Nat
   extents : Std.HashSet Nat
 
-/-- Slice scalar dependencies from queried indices and the words measuring
-    queried extents. Untracked operands cannot introduce an inequality. -/
+/-- Trace queried indices, extents, guards and join arguments through the
+    checked SSA body. The certificate is stated over its frame allocation. -/
 private def slice (p : CheckedProc) (uses : Array Demand) : Option Slice := Id.run do
   let mut extents : Std.HashSet Nat := {}
-  let mut pending := []
+  let mut words : Std.HashSet Nat := {}
+  let mut roots := []
   let mut scalarGoal := false
   for u in uses do
     for v in [u.low,u.high] do
       match v with
-      | .word i => pending := i :: pending
+      | .word i =>
+        words := words.insert i
+        if let some root := SSA.dependencyAt p.graph u.pc i then roots := root :: roots
       | .extent i => extents := extents.insert i
       | .zero => pure ()
     unless u.high matches .extent _ do scalarGoal := true
-  let mut measured := false
-  for ins in p.code do
-    if let .step (.len d v) .. := ins then
-      if extents.contains v then
-        pending := d :: pending
-        measured := true
-  unless measured || scalarGoal do return none
-  let mut links : Std.HashMap Nat (List Nat) := {}
-  let connect := fun (links : Std.HashMap Nat (List Nat)) a b =>
-    (links.alter a (fun xs => b :: xs.getD [])).alter b fun xs => a :: xs.getD []
-  for ins in p.code do
-    match ins with
-    | .step (.set d (.reg s)) .. | .step (.bin .add d (.reg s) (.lit _)) ..
-    | .step (.bin .add d (.lit _) (.reg s)) .. | .step (.cmp _ (.reg d) (.reg s)) .. =>
-      links := connect links d s
-    | .step (.bin .sub d (.reg high) (.reg low)) .. => links := connect (connect links d low) d high
-    | _ => pure ()
-  let mut words : Std.HashSet Nat := {}
-  while !pending.isEmpty do
-    let i :: rest := pending | break
-    pending := rest
-    unless words.contains i do
-      if words.size + extents.size ≥ Analysis.factLimit then return none
-      words := words.insert i
-      pending := links.getD i [] ++ pending
-  return some ⟨words,extents⟩
+  unless scalarGoal || p.graph.sites.any (fun site => match site.instruction with
+      | .step (.len _ b) .. => extents.contains b.home
+      | _ => false) do return none
+  let dependencies := SSA.Dependencies.build p.graph extents
+  let some tracked := dependencies.slice roots words (Analysis.factLimit - extents.size) | return none
+  return some ⟨tracked,extents⟩
 
 def Slice.tracks (s : Slice) : Value → Bool
   | .zero => true | .word i => s.words.contains i | .extent i => s.extents.contains i

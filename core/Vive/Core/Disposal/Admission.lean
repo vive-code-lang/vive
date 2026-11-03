@@ -46,7 +46,7 @@ theorem instantiate_slot {proc : CheckedProc} {inst : ProcInstance} {slot : Slot
       some (slot.ty.subst (proc.decl.params.zip inst.types)) := by
   have slots : (instantiate methods named proc inst symbol).decl.slots =
       proc.decl.slots.map (fun s => {s with ty := s.ty.subst (proc.decl.params.zip inst.types)}) := by
-    simp [instantiate,Proc.slots]
+    simp [instantiate,bindCalls,CheckedProc.ofCode,Proc.slots]
   simp [slots,List.getElem?_map,atSlot]
 
 private theorem instantiate_slot_type {proc : CheckedProc} {inst : ProcInstance} {slot : Slot} {i : Nat}
@@ -111,7 +111,7 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
         Except.ok.injEq,Prod.mk.injEq] at result
       obtain ⟨same,_,_⟩ := result
       subst safe
-      let changed := fun (x : CheckedProc) => {x with code := x.code.map (calls p.methods (nameInstances p instances) [])}
+      let changed := bindCalls p.methods (nameInstances p instances) []
       refine ⟨changed proc,?_,rfl,rfl,rfl⟩
       rw [Checked.findProc?_eq] at found ⊢
       change ((p.procs.map changed ++ rows.unzip.1).find? (fun x => x.decl.name == name)) = _

@@ -81,32 +81,27 @@ theorem selected (p : Checked) (raw : Proc) (proc : CheckedProc) (code : proc.co
     ∃ final, Run (step p raw status reported) (start proc id answer) mem [.word id] status
       (if status then none else some (held id answer))
       (if status then some (.record [held id answer]) else none) final := by
-  cases proc with
-  | mk source unwind occupied =>
-    rcases source with ⟨decl,body⟩
-    change body = authorizeCode at code
-    subst body
-    let c : CheckedProc := ⟨⟨decl, authorizeCode⟩, unwind, occupied⟩
-    let h := some (held id answer)
-    let v := some (Value.reference (held id answer))
-    let w := some (Value.reference (.word id))
-    let n := some (Value.word id)
-    let out := (Foreign.returnedWords raw #[n] status reported)[0]!
-    let afterField := dropMemory #[h, none, v, w, n] mem 3
-    refine ⟨dropMemory #[h, none, v, none, n] afterField 2, ?_⟩
-    refine Run.more (arg := none) (g := atPc c 1 h none v none none) (by rfl) ?_
-    refine Run.more (arg := none) (g := atPc c 2 h none v w none) (by rfl) ?_
-    refine Run.more (arg := none) (g := atPc c 3 h none v w n) (by rfl) ?_
-    refine Run.more (arg := none) (g := atPc c 4 h none v none n) (by rfl) ?_
-    refine Run.more (arg := none) (g := atPc c 5 h none none none n) (by rfl) ?_
-    cases status
-    · refine Run.more (arg := n) (g := atPc c 8 h none none none out) (by rfl) ?_
-      apply Run.ret (slots := #[h, none, none, none, out])
-      rfl
-    · refine Run.more (arg := n) (g := atPc c 6 h none none none out) (by rfl) ?_
-      refine Run.more (arg := none) (g := atPc c 7 none (some (.record [held id answer])) none none out) (by rfl) ?_
-      apply Run.ret (slots := #[none, some (.record [held id answer]), none, none, out])
-      rfl
+  let c := proc
+  let h := some (held id answer)
+  let v := some (Value.reference (held id answer))
+  let w := some (Value.reference (.word id))
+  let n := some (Value.word id)
+  let out := (Foreign.returnedWords raw #[n] status reported)[0]!
+  let afterField := dropMemory #[h, none, v, w, n] mem 3
+  refine ⟨dropMemory #[h, none, v, none, n] afterField 2, ?_⟩
+  refine Run.more (arg := none) (g := atPc c 1 h none v none none) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+  refine Run.more (arg := none) (g := atPc c 2 h none v w none) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+  refine Run.more (arg := none) (g := atPc c 3 h none v w n) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+  refine Run.more (arg := none) (g := atPc c 4 h none v none n) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+  refine Run.more (arg := none) (g := atPc c 5 h none none none n) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+  cases status
+  · refine Run.more (arg := n) (g := atPc c 8 h none none none out) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+    apply Run.ret (slots := #[h, none, none, none, out])
+    simp only [step, atPc, start, c, code, advance] <;> rfl
+  · refine Run.more (arg := n) (g := atPc c 6 h none none none out) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+    refine Run.more (arg := none) (g := atPc c 7 none (some (.record [held id answer])) none none out) (by simp only [step, atPc, start, c, code, advance] <;> rfl) ?_
+    apply Run.ret (slots := #[none, some (.record [held id answer]), none, none, out])
+    simp only [step, atPc, start, c, code, advance] <;> rfl
 
 structure Source where
   program : Checked

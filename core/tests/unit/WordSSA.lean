@@ -1,0 +1,80 @@
+import Vive.Core.SSA.Build
+import Vive.Core.SSA.Arguments
+
+open Vive.Core
+
+private def slot (name : String) (live := true) : Slot := {name, ty := .word, live}
+private def step (pc : Nat) (op : Op) : Instr := .step op (pc+1) (pc+1)
+private def source (mask i : Nat) := 4 + (mask >>> i) % 2
+
+-- Compare all four joined values against their independent incoming sources.
+-- The two original words are overwritten before the join on both paths.
+private def joined (left right : Nat) : Bool := Id.run do
+  let args := (List.range 7).map fun i => slot (toString i) (4 ≤ i)
+  let decl : Proc := {(default : Proc) with args, yes := args.map (·.name)}
+  let arm := fun start mask =>
+    ((List.range 4).map fun i => step (start+i) (.set i (.reg (source mask i)))).toArray ++
+    #[step (start+4) (.set 4 (.lit 37)),step (start+5) (.set 5 (.lit 42)),.jump 15]
+  let code := #[Instr.jump 0] ++ arm 1 left ++ arm 8 right ++ #[.ret true]
+  let g := SSA.build decl (code.set! 0 (.step (.cmp .eq (.reg 6) (.lit 0)) 1 8))
+  return (List.range 4).all fun i => (List.range 4).all fun j =>
+    (g.valueAt? 15 i == g.valueAt? 15 j) ==
+      (source left i == source left j && source right i == source right j)
+
+#guard (List.range 16).all fun left => (List.range 16).all (joined left)
+
+private abbrev Env := Std.HashMap SSA.Value UInt64
+
+private def value (env : Env) : SSA.Value → UInt64
+  | .literal n => n
+  | v => env.get! v
+
+-- Execute the word operands by SSA name. No source or allocated frame is
+-- available to this interpreter. The loop swaps its two parameters on every
+-- backedge, which exercises simultaneous assignment and dynamic definitions.
+private def swapLoop (n : UInt64) : List UInt64 := Id.run do
+  let decl : Proc := {(default : Proc) with
+    args := [slot "x",slot "y",slot "n"]
+    locals := [slot "tmp" false]
+    yes := ["x","y","n"]}
+  let code : Array Instr := #[.step (.cmp .eq (.reg 2) (.lit 0)) 6 1,
+    step 1 (.set 3 (.reg 0)),step 2 (.set 0 (.reg 1)),step 3 (.set 1 (.reg 3)),
+    step 4 (.bin .sub 2 (.reg 2) (.lit 1)),.jump 0,.ret true]
+  let g := SSA.build decl code
+  let enter := fun (edge : SSA.Edge) (env : Env) =>
+    (g.arguments.getD edge []).foldl (init := env) fun out (dst,src) => out.insert dst (value env src)
+  let mut env := enter .entry (({} : Env).insert (.input 0) 11 |>.insert (.input 1) 22 |>.insert (.input 2) n)
+  let mut pc := 0
+  for _ in [:6*n.toNat+2] do
+    let site := g.sites[pc]!
+    let read := fun (w : SSA.Word) => match w with
+      | .literal k => k | .use v => value env v | .load _ => unreachable!
+    let (next,ok) ← match site.instruction with
+      | .step (.cmp f a b) y e => pure (if f.eval (read a) (read b) then (y,true) else (e,false))
+      | .step (.bin f (.value _ _ (some d) _) a b) y _ => do
+        env := env.insert d (f.eval (read a) (read b)); pure (y,true)
+      | .step (.set ..) y _ | .jump y => pure (y,true)
+      | .ret _ => return site.returns.map fun u => value env u.value
+      | _ => unreachable!
+    env := enter (.from pc (if ok then .success else .refusal)) env
+    pc := next
+  return []
+
+#guard (List.range 12).all fun n =>
+  swapLoop n.toUInt64 == (if n % 2 == 0 then [11,22,0] else [22,11,0])
+
+-- A window check and the callee can both refuse into the same continuation.
+-- Give the two returns different words and check that the preflight still
+-- carries the caller's original word through the shared block.
+private def callWindow : Bool := Id.run do
+  let args : List Slot := [{name := "data", ty := .bytes, live := true},slot "cursor"]
+  let d : Proc := {(default : Proc) with name := "reader", args, yes := ["data","cursor"], no := ["data","cursor"]}
+  let code : Array Instr := #[.step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 1 1, .ret true]
+  let g := SSA.build d code (SSA.signatures [d])
+  let returned := g.sites[1]!.returns.head!.value
+  let env : SSA.Environment := ({} : SSA.Environment).insert (.input 1) 17
+    |>.insert (.result 0 1 true) 19 |>.insert (.result 0 1 false) 23
+  return ([(SSA.Exit.success,19),(.refusal,23),(.preflight,17)] : List (SSA.Exit × UInt64)).all
+    fun (exit,expected) => (g.enter (.from 0 exit) env).read returned == some expected
+
+#guard callWindow

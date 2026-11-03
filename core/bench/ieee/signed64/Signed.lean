@@ -76,13 +76,13 @@ private def output (w : UInt64) : Slots :=
 theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
     (policy : RunPolicy) (mem : Memory) (w : UInt64) :
     Machine.exec p policy 5 ⟨d,0,input w⟩ [] mem = .ok (.returned true (output w),mem) := by
-  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
+  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
   change code = body at h
-  subst code
+  subst h
   by_cases lt : w < 0x8000000000000000
-  · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
+  · simp [Machine.exec,Machine.advance,CheckedProc.code,body,runOp,scalarResult,input,output,readArg,liveAt,
       Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
-  · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
+  · simp [Machine.exec,Machine.advance,CheckedProc.code,body,runOp,scalarResult,input,output,readArg,liveAt,
       Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
 
 theorem zero_bits : rounded 0 = BitVec.ofNat 64 0 := by rfl

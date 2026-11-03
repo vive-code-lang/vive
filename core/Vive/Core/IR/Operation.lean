@@ -1,0 +1,192 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Bank
+import Vive.Std.Operations
+import Vive.Core.IR.Procedure
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.ResidentCall
+import Vive.BitCount
+
+/-! Resolved instructions and checked value procedures. -/
+namespace Vive.Core
+
+export IR (Arg Cmp)
+
+abbrev Bin := IR.Bin
+
+/-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
+structure CallRange (Word : Type) where
+  position : Nat
+  start : Word
+  count : Word
+  deriving Repr, Inhabited
+
+abbrev CallWindow := CallRange Arg
+
+inductive RefRelation where
+  | compare | equal
+  deriving BEq, Repr, Inhabited
+
+/-- A typed register expression fixes its operand kinds and arity. -/
+inductive ScalarOp (Slot Word : Type) where
+  | copy (src : Slot)
+  | boolSet (value : Bool)
+  | boolXor (a b : Slot)
+  | wordOfBool (src : Slot)
+  | octetOfWord (a : Word)
+  | wordOfOctet (a : Slot)
+  | readOctet (ref : Slot)
+  | fromBits (p : IEEE.Precision) (a : Word)
+  | bits (p : IEEE.Precision) (a : Slot)
+  | ofWord (p : IEEE.Precision) (a : Word)
+  | convert (src dst : IEEE.Precision) (a : Slot)
+  | neg (p : IEEE.Precision) (a : Slot)
+  | sqrt (p : IEEE.Precision) (a : Slot)
+  | binary (p : IEEE.Precision) (op : IEEE.Binary) (a b : Slot)
+  | fma (p : IEEE.Precision) (a b c : Slot)
+  deriving Repr, Inhabited
+
+abbrev ScalarInstr := ScalarOp Nat Arg
+
+namespace ScalarInstr
+export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet readOctet fromBits bits ofWord convert neg sqrt binary fma)
+end ScalarInstr
+
+def ScalarOp.inputs : ScalarInstr → List Nat
+  | .copy i | .wordOfBool i => [i]
+  | .boolSet _ => []
+  | .boolXor a b => [a,b]
+  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+  | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+  | .binary _ _ a b => [a,b]
+  | .fma _ a b c => [a,b,c]
+
+def ScalarOp.arithmetic : ScalarInstr → Bool
+  | .copy .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
+  | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
+  | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
+
+inductive Operation (Slot Word : Type) where
+  /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
+  | joinStart
+  | boolEq (a b : Slot)
+  | host (op : HostView.Operation Slot Word)
+  | protocol (op : Vive.Std.ProtocolOp Slot)
+  | bank (op : IR.BankOp Slot Word)
+  | clear (slot : Slot)
+  | choice
+  | scalar (dst : Slot) (instr : ScalarOp Slot Word)
+  | set (dst : Slot) (a : Word)
+  | countZeros (side : BitEnd) (dst : Slot) (value : Word)
+  | bin (fn : Bin) (dst : Slot) (a b : Word)
+  /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
+  | divmod (quotient remainder : Slot) (dividend divisor : Word)
+  | cmp (fn : Cmp) (a b : Word)
+  | select (fn : Cmp) (dst : Slot) (a b yes no : Word)
+  | lookup (index : Slot) (table : WordTable)
+  | move (src dst : Slot)
+  | drop (i : Slot)
+  | pack (dst : Slot) (fields : List Slot)
+  | unpack (src : Slot) (fields : List Slot)
+  | alloc (dst : Slot) (size : Word)
+  | fromWords (dst : Slot) (values : List Word)
+  | store (owner : Slot) (index val : Word)
+  | load (dst owner : Slot) (index : Word)
+  | byteLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
+  /-- Read a field of an owned, shared octet slice without reinterpreting its allocation. -/
+  | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
+  | octetFind (dst view needle : Slot) (reverse : Bool)
+  | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
+  | openSpan (dst source : Slot) (start count : Word)
+  | openSlice (dst source : Slot) (start count : Word)
+  | equalWordSlices (dst left right : Slot)
+  | borrowLocal (dst source : Slot)
+  | borrowCell (dst store : Slot) (index : Word)
+  | borrowField (dst source : Slot) (field : Nat)
+  | readRef (dst source : Slot)
+  | relateRefs (relation : RefRelation) (dst a b : Slot)
+  | init (dst : Slot) (capacity : Word)
+  | reserve (buf : Slot) (capacity : Word)
+  | shrinkTo (buf : Slot) (floor : Word)
+  | len (dst buf : Slot) | capacity (dst buf : Slot)
+  | put (buf elem : Slot) | take (buf elem : Slot)
+  | exchange (buf : Slot) (index : Word) (elem : Slot)
+  | swap (buf : Slot) (left right : Word)
+  | copyWithin (buf : Slot) (first stop dest : Word)
+  | extendWithin (buf : Slot) (first stop : Word)
+  | reverseRange (buf : Slot) (first count : Word)
+  | copyFromSlice (buf : Slot) (first stop : Word) (source : Slot)
+  | appendSlice (buf source : Slot)
+  | compactOpen (dst buf : Slot) (start : Word) | compactClose (dst cursor : Slot)
+  | compactNext (cursor dst : Slot) | compactNextBack (cursor dst : Slot) | compactKeep (cursor elem : Slot) | compactLast (dst cursor : Slot)
+  | releaseEmpty (store : Slot)
+  | sinit (dst : Slot) (capacity : Word)
+  | slen (dst table : Slot) | scap (dst table : Slot)
+  | smask (dst table : Slot) (start : Word)
+  | sfind (dst table : Slot) (start limit : Word)
+  | shas (table : Slot) (index : Word)
+  | sput (table : Slot) (index : Word) (elem : Slot)
+  | stake (table : Slot) (index : Word) (elem : Slot)
+  | smove (source : Slot) (fromIndex : Word) (target : Slot) (toIndex : Word)
+  | smoveWithin (table : Slot) (first stop dest : Word)
+  | srotate (table : Slot) (first cut stop : Word)
+  | hash (dst key : Slot) | hashRef (dst key : Slot) | equal (a b : Slot) | compareKeys (dst a b : Slot)
+  | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
+  deriving Repr, Inhabited
+
+abbrev Op := Operation Nat Arg
+
+namespace Op
+export Operation (joinStart boolEq host protocol bank clear choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrowLocal borrowCell borrowField readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+end Op
+
+/-- Only these operations require the source to name both continuations. -/
+def Operation.mayFail : Op → Bool
+  | .boolEq .. => true
+  | .host op => op.mayFail
+  | .compactOpen _ _ (.lit n) => n != 0
+  | .compactOpen _ _ (.reg _) => true
+  | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
+  | .protocol (.channel (.close _)) | .protocol (.publication .read)
+  | .protocol (.transaction (.finish _)) | .protocol (.transaction (.invoke .abandon)) => false
+  | .bank (.restore ..) | .bank (.views ..) | .bank (.copy ..) => true
+  | .protocol .. | .choice | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
+  | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
+  | _ => false
+
+/-- Failure is unreachable for a reflexive key comparison or division by a
+    nonzero literal. Checking still requires the source operands to be live. -/
+def Operation.canTakeFailure (op : Op) : Bool := match op with
+  | .equal a b => a != b
+  | .divmod _ _ _ (.lit divisor) => divisor == 0
+  | _ => op.mayFail
+
+abbrev Instr := IR.Instruction Op
+
+namespace Instr
+export IR.Instruction (jump ret fault)
+@[inline] abbrev mapEdges (i : Instr) (unchanged : α) (step : Bool → Op → α) :=
+  IR.Instruction.mapEdges i unchanged step
+/-- Feasible ordinary edges before data-flow refinement. -/
+def edges (ins : Instr) (keep : α) (transfer : Op → Bool → α) : List (Nat × α) :=
+  match ins with
+  | .jump pc => [(pc, keep)]
+  | .step op yes no =>
+    (yes, transfer op true) :: (if op.canTakeFailure then [(no, transfer op false)] else [])
+  | .ret _ | .fault => []
+
+def successors (ins : Instr) := (ins.edges () fun _ _ => ()).map Prod.fst
+
+end Instr
+
+namespace ScalarInstr
+export ScalarOp (inputs arithmetic)
+end ScalarInstr
+
+namespace Op
+export Operation (mayFail canTakeFailure)
+end Op
+
+end Vive.Core

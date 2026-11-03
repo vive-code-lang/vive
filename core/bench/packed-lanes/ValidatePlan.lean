@@ -14,13 +14,13 @@ private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p
       | .step _ y no => IR.Instruction.step (.set plan.body.written (.lit 99)) y no
       | .jump _ => Instr.jump finish
       | _ => Instr.ret false
-    let changed := {f with code := f.code.set! i mismatch}
+    let changed := f.withCode (f.code.set! i mismatch)
     if (PackedLane.analyze p changed).isSome then throw (IO.userError s!"changed {f.decl.name} body instruction {i} still selected")
     count := count+1
-  let changed := {f with code := f.code.set! plan.head (.step (.cmp .eq (.reg plan.body.read) (.reg plan.body.length)) body bad)}
+  let changed := f.withCode (f.code.set! plan.head (.step (.cmp .eq (.reg plan.body.read) (.reg plan.body.length)) body bad))
   if (PackedLane.analyze p changed).isSome then throw (IO.userError "inverted header accepted")
   for i in [0,1,2] do
-    let other := {plan.mapper with code := plan.mapper.code.set! i (.ret false)}
+    let other := plan.mapper.withCode (plan.mapper.code.set! i (.ret false))
     let program := {p with procs := p.procs.map fun proc => if proc.decl.name == other.decl.name then other else proc}
     if (PackedLane.analyze program f).isSome then throw (IO.userError s!"changed mapper {i} still selected")
   return count+4

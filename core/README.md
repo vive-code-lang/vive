@@ -2,7 +2,7 @@
 
 Vive is an experimental systems language with a Lean-checked core. Every procedure declares the resources it accepts and what comes back on success and failure. The checker infers the state at individual instructions. A caller can keep part of its state private, pass ownership to a worker, and get the worker's declared result back at join.
 
-Core links imported modules into one checked procedure graph. Each procedure declares named slots, protocol grants and its two ordinary exits. Calls bind actual slots in callee order. Private locals, borrowed windows and by-value words have the same meaning in a worker, a service or an exported procedure. [Compiler entry](Vive/Compiler/Load.lean) · [Procedure IR](Vive/Core/IR/Program.lean) · [Runnable examples](tests/integration/linked_calls/)
+Core links imported modules into one checked procedure graph. Ordinary scalars have SSA names. Owners, descriptors and address-taken scalars occupy typed places. Inspect a procedure with `lake exe vive ssa FILE PROCEDURE`. Each procedure declares named slots, protocol grants and its two ordinary exits. Calls bind actual slots in callee order. Private locals, borrowed windows and by-value words have the same meaning in a worker, a service or an exported procedure. [Compiler entry](Vive/Compiler/Load.lean) · [Procedure IR](Vive/Core/IR/Program.lean) · [Runnable examples](tests/integration/linked_calls/)
 
 A closed main with one raw word result returns that scalar. A service returns its rows and protocol observations. To inspect either main, run `vive run FILE --observe`. For native receipts, generate C with `nativeC --observe FILE` and compile it and the runtime with `-DVIVE_OBSERVE=1`.
 

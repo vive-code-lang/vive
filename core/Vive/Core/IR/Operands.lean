@@ -1,0 +1,137 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Operation
+
+namespace Vive.Core.IR
+
+/-- A primitive changes its outputs only on success. A call can return new
+    actuals on either exit. Taking an operand also ends its lifetime. -/
+inductive Role where
+  | read | write | update | take | clear | address | actual
+  deriving BEq, Repr
+
+end Vive.Core.IR
+
+namespace Vive.Core
+
+@[specialize inst] private def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
+    ScalarOp S A → m (ScalarOp T B)
+  | .copy a => return .copy (← s a)
+  | .boolSet b => pure (.boolSet b)
+  | .boolXor a b => return .boolXor (← s a) (← s b)
+  | .wordOfBool a => return .wordOfBool (← s a)
+  | .octetOfWord a => return .octetOfWord (← w a)
+  | .wordOfOctet a => return .wordOfOctet (← s a)
+  | .readOctet a => return .readOctet (← s a)
+  | .fromBits p a => return .fromBits p (← w a)
+  | .bits p a => return .bits p (← s a)
+  | .ofWord p a => return .ofWord p (← w a)
+  | .convert p q a => return .convert p q (← s a)
+  | .neg p a => return .neg p (← s a)
+  | .sqrt p a => return .sqrt p (← s a)
+  | .binary p f a b => return .binary p f (← s a) (← s b)
+  | .fma p a b c => return .fma p (← s a) (← s b) (← s c)
+
+/-- The source resolver, SSA builder and frame lowering share this operand
+    vocabulary. Bank numbers, record fields and formal positions are indices
+    in their own namespaces and are never renamed as values. -/
+@[specialize inst] def Operation.traverse [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B) :
+    Operation S A → m (Operation T B)
+  | .joinStart => pure .joinStart
+  | .choice => pure .choice
+  | .boolEq a b => return .boolEq (← s .read a) (← s .read b)
+  | .host (.field d a rec field i) => return .host (.field (← s .write d) (← s .read a) rec field i)
+  | .host (.get d a i) => return .host (.get (← s .write d) (← s .read a) (← w i))
+  | .host (.textEq a b) => return .host (.textEq (← s .read a) (← s .read b))
+  | .protocol (.channel op) => pure (.protocol (.channel op))
+  | .protocol (.publication op) => pure (.protocol (.publication op))
+  | .protocol (.transaction op) => pure (.protocol (.transaction op))
+  | .protocol (.sendWord wait a) => return .protocol (.sendWord wait (← s .read a))
+  | .protocol (.recvWord wait d) => return .protocol (.recvWord wait (← s .write d))
+  | .bank (.save n a) => return .bank (.save n (← w a))
+  | .bank (.restore d n) => return .bank (.restore (← s .write d) n)
+  | .bank (.copy d i a j n) => return .bank (.copy (← s .update d) (← w i) (← s .read a) (← w j) (← w n))
+  | .bank (.views a body) => return .bank (.views (← s .update a) body)
+  | .bank .cleanup => pure (.bank .cleanup)
+  | .clear d => return .clear (← s .clear d)
+  | .scalar d expr => return .scalar (← s .write d) (← expr.traverse (s .read) w)
+  | .set d a => return .set (← s .write d) (← w a)
+  | .countZeros f d a => return .countZeros f (← s .write d) (← w a)
+  | .bin f d a b => return .bin f (← s .write d) (← w a) (← w b)
+  | .divmod q r a b => return .divmod (← s .write q) (← s .write r) (← w a) (← w b)
+  | .cmp f a b => return .cmp f (← w a) (← w b)
+  | .select f d a b yes no => return .select f (← s .write d) (← w a) (← w b) (← w yes) (← w no)
+  | .lookup i table => return .lookup (← s .update i) table
+  | .move a d => return .move (← s .take a) (← s .write d)
+  | .drop a => return .drop (← s .take a)
+  | .pack d fields => return .pack (← s .write d) (← fields.mapM (s .take))
+  | .unpack a fields => return .unpack (← s .take a) (← fields.mapM (s .write))
+  | .alloc d n => return .alloc (← s .write d) (← w n)
+  | .fromWords d xs => return .fromWords (← s .write d) (← xs.mapM w)
+  | .store a i v => return .store (← s .update a) (← w i) (← w v)
+  | .load d a i => return .load (← s .write d) (← s .read a) (← w i)
+  | .byteLoad d a i l => return .byteLoad (← s .write d) (← s .read a) (← w i) l
+  | .octetLoad d a i l => return .octetLoad (← s .write d) (← s .read a) (← w i) l
+  | .octetFind d a b rev => return .octetFind (← s .write d) (← s .read a) (← s .read b) rev
+  | .byteStore a i v l => return .byteStore (← s .update a) (← w i) (← w v) l
+  | .openSpan d a i n => return .openSpan (← s .write d) (← s .read a) (← w i) (← w n)
+  | .openSlice d a i n => return .openSlice (← s .write d) (← s .read a) (← w i) (← w n)
+  | .equalWordSlices d a b => return .equalWordSlices (← s .write d) (← s .read a) (← s .read b)
+  | .borrowLocal d a => return .borrowLocal (← s .write d) (← s .address a)
+  | .borrowCell d a i => return .borrowCell (← s .write d) (← s .read a) (← w i)
+  | .borrowField d a i => return .borrowField (← s .write d) (← s .read a) i
+  | .readRef d a => return .readRef (← s .write d) (← s .read a)
+  | .relateRefs f d a b => return .relateRefs f (← s .write d) (← s .read a) (← s .read b)
+  | .init d n => return .init (← s .write d) (← w n)
+  | .reserve a n => return .reserve (← s .update a) (← w n)
+  | .shrinkTo a n => return .shrinkTo (← s .update a) (← w n)
+  | .len d a => return .len (← s .write d) (← s .read a)
+  | .capacity d a => return .capacity (← s .write d) (← s .read a)
+  | .put a e => return .put (← s .update a) (← s .take e)
+  | .take a e => return .take (← s .update a) (← s .write e)
+  | .exchange a i e => return .exchange (← s .update a) (← w i) (← s .update e)
+  | .swap a i j => return .swap (← s .update a) (← w i) (← w j)
+  | .copyWithin a i j k => return .copyWithin (← s .update a) (← w i) (← w j) (← w k)
+  | .extendWithin a i j => return .extendWithin (← s .update a) (← w i) (← w j)
+  | .reverseRange a i n => return .reverseRange (← s .update a) (← w i) (← w n)
+  | .copyFromSlice d i j a => return .copyFromSlice (← s .update d) (← w i) (← w j) (← s .read a)
+  | .appendSlice d a => return .appendSlice (← s .update d) (← s .read a)
+  | .compactOpen d a i => return .compactOpen (← s .write d) (← s .take a) (← w i)
+  | .compactClose d a => return .compactClose (← s .write d) (← s .take a)
+  | .compactNext a d => return .compactNext (← s .update a) (← s .write d)
+  | .compactNextBack a d => return .compactNextBack (← s .update a) (← s .write d)
+  | .compactKeep a e => return .compactKeep (← s .update a) (← s .take e)
+  | .compactLast d a => return .compactLast (← s .write d) (← s .read a)
+  | .releaseEmpty a => return .releaseEmpty (← s .take a)
+  | .sinit d n => return .sinit (← s .write d) (← w n)
+  | .slen d a => return .slen (← s .write d) (← s .read a)
+  | .scap d a => return .scap (← s .write d) (← s .read a)
+  | .smask d a i => return .smask (← s .write d) (← s .read a) (← w i)
+  | .sfind d a i n => return .sfind (← s .write d) (← s .read a) (← w i) (← w n)
+  | .shas a i => return .shas (← s .read a) (← w i)
+  | .sput a i e => return .sput (← s .update a) (← w i) (← s .take e)
+  | .stake a i e => return .stake (← s .update a) (← w i) (← s .write e)
+  | .smove a i b j => return .smove (← s .update a) (← w i) (← s .update b) (← w j)
+  | .smoveWithin a i j k => return .smoveWithin (← s .update a) (← w i) (← w j) (← w k)
+  | .srotate a i j k => return .srotate (← s .update a) (← w i) (← w j) (← w k)
+  | .hash d a => return .hash (← s .write d) (← s .read a)
+  | .hashRef d a => return .hashRef (← s .write d) (← s .read a)
+  | .equal a b => return .equal (← s .read a) (← s .read b)
+  | .compareKeys d a b => return .compareKeys (← s .write d) (← s .read a) (← s .read b)
+  | .call name types args windows => do
+    let actuals ← args.mapM (s .actual)
+    let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
+    return .call name types actuals ranges
+
+@[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
+    Operation T B := Id.run (op.traverse (m := Id) s w)
+
+/-- Fold over exactly the same operand roles without retaining a rebuilt
+    operation. Keeping the fold separate avoids specializing the instruction
+    dispatch for each data-flow domain. -/
+@[noinline] def Operation.foldOperands (op : Operation S A) (init : σ)
+    (slot : σ → IR.Role → S → σ) (word : σ → A → σ) : σ :=
+  let visitSlot := fun role i => show StateM σ S from do modify (slot · role i); return i
+  let visitWord := fun a => show StateM σ A from do modify (word · a); return a
+  ((op.traverse visitSlot visitWord).run init).2
+
+end Vive.Core

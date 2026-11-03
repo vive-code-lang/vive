@@ -89,6 +89,14 @@ theorem default_call (row : methods.lookup callee = some implementations)
       .step (.call target [] args windows) yes no := by
   simp [MethodTable.select, calls, MethodTable.target?, row, miss, defaultBody, instanceName, Option.orElse, pure] <;> rfl
 
+/-- A renamed generic instance has the same formal occupancy on each exit.
+    Carry its signature into the SSA graph when rebinding the call target. -/
+def bindCalls (methods : MethodTable) (named : Names) (bindings : List (String × Ty))
+    (p : CheckedProc) : CheckedProc :=
+  let signatures := named.foldl (init := p.graph.calls) fun table (inst,symbol) =>
+    table.insert symbol (p.graph.calls.get! inst.name)
+  CheckedProc.ofCode p.decl (p.code.map (calls methods named bindings)) p.unwind p.occupied signatures
+
 /-- The exact slots, unwind masks and instructions checked for a named generic instance. -/
 def instantiate (methods : MethodTable) (named : Names) (proc : CheckedProc)
     (inst : ProcInstance) (symbol : String) : CheckedProc :=
@@ -98,7 +106,7 @@ def instantiate (methods : MethodTable) (named : Names) (proc : CheckedProc)
   let decl := {d with
     name := symbol, params := [], keyParams := [], orderParams := []
     args := d.args.map concrete, locals := d.locals.map concrete}
-  {proc with decl, code := proc.code.map (calls methods named bindings)}
+  bindCalls methods named bindings {proc with decl}
 
 /-- Source and checked bodies stay in the same order when the additional views are issued. -/
 def view (methods : MethodTable) (named : Names) (bodies : List (CheckedProc × Proc))
@@ -116,7 +124,7 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
   let named := nameInstances p instances
   if named.isEmpty then return (p, instances, sources)
   let additional ← named.mapM (view p.methods named (p.procs.zip sources))
-  let original := p.procs.map fun proc => {proc with code := proc.code.map (calls p.methods named [])}
+  let original := p.procs.map (bindCalls p.methods named [])
   let (procs, origins) := additional.unzip
   let concrete := instances.map fun inst => (named.lookup inst).elim inst fun name => ⟨name, []⟩
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)
