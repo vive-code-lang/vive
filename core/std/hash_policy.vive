@@ -228,7 +228,7 @@ broken:
   fault
 end
 
-proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err map key value duplicate
+proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err = duplicate
   locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V>
   ref.local state map
   ref.local query key

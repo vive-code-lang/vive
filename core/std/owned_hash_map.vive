@@ -110,7 +110,7 @@ missing:
   return err
 end
 
-private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok cells mask query hash pos bucket err cells mask query hash pos
+private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok = pos bucket err = pos
   locals key:ref<K> equal:word
   and pos hash mask
 probe:
@@ -130,7 +130,7 @@ missing:
   return err
 end
 
-private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok cells mask key hash pos err cells mask key hash pos
+private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok = hash pos err = hash pos
   locals view:ref<slots<HmBucket<K,V>>> needle:ref<K> bucket:ref<HmBucket<K,V>>
   ref.local view cells
   ref.local needle key
@@ -146,7 +146,7 @@ missing:
   return err
 end
 
-private proc hm_gap<K,V> in cells:slots<HmBucket<K,V>> mask:word hash:word pos?:word ok cells mask hash pos err cells mask hash pos
+private proc hm_gap<K,V> in cells:slots<HmBucket<K,V>> mask:word hash:word pos?:word ok = pos err = pos
   and pos hash mask
 loop:
   slots.has cells pos -> occupied vacant
@@ -282,7 +282,7 @@ end
 
 # Replacement keeps the resident key. A duplicate insertion keeps the whole
 # resident pair. Only a refused growth returns the incoming pair to the caller.
-private proc hm_write<K:key,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err map key value replace
+private proc hm_write<K:key,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err =
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word bucket:HmBucket<K,V> resident:K old:V tag:word
   unpack map cells mask
   call hm_probe<K,V> cells mask key hash pos -> existing absent
@@ -316,7 +316,7 @@ broken_update:
   fault
 end
 
-proc map_put<K:key,V> in map:HashMap<K,V> key:K value:V ok map err map key value
+proc map_put<K:key,V> in map:HashMap<K,V> key:K value:V ok map err =
   locals mode:word inserted:word
   set mode 1
   call hm_write<K,V> map key value mode inserted else refused
@@ -325,7 +325,7 @@ refused:
   return err
 end
 
-proc map_insert<K:key,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err map key value
+proc map_insert<K:key,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err =
   locals mode:word
   set mode 0
   call hm_write<K,V> map key value mode inserted else refused

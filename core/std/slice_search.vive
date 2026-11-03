@@ -1,7 +1,7 @@
 import slice.vive
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
-private proc slice_bound<T:ord> in data:slice<T> key:ref<T> limit:word pos?:word ok data key limit pos err data key limit
+private proc slice_bound<T:ord> in data:slice<T> key:ref<T> limit:word pos?:word ok = pos err =
   locals size:word half:word mid:word order:word item:ref<T>
   slice.len size data
   set pos 0

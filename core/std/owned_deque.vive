@@ -92,7 +92,7 @@ private proc deque_grow<T> in cells:slots<T> head:word cap:word ok = err =
   return ok
 end
 
-private proc deque_push_end<T> in deq:Deque<T> item:T front:word ok deq front err deq item front
+private proc deque_push_end<T> in deq:Deque<T> item:T front:word ok deq front err =
   locals cells:slots<T> head:word len:word cap:word pos:word
   unpack deq cells head
   slots.len len cells
@@ -926,7 +926,7 @@ missing:
 end
 
 # Refuse an index beyond the end before growing or moving any resident.
-proc deque_insert<T> in deq:Deque<T> index:word item:T ok deq index err deq index item
+proc deque_insert<T> in deq:Deque<T> index:word item:T ok deq index err =
   locals cells:slots<T> head:word len:word cap:word count:word hole:word step:word
   unpack deq cells head
   slots.len len cells
@@ -1120,7 +1120,7 @@ end
 # One exclusive range owns all removed positions, even if the caller stops early.
 resource DequeDrain<T> cells:slots<T> head:word start:word stop:word front:word back:word
 
-proc deque_drain<T> in deq:Deque<T> first:word stop:word drain?:DequeDrain<T> ok first stop drain err deq first stop
+proc deque_drain<T> in deq:Deque<T> first:word stop:word drain?:DequeDrain<T> ok first stop drain err =
   locals cells:slots<T> head:word len:word a:word b:word front:word back:word
   unpack deq cells head
   slots.len len cells

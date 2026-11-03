@@ -230,7 +230,7 @@ proc record_compare_windows in data:mutbytes compare:RecordCompare@data a?:word 
   return ok
 end
 
-proc record_sort_answer in data:mutbytes compare:RecordCompare@data val relation:word order?:RecordOrder@data ok data relation order err data compare relation
+proc record_sort_answer in data:mutbytes compare:RecordCompare@data val relation:word order?:RecordOrder@data ok data relation order err =
   locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word left:word right:word
   le relation 2 else invalid
   unpack compare base count width progress left right

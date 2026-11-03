@@ -110,7 +110,7 @@ ready:
   return err
 end
 
-proc slice_split_answer<T,D> in data:slice<T> probe:SplitProbe<T,D>@data yes:word scan?:SplitScan<T,D>@data ok data yes scan err data probe yes
+proc slice_split_answer<T,D> in data:slice<T> probe:SplitProbe<T,D>@data yes:word scan?:SplitScan<T,D>@data ok data yes scan err =
   locals bounds:SplitBounds i:word back:word pos:word after:word matched:word
   unpack probe bounds i back
   add after i 1

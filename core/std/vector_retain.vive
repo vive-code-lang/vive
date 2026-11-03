@@ -5,7 +5,7 @@ import compaction.vive
 resource VectorRetain<T> cursor:compact<T> left:word
 resource VectorRetainVisit<T> cursor:compact<T> left:word
 
-proc vector_extract_if<T> in vec:Vector<T> first:word end:word scan?:VectorRetain<T> ok first end scan err vec first end
+proc vector_extract_if<T> in vec:Vector<T> first:word end:word scan?:VectorRetain<T> ok first end scan err =
   locals cursor:compact<T> n:word left:word
   buffer.len n vec
   le first end else invalid

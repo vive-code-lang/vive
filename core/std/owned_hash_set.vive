@@ -117,7 +117,7 @@ end
 
 # On a hit, return its index and the exact link that led to its slot.
 # On a miss, pred names the zero link where a new entry can be appended.
-private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok cells meta mask item hash pred idx err cells meta mask item hash pred
+private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
   locals link:word i:word dirs:word query:ref<K> resident:ref<K> matches:word
   ref.local query item
   add dirs mask 1
@@ -538,7 +538,7 @@ end
 private record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode:word phase:word
 private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode:word phase:word
 
-private proc set_algebra_open<K> in left:HashSet<K> right:HashSet<K> mode:word iter?:HashSetAlgebra<K> ok mode iter err left right mode
+private proc set_algebra_open<K> in left:HashSet<K> right:HashSet<K> mode:word iter?:HashSetAlgebra<K> ok mode iter err =
   locals cur:HashSetCursor<K> copy:word phase:word
   call set_cursor<K> left cur else refused
   set copy mode

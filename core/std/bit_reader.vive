@@ -39,7 +39,7 @@ end
 
 # Read from the high bit of each byte first. Commit the cursor only after the
 # whole field fits. A zero-width field is valid at the end of the input.
-proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+proc bits_read in src:bytes pos:word width:word value?:word ok = value err =
   locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
   le width 64 else failed
   sub room 0xffffffffffffffff width
@@ -121,7 +121,7 @@ end
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
-proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+proc bits_signed in src:bytes pos:word width:word value?:word ok = value err =
   locals raw:word shift:word
   call bits_read src pos width raw else failed
   sub shift 64 width
@@ -135,7 +135,7 @@ end
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok = ready err =
   locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
   le zeros maximum else failed
   bytes.len n src
@@ -211,7 +211,7 @@ end
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
+proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok = value err =
   locals cur:word zeros:word ready:word
   set cur pos
   set zeros 0

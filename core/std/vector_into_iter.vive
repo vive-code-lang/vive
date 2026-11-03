@@ -85,7 +85,7 @@ end
 # inner cursor can reach only the selected interval, in either direction.
 resource VectorDrain<T> inner:VectorIntoIter<T>
 
-proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> ok first end drain err vec first end
+proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> ok first end drain err =
   locals size:word count:word keep:word cursor:compact<T> inner:VectorIntoIter<T>
   buffer.len size vec
   # [prefix, selected, tail] becomes [prefix, tail, selected].

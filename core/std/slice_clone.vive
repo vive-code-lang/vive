@@ -41,7 +41,7 @@ exhausted:
   return err
 end
 
-proc slice_clone_put<T> in data:slice<T> slot:SliceCloneSlot<T>@data item:T scan?:SliceClone<T>@data ok data scan err data slot item
+proc slice_clone_put<T> in data:slice<T> slot:SliceCloneSlot<T>@data item:T scan?:SliceClone<T>@data ok data scan err =
   locals dest:Vector<T> at:word count:word
   unpack slot dest at count
   buffer.put dest item else refused
@@ -85,7 +85,7 @@ end
 private record CloneFrom<T> anchored slice<T> fill:SliceFill<T> at:word
 private record CloneFromVisit<T> anchored slice<T> fill:SliceFillVisit<T> at:word
 
-proc slice_clone_from<T> in source:slice<T> dest:Vector<T> val first:word val stop:word scan?:CloneFrom<T>@source ok source first stop scan err source dest first stop
+proc slice_clone_from<T> in source:slice<T> dest:Vector<T> val first:word val stop:word scan?:CloneFrom<T>@source ok source first stop scan err =
   locals fill:SliceFill<T> count:word len:word at:word
   le first stop else invalid
   sub count stop first
@@ -113,7 +113,7 @@ exhausted:
   return err
 end
 
-proc slice_clone_from_put<T> in source:slice<T> visit:CloneFromVisit<T>@source replacement:T scan?:CloneFrom<T>@source ok source scan err source visit replacement
+proc slice_clone_from_put<T> in source:slice<T> visit:CloneFromVisit<T>@source replacement:T scan?:CloneFrom<T>@source ok source scan err =
   locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
   unpack visit current at
   call slice_fill_put<T> current replacement fill else refused

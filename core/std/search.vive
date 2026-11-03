@@ -2,7 +2,7 @@
 # Indices are relative to this sorted span, including when it is a subspan.
 # At each probe, pos + size is within the span. Advancing pos by half
 # while shrinking size by half preserves that bound on both outcomes.
-private proc search_bound in data:span key:word limit:word pos?:word ok data key limit pos err data key limit
+private proc search_bound in data:span key:word limit:word pos?:word ok = pos err =
   locals size:word half:word mid:word value:word order:word
   set pos 0
   span.len size data

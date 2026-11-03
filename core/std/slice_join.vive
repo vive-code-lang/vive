@@ -67,7 +67,7 @@ done:
   return err
 end
 
-proc slice_concat_put<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows clone:T scan?:SliceConcat<T>@rows ok rows scan err rows slot clone
+proc slice_concat_put<T> in rows:slice<Vector<T>> slot:SliceConcatSlot<T>@rows clone:T scan?:SliceConcat<T>@rows ok rows scan err =
   locals dest:Vector<T> row:word index:word count:word
   unpack slot dest row index count
   buffer.put dest clone else refused
@@ -183,7 +183,7 @@ proc slice_join<T> in rows:slice<Vector<T>> sep:slice<T> scan?:SliceJoin<T>@rows
   return ok
 end
 
-proc slice_join_next<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep slot?:SliceJoinSlot<T>@rows&sep item?:ref<T>@rows|sep ok rows sep slot item err rows sep scan
+proc slice_join_next<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep slot?:SliceJoinSlot<T>@rows&sep item?:ref<T>@rows|sep ok rows sep slot item err =
   locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word row:word index:word offset:word in_gap:word inner:ref<Vector<T>>
   unpack scan left right dest remaining in_gap
   unpack left row index
@@ -220,7 +220,7 @@ done:
   return err
 end
 
-proc slice_join_put<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep clone:T scan?:SliceJoin<T>@rows&sep ok rows sep scan err rows sep slot clone
+proc slice_join_put<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep clone:T scan?:SliceJoin<T>@rows&sep ok rows sep scan err =
   locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word row:word index:word offset:word in_gap:word
   unpack slot left right dest remaining in_gap
   buffer.put dest clone else refused
@@ -243,14 +243,14 @@ refused:
   return err
 end
 
-proc slice_join_retry<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep scan?:SliceJoin<T>@rows&sep ok rows sep scan err rows sep slot
+proc slice_join_retry<T> in rows:slice<Vector<T>> sep:slice<T> slot:SliceJoinSlot<T>@rows&sep scan?:SliceJoin<T>@rows&sep ok rows sep scan err =
   locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep dest:Vector<T> remaining:word in_gap:word
   unpack slot left right dest remaining in_gap
   pack scan left right dest remaining in_gap
   return ok
 end
 
-proc slice_join_finish<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err rows sep scan
+proc slice_join_finish<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err =
   locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep remaining:word in_gap:word
   unpack scan left right dest remaining in_gap
   eq remaining 0 else pending
@@ -262,7 +262,7 @@ pending:
   return err
 end
 
-proc slice_join_into_partial<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err rows sep scan
+proc slice_join_into_partial<T> in rows:slice<Vector<T>> sep:slice<T> scan:SliceJoin<T>@rows&sep dest?:Vector<T> ok rows sep dest err =
   locals left:JoinRows<T>@rows right:JoinSeparator<T>@sep remaining:word in_gap:word
   unpack scan left right dest remaining in_gap
   drop left

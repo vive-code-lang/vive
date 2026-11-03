@@ -32,7 +32,7 @@ end
 
 # Append at most 32 low bits. On success, write a complete little-endian word
 # whenever available. The remaining bits are owned by the writer.
-proc bits_le_append in dst:mutbytes writer:LEBitWriter width:word value:word ok dst writer width value err dst writer width value
+proc bits_le_append in dst:mutbytes writer:LEBitWriter width:word value:word ok = err =
   locals next:word cache:word held:word left:word n:word total:word bytes:word field:word mask:word joined:word low:word
   unpack writer next cache held
   le width 32 else invalid

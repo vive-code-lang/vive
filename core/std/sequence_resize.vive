@@ -49,7 +49,7 @@ end
 # Growth uses an independent clone for every earlier destination.
 resource ResizeClone<C,T> collection:C seed:T remaining:word
 
-proc vector_resize<T> in vec:Vector<T> target:word seed:T edit?:ResizeClone<Vector<T>,T> remaining?:word ok target edit remaining err vec target seed
+proc vector_resize<T> in vec:Vector<T> target:word seed:T edit?:ResizeClone<Vector<T>,T> remaining?:word ok target edit remaining err =
   locals growth:VectorResize<T> need:word
   call vector_resize_with<T> vec target growth need else refused
   call vector_resize_finish<T> growth vec -> ready ready
@@ -61,7 +61,7 @@ refused:
   return err
 end
 
-proc deque_resize<T> in ring:Deque<T> target:word seed:T edit?:ResizeClone<Deque<T>,T> remaining?:word ok target edit remaining err ring target seed
+proc deque_resize<T> in ring:Deque<T> target:word seed:T edit?:ResizeClone<Deque<T>,T> remaining?:word ok target edit remaining err =
   locals growth:DequeResize<T> need:word
   call deque_resize_with<T> ring target growth need else refused
   call deque_resize_finish<T> growth ring -> ready ready

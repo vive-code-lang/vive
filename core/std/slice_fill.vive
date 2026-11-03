@@ -5,7 +5,7 @@ resource SliceFill<T> cursor:compact<T> left:word
 resource SliceFillVisit<T> cursor:compact<T> left:word
 
 # There is no open hole between visits. Closing keeps the untouched suffix.
-proc slice_fill_with<T> in vec:Vector<T> first:word stop:word scan?:SliceFill<T> ok first stop scan err vec first stop
+proc slice_fill_with<T> in vec:Vector<T> first:word stop:word scan?:SliceFill<T> ok first stop scan err =
   locals cursor:compact<T> size:word left:word
   buffer.len size vec
   le first stop else outside
@@ -77,7 +77,7 @@ resource SliceFillClone<T> scan:SliceFill<T> seed:T
 resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 
 # The seed stays inside the clone cursor until the final assignment or cancellation.
-proc slice_fill<T> in vec:Vector<T> first:word stop:word seed:T edit?:SliceFillClone<T> ok first stop edit err vec first stop seed
+proc slice_fill<T> in vec:Vector<T> first:word stop:word seed:T edit?:SliceFillClone<T> ok first stop edit err =
   locals scan:SliceFill<T>
   call slice_fill_with<T> vec first stop scan else refused
   pack edit scan seed

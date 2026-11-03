@@ -2,7 +2,7 @@ import owned_vector.vive
 
 # Both constructors borrow a half-open interval. An invalid interval leaves the
 # output vacant; an empty interval carries the same lifetime as any other.
-proc vector_slice<T> in data:ref<Vector<T>> first:word end:word view?:slice<T>@data ok data first end view err data first end
+proc vector_slice<T> in data:ref<Vector<T>> first:word end:word view?:slice<T>@data ok = view err =
   locals count:word
   le first end else invalid
   sub count end first
@@ -12,7 +12,7 @@ invalid:
   return err
 end
 
-proc slice_sub<T> in data:slice<T> first:word end:word view?:slice<T>@data ok data first end view err data first end
+proc slice_sub<T> in data:slice<T> first:word end:word view?:slice<T>@data ok = view err =
   locals count:word
   le first end else invalid
   sub count end first
