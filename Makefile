@@ -93,8 +93,12 @@ test-surface-core:
 	  echo "Scalar report in $$work/report.json" && \
 	  $(PYTHON) surface/tests/cross_layer/integration.py --report "$$work/report.json"
 
-test-surface-exports:
+# These binding suites consume the same Core C exporter.
+.PHONY: core-native-c
+core-native-c:
 	cd core && lake build nativeC
+
+test-surface-exports: core-native-c
 	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-exports.XXXXXX") && \
 	  echo "Export artifacts in $$work" && \
 	  $(PYTHON) surface/tests/cross_layer/exports.py --artifacts "$$work/run"
@@ -120,7 +124,7 @@ test-core-linked-calls:
 	$(PYTHON) core/tests/integration/linked_calls.py
 
 test-core-word-unit:
-	cd core && lake build Vive.Core.SSA.Build && lake env lean tests/unit/WordSSA.lean
+	cd core && lake build Vive.Core.SSA.Build Vive.Core.SSA.Arguments && lake env lean tests/unit/WordSSA.lean
 
 test-core-byte-unit:
 	cd core && lake build Vive.Core.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
@@ -136,8 +140,7 @@ test-stdlib-collections:
 test-ffmpeg-unit:
 	$(PYTHON) -m unittest discover -s ports/ffmpeg/tests/unit
 
-test-ffmpeg-bindings:
-	cd core && lake build nativeC
+test-ffmpeg-bindings: core-native-c
 	$(PYTHON) ports/ffmpeg/tests/bindings/qoi_codec.py
 
 test-ffmpeg-upstream:
@@ -146,11 +149,11 @@ test-ffmpeg-upstream:
 test-defradb-unit:
 	$(PYTHON) -m unittest discover -s ports/defradb/tests/unit
 
-test-defradb-bindings:
-	cd core && lake build nativeC
-	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.borrowed_query core
-	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.native_limit core
-	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.native_cursor core
+test-defradb-bindings: export PYTHONPATH := $(CURDIR)
+test-defradb-bindings: core-native-c
+	$(PYTHON) -m ports.defradb.tests.bindings.borrowed_query core
+	$(PYTHON) -m ports.defradb.tests.bindings.native_limit core
+	$(PYTHON) -m ports.defradb.tests.bindings.native_cursor core
 
 test-defradb-upstream:
 	@test -n "$(DEFRA_ORIGINAL)" && test -n "$(DEFRA_CANDIDATE)" || { echo "Set DEFRA_ORIGINAL and DEFRA_CANDIDATE to the matched defra binaries." >&2; exit 2; }

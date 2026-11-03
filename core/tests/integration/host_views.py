@@ -21,9 +21,9 @@ def main():
              "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
              "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
-        for name in ("guarded", "dynamic", "split_status", "observe_status"):
-            with (out / f"{name}.rs").open("w") as stream:
-                run([binary / "nativeRust", "export", source, name], stdout=stream, check=True)
+        rust_exports = [(source, name, out / f"{name}.rs")
+                        for name in ("guarded", "dynamic", "split_status", "observe_status")]
+        run([binary / "nativeRust", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:
             obj = out / (src.stem + ".o")

@@ -7,7 +7,8 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(HERE / "tests/unit"))
+sys.path[:0] = [str(HERE), str(HERE / "tests/unit")]
+from native_exports import export_sources
 from qoi_wire import packet
 
 CORE = HERE.parents[1] / "core"
@@ -22,13 +23,8 @@ def run(*args, data=None):
 
 class Codec:
     def __init__(self, temp, compiler, cc):
-        sources = []
-        for name in ["header", "info", "decode", "encode", "decode_frame", "encode_frame"]:
-            src = temp / (name + ".c")
-            with src.open("w") as stream:
-                subprocess.run([compiler, "export", HERE / "qoi.vive", "qoi_" + name,
-                                "vive_qoi_" + name], stdout=stream, check=True)
-            sources.append(src)
+        entries = ["qoi_header", "qoi_info", "qoi_decode", "qoi_encode", "qoi_decode_frame", "qoi_encode_frame"]
+        sources = export_sources(compiler, temp, [(HERE / "qoi.vive", entries)])
         library = temp / "qoi.so"
         run(cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", CORE / "runtime",
             *sources, "-o", library)
