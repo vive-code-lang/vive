@@ -22,31 +22,29 @@ def argBound (facts : Bounds) : Arg → Nat
   | .lit k => k.toNat
   | .reg i => decode (facts[i]?.getD 0)
 
-def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
-  let x := argBound facts a
-  let y := argBound facts b
+/-- The common scalar transfer takes inclusive bounds and any exact operands.
+    Frame, lane and call analyses keep their own representations. -/
+def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
   match fn with
   | .band => min x y
   | .bor | .xor => 2^(width (max x y)) - 1
   | .add => min wordMax (x + y)
   | .mul => min wordMax (x * y)
-  | .sub => match a with
-    | .lit k => if y ≤ k.toNat then x else wordMax
-    | .reg _ => wordMax
-  | .shl => match b with
-    | .lit k => min wordMax (x <<< (k.toNat % 64))
-    | .reg _ => wordMax
-  | .shr => match b with
-    | .lit k => x >>> (k.toNat % 64)
-    | .reg _ => x
+  | .sub => match left with
+    | some k => if y ≤ k.toNat then x else wordMax
+    | none => wordMax
+  | .shl => match right with
+    | some k => min wordMax (x <<< (k.toNat % 64))
+    | none => wordMax
+  | .shr => match right with
+    | some k => x >>> (k.toNat % 64)
+    | none => x
   | .order => 2
   | _ => wordMax
 
-/-- Apply the same checked word transfer to two abstract values. The bounds
-    array uses the encoded representation even when an input cap is zero. -/
-def binaryUpper (fn : Bin) (left right : Option UInt64) (a b : Nat) : Nat :=
-  let operand := fun (value : Option UInt64) i => (value.map fun n => (.lit n : Arg)).getD (.reg i)
-  binBound #[encode a,encode b] fn (operand left 0) (operand right 1)
+def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
+  let literal := fun | .lit k => some k | .reg _ => none
+  binaryUpper fn (literal a) (literal b) (argBound facts a) (argBound facts b)
 
 /-- The two result arms are the operands of an unsigned minimum. Exchanging
     only those arms recognizes the corresponding maximum. -/
