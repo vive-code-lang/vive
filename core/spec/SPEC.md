@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4c581374737dd17629de99ebca02b7e779fdaf0d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4f27667227d11d740ce7235755a1de161657a5ce`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1578,8 +1578,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Std/Manifest.lean](../Vive/Std/Manifest.lean) |
 | [core/Vive/Std/Primitives.lean](../Vive/Std/Primitives.lean) |
 | [core/Vive/HostView/Rust.lean](../Vive/HostView/Rust.lean) |
-| [core/Vive/RustControl.lean](../Vive/RustControl.lean) |
 | [core/Vive/Core/Rust.lean](../Vive/Core/Rust.lean) |
+| [core/Vive/Core/Rust/ABI.lean](../Vive/Core/Rust/ABI.lean) |
+| [core/Vive/Core/Rust/Blocks.lean](../Vive/Core/Rust/Blocks.lean) |
+| [core/Vive/Core/Rust/ControlFlow.lean](../Vive/Core/Rust/ControlFlow.lean) |
+| [core/Vive/Core/Rust/Function.lean](../Vive/Core/Rust/Function.lean) |
+| [core/Vive/Core/Rust/Primitive.lean](../Vive/Core/Rust/Primitive.lean) |
+| [core/Vive/Core/Rust/Records.lean](../Vive/Core/Rust/Records.lean) |
+| [core/Vive/Core/Rust/StridePairs.lean](../Vive/Core/Rust/StridePairs.lean) |
 | [core/Vive/Core/Proofs.lean](../Vive/Core/Proofs.lean) |
 | [core/Vive/Core/Optimize/EqualFields.lean](../Vive/Core/Optimize/EqualFields.lean) |
 | [core/Vive/Core/EqualFieldBounds.lean](../Vive/Core/EqualFieldBounds.lean) |
@@ -1685,13 +1691,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/deque_into_iter.vive](../std/deque_into_iter.vive) |
 | [core/Vive/Core/Reference/WordEntry.lean](../Vive/Core/Reference/WordEntry.lean) |
 | [core/Vive/Core/OutputPlacement.lean](../Vive/Core/OutputPlacement.lean) |
-| [core/Vive/Core/RemainingBounds.lean](https://github.com/vive-code-lang/vive/blob/4c581374737dd17629de99ebca02b7e779fdaf0d/core/Vive/Core/RemainingBounds.lean) |
+| [core/Vive/Core/Difference/Reference.lean](../Vive/Core/Difference/Reference.lean) |
 | [core/Vive/Core/Declarations.lean](../Vive/Core/Declarations.lean) |
 | [core/Vive/Core/Declarations/Projection.lean](../Vive/Core/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Compiler/LocalExports.lean](../Vive/Compiler/LocalExports.lean) |
 | [core/Vive/Core/TableRows.lean](../Vive/Core/TableRows.lean) |
-| [core/Vive/Core/RemainingPlan.lean](https://github.com/vive-code-lang/vive/blob/4c581374737dd17629de99ebca02b7e779fdaf0d/core/Vive/Core/RemainingPlan.lean) |
+| [core/Vive/Core/Difference/Plan.lean](../Vive/Core/Difference/Plan.lean) |
 | [core/Vive/Core/Optimize/Compaction/Close.lean](../Vive/Core/Optimize/Compaction/Close.lean) |
 | [core/Vive/Core/Optimize/Compaction/Vacancy.lean](../Vive/Core/Optimize/Compaction/Vacancy.lean) |
 | [core/Vive/Core/ResultRanges.lean](../Vive/Core/ResultRanges.lean) |
@@ -1922,6 +1928,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/typed-slice-loans/lexical/shared_swap.vive](../bench/typed-slice-loans/lexical/shared_swap.vive) |
 | [core/Vive/Core/Check/BufferOps.lean](../Vive/Core/Check/BufferOps.lean) |
 | [core/Vive/Core/IR/Declarations.lean](../Vive/Core/IR/Declarations.lean) |
+| [core/Vive/Core/Result.lean](../Vive/Core/Result.lean) |
 | [core/Vive/Core/IR/Program.lean](../Vive/Core/IR/Program.lean) |
 | [core/Vive/Core/IR/Operation.lean](../Vive/Core/IR/Operation.lean) |
 | [core/Vive/Core/IR/Operands.lean](../Vive/Core/IR/Operands.lean) |
@@ -2090,6 +2097,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/ScalarInputs/Forwarding.lean](../Vive/Core/ScalarInputs/Forwarding.lean) |
 | [core/Vive/Core/ScalarInputs/Plan.lean](../Vive/Core/ScalarInputs/Plan.lean) |
 | [core/Vive/Core/Native/Emitter.lean](../Vive/Core/Native/Emitter.lean) |
+| [core/Vive/Core/Native/Module.lean](../Vive/Core/Native/Module.lean) |
 | [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
 | [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
 | [core/bench/utf8-mutate/ascii_region.vive](../bench/utf8-mutate/ascii_region.vive) |
@@ -2212,7 +2220,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Foreign/SlotEffects.lean](../Vive/Core/Foreign/SlotEffects.lean) |
 | [core/Vive/Core/Foreign/Parameters.lean](../Vive/Core/Foreign/Parameters.lean) |
 | [core/Vive/Core/Optimize/GuardedStrides.lean](../Vive/Core/Optimize/GuardedStrides.lean) |
-| [core/Vive/Core/RustStridePairs.lean](../Vive/Core/RustStridePairs.lean) |
 | [core/Vive/Core/StridePairBounds.lean](../Vive/Core/StridePairBounds.lean) |
 | [core/Vive/Core/StridePhaseBounds.lean](../Vive/Core/StridePhaseBounds.lean) |
 | [core/Vive/Core/AdmissionInstances.lean](../Vive/Core/AdmissionInstances.lean) |

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4c581374737dd17629de99ebca02b7e779fdaf0d",
+  "reviewed_commit": "4f27667227d11d740ce7235755a1de161657a5ce",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -64,10 +64,28 @@
       "path": "core/Vive/HostView/Rust.lean"
     },
     {
-      "path": "core/Vive/RustControl.lean"
+      "path": "core/Vive/Core/Rust.lean"
     },
     {
-      "path": "core/Vive/Core/Rust.lean"
+      "path": "core/Vive/Core/Rust/ABI.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/Blocks.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/ControlFlow.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/Function.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/Primitive.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/Records.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/StridePairs.lean"
     },
     {
       "path": "core/Vive/Core/Proofs.lean"
@@ -385,7 +403,7 @@
       "path": "core/Vive/Core/OutputPlacement.lean"
     },
     {
-      "path": "core/Vive/Core/RemainingBounds.lean"
+      "path": "core/Vive/Core/Difference/Reference.lean"
     },
     {
       "path": "core/Vive/Core/Declarations.lean"
@@ -403,7 +421,7 @@
       "path": "core/Vive/Core/TableRows.lean"
     },
     {
-      "path": "core/Vive/Core/RemainingPlan.lean"
+      "path": "core/Vive/Core/Difference/Plan.lean"
     },
     {
       "path": "core/Vive/Core/Optimize/Compaction/Close.lean"
@@ -1096,6 +1114,9 @@
       "path": "core/Vive/Core/IR/Declarations.lean"
     },
     {
+      "path": "core/Vive/Core/Result.lean"
+    },
+    {
       "path": "core/Vive/Core/IR/Program.lean"
     },
     {
@@ -1600,6 +1621,9 @@
       "path": "core/Vive/Core/Native/Emitter.lean"
     },
     {
+      "path": "core/Vive/Core/Native/Module.lean"
+    },
+    {
       "path": "core/bench/byte-map/host.c"
     },
     {
@@ -1966,9 +1990,6 @@
       "path": "core/Vive/Core/Optimize/GuardedStrides.lean"
     },
     {
-      "path": "core/Vive/Core/RustStridePairs.lean"
-    },
-    {
       "path": "core/Vive/Core/StridePairBounds.lean"
     },
     {
@@ -2263,5 +2284,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed scalar SSA name resolution, graph-local reachability and call sites, shared batch table preparation and field identity. Core admission, frame ABI and Surface contracts are preserved."
+  "review_reason": "Reviewed native module and worker ABI ownership, Rust function and table rendering, certified loop selection, shared call discovery and reference frame and operand proofs. Surface syntax, observable execution and host interfaces retain their existing contracts."
 }
