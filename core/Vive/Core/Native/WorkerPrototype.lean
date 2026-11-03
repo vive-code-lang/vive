@@ -7,7 +7,7 @@ import Vive.Core.Native.WorkerSelection
 namespace Vive.Core.Native
 
 open HostABI (cParameters)
-open Target (clangX86Speed gccX86Speed)
+open Target (clangRelocationSpeed gccX86Speed)
 
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
@@ -30,7 +30,7 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
     cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
-/-- Keep the capacity test inline when a worker can succeed without reserving. -/
+/-- Outline relocation so a caller's common capacity check and insertion can stay inline. -/
 private def Emitter.relocatesStorage (e : Emitter) : Bool := Id.run do
   let some (.step (.reserve store _) _ _) := (e.proc.code[0]? : Option Instr) | return false
   let some arg := e.proc.decl.args[store]? | return false
@@ -55,7 +55,7 @@ def workerPrototypes (graph : Checked) (workers : List WorkerPlan) (inlineRoot :
     | _ => false
   workers.map fun e =>
     let copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc
-    let targets := (if e.relocatesStorage then [clangX86Speed] else []) ++
+    let targets := (if e.relocatesStorage then [clangRelocationSpeed] else []) ++
       (if copyBoundary then [gccX86Speed] else [])
     (e, e.prototype (inlineRoot := selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
       (outlineTargets := targets))
