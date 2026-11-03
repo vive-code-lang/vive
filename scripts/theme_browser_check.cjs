@@ -2,9 +2,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const origin = process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const palette = JSON.parse(fs.readFileSync(path.join(root, 'assets/brand/theme.json')));
 const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(n => parseInt(n,16)).join(', ') + ')';
@@ -12,7 +11,7 @@ const retired = ['#193733','#142b26','#1b3c34','#fff5dd','#b4cfbe','#47665b','#2
 const routes = ['/', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/spec/SPEC.html', '/brand/', '/brand/mascots/yuzu.html', '/404.html'];
 
 (async () => {
-  const browser = await playwright[engine].launch({headless:true, executablePath:process.env.BROWSER_PATH || process.env.CHROMIUM_PATH});
+  const browser = await launchBrowser(engine, process.env.BROWSER_PATH);
   const errors = [], matrix = [], screenshots = path.join(root,'docs/vive/results/screenshots');
   fs.mkdirSync(screenshots,{recursive:true});
   try {

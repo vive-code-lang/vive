@@ -2,14 +2,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser} = require('./browser.cjs');
 const root = path.resolve(__dirname,'..');
 const assets = path.join(root,'assets/brand');
 const concepts = JSON.parse(fs.readFileSync(path.join(assets,'mascot/styles.json')));
 const palette = JSON.parse(fs.readFileSync(path.join(assets,'theme.json')));
 function command(args) {const r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{encoding:'utf8'});if(r.status!==0)throw Error(r.stderr || 'FFmpeg unavailable');}
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ const browser=await launchBrowser();
  try {
   const page=await browser.newPage({viewport:{width:480,height:480},reducedMotion:'no-preference',deviceScaleFactor:1});
   for(const c of concepts)for(const scheme of ['light','dark']) {

@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {spawnSync}=require('node:child_process');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {launchBrowser} = require('./browser.cjs');
 const root=path.resolve(__dirname,'..'),brand=path.join(root,'assets/brand');
 const styles=JSON.parse(fs.readFileSync(path.join(brand,'mascot/styles.json')));
 const palette=JSON.parse(fs.readFileSync(path.join(brand,'theme.json')));
@@ -19,7 +19,7 @@ function save(page,file,transparent=false){fs.mkdirSync(path.dirname(file),{recu
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(image=>image.decode()));await Promise.all([...document.querySelectorAll('svg image')].map(element=>{const image=new Image();image.src=element.getAttribute('href');return image.decode();}));});}
 
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ const browser=await launchBrowser();
  const outputs=[];
  try{
   const page=await browser.newPage({deviceScaleFactor:1,reducedMotion:'reduce'});

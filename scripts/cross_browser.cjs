@@ -1,15 +1,14 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname,'..');
-const origin = process.env.VIVE_DOCS_URL || process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
 (async () => {
   const reports = [];
-  for (const [engine,executable] of [['firefox',process.env.FIREFOX_PATH],['webkit',process.env.WEBKIT_PATH]]) {
+  for (const engine of ['firefox', 'webkit']) {
     let browser;
     try {
-      browser = await playwright[engine].launch({headless:true,...(executable ? {executablePath:executable} : {})});
+      browser = await launchBrowser(engine);
       const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',colorScheme:'dark'});
       const errors = [];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(origin);await page.evaluate(()=>document.fonts.ready);

@@ -2,11 +2,10 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root=path.resolve(__dirname,'..');
-const origin=process.env.VIVE_DOCS_URL||'http://127.0.0.1:8787';
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ const browser=await launchBrowser();
  const matrix=[],errors=[],origins=new Set();
  try{
   const page=await browser.newPage({deviceScaleFactor:1});

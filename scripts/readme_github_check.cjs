@@ -3,12 +3,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {launchBrowser} = require('./browser.cjs');
 const root=path.resolve(__dirname,'..');
 (async()=>{
  const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  const url=`https://github.com/vive-code-lang/vive/blob/${commit}/README.md`;
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ const browser=await launchBrowser();
  const report={tool:'Chrome DevTools Protocol',version:browser.version(),commit,url,cases:[],status:'unverified'};
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}});

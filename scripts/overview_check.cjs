@@ -2,9 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const origin = process.env.VIVE_DOCS_URL || process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const read = name => JSON.parse(fs.readFileSync(path.join(root, 'docs/vive', name), 'utf8'));
 const arithmetic = read('results/size-optimization.json').artifacts;
@@ -14,8 +13,7 @@ const format = value => value.toLocaleString('en-US');
 const dest = path.join(root, 'docs/vive/results/screenshots');
 
 async function main() {
-  const executable = process.env.BROWSER_PATH || (engine === 'chromium' ? process.env.CHROMIUM_PATH : undefined);
-  const browser = await playwright[engine].launch({headless: true, ...(executable ? {executablePath: executable} : {})});
+  const browser = await launchBrowser(engine, process.env.BROWSER_PATH);
   const errors = [], network = new Set(), matrix = [];
   try {
     const page = await browser.newPage({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});

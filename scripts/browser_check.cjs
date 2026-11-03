@@ -2,22 +2,14 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const { createRequire } = require('node:module');
 const root = path.resolve(__dirname, '..');
-const localRequire = createRequire(path.join(root, 'package.json'));
-let playwright;
-try { playwright = localRequire('playwright'); }
-catch {
-  if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Set PLAYWRIGHT_MODULE to an installed playwright module or run npm install --no-save playwright');
-  playwright = require(process.env.PLAYWRIGHT_MODULE);
-}
-const origin = process.env.VIVE_DOCS_URL || process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
+const {launchBrowser, origin} = require('./browser.cjs');
 const dest = path.join(root, 'docs/vive/results/screenshots');
 fs.mkdirSync(dest, { recursive: true });
 
 async function main() {
-  const executablePath = process.env.CHROMIUM_PATH;
-  const browser = await playwright.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+
+  const browser = await launchBrowser();
   const reports = [], errors = [];
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   page.on('pageerror', e => errors.push(e.message));

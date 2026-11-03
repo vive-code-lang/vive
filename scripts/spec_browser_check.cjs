@@ -4,15 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
-const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const origin = process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
 const screenshots = path.join(root, 'docs/vive/results/screenshots');
 fs.mkdirSync(screenshots, {recursive:true});
 const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
 
 (async () => {
-  const browser = await playwright.chromium.launch({headless:true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})});
+  const browser = await launchBrowser();
   const errors = [], matrix = [], origins = new Set();
   const context = await browser.newContext({viewport:{width:1440,height:1000}});
   const page = await context.newPage();

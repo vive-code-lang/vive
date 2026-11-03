@@ -54,7 +54,7 @@ brand:
 	$(PYTHON) scripts/build_theme.py --check
 	node scripts/prepare_golden_swing.cjs
 	$(PYTHON) scripts/build_brand_assets.py
-	node scripts/render_assets.cjs
+	node scripts/render_vive_assets.cjs
 	node scripts/render_github_assets.cjs
 	$(PYTHON) scripts/finalize_brand_assets.py
 

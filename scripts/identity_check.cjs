@@ -2,16 +2,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const origin = process.env.VIVE_DOCS_URL || 'http://127.0.0.1:8787';
 const engine = process.env.BROWSER_ENGINE || 'chromium';
-const executablePath = process.env.BROWSER_PATH || process.env.CHROMIUM_PATH;
+
 const dest = path.join(root, 'docs/vive/results/screenshots');
 fs.mkdirSync(dest, {recursive: true});
 
 async function main() {
-  const browser = await playwright[engine].launch({headless: true, ...(executablePath ? {executablePath} : {})});
+  const browser = await launchBrowser(engine, process.env.BROWSER_PATH);
   const errors = [], matrix = [], origins = new Set();
   try {
     const page = await browser.newPage({viewport: {width: 1440, height: 960}, reducedMotion: 'reduce'});

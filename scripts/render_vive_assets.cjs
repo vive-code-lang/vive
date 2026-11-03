@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const {spawnSync} = require('child_process');
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {launchBrowser} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
 const assets = path.join(root, 'assets');
 const colors = JSON.parse(fs.readFileSync(path.join(assets, 'brand/theme.json'), 'utf8')).dark;
@@ -10,7 +10,7 @@ const plan = JSON.parse(fs.readFileSync(path.join(assets, 'brand/render-plan.jso
 const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
 async function main() {
-  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})});
+  const browser = await launchBrowser();
   const page = await browser.newPage({deviceScaleFactor:1,reducedMotion:'reduce'});
   try {
     for (const item of plan) {
