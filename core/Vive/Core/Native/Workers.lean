@@ -10,13 +10,7 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
   let workers := workers.map fun w =>
     if module.frames.banked w.proc.decl.name then {w with stores := none, callers := []} else w
   let direct := CallBounds.directCalls (workers.map (·.toWorker))
-  let foreigns := module.graph.procs.filterMap (·.decl.foreignSymbol)
-  let helper := fun suffix => Id.run do
-    let mut name := module.layout.namePrefix ++ suffix
-    for _ in foreigns do
-      if !foreigns.contains name then break
-      name := name ++ "_"
-    return name
+  let helper := module.helperSymbols
   let copySymbol := helper "copy_bounded"
   let foldSymbols := Thunk.mk fun _ => FoldSymbols.mk (helper "fold_products") (helper "fold_lane")
   let finite := if module.fpEnvironment && module.admittedByteLoans then FiniteFma.build module.graph module.inputs else {}
@@ -31,11 +25,11 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
        finiteCaller := caller, finiteRow := eligible.find? (·.name == w.proc.decl.name),
        valueInputs := module.inputs.getD w.proc.decl.name [], direct := direct.getD w.proc.decl.name [],
        recordFields := if Parallel.hasGate w.proc || module.frames.banked w.proc.decl.name then [] else RecordFields.plans module.graph w.proc w.lowCandidates,
-       copySymbol, foldSymbols, wordBlock := Vive.Std.WordBlocks.find? module.graph w.proc module.names helper } : Emitter)
+       copySymbol, foldSymbols, wordBlock := WordBlocks.find? module w.proc helper } : Emitter)
   let blocks := emitters.filterMap fun e => (e.wordBlock.bind (·.stream?)).map (e.proc.decl.name, ·)
   if blocks.isEmpty then emitters else emitters.map fun e =>
     if e.boundedCopies.isEmpty then e else
-      let streams := e.boundedCopies.filterMap (Vive.Std.WordBlocks.streamAt? blocks)
+      let streams := e.boundedCopies.filterMap (WordBlocks.streamAt? blocks)
       { e with blockStreams := streams }
 
 end Vive.Core.Native

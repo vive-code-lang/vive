@@ -1,5 +1,5 @@
 import Vive.Core.Native.Module
-import Vive.Std.WordBlocks
+import Vive.Core.Native.BlockPlan
 import Vive.Core.Native.RecordFields.Transfer
 import Vive.Core.Optimize.FiniteFma
 
@@ -22,8 +22,8 @@ structure Emitter extends Optimizer.Procedure, Module where
   finiteRow : Option FiniteFma.Row := none
   recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
-  wordBlock : Option Vive.Std.WordBlocks.Plan := none
-  blockStreams : List (Nat × Vive.Std.WordBlocks.StreamPlan) := []
+  wordBlock : Option Vive.Core.Native.WordBlocks.Plan := none
+  blockStreams : List (Nat × Vive.Core.Native.WordBlocks.StreamPlan) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
   foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
     ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩

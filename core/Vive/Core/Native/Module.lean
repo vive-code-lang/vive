@@ -23,6 +23,16 @@ def procName (namePrefix : String) (names : List String) (name : String) :=
 
 def Module.symbol (m : Module) (name : String) := procName m.layout.namePrefix m.names name
 
+/-- Allocate internal C names outside the module's foreign symbols. -/
+def Module.helperSymbols (m : Module) : String → String :=
+  let foreigns := m.graph.procs.filterMap (·.decl.foreignSymbol)
+  fun suffix => Id.run do
+    let mut name := m.layout.namePrefix ++ suffix
+    for _ in foreigns do
+      if !foreigns.contains name then break
+      name := name ++ "_"
+    return name
+
 def Module.lower (optimized : Optimizer.Program) (layout : Layout) (inputs : InputPlan)
     (observe freshBanks admittedByteLoans : Bool) : Result Module := do
   let graph := optimized.graph

@@ -5,7 +5,7 @@ open Vive.C (Statement)
 namespace Vive.Core.Native
 
 open Instructions Target
-open Vive.Std.WordBlocks (Plan Symbols)
+open Vive.Core.Native.WordBlocks (Plan Symbols)
 
 /-- Each emitted translation unit chooses symbols outside its foreign names. -/
 private def blockHeader (symbols : Symbols) : String :=

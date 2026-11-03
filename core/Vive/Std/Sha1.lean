@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.WordCircuit.Execute
+import Vive.Std.Compression
 
 /-! Match the fixed 80-round word circuit of the SHA-1 compressor used by
     DefraDB UUIDv5. All five chaining words, the untouched length and the
@@ -6,6 +7,8 @@ import Vive.Core.Optimize.WordCircuit.Execute
 namespace Vive.Std.Sha1
 
 open Vive.Core Vive.Core.WordCircuit
+
+def layout : Compression.Layout := ⟨5, 7⟩
 
 private def rotateLeft (x : Word) (amount : Nat) : Build Word := do
   let left ← binary .shl x (← literal amount.toUInt64)
@@ -26,24 +29,17 @@ private def mix (i : Nat) (b c d : Word) : Build (Word × UInt64) := do
     return (← binary .bor either (← binary .band b c), 0x8f1bbcdc)
   return (← binary .xor (← binary .xor b c) d, if i < 40 then 0x6ed9eba1 else 0xca62c1d6)
 
-private def compression (memory : Array Word) : Build (Array Word) := do
-  let mut state := memory.extract 0 5
-  let mut ring := memory.extract 7 23
-  for i in [:80] do
-    let j := i%16
-    if i ≥ 16 then ring := ring.set! j (← schedule ring i)
-    let (f,k) ← mix i state[1]! state[2]! state[3]!
-    let sum ← binary .add (← rotateLeft state[0]! 5) f
-    let sum ← binary .add sum state[4]!
-    let sum ← binary .add sum (← literal k)
-    let next ← truncate (← binary .add sum ring[j]!)
-    state := #[next,state[0]!,← rotateLeft state[1]! 30,state[2]!,state[3]!]
-  let mut out := memory
-  for i in [:5] do out := out.set! i (← truncate (← binary .add state[i]! memory[i]!))
-  for i in [:16] do out := out.set! (7+i) ring[i]!
-  return out
+private def round (i : Nat) (state : Array Word) (message : Word) : Build (Array Word) := do
+  let (f,k) ← mix i state[1]! state[2]! state[3]!
+  let sum ← binary .add (← rotateLeft state[0]! 5) f
+  let sum ← binary .add sum state[4]!
+  let sum ← binary .add sum (← literal k)
+  let next ← truncate (← binary .add sum message)
+  return #[next,state[0]!,← rotateLeft state[1]! 30,state[2]!,state[3]!]
+
+private def compression (memory : Array Word) := layout.build memory 80 schedule round
 
 def isCompression (program : Checked) (proc : CheckedProc) (loads : Nat := initialWordLoads proc) : Bool :=
-  loads == 5 && matchesFixedKernel program proc 23 32768 compression
+  loads == layout.chainWords && matchesFixedKernel program proc layout.wordCount 32768 compression
 
 end Vive.Std.Sha1

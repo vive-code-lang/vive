@@ -1,5 +1,5 @@
 import Vive.Core.Optimize.WordCircuit.Execute
-import Vive.Core.Optimize.BoundedCopy
+import Vive.Std.Compression
 
 /-! Recognize the SHA-256 round circuit over a mutable view. The lookup table
     is a parameter of the circuit. Its values, worker names and local slot
@@ -7,6 +7,8 @@ import Vive.Core.Optimize.BoundedCopy
 namespace Vive.Std.Sha256
 
 open Vive.Core Vive.Core.WordCircuit
+
+def layout : Compression.Layout := ⟨8, 10⟩
 
 private def rotate (x : Word) (n : Nat) : Build Word := do
   let a ← binary .shr x (← literal n.toUInt64)
@@ -51,34 +53,15 @@ private def round (s : Array Word) (msg k : Word) : Build (Array Word) := do
   let e ← truncate (← binary .add s[3]! t)
   return #[a,s[0]!,s[1]!,s[2]!,e,s[4]!,s[5]!,s[6]!]
 
-private def compression (initial : Array Word) : Build (Array Word) := do
-  let mut s := initial.extract 0 8
-  let mut ring := initial.extract 10 26
-  for i in [:64] do
-    let j := i%16
-    if i ≥ 16 then ring := ring.set! j (← schedule ring j)
-    s ← round s ring[j]! (← input (initial.size+i))
-  let mut memory := initial
-  for i in [:8] do
-    memory := memory.set! i (← truncate (← binary .add s[i]! initial[i]!))
-  for i in [:16] do memory := memory.set! (10+i) ring[i]!
-  return memory
+private def compression (initial : Array Word) : Build (Array Word) :=
+  layout.build initial 64 (fun ring i => schedule ring (i%16))
+    fun i state message => do round state message (← input (initial.size+i))
 
 /-- On failure or a short view the checked body remains available. The
     accepted trace accounts for all 26 words, including the unchanged count
     and the sixteen final words left in the caller's schedule. -/
 def find? (program : Checked) (proc : CheckedProc) (loads : Nat := initialWordLoads proc) : Option (Array UInt64) := do
-  guard (loads ≥ 8)
-  matchTableKernel? program proc 26 64 32768 compression
-
-def scheduleRange : UInt64 × UInt64 := (40, 104)
-
-/-- A complete 64-byte message fills the schedule before calling the checked
-    compression worker. The caller resumes at the start of that schedule. -/
-def streamCallee? {p : CheckedProc} (site : BoundedCopy.Site p) : Option String := do
-  let call ← BoundedCopy.blockCall? site
-  guard (call.start == scheduleRange.1 && call.stop == scheduleRange.2)
-  return call.callee
+  guard (loads ≥ layout.chainWords)
+  matchTableKernel? program proc layout.wordCount 64 32768 compression
 
 end Vive.Std.Sha256
-

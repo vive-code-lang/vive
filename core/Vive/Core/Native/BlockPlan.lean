@@ -1,10 +1,10 @@
 import Vive.Std.Sha1
 import Vive.Std.Sha256
+import Vive.Core.Optimize.BoundedCopy
+import Vive.Core.Native.Module
 
 /-! The checked word circuits supplied by the standard library and the C interfaces they implement. -/
-namespace Vive.Std.WordBlocks
-
-open Vive.Core
+namespace Vive.Core.Native.WordBlocks
 
 structure Symbols where
   family : String
@@ -30,15 +30,15 @@ def Plan.stream? : Plan → Option StreamPlan
   | .resident .. => none
   | .stream plan => some plan
 
-def find? (p : Checked) (proc : CheckedProc) (names : List String)
+def find? (module : Module) (proc : CheckedProc)
     (helper : String → String) : Option Plan := do
   let loads := WordCircuit.initialWordLoads proc
-  if Sha1.isCompression p proc loads then
-    return .resident ⟨"SHA1", "vive_sha1_block.h", helper "sha1_try", helper "sha1_block"⟩ 92
-  let constants ← Sha256.find? p proc loads
-  let (start, stop) := Sha256.scheduleRange
+  if Vive.Std.Sha1.isCompression module.graph proc loads then
+    return .resident ⟨"SHA1", "vive_sha1_block.h", helper "sha1_try", helper "sha1_block"⟩ Vive.Std.Sha1.layout.byteCount
+  let constants ← Vive.Std.Sha256.find? module.graph proc loads
+  let (start, stop) := Vive.Std.Sha256.layout.scheduleBytes
   let symbols := Symbols.mk "SHA256" "vive_sha256_block.h" (helper "sha256_try") (helper "sha256_block")
-  let table := helper ("sha256_k_" ++ toString (names.idxOf proc.decl.name))
+  let table := helper ("sha256_k_" ++ toString (module.names.idxOf proc.decl.name))
   return .stream ⟨symbols, constants, table, start, stop⟩
 
 /-- Only the table-backed kernel implements the external-input convention.
@@ -50,4 +50,4 @@ def streamAt? {p : CheckedProc} (kernels : List (String × StreamPlan))
   guard (call.start == plan.start && call.stop == plan.stop)
   return (site.head, plan)
 
-end Vive.Std.WordBlocks
+end Vive.Core.Native.WordBlocks

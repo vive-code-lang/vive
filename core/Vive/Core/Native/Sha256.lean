@@ -8,7 +8,7 @@ namespace Vive.Core.Native
 
 open Instructions
 open Target (clangX86Speed)
-open Vive.Std.WordBlocks (StreamPlan)
+open Vive.Core.Native.WordBlocks (StreamPlan)
 
 def streamTableDefinition (plan : StreamPlan) : String :=
   let words := String.intercalate "," (plan.constants.toList.map (toString ·.toNat))
