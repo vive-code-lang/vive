@@ -38,6 +38,8 @@ The same final graph determines whether a word-buffer export needs a library. Fo
 
 The compiler tracks which banks can hold saved words across actual-to-formal bindings, slot moves and each procedure’s control flow. Private banks start empty. A failed restore empties only its own row. Cleanup empties every row. The original stress study resolved 256 dependent restores in one analysis. Its measured compiler revisions took 81.58 ms and 25.61 ms with identical emitted C. The study’s original control took 20.09 ms on that input. [Proof](../../Vive/Model/Optimization/ScratchReach.lean) · [Measurements and controls](scratch-reach/RESULTS.md)
 
+On macOS, `make test-core-loops PYTHON=python3` sets the deployment target for a fresh link with the pinned Lean toolchain. To build the executables directly on the M5 development host, run `MACOSX_DEPLOYMENT_TARGET=14.0 lake build vive nativeC nativeRust` from `core/`.
+
 ## Native measurements
 
 Each number is the median of 24 paired ratios of elapsed time. Smaller is faster. The baseline is `7eaff40` and the measured candidate is `03cc107`, before the later changes to procedure reachability and loop bounds. All four builds targeted x86-64-v3 on one Xeon Platinum 8573C core. The timed work includes allocation, computation and cleanup. Process startup and digest checking are outside the clock.
