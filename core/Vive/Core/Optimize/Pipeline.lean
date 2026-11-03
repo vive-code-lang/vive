@@ -37,6 +37,7 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
 
 structure Procedure extends CallBounds.Worker where
   bitDemand : BitDemand.Plan := {}
+  callContext : Option ContextCalls.Choice := none
   freshOwners : Std.HashSet Nat := {}
   inlineCalls : List Nat := []
   bounds : Array BoundsAt
@@ -118,7 +119,10 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
     let (p,b) ← simplifyAccesses (constants q retained) retained
     procs := procs.push p
     bounds := bounds.insert p.decl.name b
-  let called ← calls {graph with procs := procs.toList} root freshBanks
+  let specialized := ContextCalls.prepare {graph with procs := procs.toList} root retained
+  for (name,c) in specialized.choices do
+    if name != c.source then bounds := bounds.insert name (bounds.get! c.source)
+  let called ← calls specialized.graph root freshBanks
   let inputs := InputPlan.analyze called.graph
   let effects := Loops.EffectPlan.build called.graph inputs
   let workers := (CallBounds.plan called.graph).map fun w =>
@@ -132,11 +136,8 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
   let byName := Thunk.mk fun _ => called.graph.proceduresByName
   let procedures := workers.map fun ⟨w,info⟩ =>
     plan called.graph byName inputs effects storage wordInputs demands w info (bounds.get! w.proc.decl.name)
-  let regions := Std.HashMap.ofList (procedures.map fun w => (w.proc.decl.name,w.loops.info.regions))
-  let cyclic := Std.HashSet.ofList <| procedures.filterMap fun w =>
-    if w.loops.info.regions.isEmpty && w.loops.info.irreducible.isEmpty then none else some w.proc.decl.name
-  let contexts := ContextCalls.plan called.graph (regions.getD · #[]) cyclic.contains
-  let procedures := procedures.map fun w => {w with inlineCalls := (contexts.lookup w.proc.decl.name).getD []}
+  let procedures := procedures.map fun w =>
+    {w with inlineCalls := ContextCalls.hints specialized.choices w.proc, callContext := specialized.choices[w.proc.decl.name]?}
   return ⟨called,inputs,procedures⟩
 
 end Vive.Core.Optimizer

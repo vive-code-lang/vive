@@ -169,6 +169,15 @@ def word_cases():
         yield "mix_words",data,rounds,seed,result,data
 
 def mixed_accesses():
+    data = bytes([0, 47, 128, 255])
+    for index, mode in itertools.product((0, 1, 3, 4, MAX), (0, 1, 7, MAX)):
+        value = None
+        if index < len(data):
+            x = data[index]
+            tail = (x & 15) if mode == 0 else x >> 4 if mode == 1 else x ^ mode
+            value = ((x & 15) + (mode & 15) + (x >> 4) + tail) & MAX
+        yield "dispatch_fields", data, index, mode, value, data
+
     header = bytes.fromhex("d7 a9 8b 6d 1e 47 0c 93 ea")
     for size, offset, order in itertools.product(range(4, 10), (0, 1, MAX), (0, 1)):
         data = header[:size]

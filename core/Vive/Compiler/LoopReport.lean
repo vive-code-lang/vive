@@ -212,7 +212,11 @@ def run (path : String) (r : Request) : IO UInt32 := do
     let instances := (all.map (·.worker.proc.decl.name)).eraseDups
     let origins := Std.HashMap.ofList (renamed.map Prod.swap)
     let originals := program.proceduresByName
-    let source := fun symbol => origins[symbol]? <|> originals[symbol]?.map fun _ => (⟨symbol,[]⟩ : ProcInstance)
+    let contexts := Std.HashMap.ofList (all.filterMap fun v =>
+      v.worker.callContext.map fun choice => (v.worker.proc.decl.name, choice))
+    let source := fun symbol =>
+      let origin := (contexts[symbol]?.map (·.source)).getD symbol
+      origins[origin]? <|> originals[origin]?.map fun _ => (⟨origin,[]⟩ : ProcInstance)
     let spelled := fun (i : ProcInstance) => if i.types.isEmpty then i.name else
       i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
     let sourceRows := instances.map fun n => object [("symbol",encode n),
@@ -229,6 +233,9 @@ def run (path : String) (r : Request) : IO UInt32 := do
     if r.json then
       let profiles := rows.map fun v => object [
         ("profile", encode v.profile), ("source",encode ((source v.worker.proc.decl.name).map spelled)),
+        ("callSpecialization", object ((v.worker.callContext.map fun c => [
+          ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
+          ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork),("inlineSite",encode c.inlineSite)]).getD [])),
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info

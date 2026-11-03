@@ -323,3 +323,31 @@ full:
   set out raw
   return ok
 end
+
+private proc dispatch_word in val mode:word val input:word out?:word ok = out err =
+  eq mode 0 -> low other
+low:
+  and out input 15
+  return ok
+other:
+  eq mode 1 -> high mixed
+high:
+  shr out input 4
+  return ok
+mixed:
+  xor out input mode
+  return ok
+end
+
+proc dispatch_fields in data:bytes index:word mode:word out?:word ok = out err =
+  locals x:word a:word b:word c:word d:word
+  bytes.load x data index ?
+  call dispatch_word 0 x a ?
+  call dispatch_word 0 mode b ?
+  call dispatch_word 1 x c ?
+  call dispatch_word mode x d ?
+  add out a b
+  add out out c
+  add out out d
+  return ok
+end
