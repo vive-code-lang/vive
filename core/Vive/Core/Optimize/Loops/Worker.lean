@@ -66,16 +66,22 @@ structure Context (p : CheckedProc) where
   folds : List LinearByteFold.Plan
 
 def Context.offers (c : Context p) (info : Info p) : Array Offer := Id.run do
-  let offer := fun head kind saved setup growth => do
+  let offer := fun head kind (cost : Cost) => do
     let region ← info.regions.find? (·.header == head)
-    return (⟨head, kind, region.members, [.c], ⟨saved, setup, growth⟩, 0⟩ : Offer)
+    return (⟨head, kind, region.members, [.c], cost, 0⟩ : Offer)
   let mut out := Observed.recordOffers info c.records .c
   for trip in c.short do
-    if let some o := offer trip.head .short 4 1 (2 * Int.ofNat trip.pcs.length) then out := out.push o
+    let cost : Cost := {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length}
+    if let some o := offer trip.head .short cost then out := out.push o
   for row in c.finite do
-    if let some o := offer row.head .finiteFma (8 * row.accumulators.length) 4 8 then out := out.push o
+    let work : Work := {arithmetic := row.accumulators.length}
+    let cost : Cost := {scalar := work + {branches := 1}, grouped := work, lanes := 8,
+                        entry := {branches := 1}, addedInstructions := row.accumulators.length}
+    if let some o := offer row.head .finiteFma cost then out := out.push o
   for fold in c.folds do
-    if let some o := offer fold.head .linearFold (4 * LinearByteFold.width) 3 8 then out := out.push o
+    let cost : Cost := {scalar := {loads := 1, arithmetic := 2, branches := 1}, grouped := {loads := 1, arithmetic := 2},
+                        lanes := LinearByteFold.width, entry := {branches := 1}, addedInstructions := LinearByteFold.width}
+    if let some o := offer fold.head .linearFold cost then out := out.push o
   return out
 
 def context (w : Optimizer.Procedure) (outputs : Optimizer.FrameOutputs) (recordFields : Bool)

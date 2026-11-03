@@ -77,7 +77,10 @@ private def renderReads (plan : Plan p) : String := Id.run do
   lines := lines.push (if fitted then "  }" else s!"    lane_count -= {groupWidth};")
   return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
 
-def render (plan : Plan p) : Option String :=
-  if plan.supportsRust then some (renderReads plan) else none
+def render (plan : Plan p) (minimum := 0) : Option String := do
+  guard plan.supportsRust
+  let body := renderReads plan
+  if minimum ≤ 1 then return body
+  return s!"if {arg plan.limit}.saturating_sub(v{plan.counter}) >= {minimum}u64 " ++ "{\n" ++ body ++ "\n}"
 
 end Vive.Core.Rust.LoopLanes

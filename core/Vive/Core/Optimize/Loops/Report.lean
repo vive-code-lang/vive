@@ -72,6 +72,17 @@ private def spanAccess (p : CheckedProc) (s : Span) : String :=
 private def spanEdges (p : CheckedProc) (s : Span) :=
   (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
 
+private def workJSON (w : Work) := object [
+  ("arithmetic", encode w.arithmetic), ("loads", encode w.loads), ("stores", encode w.stores),
+  ("branches", encode w.branches), ("calls", encode w.calls), ("conversions", encode w.conversions)]
+
+private def costJSON (c : Cost) (prices : Prices) := Id.run do
+  let q := c.quote prices
+  return object [("scalar",workJSON c.scalar),("group",workJSON c.grouped),("entry",workJSON c.entry),
+    ("recovery",workJSON c.recovery),("width",encode c.lanes),("trips",encode c.trips),
+    ("breakEven",encode q.breakEven),("groupSaving",encode q.groupSaving),
+    ("setup",encode q.setup),("growthBytes",encode q.growthBytes)]
+
 private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Selection) (describe : Offer → Recipe)
     (i : Nat) (o : Offer) : JsonOutput.Value :=
   let recipe := describe o
@@ -85,8 +96,7 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
     ("kind", encode (name o.kind)), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (o.targets.map name)), ("disposition", encode (name (selection.dispositionAt i))),
-    ("guards", encode recipe.guards), ("cost", object [("saved", encode o.cost.saved),
-      ("setup", encode o.cost.setup), ("growth", encode o.cost.growth)])])
+    ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.prices)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a
     child or a sibling loop even though its own entry is in a different region. -/
@@ -178,7 +188,8 @@ def text (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Select
     let o := s.offers[i]
     let recipe := describe o
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
-    lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, saved {o.cost.saved}, setup {o.cost.setup}, growth {o.cost.growth}"
+    let q := o.cost.quote s.prices
+    lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then
       lines := lines.push s!"    one entry preflight covers {spans.size} checked accesses. On failure the shared body checks each access."

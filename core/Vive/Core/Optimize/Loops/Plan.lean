@@ -30,50 +30,70 @@ private def knownLaps (f : Facts p) : Option Nat := do
   guard (rec.initial.all fun (_,v) => v == .literal first)
   trip.count? first.toNat limit.toNat
 
-private def countedSetup (c : Ordered.Counted) :=
-  6 + 4 * c.spans.size + c.guards.length + c.motion.items.size
+private def preflightWork (c : Ordered.Counted) : Work :=
+  {arithmetic := c.spans.size * 2 + c.motion.items.size, branches := c.spans.size + c.guards.length + 1}
 
-private def orderedOffer (plan : Ordered.Plan p) (index laps : Nat) (proved : Nat → Bool) : Offer :=
+private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
+    (proved : Nat → Bool) : Offer := Id.run do
   let r := plan.region
-  let (targets,cost) := match plan with
+  let cost : Cost := match plan with
     | .elements _ m =>
-      let work := m.input.bytes + m.output.bytes + (if m.identity || m.zeroIdentity then 8 else 3)
-      ([Target.c], ⟨laps*work,4,r.members.size⟩)
-    | .counted _ variants =>
-      -- A unit counter already controls the original loop. Charge the trip
-      -- guard and both span endpoints, and credit only checks that still exist.
-      let work := variants.foldl (fun n v =>
+      let direct := m.identity || m.zeroIdentity
+      let group := if direct then 8 else 1
+      {scalar := {calls := 1, loads := 1, stores := 1, branches := 2}
+       grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
+       entry := {branches := 4, arithmetic := 2}, lanes := group, trips
+       addedInstructions := r.members.size}
+    | .counted _ variants => Id.run do
+      let mut best : Cost := {scalar := {}, trips}
+      let mut setup : Work := {}
+      for v in variants do
         let elided := v.spans.countP fun s => !proved s.pc
-        let counter := if v.trip.step.natAbs == 1 then 0 else 1
-        let bulk := if v.bulk.isSome then r.members.size else 0
-        max n (elided + counter + bulk + v.motion.items.size)) 0
-      let setup := variants.foldl (fun n v => max n (countedSetup v)) 0
-      let targets := if variants.any (·.bulk.isSome) then [Target.c] else [.c,.rust]
-      (targets, ⟨laps*work,setup,r.members.size*variants.size⟩)
+        let bulk := v.bulk.isSome
+        let scalar : Work := {branches := elided, arithmetic := v.motion.items.size +
+          (if v.trip.step.natAbs == 1 then 0 else 1)}
+        let c : Cost := {scalar := if bulk then Work.region p r.members else scalar
+                         grouped := if bulk then {loads := 1, stores := 1} else {}
+                         lanes := if bulk then 8 else 1, trips}
+        if c.quote.score > best.quote.score then best := c
+        setup := setup + preflightWork v
+      return {best with entry := setup, addedInstructions := r.members.size * variants.size}
     | .motion _ m =>
-      let work := m.items.foldl (fun n item => n + match item.init with
-        | .binary .mul .. | .linear .. => 2
-        | _ => 1) 0
-      ([Target.c,.rust], ⟨laps*work,m.items.size,r.members.size + m.items.size⟩)
-  ⟨r.header,.ordered,r.members,targets,cost,index⟩
+      let work : Work := {arithmetic := m.items.size}
+      {scalar := work, entry := work, trips, addedInstructions := m.items.size}
+  let targets := match plan with
+    | .elements .. => [Target.c]
+    | .counted _ variants => if variants.any (·.bulk.isSome) then [.c] else [.c,.rust]
+    | .motion .. => [.c,.rust]
+  return ⟨r.header,.ordered,r.members,targets,cost,index⟩
 
-private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index laps : Nat) : Offer :=
+private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips : Option Nat) : Offer := Id.run do
   let targets := if plan.supportsRust then [.c,.rust] else [.c]
-  let work := plan.body.terms.size + plan.body.reads.size + plan.body.tests.size +
-    plan.cursors.size + plan.reductions.size
-  ⟨r.header,.lanes,r.members,targets,⟨laps*work,plan.spans.length+2,r.members.size+work⟩,index⟩
+  let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
+                            branches := plan.body.tests.size, arithmetic := plan.reductions.size}
+  for term in plan.body.terms do
+    group := group + match term with
+      | .read _ => {loads := 1}
+      | .extent _ => {}
+      | .scalar (.ofWord ..) | .scalar (.convert ..) => {conversions := 1}
+      | _ => {arithmetic := 1}
+  let scalar := group + Work.region p r.members
+  let cost : Cost := {scalar, grouped := group, lanes := Lanes.groupWidth, trips
+                      entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
+                      recovery := if plan.body.tests.isEmpty then {} else scalar.times Lanes.groupWidth
+                      addedInstructions := group.units + plan.spans.length}
+  return ⟨r.header,.lanes,r.members,targets,cost,index⟩
 
 private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
   let targets := if plan.supportsRust then [.c,.rust] else [.c]
-  let work := plan.stages.foldl (fun n stage => n + stage.accesses.size) 0
-  let rows := min 64 (plan.caps.rows.getD 8)
-  let columns := min 64 (plan.caps.columns.getD 8)
-  let saved := match plan.kind with
-    | .strip => rows*columns*(work+1)
-    | .fusion => columns*(work+2)
-    | .tile | .interchange => rows*columns*work
-  ⟨plan.entry,.affine,plan.members,targets,
-    ⟨saved,plan.disjoint.length+plan.constants.length+4,plan.members.size⟩,index⟩
+  let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
+    w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
+  let group := max 1 plan.blockSize
+  let cost : Cost := {scalar := traffic + {branches := 1}, grouped := traffic + {branches := 1}
+                      lanes := group, entry := {branches := plan.disjoint.length+plan.constants.length+1}
+                      trips := do return (← plan.caps.rows) * (← plan.caps.columns)
+                      addedInstructions := plan.members.size}
+  ⟨plan.entry,.affine,plan.members,targets,cost,index⟩
 
 structure Analysis (p : CheckedProc) where
   info : Info p
@@ -119,21 +139,19 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      let laps := min 256 (known.getD 8)
       if let some candidate := Ordered.select graph effects p r f defs source then
-        offers := offers.push (orderedOffer candidate ordered.size laps proved)
+        offers := offers.push (orderedOffer candidate ordered.size known proved)
         if let some span := candidate.sharedSpan? proved then
           let checks := span.spans.size
           -- Both versions test the same unresolved endpoints. A shared
           -- body adds a fit predicate at each access and keeps one call site.
-          let cost : Cost := ⟨laps * checks, countedSetup span, 1 + (checks : Int)⟩
+          let cost : Cost := {scalar := {branches := checks}, entry := preflightWork span,
+                              trips := known, addedInstructions := 1 + (checks : Int)}
           offers := offers.push ⟨r.header,.span,r.members,[.c],cost,sharedSpans.size⟩
           sharedSpans := sharedSpans.push span
         ordered := ordered.push candidate
       if let some candidate := Lanes.plan? effects p r f (inputWords r) then
-        let grouped := !candidate.fittedMap && !candidate.fittedReduction
-        let work := if grouped && known.any (· < Lanes.groupWidth) then 0 else laps
-        offers := offers.push (lanesOffer candidate r lanes.size work)
+        offers := offers.push (lanesOffer candidate r lanes.size known)
         lanes := lanes.push candidate
   ordered := Ordered.withBackings p effects ordered
   lanes := Lanes.withBackings p effects lanes

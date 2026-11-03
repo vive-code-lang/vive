@@ -15,7 +15,7 @@ private def doneElements (e : Emitter) (m : Elements) : Statement :=
   s!"{e.place m.read} = {e.place m.length}; {e.place m.written} = elements * {m.output.bytes}; " ++ go m.finish
 
 private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
-    (r : Region) (m : Elements) : Result Statement := do
+    (r : Region) (m : Elements) (minimum : Nat) : Result Statement := do
   let c := m.invocation
   let invoke ← emitOp e cleanup c.pc c.op c.success c.refusal mode
   let src := e.place m.source
@@ -25,6 +25,7 @@ private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optim
   let ow := m.output.bytes
   let mut guards := [s!"{e.place m.read} == 0",s!"{e.place m.written} == 0",
     s!"{length} == {src}.len",s!"{length} % {iw} == 0",s!"{length} / {iw} <= {dst}.len / {ow}"]
+  if minimum > 1 then guards := s!"{length} / {iw} >= {minimum}" :: guards
   if let some (.word,home) := m.capture then
     if !m.valueFit && m.captureFit && m.overflow.isSome && ow < 8 then
       guards := guards ++ [s!"{e.place home} <= {word m.output.maxValue.toNat}"]
@@ -151,18 +152,18 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   return Statement.join "\n" (if b.complete then fitted else
     guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
-private def countedGuard (e : Emitter) (c : Counted) : String :=
+private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) : String :=
   String.intercalate " && " <| (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
-    [countGuard e c.trip,"laps != 0"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
+    [countGuard e c.trip,s!"laps >= {word (max 1 minimum)}"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
 
-def preflight (e : Emitter) (c : Counted) (flag : String) : Statement :=
-  Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c ++ ";\n}")
+def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
+  Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
-    (region : Region) (c : Counted) (version : Nat) : Result Statement := do
+    (region : Region) (c : Counted) (version minimum : Nat) : Result Statement := do
   let t := c.trip
   if let some bulk := c.bulk then
-    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c ++ ") {",
+    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {",
       bulkTransfer e t bulk, "}", "}"]
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
@@ -189,7 +190,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         pure name
     sites := sites.insert s.pc position
   let mut body : Array Statement := #[
-    "{ uint64_t laps;", "if (" ++ countedGuard e c ++ ") {"]
+    "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do
     body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
@@ -258,12 +259,12 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
   return Statement.join "\n" (body.toList ++ [Statement.jump (block "lap_" region.header),"}"])
 
 def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
-    (plan : Ordered.Plan e.proc) : Result Statement :=
+    (plan : Ordered.Plan e.proc) (minimum := 0) : Result Statement :=
   match plan with
   | .motion region scratch => emitMotion e cleanup mode region scratch
-  | .elements region m => emitElements e cleanup mode region m
+  | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
-    let code ← variants.toList.zipIdx.mapM fun (c,i) => emitCounted e cleanup mode region c i
+    let code ← variants.toList.zipIdx.mapM fun (c,i) => emitCounted e cleanup mode region c i minimum
     return Statement.join "\n" code
 
 end Vive.Core.Native.LoopOrdered

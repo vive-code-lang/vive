@@ -40,7 +40,9 @@ def recordOffers (info : Info p) (validation : Std.HashMap Nat RecordValidation.
   for (pc,r) in validation do
     let members := info.membersAt pc
     let replay := if r.action.total then 0 else members.size
-    offers := offers.push ⟨pc,.record,members,[target],⟨8*members.size,3+replay,replay⟩,0⟩
+    let cost : Cost := {scalar := Work.region p members, entry := {branches := 1, calls := 1},
+                        recovery := {arithmetic := replay}, addedInstructions := replay}
+    offers := offers.push ⟨pc,.record,members,[target],cost,0⟩
   return offers
 
 /-- A lookup can be shared by its callers only when the checked accessor's

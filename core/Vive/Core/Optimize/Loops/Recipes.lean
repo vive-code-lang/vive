@@ -36,47 +36,55 @@ def Recipes.plan (p : CheckedProc) (info : Info p) (inputs : InputPlan)
       (BoundedCopy.find? p head).map fun body => ⟨head,body⟩
     structuredLoops := if Parallel.hasGate p then [] else StructuredLoop.select p info }
 
-/-- Cost the source work avoided over an eight-iteration comparison window.
-    Setup and emitted copies are accounted for separately. ABI-specific exits
-    and target restrictions are supplied at final selection. -/
+/-- Price the memory operations, control transfers and cloned sites changed
+    by each recipe. Unchanged scalar operations cancel from the comparison. -/
 def Recipes.alternatives (recipes : Recipes p stored) (info : Info p) : Array Offer := Id.run do
-  let make := fun (pc : Nat) (kind : Kind) (targets : List Target) (work setup : Nat) (growth : Int) =>
-    ({entry := pc, kind, members := info.membersAt pc, targets, cost := ⟨8*work,setup,growth⟩} : Offer)
+  let make := fun (pc : Nat) (kind : Kind) (targets : List Target) (cost : Cost) =>
+    ({entry := pc, kind, members := info.membersAt pc, targets, cost} : Offer)
   let c : List Target := [.c]
   let rust : List Target := [.rust]
   let mut offers := #[]
   for row in recipes.structuredLoops do
-    if row.limit matches .lit _ then
-      offers := offers.push (make row.head .structured c 1 0 0)
+    if let .lit n := row.limit then
+      offers := offers.push (make row.head .structured c {scalar := {branches := 1}, trips := some n.toNat})
   for row in recipes.counted do
     let reads := row.fields.length + (row.rows.map (·.reads.length)).getD 0
-    offers := offers.push (make row.head .counted c (reads+1) reads (row.body.length : Int))
+    offers := offers.push (make row.head .counted c
+      {scalar := {branches := reads+1}, entry := {branches := reads}, addedInstructions := row.body.length})
   for row in recipes.strips do
-    offers := offers.push (make row.header .strip c (row.body.length+1) row.views.length (row.body.length : Int))
+    offers := offers.push (make row.header .strip c
+      {scalar := {arithmetic := row.body.length, branches := row.views.length+1}
+       grouped := {arithmetic := row.body.length}, lanes := 2
+       entry := {branches := row.views.length}, addedInstructions := row.body.length})
   for (row,index) in recipes.versions.zipIdx do
     let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2
-    offers := offers.push { make row.header .version c elided tests (row.region.pcs.size : Int) with
-      members := row.region.pcs.push row.header, index }
+    let cost : Cost := {scalar := {branches := elided}, entry := {branches := tests}, addedInstructions := row.region.pcs.size}
+    offers := offers.push {make row.header .version c cost with members := row.region.pcs.push row.header, index}
   for row in recipes.boundedCopies do
-    offers := offers.push (make row.head .copy c 6 4 4)
-  let pat := recipes.patterns
-  for ⟨pc,row⟩ in pat.loops.toList do
-    let kind := match row with
-      | .repeatStore _ => Kind.repeatStore
-      | .countShifts _ => .countShifts
-      | .moveBytes _ => .move
-    offers := offers.push (make pc kind c 4 2 2)
-  for (pc,_) in pat.byteRuns do offers := offers.push (make pc .byteRun c 3 2 4)
-  for pc in pat.equalFields.keys do offers := offers.push (make pc .equalFields rust 4 2 2)
-  for (pc,_) in pat.tableScans do offers := offers.push (make pc .tableScan rust 3 2 3)
-  for (pc,_) in pat.predicates do offers := offers.push (make pc .predicate rust 3 2 4)
-  for (pc,_) in pat.strides do offers := offers.push (make pc .stridePair rust 4 3 5)
+    offers := offers.push (make row.head .copy c
+      {scalar := {loads := 1, stores := 1, branches := 2}, grouped := {loads := 1, stores := 1}
+       entry := {branches := 2, calls := 1}, lanes := 8, addedInstructions := 3})
+  for ⟨pc,row⟩ in recipes.patterns.loops.toList do
+    let (kind,cost) : Kind × Cost := match row with
+      | .repeatStore _ => (.repeatStore, {scalar := {stores := 1, branches := 1}, grouped := {stores := 1}, lanes := 8})
+      | .countShifts _ => (.countShifts, {scalar := {arithmetic := 2, branches := 1}, entry := {arithmetic := 1}})
+      | .moveBytes _ => (.move, {scalar := {loads := 1, stores := 1, branches := 1}, entry := {calls := 1}})
+    offers := offers.push (make pc kind c cost)
+  let scan := fun pc kind targets =>
+    make pc kind targets {scalar := {loads := 1, branches := 2}, grouped := {loads := 1, branches := 1},
+                          lanes := 8, entry := {branches := 1}, addedInstructions := 2}
+  for (pc,_) in recipes.patterns.byteRuns do offers := offers.push (scan pc .byteRun c)
+  for pc in recipes.patterns.equalFields.keys do offers := offers.push (scan pc .equalFields rust)
+  for (pc,_) in recipes.patterns.tableScans do offers := offers.push (scan pc .tableScan rust)
+  for (pc,_) in recipes.patterns.predicates do offers := offers.push (scan pc .predicate rust)
+  for (pc,_) in recipes.patterns.strides do offers := offers.push (scan pc .stridePair rust)
   unless recipes.cycles.isEmpty do
     for pc in [:p.code.size] do
       if let .step op yes no := p.code[pc]! then
         if (recipes.cycles.rewrite? pc op yes no).isSome then
-          offers := offers.push ⟨pc,.counterCycle,#[pc],[.c,.rust],⟨16,0,-1⟩,0⟩
+          offers := offers.push ⟨pc,.counterCycle,#[pc],[.c,.rust],
+            {scalar := {arithmetic := 1}, addedInstructions := -1},0⟩
   return offers
 
 end Vive.Core.Loops

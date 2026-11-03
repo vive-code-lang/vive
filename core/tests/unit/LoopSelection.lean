@@ -4,7 +4,7 @@ open Vive.Core.Loops
 
 private def offer (entry : Nat) (kind : Kind) (members : List Nat)
     (work : Nat) (growth : Int := 0) (targets : List Target := [.c,.rust]) : Offer :=
-  ⟨entry,kind,members.toArray,targets,⟨work,0,growth⟩,0⟩
+  ⟨entry,kind,members.toArray,targets,{scalar := {arithmetic := work}, addedInstructions := growth},0⟩
 
 -- Two cheaper child schedules together beat the more expensive outer choice.
 private def children := #[
@@ -17,7 +17,7 @@ private def picked := choose (Array.range 4) .c .speed children
 
 -- A fused candidate competes against its children; target and size choices use
 -- the same eligible operations with different costs and capabilities.
-private def fused := children.push (offer 0 .affine [0,1,2,3] 10 5 [.c])
+private def fused := children.push (offer 0 .affine [0,1,2,3] 10 3 [.c])
 #guard (choose (Array.range 4) .c .speed fused).kindAt? 0 == some .affine
 #guard (choose (Array.range 4) .rust .speed fused).dispositionAt 3 == .target
 #guard (choose (Array.range 4) .c .size fused).kindAt? 0 == some .ordered
@@ -25,5 +25,18 @@ private def fused := children.push (offer 0 .affine [0,1,2,3] 10 5 [.c])
 
 -- An oversized clone cannot displace a legal compact alternative at the same entry.
 private def expensive := #[offer 0 .affine [0,1] 100 9, offer 0 .ordered [0,1] 5 1]
-#guard (choose (Array.range 2) .c .speed expensive).dispositionAt 0 == .budget
-#guard (choose (Array.range 2) .c .speed expensive).kindAt? 0 == some .ordered
+#guard (choose (Array.range 2) .c .speed expensive (growthBudget := some 8)).dispositionAt 0 == .budget
+#guard (choose (Array.range 2) .c .speed expensive (growthBudget := some 8)).kindAt? 0 == some .ordered
+
+
+-- Independent clones share one procedure-wide budget. The best affordable
+-- combination can require the smaller alternative in the first region.
+private def choices := #[offer 0 .affine [0] 8 4, offer 0 .lanes [0] 7 2,
+                         offer 1 .ordered [1] 6 2]
+private def budgeted := choose (Array.range 2) .c .speed choices (growthBudget := some 16)
+#guard budgeted.kindAt? 0 == some .lanes && budgeted.kindAt? 1 == some .ordered
+
+private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
+                             entry := {branches := 4}, lanes := 4}
+#guard batch.quote.breakEven == some 8
+#guard ({batch with trips := some 4}.quote.score < 0) && ({batch with trips := some 8}.quote.score > 0)

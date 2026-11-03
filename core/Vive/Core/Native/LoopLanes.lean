@@ -111,9 +111,13 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
 def render (plan : Plan p) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans := false) (namePrefix := "") : String :=
+    (admittedByteLoans := false) (namePrefix := "") (minimum := 0) : String := Id.run do
   let orderedBody := ordered plan place arg admittedByteLoans namePrefix
-  if plan.hasFloat then
+  let start := place plan.counter
+  let stop := arg plan.limit
+  let guardLength := fun (body : String) => if minimum ≤ 1 then body else
+    s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
+  return guardLength <| if plan.hasFloat then
     match PackedLanes.render? plan place arg admittedByteLoans with
     | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
     | none => orderedBody

@@ -440,13 +440,13 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     let text ← match choice.kindAt? i with
       | some .span => do
         let some c := r.sharedSpanAt? choice i | unreachable!
-        pure (gate ++ LoopOrdered.preflight e c (spanFlag i) ++ "\n" ++ original)
+        pure (gate ++ LoopOrdered.preflight e c (spanFlag i) (choice.minimumTrips i) ++ "\n" ++ original)
       | some .ordered => do
         let some plan := e.loops.orderedAt? choice i | unreachable!
-        pure (gate ++ (← LoopOrdered.render e plans mode plan) ++ "\n" ++ original)
+        pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some .lanes => do
         let some plan := e.loops.lanesAt? choice i | unreachable!
-        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix) ++ "\n" ++ original)
+        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
       | some .affine => do
         let some plan := e.loops.affineAt? choice i | unreachable!
         pure (gate ++ (← affineLoop e plan original plans))

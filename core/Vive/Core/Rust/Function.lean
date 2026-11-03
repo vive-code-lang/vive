@@ -65,9 +65,9 @@ def Emitter.definition (emitter : Emitter) (tableWords : TableReader) (types : L
         let leave := fun src dst => prelude src dst ++ edge gate (target src dst)
         let fast ← match plan.loops.orderedAt? selected i, plan.loops.lanesAt? selected i,
             plan.loops.affineAt? selected i with
-          | some ordered, _, _ => LoopOrdered.render emitter ordered leave fallback
+          | some ordered, _, _ => LoopOrdered.render emitter ordered leave fallback (selected.minimumTrips i)
           | _, some lanes, _ => do
-            let some prefixCode := LoopLanes.render lanes | throw "unsupported selected Rust lanes"
+            let some prefixCode := LoopLanes.render lanes (selected.minimumTrips i) | throw "unsupported selected Rust lanes"
             pure {fallback with code := prefixCode ++ "\n" ++ fallback.code}
           | _, _, some affine => affineLoop emitter affine leave fallback
           | _, _, _ => throw "missing selected Rust loop"

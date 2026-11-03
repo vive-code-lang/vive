@@ -141,7 +141,7 @@ private def motionBody (e : Emitter) (region : Region) (motion : Motion.Plan) (e
   let code := String.intercalate "\n" ([first.code] ++ initialWords motion ++ [loopCode])
   return ⟨code,(region.exits.toList.map (·.target)).eraseDups,(first.uses ++ hot.uses).eraseDups⟩
 
-def render (e : Emitter) (plan : Ordered.Plan e.plan.proc) (edge : Edge) (original : Block) :
+def render (e : Emitter) (plan : Ordered.Plan e.plan.proc) (edge : Edge) (original : Block) (minimum := 0) :
     Result Block := do
   if let .motion region motion := plan then return ← motionBody e region motion edge
   let .counted region variants := plan | return original
@@ -159,6 +159,7 @@ def render (e : Emitter) (plan : Ordered.Plan e.plan.proc) (edge : Edge) (origin
     let iterations := if initialized.isEmpty then loopCode else
       "if trips != 0 {\n" ++ String.intercalate "\n" (initialized ++ [loopCode]) ++ "\n}"
     let run := iterations ++ "\n" ++ edge v.trip.test v.trip.exit
+    let ranges := if minimum > 1 then s!"trips >= {minimum}u64" :: ranges else ranges
     let fitted := if ranges.isEmpty then run else "if " ++ String.intercalate " && " ranges ++ " {\n" ++ run ++ "\n}"
     let body := "if let Some(trips) = " ++ tripCount v.trip ++ " {\n" ++ fitted ++ "\n}"
     code := (if guarded.isEmpty then body else
