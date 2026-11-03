@@ -17,7 +17,7 @@ import Vive.Core.SlotUse
     allocations, and opaque accesses must remain memcpy/address-only. -/
 namespace Vive.Core.OutputPlacement
 
-open SlotUse (argUses footprint)
+open SlotUse (argUses disjoint)
 
 private structure State where
   pc : Nat
@@ -89,15 +89,21 @@ private def disposalObserves (d : Proc) (i : Nat) : Bool :=
     | _ => true
   | none => true
 
-/-- This deliberately excludes even a possibly-empty owning disposal/release.
-    The certificate does not infer that allocator/drop observers are harmless. -/
-private def observes (d : Proc) : Op → Bool
+/-- Allocation, mutation with external effects and observable disposal are allowed
+    only while the host result is vacant. Unmodeled operations cannot be placed. -/
+private def permits (d : Proc) (full : Bool) : Op → Bool
   | .alloc .. | .fromWords .. | .init .. | .reserve .. | .shrinkTo .. | .put ..
-  | .releaseEmpty .. | .sinit .. | .byteStore .. => true
-  | .drop i => disposalObserves d i
+  | .releaseEmpty .. | .sinit .. | .byteStore .. => !full
+  | .drop i => !full || !disposalObserves d i
+  | .boolEq .. | .host .. | .bin .. | .cmp .. | .set .. | .divmod .. | .select .. | .lookup ..
+  | .clear .. | .move .. | .borrowLocal .. | .borrowField .. | .borrowCell .. | .readRef ..
+  | .len .. | .capacity .. | .take .. | .compactClose .. | .compactNext .. | .compactNextBack ..
+  | .compactKeep .. | .compactLast .. | .slen .. | .scap .. | .pack .. | .unpack .. | .store ..
+  | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice ..
+  | .equalWordSlices .. | .exchange .. | .swap .. | .copyWithin .. | .smoveWithin .. | .srotate ..
+  | .extendWithin .. | .reverseRange .. | .copyFromSlice .. | .appendSlice .. | .shas ..
+  | .sput .. | .stake .. | .smove .. => true
   | _ => false
-
-private def known (op : Op) : Bool := (footprint 0 op).isSome
 
 private def windowUses (i : Nat) (w : CallWindow) : Bool :=
   argUses i w.start || argUses i w.count
@@ -165,10 +171,10 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
         pending := ⟨yes, false⟩ :: pending
         if op.canTakeFailure then pending := ⟨no, false⟩ :: pending
       else
-        if !known op then failure
-        let used := selected.any (fun i => (footprint i op).getD true)
+        unless permits proc.decl state.full op do failure
+        let used := selected.any (fun i => !disjoint i op)
         if state.full then
-          if used || observes proc.decl op then failure
+          if used then failure
           pending := ⟨yes, true⟩ :: pending
           if op.canTakeFailure then pending := ⟨no, true⟩ :: pending
         else if used then

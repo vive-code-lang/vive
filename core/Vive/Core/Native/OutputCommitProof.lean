@@ -159,7 +159,7 @@ theorem transfer_never_refuses {p : CheckedProc} {op : Op}
     (suffix : Machine.exec program policy fuel ⟨p,if step.ok then yes else no,step.slots⟩ [] step.mem =
       .ok (.returned tag out,lastMem)) : tag = true := by
   have touch : SlotUse.disjoint slot op = false := by
-    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩ <;> simp [SlotUse.disjoint,SlotUse.footprint]
+    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩ <;> simp [SlotUse.disjoint,Operation.foldOperands,Operation.traverse]
   have ok : step.ok = true := by
     rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩
     · cases args : fields.mapM (liveAt slots) with
