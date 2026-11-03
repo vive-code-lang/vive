@@ -300,7 +300,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
     return success (String.intercalate " " assigns)
   | .alloc i n =>
-    let allocate := s!"vv_owner_new(&{r i}, {a n})"
+    let allocation := if e.freshOwners.contains pc then "vv_owner_overwrite" else "vv_owner_new"
+    let allocate := s!"{allocation}(&{r i}, {a n})"
     if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .fromWords i words =>

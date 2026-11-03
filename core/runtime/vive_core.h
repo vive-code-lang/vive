@@ -120,6 +120,15 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 }
 
 /* Untimed tests can supply allocators with the same signatures as libc. */
+/* Custom allocators retain their zero-allocation hook unless they explicitly
+   supply an equivalent allocation attempt for a completely overwritten owner. */
+#ifndef VV_OVERWRITE_ALLOC
+#if !defined(VV_MALLOC) && !defined(VV_CALLOC)
+#define VV_OVERWRITE_ALLOC(n, s) malloc((n) * (s))
+#else
+#define VV_OVERWRITE_ALLOC(n, s) VV_CALLOC((n), (s))
+#endif
+#endif
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc
 #endif
@@ -367,13 +376,22 @@ typedef struct vv_buffer {
 } vv_buffer;
 
 /* New owners have zeroed words. A successful empty owner needs no storage. */
-static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
+static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwritten) {
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;
-    uint64_t *data = words
-        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
+    uint64_t *data = words ? (uint64_t *)vv_allocation_result(
+        overwritten ? VV_OVERWRITE_ALLOC((size_t)words, sizeof(*data))
+                    : VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
     if (words && !data) return false;
     *out = (vv_owner){.data = data, .len = (size_t)words};
     return true;
+}
+
+static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
+    return vv_owner_allocate(out, words, false);
+}
+
+static inline bool vv_owner_overwrite(vv_owner *out, uint64_t words) {
+    return vv_owner_allocate(out, words, true);
 }
 
 /* Copy all initializer words before publishing the owner. */

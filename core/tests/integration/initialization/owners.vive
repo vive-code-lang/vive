@@ -1,0 +1,49 @@
+# The join has two distinct orders of writes, then transfers the live owner.
+private proc finish_word in data:owner ok data err data
+  owner.store data 1 31 ?
+  return ok
+end
+
+proc filled in val mode:word result?:word ok = result err =
+  locals data:owner moved:owner x:word
+  owner.new data 2 else failed
+  eq mode 0 -> forward backward
+forward:
+  owner.store data 0 11 else discard
+  call finish_word data else discard
+  jump read
+backward:
+  owner.store data 1 31 else discard
+  owner.store data 0 11 else discard
+read:
+  move data moved
+  owner.load x moved 0 else discard_moved
+  owner.load result moved 1 else discard_moved
+  add result result x
+  drop moved
+  return ok
+discard_moved:
+  drop moved
+  jump failed
+discard:
+  drop data
+failed:
+  return err
+end
+
+proc partial in val mode:word result?:word ok = result err =
+  locals data:owner
+  owner.new data 2 else failed
+  owner.store data 0 11 else discard
+  eq mode 0 -> read write
+write:
+  owner.store data 1 31 else discard
+read:
+  owner.load result data 1 else discard
+  drop data
+  return ok
+discard:
+  drop data
+failed:
+  return err
+end

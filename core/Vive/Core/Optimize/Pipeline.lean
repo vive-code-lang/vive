@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Initialization
 import Vive.Core.Optimize.Loops.Plan
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.CallBounds.Plan
@@ -34,6 +35,7 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
   | .full => b.full
 
 structure Procedure extends CallBounds.Worker where
+  freshOwners : Std.HashSet Nat := {}
   inlineCalls : List Nat := []
   bounds : Array BoundsAt
   checkedInputs : Option (List Nat)
@@ -50,7 +52,7 @@ structure Procedure extends CallBounds.Worker where
 def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool :=
   (p.bounds[pc]?).any (·.admits body)
 
-private def plan (graph : Checked) (inputs : InputPlan) (effects : Loops.EffectPlan)
+private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : Loops.EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared)
     (wordInputs : Loops.Inputs)
     (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Array Bool) : Procedure := Id.run do
@@ -93,7 +95,7 @@ private def plan (graph : Checked) (inputs : InputPlan) (effects : Loops.EffectP
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
+    toWorker := w, freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords, signedProducts := SignedProduct.analyze p,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
@@ -121,8 +123,9 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty)
     then Loops.Inputs.build called.graph root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
   let storage := Thunk.mk fun _ => Loops.Storage.prepare called.graph root effects bounds
+  let byName := Thunk.mk fun _ => called.graph.proceduresByName
   let procedures := workers.map fun ⟨w,info⟩ =>
-    plan called.graph inputs effects storage wordInputs w info (bounds.get! w.proc.decl.name)
+    plan called.graph byName inputs effects storage wordInputs w info (bounds.get! w.proc.decl.name)
   let regions := Std.HashMap.ofList (procedures.map fun w => (w.proc.decl.name,w.loops.info.regions))
   let cyclic := Std.HashSet.ofList <| procedures.filterMap fun w =>
     if w.loops.info.regions.isEmpty && w.loops.info.irreducible.isEmpty then none else some w.proc.decl.name
