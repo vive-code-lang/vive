@@ -136,4 +136,32 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
   rw [plan.bounds_eq] at fits
   exact test.fitted_passes (plan.body.values_bounded computed) fits got
 
+/-- The actual per-reduction limit guards the total contribution, including
+    the uncapped case where every contribution is known to be zero. -/
+theorem Reduction.batch_fits (r : Reduction) (plan : Plan p) (add : r.op = .add) (narrow : bits < 64)
+    (within : ∀ limit, r.lapLimit? plan bits = some limit → length ≤ limit) :
+    length * r.upper plan < 2^bits := by
+  by_cases empty : r.upper plan = 0
+  · simpa [empty] using Nat.two_pow_pos bits
+  · have same : (Combine.add == Combine.add) = true := rfl
+    have laps := within ((2^bits-1)/r.upper plan) (by simp [Reduction.lapLimit?,add,same,narrow,empty])
+    have bound := (Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero empty)).mp laps
+    have positive := Nat.two_pow_pos bits
+    omega
+
+/-- Apply the concrete plan's contribution bound and cutoff to the 32-bit
+    native partial. The word accumulator may already be near its wrap point. -/
+theorem Reduction.flush32 (r : Reduction) (plan : Plan p) (add : r.op = .add) (words : List UInt64)
+    (produced : ∀ w ∈ words, ∃ input values, plan.body.prepare? input = some values ∧
+      r.value.eval? input values = some w)
+    (within : ∀ limit, r.lapLimit? plan 32 = some limit → words.length ≤ limit) (initial : UInt64) :
+    initial + (words.foldl (fun (x : UInt32) y => x+y.toUInt32) 0).toUInt64 =
+      words.foldl (· + ·) initial := by
+  apply flush_sum32 words initial (cap := r.upper plan)
+  · intro w member
+    obtain ⟨input,values,ready,got⟩ := produced w member
+    rw [Reduction.upper,plan.bounds_eq]
+    exact plan.body.prepared_bound ready got
+  · exact r.batch_fits plan add (by decide : 32 < 64) within
+
 end Vive.Core.Loops.Lanes
