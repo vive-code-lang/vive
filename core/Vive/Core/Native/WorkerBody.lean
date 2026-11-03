@@ -177,6 +177,16 @@ private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback
 /-- A certified sequential scan can use a snapshot move only in the matching
     direction and only when every source and destination access will succeed.
     Other cases execute the original CFG, including its partial refusal state. -/
+private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) (scalar : Statement) : Statement :=
+  let word := e.place loop.word
+  let acc := e.place loop.accumulator
+  let step := e.arg (.lit loop.increment)
+  let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
+  let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
+    word ++ " = 0; } " ++ go loop.finish
+  -- GCC x86 already recognizes the scalar recurrence and its branch layout.
+  Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" scalar counted
+
 private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
   let view := e.place scan.data
   let src := e.place scan.src
@@ -468,10 +478,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableWords) (code : Lis
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := (folds.find? (·.head == i)).elim stmt fun loop =>
       Statement.whenTarget countedSpeed (e.linearByteFold loop) ++ "\n" ++ stmt
-    let stmt := match ins with
-      | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
-        (e.patterns.fills.get? i).elim stmt fun loop => e.indexedFill loop stmt
-      | _ => stmt
+    let stmt := (e.patterns.fills.get? i).elim stmt fun loop => e.indexedFill loop stmt
     let stmt := (e.patterns.byteRuns[i]?).elim stmt fun run => e.bytePredicateRun run stmt
     let stmt := match packed with
       | some plan => if plan.head == i then e.packedPrefix plan.body plan.spec.input stmt else stmt
@@ -495,47 +502,26 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableWords) (code : Lis
         work := work ++ ([index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish] : List Statement)
         return "if (" ++ String.intercalate " && " guards ++ ") { " ++ Statement.join " " work ++ " } " ++ stmt
       | none => stmt
-    let (text, after) ← match ins with
-      | .step (.cmp .lt (.reg _) _) .. =>
-        let stmt := (e.boundedCopies.find? (·.loop.postTest == i)).elim stmt fun site =>
-          .target Target.boundedCopySpeed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
-        let stmt := (e.boundedCopies.find? (·.head == i)).elim stmt fun site => e.boundedCopy site stmt
-        pure (stmt, next)
-      | .step (.byteStore _ (.reg _) _ _) .. =>
-        match e.patterns.repeated.get? i with
-        | some loop => pure (e.repeatedStore loop stmt, next)
-        | none => pure (stmt, next)
-      | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
-        match e.patterns.shifts.get? i with
-        | none =>
-          match e.patterns.moves.get? i with
-          | some scan => pure (e.byteMove scan stmt, next)
-          | none => pure (stmt, next)
-        | some loop =>
-          let word := e.place loop.word
-          let acc := e.place loop.accumulator
-          let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
-          let step := e.arg (.lit loop.increment)
-          let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
-            word ++ " = 0; } " ++ go loop.finish
-          -- GCC's x86 backend already recognizes the scalar recurrence. Keeping
-          -- its input also preserves its branch layout for the enclosing code.
-          let select := Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" stmt counted
-          pure (select, next)
-      | .step (.load _ source (.lit _)) _ failure =>
-        match if i < next then none else LoadRuns.atPC? e.proc source i failure with
-        | some group => pure (← e.fastLoads group stmt, i + group.reads.length)
-        | none => pure (stmt, next)
-      | _ => pure (stmt, next)
-    next := after
+    let stmt := (e.boundedCopies.find? (·.loop.postTest == i)).elim stmt fun site =>
+      .target Target.boundedCopySpeed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
+    let stmt := (e.boundedCopies.find? (·.head == i)).elim stmt fun site => e.boundedCopy site stmt
+    let mut scalar := (e.patterns.loops.get? i).elim stmt fun
+      | .repeatStore loop => e.repeatedStore loop stmt
+      | .countShifts loop => e.countShifts loop stmt
+      | .moveBytes loop => e.byteMove loop stmt
+    if i ≥ next then
+      if let .step (.load _ source (.lit _)) _ failure := ins then
+        if let some group := LoadRuns.atPC? e.proc source i failure then
+          scalar ← e.fastLoads group scalar
+          next := i + group.reads.length
     -- Keep the original labelled body, including entry from outside the loop.
     -- Only its comparison and latch acquire structured C syntax.
     let text := match ins with
       | .step (.cmp .lt (.reg _) (.lit _)) .. =>
-        (structured.find? (·.head == i)).elim text fun l => e.loopHeader l text
+        (structured.find? (·.head == i)).elim scalar fun l => e.loopHeader l scalar
       | .jump _ =>
-        (structured.find? (fun l => l.finish-1 == i)).elim text fun l => loopBack l text
-      | _ => text
+        (structured.find? (fun l => l.finish-1 == i)).elim scalar fun l => loopBack l scalar
+      | _ => scalar
     let text := captured.elim text fun (head, fast) =>
       if head == i then Statement.whenTarget countedSpeed fast ++ "\n" ++ text else text
     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>

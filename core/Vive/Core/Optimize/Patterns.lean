@@ -23,15 +23,19 @@ structure MapLoop where
 structure IdentityLoop extends MapLoop where
   action : IdentityMap.Action
 
+/-- Mutually exclusive rewrites selected at a store or zero-test instruction. -/
+inductive LoopRewrite (p : CheckedProc) (pc : Nat) where
+  | repeatStore (loop : RepeatedStores.Loop p pc)
+  | countShifts (loop : ShiftRuns.Loop p pc)
+  | moveBytes (loop : ByteMoveRuns.Loop p pc)
+
 /-- Each match belongs to the exact checked procedure and, for local rewrites,
     the original instruction address certified by its recognizer. -/
 structure Patterns (p : CheckedProc) where
   identity : Option IdentityLoop := none
   packed : Option MapLoop := none
   fills : Std.DHashMap Nat (IndexedFill.Loop p) := {}
-  repeated : Std.DHashMap Nat (RepeatedStores.Loop p) := {}
-  shifts : Std.DHashMap Nat (ShiftRuns.Loop p) := {}
-  moves : Std.DHashMap Nat (ByteMoveRuns.Loop p) := {}
+  loops : Std.DHashMap Nat (LoopRewrite p) := {}
   equalFields : Std.DHashMap Nat (EqualFields.Plan p) := {}
   byteRuns : Std.HashMap Nat BytePredicateRun.Plan := {}
   tableScans : Std.HashMap Nat TableScans.Plan := {}
@@ -49,7 +53,7 @@ def Patterns.analyze (graph : Checked) (p : CheckedProc) : Patterns p := Id.run 
     match ins with
     | .step (.byteStore _ (.reg _) _ _) .. =>
       if let some loop := RepeatedStores.find? p pc then
-        patterns := {patterns with repeated := patterns.repeated.insert pc loop}
+        patterns := {patterns with loops := patterns.loops.insert pc (.repeatStore loop)}
     | .step (.cmp .lt (.reg _) _) yes _ | .step (.cmp .eq (.reg _) _) _ yes =>
       if let some loop := IndexedFill.find? p pc then
         patterns := {patterns with fills := patterns.fills.insert pc loop}
@@ -62,9 +66,9 @@ def Patterns.analyze (graph : Checked) (p : CheckedProc) : Patterns p := Id.run 
           patterns := {patterns with byteRuns := patterns.byteRuns.insert run.latch run}
       if ins matches .step (.cmp .eq _ (.lit 0)) .. then
         if let some shift := ShiftRuns.find? p pc then
-          patterns := {patterns with shifts := patterns.shifts.insert pc shift}
+          patterns := {patterns with loops := patterns.loops.insert pc (.countShifts shift)}
         else if let some move := ByteMoveRuns.find? p pc then
-          patterns := {patterns with moves := patterns.moves.insert pc move}
+          patterns := {patterns with loops := patterns.loops.insert pc (.moveBytes move)}
     | _ => pure ()
   return patterns
 
