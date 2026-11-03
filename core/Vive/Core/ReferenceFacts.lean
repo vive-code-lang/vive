@@ -2,9 +2,32 @@ import Vive.Core.Reference.Operations
 
 namespace Vive.Core.Reference
 
+theorem slot_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
+  by_cases h : i < s.size
+  · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
+  · simp [getElem!_neg s i h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
+    rfl
+
+theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
+  simp only [readArg,liveAt,same]
+
+theorem readArg_set_word_other (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : UInt64) :
+    readArg (s.set! i (some (.word x))) a = readArg s a := by
+  cases a with
+  | lit => rfl
+  | reg j =>
+    have ne : i ≠ j := fun same => away (by rw [same])
+    simp [readArg,liveAt,Array.set!_eq_setIfInBounds,ne]
+
+theorem liveAt_set_self {s : Slots} (bound : i < s.size) (v : Value) : liveAt (s.set! i (some v)) i = .ok v := by
+  simp [liveAt, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound]
+
+theorem liveAt_set_other {s : Slots} (away : d ≠ i) : liveAt (s.set! d v) i = liveAt s i := by
+  simp [liveAt, Array.set!_eq_setIfInBounds, away]
+
 /-- Reading a word storage slot and asking for its length observe the same
     subarray, including a borrowed owner and a span with a nonzero start. -/
-theorem readLength_of_readWords (h : readWords s i = .ok xs) : readLength s m i = .ok xs.size := by
+theorem readLength_of_readWords (h : readWords s i = .ok xs) : readLength s i = .ok xs.size := by
   cases found : liveAt s i with
   | error => simp [readWords,found,bind,Except.bind] at h
   | ok v =>
@@ -29,5 +52,8 @@ def tag : Option Value → Option (Option Nat × Nat)
   | _ => none
 
 def header (s : Slots) (i : Nat) := tag (liveAt s i).toOption
+
+theorem header_congr (same : t[i]? = s[i]?) : header t i = header s i := by
+  simp [header,tag,liveAt,same]
 
 end Vive.Core.OwnerHeaders

@@ -1,27 +1,28 @@
 import Vive.Core.WindowBounds
 import Vive.Core.ReferenceFacts
+import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Window
 open Reference
 
 /-- Observe a word frame and one span through the same reads as reference execution.
     Values without the corresponding representation carry no initial facts. -/
-def project (owner : Nat) (s : Slots) (m : Memory) : State :=
-  ⟨fun i => (readArg s (.reg i)).toOption.getD 0, (readLength s m owner).toOption.getD 0⟩
+def project (owner : Nat) (s : Slots) : State :=
+  ⟨fun i => (readArg s (.reg i)).toOption.getD 0, (readLength s owner).toOption.getD 0⟩
 
-private theorem seen (h : readArg s a = .ok w) : (project i s m).arg a = w := by
+private theorem seen (h : readArg s a = .ok w) : (project i s).arg a = w := by
   cases a with
   | reg j => change (readArg s (.reg j)).toOption.getD 0 = w; rw [h]; rfl
   | lit v => exact Except.ok.inj h
 
-private theorem extent (h : readWords s i = .ok xs) : (project i s m).length = xs.size := by
-  change (readLength s m i).toOption.getD 0 = xs.size
+private theorem extent (h : readWords s i = .ok xs) : (project i s).length = xs.size := by
+  change (readLength s i).toOption.getD 0 = xs.size
   rw [readLength_of_readWords h]
   rfl
 
 private theorem write_permits (p : Config) (shape : p.slots = s.size) (d : Nat)
-    (meaning : e.means (project p.span s m) w) :
-    (p.write d e).permits (project p.span s m) (project p.span (s.set! d (some (.word w))) m) := by
+    (meaning : e.means (project p.span s) w) :
+    (p.write d e).permits (project p.span s) (project p.span (s.set! d (some (.word w)))) := by
   unfold Config.write
   split
   · rename_i eligible
@@ -37,69 +38,40 @@ private theorem write_permits (p : Config) (shape : p.slots = s.size) (d : Nat)
   · trivial
 
 
-private theorem wrote (p : Config) (shape : p.slots = s.size) (d : Nat)
-    (meaning : e.means (project p.span s m) w) :
-    (p.write d e).permits (project p.span s m) (project p.span (s.set! d (some (.word w))) m) ∧
-    (s.set! d (some (.word w))).size = s.size :=
-  ⟨write_permits p shape d meaning, by simp [Array.set!_eq_setIfInBounds]⟩
-
 private theorem run_permits (p : Config) (shape : p.slots = s.size)
-    (supportedOp : supported (.step op yes no) = true) (raw : runOp policy s m op = .ok out) :
-    (p.action op out.ok).permits (project p.span s m) (project p.span out.slots out.mem) ∧
-    out.slots.size = s.size := by
-  cases op <;> try contradiction
+    (raw : runOp policy s m op = .ok out) :
+    (p.action op out.ok).permits (project p.span s) (project p.span out.slots) := by
+  cases op <;> try exact True.intro
   case set dst a =>
     obtain ⟨w,read,done⟩ := Result.bind_ok raw
     cases done
-    exact wrote p shape dst (seen read).symm
+    exact write_permits p shape dst (seen read).symm
   case bin fn dst a b =>
     obtain ⟨l,left,next⟩ := Result.bind_ok raw
     obtain ⟨r,right,done⟩ := Result.bind_ok next
     cases done
-    apply wrote p shape
-    simpa only [← seen (i := p.span) (m := m) left, ← seen (i := p.span) (m := m) right] using
-      (Expr.bin_sound (x := project p.span s m) fn a b)
+    apply write_permits p shape
+    simpa only [← seen (i := p.span) left, ← seen (i := p.span) right] using
+      (Expr.bin_sound (x := project p.span s) fn a b)
   case cmp fn a b =>
     obtain ⟨l,left,next⟩ := Result.bind_ok raw
     obtain ⟨r,right,done⟩ := Result.bind_ok next
     cases done
-    refine ⟨?_,rfl⟩
-    simpa only [Config.action, ← seen (i := p.span) (m := m) left, ← seen (i := p.span) (m := m) right] using
-      (compare_sound (x := project p.span s m) fn a b)
+    simpa only [Config.action, ← seen (i := p.span) left, ← seen (i := p.span) right] using
+      (compare_sound (x := project p.span s) fn a b)
   case select fn dst a b yes no =>
     obtain ⟨l,_,next⟩ := Result.bind_ok raw
     obtain ⟨r,_,next⟩ := Result.bind_ok next
     obtain ⟨w,read,done⟩ := Result.bind_ok next
     cases done
-    apply wrote p shape
+    apply write_permits p shape
     split at read
     · exact Or.inl (seen read).symm
     · exact Or.inr (seen read).symm
-  case move src dst =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
-  case drop src =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
-  case openSpan dst source start count =>
-    obtain ⟨cells,_,next⟩ := Result.bind_ok raw
-    obtain ⟨a,_,next⟩ := Result.bind_ok next
-    obtain ⟨n,_,next⟩ := Result.bind_ok next
-    cases opened : Span.project cells a.toNat n.toNat with
-    | none =>
-      simp [opened,pure,Except.pure] at next
-      subst out
-      exact ⟨trivial,rfl⟩
-    | some view =>
-      simp [opened,pure,Except.pure] at next
-      subst out
-      exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
   case len dst source =>
     obtain ⟨n,read,done⟩ := Result.bind_ok raw
     cases done
-    apply wrote p shape
+    apply write_permits p shape
     change (if source == p.span then Expr.length else .unknown).means _ _
     by_cases eq : source = p.span
     · subst source
@@ -113,27 +85,20 @@ private theorem run_permits (p : Config) (shape : p.slots = s.size)
     | none =>
       simp [atIndex, pure, Except.pure] at next
       subst out
-      exact ⟨rfl,rfl⟩
+      rfl
     | some v =>
       simp [atIndex, pure, Except.pure] at next
       subst out
-      exact wrote p shape dst (e := .unknown) trivial
+      exact write_permits p shape dst (e := .unknown) trivial
 
 
-/-- One intraprocedural transition of the reference interpreter. A selected
-    procedure contains no calls. Return and fault terminate its frame. -/
-inductive RawStep (proc : CheckedProc) (policy : RunPolicy) :
-    Nat → (Slots × Memory) → Nat → (Slots × Memory) → Prop where
-  | jump (atPC : proc.code[pc]? = some (.jump dst)) : RawStep proc policy pc frame dst frame
-  | op (atPC : proc.code[pc]? = some (.step instr yes no))
-      (executed : runOp policy s m instr = .ok out) :
-      RawStep proc policy pc (s,m) (if out.ok then yes else no) (out.slots,out.mem)
-
-private theorem project_visit {plan : Plan proc} (entry : initial.1.size = proc.decl.slots.length)
+private theorem project_visit {plan : Plan proc} {initial : Slots} (entry : initial.size = proc.decl.slots.length)
     (trace : Analysis.Visit (RawStep proc policy) initial pc frame) :
-    plan.config.slots = frame.1.size ∧
-      Analysis.Visit (Step (plan.config.graph proc)) (project plan.config.span initial.1 initial.2)
-        pc (project plan.config.span frame.1 frame.2) := by
+    plan.config.slots = frame.size ∧
+      Analysis.Visit (Step (plan.config.graph proc)) (project plan.config.span initial)
+        pc (project plan.config.span frame) := by
+  have admittedAt {pc : Nat} {ins : Instr} (atPC : proc.code[pc]? = some ins) : supported ins = true :=
+    (Array.all_eq_true'.mp plan.supportedProc) _ (Array.mem_of_getElem? atPC)
   induction trace with
   | entry => exact ⟨plan.frameSize.trans entry.symm,.entry⟩
   | next _ edge before =>
@@ -143,20 +108,20 @@ private theorem project_visit {plan : Plan proc} (entry : initial.1.size = proc.
       refine ⟨shape,.next visited ⟨.keep,?_,rfl⟩⟩
       simp [Config.graph,atPC,Config.edges]
     | op atPC executed =>
-      have allowedOp : supported _ = true := (Array.all_eq_true'.mp plan.supportedProc) _ (Array.mem_of_getElem? atPC)
-      obtain ⟨allowed,size⟩ := run_permits plan.config shape allowedOp executed
-      refine ⟨shape.trans size.symm,.next visited ⟨_,?_,allowed⟩⟩
+      refine ⟨shape.trans (run_size executed).symm,.next visited ⟨_,?_,run_permits plan.config shape executed⟩⟩
       simp only [Config.graph, Array.getElem?_map, atPC, Option.map_some, Option.getD_some, Config.edges]
       split <;> simp_all [Config.edges]
+    | windowRefused atPC => exact Bool.noConfusion (admittedAt atPC)
+    | call atPC _ _ => exact Bool.noConfusion (admittedAt atPC)
 
 /-- Every word load admitted by native emission has an in-bounds index in the
     original interpreter, including frames reached through arbitrarily many
     loop iterations. Its checked failure edge is therefore unreachable. -/
 theorem Plan.reference_read_in_bounds {plan : Plan proc}
-    (entry : initial.1.size = proc.decl.slots.length)
+    {initial : Slots} (entry : initial.size = proc.decl.slots.length)
     (trace : Analysis.Visit (RawStep proc policy) initial pc frame)
     (admitted : plan.admits pc owner idx = true)
-    (view : readWords frame.1 owner = .ok cells) (index : readArg frame.1 idx = .ok i) :
+    (view : readWords frame owner = .ok cells) (index : readArg frame idx = .ok i) :
     i.toNat < cells.size := by
   have same : owner = plan.config.span :=
     beq_iff_eq.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp admitted).1).1
@@ -167,12 +132,12 @@ theorem Plan.reference_read_in_bounds {plan : Plan proc}
 
 /-- The guard-free read performs the same assignment and takes the same
     continuation as the original checked load. -/
-theorem Plan.reference_load {plan : Plan proc} (entry : initial.1.size = proc.decl.slots.length)
+theorem Plan.reference_load {plan : Plan proc} {initial : Slots} (entry : initial.size = proc.decl.slots.length)
     (trace : Analysis.Visit (RawStep proc policy) initial pc frame)
     (admitted : plan.admits pc owner idx = true)
-    (view : readWords frame.1 owner = .ok cells) (index : readArg frame.1 idx = .ok i) (dst : Nat) :
-    ∃ w, cells[i.toNat]? = some w ∧ runOp policy frame.1 frame.2 (.load dst owner idx) =
-      .ok ⟨true,frame.1.set! dst (some (.word w)),frame.2⟩ := by
+    (view : readWords frame owner = .ok cells) (index : readArg frame idx = .ok i) (dst : Nat) :
+    ∃ w, cells[i.toNat]? = some w ∧ runOp policy frame mem (.load dst owner idx) =
+      .ok ⟨true,frame.set! dst (some (.word w)),mem⟩ := by
   have inside := plan.reference_read_in_bounds entry trace admitted view index
   have found := getElem?_pos cells i.toNat inside
   exact ⟨_,found,by simp [runOp,view,index,found,bind,Except.bind,pure,Except.pure]⟩

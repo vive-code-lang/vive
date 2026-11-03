@@ -1,16 +1,9 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Reference.Machine
 
 namespace Vive.Core.CounterCycles
 open Reference Reference.Machine
-
-private theorem read_stable (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : UInt64) :
-    readArg (s.set! i (some (.word x))) a = readArg s a := by
-  cases a with
-  | lit => rfl
-  | reg j =>
-    have ne : i ≠ j := fun same => away (by rw [same])
-    simp [readArg,liveAt,Array.set!_eq_setIfInBounds,ne]
 
 private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc = some k)
     (index : readArg s (.reg k.index) = .ok first) (limit : readArg s k.limit = .ok stop)
@@ -57,7 +50,7 @@ private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc =
     have after : readArg next (.reg k.index) = .ok (first+1) := by
       simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
         bind,pure,Except.bind,Except.pure]
-    have bound := (read_stable k.limit stable s (first+1)).trans limit
+    have bound := (readArg_set_word_other k.limit stable s (first+1)).trans limit
     have rest := ih selected after bound (by omega)
     rw [show 3*(n+1)+1+fuel = (3*n+1+fuel)+3 by omega]
     simp only [exec,testOk,bumpOk,jumpOk,bind,Except.bind,if_pos below]

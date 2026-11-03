@@ -109,7 +109,7 @@ private theorem step_member (pcStep : proc.code[pc]? = some (.step op yes no))
   cases ok <;> simp [advance, pcStep, taken]
 
 private theorem edge_valid (valid : Holds f before)
-    (edge : Range.RawStep proc policy pc before dst after) :
+    (edge : Reference.RawStep proc policy pc before dst after) :
     ∃ g, (dst, g) ∈ advance proc.code pc f ∧ Holds g after := by
   cases edge with
   | jump atPC => exact ⟨f, by simp [advance, atPC], valid⟩
@@ -127,15 +127,6 @@ private theorem join_valid {old incoming : Option Fact} (merged : common old inc
     rw [← empty]
     trivial
 
-private theorem visited (path : History p policy proc start pc s) :
-    Analysis.Visit (Range.RawStep proc policy) start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
-  | call _ atPC _ _ _ _ prior _ => exact .next prior (.call atPC _ _)
-
 /-- If the checker omits a put's ordinary refusal, that instruction succeeds
     on every finite reference-machine prefix that reaches it. -/
 theorem Certificate.on_prefix (c : Certificate proc.code)
@@ -145,7 +136,7 @@ theorem Certificate.on_prefix (c : Certificate proc.code)
   obtain ⟨start, path⟩ := reach.history
   obtain ⟨f, found, valid⟩ := Analysis.facts_on_visit (meaning := Holds)
     c.closed (by trivial) (fun merged good => join_valid merged good)
-    (fun good edge => edge_valid good edge) (visited path)
+    (fun good edge => edge_valid good edge) path.toRaw
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
   rw [found] at hit

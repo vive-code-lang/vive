@@ -176,7 +176,7 @@ private theorem step_member (atPC : proc.code[pc]? = some (.step op yes no))
   cases ok <;> simp [advance,atPC,transferred]
 
 private theorem edge_valid (valid : Valid cursor lower before)
-    (edge : Range.RawStep proc policy pc before dst after) :
+    (edge : Reference.RawStep proc policy pc before dst after) :
     ∃ fact, (dst,fact) ∈ advance proc cursor pc lower ∧ Valid cursor fact after := by
   cases edge with
   | jump atPC => exact ⟨lower,by simp [advance,atPC],valid⟩
@@ -187,7 +187,7 @@ private theorem edge_valid (valid : Valid cursor lower before)
   | call atPC ok returned => exact ⟨0,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,zero_valid⟩
 
 private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc slots)
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots)
     (hit : cert.admits pc cursor = true) :
     ∃ cap c, liveAt slots cursor = .ok (.compact cap c) ∧ 0 < c.holes := by
   obtain ⟨lower,found,valid⟩ := Analysis.facts_on_visit (meaning := Valid cert.cursor)
@@ -204,19 +204,10 @@ private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
   obtain ⟨cap,c,seen,bound⟩ := valid (Nat.ne_of_gt positive)
   exact ⟨cap,c,by simpa only [sameCursor] using seen,by omega⟩
 
-private theorem raw_history (path : History p policy proc start pc slots) :
-    Analysis.Visit (Range.RawStep proc policy) start pc slots := by
-  induction path with
-  | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
-  | call _ atPC _ _ _ _ prior _ => exact .next prior (.call atPC _ _)
-
 theorem Certificate.on_history (cert : Certificate proc) {cursor : Nat}
     (path : History p policy proc start pc slots) (hit : cert.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
-  obtain ⟨cap,c,seen,positive⟩ := cert.positive (raw_history path) hit
+  obtain ⟨cap,c,seen,positive⟩ := cert.positive path.toRaw hit
   have valid : Valid cursor 1 slots := seen_valid seen (by omega)
   cases ok : out.ok
   · have impossible := refused_keep_zero valid raw ok

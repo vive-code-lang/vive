@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups
 import Vive.Core.WordUpdateBounds
 import Vive.Core.RangeReference
@@ -40,10 +41,6 @@ private theorem word_after_set {s : Slots} (inside : i < s.size) :
   simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
     bind,Except.bind,pure,Except.pure]
 
-private theorem word_after_frame {s t : Slots} (same : t[i]? = s[i]?) :
-    readArg t (.reg i) = readArg s (.reg i) := by
-  simp [readArg,liveAt,same]
-
 /-- The selected delta is exactly what the actual Reference operation does,
     including operations that leave this slot alone on their refusal edge. -/
 theorem Change.run_word (effect : Change i op out.ok delta)
@@ -58,7 +55,7 @@ theorem Change.run_word (effect : Change i op out.ok delta)
     exact word_after_set (word_index_present read)
   | unchanged known apart =>
     have same := Range.reference_writes raw known i apart
-    simpa [word_after_frame same] using read
+    simpa [readArg_reg_congr same] using read
 
 /-- Ordinary call writeback can only change its actual argument slots. -/
 theorem Change.call_word (effect : Change i (.call name tys args windows) ok delta)
@@ -69,7 +66,7 @@ theorem Change.call_word (effect : Change i (.call name tys args windows) ok del
   | unchanged known apart =>
     simp [Range.writtenSlots] at known
     have outside : i ∉ args := by rw [known]; exact apart
-    rw [word_after_frame (Range.call_other s returned args i outside)]
+    rw [readArg_reg_congr (Range.call_other s returned args i outside)]
     simpa using read
 
 
@@ -99,7 +96,7 @@ private theorem untouched_step (atPC : proc.code[pc]? = some (.step op yes no))
 
 /-- Both cursors use the actual outcome of this machine transition, even when
     success and refusal have the same program counter. -/
-theorem raw_edge (raw : Range.RawStep proc policy pc s dst t) :
+theorem raw_edge (raw : Reference.RawStep proc policy pc s dst t) :
     ∃ ok : Bool, (dst,ok) ∈ targets proc pc ∧ (∀ i, untouched proc pc i ok = true → t[i]? = s[i]?) ∧
       ∀ {i x}, readArg s (.reg i) = .ok x → ∀ e : Edge proc pc i ok,
       e.target = dst ∧ readArg t (.reg i) = .ok (x + e.delta) := by
@@ -145,7 +142,7 @@ private theorem Lap.agrees_at (lap : Lap proc head finish slot) (after : head < 
 theorem Lap.body_step (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
     (phaseAt : (lap.phases[pc]?).join = some phase)
     (read : readArg s (.reg slot) = .ok (UInt64.ofNat (base+phase)))
-    (raw : Range.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
+    (raw : Reference.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
     ∃ next, readArg t (.reg slot) = .ok (UInt64.ofNat (base+next)) ∧
       (if dst = head then next = lap.stride else (lap.phases[dst]?).join = some next) := by
   obtain ⟨ok,member,_,effect⟩ := raw_edge raw
@@ -168,7 +165,7 @@ theorem Lap.body_step (lap : Lap proc head finish slot) (after : head < pc) (bef
         exact checked.2
 
 theorem stable_step (frame : stable proc head finish slot = true) (after : head < pc) (before : pc < finish)
-    (raw : Range.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
+    (raw : Reference.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
     t[slot]? = s[slot]? := by
   obtain ⟨ok,member,framed,_⟩ := raw_edge raw
   have membership : pc ∈ List.range' (head+1) (finish-(head+1)) := by apply List.mem_range'_1.mpr; omega
@@ -182,7 +179,7 @@ theorem stable_step (frame : stable proc head finish slot = true) (after : head 
     actual unsigned word inequality used to decide the branch. -/
 theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) finish))
     (controlAt : readArg s (.reg control) = .ok x) (stopAt : readArg s bound = .ok y)
-    (raw : Range.RawStep proc policy head s dst t) (inLoop : dst = head ∨ head < dst ∧ dst < finish)
+    (raw : Reference.RawStep proc policy head s dst t) (inLoop : dst = head ∨ head < dst ∧ dst < finish)
     (nonempty : head+1 < finish) : dst = head+1 ∧ t = s ∧ x.toNat < y.toNat := by
   cases raw with
   | jump hit => rw [atPC] at hit; cases hit
@@ -213,7 +210,7 @@ private theorem Lap.aligned_first (lap : Lap proc head finish slot) :
   simp
 
 theorem Lap.next_aligned (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
-    (aligned : lap.Aligned pc s j) (raw : Range.RawStep proc policy pc s dst t)
+    (aligned : lap.Aligned pc s j) (raw : Reference.RawStep proc policy pc s dst t)
     (continues : dst = head ∨ head < dst ∧ dst < finish) :
     lap.Aligned dst t (if dst = head then j+1 else j) := by
   obtain ⟨phase,atPC,read⟩ := aligned
@@ -242,7 +239,7 @@ structure FieldLoop (proc : CheckedProc) (head finish control stop index view : 
 inductive Walk (proc : CheckedProc) (policy : RunPolicy) (head finish : Nat) (entry : Slots) :
     Nat → Slots → Prop where
   | start : Walk proc policy head finish entry head entry
-  | next : Walk proc policy head finish entry pc s → Range.RawStep proc policy pc s dst t →
+  | next : Walk proc policy head finish entry pc s → Reference.RawStep proc policy pc s dst t →
       (dst = head ∨ head < dst ∧ dst < finish) → Walk proc policy head finish entry dst t
 
 theorem Walk.region (walk : Walk proc policy head finish entry pc s) : pc = head ∨ head < pc ∧ pc < finish := by
@@ -286,7 +283,7 @@ theorem FieldLoop.walk_facts (loop : FieldLoop proc head finish control stop ind
       · split <;> omega
       · intro interior
         simpa [interior] using entered
-      · simpa [word_after_frame unchanged] using facts.limit
+      · simpa [readArg_reg_congr unchanged] using facts.limit
       · simpa [Range.extent_eq capacity] using facts.space
       · exact loop.counter.next_aligned after before facts.controlAt raw inRegion
       · exact loop.address.next_aligned after before facts.indexAt raw inRegion

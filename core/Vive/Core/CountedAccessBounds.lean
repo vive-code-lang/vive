@@ -20,7 +20,7 @@ private theorem at_first (lap : Lap proc head finish slot) :
   simp
 
 private theorem body_aligned (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
-    (aligned : Aligned lap base j pc s) (raw : Range.RawStep proc policy pc s dst t)
+    (aligned : Aligned lap base j pc s) (raw : Reference.RawStep proc policy pc s dst t)
     (continues : dst = head ∨ head < dst ∧ dst < finish) :
     Aligned lap base (if dst = head then j+1 else j) dst t := by
   obtain ⟨phase,atPC,read⟩ := aligned
@@ -36,7 +36,7 @@ private theorem body_aligned (lap : Lap proc head finish slot) (after : head < p
     exact ⟨next,by simpa [back] using atDst,updated⟩
 
 private theorem header_frame (loop : Loop proc ranges)
-    (raw : Range.RawStep proc policy loop.head s dst t) : t = s := by
+    (raw : Reference.RawStep proc policy loop.head s dst t) : t = s := by
   cases raw with
   | jump hit => rw [loop.header] at hit <;> cases hit
   | windowRefused hit => rw [loop.header] at hit <;> cases hit

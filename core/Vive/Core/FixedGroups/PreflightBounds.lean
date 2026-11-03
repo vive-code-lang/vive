@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.FixedGroupBounds
 import Vive.Core.RangeHistory
@@ -8,7 +9,7 @@ open Reference
 def Word.eval (start : Slots) : Word → Option UInt64
   | .literal w => some w
   | .input i => (readArg start (.reg i)).toOption
-  | .length v => (readLength start {} v).toOption.map (·.toUInt64)
+  | .length v => (readLength start v).toOption.map (·.toUInt64)
   | .shift a bits => (a.eval start).map fun x => (.shl : Bin).eval x bits
   | .quotient a d => (a.eval start).map fun x => x / d
   | .remainder a d => (a.eval start).map fun x => x % d
@@ -31,15 +32,12 @@ structure Valid (start s : Slots) (env : Env) : Prop where
 
 variable {start s t : Slots} {env next : Env} {term : Word}
 
-private theorem read_frame (same : s[i]? = t[i]?) : readArg s (.reg i) = readArg t (.reg i) := by
-  simp [readArg,liveAt,same]
-
 private theorem read_set (present : i < s.size) :
     readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
   simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt present,
     bind,Except.bind,pure,Except.pure]
 
-private theorem length_frame (same : s[i]? = t[i]?) : readLength s m i = readLength t n i := by
+private theorem length_frame (same : s[i]? = t[i]?) : readLength s i = readLength t i := by
   simp [readLength,liveAt,same]
 
 theorem Valid.arg (valid : Valid start s env) (known : env.arg a = some term) :
@@ -75,7 +73,7 @@ theorem Valid.put (valid : Valid start s env) (recorded : ∀ term, chosen = som
   · have oldCell : env.cells[i]? = some c := by simpa [Env.put,Array.set!_eq_setIfInBounds,same] using hit
     have oldSlot := Range.set_other (s := s) dst (some (.word w)) i (by simpa using Ne.symm same)
     obtain ⟨original,word⟩ := valid.cell i c oldCell
-    exact ⟨fun h => oldSlot.trans (original h),fun term known => by rw [read_frame oldSlot]; exact word term known⟩
+    exact ⟨fun h => oldSlot.trans (original h),fun term known => by rw [readArg_reg_congr oldSlot]; exact word term known⟩
 
 theorem Valid.test (valid : Valid start s env) (left : readArg s a = .ok x) (right : readArg s b = .ok y)
     (yes : cmp.eval x y = true) : Valid start s (env.test cmp a b) := by
@@ -142,7 +140,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
     by_cases orig : env.original view = true
     · simp [orig] at known
       subst term
-      have measured : readLength start {} view = .ok n := (length_frame (valid.original orig)).symm.trans read
+      have measured : readLength start view = .ok n := (length_frame (valid.original orig)).symm.trans read
       simp [Word.eval,measured,Except.toOption]
     · simp [orig] at known
   case cmp cmp a b =>
@@ -187,18 +185,18 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
         · intro term known
           exact valid.map_arg read _ _ (fun _ => rfl) known
 
-private theorem source_present (raw : Range.RawStep proc policy pc s dst t) : pc < proc.code.size := by
+private theorem source_present (raw : Reference.RawStep proc policy pc s dst t) : pc < proc.code.size := by
   cases raw with
   | jump hit | op hit _ | windowRefused hit | call hit _ _ => exact (Array.getElem?_eq_some_iff.mp hit).1
 
-theorem ordered_hit (boundary : ordered proc head finish = true) (raw : Range.RawStep proc policy pc s dst t) :
+theorem ordered_hit (boundary : ordered proc head finish = true) (raw : Reference.RawStep proc policy pc s dst t) :
     orderedEdge head finish pc dst = true := by
   obtain ⟨ok,member,_⟩ := raw_edge raw
   have pcValid := List.all_eq_true.mp boundary pc (List.mem_range.mpr (source_present raw))
   exact List.all_eq_true.mp pcValid (dst,ok) member
 
 theorem next_valid (valid : Valid start s env) (accepted : next? proc pc env = some next)
-    (raw : Range.RawStep proc policy pc s dst t) (forward : dst = pc+1) : Valid start t next := by
+    (raw : Reference.RawStep proc policy pc s dst t) (forward : dst = pc+1) : Valid start t next := by
   cases raw with
   | jump hit =>
     simp [next?,hit,forward] at accepted
@@ -224,7 +222,7 @@ private theorem next_env (known : run? proc (pc+1) = some result) :
   | some env => exact ⟨env,rfl,by simpa [run?,prior,bind,Option.bind] using known⟩
 
 theorem prefix_valid (boundary : ordered proc head finish = true) (shape : start.size = proc.decl.slots.length)
-    (visit : Analysis.Visit (Range.RawStep proc policy) start pc s) (before : pc < head)
+    (visit : Analysis.Visit (Reference.RawStep proc policy) start pc s) (before : pc < head)
     (envAt : run? proc pc = some env) : Valid start s env := by
   induction visit generalizing env with
   | entry =>
@@ -242,7 +240,7 @@ theorem prefix_valid (boundary : ordered proc head finish = true) (shape : start
     iterations reuse the same entry, and outside edges cannot create one. -/
 theorem entered_from_prefix (boundary : ordered proc head finish = true)
     (nonempty : 0 < head ∧ head < finish) (shape : start.size = proc.decl.slots.length)
-    (computed : run? proc head = some env) (visit : Analysis.Visit (Range.RawStep proc policy) start pc s)
+    (computed : run? proc head = some env) (visit : Analysis.Visit (Reference.RawStep proc policy) start pc s)
     (region : pc = head ∨ head < pc ∧ pc < finish) :
     ∃ entry, Valid start entry env ∧ Walk proc policy head finish entry pc s := by
   induction visit with
@@ -268,7 +266,7 @@ theorem entered_from_prefix (boundary : ordered proc head finish = true)
 
 private theorem extent_sound (length : (Word.length view).eval start = some word) :
     word.toNat ≤ Range.extent start view := by
-  cases raw : readLength start {} view with
+  cases raw : readLength start view with
   | error _ => simp [Word.eval,raw,Except.toOption] at length
   | ok n =>
     have same : n.toUInt64 = word := by simpa [Word.eval,raw,Except.toOption] using length

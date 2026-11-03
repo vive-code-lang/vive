@@ -9,7 +9,7 @@ open Reference
 
 /-- Use the reference length observation for every admitted storage kind,
     including an octet slice with a nonzero starting offset. -/
-def extent (s : Slots) (i : Nat) := (readLength s {} i).toOption.getD 0
+def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD 0
 
 private theorem extent_eq (same : t[i]? = s[i]?) : extent t i = extent s i := by
   simp [extent,readLength,liveAt,same]
@@ -57,7 +57,7 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
     obtain ⟨n,read,done⟩ := Result.bind_ok ran; cases done
     change Range.word _ d ≤ extent _ v
     rw [extent_eq (Range.set_other (s := s) d _ v (by simpa using Ne.symm ne))]
-    have len : readLength s {} v = .ok n := read
+    have len : readLength s v = .ok n := read
     simp only [extent,len,Except.toOption,Option.getD_some]
     exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
   case set d a =>
@@ -138,7 +138,7 @@ private theorem exit_mem (b : Slice) (op : Op) (yes no : Nat) (ok : Bool) :
   · rw [Slice.exits,if_neg eq]; cases ok <;> simp
 
 private theorem edge_valid (b : Slice) (valid : Valid (projected b s) f)
-    (step : Range.RawStep p policy pc s dst t) :
+    (step : Reference.RawStep p policy pc s dst t) :
     ∃ out, (dst,out) ∈ propagate (b.project p) pc f ∧ Valid (projected b t) out := by
   cases step with
   | jump atPC => exact ⟨f,by simp [propagate,Slice.project,Array.getElem?_map,atPC,Analysis.Difference.Transfer.apply,Analysis.Difference.Facts.kill],valid⟩

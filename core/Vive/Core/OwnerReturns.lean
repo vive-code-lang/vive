@@ -4,31 +4,16 @@ import Vive.Core.OwnerHeaders
 namespace Vive.Core
 open Reference
 
-theorem Reference.History.toRaw (path : History p policy proc start pc s) :
-    Analysis.Visit (Range.RawStep proc policy) start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
-  | call _ atPC _ _ _ _ prior _ => exact .next prior (.call atPC _ _)
-
 namespace OwnerHeaders
 
-private theorem get_slot (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  by_cases h : i < s.size
-  · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
-  · simp [getElem!_neg s i h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
-    rfl
-
 private theorem header_get (s : Slots) (i : Nat) : header s i = tag s[i]! := by
-  rw [get_slot]
+  rw [slot_eq_join]
   unfold header liveAt
   cases s[i]?.join <;> rfl
 
 private theorem assigned {s : Slots} {d : Nat} {value : Option Value} (present : header (s.set! d value) d = some h) :
     tag value = some h := by
-  rw [header_get,get_slot] at present
+  rw [header_get,slot_eq_join] at present
   by_cases inside : d < s.size
   · simpa [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside] using present
   · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,tag] at present
@@ -55,7 +40,7 @@ theorem entry_slot {i j : Nat} {s : Slots} {callee : CheckedProc} {args : List N
   have inside := (List.getElem?_eq_some_iff.mp atArg).1
   unfold entrySlots
   rw [Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map]
-  simp [atArg,get_slot]
+  simp [atArg,slot_eq_join]
 
 theorem entry_word {args : List Nat} (pair : (i,j) ∈ args.zipIdx) (seen : readArg s (.reg i) = .ok n) :
     Range.word (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = n.toNat := by
@@ -69,8 +54,8 @@ theorem entry_word {args : List Nat} (pair : (i,j) ∈ args.zipIdx) (seen : read
 
 private theorem entry_header {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
     header (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = header s i := by
-  rw [header_get,header_get,get_slot (entrySlots callee _) j,entry_slot pair]
-  exact congrArg tag (get_slot s i).symm
+  rw [header_get,header_get,slot_eq_join (entrySlots callee _) j,entry_slot pair]
+  exact congrArg tag (slot_eq_join s i).symm
 
 theorem entry_extent {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
     Range.extent (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = Range.extent s i := by
@@ -96,12 +81,12 @@ private theorem folded_header {i : Nat} {result : Option (Option Nat × Nat)} (r
     by_cases hit : i = a
     · subst a
       left
-      rw [header_get,get_slot]
+      rw [header_get,slot_eq_join]
       simpa [next,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
         using same k (by simp)
     · rcases starts with initial | ⟨j,member⟩
       · left
-        rw [header_get,get_slot] at initial ⊢
+        rw [header_get,slot_eq_join] at initial ⊢
         simpa [next,Array.set!_eq_setIfInBounds,Ne.symm hit] using initial
       · right
         exact ⟨j,(List.mem_cons.mp member).resolve_left (by simp [hit])⟩
@@ -129,7 +114,7 @@ theorem on_return {args : List Nat} {s returned : Slots}
         | cons p rest ih => simpa [Array.set!_eq_setIfInBounds] using ih (s.set! p.1 returned[p.2]!)
       simp [header,tag,liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt fit),
         Array.getElem?_eq_none (by omega : (restoreArgs (moveArgs s args) args returned).size ≤ i)]
-  · rw [header_get,header_get,get_slot,get_slot,Range.call_other s returned args i passed]
+  · rw [header_get,header_get,slot_eq_join,slot_eq_join,Range.call_other s returned args i passed]
 
 end OwnerHeaders
 end Vive.Core

@@ -120,7 +120,7 @@ private theorem refused_step {p : Config}
   exact ⟨_,observed,.next visited (step_edge atPC chosen)⟩
 
 private theorem project_visit (p : Config) (distinct : p.slots.Nodup)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc slots) :
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots) :
     ∃ x, Describes p slots x ∧ Analysis.Visit (Step (p.graph proc)) (project p start) pc x := by
   induction trace with
   | entry => exact ⟨_,project_describes ..,.entry⟩
@@ -175,7 +175,7 @@ theorem Plan.input_guards {plan : Plan proc} {ranges : Range.Plan proc}
     exact p.stillGuarded present (fun equal member => redundant ⟨equal,member⟩)
 
 theorem Plan.reference_store {plan : Plan proc} {ownerId : Nat} (gate : plan.config.guardsHold inputs start)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc slots) (hit : plan.admits pc owner idx = true)
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots) (hit : plan.admits pc owner idx = true)
     (view : liveAt slots owner = .ok (.owner ownerId cells)) (index : readArg slots idx = .ok v)
     (value : readArg slots arg = .ok w) :
     runOp policy slots m (.store owner idx arg) = .ok ⟨true,slots.set! owner (some (.owner ownerId (cells.set! v.toNat w))),m⟩ := by

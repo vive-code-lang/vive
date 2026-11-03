@@ -9,7 +9,7 @@ open Reference
 variable {c : Config} {s t : Slots} {i d : Nat}
 
 def sourceLength (s : Slots) (i : Nat) : Nat :=
-  ((readLength s {} i).toOption).getD 0
+  ((readLength s i).toOption).getD 0
 
 def cursorState (s : Slots) (i : Nat) : Compaction Value :=
   match (liveAt s i).toOption with
@@ -27,9 +27,8 @@ def Config.project (c : Config) (s : Slots) : State :=
 private theorem scalar_seen (seen : readArg s (.reg i) = .ok w) : scalar s i = w := by
   simp [scalar, seen, Except.toOption]
 
-private theorem source_seen (seen : readLength s m i = .ok n) : sourceLength s i = n := by
-  have same : readLength s {} i = readLength s m i := rfl
-  simp [sourceLength, same, seen, Except.toOption]
+private theorem source_seen (seen : readLength s i = .ok n) : sourceLength s i = n := by
+  simp [sourceLength,seen,Except.toOption]
 
 private theorem cursor_seen (seen : liveAt s i = .ok (.compact cap state)) : cursorState s i = state := by
   simp [cursorState, seen, Except.toOption]
@@ -42,28 +41,22 @@ private theorem project_eq (same : ∀ i ∈ c.slots, t[i]? = s[i]?) : c.project
   have len := same c.length (by simp [Config.slots])
   simp [Config.project, sourceLength, cursorState, scalar, readLength, readArg, liveAt, src, cur, idx, lim, len]
 
-private theorem set_self (bound : i < s.size) (v : Value) : liveAt (s.set! i (some v)) i = .ok v := by
-  simp [liveAt, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound]
-
-private theorem live_set_other (away : d ≠ i) : liveAt (s.set! d v) i = liveAt s i := by
-  simp [liveAt, Array.set!_eq_setIfInBounds, away]
-
 private theorem scalar_set (bound : d < s.size) (w : UInt64) :
     scalar (s.set! d (some (.word w))) i = if i = d then w else scalar s i := by
   by_cases same : i = d
   · subst i
-    simp only [scalar, readArg, set_self bound, bind, Except.bind, pure, Except.pure,
+    simp only [scalar, readArg, liveAt_set_self bound, bind, Except.bind, pure, Except.pure,
       Except.toOption, Option.getD_some, ↓reduceIte]
-  · simp only [scalar, readArg, live_set_other (Ne.symm same), same, ↓reduceIte]
+  · simp only [scalar, readArg, liveAt_set_other (Ne.symm same), same, ↓reduceIte]
 
 private theorem source_set_other (away : d ≠ i) : sourceLength (s.set! d v) i = sourceLength s i := by
-  simp only [sourceLength, readLength, live_set_other away]
+  simp only [sourceLength, readLength, liveAt_set_other away]
 
 private theorem cursor_set_other (away : d ≠ i) : cursorState (s.set! d v) i = cursorState s i := by
-  simp only [cursorState, live_set_other away]
+  simp only [cursorState, liveAt_set_other away]
 
 private theorem scalar_set_other (away : d ≠ i) : scalar (s.set! d v) i = scalar s i := by
-  simp only [scalar, readArg, live_set_other away]
+  simp only [scalar, readArg, liveAt_set_other away]
 
 private theorem distinct_pairs (unique : c.slots.Nodup) :
     c.source ≠ c.cursor ∧ c.source ≠ c.index ∧ c.source ≠ c.limit ∧ c.source ≠ c.length ∧
@@ -93,7 +86,7 @@ private theorem project_cursor (unique : c.slots.Nodup) (bound : c.cursor < s.si
     c.project (s.set! c.cursor (some (.compact cap state))) =
       {c.project s with cursorLength := state.extent, read := state.kept.size + state.holes} := by
   obtain ⟨sc, si, sl, sn, ci, cl, cn, il, inn, ln⟩ := distinct_pairs unique
-  have live := cursor_seen (set_self bound (.compact cap state))
+  have live := cursor_seen (liveAt_set_self bound (.compact cap state))
   simp only [Config.project, source_set_other (Ne.symm sc), scalar_set_other ci,
     scalar_set_other cl, scalar_set_other cn, live]
 
@@ -379,13 +372,13 @@ private theorem run_permits (unique : c.slots.Nodup)
     · trivial
   case compactLast dst cursor => exact last_preserves raw
 
-private theorem raw_size (edge : Range.RawStep proc policy pc s dst t) : t.size = s.size := by
+private theorem raw_size (edge : Reference.RawStep proc policy pc s dst t) : t.size = s.size := by
   cases edge with
   | jump _ | windowRefused _ => rfl
   | op _ raw => exact run_size raw
   | call _ _ _ => simp only [restoreArgs_size, moveArgs_size]
 
-private theorem visit_size (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) : s.size = start.size := by
+private theorem visit_size (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s.size = start.size := by
   induction trace with
   | entry => rfl
   | next _ edge prior => exact (raw_size edge).trans prior
@@ -398,7 +391,7 @@ private theorem step_edge {s t : State} (atPC : proc.code[pc]? = some (.step op 
 
 private theorem project_visit (unique : c.slots.Nodup)
     (frame : ∀ i ∈ c.slots, i < start.size)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) :
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) :
     Analysis.Visit (Step (c.graph proc)) (c.project start) pc (c.project s) := by
   induction trace with
   | entry => exact .entry
@@ -421,15 +414,6 @@ private theorem project_visit (unique : c.slots.Nodup)
       apply step_edge atPC
       exact preserves (Range.call_other _ returned _)
 
-private theorem raw_history (path : History p policy proc start pc s) :
-    Analysis.Visit (Range.RawStep proc policy) start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
-  | call _ atPC _ _ _ _ prior _ => exact .next prior (.call atPC _ _)
-
 /-- Admission is justified on actual interpreter histories. Arbitrary root
     values remain permitted; only the physical frame size is required. -/
 theorem Certificate.reference_bound {cert : Certificate proc}
@@ -440,7 +424,7 @@ theorem Certificate.reference_bound {cert : Certificate proc}
     intro i member
     have inside : i < proc.decl.slots.length := by simpa using List.all_eq_true.mp cert.inFrame i member
     exact Nat.lt_of_lt_of_le inside shape
-  have safe := cert.in_bounds (project_visit cert.distinct frame (raw_history path)) hit
+  have safe := cert.in_bounds (project_visit cert.distinct frame path.toRaw) hit
   have same : cursor = cert.config.cursor := beq_iff_eq.mp (Bool.and_eq_true_iff.mp hit).1
   simpa only [Config.project, same] using safe
 

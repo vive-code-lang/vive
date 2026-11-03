@@ -251,7 +251,7 @@ private theorem arrival_valid (valid : Valid facts s) : Valid (arrival pc dst fa
         exact encode_bound (loop_bound (valid i _ h) (full _)) (full _)
   · exact valid
 
-private theorem edge_sound (valid : Valid facts s) (step : Range.RawStep proc policy pc s dst t) :
+private theorem edge_sound (valid : Valid facts s) (step : Reference.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
   cases step with
   | jump atPC => exact ⟨arrival pc dst facts,by simp [edges,atPC],arrival_valid valid⟩

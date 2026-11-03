@@ -1,5 +1,6 @@
 import Vive.Core.RangeBounds
 import Vive.Core.ReferenceFacts
+import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Range
 open Reference
@@ -107,7 +108,7 @@ theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
       bind,Except.bind,pure,Except.pure,Except.toOption]
 
 private theorem header_measured (seen : OwnerHeaders.header s i = some h) :
-    readLength s m i = .ok h.2 := by
+    readLength s i = .ok h.2 := by
   cases found : liveAt s i with
   | error => simp [OwnerHeaders.header,OwnerHeaders.tag,found,Except.toOption] at seen
   | ok value =>
@@ -117,13 +118,13 @@ private theorem header_measured (seen : OwnerHeaders.header s i = some h) :
       cases value <;> simp at seen
       cases seen; simp [readLength,found,bind,Except.bind,pure,Except.pure]
 
-theorem measured_le (raw : readLength s m source = .ok n) : n.toUInt64.toNat ≤ extent s source := by
+theorem measured_le (raw : readLength s source = .ok n) : n.toUInt64.toNat ≤ extent s source := by
   cases seen : OwnerHeaders.header s source with
   | none =>
     simp only [extent,seen,Option.map_none,Option.getD_none]
     exact Nat.le_of_lt (UInt64.toNat_lt _)
   | some h =>
-    have same := header_measured (m := m) seen
+    have same := header_measured seen
     rw [raw] at same
     have len := Except.ok.inj same
     simp only [extent,seen,Option.map_some,Option.getD_some]
@@ -379,21 +380,6 @@ theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     change word _ r.limit ≤ extent _ r.storage
     rw [← hd,← hs,extent_eq (set_other (s := s) d _ src (by simpa using Ne.symm ne))]
     exact Nat.le_trans (set_word_le d _) (measured_le read)
-
-/-- Intraprocedural observations of the actual value machine. A returning call
-    can supply any callee slots on either exit. The restoration is exactly the
-    reference interpreter's ordered writes into the saved frame. A failed
-    window preflight leaves the whole frame untouched; a fault unwinds it. -/
-inductive RawStep (proc : CheckedProc) (policy : RunPolicy) : Nat → Slots → Nat → Slots → Prop where
-  | jump (atPC : proc.code[pc]? = some (.jump dst)) : RawStep proc policy pc s dst s
-  | op (atPC : proc.code[pc]? = some (.step instr yes no))
-      (executed : runOp policy s m instr = .ok out) :
-      RawStep proc policy pc s (if out.ok then yes else no) out.slots
-  | windowRefused (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) :
-      RawStep proc policy pc s no s
-  | call (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
-      (ok : Bool) (returned : Slots) :
-      RawStep proc policy pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)
 
 private theorem step_edge {r : Rule} (atPC : proc.code[pc]? = some (.step op yes no))
     (permits : (r.effect ok op).permits s t) :

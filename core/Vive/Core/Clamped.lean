@@ -11,7 +11,7 @@ private def targets (dst : Nat) : Instr → Bool
 def incoming (proc : CheckedProc) (dst : Nat) : List Nat :=
   (List.range proc.code.size).filter fun src => (proc.code[src]?).any (targets dst)
 
-private theorem lists_edge (edge : Range.RawStep proc policy src s dst t) : src ∈ incoming proc dst := by
+private theorem lists_edge (edge : Reference.RawStep proc policy src s dst t) : src ∈ incoming proc dst := by
   suffices h : ∃ instr, proc.code[src]? = some instr ∧ targets dst instr = true by
     obtain ⟨instr, atPC, target⟩ := h
     exact List.mem_filter.mpr ⟨List.mem_range.mpr (Array.getElem?_eq_some_iff.mp atPC).1, by simp [atPC,target]⟩
@@ -22,8 +22,8 @@ private theorem lists_edge (edge : Range.RawStep proc policy src s dst t) : src 
   | call atPC ok _ => exact ⟨_,atPC,by cases ok <;> simp [targets]⟩
 
 private theorem previous (nonentry : dst ≠ 0) (only : incoming proc dst = [src])
-    (trace : Analysis.Visit (Range.RawStep proc policy) start dst t) :
-    ∃ s, Analysis.Visit (Range.RawStep proc policy) start src s ∧ Range.RawStep proc policy src s dst t := by
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start dst t) :
+    ∃ s, Analysis.Visit (Reference.RawStep proc policy) start src s ∧ Reference.RawStep proc policy src s dst t := by
   cases trace with
   | entry => contradiction
   | @next pc s _ _ prior edge =>
@@ -52,8 +52,8 @@ private def isCall : Op → Bool
   | _ => false
 
 theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : isCall op = false)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start dst t) :
-    ∃ s m out, Analysis.Visit (Range.RawStep proc policy) start link.pc s ∧
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start dst t) :
+    ∃ s m out, Analysis.Visit (Reference.RawStep proc policy) start link.pc s ∧
       runOp policy s m op = .ok out ∧ out.slots = t ∧ (if out.ok then link.yes else link.no) = dst := by
   obtain ⟨s,prior,edge⟩ := previous link.nonentry link.only trace
   cases edge with
@@ -148,8 +148,8 @@ def cut? (proc : CheckedProc) (pc : Nat) : Option (Cut proc pc) := do
 
 /-- Every visit to the end of a recognized cut ran its three instructions.
     Unwritten slots still describe the same words at the cut's entrance. -/
-theorem Cut.before (cut : Cut proc pc) (trace : Analysis.Visit (Range.RawStep proc policy) start pc t) :
-    ∃ s, Analysis.Visit (Range.RawStep proc policy) start cut.sub.pc s ∧
+theorem Cut.before (cut : Cut proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t) :
+    ∃ s, Analysis.Visit (Reference.RawStep proc policy) start cut.sub.pc s ∧
       (∀ i, i ≠ cut.dst → i ≠ cut.room → readArg t (.reg i) = readArg s (.reg i)) ∧
       ∀ final, readArg t (.reg cut.dst) = .ok final →
         ∃ b w c, readArg s (.reg cut.base) = .ok b ∧ readArg s cut.width = .ok w ∧
@@ -191,7 +191,7 @@ private theorem cmp_result (raw : runOp policy s m (.cmp cmp a b) = .ok out)
   simp_all
 
 private theorem Guard.ordered (g : Guard proc dst base cap)
-    (visit : Analysis.Visit (Range.RawStep proc policy) start dst s)
+    (visit : Analysis.Visit (Reference.RawStep proc policy) start dst s)
     (left : readArg s (.reg base) = .ok l) (right : readArg s (.reg cap) = .ok r) : l ≤ r := by
   obtain ⟨_,_,out,_,raw,rfl,taken⟩ := g.link.before rfl visit
   cases swapped : g.swapped with
@@ -232,7 +232,7 @@ def split? (proc : CheckedProc) (pc : Nat) : Option (Split proc pc) := do
 
 /-- At an accepted call site all three readable boundaries are ordered, and
     their common observed upper bound still holds in the caller's frame. -/
-theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Range.RawStep proc policy) start pc t)
+theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
     (first : readArg t (.reg p.left.base) = .ok lo)
     (middle : readArg t (.reg p.left.dst) = .ok mid)
     (stop : readArg t (.reg p.right.dst) = .ok hi)
@@ -257,7 +257,7 @@ theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Range.RawStep 
       ⟨firstBound.1,nextBound.1,nextBound.2⟩)
 
 
-theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Range.RawStep proc policy) start pc t)
+theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
     (inside : c.dst < t.size) : ∃ v, readArg t (.reg c.dst) = .ok v := by
   obtain ⟨before,_,out,_,raw,rfl,_⟩ := c.add.before rfl trace
   obtain ⟨b,_,next⟩ := Result.bind_ok raw
@@ -267,7 +267,7 @@ theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Range.RawStep proc
   exact ⟨b + step,by simp [readArg,liveAt,Array.set!_eq_setIfInBounds,
     Array.getElem?_setIfInBounds_self_of_lt valid,bind,Except.bind,pure,Except.pure,IR.Bin.eval]⟩
 
-theorem Split.values (p : Split proc pc) (trace : Analysis.Visit (Range.RawStep proc policy) start pc t)
+theorem Split.values (p : Split proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
     (inside : p.right.dst < t.size) :
     ∃ lo mid hi cap, readArg t (.reg p.left.base) = .ok lo ∧
       readArg t (.reg p.left.dst) = .ok mid ∧ readArg t (.reg p.right.dst) = .ok hi ∧

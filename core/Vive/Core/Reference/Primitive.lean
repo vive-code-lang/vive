@@ -100,7 +100,7 @@ structure Memory where
   regions : Array ByteArray := #[]
   hostReleased : Array (String × Nat) := #[]
 
-def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
+def readLength (slots : Slots) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
   | .owner _ cells | .reference (.owner _ cells) => return cells.size
   | .span cells => return cells.size
@@ -455,7 +455,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer target live)), { mem with held := mem.held - old }⟩
   | .len dst buf => do
-    let size ← readLength slots mem buf
+    let size ← readLength slots buf
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
   | .capacity dst buf => do
     let (cap, _) ← readBuffer slots buf

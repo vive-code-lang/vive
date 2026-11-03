@@ -1,3 +1,4 @@
+import Vive.Analysis.Flow
 import Vive.Core.Reference.Machine
 
 /-! Execution histories and frame sizes for the reference machine. -/
@@ -25,6 +26,30 @@ inductive History (p : Checked) (policy : RunPolicy) :
       (body : History p policy callee (entrySlots callee values) ret returned)
       (exitAt : callee.code[ret]? = some (.ret ok)) :
       History p policy proc start (if ok then yes else no) (restoreArgs (moveArgs s args) args (restoreParents parents returned))
+
+/-- Intraprocedural observations of the actual value machine. A returning call
+    can supply any callee slots on either exit. The restoration is exactly the
+    reference interpreter's ordered writes into the saved frame. A failed
+    window preflight leaves the whole frame untouched; a fault unwinds it. -/
+inductive RawStep (proc : CheckedProc) (policy : RunPolicy) : Nat → Slots → Nat → Slots → Prop where
+  | jump (atPC : proc.code[pc]? = some (.jump dst)) : RawStep proc policy pc s dst s
+  | op (atPC : proc.code[pc]? = some (.step instr yes no))
+      (executed : runOp policy s m instr = .ok out) :
+      RawStep proc policy pc s (if out.ok then yes else no) out.slots
+  | windowRefused (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) :
+      RawStep proc policy pc s no s
+  | call (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
+      (ok : Bool) (returned : Slots) :
+      RawStep proc policy pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)
+
+theorem History.toRaw (path : History p policy proc start pc s) :
+    Analysis.Visit (RawStep proc policy) start pc s := by
+  induction path with
+  | entry => exact .entry
+  | jump _ atPC prior => exact .next prior (.jump atPC)
+  | op _ atPC raw prior => exact .next prior (.op atPC raw)
+  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
+  | call _ atPC _ _ _ _ prior _ => exact .next prior (.call atPC _ _)
 
 end Reference
 

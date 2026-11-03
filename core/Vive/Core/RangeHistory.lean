@@ -12,7 +12,7 @@ theorem cmp_values (raw : runOp policy s m (.cmp cmp a b) = .ok out) :
   exact ⟨rfl,x,y,left,right,rfl⟩
 
 theorem history_visit (h : History prog policy proc start pc s) :
-    Analysis.Visit (Range.RawStep proc policy) start pc s := by
+    Analysis.Visit (Reference.RawStep proc policy) start pc s := by
   induction h with
   | entry => exact .entry
   | jump _ atPC ih => exact .next ih (.jump atPC)

@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 
 /-! A sequence of field reads and comparisons can share an entry length check
@@ -163,12 +164,6 @@ private theorem SameArgs.parents (same : SameArgs count s t) (views : List (Nat 
   | nil => exact same
   | cons x xs ih => exact ih (same.set x.1 (some (.byteView x.2)))
 
-private theorem slot_eq (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  by_cases h : i < s.size
-  · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
-  · simp [getElem!_neg s i h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
-    rfl
-
 private theorem SameArgs.restore (same : SameArgs count s t) (formals : args.length ≤ count)
     (saved : Slots) : restoreArgs saved args s = restoreArgs saved args t := by
   let assign (src : Slots) (acc : Slots) (pair : Nat × Nat) := acc.set! pair.1 src[pair.2]!
@@ -178,7 +173,7 @@ private theorem SameArgs.restore (same : SameArgs count s t) (formals : args.len
     | nil => rfl
     | cons pair tail ih =>
       have equal : s[pair.2]! = t[pair.2]! := by
-        rw [slot_eq,slot_eq,same pair.2 (inRange _ (List.mem_cons_self))]
+        rw [slot_eq_join,slot_eq_join,same pair.2 (inRange _ (List.mem_cons_self))]
       simp only [List.foldl_cons,assign,equal]
       exact ih (fun x hx => inRange x (.tail _ hx)) _
   exact fold args.zipIdx (fun pair hp => Nat.lt_of_lt_of_le

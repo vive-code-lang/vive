@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.ConservedBounds
 import Vive.Core.RangeReference
 
@@ -84,11 +85,8 @@ theorem project_describes (p : Config) (slots : Slots) : Describes p slots (proj
   intro r w read
   simp [project_word,rawWord,read,Except.toOption]
 
-private theorem read_eq (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
-  simp only [readArg,liveAt,same]
-
 theorem Describes.keep (d : Describes p s x) (same : ∀ j ∈ p.slots, t[j]? = s[j]?) : Describes p t x :=
-  ⟨fun r w seen => d.words r w (read_eq (same _ (List.mem_cons_of_mem _ (p.word_mem r))) ▸ seen),
+  ⟨fun r w seen => d.words r w (readArg_reg_congr (same _ (List.mem_cons_of_mem _ (p.word_mem r))) ▸ seen),
    d.length.trans (Range.extent_eq (same _ (List.mem_cons_self ..))).symm⟩
 
 private theorem assigned (s : Slots) (d : Nat) (w : UInt64)
@@ -114,7 +112,7 @@ theorem Describes.put (d : Describes p s x) (distinct : p.slots.Nodup) (c : Curs
     · subst r; exact (assigned _ _ _ seen).symm
     · have ne : p.slot r ≠ p.cursor c := fun h => eq (p.slot_inj distinct (b := .cursor c) h)
       apply d.words r w
-      rw [← read_eq (Range.set_other (s := s) (p.cursor c) (some (.word v)) _ (by simpa using ne))]
+      rw [← readArg_reg_congr (Range.set_other (s := s) (p.cursor c) (some (.word v)) _ (by simpa using ne))]
       exact seen
   · have same := Range.set_other (s := s) (p.cursor c) (some (.word v)) p.storage
       (by simpa using p.not_storage distinct (.cursor c))
@@ -196,6 +194,6 @@ theorem Describes.store {p : Config} {ownerId : Nat} (desc : Describes p slots s
   intro r v seen
   have different : p.slot r ≠ d := fun eq => outside (eq ▸ p.word_mem r)
   have same := Range.set_other (s := slots) d (some (.owner ownerId (cells.set! k w))) _ (by simpa using different)
-  exact desc.words r v (read_eq same ▸ seen)
+  exact desc.words r v (readArg_reg_congr same ▸ seen)
 
 end Vive.Core.Conserved

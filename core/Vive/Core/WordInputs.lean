@@ -27,7 +27,7 @@ theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok
     reachable reference-machine visit. A returning call may replace all
     passed slots on either edge. A selected input is outside that list. -/
 theorem reference_kept (all : proc.code.all (keeps i) = true)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? := by
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s[i]? = start[i]? := by
   induction trace with
   | entry => rfl
   | next _ edge prior =>
@@ -42,19 +42,19 @@ theorem reference_kept (all : proc.code.all (keeps i) = true)
       simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at all atPC
 
 theorem reference_slot (selected : i ∈ select proc)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
   reference_kept (selected_keeps selected) trace
 
 /-- An input kept by local instructions preserves the complete caller-supplied
     scalar at every visit in the callee, on either edge. -/
 theorem readOnly_reference_slot (certified : readOnly proc i = true)
-    (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
   reference_kept (Bool.and_eq_true_iff.mp certified).2 trace
 
 /-- Two certified parameters that begin with the same input still agree at
     every reference-machine visit, including the ordinary return site. -/
 theorem readOnly_pair (left : readOnly proc i = true) (right : readOnly proc j = true)
-    (inputs : start[i]? = start[j]?) (trace : Analysis.Visit (Range.RawStep proc policy) start pc s) :
+    (inputs : start[i]? = start[j]?) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) :
     s[i]? = s[j]? := by
   rw [readOnly_reference_slot left trace, readOnly_reference_slot right trace, inputs]
 

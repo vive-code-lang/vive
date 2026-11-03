@@ -26,12 +26,6 @@ private theorem transported (old : Holds cap src s)
     (sameOwner : ∀ h, OwnerHeaders.header t dst = some h → OwnerHeaders.header s src = some h) :
     Holds cap dst t := fun n h read seen => old n h (sameCap ▸ read) (sameOwner h seen)
 
-private theorem read_eq (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
-  simp [readArg,liveAt,same]
-
-private theorem header_eq (same : t[i]? = s[i]?) : OwnerHeaders.header t i = OwnerHeaders.header s i := by
-  simp [OwnerHeaders.header,liveAt,same]
-
 private theorem ordinary_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .ok out) :
     Valid cap (ordinary cap out.ok op fs) out.slots := by
   intro i member
@@ -44,7 +38,7 @@ private theorem ordinary_sound (valid : Valid cap fs s) (raw : runOp policy s m 
   have capOther : cap ∉ words := by simpa [List.contains_iff_mem] using outside
   have ownerOther : i ∉ headers := by simpa [List.contains_iff_mem] using safe
   have same := OwnerHeaders.reference_writes raw hh i ownerOther
-  exact transported (valid _ old) (read_eq (Range.reference_writes raw hw cap capOther))
+  exact transported (valid _ old) (readArg_reg_congr (Range.reference_writes raw hw cap capOther))
     (fun _ => same ▸ id)
 
 private theorem move_sound (valid : Valid cap fs s) (raw : runOp policy s m (.move a b) = .ok out) :
@@ -56,10 +50,10 @@ private theorem move_sound (valid : Valid cap fs s) (raw : runOp policy s m (.mo
   have apart : a ≠ cap ∧ b ≠ cap := by simpa using disjoint
   have capOther : cap ∉ [a,b] := by simp [Ne.symm apart.1,Ne.symm apart.2]
   have same := Range.reference_writes raw (changed := [a,b]) rfl
-  have stayed := read_eq (same cap capOther)
+  have stayed := readArg_reg_congr (same cap capOther)
   have kept (h : i ∈ fs.filter fun j => j != a && j != b) : Holds cap i out.slots := by
     obtain ⟨old,free⟩ := List.mem_filter.mp h
-    have hdr := header_eq (same i (by simpa using free))
+    have hdr := OwnerHeaders.header_congr (same i (by simpa using free))
     exact transported (valid _ old) stayed (fun _ => hdr ▸ id)
   split at member
   · rcases List.mem_cons.mp member with rfl | rest
@@ -83,10 +77,10 @@ private theorem alloc_sound (valid : Valid cap fs s) (raw : runOp policy s m (.a
   split at member <;> try contradiction
   rename_i separate
   have apart : d ≠ cap := by simpa using separate
-  have sameCap := read_eq (alloc_other raw (i := cap) (Ne.symm apart))
+  have sameCap := readArg_reg_congr (alloc_other raw (i := cap) (Ne.symm apart))
   have kept (h : i ∈ fs.filter (· != d)) : Holds cap i out.slots := by
     obtain ⟨old,other⟩ := List.mem_filter.mp h
-    have same := header_eq (alloc_other raw (i := i) (by simpa using other))
+    have same := OwnerHeaders.header_congr (alloc_other raw (i := i) (by simpa using other))
     exact transported (valid _ old) sameCap (fun _ => same ▸ id)
   split at member
   · rename_i earned
@@ -117,7 +111,7 @@ private theorem length_sound (raw : runOp policy s m (.len cap src) = .ok out) (
   obtain ⟨size,measured,done⟩ := Result.bind_ok raw
   cases done
   intro n h read seen
-  have stayed := header_eq (Range.set_other (s := s) cap (some (.word size.toUInt64)) src (by simpa using apart))
+  have stayed := OwnerHeaders.header_congr (Range.set_other (s := s) cap (some (.word size.toUInt64)) src (by simpa using apart))
   have old := stayed.symm.trans seen
   have bound := Range.measured_le measured
   rw [OwnerHeaders.header_extent,old] at bound
@@ -157,11 +151,11 @@ private theorem returning_sound (valid : Valid cap fs s)
     simp only [unaffected,found,Option.any_some,Bool.or_eq_true_iff] at safe
     rcases safe with notPassed | each
     · have other : i ∉ args := by simpa [List.contains_iff_mem] using notPassed
-      exact header_eq (Range.call_other s returned args i other)
+      exact OwnerHeaders.header_congr (Range.call_other s returned args i other)
     · apply OwnerHeaders.on_return body
       intro j atArg
       simpa using List.all_eq_true.mp each (i,j) atArg
-  exact transported (valid i old) (read_eq (Range.call_other _ _ _ _ capOther)) (fun _ => hdr ▸ id)
+  exact transported (valid i old) (readArg_reg_congr (Range.call_other _ _ _ _ capOther)) (fun _ => hdr ▸ id)
 
 private inductive Step (p : Checked) (policy : RunPolicy) (proc : CheckedProc) :
     Nat → Slots → Nat → Slots → Prop where

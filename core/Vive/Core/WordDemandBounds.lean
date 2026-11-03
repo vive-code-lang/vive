@@ -225,8 +225,8 @@ private theorem project_live (mask : Mask) (read : liveAt s i = .ok v)
       subst cell
       simp [liveAt,project,hit,fixed]
 
-private theorem project_length (mask : Mask) (read : readLength s mem src = .ok n) :
-    readLength (project mask s) mem src = .ok n := by
+private theorem project_length (mask : Mask) (read : readLength s src = .ok n) :
+    readLength (project mask s) src = .ok n := by
   cases hit : s[src]? with
   | none => simp [readLength,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read
   | some val =>

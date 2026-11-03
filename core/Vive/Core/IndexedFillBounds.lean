@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.IndexedFill
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.WordUpdateBounds
@@ -22,14 +23,6 @@ private theorem Guard.check (g : Guard) (hit : proc.code[pc]? = some (g.instr i 
         rw [UInt64.lt_iff_toNat_lt] at earlier
         omega
       simp [advance,hit,Guard.instr,runOp,index,limit,IR.Cmp.eval,same,bind,pure,Except.bind,Except.pure]
-
-private theorem stable_arg (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : UInt64) :
-    readArg (s.set! i (some (.word x))) a = readArg s a := by
-  cases a with
-  | lit => rfl
-  | reg j =>
-    have ne : i ≠ j := fun same => away (by rw [same])
-    simp [readArg,liveAt,Array.set!_eq_setIfInBounds,ne]
 
 private theorem Loop.lap (loop : Loop proc head) {view : ByteView} (first stop : Nat) (earlier : first < stop)
     (representable : stop < UInt64.size) (room : stop ≤ view.length)
@@ -94,7 +87,7 @@ theorem Loop.exec_complete (loop : Loop proc head) {view : ByteView} (first n : 
       simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
         bind,pure,Except.bind,Except.pure]
     have bound : readArg next loop.bound = .ok (first+(n+1)).toUInt64 :=
-      (stable_arg loop.bound loop.stable.1 s _).trans limit
+      (readArg_set_word_other loop.bound loop.stable.1 s _).trans limit
     have step := loop.lap first (first+(n+1)) (by omega) representable room index limit descriptor value fits
       (program := program) (policy := policy) (stack := stack) (m := m) (fuel := 4*n+1+fuel)
     rw [show 4*(n+1)+1+fuel = 4+(4*n+1+fuel) by omega,step]
@@ -112,7 +105,7 @@ theorem Loop.exec_complete (loop : Loop proc head) {view : ByteView} (first n : 
       have endAddr : (first+1)+(k+1) = first+(k+2) := by omega
       have desc : readByteView next loop.view = .ok view := by
         simpa [next,readByteView,liveAt,Array.set!_eq_setIfInBounds,Ne.symm loop.distinct] using descriptor
-      have val := (stable_arg loop.value loop.stable.2 s (first+1).toUInt64).trans value
+      have val := (readArg_set_word_other loop.value loop.stable.2 s (first+1).toUInt64).trans value
       have rest := ih (s := next) (m := mem) (first+1) (by omega) (by omega) (by omega) idx
         (by rw [endAddr]; exact bound) desc val
       rw [endAddr] at rest

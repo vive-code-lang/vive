@@ -213,7 +213,7 @@ theorem reference_step {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p
   case len d src =>
     obtain ⟨n,len,done⟩ := Result.bind_ok run; cases done
     have away : src ≠ i := Ne.symm (by simpa [permits] using permit)
-    have same : readLength t mem src = readLength s mem src := by simp only [readLength,liveAt,frame.other away]
+    have same : readLength t src = readLength s src := by simp only [readLength,liveAt,frame.other away]
     exact ⟨⟨true,t.set! d (some (.word n.toUInt64)),mem⟩,by simp [runOp,same,len,bind,pure,Except.bind,Except.pure],
       rfl,rfl,frame.write (exact_agrees rfl)⟩
   case byteLoad d src index layout =>

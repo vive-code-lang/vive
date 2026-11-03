@@ -26,7 +26,7 @@ theorem window_layout (view : ByteView) (mem : Memory) (start offset : Nat) (lay
     tracked view and cursor on both edges, including a callee's refusal. -/
 theorem untouched_step (source : proc.code[pc]? = some (.step op yes no))
     (kept : ScalarInputs.untouched slot op = true)
-    (edge : Range.RawStep proc policy pc before dst after) : after[slot]? = before[slot]? := by
+    (edge : Reference.RawStep proc policy pc before dst after) : after[slot]? = before[slot]? := by
   cases edge with
   | jump actual => simp [source] at actual
   | windowRefused => rfl

@@ -139,7 +139,7 @@ private theorem call_preserves (fit : Valid view f s) (same : ∀ i, i ∉ args 
   preserve_sound fit (fun _ => Range.writes same)
 
 private theorem edge_sound (c : Certificate p) (fit : Valid c.view f s)
-    (step : Range.RawStep p policy pc s dst t) :
+    (step : Reference.RawStep p policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges p c.view pc f ∧ Valid c.view out t := by
   cases step with
   | jump atPC => exact ⟨f,by simp [edges,atPC],fit⟩

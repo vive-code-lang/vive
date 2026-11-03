@@ -28,9 +28,9 @@ theorem Loop.back_step (loop : Loop p) :
 inductive ShortTrip.Returns (trip : ShortTrip p) (policy : RunPolicy) (final : Slots) :
     Nat → Slots → Prop where
   | back (after : trip.head < pc) (before : pc < trip.finish)
-      (step : Range.RawStep p policy pc s trip.head final) : Returns trip policy final pc s
+      (step : Reference.RawStep p policy pc s trip.head final) : Returns trip policy final pc s
   | next (after : trip.head < pc) (before : pc < trip.finish)
-      (inside : trip.head < dst ∧ dst < trip.finish) (step : Range.RawStep p policy pc s dst t)
+      (inside : trip.head < dst ∧ dst < trip.finish) (step : Reference.RawStep p policy pc s dst t)
       (tail : Returns trip policy final dst t) : Returns trip policy final pc s
 
 private theorem ShortTrip.follow (trip : ShortTrip p) (walk : trip.Returns policy final pc s)

@@ -78,7 +78,7 @@ private theorem call_preserves (h : Valid f s) (other : ∀ i, i ∉ args → t[
     cases written
     exact other)
 
-private theorem edge_sound (h : Valid f s) (step : Range.RawStep proc policy pc s dst t) :
+private theorem edge_sound (h : Valid f s) (step : Reference.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc f ∧ Valid out t := by
   cases step with
   | jump atPC => exact ⟨f,by simp [edges,atPC],h⟩
