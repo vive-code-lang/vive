@@ -278,3 +278,18 @@ proc word_distance in low:word high:word threshold:word out?:word ok = out err =
   set out difference
   return ok
 end
+
+# Only bits 12..19 survive either endian decode. Both source reads still need eight bytes.
+proc header_field in data:bytes index:word order:word out?:word ok = out err =
+  locals raw:word
+  eq order 0 -> little big
+little:
+  bytes.read raw data index u64le ?
+  jump field
+big:
+  bytes.read raw data index u64be ?
+field:
+  shr raw raw 12
+  and out raw 255
+  return ok
+end

@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
 import Vive.Core.Optimize.Initialization
+import Vive.Core.Optimize.BitDemand
 import Vive.Core.Optimize.Loops.Plan
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.CallBounds.Plan
@@ -35,6 +36,7 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
   | .full => b.full
 
 structure Procedure extends CallBounds.Worker where
+  bitDemand : BitDemand.Plan := {}
   freshOwners : Std.HashSet Nat := {}
   inlineCalls : List Nat := []
   bounds : Array BoundsAt
@@ -95,7 +97,8 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
+    toWorker := w, bitDemand := BitDemand.analyze p (wordInputs.arguments p.decl.name),
+    freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords, signedProducts := SignedProduct.analyze p,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
@@ -120,7 +123,9 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
   let effects := Loops.EffectPlan.build called.graph inputs
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
-  let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty)
+  let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun
+    | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
+    | _ => false))
     then Loops.Inputs.build called.graph root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
   let storage := Thunk.mk fun _ => Loops.Storage.prepare called.graph root effects bounds
   let byName := Thunk.mk fun _ => called.graph.proceduresByName

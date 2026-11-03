@@ -18,12 +18,19 @@ empty:
 check:
   shr at pos 3
   and skip pos 7
+  sub room 8 skip
+  le width room -> one_octet choose_window
+one_octet:
+  bytes.load window src at ?
+  jump extract
+choose_window:
   sub room n at
   le 8 room -> wide scan
 wide:
   sub room 64 skip
   le width room else scan
   bytes.read window src at u64le ?
+extract:
   shr acc window skip
   eq width 64 -> done field
 field:

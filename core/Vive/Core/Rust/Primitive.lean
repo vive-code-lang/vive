@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.HostView.Rust
 import Vive.Core.IR.Operation
+import Vive.Core.Optimize.BitDemand
 
 /-! Checked word and read-only byte operations supported by the safe Rust target. -/
 namespace Vive.Core.Rust
@@ -52,6 +53,8 @@ structure Continuations where
   no : String
   shared : Option String := none
   bounded : Bool := false
+  window : Option BitDemand.Window := none
+  decision : Option Bool := none
 
 private def Continuations.next (k : Continuations) (stmt : String) := stmt ++ " " ++ k.yes
 private def Continuations.branch (k : Continuations) (cond : String) :=
@@ -70,7 +73,7 @@ def primitive (schema : List Record) (decl : Proc) : Op → Result (Continuation
   | .clear _ => pure (·.yes)
   | .set dst a => pure fun k => k.next s!"v{dst} = {arg a};"
   | .bin f dst a b => pure fun k => k.next s!"v{dst} = {binary f a b};"
-  | .cmp f a b => pure fun k => k.branch (pred f a b)
+  | .cmp f a b => pure fun k => k.decision.elim (k.branch (pred f a b)) (fun take => if take then k.yes else k.no)
   | .select f dst a b x y => pure fun k =>
     k.next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
   | .lookup i table => pure fun k =>
@@ -87,12 +90,17 @@ def primitive (schema : List Record) (decl : Proc) : Op → Result (Continuation
       let load := s!"v{view}.get({arg index} as usize)"
       "if let Some(&value) = " ++ load ++ " { " ++ k.next s!"v{dst} = value;" ++ " } " ++ k.no
   | .byteLoad dst view index layout | .octetLoad dst view index layout => pure fun k =>
+    let value := match k.window with
+      | none => decoded layout
+      | some w =>
+        let bytes := s!"let b = b[{w.offset}..].first_chunk::<{w.layout.bytes}>().unwrap();"
+        "{ " ++ bytes ++ s!" ({decoded w.layout}) << {w.shift} " ++ "}"
     if k.bounded then
       if layout == .u8 then k.next s!"v{dst} = u64::from(v{view}[{arg index} as usize]);"
-      else k.next s!"let b = v{view}[{arg index} as usize..].first_chunk::<{layout.bytes}>().unwrap(); v{dst} = {decoded layout};"
+      else k.next s!"let b = v{view}[{arg index} as usize..].first_chunk::<{layout.bytes}>().unwrap(); v{dst} = {value};"
     else
       let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
-      "if let Some(b) = " ++ load ++ " { " ++ k.next s!"v{dst} = {decoded layout};" ++ " } " ++ k.no
+      "if let Some(b) = " ++ load ++ " { " ++ k.next s!"v{dst} = {value};" ++ " } " ++ k.no
   | .octetFind dst view needle reverse => pure fun k =>
     let position := if reverse then "rposition" else "position"
     let search := s!"v{view}.iter().{position}(|&b| b == v{needle})"

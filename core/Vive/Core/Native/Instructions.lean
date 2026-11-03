@@ -266,6 +266,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
   | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
+    if let some take := e.bitDemand.branches[pc]? then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do
@@ -325,7 +326,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
-    return ByteAccess.read (r dst) src ⟨idx,a idx,.of bounded spanFit⟩ layout octets yes no
+    return ByteAccess.read (r dst) src ⟨idx,a idx,.of bounded spanFit⟩ layout octets yes no e.bitDemand.windows[pc]?
   | .byteStore i idx val layout =>
     return ByteAccess.write (r i) ⟨idx,a idx,.of bounded spanFit⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>

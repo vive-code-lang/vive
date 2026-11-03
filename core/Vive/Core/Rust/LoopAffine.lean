@@ -11,7 +11,7 @@ private def affineStep (emitter : Emitter) (edge : Edge) (pc : Nat) : Result Str
     return (← call emitter.workers name args ranges (edge pc no)) ++ " if !ok { " ++ edge pc no ++ " }"
   let next := s!"'aff_step_{pc}"
   let statement ← primitive emitter.schema emitter.plan.proc.decl op
-  return next ++ ": { " ++ statement ⟨s!"break {next};",edge pc no,emitter.fn.table,true⟩ ++ " }"
+  return next ++ ": { " ++ statement ⟨s!"break {next};",edge pc no,emitter.fn.table,true,emitter.plan.bitDemand.windows[pc]?,emitter.plan.bitDemand.branches[pc]?⟩ ++ " }"
 
 private def affineFor (size : Nat) (it : Iterator) (body : String) := Id.run do
   match it with

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Statement
 import Vive.Core.CByteIO
+import Vive.Core.Optimize.BitDemand
 
 namespace Vive.Core.Native.ByteAccess
 
@@ -46,15 +47,20 @@ private def completed (test : List String) (code : String) (yes no : Nat) : Stat
   if test.isEmpty then success else
     "if (!(" ++ String.intercalate " && " test ++ ")) " ++ go no ++ " " ++ success
 
-def read (dst view : String) (i : Index) (layout : ByteLayout) (octets : Bool) (yes no : Nat) : Statement := Id.run do
+def read (dst view : String) (i : Index) (layout : ByteLayout) (octets : Bool) (yes no : Nat) (window : Option BitDemand.Window := none) : Statement := Id.run do
   if !octets && layout == .u8 then
     let tests := i.bounds.fits (i.expression ++ " < " ++ view ++ ".len")
     return completed tests (dst ++ " = " ++ view ++ ".data[" ++ i.expression ++ "];") yes no
   let address := if octets then "((const uint8_t *)" ++ view ++ ".data + offset)" else view ++ ".data + offset"
   let some short := short? view layout i | return go no
   let guard := (i.bounds.short short).map fun (test : String) => ("  if (" ++ test ++ ") ") ++ go no
+  let physical := window.map (·.layout) |>.getD layout
+  let address := window.elim address fun w =>
+    if w.offset == 0 then address else s!"({address}) + {w.offset}"
+  let value := window.elim "value" fun w =>
+    if w.shift == 0 then "value" else s!"(value << {w.shift})"
   return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ i.expression ++ ";"] : List Statement) ++
-    guard ++ (readElement layout address).map Statement.text ++ ["  " ++ dst ++ " = value; " ++ go yes, "}"]
+    guard ++ (readElement physical address).map Statement.text ++ ["  " ++ dst ++ " = " ++ value ++ "; " ++ go yes, "}"]
 
 def write (view : String) (i : Index) (layout : ByteLayout) (value : String) (fits : Bool) (yes no : Nat) : Statement := Id.run do
   if layout == .u8 then

@@ -89,7 +89,7 @@ def main():
     ap.add_argument("--cc",default=os.environ.get("CC","cc"))
     a=ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-le-reader-") as name:
-        tmp=Path(name);probe=tmp/"probe.vive"
+        tmp=Path(name).resolve();probe=tmp/"probe.vive"
         probe.write_text("".join(f"import {os.path.relpath(CORE/'std'/module,tmp)}\n" for module in ("bit_reader_le.vive","crc32.vive"))+PROBE)
         files=[]
         for func in ("bit_result","crc_result","crc_entry"):

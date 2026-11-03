@@ -26,6 +26,13 @@ def main (args : List String) : IO Unit := do
     let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)
     let compares := worker.proc.code.filter fun i => i matches .step (.cmp ..) ..
     unless compares.size == 1 do throw (IO.userError s!"{name}: joined equal words still compared")
+  let graph ← IO.ofExcept (lowerKeys source "header_field")
+  let compiled ← IO.ofExcept (Optimizer.run graph "header_field")
+  let some header := compiled.procedures.find? (·.proc.decl.name == "header_field") | throw (IO.userError "header")
+  let physical := header.proc.code.toList.zipIdx.filterMap fun (_,pc) =>
+    header.bitDemand.windows[pc]?.map fun w => (w.offset,w.layout,w.shift)
+  unless physical == [(1,.u16le,8),(5,.u16be,8)] do
+    throw (IO.userError s!"endian field footprints {repr physical}")
   let some p := source.findProc? "word_distance" | throw (IO.userError "word_distance")
   let some pc := p.code.findIdx? (fun i => i matches .ret true) | throw (IO.userError "missing return")
   let q : GapPlan.Demand := ⟨pc,.word 1,.word 0,4⟩

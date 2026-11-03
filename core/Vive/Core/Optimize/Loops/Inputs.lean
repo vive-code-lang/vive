@@ -201,6 +201,11 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
       if !words.isEmpty || body.calls.any closedCall then known.insert name (words,body.toNames) else known
   return ⟨workers⟩
 
+/-- Scalar arguments common to every invocation in this concrete export.
+    These facts apply to SSA inputs, independently of later writes to their homes. -/
+def Inputs.arguments (inputs : Inputs) (name : String) : Array (Option UInt64) :=
+  (inputs.workers[name]?).map Prod.fst |>.getD #[]
+
 /-- Read the SSA name *currently* in each demanded frame home. A formal's
     entry constant cannot justify a use of a later definition in that home. -/
 def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region) : List (Nat × UInt64) := Id.run do

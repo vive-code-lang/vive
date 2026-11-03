@@ -174,7 +174,7 @@ def Emitter.original (e : Emitter) (edge : Edge) (pc : Nat) (bounded : Bool) : I
       [yes,no],[.worker name]⟩
   | .step op yes no => do
     let shared := e.fn.table
-    let code := (← primitive e.schema e.plan.proc.decl op) ⟨edge pc yes,edge pc no,shared,bounded⟩
+    let code := (← primitive e.schema e.plan.proc.decl op) ⟨edge pc yes,edge pc no,shared,bounded,e.plan.bitDemand.windows[pc]?,e.plan.bitDemand.branches[pc]?⟩
     let uses := match op with | .lookup .. => shared.toList.map Reference.table | _ => []
     return ⟨code,if op.canTakeFailure then [yes,no] else [yes],uses⟩
 
