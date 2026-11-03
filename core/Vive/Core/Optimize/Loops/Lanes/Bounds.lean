@@ -1,0 +1,139 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Proof
+import Vive.Core.StoredWordBounds
+
+namespace Vive.Core.Loops.Lanes
+
+variable {input : Inputs} {w : UInt64} {v : Value}
+
+/-- Actual lane values and their stored-word bounds share expression indices. -/
+private structure Bounded (values : Array UInt64) (bounds : StoredWord.Bounds) : Prop where
+  size_eq : values.size = bounds.size
+  holds : ∀ i w, values[i]? = some w → w.toNat ≤ StoredWord.argBound bounds (.reg i)
+
+private theorem Bounded.push (old : Bounded values bounds) {w : UInt64} (fits : w.toNat ≤ cap) :
+    Bounded (values.push w) (bounds.push (StoredWord.encode cap)) := by
+  constructor
+  · simpa using old.size_eq
+  · intro i v atIndex
+    rw [Array.getElem?_push] at atIndex
+    simp only [StoredWord.argBound,Array.getElem?_push,← old.size_eq]
+    split at atIndex <;> rename_i eq
+    · subst i
+      cases atIndex
+      simpa using StoredWord.encode_bound fits (Nat.le_of_lt_succ w.toNat_lt)
+    · simpa [eq,StoredWord.argBound] using old.holds i v atIndex
+
+private theorem Value.bound_of_eval (v : Value) (bound : Bounded values bounds)
+    (observed : v.eval? input values = some w) : w.toNat ≤ StoredWord.argBound bounds (v.boundArg bounds) := by
+  cases v with
+  | literal n => cases observed; exact Nat.le_refl _
+  | input n => simpa [Value.boundArg,StoredWord.argBound,StoredWord.decode] using Nat.le_of_lt_succ w.toNat_lt
+  | term i => exact bound.holds i w observed
+
+private theorem Value.bound_literal (v : Value) (observed : v.eval? input values = some w)
+    (literal : v.boundArg bounds = .lit k) : k = w := by
+  cases v <;> simp [Value.boundArg,Value.eval?] at literal observed <;> exact literal.symm.trans observed
+
+private theorem extent_bound (w : UInt64) : w.toNat ≤ StoredWord.wordMax :=
+  Nat.le_of_lt_succ w.toNat_lt
+
+private theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
+    (observed : term.eval? input values = some w) : w.toNat ≤ term.upperBound bounds := by
+  cases term with
+  | readByte span =>
+    cases h : span.address? input with
+    | none => simp [Term.eval?,h] at observed
+    | some atView =>
+      obtain ⟨view,i⟩ := atView
+      simp [Term.eval?,h] at observed
+      subst w
+      have fitted := UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat .u8)
+      have maxByte : ByteLayout.u8.maxValue.toNat = 255 := by decide
+      rw [maxByte] at fitted
+      exact fitted
+  | extent => exact extent_bound w
+  | binary op a b =>
+    cases ha : a.eval? input values with
+    | none => simp [Term.eval?,ha] at observed
+    | some x =>
+      cases hb : b.eval? input values with
+      | none => simp [Term.eval?,ha,hb] at observed
+      | some y =>
+        simp [Term.eval?,ha,hb] at observed
+        subst w
+        exact StoredWord.binBound_sound (a.bound_of_eval bound ha) (b.bound_of_eval bound hb)
+          (fun _ => a.bound_literal ha) (fun _ => b.bound_literal hb)
+  | select test yes no =>
+    cases tested : test.eval? input values with
+    | none => simp [Term.eval?,tested] at observed
+    | some branch =>
+      cases branch <;> simp [Term.eval?,tested] at observed
+      · exact Nat.le_trans (no.bound_of_eval bound observed) (Nat.le_max_right ..)
+      · exact Nat.le_trans (yes.bound_of_eval bound observed) (Nat.le_max_left ..)
+
+private theorem fold_bounds (nodes : List Term) (initial : Bounded values bounds)
+    (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
+    Bounded out (nodes.foldl (fun bs t => bs.push (StoredWord.encode (t.upperBound bs))) bounds) := by
+  induction nodes generalizing values bounds with
+  | nil => cases observed; exact initial
+  | cons node rest ih =>
+    cases next : node.eval? input values with
+    | none => simp [List.foldlM,next] at observed
+    | some w =>
+      apply ih (initial.push (node.bound_of_eval initial next))
+      simpa [List.foldlM,next] using observed
+
+private theorem Body.values_bounded (body : Body) (got : body.values? input = some values) :
+    Bounded values body.upperBounds := by
+  rw [Body.values?,← Array.foldlM_toList] at got
+  rw [Body.upperBounds,← Array.foldl_toList]
+  exact fold_bounds body.terms.toList ⟨rfl,by simp⟩ got
+
+/-- Every value supplied by a successfully prepared lane fits the cap used
+    by native temporary sizing, comparison narrowing and grouped reduction. -/
+theorem Body.prepared_bound (body : Body) (prepared : body.prepare? input = some values)
+    (observed : v.eval? input values = some w) : w.toNat ≤ StoredWord.argBound body.upperBounds
+      (v.boundArg body.upperBounds) := by
+  cases got : body.values? input with
+  | none => simp [Body.prepare?,got] at prepared
+  | some terms =>
+    cases tests : body.tests.allM (·.eval? input terms) with
+    | none => simp [Body.prepare?,got,tests] at prepared
+    | some ok =>
+      cases ok with
+      | false =>
+        simp [Body.prepare?,got,tests,guard] at prepared
+        cases prepared
+      | true =>
+        simp [Body.prepare?,got,tests,guard] at prepared
+        subst values
+        exact v.bound_of_eval (body.values_bounded got) observed
+
+private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
+    (fit : test.fitted bounds = true) (got : test.eval? input values = some answer) : answer = true := by
+  rcases test with ⟨cmp,left,right,takeTrue⟩
+  cases takeTrue <;> cases cmp <;> cases right <;> simp [Test.fitted] at fit
+  all_goals
+    cases observed : left.eval? input values with
+    | none => simp [Test.eval?,observed] at got
+    | some w =>
+      have h := left.bound_of_eval bound observed
+      simp only [Test.eval?,observed,Option.bind_some] at got
+      first
+      | simpa [Value.eval?,IR.Cmp.eval,
+          UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_le_of_lt h fit)] using got.symm
+      | simpa [Value.eval?,IR.Cmp.eval,
+          UInt64.le_iff_toNat_le.mpr (Nat.le_trans h fit)] using got.symm
+
+/-- The scalar-order fitted map can omit an evaluated source predicate only
+    when its shared word transfer proves that predicate selects continuation. -/
+theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member : test ∈ plan.body.tests)
+    (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
+    answer = true := by
+  simp only [Plan.fittedMap,Bool.and_eq_true] at fit
+  have fits := (Array.all_eq_true_iff_forall_mem.mp fit.2) test member
+  rw [plan.bounds_eq] at fits
+  exact test.fitted_passes (plan.body.values_bounded computed) fits got
+
+end Vive.Core.Loops.Lanes

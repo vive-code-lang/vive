@@ -129,6 +129,7 @@ def Reduction.lapLimit? (r : Reduction) (plan : Plan p) (bits : Nat) : Option Na
 private structure Lap where
   body : Body := {}
   frame : Array (Option Value)
+  mapperSteps : Nat
 
 private def Lap.read (lap : Lap) : Arg → Option Value
   | .lit n => some (.literal n)
@@ -178,39 +179,51 @@ private def address (lap : Lap) (view : Nat) (index : Arg) : Option Span := do
 /-- Follow one pure, successful callee path. Only comparisons whose other
 edge returns refusal can be deferred to scalar replay. The caller's other
 actuals and its callee's private locals remain distinct. -/
-private def mapper (callee : CheckedProc) (caller : Lap) (args : List Nat) : Option Lap := do
-  guard (callee.decl.foreignSymbol.isNone && args.Nodup && args.length == callee.decl.args.length)
-  let slots := callee.decl.slots.toArray
-  guard (slots.all fun s => s.ty == .word || s.ty == .octet)
-  let ty := fun (i : Nat) => slots[i]!.ty
-  let mut state : Lap := ⟨caller.body,Array.replicate slots.size none⟩
-  for (a,j) in args.zipIdx do
-    if slots[j]!.live then state := state.bind j (← caller.read (.reg a))
-  let mut pc := 0
-  for _ in [:callee.code.size] do
-    match ← callee.code[pc]? with
-    | .ret false | .fault => return ← none
-    | .ret true =>
-      let mut result := {caller with body := state.body}
-      for (a,j) in args.zipIdx do
-        result := result.bind a (if callee.decl.liveOnExit true slots[j]! then state.frame[j]! else none)
-      return result
-    | .jump dst => pc := dst
-    | .step (.cmp cmp x y) yes no =>
-      if yes == no then pc := yes
-      else if callee.code[no]? matches some (.ret false) then
-        state ← state.test cmp x y true
+private def mapper (effects : EffectPlan) : Nat → List String → String → Lap → List Nat → Option Lap
+  | 0, _, _, _, _ => none
+  | depth+1, active, name, caller, args => do
+    guard (!active.contains name && caller.mapperSteps != 0)
+    let callee ← effects.procedure? name
+    guard (callee.decl.foreignSymbol.isNone && args.Nodup && args.length == callee.decl.args.length)
+    let slots := callee.decl.slots.toArray
+    guard (slots.all fun s => s.ty == .word || s.ty == .octet)
+    unless active.isEmpty do
+      let summary := effects.summary name args.length
+      guard (summary.pure && !summary.mayFault && !summary.mayDiverge)
+    let ty := fun (i : Nat) => slots[i]!.ty
+    let mut state := {caller with frame := Array.replicate slots.size none}
+    for (a,j) in args.zipIdx do
+      if slots[j]!.live then state := state.bind j (← caller.read (.reg a))
+    let mut pc := 0
+    for _ in [:callee.code.size] do
+      guard (state.mapperSteps != 0)
+      state := {state with mapperSteps := state.mapperSteps - 1}
+      match ← callee.code[pc]? with
+      | .ret false | .fault => return ← none
+      | .ret true =>
+        let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
+        for (a,j) in args.zipIdx do
+          result := result.bind a (if callee.decl.liveOnExit true slots[j]! then state.frame[j]! else none)
+        return result
+      | .jump dst => pc := dst
+      | .step (.cmp cmp x y) yes no =>
+        if yes == no then pc := yes
+        else if callee.code[no]? matches some (.ret false) then
+          state ← state.test cmp x y true
+          pc := yes
+        else if callee.code[yes]? matches some (.ret false) then
+          state ← state.test cmp x y false
+          pc := no
+        else return ← none
+      | .step (.call child _ actuals []) yes _ =>
+        state ← mapper effects depth (name :: active) child state actuals
         pc := yes
-      else if callee.code[yes]? matches some (.ret false) then
-        state ← state.test cmp x y false
-        pc := no
-      else return ← none
-    | .step op yes _ =>
-      state ← scalar state ty op
-      pc := yes
-  none
+      | .step op yes _ =>
+        state ← scalar state ty op
+        pc := yes
+    none
 
-private def lapStep (graph : Checked) (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
+private def lapStep (effects : EffectPlan) (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index .u8 | .octetLoad d view index .u8 => do
     guard (ty view == .bytes || ty view == .mutbytes)
     let span ← address lap view index
@@ -227,7 +240,7 @@ private def lapStep (graph : Checked) (lap : Lap) (ty : Nat → Ty) : Op → Opt
     let v ← lap.read val
     let body := {lap.body with store := some (s,v), tests := lap.body.tests.push ⟨.le,v,.literal 255,true⟩}
     return {lap with body}
-  | .call name _ args [] => do mapper (← graph.findProc? name) lap args
+  | .call name _ args [] => mapper effects lap.mapperSteps [] name lap args
   | op => scalar lap ty op
 
 private def reduction? (body : Body) (slot : Nat) : Value → Option Reduction
@@ -268,7 +281,7 @@ private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation)
 slot identity through copies. The lap's final transfer must make every read
 and guard a function of the ordinal and stable inputs. Independent reductions
 are the only additional loop-carried words that a group can update. -/
-private def compileLap (graph : Checked) (p : CheckedProc) (head : Nat) (members : Array Nat)
+private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (cmp : Cmp) (left right : Arg) (yes no : Nat)
     (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
@@ -282,7 +295,9 @@ private def compileLap (graph : Checked) (p : CheckedProc) (head : Nat) (members
   let ty := fun (i : Nat) => slots[i]!.ty
   let initial := slots.mapIdx fun i s =>
     if s.ty == .word || s.ty == .octet then some (Value.input i) else none
-  let mut lap : Lap := ⟨{},initial⟩
+  -- Bound the expanded callees across the whole lap, including repeated
+  -- visits to the same acyclic helper from distinct call sites.
+  let mut lap : Lap := ⟨{},initial,64 + 4 * members.size⟩
   let mut pc := first
   for _ in [:members.size] do
     if pc == head then break
@@ -299,7 +314,7 @@ private def compileLap (graph : Checked) (p : CheckedProc) (head : Nat) (members
         pc := other
       else return ← none
     | .step op next _ =>
-      lap ← lapStep graph lap ty op
+      lap ← lapStep effects lap ty op
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
@@ -326,10 +341,10 @@ private def compileLap (graph : Checked) (p : CheckedProc) (head : Nat) (members
   let body := lap.body
   return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,cursors,reductions,writes,[],⟨cmp,left,right,yes,no,h⟩⟩
 
-def compile? (graph : Checked) (p : CheckedProc) (head : Nat) (members : Array Nat)
+def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) : Option (Plan p) :=
   match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap graph p head members unitCursors cmp left right yes no h
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors cmp left right yes no h
   | _ => none
 
 def Plan.spans (plan : Plan p) : List Span :=

@@ -4,12 +4,14 @@ import Vive.Core.Optimize.Loops.Lanes.Body
 
 namespace Vive.Core.Loops.Lanes
 
-def plan? (graph : Checked) (p : CheckedProc) (region : Region) (facts : Facts p) : Option (Plan p) := do
-  guard (!facts.recurrences.isEmpty)
+def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p) : Option (Plan p) := do
+  guard (!facts.recurrences.isEmpty && region.members.any fun pc => match p.code[pc]! with
+    | .step (.byteLoad _ _ _ .u8) .. | .step (.octetLoad _ _ _ .u8) .. => true
+    | _ => false)
   let cursors := facts.recurrences.filterMap fun recurrence =>
     if recurrence.step == 1 then some recurrence.home else none
   guard (!cursors.isEmpty)
-  compile? graph p region.header region.members cursors
+  compile? effects p region.header region.members cursors
 
 /-- All mutating lane plans in this body share one provenance solve. A
 service entry can consume unconditional separation, while an admitted C

@@ -2,7 +2,6 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Proof
 import Vive.Core.RepeatedStoreBounds
-import Vive.Core.StoredWordBounds
 
 namespace Vive.Core.Loops.Lanes
 
@@ -54,7 +53,7 @@ def Body.values? (body : Body) (input : Inputs) : Option (Array UInt64) :=
 
 def Body.prepare? (body : Body) (input : Inputs) : Option (Array UInt64) := do
   let values ← body.values? input
-  for test in body.tests do guard (← test.eval? input values)
+  guard (← body.tests.allM (·.eval? input values))
   return values
 
 structure ByteWrite where

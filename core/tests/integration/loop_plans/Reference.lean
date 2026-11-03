@@ -145,6 +145,9 @@ end")
     (← IO.ofExcept (readArg result (.reg 1))) == 11 && words == #[9] && mem.released.isEmpty)
     "parallel parameter reconstruction lost a value"
 
+private def planAt (graph : Checked) (p : CheckedProc) (r : Loops.Region) :=
+  Loops.Lanes.plan? (Loops.EffectPlan.build graph (InputPlan.analyze graph)) p r (Loops.facts p r)
+
 /-- Allocation attempts and releases are observable even though the temporary
     owner never escapes its callee. Replaying an already executed callee would
     duplicate its receipts and change a scheduled allocation refusal. -/
@@ -156,7 +159,7 @@ private def checkEffectful (source : String) : IO Unit := do
   let graph ← IO.ofExcept (Vive.Compiler.fromSource effectful)
   let p ← IO.ofExcept (graph.entry "combine")
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing effectful sum loop")
-  require ((Loops.Lanes.plan? graph p r (Loops.facts p r)).isNone) "speculated an allocating mapper"
+  require ((planAt graph p r).isNone) "speculated an allocating mapper"
   let slots : Slots := #[view 0 4, view 1 4, view 2 4, word 0, word 0, word 0, word 4, word 99]
   let mem : Memory := {regions := #[bytes [1,2,3,4], bytes [4,5,6,7], bytes [173,173,173,173]]}
   let (out, final) ← IO.ofExcept (Machine.exec graph {denyAttempt := some 2} 100
@@ -174,12 +177,32 @@ release:
   let graph ← IO.ofExcept (Vive.Compiler.fromSource faulting)
   let p ← IO.ofExcept (graph.entry "combine")
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing faulting loop")
-  require ((Loops.Lanes.plan? graph p r (Loops.facts p r)).isNone) "speculated a faulting callee"
+  require ((planAt graph p r).isNone) "speculated a faulting callee"
   let mem := {mem with regions := mem.regions.set! 0 (bytes [1,2,99,4])}
   let (out, final) ← IO.ofExcept (Machine.exec graph {} 100 (Machine.frame p slots) [] mem)
   let .fault _ := out | throw (IO.userError "lost exceptional cleanup")
   require (final.attempts == 3 && final.released == #[0,1,2] && final.held == 0 &&
     final.regions[2]!.data == #[5,7,173,173]) "fault unwinding changed prefix writes or release order"
+
+private def checkNested (source : String) : IO Unit := do
+  let nested := source.replace "private proc sum_unless" "private proc sum_leaf" ++ "
+private proc sum_unless in a:word b:word reject:word value?:word ok = value err =
+  call sum_leaf a b reject value ?
+  return ok
+end
+"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource nested)
+  let p ← IO.ofExcept (graph.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing wrapped sum loop")
+  let some plan := planAt graph p r | throw (IO.userError "lost a pure nested mapper")
+  for bad in [0,17,33] do
+    for marker in [false,true] do checkSum graph p plan 33 bad marker false
+  checkEffectful nested
+  let recursive := nested.replace "  add value a b" "  call sum_leaf a b reject value ?"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource recursive)
+  let p ← IO.ofExcept (graph.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing recursive sum loop")
+  require ((planAt graph p r).isNone) "speculated a divergent nested mapper"
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected the checked-lanes multiview source")
@@ -188,7 +211,7 @@ def main (args : List String) : IO Unit := do
   let program ← IO.ofExcept (Vive.Compiler.fromSource source)
   let p ← IO.ofExcept (program.entry "combine")
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing sum loop")
-  let some plan := Loops.Lanes.plan? program p r (Loops.facts p r) |
+  let some plan := planAt program p r |
     throw (IO.userError "checked sum has no grouped plan")
   let w := Loops.Lanes.groupWidth
   for n in [0,1,w-1,w,w+1,2*w+1] do
@@ -198,4 +221,5 @@ def main (args : List String) : IO Unit := do
   checkWindows
   checkCyclicHomes
   checkEffectful source
-  IO.println "Matched 96 guarded sums, both window refusals, and an allocating mapper's exact prefix."
+  checkNested source
+  IO.println "Matched 102 guarded sums, both window refusals, nested mappers and allocating refusal prefixes."
