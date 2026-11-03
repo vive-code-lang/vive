@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.Constants
 import Vive.Core.SSA.Substitution
 
 namespace Vive.Core.Loops
@@ -42,6 +43,7 @@ private structure Call where
 private structure Names where
   aliases : Thunk SSA.Substitution
   parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
+  joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
 
 private structure Body extends Names where
   calls : Array Call
@@ -61,7 +63,22 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) : Option Body 
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
   let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
     ps.insert param.value (param.incoming.map Prod.snd)
-  return ⟨⟨aliases,params⟩,calls⟩
+  return { aliases, parameters := params, calls }
+
+/-- Different incoming constants may meet on a branch whose direction is
+    fixed by the caller. Share the ordinary executable-edge analysis across
+    all such joins in this procedure and defer it until a query needs it. -/
+private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPlan) (words : Words) : Body :=
+  let analysis := Thunk.mk fun _ => do
+    guard (!words.isEmpty)
+    let mut entry : SSA.Environment := {}
+    for h : i in [:words.size] do
+      if let some n := words[i] then entry := entry.insert (.input i) n
+    Optimizer.WordPropagation.analyze p retained entry
+  {body with joinWord := fun pc home => do
+    let plan ← analysis.get
+    let .lit n := plan.valueAt pc (.reg home) | none
+    return n}
 
 private abbrev Cache := Std.HashMap SSA.Value (Option UInt64)
 
@@ -84,13 +101,15 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
     | .use x => Names.value b p inputs x
     | .load _ => pure none
   let result ← match v with
-    | .param .. => do
+    | .param pc home => do
       let first :: rest := (b.parameters.get.getD v []).filter (fun x => b.aliases.get.resolve x != v)
         | pure none
       let mut n ← Names.value b p inputs first
       for x in rest do
         if n.isNone then break
-        n := agreeWord n (← Names.value b p inputs x)
+        let incoming ← Names.value b p inputs x
+        if incoming.isSome && n != incoming then return b.joinWord pc home
+        n := agreeWord n incoming
       pure n
     | .result pc home true => do
       match p.graph.sites[pc]!.instruction with
@@ -139,7 +158,8 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     if words.isEmpty && proc.graph.flow.get.toOption.any (·.calls.isEmpty) then continue
     let priorBody := bodies[name]?
     let some body := priorBody.orElse (fun _ => Body.prepare proc retained) | return {}
-    if priorBody.isNone then bodies := bodies.insert name body
+    let body := body.specialize proc retained words
+    bodies := bodies.insert name body
     let mut cache : Cache := {}
     for call in body.calls do
       if (graph.methods.lookup call.target).isSome then return {}

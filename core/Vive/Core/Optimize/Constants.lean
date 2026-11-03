@@ -131,9 +131,9 @@ structure Plan (q : CheckedProc) where
   private context : Context
   private states : Array (Option Facts)
 
-def analyze (q : CheckedProc) (inputs : InputPlan) : Option (Plan q) :=
+def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {}) : Option (Plan q) :=
   let c := Context.make q.graph inputs
-  (forward q.code.size (c.enter .entry {}) meet (successors q c)).map (Plan.mk c)
+  (forward q.code.size (c.enter .entry entry) meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
   (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
