@@ -1,0 +1,70 @@
+proc chase in src:bytes cursor:word x:word y:word out?:word ok = out err = out
+  locals i:word bias:word factor:word scaled:word next:word side:word
+  set i 0
+  set out 19
+head:
+  eq cursor 255 -> done read
+read:
+  bytes.load next src cursor else refused
+  xor bias x y
+  mul factor bias x
+  mul scaled i 17
+  add out out factor
+  add out out scaled
+  eq next 254 -> refused choose
+choose:
+  set cursor next
+  and side next 1
+  eq side 0 -> left right
+left:
+  add i i 1
+  jump head
+right:
+  add i 1 i
+  jump head
+done:
+  return ok
+refused:
+  return err
+end
+
+proc peeled in src:bytes cursor:word x:word y:word out?:word ok = out err = out
+  locals i:word bias:word factor:word scaled:word next:word
+  set i 0
+  set out 19
+head:
+  bytes.load next src cursor else refused
+  eq next 255 -> done work
+work:
+  xor bias x y
+  mul factor bias x
+  mul scaled i 17
+  add out out factor
+  add out out scaled
+  eq next 254 -> refused advance
+advance:
+  set cursor next
+  add i i 1
+  jump head
+done:
+  return ok
+refused:
+  return err
+end
+
+# Publish every observable word, including those returned by a refused call.
+proc observe_motion in src:bytes cursor:word x:word y:word mode:word status?:word last?:word value?:word ok = status last value err =
+  eq mode 0 -> tested first_lap
+tested:
+  call chase src cursor x y value -> success refused
+first_lap:
+  call peeled src cursor x y value -> success refused
+success:
+  set status 1
+  jump done
+refused:
+  set status 0
+done:
+  set last cursor
+  return ok
+end

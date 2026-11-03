@@ -1,0 +1,24 @@
+proc row_major in dst:mutbytes refusals:word first:word out?:word ok = out err =
+  locals row:word col:word index:word bit:word value:word
+  set row 0
+rows:
+  lt row 2 else done
+  set col 0
+columns:
+  lt col 2 else next_row
+  mul index row 2
+  add index index col
+  shr bit refusals index
+  and bit bit 1
+  eq bit 0 ?
+  add value first index
+  bytes.store dst index value ?
+  add col col 1
+  jump columns
+next_row:
+  add row row 1
+  jump rows
+done:
+  set out 4
+  return ok
+end

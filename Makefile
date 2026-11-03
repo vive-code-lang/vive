@@ -123,6 +123,34 @@ test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
 	$(PYTHON) core/tests/integration/linked_calls.py
 
+.PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
+ifeq ($(shell uname -s),Darwin)
+test-core-loop-unit test-core-loop-integration: export MACOSX_DEPLOYMENT_TARGET ?= 14.0
+endif
+test-core-loops:
+	$(MAKE) test-core-loop-unit
+	$(MAKE) test-core-loop-integration
+
+test-core-loop-unit:
+	cd core && for suite in tests/unit/Loop*.lean; do lake lean "$$suite" || exit; done
+
+test-core-loop-integration:
+	cd core && lake build vive nativeC nativeRust
+	cd core && lake lean tests/integration/checked_optimizer/OrderedMaps.lean -- --run ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive
+	cd core && CC="$(CC)" lake lean tests/integration/ordered_loops/Guards.lean -- --run
+	cd core && lake lean tests/integration/loop_plans/Reference.lean -- --run ../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive
+	cd core && lake lean tests/integration/loop_plans/AffineExits.lean -- --run
+	cd core && lake lean tests/integration/loop_plans/CallAccess.lean -- --run
+	cd core && lake lean tests/integration/loop_storage.lean -- --run
+	cd core && lake lean tests/integration/loop_affine/Plans.lean -- --run tests/integration/loop_affine/kernels.vive
+	$(PYTHON) core/tests/integration/loop_affine/check.py
+	CC="$(CC)" $(PYTHON) core/tests/integration/loop_affine/rank.py
+	$(PYTHON) core/tests/integration/loop_qualification/refusing_nest.py
+	$(PYTHON) core/tests/integration/loop_qualification/overlap.py
+	CC="$(CC)" $(PYTHON) core/tests/integration/loop_plans/motion.py
+	$(PYTHON) core/tests/integration/ordered_loops.py
+	$(PYTHON) core/tests/integration/loop_report.py
+
 test-core-word-unit:
 	cd core && lake build Vive.Core.SSA.Build Vive.Core.SSA.Arguments && lake env lean tests/unit/WordSSA.lean
 

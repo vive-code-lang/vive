@@ -1,0 +1,159 @@
+import ../../../../ports/ffmpeg/mjpeg/idct.vive
+
+# The row and column outputs are independent. Each output needs its own
+# increasing-k Horner reduction, whose wrapping order is visible in all 64 bits.
+proc rank_transform in src:bytes dst:mutbytes rows:word cols:word ok = err =
+  locals row:word col:word k:word at:word a:word b:word sum:word
+  set row 0
+rows: lt row rows else done
+  set col 0
+cols: lt col cols else next_row
+  set sum 0
+  set k 0
+dot: lt k 8 else store
+  mul at row 8
+  add at at k
+  bytes.load a src at ?
+  mul at col 8
+  add at at 128
+  add at at k
+  bytes.load b src at ?
+  mul a a b
+  mul sum sum 257
+  add sum sum a
+  add k k 1
+  jump dot
+store: mul at col 16
+  add at at row
+  mul at at 8
+  bytes.write dst at u64le sum ?
+  add col col 1
+  jump cols
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# Put the column body before both headers. The two callers specialize the
+# dependent upper bound to row or row+1.
+private proc triangle in src:bytes dst:mutbytes rows:word diagonal:word ok = err =
+  locals row:word col:word limit:word from:word to:word value:word
+  set row 0
+  jump rows
+next_row: add row row 1
+  jump rows
+body: mul from row 16
+  add from from col
+  bytes.load value src from ?
+  mul to col 16
+  add to to row
+  bytes.store dst to value ?
+  add col col 1
+  jump columns
+rows: lt row rows else done
+  set col 0
+  add limit row diagonal
+columns: lt col limit -> body next_row
+done: return ok
+end
+
+proc triangle_strict in src:bytes dst:mutbytes rows:word ok = err =
+  call triangle src dst rows 0 ?
+  return ok
+end
+
+proc triangle_inclusive in src:bytes dst:mutbytes rows:word ok = err =
+  call triangle src dst rows 1 ?
+  return ok
+end
+
+# Read a byte produced by the preceding row and next column. Exchanging row
+# and column would read its old value. The two k lanes are independent.
+proc rank_flow in data:mutbytes rows:word cols:word ok = err =
+  locals row:word col:word k:word base:word at:word from:word to:word value:word
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  set k 0
+lanes: lt k 2 else next_col
+  mul base row 32
+  mul at col 2
+  add at base at
+  add at at k
+  add from at 2
+  add to at 32
+  bytes.load value data from ?
+  add value value 17
+  and value value 255
+  bytes.store data to value ?
+  add k k 1
+  jump lanes
+next_col: add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# Read the following row before a later iteration overwrites it. This swaps
+# the read and write addresses of rank_flow and exercises an anti-dependence.
+proc rank_anti in data:mutbytes rows:word cols:word ok = err =
+  locals row:word col:word k:word base:word at:word from:word to:word value:word
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  set k 0
+lanes: lt k 2 else next_col
+  mul base row 32
+  mul at col 2
+  add at base at
+  add at at k
+  add from at 32
+  add to at 2
+  bytes.load value data from ?
+  add value value 17
+  and value value 255
+  bytes.store data to value ?
+  add k k 1
+  jump lanes
+next_col: add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# Expose the real MJPEG transform's owner through ordinary byte views. Publish
+# its complete block after either outcome, including temporary horizontal sums.
+proc rank_idct in src:bytes dst:mutbytes ac:word precision:word ok = err =
+  locals block?:owner n:word rem:word i:word at:word value:word accepted:word
+  bytes.len n src
+  divmod n rem n 8 ?
+  eq rem 0 ?
+  owner.new block n ?
+  set i 0
+load: lt i n else transform
+  mul at i 8
+  bytes.read value src at u64le else release
+  owner.store block i value else release
+  add i i 1
+  jump load
+transform: call jpeg_idct_equation block ac precision -> complete partial
+complete: set accepted 1
+  jump publish
+partial: set accepted 0
+publish: set i 0
+store: lt i n else finish
+  owner.load value block i else release
+  mul at i 8
+  bytes.write dst at u64le value else release
+  add i i 1
+  jump store
+finish: drop block
+  eq accepted 1 ?
+  return ok
+release: drop block
+  return err
+end

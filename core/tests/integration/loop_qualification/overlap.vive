@@ -1,0 +1,35 @@
+proc add_shifted in data:mutbytes displacement:word count:word result?:word ok = result err =
+  locals i:word write:word byte:word value:word
+  set i 0
+  set write displacement
+next:
+  lt i count else done
+  bytes.load byte data i ?
+  add value byte 1
+  bytes.store data write value ?
+  add i i 1
+  add write write 1
+  jump next
+done:
+  set result i
+  return ok
+end
+
+proc read_written in data:mutbytes displacement:word count:word result?:word ok = result err =
+  locals i:word write:word byte:word value:word last:word
+  set i 0
+  set write displacement
+  set last 999
+next:
+  lt i count else done
+  bytes.load byte data i ?
+  add value byte 1
+  bytes.store data write value ?
+  bytes.load last data i ?
+  add i i 1
+  add write write 1
+  jump next
+done:
+  set result last
+  return ok
+end
