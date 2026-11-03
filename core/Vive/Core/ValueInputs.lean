@@ -1,4 +1,3 @@
-import Vive.Core.IR
 import Vive.Core.StagedResults
 
 namespace Vive.Core.ValueInputs

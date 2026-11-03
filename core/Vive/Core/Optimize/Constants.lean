@@ -17,20 +17,42 @@ private instance : BEq Facts where
 private def meet (a b : Facts) : Facts :=
   a.filter fun v n => b[v]? == some n
 
-private def read (g : SSA.Graph) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
-  match a with
-  | .reg i =>
-    match (g.valueAt? pc i).bind (SSA.Environment.read facts) with
-    | some n => .lit n
-    | none => g.operand pc a
-  | .lit _ => a
+private structure Context where
+  graph : SSA.Graph
+  aliases : SSA.Substitution
+  arguments : Std.HashMap SSA.Edge (List (SSA.Value × SSA.Value))
 
-private def same (g : SSA.Graph) (pc : Nat) (a b : Arg) : Bool :=
+private def Context.make (g : SSA.Graph) (inputs : InputPlan) : Context := Id.run do
+  let aliases := if inputs.isEmpty then {} else g.retainedValues (inputs.getD · [])
+  if aliases.isEmpty then return ⟨g,aliases,g.arguments⟩
+  let arguments := g.arguments.map fun _ moves => moves.filterMap fun (dst,src) =>
+    if aliases.contains dst then none else some (dst,aliases.resolve src)
+  return ⟨g,aliases,arguments⟩
+
+private def Context.valueAt? (c : Context) (pc i : Nat) :=
+  let v := c.graph.valueAt? pc i
+  if c.aliases.isEmpty then v else v.map c.aliases.resolve
+
+private def Context.enter (c : Context) (edge : SSA.Edge) (f : Facts) :=
+  if c.arguments.isEmpty then f else SSA.assignArguments f (c.arguments.getD edge [])
+
+private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
+  match a with
+  | .lit _ => a
+  | .reg i => match c.valueAt? pc i with
+    | none => a
+    | some v => match SSA.Environment.read facts v with
+      | some n => .lit n
+      | none => match v.home? with
+        | some j => if i != j && c.valueAt? pc j == some v then .reg j else a
+        | none => a
+
+private def same (c : Context) (pc : Nat) (a b : Arg) : Bool :=
   match a,b with
-  | .reg x,.reg y => (g.valueAt? pc x).any fun v => v != .vacant && g.valueAt? pc y == some v
+  | .reg x,.reg y => (c.valueAt? pc x).any fun v => v != .vacant && c.valueAt? pc y == some v
   | _,_ => a == b
 
-private def rewrite (g : SSA.Graph) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
+private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
   let .step original yes no := ins | return (ins,false)
   let word := fun a => show StateM Bool Arg from do
     let r := read g pc facts a
@@ -54,12 +76,12 @@ private def bindResult (site : SSA.Site) (out : Facts) (pc slot : Nat) (n : UInt
   let v := SSA.Value.result pc slot true
   if site.results.contains v then out.insert v n else out
 
-private def transfer (g : SSA.Graph) (pc : Nat) (s : Facts) (original : Instr)
+private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
     (rewritten : Instr) (exit : SSA.Exit) : Facts := Id.run do
   if exit == .preflight then return g.enter (.from pc exit) s
   let ok := exit == .success
   let mut out := s
-  let site := g.sites[pc]!
+  let site := g.graph.sites[pc]!
   for v in site.results do
     if let .result _ _ side := v then
       if side == ok then out := out.erase v
@@ -76,25 +98,28 @@ private def transfer (g : SSA.Graph) (pc : Nat) (s : Facts) (original : Instr)
             if let .lit n := read g pc s other then out := out.insert v n
   return g.enter (.from pc exit) out
 
-private def successors (q : CheckedProc) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
+private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
   let ins := q.code[pc]!
-  let (changed,_) := rewrite q.graph pc s ins
-  let edge := fun (dst : Nat) exit => (dst,transfer q.graph pc s ins changed exit)
-  match ins,changed with
-  | .step (.cmp c a b) yes no,.jump _ =>
-    -- Both outcomes may name the same successor. An equality on its true edge
-    -- is usable only if this particular evaluation was folded to true.
-    let x := read q.graph pc s a
-    let y := if same q.graph pc a b then x else read q.graph pc s b
-    let ok := (WordFacts.foldCmp c x y).getD false
-    return [edge (if ok then yes else no) (if ok then .success else .refusal)]
-  | _,.jump dst => return [edge dst .success]
-  | _,.step op yes no =>
-    let mut edges := [edge yes .success]
-    if op.canTakeFailure then edges := edge no .refusal :: edges
-    if op matches .call _ _ _ (_ :: _) then edges := edge no .preflight :: edges
-    return edges
-  | _,_ => return []
+  let .step op yes no := ins | return match ins with
+    | .jump dst => [(dst,c.enter (.from pc .success) s)]
+    | _ => []
+  -- Only operations that refine a word fact need evaluation in the worklist.
+  -- The final materializer visits all operand kinds once.
+  let rewritten := match op with
+    | .bin .. | .set .. | .cmp .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
+    | _ => ins
+  let edge := fun dst exit => (dst,transfer c pc s ins rewritten exit)
+  if let .jump _ := rewritten then
+    if let .cmp f a b := op then
+      let x := read c pc s a
+      let y := if same c pc a b then x else read c pc s b
+      let ok := (WordFacts.foldCmp f x y).getD false
+      return [edge (if ok then yes else no) (if ok then .success else .refusal)]
+  let mut edges := [edge yes .success]
+  let canRefuse := match rewritten with | .step o .. => o.canTakeFailure | _ => false
+  if canRefuse then edges := edge no .refusal :: edges
+  if op matches .call _ _ _ (_ :: _) then edges := edge no .preflight :: edges
+  return edges
 
 private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
   let .step (.bank (.save s a)) next _ := ins | none
@@ -103,13 +128,15 @@ private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
   return .step (.set dst a) yes yes
 
 structure Plan (q : CheckedProc) where
+  private context : Context
   private states : Array (Option Facts)
 
-def analyze (q : CheckedProc) : Option (Plan q) :=
-  (forward q.code.size (q.graph.enter .entry {}) meet (successors q)).map Plan.mk
+def analyze (q : CheckedProc) (inputs : InputPlan) : Option (Plan q) :=
+  let c := Context.make q.graph inputs
+  (forward q.code.size (c.enter .entry {}) meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
-  (plan.states[pc]?.join).elim a fun f => read q.graph pc f a
+  (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
 
 def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.run do
   let mut code := q.code
@@ -117,7 +144,7 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
   for h : pc in [:q.code.size] do
     let original := q.code[pc]
     let (ins,edit) := match plan.states[pc]! with
-      | some facts => rewrite q.graph pc facts original
+      | some facts => rewrite plan.context pc facts original
       | none => (.ret false, !(original matches .ret false))
     if edit then
       changed := true
@@ -136,9 +163,7 @@ end Vive.Core.Optimizer.WordPropagation
 namespace Vive.Core.Optimizer
 
 def constants (q : CheckedProc) (inputs : InputPlan) : CheckedProc :=
-  let q := if q.code.any (fun | .step (.call name _ _ _) .. => !(inputs.getD name []).isEmpty | _ => false)
-    then q.withCode q.code (inputs.getD · []) else q
-  (WordPropagation.analyze q).elim q (·.materialize inputs)
+  (WordPropagation.analyze q inputs).elim q (·.materialize inputs)
 
 def prune (p : CheckedProc) : Result CheckedProc := do
   if p.code.isEmpty then return p

@@ -139,15 +139,4 @@ instance : Repr Graph where
 
 def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values[(pc,home)]?
 
-/-- Resolve an SSA use to a constant or to another home holding its exact
-    value at this site. The original home always remains a valid allocation. -/
-def Graph.operand (g : Graph) (pc : Nat) : Arg → Arg
-  | .lit n => .lit n
-  | a@(.reg home) => match g.valueAt? pc home with
-    | some (.literal n) => .lit n
-    | some v => match v.home? with
-      | some i => if i != home && g.valueAt? pc i == some v then .reg i else a
-      | none => a
-    | none => a
-
 end Vive.Core.SSA

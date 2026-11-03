@@ -72,6 +72,9 @@ private def callWindow : Bool := Id.run do
   let code : Array Instr := #[.step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 1 1, .ret true]
   let g := SSA.build d code (SSA.signatures [d])
   let returned := g.sites[1]!.returns.head!.value
+  let input := SSA.Value.input 1
+  let retained := g.retainedValues fun _ => [1]
+  if retained.resolve returned != input then return false
   let env : SSA.Environment := ({} : SSA.Environment).insert (.input 1) 17
     |>.insert (.result 0 1 true) 19 |>.insert (.result 0 1 false) 23
   return ([(SSA.Exit.success,19),(.refusal,23),(.preflight,17)] : List (SSA.Exit × UInt64)).all

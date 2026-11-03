@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.IR
+import Vive.Core.SSA.Substitution
+import Vive.Core.ValueInputs
 import Vive.ControlFlow
 
 namespace Vive.Core.SSA
@@ -143,30 +144,6 @@ private partial def reaching (cfg : CFG) (pc slot : Nat) : StateM Renaming Value
     if join then s.parameters.push ⟨key,incoming⟩ else s.parameters⟩
   return value
 
-private partial def canonical (aliases : Std.HashMap Value Value) (v : Value) : Value :=
-  match aliases[v]? with
-  | some other => canonical aliases other
-  | none => v
-
-/-- Fold trivial loop parameters, then share parameters with exactly the same
-    ordered operands at the same block. Success and refusal remain distinct. -/
-private def simplify (parameters : Array Parameter) : Std.HashMap Value Value := Id.run do
-  let mut aliases := {}
-  for _ in [:parameters.size+1] do
-    let size := aliases.size
-    let mut leaders : Std.HashMap (Nat × List Value) Value := {}
-    for p in parameters do
-      if aliases.contains p.value then continue
-      let .param pc _ := p.value | continue
-      let values := p.incoming.map (canonical aliases ·.2)
-      match (values.filter (· != p.value)).eraseDups with
-      | [v] => aliases := aliases.insert p.value v
-      | _ =>
-        if let some other := leaders[(pc,values)]? then aliases := aliases.insert p.value other
-        else leaders := leaders.insert (pc,values) p.value
-    if aliases.size == size then break
-  return aliases
-
 private def returnsAt (d : Proc) (words : List (Slot × Nat)) : Core.Instr → List Nat
   | .ret ok => words.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
   | _ => []
@@ -184,8 +161,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let promoted := fun i => scalars[i]?.getD false
   let formals := d.args.zipIdx.filter (promoted ·.2)
   let cleanup := slots.toList.zipIdx.filterMap fun (s,i) =>
-    if promoted i && s.ty == .word && !(i < d.args.length && ((s.binding matches some (.value _)) ||
-        d.valueInputs.contains s.name)) then some i else none
+    if promoted i && s.ty == .word && !ValueInputs.retained d i then some i else none
   let live := (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
   let mut effects := #[]
@@ -205,18 +181,18 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     for h : pc in [:effects.size] do
       for i in effects[pc].reads do discard <| reaching cfg pc i
   let mut names := (rename.run {}).2
-  let aliases := simplify names.parameters
+  let aliases := ({} : Substitution).simplify names.parameters
   let parameterCount := names.parameters.size
   -- A copy's defining home is usable only while it still holds that name.
   -- Query these possible residences sparsely, including joined representatives.
   let homes : StateM Renaming Unit := do
     for h : pc in [:effects.size] do
       for i in effects[pc].reads do
-        if let some other := (canonical aliases (names.values.getD (pc,i) .vacant)).home? then
+        if let some other := (aliases.resolve (names.values.getD (pc,i) .vacant)).home? then
           if i != other then discard <| reaching cfg pc other
   names := (homes.run names).2
-  let aliases := if names.parameters.size == parameterCount then aliases else simplify names.parameters
-  let norm := canonical aliases
+  let aliases := if names.parameters.size == parameterCount then aliases else ({} : Substitution).simplify names.parameters
+  let norm := aliases.resolve
   let values := if aliases.isEmpty then names.values else names.values.map fun _ v => norm v
   let params := names.parameters.filterMap fun p =>
     if aliases.contains p.value then none
@@ -240,7 +216,10 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
         | .value v@(.result ..) => some v
         | _ => none
-      let homes := info.reads.map fun i => (atSlot i,i)
+      let homes := info.reads.map fun i =>
+        let v := atSlot i
+        let home := v.home?.filter fun j => j == i || values[(pc,j)]? == some v
+        (v,home.getD i)
       return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
     | .jump dst => return ⟨.jump dst, [], [], []⟩
     | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returnsAt d formals ins).map use, []⟩
