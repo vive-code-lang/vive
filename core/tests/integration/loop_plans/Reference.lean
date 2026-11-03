@@ -1,0 +1,201 @@
+import Vive.Compiler.Load
+import Vive.Core.Optimize.Loops.Lanes
+import Vive.Core.Optimize.Loops.Lanes.Proof
+
+open Vive.Core Vive.Core.Reference
+
+private def require (condition : Bool) (reason : String) : IO Unit :=
+  unless condition do throw (IO.userError reason)
+
+private def bytes (data : List Nat) := ByteArray.mk (data.map Nat.toUInt8).toArray
+
+private def view (region len : Nat) : Option Reference.Value := some (.byteView ⟨region, 0, len⟩)
+private def word (n : Nat) : Option Reference.Value := some (.word n.toUInt64)
+
+/-- Materialize the selected map's checkpoint. The three cursors advance
+    together, and last-lane scalar writebacks read the pre-commit snapshot. -/
+private def commitGroup (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (m : Memory) :
+    Option (Machine.Frame × Memory) := do
+  let width := Loops.Lanes.groupWidth
+  let input := fun k => (⟨frame.slots,m,plan.cursors,k⟩ : Loops.Lanes.Inputs)
+  let prepared ← (List.range width).mapM fun k => do
+    let w ← plan.body.write? (input k)
+    w.prepare frame.slots
+  let last := input (width-1)
+  let terms ← plan.body.prepare? last
+  let mut slots := frame.slots
+  for (home,v) in plan.writebacks do
+    slots := slots.set! home (some (.word (← v.eval? last terms)))
+  for home in plan.cursors do
+    slots := slots.set! home (some (.word ((← (readArg frame.slots (.reg home)).toOption) + width.toUInt64)))
+  return ({frame with pc := plan.header, slots}, prepared.foldl (fun mem w => w.apply mem) m)
+
+/-- Use the actual retained two-view sum. Failed preparations must leave the
+    entire group untouched. The original checked graph then decides exactly
+    which prefix, cursor and outcome to publish. -/
+private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.Plan p)
+    (count bad : Nat) (marker short : Bool) : IO Unit := do
+  let left := bytes ((List.range count).map fun i => if i == bad then (if marker then 99 else 250) else i%16)
+  let right := bytes ((List.range count).map fun i => if i == bad then 10 else 1)
+  let length := if short then count - 1 else count
+  let dst := bytes (List.replicate (count+2) 173)
+  let slots : Slots := #[view 0 count, view 1 count, view 2 length, word 0, word 0, word 0,
+    word count, word 99]
+  let m : Memory := {
+    regions := #[left,right,dst], attempts := 11, owners := 3
+    released := #[1], held := 2, hostReleased := #[("previous",7)] }
+  let entry := Machine.frame p slots
+  let prepared := (List.range count).mapM fun k => do
+    let w ← plan.body.write? ⟨entry.slots,m,plan.cursors,k⟩
+    w.prepare entry.slots
+  let first := min (min bad length) count
+  require (prepared.isSome == (first == count)) "lane preparation accepted or rejected the wrong sum"
+  let (out, result) ← IO.ofExcept (Machine.exec program {} (32*count+8) entry [] m)
+  let .returned ok final := out | throw (IO.userError "sum faulted")
+  let expected := (List.range first).foldl (fun data i => data.set! i (left[i]! + right[i]!)) dst
+  require (ok == (first == count) && result.regions.map (·.data) == #[left.data,right.data,expected.data])
+    "reference sum changed an uncommitted byte"
+  for home in plan.cursors do
+    require ((← IO.ofExcept (readArg final (.reg home))) == first.toUInt64) "wrong refusal cursor"
+  let mut advanced := 0
+  let mut checkpoint := entry
+  let mut published := m
+  while advanced + Loops.Lanes.groupWidth ≤ count do
+    let some (next, memory) := commitGroup plan checkpoint published | break
+    checkpoint := next
+    published := memory
+    advanced := advanced + Loops.Lanes.groupWidth
+  require (advanced == first / Loops.Lanes.groupWidth * Loops.Lanes.groupWidth) "wrong restart point"
+  let (after, resumed) ← IO.ofExcept (Machine.exec program {} (32*count+8) checkpoint [] published)
+  let .returned resumedOk resumedSlots := after | throw (IO.userError "group resume faulted")
+  require (resumedOk == ok && resumed.regions.map (·.data) == result.regions.map (·.data))
+    "scalar recovery duplicated or skipped a prior write"
+  for home in plan.cursors do
+    require ((← IO.ofExcept (readArg resumedSlots (.reg home))) == first.toUInt64) "wrong resumed cursor"
+  if let some writes := prepared then
+    let committed := writes.foldl (fun mem w => w.apply mem) m
+    require (committed.regions.map (·.data) == result.regions.map (·.data) &&
+      committed.released == result.released && committed.owners == result.owners &&
+      committed.attempts == result.attempts && committed.held == result.held &&
+      committed.hostReleased == result.hostReleased) "prepared sum diverged from checked state"
+
+private def windows := "private proc alter in data:bytes value:word ok = err =
+  set value 42
+  return err
+end
+proc reader in src:bytes token:owner value:word width:word again:word ok = err =
+head:
+  lt again 1 -> invoke joined
+invoke:
+  call alter src[0,width] value -> advanced joined
+advanced:
+  add again again 1
+  jump head
+joined:
+  return err
+end"
+
+/-- The same target PC has different word values for a failed window check
+    and a callee refusal. In both cases the caller keeps its unpassed owner. -/
+private def checkWindows : IO Unit := do
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource windows)
+  let p ← IO.ofExcept (graph.entry "reader")
+  let some loop := (Loops.discover p).regions[0]? | throw (IO.userError "missing window loop")
+  let some pre := loop.exits.find? (fun k => k.edge matches .from _ .preflight) |
+    throw (IO.userError "missing preflight edge")
+  let .from site _ := pre.edge | throw (IO.userError "missing window call")
+  let some refused := loop.exits.find? (fun k => k.edge == .from site .refusal) |
+    throw (IO.userError "missing refused edge")
+  require (pre.target == refused.target && pre.arguments != refused.arguments)
+    "window refusal merged distinct predecessor state"
+  let mem : Memory := {regions := #[bytes [3]], owners := 1, held := 1}
+  for (width, expected) in [(1,42),(2,17)] do
+    let frame := Machine.frame p #[view 0 1, some (.owner 0 #[7]), word 17, word width, word 0]
+    let (out, final) ← IO.ofExcept (Machine.exec graph {} 32 frame [] mem)
+    let .returned false slots := out | throw (IO.userError "wrong window outcome")
+    let .owner 0 cells ← IO.ofExcept (liveAt slots 1) | throw (IO.userError "lost caller owner")
+    require ((← IO.ofExcept (readArg slots (.reg 2))) == expected &&
+      cells == #[7] && final.held == 1 && final.released.isEmpty) "wrong refusal frame"
+
+private def checkCyclicHomes : IO Unit := do
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource "proc swap in x:word y:word n:word token:owner ok = err =
+  locals tmp:word
+head: eq n 0 -> done exchange
+exchange:
+  set tmp x
+  set x y
+  set y tmp
+  sub n n 1
+  jump head
+done: return ok
+end")
+  let p ← IO.ofExcept (graph.entry "swap")
+  let some loop := (Loops.discover p).regions[0]? | throw (IO.userError "missing swap loop")
+  let some edge := loop.backedges[0]? | throw (IO.userError "missing swap backedge")
+  let frame := Machine.frame p #[word 11, word 22, word 1, some (.owner 5 #[9])]
+  let before : SSA.Value → Option Reference.Value := fun v => match v with
+    | .result _ 2 true => word 0
+    | .literal n => some (.word n)
+    | _ => v.home?.bind (fun i => frame.slots[i]?.join)
+  let installed := edge.restoreHomes before frame.slots
+  let (out, mem) ← IO.ofExcept (Machine.exec graph {} 3 {frame with pc := edge.target, slots := installed} [] {})
+  let .returned true result := out | throw (IO.userError "failed cyclic continuation")
+  let .owner 5 words ← IO.ofExcept (liveAt result 3) | throw (IO.userError "copied an owning place")
+  require ((← IO.ofExcept (readArg result (.reg 0))) == 22 &&
+    (← IO.ofExcept (readArg result (.reg 1))) == 11 && words == #[9] && mem.released.isEmpty)
+    "parallel parameter reconstruction lost a value"
+
+/-- Allocation attempts and releases are observable even though the temporary
+    owner never escapes its callee. Replaying an already executed callee would
+    duplicate its receipts and change a scheduled allocation refusal. -/
+private def checkEffectful (source : String) : IO Unit := do
+  let effectful := source.replace "  eq a reject" "  locals held:owner
+  owner.new held 1 else refused
+  drop held
+  eq a reject"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource effectful)
+  let p ← IO.ofExcept (graph.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing effectful sum loop")
+  require ((Loops.Lanes.plan? graph p r (Loops.facts p r)).isNone) "speculated an allocating mapper"
+  let slots : Slots := #[view 0 4, view 1 4, view 2 4, word 0, word 0, word 0, word 4, word 99]
+  let mem : Memory := {regions := #[bytes [1,2,3,4], bytes [4,5,6,7], bytes [173,173,173,173]]}
+  let (out, final) ← IO.ofExcept (Machine.exec graph {denyAttempt := some 2} 100
+    (Machine.frame p slots) [] mem)
+  let .returned false frame := out | throw (IO.userError "missed allocation refusal")
+  require ((← IO.ofExcept (readArg frame (.reg 5))) == 2 && final.attempts == 3 &&
+    final.released == #[0,1] && final.held == 0 &&
+    final.regions[2]!.data == #[5,7,173,173]) "effectful mapper changed its checked prefix or receipts"
+  let faulting := effectful.replace "  drop held\n  eq a reject" "  eq a reject -> abort release
+abort:
+  fault
+release:
+  drop held
+  eq a reject"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource faulting)
+  let p ← IO.ofExcept (graph.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing faulting loop")
+  require ((Loops.Lanes.plan? graph p r (Loops.facts p r)).isNone) "speculated a faulting callee"
+  let mem := {mem with regions := mem.regions.set! 0 (bytes [1,2,99,4])}
+  let (out, final) ← IO.ofExcept (Machine.exec graph {} 100 (Machine.frame p slots) [] mem)
+  let .fault _ := out | throw (IO.userError "lost exceptional cleanup")
+  require (final.attempts == 3 && final.released == #[0,1,2] && final.held == 0 &&
+    final.regions[2]!.data == #[5,7,173,173]) "fault unwinding changed prefix writes or release order"
+
+def main (args : List String) : IO Unit := do
+  let [path] := args | throw (IO.userError "expected the checked-lanes multiview source")
+  let text ← IO.FS.readFile path
+  let source := text.replace "import storage\n" ""
+  let program ← IO.ofExcept (Vive.Compiler.fromSource source)
+  let p ← IO.ofExcept (program.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing sum loop")
+  let some plan := Loops.Lanes.plan? program p r (Loops.facts p r) |
+    throw (IO.userError "checked sum has no grouped plan")
+  let w := Loops.Lanes.groupWidth
+  for n in [0,1,w-1,w,w+1,2*w+1] do
+    for bad in [0,n/2,n-1,n] do
+      for marker in [false,true] do
+        for short in [false,true] do checkSum program p plan n bad marker short
+  checkWindows
+  checkCyclicHomes
+  checkEffectful source
+  IO.println "Matched 96 guarded sums, both window refusals, and an allocating mapper's exact prefix."
