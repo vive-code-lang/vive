@@ -37,7 +37,7 @@ def check(core, work, cc):
 bool shared_{name}(const uint8_t *s, size_t n, uint8_t *d, size_t m, uint64_t *out) {{
     vv_bytes x = {{s,n}};
     vv_mutbytes y = {{d,m}};
-    return vv_p_0(&x,&y,out);
+    return vv_p_0(x,y,out);
 }}
 '''
         c.write_text(text);exports.append(c)
