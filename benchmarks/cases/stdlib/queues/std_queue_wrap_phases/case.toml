@@ -1,0 +1,49 @@
+source = "core/bench/deque-gap/wrap_words.vive"
+source_builder = "source.py"
+procedure = "wrap_words_phase"
+description = "Time fill, rotation, full push or alternating drain in the wrapped word deque lifecycle."
+evidence = "benchmarks/cases/stdlib/queues/std_queue_wrap_phases/README.md"
+cpp_symbol = "run_wrap_words_phase"
+rust_symbol = "run_wrap_words_phase"
+trusted_modules = ["benchmarks/cases/stdlib/queues/std_queue_wrap_phases/clock.vive"]
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c", "benchmarks/cases/stdlib/queues/std_queue_wrap_phases/clock.c"]
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c", "benchmarks/cases/stdlib/queues/std_queue_wrap_phases/clock.c"]
+
+[files]
+"controls.cpp" = "core/bench/deque-gap/controls.cpp"
+"controls.rs" = "core/bench/deque-gap/controls.rs"
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+
+[[cases]]
+name = "wrap-words-phase-fill"
+shape = "fill"
+unit = "resident inserted"
+units_per_call = 256
+probe_calls = 32
+max_calls = 1024
+
+[[cases]]
+name = "wrap-words-phase-rotate"
+shape = "rotate"
+unit = "pop/push pair"
+units_per_call = 64
+probe_calls = 32
+max_calls = 1024
+
+[[cases]]
+name = "wrap-words-phase-grow"
+shape = "grow"
+unit = "full push"
+units_per_call = 1
+probe_calls = 32
+max_calls = 1024
+
+[[cases]]
+name = "wrap-words-phase-drain"
+shape = "drain"
+unit = "resident removed"
+units_per_call = 257
+probe_calls = 32
+max_calls = 1024

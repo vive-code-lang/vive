@@ -1,0 +1,6 @@
+private foreign trusted nounwind proc mark c wrap_words_mark in phase:word boundary:word ok = err =
+
+proc wrap_words_mark in phase:word boundary:word ok = err =
+  call mark phase boundary ?
+  return ok
+end
