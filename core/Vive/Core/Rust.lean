@@ -56,12 +56,19 @@ private def planModule (program : Checked) (lower : String → Result Checked)
   let generic := !schema.isEmpty
   let scannedTables := Std.HashSet.ofList <| optimized.procedures.flatMap fun p =>
     p.loops.patterns.tableScans.toList.map (·.2.accessor)
-  let plans := Std.HashMap.ofList (optimized.procedures.map fun w => (w.proc.decl.name,w))
+  -- Specialization preserves the admitted signature and only removes calls or
+  -- redirects them to an instance of the same callee. The source order also
+  -- puts all instances of a callee before every caller that can reference it.
+  let instances := optimized.procedures.foldl (fun (m : Std.HashMap String (List Optimizer.Procedure)) w =>
+    let source := w.callContext.elim w.proc.decl.name (·.source)
+    m.insert source (w :: m.getD source [])) {}
+  let ordered := order.flatMap fun (source,types) =>
+    (instances.getD source []).reverse.map (·,types)
   let mut workers : Workers := []
   let mut definitions := #[]
-  for (callee,types) in order do
-    let some plan := plans[callee]? | continue
+  for (plan,types) in ordered do
     let proc := plan.proc
+    let callee := proc.decl.name
     let mut fn := Function.entry results
     let mut table := none
     if callee != name then
