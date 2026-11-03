@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.LiveOut
 
 namespace Vive.Core.Loops.Channels
 
@@ -94,22 +95,6 @@ private def width? (b : Body) (carries : Array Carry) : Option Nat := do
     limits := if step == carries.size then limits.map fun _ => StoredWord.wordMax else next
   none
 
-/-- A skipped source region may only leave dead scalar temporaries. The
-    exit can publish untouched inputs or assign new scalar outputs. -/
-private def unusedAtExit (p : CheckedProc) (start : Nat) (modified : List Nat) : Bool := Id.run do
-  let mut stale := modified
-  let mut pc := start
-  for _ in [:p.code.size] do
-    match p.code[pc]! with
-    | .jump next => pc := next
-    | .ret ok => return p.decl.args.zipIdx.all fun (s,i) => !stale.contains i || !p.decl.liveOnExit ok s
-    | .step (.set i x) next _ =>
-      if let .reg src := x then if stale.contains src then return false
-      stale := stale.filter (· != i)
-      pc := next
-    | _ => return false
-  return false
-
 private structure Nest where
   channel : Nat
   stride : Arg
@@ -193,7 +178,7 @@ private def states (p : CheckedProc) (nest : Nest) (lap : Lap) (seeds : List (Na
         let out ← lap.frame[i]!
         carries := carries.push ⟨i,seed,out⟩
       else guard (unchanged i)
-  guard (!carries.isEmpty && unusedAtExit p nest.finish modified)
+  guard (!carries.isEmpty && Optimizer.hiddenAt p nest.finish modified)
   return carries
 
 private def project (effects : EffectPlan) (p : CheckedProc) (outer inner : Region) : Option Plan := do

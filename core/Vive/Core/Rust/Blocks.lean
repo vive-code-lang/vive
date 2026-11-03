@@ -204,6 +204,15 @@ def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) (in
         let (code,extra) := equalSpan edge full scalar
         return {original with code,targets := original.targets ++ extra}
       let r := scan.loop.reads
+      if let some o := scan.order? then
+        let code := String.intercalate "\n" [s!"let end = {arg o.limit};",
+          s!"if v{r.index} < end && end <= v{r.left}.len() as u64 && end <= v{r.right}.len() as u64 " ++ "{",
+          s!"let range = v{r.index} as usize..end as usize;",
+          s!"match v{r.left}[range.clone()].cmp(&v{r.right}[range]) " ++ "{",
+          "std::cmp::Ordering::Less => { " ++ edge pc o.less ++ " }",
+          "std::cmp::Ordering::Greater => { " ++ edge pc o.greater ++ " }",
+          "std::cmp::Ordering::Equal => { " ++ edge pc o.done_ ++ " }","}","}",scalar]
+        return {original with code, targets := original.targets ++ [o.less,o.greater,o.done_]}
       let first := s!"v{r.index}"
       let end_ := scan.loop.latch.bound.limits.foldl (fun s a => s!"{s}.min({arg a})")
         s!"(v{r.left}.len().min(v{r.right}.len()) as u64)"

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.Optimize.LiveOut
 
 namespace Vive.Core.EqualFields
 
@@ -215,6 +215,34 @@ def prefix? (p : CheckedProc) (head next : Nat) : Option (Prefix p head) := do
   let latch ← latch? p pc reads
   let loop : Loop p pc := ⟨reads,latch⟩
   if h : loop.latch.head = head then return ⟨pc,loop,h⟩ else none
+
+private def Header.singleStop? : Header p head body index bound → Option Nat
+  | .one g => some g.stop
+  | .two .. => none
+
+structure Order where
+  limit : Arg
+  done_ : Nat
+  less : Nat
+  greater : Nat
+
+/-- When only the ordering survives, the complete fitted range can use a
+    lexicographic comparison. A consumer of the index or either final byte
+    still uses the prefix plan and resumes at the first difference. -/
+def Prefix.order? (s : Prefix p head) : Option Order := do
+  let r := s.loop.reads
+  let latch := s.loop.latch
+  let done_ ← latch.header.singleStop?
+  let cap := latch.bound.first
+  let exits := latch.onEqual.exits
+  let exits := if exits.less != exits.greater then exits else
+    match p.code[exits.less]! with
+    | .step (.cmp cmp (.reg a) (.reg b)) yes no =>
+      if cmp matches .eq then exits else
+      if a == r.a && b == r.b then ⟨yes,no⟩ else if a == r.b && b == r.a then ⟨no,yes⟩ else exits
+    | _ => exits
+  guard ([done_,exits.less,exits.greater].eraseDups.all fun i => Optimizer.hiddenAt p i r.written)
+  return ⟨cap,done_,exits.less,exits.greater⟩
 
 def Prefix.terminal? (s : Prefix p head) : Option (Plan p head) := do
   let loop := s.loop

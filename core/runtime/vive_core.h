@@ -349,6 +349,15 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
+/* A constant-size first comparison can stay in the caller on early exits.
+   Hand the remaining fitted range to the target's lexicographic primitive. */
+static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
+    if (n < sizeof(uint64_t)) return (memcmp)(a, b, n);
+    int first = (memcmp)(a, b, sizeof(uint64_t));
+    if (first || n == sizeof(uint64_t)) return first;
+    return (memcmp)(a+sizeof(uint64_t), b+sizeof(uint64_t), n-sizeof(uint64_t));
+}
+
 /* The first unequal byte or the fitted end. Never load across the view.
    Check the first pair before issuing a full word on early-exit workloads. */
 static inline size_t vv_equal_prefix(const uint8_t *a, const uint8_t *b, size_t n) {

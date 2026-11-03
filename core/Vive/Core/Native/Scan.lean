@@ -23,8 +23,10 @@ def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
   let skip := match s.predicate with
     | .atom ⟨.eq, bound, _, false⟩ =>
       let key := e.arg bound
-      s!"const uint8_t *hit = {key} <= UINT8_MAX ? (const uint8_t *)(memchr)(data,(int){key},count) : NULL;\n" ++
-        "size_t n = hit ? (size_t)(hit-data) : count;"
+      s!"size_t n = count; if ({key} <= UINT8_MAX) " ++ "{ " ++
+        s!"if (*data == (uint8_t){key}) n=0; else " ++ "{ " ++
+        s!"const uint8_t *hit = (const uint8_t *)(memchr)(data+1,(int){key},count-1); " ++
+        "if (hit) n = (size_t)(hit-data); } }"
     | _ => if s.predicate.isAscii then "size_t n = vv_ascii_prefix(data,count);" else
       "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++
         accepts e s.predicate ++ ")) break; }"
@@ -36,6 +38,13 @@ def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
 def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
   let r := s.loop.reads
   let (a,b,pos) := (e.place r.left,e.place r.right,e.place r.index)
+  if let some order := s.order? then
+    let limit := e.arg order.limit
+    return String.intercalate "\n" ["{",s!"const uint64_t end = {limit};",
+      s!"if ({pos} < end && end <= {a}.len && end <= {b}.len) " ++ "{",
+      s!"const int cmp = vv_byte_order({a}.data+{pos}, {b}.data+{pos}, end-{pos});",
+      s!"if (cmp < 0) goto {Vive.C.label order.less}; if (cmp > 0) goto {Vive.C.label order.greater};",
+      s!"goto {Vive.C.label order.done_};", "}","}"]
   let limits := s.loop.latch.bound.limits.map fun n => s!"if (end > {e.arg n}) end = {e.arg n};"
   return String.intercalate "\n" <| ["{",s!"uint64_t end = {a}.len < {b}.len ? {a}.len : {b}.len;"] ++
     limits ++ [s!"if ({pos} < end) " ++ "{",s!"const size_t n = vv_equal_prefix({a}.data+{pos}, {b}.data+{pos}, end-{pos});",
