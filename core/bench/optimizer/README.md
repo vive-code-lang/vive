@@ -11,7 +11,9 @@ lake exe vive loops tests/integration/checked_optimizer/hosts.vive scan_status -
 
 Each worker profile reports source locations and checked PCs, induction and access facts, exit bindings, candidate costs, and the selection decision. The export root determines the reachable specializations and ABI. `--proc` accepts a source procedure, a typed instance such as `name<word>`, or its concrete symbol. Omit it to inspect every prepared worker. JSON includes the source-to-symbol mapping and distinguishes an export rejection from a requested instance outside that root. Saved work, setup and growth are selection estimates. Use the [performance suite](../../../benchmarks/README.md) for compile and native execution clocks.
 
-For a visible two-dimensional nest, `affineAssessments` records the projected addresses, dependence proofs and preferred order. Inspection also checks tile and interchange legality when the ordinary compiler kept an already contiguous traversal on cost grounds. `offers` records the alternatives the compiler actually considered for emission.
+In JSON, `affineAssessments` lists each projected axis, its upper bound, and the original access coefficients. It also explains whether adjacent stages can fuse while preserving their inner reductions. Inspection checks tile and interchange legality even when the compiler keeps an already contiguous traversal on cost grounds. `offers` lists the alternatives scored during the actual export.
+
+`baseAccessFacts` identifies accesses proved from checked entry windows before any loop guard. `storageFacts` gives the geometry guard for a hash-table probe and the occupied cell it proves. When an open boundary or an uncertified publisher keeps the cell check, the report names that reason.
 
 | What the compiler knows | What changes in the native program |
 | --- | --- |
