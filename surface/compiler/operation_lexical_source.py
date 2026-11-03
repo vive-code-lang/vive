@@ -37,8 +37,7 @@ class LexicalProbe:
         return dict(public=False, experimental=True, source_form='explicit-input lexical control',
             source_target=self.source.target.text, bound_literals=self.source.literals,
             extra_inputs=[{k: v for k, v in item.items() if k != 'token'} for item in self.source.inputs],
-            result_fields=list(self.plan.result_words), roles=[vars(f) for f in self.plan.boundary.formals],
-            ordinary_exits={edge: list(self.plan.boundary.roles(edge)) for edge in ('ok', 'err')},
+            result_fields=list(self.plan.result_words), **self.plan.boundary.boundary_fields(),
             resolved_calls=self.dependencies,
             limits='Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.')
 

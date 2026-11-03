@@ -60,9 +60,7 @@ class OperationForwardings(Checked):
         plan = self.operation_literal_units[name]
         return dict(public=False, source_target='core.'+plan.operation.procedure,
             bound_literals=dict(plan.literals),
-            roles=[dict(name=f.name, core_type=f.core_type, anchor=f.anchor,
-                        entry=f.entry, ok=f.ok, err=f.err) for f in plan.boundary.formals],
-            ordinary_exits={edge: list(plan.boundary.roles(edge)) for edge in ('ok', 'err')},
+            **plan.boundary.boundary_fields(),
             transport='private flat Core exits; no scalar Result tag, stored product or host grant',
             cleanup='no synthesized trap, cancellation, wait or finalizer')
 

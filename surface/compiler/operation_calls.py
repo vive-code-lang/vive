@@ -76,6 +76,12 @@ class Operation:
             raise ValueError('unknown occupancy edge')
         return tuple(f.name for f in self.formals if getattr(f, exit))
 
+    def boundary_fields(self):
+        """Public role metadata and the occupied slots on each ordinary exit."""
+        return dict(roles=[dict(name=f.name, core_type=f.core_type, anchor=f.anchor,
+                                entry=f.entry, ok=f.ok, err=f.err) for f in self.formals],
+                    ordinary_exits={edge: list(self.roles(edge)) for edge in ('ok', 'err')})
+
     def bind(self, actuals):
         if set(actuals) != {f.name for f in self.formals}:
             raise ValueError('bind every formal role exactly once')
