@@ -31,6 +31,7 @@ CASES = {
     "checked-lanes": Case("benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive", "combine", "combine", True),
     "sobel": Case("benchmarks/studies/ffmpeg/sobel_frames/rows.vive", "sobel_byte", "sobel_row", True),
     "planar": Case("benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive", "planar_band", "planar_direct"),
+    "hash-probe": Case("core/bench/hash-bound/words.vive", "constant_set", "policy_find"),
     "idct": Case("benchmarks/studies/core/range_planning/idct.vive", "idct_export", "jpeg_idct_equation"),
     "deep-nest": Case("", "probe", "probe"),
     "many-loops": Case("", "probe", "probe"),

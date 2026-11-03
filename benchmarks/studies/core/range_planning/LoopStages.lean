@@ -20,9 +20,35 @@ open Lean Vive.Core Vive.Core.Loops
     count := count + found.recurrences.size + found.accesses.size + (if found.trip.isSome then 1 else 0)
   return count
 
-@[noinline] private def schedule (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat :=
+@[noinline] private def inputFacts (program : Optimizer.Program) (root : String) : Nat := Id.run do
+  if program.procedures.all (·.loops.info.regions.isEmpty) then return 0
+  let words := Inputs.build program.graph root (some program.inputs)
+  let mut count := 0
+  for w in program.procedures do
+    for region in w.loops.info.regions do count := count + (words.atHeader w.proc region).length
+  return count
+
+@[noinline] private def recipes (inputs : InputPlan) (w : Optimizer.Procedure) : Nat :=
+  let found := Recipes.plan w.proc w.loops.info inputs (w.bounds.map (·.ordinary)) w.storedWords w.lowCandidates
+  (found.alternatives w.loops.info).size
+
+@[noinline] private def ordered (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat := Id.run do
+  if w.loops.info.regions.isEmpty then return 0
+  let defs := Definitions.build w.proc
+  let mut count := 0
+  for (r,f) in w.loops.info.regions.zip w.loops.facts do
+    let ordinary := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
+    if (Ordered.select graph effects w.proc r f defs ordinary).isSome then count := count + 1
+  return count
+
+@[noinline] private def lanes (effects : EffectPlan) (w : Optimizer.Procedure) : Nat :=
+  let candidates := (w.loops.info.regions.zip w.loops.facts).filterMap fun (r,f) => Lanes.plan? effects w.proc r f
+  (Lanes.withBackings w.proc effects candidates).foldl (fun n plan => n + plan.spans.length) 0
+
+@[noinline] private def schedule (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure)
+    (words : Region → List (Nat × UInt64)) : Nat :=
   if w.loops.info.regions.isEmpty then 0 else
-    (Affine.select graph w.proc w.loops.info w.loops.facts effects).foldl (fun n plan => n + plan.members.size) 0
+    (Affine.select graph w.proc w.loops.info w.loops.facts effects words).foldl (fun n plan => n + plan.members.size) 0
 
 @[noinline] private def selection (w : Optimizer.Procedure) :=
   (select w.loops .c .speed).chosen.foldl (fun n offer => n + offer.members.size) 0
@@ -53,12 +79,19 @@ def main (args : List String) : IO Unit := do
   let [w] := workers | throw (IO.userError s!"expected one instance of {instanceName}, found {workers.map (·.proc.decl.name)}")
   let input ← IO.mkRef w
   let graphInput ← IO.mkRef program.graph
+  let programInput ← IO.mkRef program
   let effects := EffectPlan.build program.graph program.inputs
+  let words := Std.HashMap.ofList ((w.loops.info.regions.zip w.loops.facts).toList.map
+    fun (r,f) => (r.header, f.guards))
   let rows := [
     ← clock rounds "topology" (do return topology (← input.get)),
+    ← clock rounds "root-literal-inputs" (do return inputFacts (← programInput.get) root),
     ← clock rounds "call-effects" (do return callEffects (← graphInput.get) program.inputs),
     ← clock rounds "scalar-facts" (do return scalarFacts (← input.get)),
-    ← clock rounds "affine-schedules" (do return schedule program.graph effects (← input.get)),
+    ← clock rounds "recipes" (do return recipes program.inputs (← input.get)),
+    ← clock rounds "ordered-schedules" (do return ordered program.graph effects (← input.get)),
+    ← clock rounds "lane-schedules" (do return lanes effects (← input.get)),
+    ← clock rounds "affine-schedules" (do return schedule program.graph effects (← input.get) (fun r => words.getD r.header [])),
     ← clock rounds "selection" (do return selection (← input.get))]
   let members := w.loops.info.regions.foldl (fun n r => n + r.members.size) 0
   let spans := w.loops.facts.foldl (fun n f => n + f.accesses.size) 0
@@ -68,4 +101,6 @@ def main (args : List String) : IO Unit := do
     ("pcs", toJson w.proc.code.size), ("loops", toJson w.loops.info.regions.size),
     ("irreducible", toJson w.loops.info.irreducible.size), ("loop_member_pcs", toJson members),
     ("span_facts", toJson spans), ("offered", toJson w.loops.offers.size),
+    ("storage_sites", toJson w.loops.storage.sites.size),
+    ("live_links", toJson (w.loops.storage.sites.countP (·.liveLinks))),
     ("accepted_affine_obligations", toJson dependencies)]).compress
