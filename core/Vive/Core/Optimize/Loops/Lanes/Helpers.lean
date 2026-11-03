@@ -1,0 +1,180 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Primitive
+import Vive.Core.Optimize.Loops.Effects
+import Vive.ControlFlow
+
+namespace Vive.Core.Loops.Lanes.Helpers
+
+private def refuses (p : CheckedProc) (pc : Nat) := p.code[pc]? matches some (.ret false)
+
+/-- Immediate postdominators on a helper's successful execution. A checked
+    primitive's refusal is handled by the original lap on replay. Both
+    comparison edges remain until an actual argument selects one. -/
+private def joins (p : CheckedProc) : Option (Array Nat) := do
+  let edges := p.code.map fun
+    | .jump next => [next]
+    | .step (.cmp ..) yes no =>
+      if yes == no || refuses p no then [yes] else if refuses p yes then [no] else [yes,no]
+    | .step _ yes _ => [yes]
+    | .ret _ | .fault => []
+  let layout ← ControlFlow.reversePostorder? edges
+  let exit := p.code.size
+  let mut parent := Array.replicate exit exit
+  for pc in layout.order.reverse do
+    let next := edges[pc]!
+    guard (next.all fun dst => layout.position pc < layout.position dst)
+    let a :: rest := next | continue
+    let mut common := a
+    for dst in rest do
+      let mut other := dst
+      while common != other do
+        if other == exit || (common != exit && layout.position common < layout.position other)
+        then common := parent[common]! else other := parent[other]!
+    parent := parent.set! pc common
+  return parent
+
+/-- Both arms of a dynamic branch may be evaluated before selecting a
+    result. Arithmetic that touches the FP environment and payload accesses
+    stay on a path selected before evaluating the lap. -/
+private def speculatable : Op → Bool
+  | .scalar _ s => !s.arithmetic && !(s matches .readOctet ..)
+  | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .move .. | .clear .. | .drop .. => true
+  | .divmod _ _ _ (.lit n) => n != 0
+  | _ => false
+
+/-- Predicates accumulated in one arm only constrain lanes taking that arm. -/
+private def conditionalTests (lap : Lap) (branch : Test) (tests : Array Test) : Lap := Id.run do
+  let mut s := lap
+  for test in tests do
+    let (s',ok) := s.value (.select test (.literal 1) (.literal 0))
+    let (s'',accepted) := s'.value (.select branch ok (.literal 1))
+    s := {s'' with body := {s''.body with tests := s''.body.tests.push ⟨.eq,accepted,.literal 1,true⟩}}
+  return s
+
+private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
+    (needed : Nat → Bool) : Lap := Id.run do
+  let mut s := lap
+  for i in [:yes.size] do
+    if !needed i then continue
+    match yes[i]!, no[i]! with
+    | some a, some b =>
+      let (next,v) := s.value (.select test a b)
+      s := next.bind i (some v)
+    | _,_ => s := s.bind i none
+  return s
+
+private def descriptor (ty : Ty) := ty == .bytes || ty == .mutbytes
+
+private structure Context where
+  effects : EffectPlan
+  accepts : Ty → Bool
+
+private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
+  let p ← c.effects.procedure? name
+  guard (p.decl.foreignSymbol.isNone && p.decl.slots.all fun slot => c.accepts slot.ty)
+  return p
+
+mutual
+
+/-- A branch rejoins the next shared instruction before interpretation
+    continues. The visit budget includes both arms and every nested call. -/
+private partial def walk (context : Context) (stack : List String) (p : CheckedProc)
+    (slots : Array Slot) (post : Thunk (Option (Array Nat))) (speculative : Bool)
+    (start stop : Nat) (lap : Lap) : Option Lap := do
+  let ty := fun (i : Nat) => slots[i]!.ty
+  let mut pc := start
+  let mut state := lap
+  while pc != stop do
+    guard (state.mapperSteps != 0)
+    state := {state with mapperSteps := state.mapperSteps - 1}
+    match p.code[pc]! with
+    | .ret true => guard (stop == p.code.size); return state
+    | .ret false | .fault => return ← none
+    | .jump next => pc := next
+    | .step (.cmp cmp a b) yes no =>
+      if yes == no then pc := yes; continue
+      let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
+      if let some take := test.constant? then
+        pc := if take then yes else no
+      else if refuses p no then
+        state ← state.test cmp a b true
+        pc := yes
+      else if refuses p yes then
+        state ← state.test cmp a b false
+        pc := no
+      else
+        let join := (← post.get)[pc]!
+        let prior := state.body.tests
+        let left ← walk context stack p slots post true yes join state
+        let fresh := {state with mapperSteps := left.mapperSteps, body := {left.body with tests := prior}}
+        let right ← walk context stack p slots post true no join fresh
+        let joined := {right with body := {right.body with tests := prior}}
+        let joined := conditionalTests joined test (left.body.tests.extract prior.size left.body.tests.size)
+        let joined := conditionalTests joined {test with takeTrue := false}
+          (right.body.tests.extract prior.size right.body.tests.size)
+        let needed := fun i => join != p.code.size ||
+          (i < p.decl.args.length && p.decl.liveOnExit true slots[i]!)
+        state := joinFrames joined left.frame right.frame test needed
+        pc := join
+    | .step (.call name [] args []) yes _ =>
+      guard (!stack.contains name)
+      let callee ← context.procedure? name
+      state ← enter context (name :: stack) speculative callee state args
+      pc := yes
+    | .step op yes _ =>
+      guard (!speculative || speculatable op)
+      state ← state.primitive ty op
+      pc := yes
+  return state
+
+private partial def enter (context : Context) (stack : List String) (speculative : Bool)
+    (p : CheckedProc) (caller : Lap) (args : List Nat) : Option Lap := do
+  guard (caller.mapperSteps != 0)
+  let slots := p.decl.slots.toArray
+  guard (args.Nodup && args.length == p.decl.args.length)
+  let mut state := {caller with frame := Array.replicate slots.size none, views := Array.replicate slots.size none}
+  for (actual,formal) in args.zipIdx do
+    if descriptor slots[formal]!.ty then
+      let view ← caller.views[actual]?.join
+      state := {state with views := state.views.set! formal (some view)}
+    else if slots[formal]!.live then
+      state := state.bind formal (← caller.read (.reg actual))
+  let post := Thunk.mk fun _ => do
+    guard (p.code.size ≤ caller.mapperSteps)
+    joins p
+  state ← walk context stack p slots post speculative 0 p.code.size state
+  let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
+  for (actual,formal) in args.zipIdx do
+    if slots[formal]!.ty.isScalar then
+      result := result.bind actual (if p.decl.liveOnExit true slots[formal]! then state.frame[formal]! else none)
+  return result
+
+end
+
+/-- Expand a demanded checked call into the enclosing lap's expression DAG.
+    Scalar outputs return to their own actuals and byte views keep their root. -/
+def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat) : Option Lap := do
+  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty⟩
+  enter context [name] false (← context.procedure? name) caller args
+
+/-- Evaluate a demanded ordinary word call with known live inputs. All results
+    use the checked success frame, including vacant formals. The fixed budget
+    counts executed instructions across calls and loop iterations. -/
+def wordOutputs? (effects : EffectPlan) (name : String) :
+    Option (Array (Option UInt64) → Option (Array (Option UInt64))) := do
+  let context : Context := ⟨effects, (· == .word)⟩
+  let p ← context.procedure? name
+  let actuals := List.range p.decl.args.length
+  return fun inputs => do
+    guard (inputs.size == actuals.length)
+    let start : Lap := {
+      frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
+    let result ← enter context [name] false p start actuals
+    guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
+      result.body.reads.isEmpty && result.body.store.isNone)
+    result.frame.mapM fun
+      | none => some none
+      | some (.literal n) => some (some n)
+      | _ => none
+
+end Vive.Core.Loops.Lanes.Helpers

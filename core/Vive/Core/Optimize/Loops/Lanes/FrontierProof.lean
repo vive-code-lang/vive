@@ -1,0 +1,158 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Proof
+
+namespace Vive.Core.Loops.Lanes
+
+private theorem insert_members (xs : List Nat) (s : Std.HashSet Nat) :
+    i ∈ xs.foldl (·.insert ·) s ↔ i ∈ s ∨ i ∈ xs := by
+  induction xs generalizing s with
+  | nil => simp
+  | cons a rest ih =>
+    rw [List.foldl_cons,ih,Std.HashSet.mem_insert,List.mem_cons]
+    simp only [beq_iff_eq]
+    constructor
+    · rintro ((eq | old) | tail)
+      · exact .inr (.inl eq.symm)
+      · exact .inl old
+      · exact .inr (.inr tail)
+    · rintro (old | eq | tail)
+      · exact .inl (.inr old)
+      · exact .inl (.inl eq.symm)
+      · exact .inr tail
+
+private theorem prepend_covered (step : NonfiniteStep) (later : NonfiniteFrontier) :
+    i ∈ (step.prepend later).covered ↔ i = step.result ∨ i ∈ step.parents ∨ i ∈ later.covered := by
+  simp only [NonfiniteStep.prepend,insert_members,Std.HashSet.mem_insert,beq_iff_eq]
+  constructor
+  · rintro ((eq | old) | parent)
+    · exact .inl eq.symm
+    · exact .inr (.inr old)
+    · exact .inr (.inl parent)
+  · rintro (eq | parent | old)
+    · exact .inl (.inl eq.symm)
+    · exact .inr parent
+    · exact .inl (.inr old)
+
+private theorem frontier_covers (steps : List NonfiniteStep) {bad : Nat → Prop}
+    (propagate : ∀ s ∈ steps, ∀ j ∈ s.parents, bad j → bad s.result)
+    (guards : ∀ i ∈ (steps.foldr NonfiniteStep.prepend {}).tests, ¬bad i) :
+    ∀ i ∈ (steps.foldr NonfiniteStep.prepend {}).covered, ¬bad i := by
+  induction steps with
+  | nil => simp
+  | cons step rest ih =>
+    let later := rest.foldr NonfiniteStep.prepend {}
+    have tail := ih (fun s member => propagate s (.tail _ member)) (by
+      intro i member
+      apply guards i
+      change i ∈ (if step.result ∈ later.covered then later.tests else later.tests.insert step.result)
+      split
+      · exact member
+      · exact Std.HashSet.mem_insert.mpr (.inr member))
+    have accepted : ¬bad step.result := by
+      by_cases seen : step.result ∈ later.covered
+      · exact tail _ seen
+      · apply guards step.result
+        simp [List.foldr,NonfiniteStep.prepend,later] at seen ⊢
+        simp [seen]
+    intro i member
+    rcases (prepend_covered step later).mp member with rfl | parent | other
+    · exact accepted
+    · exact fun wrong => accepted (propagate step (.head _) i parent wrong)
+    · exact tail _ other
+
+private theorem frontier_has_result {steps : List NonfiniteStep} (s : NonfiniteStep) (member : s ∈ steps) :
+    s.result ∈ (steps.foldr NonfiniteStep.prepend {}).covered := by
+  induction steps with
+  | nil => simp at member
+  | cons head tail ih =>
+    rw [List.foldr_cons,prepend_covered]
+    rcases List.mem_cons.mp member with rfl | later
+    · exact .inl rfl
+    · exact .inr (.inr (ih later))
+
+private abbrev Extends (before after : Array UInt64) :=
+  ∀ (i : Nat) (w : UInt64), before[i]? = some w → after[i]? = some w
+
+private theorem extends_push (vs : Array UInt64) (word : UInt64) : Extends vs (vs.push word) := by
+  intro i w found
+  have lt := (Array.getElem?_eq_some_iff.mp found).1
+  simpa [Array.getElem?_push,Nat.ne_of_lt lt] using found
+
+private abbrev runNodes (input : Inputs) (nodes : List Term) (initial : Array UInt64) :=
+  nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) initial
+
+private theorem completed (nodes : List Term) (got : runNodes input nodes before = some after) :
+    Extends before after ∧ after.size = before.size + nodes.length := by
+  induction nodes generalizing before with
+  | nil => cases got; simp [Extends]
+  | cons node rest ih =>
+    cases value : node.eval? input before with
+    | none => simp [runNodes,List.foldlM,value] at got
+    | some w =>
+      have tail := ih (before := before.push w) (by simpa [runNodes,List.foldlM,value] using got)
+      exact ⟨fun i x member => tail.1 i x (extends_push _ _ i x member),by simpa [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using tail.2⟩
+
+private theorem node_evaluated (nodes : List Term) (got : runNodes input nodes before = some after)
+    (atNode : nodes[i]? = some term) :
+    ∃ prior w, Extends prior after ∧ term.eval? input prior = some w ∧ after[before.size + i]? = some w := by
+  induction nodes generalizing before i with
+  | nil => simp at atNode
+  | cons head rest ih =>
+    cases value : head.eval? input before with
+    | none => simp [runNodes,List.foldlM,value] at got
+    | some w =>
+      have tail : runNodes input rest (before.push w) = some after := by simpa [runNodes,List.foldlM,value] using got
+      cases i with
+      | zero =>
+        simp at atNode; subst term
+        refine ⟨before,w,(completed _ got).1,value,?_⟩
+        exact (completed rest tail).1 before.size w (by simp)
+      | succ n =>
+        have found := ih tail (by simpa using atNode)
+        simpa [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using found
+
+/-- All executed IEEE arithmetic results pass the original nonfinite replay
+    checks when the selected frontier passes on the same evaluated lane DAG. -/
+theorem Body.nonfiniteChecks_cover (body : Body) (used : Array Bool) (p : IEEE.Precision)
+    (got : body.values? input = some values)
+    (guards : ∀ (i : Nat), (body.nonfiniteChecks used p)[i]? = some true → ∀ (w : UInt64), values[i]? = some w → ¬WordNonfinite p w)
+    (member : s ∈ body.nonfiniteSteps used p) (observed : values[s.result]? = some out) : ¬WordNonfinite p out := by
+  let steps := body.nonfiniteSteps used p
+  let bad := fun i : Nat => ∃ w, values[i]? = some w ∧ WordNonfinite p w
+  have ran : runNodes input body.terms.toList #[] = some values := by
+    simpa [runNodes,Body.values?,← Array.foldlM_toList] using got
+  have sizes : values.size = body.terms.size := by simpa using (completed _ ran).2
+  have checks : ∀ i ∈ (steps.foldr NonfiniteStep.prepend {}).tests, ¬bad i := by
+    intro i checked
+    rintro ⟨w,atI,nonfinite⟩
+    have present : i < body.terms.size := sizes ▸ (Array.getElem?_eq_some_iff.mp atI).1
+    apply guards i _ w atI nonfinite
+    rw [Array.getElem?_eq_getElem (by simpa [Body.nonfiniteChecks] using present)]
+    simpa [Body.nonfiniteChecks,steps] using (Std.HashSet.mem_iff_contains.mp checked)
+  intro violation
+  apply (frontier_covers steps ?_ checks s.result (frontier_has_result s member)) ⟨out,observed,violation⟩
+  intro step reached j parent
+  rintro ⟨x,atJ,nonfinite⟩
+  obtain ⟨⟨term,i⟩,inside,projected⟩ := List.mem_filterMap.mp reached
+  change (if used[i]! then term.nonfiniteStep? i p else none) = some step at projected
+  split at projected <;> try contradiction
+  have atNode : body.terms.toList[i]? = some term := List.mk_mem_zipIdx_iff_getElem?.mp inside
+  obtain ⟨prior,w,prefixOk,eval,atI⟩ := node_evaluated _ ran atNode
+  cases term <;> simp [Term.nonfiniteStep?] at projected
+  rename_i op
+  cases parents : nonfiniteInputs? p op with
+  | none => simp [parents] at projected
+  | some inputs =>
+    simp [parents] at projected
+    subst step
+    obtain ⟨v,mem,ref⟩ := List.mem_filterMap.mp parent
+    cases v <;> simp at ref
+    subst j
+    refine ⟨w,by simpa using atI,Term.nonfinite_of_input op parents mem ?_ eval⟩
+    intro source found
+    have same := prefixOk _ _ found
+    rw [atJ] at same
+    cases same
+    exact nonfinite
+
+end Vive.Core.Loops.Lanes

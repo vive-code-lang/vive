@@ -58,7 +58,7 @@ private def orderedOffer (plan : Ordered.Plan p) (index laps : Nat) (proved : Na
   ⟨r.header,.ordered,r.members,targets,cost,index⟩
 
 private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index laps : Nat) : Offer :=
-  let targets := if plan.body.store.isSome then [.c] else [.c,.rust]
+  let targets := if plan.supportsRust then [.c,.rust] else [.c]
   let work := plan.body.terms.size + plan.body.reads.size + plan.body.tests.size +
     plan.cursors.size + plan.reductions.size
   ⟨r.header,.lanes,r.members,targets,⟨laps*work,plan.spans.length+2,r.members.size+work⟩,index⟩
@@ -130,7 +130,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           offers := offers.push ⟨r.header,.span,r.members,[.c],cost,sharedSpans.size⟩
           sharedSpans := sharedSpans.push span
         ordered := ordered.push candidate
-      if let some candidate := Lanes.plan? effects p r f then
+      if let some candidate := Lanes.plan? effects p r f (inputWords r) then
         let grouped := !candidate.fittedMap && !candidate.fittedReduction
         let work := if grouped && known.any (· < Lanes.groupWidth) then 0 else laps
         offers := offers.push (lanesOffer candidate r lanes.size work)

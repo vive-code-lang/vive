@@ -1,0 +1,49 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Body
+
+namespace Vive.Core.Loops.Lanes
+
+/-- Clip an iteration count to the maximal non-wrapping prefix whose
+    complete elements fit. All capacity calculations subtract before dividing.
+    In the clipping branch, the first excluded cursor is at most the last
+    requested cursor, so the multiply that reconstructs it also fits. -/
+def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
+    (count : String := "lane_count") : String := Id.run do
+  let cursor := word (.reg s.cursor)
+  let literal := fun (n : Nat) => word (.lit n.toUInt64)
+  if s.unitByte then
+    let distance := s!"({extent} - {cursor})"
+    let offset := literal s.offset
+    let fits := if s.offset == 0 then s!"{cursor} <= {extent}"
+      else s!"{cursor} <= {extent} && {offset} <= {distance}"
+    return String.intercalate "\n" ["  {",s!"    const uint64_t available = {fits} ? {distance} - {offset} : 0;",
+      s!"    if ({count} > available) {count} = available;", "  }"]
+  let origin := s.base.elim (literal 0) fun i => word (.reg i)
+  let tail := literal (s.offset + s.layout.bytes)
+  let divide := fun (x : String) (divisor : Nat) =>
+    if divisor == 1 then x else s!"({x} / {literal divisor})"
+  let limit := divide s!"({extent} - {origin} - {tail})" s.scale
+  let first := divide cursor s.divisor
+  let last := divide s!"({cursor} + ({count} - 1))" s.divisor
+  let stop := if s.divisor == 1 then "(last_sample + 1)" else s!"((last_sample + 1) * {literal s.divisor})"
+  return String.intercalate "\n" [
+    s!"  if ({count} > UINT64_MAX - {cursor}) {count} = UINT64_MAX - {cursor};",
+    s!"  if ({count})" ++ " {",
+    s!"    if ({origin} > {extent} || {extent} - {origin} < {tail}) {count} = 0;",
+    "    else {",
+    s!"      const uint64_t last_sample = {limit};",
+    s!"      if ({first} > last_sample) {count} = 0;",
+    s!"      else if ({last} > last_sample) {count} = {stop} - {cursor};",
+    "    }", "  }"]
+
+/-- Resolve any outstanding read/write dependence on a nonempty, fitted
+    prefix. Byte widths and chroma sampling enter the envelope of each view. -/
+def Plan.cSeparationTests (plan : Plan p) (dst : Span) (count : String)
+    (place : Nat → String) (arg : Arg → String) (admitted : Bool) : List String :=
+  let range := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}, {s.envelopeExpr arg count}"
+  plan.body.reads.toList.eraseDups.filterMap fun src =>
+    if plan.needsSeparation src.view admitted then
+      some s!"!vv_byte_ranges_overlap({range src}, {range dst})"
+    else none
+
+end Vive.Core.Loops.Lanes

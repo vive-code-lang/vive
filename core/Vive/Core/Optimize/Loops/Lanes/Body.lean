@@ -1,97 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR
-import Vive.Core.IR.Comparison
-import Vive.Core.StoredWordPlan
+import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Loops.Lanes.Widths
+import Vive.Core.Optimize.Loops.Lanes.Frontier
 
-/-! Symbolic execution of one successful lap. A failed predicate resumes the
-original lap before any of its observable writes. Expression references point
-backwards into a compact DAG, so copies and shared subexpressions stay cheap. -/
 namespace Vive.Core.Loops.Lanes
-
-def groupWidth : Nat := 16
-
-inductive Value where
-  | literal (word : UInt64)
-  | input (slot : Nat)
-  | term (index : Nat)
-  deriving BEq, Inhabited, Repr
-
-structure Span where
-  view : Nat
-  cursor : Nat
-  offset : Nat := 0
-  deriving BEq, Inhabited, Repr
-
-/-- Every lane accepted by the subtraction-based range guard is a
-mathematical index inside the actual view, including a nonzero displacement. -/
-theorem Span.lane_fits (span : Span) {base extent width lane : Nat}
-    (fits : width ≤ extent - base - span.offset) (active : lane < width) :
-    base + span.offset + lane < extent := by omega
-
-/-- The strict distance guard is sufficient for all three supported source
-tests, including an equality-terminated or inclusive loop. -/
-theorem group_progress {start stop width lane : Nat}
-    (fits : width ≤ stop - start) (active : lane < width) :
-    start + lane < stop ∧ start + width ≤ stop := by omega
-
-structure Test where
-  cmp : Cmp
-  left : Value
-  right : Value
-  takeTrue : Bool
-  deriving Inhabited, Repr
-
-inductive Term where
-  | readByte (span : Span)
-  | extent (view : Nat)
-  | binary (op : Bin) (left right : Value)
-  | select (test : Test) (yes no : Value)
-  deriving Inhabited, Repr
-
-inductive Combine where
-  | add | xor
-  deriving BEq, Repr
-
-def Combine.binary : Combine → Bin
-  | .add => .add | .xor => .xor
-
-structure Reduction where
-  slot : Nat
-  op : Combine
-  value : Value
-  deriving Repr
-
-/-- A backing proof is either independent of the export ABI or relies on
-the byte-loan admission performed by that entry. -/
-inductive SeparationScope where
-  | always | admitted
-  deriving BEq, Repr
-
-structure Body where
-  terms : Array Term := #[]
-  tests : Array Test := #[]
-  reads : Array Span := #[]
-  store : Option (Span × Value) := none
-  readsAfterStore : Bool := false
-  deriving Inhabited, Repr
-
-/-- Original word inputs are unconstrained. The existing Core word bound
-transfer also applies to the acyclic lane DAG. -/
-def Value.boundArg (bounds : StoredWord.Bounds) : Value → Arg
-  | .literal n => .lit n
-  | .input _ => .reg bounds.size
-  | .term k => .reg k
-
-def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
-  | .readByte _ => 255
-  | .extent _ => StoredWord.wordMax
-  | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
-  | .select _ yes no => max (StoredWord.argBound bounds (yes.boundArg bounds))
-                            (StoredWord.argBound bounds (no.boundArg bounds))
-
-def Body.upperBounds (body : Body) : StoredWord.Bounds :=
-  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
 
 /-- A group enters at the source test and rejoins that same test with the
 last completed lap's values. Its span and predicate guards dominate the
@@ -104,6 +17,8 @@ structure Plan (p : CheckedProc) where
   body : Body
   wordBounds : Thunk StoredWord.Bounds
   bounds_eq : wordBounds.get = body.upperBounds
+  ranges : Thunk WordRanges
+  ranges_eq : ranges.get = body.wordRanges
   cursors : Array Nat
   reductions : Array Reduction
   writebacks : Array (Nat × Value)
@@ -126,123 +41,6 @@ def Reduction.lapLimit? (r : Reduction) (plan : Plan p) (bits : Nat) : Option Na
   let cap := r.upper plan
   if r.op == .add && bits < 64 && cap != 0 then some ((2^bits-1)/cap) else none
 
-private structure Lap where
-  body : Body := {}
-  frame : Array (Option Value)
-  mapperSteps : Nat
-
-private def Lap.read (lap : Lap) : Arg → Option Value
-  | .lit n => some (.literal n)
-  | .reg i => lap.frame[i]?.join
-
-private def Lap.bind (lap : Lap) (slot : Nat) (v : Option Value) : Lap :=
-  {lap with frame := lap.frame.set! slot v}
-
-private def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
-  {lap.bind slot (some (.term lap.body.terms.size)) with
-    body := {lap.body with terms := lap.body.terms.push node}}
-
-private def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
-  let t := ⟨cmp, ← lap.read x, ← lap.read y, yes⟩
-  return {lap with body := {lap.body with tests := lap.body.tests.push t}}
-
-private def supported : Bin → Bool
-  | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
-  | _ => false
-
-private def scalar (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
-  | .set d x => do return lap.bind d (← lap.read x)
-  | .bin op d x y => do
-    guard (supported op)
-    return lap.term d (.binary op (← lap.read x) (← lap.read y))
-  | .select cmp d x y a b => do
-    return lap.term d (.select ⟨cmp,← lap.read x,← lap.read y,true⟩ (← lap.read a) (← lap.read b))
-  | .move i d => do
-    guard (ty i == .word || ty i == .octet)
-    let v ← lap.read (.reg i)
-    return (lap.bind i none).bind d v
-  | .clear i | .drop i => do
-    guard (ty i == .word || ty i == .octet)
-    return lap.bind i none
-  | _ => none
-
-private def address (lap : Lap) (view : Nat) (index : Arg) : Option Span := do
-  match ← lap.read index with
-  | .input i => return ⟨view,i,0⟩
-  | .term k =>
-    match ← lap.body.terms[k]? with
-    | .binary .add (.input i) (.literal n) | .binary .add (.literal n) (.input i) =>
-      return ⟨view,i,n.toNat⟩
-    | _ => none
-  | _ => none
-
-/-- Follow one pure, successful callee path. Only comparisons whose other
-edge returns refusal can be deferred to scalar replay. The caller's other
-actuals and its callee's private locals remain distinct. -/
-private def mapper (effects : EffectPlan) : Nat → List String → String → Lap → List Nat → Option Lap
-  | 0, _, _, _, _ => none
-  | depth+1, active, name, caller, args => do
-    guard (!active.contains name && caller.mapperSteps != 0)
-    let callee ← effects.procedure? name
-    guard (callee.decl.foreignSymbol.isNone && args.Nodup && args.length == callee.decl.args.length)
-    let slots := callee.decl.slots.toArray
-    guard (slots.all fun s => s.ty == .word || s.ty == .octet)
-    unless active.isEmpty do
-      let summary := effects.summary name args.length
-      guard (summary.pure && !summary.mayFault && !summary.mayDiverge)
-    let ty := fun (i : Nat) => slots[i]!.ty
-    let mut state := {caller with frame := Array.replicate slots.size none}
-    for (a,j) in args.zipIdx do
-      if slots[j]!.live then state := state.bind j (← caller.read (.reg a))
-    let mut pc := 0
-    for _ in [:callee.code.size] do
-      guard (state.mapperSteps != 0)
-      state := {state with mapperSteps := state.mapperSteps - 1}
-      match ← callee.code[pc]? with
-      | .ret false | .fault => return ← none
-      | .ret true =>
-        let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
-        for (a,j) in args.zipIdx do
-          result := result.bind a (if callee.decl.liveOnExit true slots[j]! then state.frame[j]! else none)
-        return result
-      | .jump dst => pc := dst
-      | .step (.cmp cmp x y) yes no =>
-        if yes == no then pc := yes
-        else if callee.code[no]? matches some (.ret false) then
-          state ← state.test cmp x y true
-          pc := yes
-        else if callee.code[yes]? matches some (.ret false) then
-          state ← state.test cmp x y false
-          pc := no
-        else return ← none
-      | .step (.call child _ actuals []) yes _ =>
-        state ← mapper effects depth (name :: active) child state actuals
-        pc := yes
-      | .step op yes _ =>
-        state ← scalar state ty op
-        pc := yes
-    none
-
-private def lapStep (effects : EffectPlan) (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
-  | .byteLoad d view index .u8 | .octetLoad d view index .u8 => do
-    guard (ty view == .bytes || ty view == .mutbytes)
-    let span ← address lap view index
-    let next := lap.term d (.readByte span)
-    return {next with body := {next.body with
-      reads := next.body.reads.push span
-      readsAfterStore := next.body.readsAfterStore || next.body.store.isSome}}
-  | .len d view => do
-    guard (ty view == .bytes || ty view == .mutbytes)
-    return lap.term d (.extent view)
-  | .byteStore view index val .u8 => do
-    guard (lap.body.store.isNone)
-    let s ← address lap view index
-    let v ← lap.read val
-    let body := {lap.body with store := some (s,v), tests := lap.body.tests.push ⟨.le,v,.literal 255,true⟩}
-    return {lap with body}
-  | .call name _ args [] => mapper effects lap.mapperSteps [] name lap args
-  | op => scalar lap ty op
-
 private def reduction? (body : Body) (slot : Nat) : Value → Option Reduction
   | .term k => do
     let .binary op left right ← body.terms[k]? | none
@@ -263,10 +61,7 @@ private def independent (body : Body) (fixed : Nat → Bool) : Array Bool := Id.
   let mut out := #[]
   for node in body.terms do
     let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => out[k]!
-    out := out.push (match node with
-      | .readByte _ | .extent _ => true
-      | .binary _ x y => ok x && ok y
-      | .select t a b => ok t.left && ok t.right && ok a && ok b)
+    out := out.push (node.operands.all ok)
   return out
 
 private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation) (index limit : Arg) :
@@ -282,7 +77,7 @@ slot identity through copies. The lap's final transfer must make every read
 and guard a function of the ordinal and stable inputs. Independent reductions
 are the only additional loop-carried words that a group can update. -/
 private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (cmp : Cmp) (left right : Arg) (yes no : Nat)
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
     (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
   let taken := inside yes
@@ -294,10 +89,11 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let slots := p.decl.slots.toArray
   let ty := fun (i : Nat) => slots[i]!.ty
   let initial := slots.mapIdx fun i s =>
-    if s.ty == .word || s.ty == .octet then some (Value.input i) else none
+    if s.ty.isScalar then some ((known.lookup i).elim (.input i) Value.literal) else none
+  let views := slots.mapIdx fun i s => if s.ty == .bytes || s.ty == .mutbytes then some i else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
-  let mut lap : Lap := ⟨{},initial,64 + 4 * members.size⟩
+  let mut lap : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
   let mut pc := first
   for _ in [:members.size] do
     if pc == head then break
@@ -305,7 +101,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     match ← p.code[pc]? with
     | .jump dst => pc := dst
     | .step (.cmp c x y) next other =>
-      if next == other then pc := next
+      let t := Test.mk c (← lap.read x) (← lap.read y) true
+      if let some taken := t.constant? then pc := if taken then next else other
+      else if next == other then pc := next
       else if inside next && !inside other then
         lap ← lap.test c x y true
         pc := next
@@ -313,8 +111,11 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         lap ← lap.test c x y false
         pc := other
       else return ← none
+    | .step (.call name _ actuals []) next _ =>
+      lap ← Helpers.expand effects name lap actuals
+      pc := next
     | .step op next _ =>
-      lap ← lapStep effects lap ty op
+      lap ← lap.primitive ty op
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
@@ -329,23 +130,38 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     else writes := writes.push (i,v)
   guard (cursors.contains counter)
   let spans := lap.body.reads.toList ++ lap.body.store.toList.map Prod.fst
-  guard (spans.all fun s => cursors.contains s.cursor)
+  guard (spans.all fun s => cursors.contains s.cursor &&
+    s.base.all fun b => lap.frame[b]! == initial[b]! && !cursors.contains b)
   let fixed := fun (i : Nat) => lap.frame[i]! == initial[i]! || cursors.contains i
   if let .reg i := limit then guard (lap.frame[i]! == initial[i]!)
   let terms := independent lap.body fixed
+  for i in [:lap.body.terms.size] do
+    if lap.body.terms[i]!.changesFPStatus then guard terms[i]!
   let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => terms[k]!
   guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value) &&
     lap.body.tests.all (fun t => ok t.left && ok t.right) &&
     lap.body.store.all (fun (_,v) => ok v))
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
-  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,cursors,reductions,writes,[],⟨cmp,left,right,yes,no,h⟩⟩
+  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],⟨cmp,left,right,yes,no,h⟩⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) : Option (Plan p) :=
+    (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
   match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors cmp left right yes no h
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known cmp left right yes no h
   | _ => none
+
+def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
+  (value.range plan.ranges.get.facts).upper
+
+def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
+  (value.range plan.ranges.get.facts).radius < 2^31
+
+def Plan.hasFloat (plan : Plan p) : Bool :=
+  plan.body.terms.any fun term => match term with | .scalar _ => true | _ => false
+
+def Plan.supportsRust (plan : Plan p) : Bool :=
+  plan.body.store.isNone && !plan.hasFloat && plan.body.reads.all (·.unitByte)
 
 def Plan.spans (plan : Plan p) : List Span :=
   (plan.body.reads.toList ++ plan.body.store.toList.map Prod.fst).eraseDups
@@ -363,6 +179,19 @@ def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
 def Plan.fittedMap (plan : Plan p) : Bool :=
   plan.body.store.isSome && !plan.body.readsAfterStore && plan.body.tests.all (·.fitted plan.wordBounds.get)
 
+/-- Independent integer lanes can write a strided field only when successive
+    destinations are disjoint. Source/destination overlap is checked separately. -/
+def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
+  plan.body.store.any fun (dst,_) =>
+    dst.independentWrites && plan.reductions.isEmpty &&
+    (!dst.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
+    !plan.hasFloat && plan.fittedMap
+
+/-- Ordered maps need no alias solve. Group validation and independent packed
+    maps can avoid a runtime envelope test when custody proves separation. -/
+def Plan.needsBacking (plan : Plan p) : Bool :=
+  plan.body.store.isSome && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
+
 def Plan.needsSeparation (plan : Plan p) (view : Nat) (admitted : Bool) : Bool :=
   match plan.separated.lookup view with
   | some .always => false
@@ -370,7 +199,7 @@ def Plan.needsSeparation (plan : Plan p) (view : Nat) (admitted : Bool) : Bool :
   | none => true
 
 def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run do
-  if plan.fittedMap then return plan
+  unless plan.needsBacking do return plan
   let some (dst,_) := plan.body.store | return plan
   let mut separated : List (Nat × SeparationScope) := []
   for src in (plan.body.reads.toList.map (·.view)).eraseDups do
@@ -388,13 +217,14 @@ def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run
   let roots := tests.flatMap (fun t => [t.left,t.right]) ++
     plan.body.store.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
   let mut used := roots.foldl mark (Array.replicate plan.body.terms.size false)
+  -- Floating arithmetic can set the admitted FP environment even when no
+  -- register observes its result bits.
+  for i in [:used.size] do
+    if plan.body.terms[i]!.changesFPStatus then used := used.set! i true
   for n in [:used.size] do
     let i := used.size - 1 - n
     if used[i]! then
-      match plan.body.terms[i]! with
-      | .binary _ x y => used := mark (mark used x) y
-      | .select t a b => used := [t.left,t.right,a,b].foldl mark used
-      | _ => pure ()
+      used := plan.body.terms[i]!.operands.foldl mark used
   return used
 
 end Vive.Core.Loops.Lanes

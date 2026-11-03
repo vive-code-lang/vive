@@ -13,6 +13,8 @@ BIN = CORE / ".lake/build/bin"
 PCM = CORE.parent / "benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
 DUAL = CORE / "bench/hash-bound/dual.vive"
+TRANSFERS = CORE / "tests/integration/ordered_loops/transfers.vive"
+PLANAR = CORE.parent / "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive"
 
 
 def report(binary, source, root, instance, target):
@@ -36,18 +38,26 @@ def main():
     with TemporaryDirectory() as tmp:
         status, sobel = report(binary, sobel_source(CORE.parent, Path(tmp)), "sobel_icl", "sobel_row", "c")
     assert status == 0
-    preflights = [(p, o["preflight"]) for p in sobel["profiles"] for o in p["plan"]["offers"]
+    status, planar = report(binary, PLANAR, "planar_band", "planar_direct", "c")
+    assert status == 0
+    for worker in (sobel, planar):
+        assert any(o["kind"] == "lanes" and o["disposition"] == "selected"
+                   for profile in worker["profiles"] for o in profile["plan"]["offers"])
+
+    # An effectful call in the inner loop keeps the shared-span execution path.
+    status, spans = report(binary, TRANSFERS, "observe_spans", "shared_spans", "c")
+    assert status == 0
+    preflights = [(p, o["preflight"]) for p in spans["profiles"] for o in p["plan"]["offers"]
                   if o["kind"] == "span" and o["disposition"] == "selected"]
     assert preflights
     for profile, preflight in preflights:
         region = next(r for r in profile["plan"]["regions"] if r["header"] == preflight["entry"])
         sites = preflight["sites"]
-        assert sorted(s["view"] for s in sites) == ["bot"] * 3 + ["mid"] * 2 + ["top"] * 3
-        assert all(s["access"] == "read" and s["width"] == 1 for s in sites)
+        assert sorted((s["view"], s["access"], s["width"]) for s in sites) == [
+            ("dst", "write", 1), ("src", "read", 1)]
         assert all(s["edges"][1] in region["exits"] and s["edges"][0]["edge"] == f"^{s['pc']}.ok" for s in sites)
         ordinary = {f["pc"]: f["ordinary"] for f in profile["baseAccessFacts"]}
         assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
-        assert any(s["view"] == "dst" and ordinary[s["pc"]] for s in region["facts"]["spans"])
 
     instance = "policy_find<word,word,RotateBuilder>"
     status, dual = report(binary, DUAL, "simultaneous_history", instance, "c")

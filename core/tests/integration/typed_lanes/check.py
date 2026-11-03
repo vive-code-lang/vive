@@ -1,0 +1,184 @@
+"""Compare fused, split and refusing pixel maps with the checked interpreter and stock pixels."""
+import argparse
+import ctypes as ct
+from dataclasses import dataclass
+import os
+import platform
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+sys.path.insert(0, str(CORE.parent))
+from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source
+
+
+@dataclass
+class Frame:
+    name: str
+    reads: tuple[bytes, ...]
+    dst: bytes
+    words: tuple[int, ...]
+    ok: bool
+    after: bytes
+    result: int | None = None
+
+
+def sobel_frames():
+    for n in (0, 1, 15, 16, 17, 31, 32, 33):
+        # A flat top/middle and a bottom row of threes gives magnitude exactly 12.
+        rows = bytes(n + 2), bytes(n + 2), bytes([3]) * (n + 2)
+        dst = bytes([173]) * n
+        for name, rounded in (("sobel_byte", 1), ("sobel_icl", 0)):
+            # The rounded product cancels to 1. The fused result is 1 - 2^-21.
+            yield Frame(name, rows, dst, (0, 1, 2, 0x3f800001, 0xc1300002),
+                        True, bytes([rounded]) * n)
+        for bias in (0xbf800000, 0x7fc12345, 0x7f800000):
+            # FFmpeg saturates an indefinite conversion on full unsigned groups
+            # and maps it to zero in the signed scalar tail.
+            bulk = n // 16 * 16
+            yield Frame("sobel_icl", rows, dst, (0, 1, 2, 0, bias),
+                        True, bytes([255]) * bulk + bytes(n - bulk))
+    n = 33
+    dst = bytes([173]) * n
+    for short_view in range(3):
+        rows = [bytes(n + 2), bytes(n + 2), bytes([3]) * (n + 2)]
+        rows[short_view] = rows[short_view][:19]
+        yield Frame("sobel_icl", tuple(rows), dst, (0, 1, 2, 0, 0xbf800000),
+                    False, bytes([255]) * 17 + dst[17:])
+    rows = (bytes(n + 2),) * 3
+    for words in ((2**64 - 1, 1, 2, 0, 0), (0, 1, 2, 2**32, 0)):
+        yield Frame("sobel_icl", rows, dst, words, False, dst)
+
+
+def map_frames():
+    dst = bytes([173]) * 33
+    source = bytes([3]) * 17 + bytes((0, 2, 6)) + bytes([3]) * 13
+    yield Frame("exponent_map", (source,), dst, (0, 0xc0000000), True,
+                bytes([127]) * 17 + bytes((255, 0, 128)) + bytes([127]) * 13)
+    for origin, byte, exponent in ((2**32-1, 1, 143), (2**64-1, 0, 159)):
+        yield Frame("exponent_map", (bytes([byte]) * 33,), dst, (origin, 0), True, bytes([exponent]) * 33)
+    yield Frame("carried_fenv", (bytes([1]) * 33,), dst, (), True, bytes([1]) * 33)
+    folded = bytes([252]) * 17 + bytes([3]) * 16
+    yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
+    yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])
+    src = bytes((3, 252)) * 17
+    # Both branches feed sqrt(1). The rejected marker is only tested in the low branch.
+    yield Frame("sample_map", (src,), dst, (33, 252, 0xc0000000), True, bytes([127]) * 33)
+    for first in (0, 1, 15, 16, 17, 32):
+        src = bytes([3]) * first + bytes(33 - first)
+        yield Frame("sample_map", (src,), dst, (33, 0, 0xc0000000),
+                    False, bytes([127]) * first + dst[first:])
+
+
+def packed_frames():
+    mask = 2**64 - 1
+    for size, first, stop, read_base, write_base in (
+        (144, 1, 19, 0, 64),       # odd chroma phase with disjoint physical ranges
+        (65, 0, 17, 0, 0),         # final field has only its first byte in range
+        (128, 0, 32, 1, 0),        # earlier packed writes feed later scalar reads
+        (80, 2, 9, mask, mask-7),  # both wrapped origins land inside the view
+    ):
+        initial = bytes((37*i + 19) % 256 for i in range(size))
+        after = bytearray(initial)
+        ok = True
+        for i in range(first, stop):
+            src = (read_base + (i >> 1)) & mask
+            dst = (write_base + 4*i) & mask
+            if src >= size or dst + 4 > size:
+                ok = False
+                break
+            after[dst:dst+4] = bytes((after[src], 0x11, 0x22, 0x33))
+        yield Frame("packed_cells", (), initial, (first, stop, read_base, write_base), ok, bytes(after))
+
+
+def planar_frames():
+    fixtures = CORE.parent / "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar"
+    frame = (fixtures / "yuv420-rgb0.input").read_bytes()
+    stock = (fixtures / "yuv420-rgb0.stock").read_bytes()
+    # Extend two stock rows to an odd width and pad their physical pitches.
+    y = frame[:16] + b"\xf1\xf2\xf3" + frame[16:32] + b"\xf4"
+    u, v = frame[192:200] + b"\xf5", frame[240:248] + b"\xf6"
+    dst = bytes([173]) * 140
+    yield Frame("planar_rows", (y, u, v), dst, (), True,
+                stock[:64] + dst[64:72] + stock[64:128] + dst[136:], 140)
+    for reads, out in (((y, u[:-1], v), dst), ((y, u, v), dst[:-1])):
+        yield Frame("planar_rows", reads, out, (), False, out)
+
+
+def run(source, cases, work, binary, lake, cc):
+    names = sorted({f.name for f in cases})
+    args = [arg for name in names for arg in (name, "vive_test_" + name)]
+    subprocess.run([binary / "nativeC", "export-many", source, work, *args], check=True)
+    units = [work / ("vive_test_" + name + ".c") for name in names]
+    if "sample_map" in names:
+        units.append(HERE / "float_state.c")
+    lib = work / (source.stem + ".so")
+    arch = platform.machine().lower()
+    target = "-mcpu=native" if arch in ("arm64", "aarch64") else "-march=native"
+    subprocess.run([cc, "-std=c11", "-O3", target, "-shared", "-fPIC", "-pthread", "-I", CORE / "runtime",
+                    *units, CORE / "runtime/runtime.c", "-lm", "-o", lib], check=True)
+    image = ct.CDLL(str(lib))
+
+    def encode(values):
+        return ",".join(map(str, values)) or "-"
+
+    records = []
+    for f in cases:
+        returns_word = f.name == "planar_rows"
+        call = getattr(image, "vive_test_" + f.name)
+        call.argtypes = [ct.c_void_p, ct.c_size_t] * (len(f.reads) + 1) + [ct.c_uint64] * len(f.words)
+        if returns_word:
+            call.argtypes += [ct.POINTER(ct.c_uint64)]
+        call.restype = ct.c_bool
+        inputs = (*f.reads, f.dst)
+        buffers = [ct.create_string_buffer(b"\xa9" + data + b"\xef") for data in inputs]
+        views = [arg for data, buf in zip(inputs, buffers) for arg in (ct.byref(buf, 1), len(data))]
+        word = ct.c_uint64(0xfeed)
+        ok = call(*views, *f.words, *([ct.byref(word)] if returns_word else []))
+        assert ok == f.ok and word.value == (0xfeed if f.result is None else f.result), (f.name, f.words)
+        for buf, expected in zip(buffers, (*f.reads, f.after)):
+            assert buf.raw == b"\xa9" + expected + b"\xef\0", (f.name, f.words)
+        status = str(int(f.ok)) if f.result is None else f"1/{f.result}"
+        records.append(" ".join((f.name, "/".join(map(encode, f.reads)) or "_", encode(f.dst),
+                                 encode(f.words) if f.words else "_", status, encode(f.after))))
+    data = work / (source.stem + ".frames")
+    data.write_text("\n".join(records) + "\n")
+    subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", source, data],
+                   cwd=CORE, check=True)
+    if "sobel_icl" in names:
+        # The public byte-loan adapter rejects overlap before any store.
+        call = image.vive_test_sobel_icl
+        a, b, c = (ct.create_string_buffer(bytes([3]) * 35) for _ in range(3))
+        before = a.raw
+        assert not call(a, 35, b, 35, c, 35, ct.byref(a, 1), 33, 0, 1, 2, 0, 0)
+        assert a.raw == before
+    if "sample_map" in names:
+        image.refusal_preserves_fp_state.restype = ct.c_bool
+        assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
+        image.committed_domain_matches_libm.restype = ct.c_bool
+        assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
+        image.carried_sqrt_sets_invalid.restype = ct.c_bool
+        assert image.carried_sqrt_sets_invalid(), "lost the FP effect of a dropped loop-carried sqrt"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
+    parser.add_argument("--lake", default=os.environ.get("LAKE", "lake"))
+    parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="vive-typed-lanes-") as tmp:
+        work = Path(tmp)
+        sobel = write_source(CORE.parent, work)
+        # The checked helpers keep their source bodies but get independent names.
+        sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
+                         .replace("sobel_pixel", "edge_magnitude"))
+        run(sobel, list(sobel_frames()), work, args.bin_dir, args.lake, args.cc)
+        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
+
+
+if __name__ == "__main__":
+    main()

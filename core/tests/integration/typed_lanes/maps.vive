@@ -1,0 +1,111 @@
+import ../../../../ports/ffmpeg/swscale/planar.vive
+
+private proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
+  locals sample:f32 shifted:f32 root:f32 bits:word
+  fp.of_word sample distance
+  fp.add shifted sample bias
+  fp.sqrt root shifted
+  fp.bits bits root
+  shr value bits 23
+  and value value 255
+  return ok
+end
+
+proc exponent_map in src:bytes dst:mutbytes origin:word bias_bits:word ok = err =
+  locals pos:word stop:word byte:word value?:word bias:f32
+  fp.from_bits bias bias_bits ?
+  bytes.len stop dst
+  set pos 0
+head: lt pos stop else done
+  bytes.load byte src pos ?
+  add byte byte origin
+  call sample_exponent byte bias value ?
+  bytes.store dst pos value ?
+  drop value
+  add pos pos 1
+  jump head
+done: return ok
+end
+
+# Both arms produce the input to one FP expression. Only the low arm may refuse.
+private proc fold_byte in x:word reject:word distance?:word ok = distance err =
+  lt x 128 -> low high
+low: eq x reject -> refused copy
+copy: set distance x
+  jump measure
+high: sub distance 255 x
+measure: return ok
+refused: return err
+end
+
+proc sample_map in src:bytes dst:mutbytes stop:word reject:word bias_bits:word ok = err =
+  locals pos:word byte:word distance?:word value?:word bias:f32
+  fp.from_bits bias bias_bits ?
+  set pos 0
+head: lt pos stop else done
+  bytes.load byte src pos ?
+  call fold_byte byte reject distance ?
+  call sample_exponent distance bias value ?
+  drop distance
+  bytes.store dst pos value ?
+  drop value
+  add pos pos 1
+  jump head
+done: return ok
+end
+
+proc conditional_map in src:bytes dst:mutbytes reject:word ok = err =
+  locals pos:word stop:word byte:word value?:word
+  bytes.len stop dst
+  set pos 0
+head: lt pos stop else done
+  bytes.load byte src pos ?
+  call fold_byte byte reject value ?
+  bytes.store dst pos value ?
+  drop value
+  add pos pos 1
+  jump head
+done: return ok
+end
+
+# 4:2:0 requires room for nine chroma samples, writes eight pixel pairs,
+# and leaves the odd final pixel and physical row padding untouched.
+proc planar_rows in y:bytes u:bytes v:bytes dst:mutbytes written?:word ok = written err =
+  call sws_planar_rgb y u v dst 0 2 2 1 0 0 17 2 19 11 11 72 written ?
+  return ok
+end
+
+# The same backing can feed a later lane from a byte of an earlier packed store.
+proc packed_cells in data:mutbytes cursor:word stop:word read_base:word write_base:word ok = err =
+  locals pos:word byte:word value:word
+head: lt cursor stop else done
+  shr pos cursor 1
+  add pos pos read_base
+  bytes.load byte data pos ?
+  shl value byte 24
+  or value value 0x112233
+  mul pos cursor 4
+  add pos pos write_base
+  bytes.write data pos u32be value ?
+  add cursor cursor 1
+  jump head
+done: return ok
+end
+
+# The first lap has sqrt(+1); subsequent laps have sqrt(-1).
+proc carried_fenv in src:bytes dst:mutbytes ok = err =
+  locals i:word n:word value:word previous:f32 discarded?:f32
+  set i 0
+  bytes.len n src
+  fp.from_bits previous 0x3f800000 ?
+loop: lt i n else done
+  bytes.load value src i ?
+  fp.sqrt discarded previous
+  drop discarded
+  fp.of_word previous value
+  fp.neg previous previous
+  bytes.store dst i value ?
+  add i i 1
+  jump loop
+done: return ok
+end

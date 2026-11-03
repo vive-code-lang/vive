@@ -446,7 +446,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ (← LoopOrdered.render e plans mode plan) ++ "\n" ++ original)
       | some .lanes => do
         let some plan := e.loops.lanesAt? choice i | unreachable!
-        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans) ++ "\n" ++ original)
+        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix) ++ "\n" ++ original)
       | some .affine => do
         let some plan := e.loops.affineAt? choice i | unreachable!
         pure (gate ++ (← affineLoop e plan original plans))

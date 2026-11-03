@@ -1,0 +1,205 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR
+import Vive.Core.IR.Comparison
+import Vive.Core.StoredWordPlan
+import Vive.Core.IR.Operands
+import Vive.Core.Optimize.Loops.Lanes.Access
+
+namespace Vive.Core.Loops.Lanes
+
+def groupWidth : Nat := 16
+
+inductive Value where
+  | literal (word : UInt64)
+  | input (slot : Nat)
+  | term (index : Nat)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- The strict distance guard is sufficient for all three supported source
+tests, including an equality-terminated or inclusive loop. -/
+theorem group_progress {start stop width lane : Nat}
+    (fits : width ≤ stop - start) (active : lane < width) :
+    start + lane < stop ∧ start + width ≤ stop := by omega
+
+structure Test where
+  cmp : Cmp
+  left : Value
+  right : Value
+  takeTrue : Bool
+  deriving Inhabited, Repr
+
+inductive Term where
+  | read (span : Span)
+  | scalar (op : ScalarOp Value Value)
+  | extent (view : Nat)
+  | binary (op : Bin) (left right : Value)
+  | magnitude (word : Value)
+  | select (test : Test) (yes no : Value)
+  deriving Inhabited, Repr
+
+inductive Combine where
+  | add | xor
+  deriving BEq, Repr
+
+def Combine.binary : Combine → Bin
+  | .add => .add | .xor => .xor
+
+structure Reduction where
+  slot : Nat
+  op : Combine
+  value : Value
+  deriving Repr
+
+/-- A backing proof is either independent of the export ABI or relies on
+the byte-loan admission performed by that entry. -/
+inductive SeparationScope where
+  | always | admitted
+  deriving BEq, Repr
+
+structure Body where
+  terms : Array Term := #[]
+  tests : Array Test := #[]
+  reads : Array Span := #[]
+  store : Option (Span × Value) := none
+  readsAfterStore : Bool := false
+  deriving Inhabited, Repr
+
+/-- Original word inputs are unconstrained. The existing Core word bound
+transfer also applies to the acyclic lane DAG. -/
+def Value.boundArg (bounds : StoredWord.Bounds) : Value → Arg
+  | .literal n => .lit n
+  | .input _ => .reg bounds.size
+  | .term k => .reg k
+
+def Test.isMinimum (test : Test) (yes no : Value) : Bool :=
+  match test.cmp with
+  | .eq => false
+  | .lt | .le =>
+    if test.takeTrue then yes == test.left && no == test.right
+    else yes == test.right && no == test.left
+
+/-- Binary32 arithmetic writes the 32 raw result bits into its Core home. -/
+def scalarCap : ScalarOp S W → Nat
+  | .ofWord .binary32 _ | .convert _ .binary32 _ | .neg .binary32 _ | .sqrt .binary32 _
+  | .binary .binary32 .. | .fma .binary32 .. => 0xffffffff
+  | _ => StoredWord.wordMax
+
+def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
+  | .read s => s.layout.maxValue.toNat
+  | .scalar op => scalarCap op
+  | .extent _ => StoredWord.wordMax
+  | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
+  | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
+  | .select test yes no =>
+    let a := StoredWord.argBound bounds (yes.boundArg bounds)
+    let b := StoredWord.argBound bounds (no.boundArg bounds)
+    if test.isMinimum yes no then min a b else max a b
+
+def Body.upperBounds (body : Body) : StoredWord.Bounds :=
+  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
+
+structure Lap where
+  body : Body := {}
+  frame : Array (Option Value)
+  views : Array (Option Nat)
+  cursors : Array Nat
+  mapperSteps : Nat
+
+def Lap.read (lap : Lap) : Arg → Option Value
+  | .lit n => some (.literal n)
+  | .reg i => lap.frame[i]?.join
+
+def Lap.bind (lap : Lap) (slot : Nat) (v : Option Value) : Lap :=
+  {lap with frame := lap.frame.set! slot v}
+
+def Test.constant? (test : Test) : Option Bool := do
+  if test.left == test.right then return test.cmp.eval 0 0 == test.takeTrue
+  let .literal x := test.left | none
+  let .literal y := test.right | none
+  return test.cmp.eval x y == test.takeTrue
+
+/-- Floating arithmetic is observable even when its returned bits are dead. -/
+def Term.changesFPStatus : Term → Bool
+  | .scalar op => op.arithmetic
+  | _ => false
+
+def Term.operands : Term → List Value
+  | .read _ | .extent _ => []
+  | .binary _ a b => [a,b]
+  | .magnitude x => [x]
+  | .select test a b => [test.left,test.right,a,b]
+  | .scalar op =>
+    let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
+    ((op.traverse collect collect).run []).2
+
+def wordMagnitude (word : UInt64) : UInt64 :=
+  if word ≤ 0 - word then word else 0 - word
+
+private def Body.negates (body : Body) (value base : Value) : Bool :=
+  match value with
+  | .term i =>
+    match body.terms[i]? with
+    | some (.binary .sub (.literal 0) x) => x == base
+    | _ => false
+  | _ => false
+
+/-- Add one symbolic operation. Constant and identity copies retain
+    their source value and need no node in the lane program. -/
+def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
+  let mut term := node
+  match node with
+  | .binary op (.literal x) (.literal y) => return (lap, .literal (op.eval x y))
+  | .select t yes no =>
+    if yes == no then return (lap, yes)
+    if let some taken := t.constant? then return (lap, if taken then yes else no)
+    if t.isMinimum yes no then
+      if lap.body.negates no yes then term := .magnitude yes
+      else if lap.body.negates yes no then term := .magnitude no
+  | _ => pure ()
+  return ({lap with body := {lap.body with terms := lap.body.terms.push term}}, .term lap.body.terms.size)
+
+def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
+  let (next,v) := lap.value node
+  next.bind slot v
+
+def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
+  let t := Test.mk cmp (← lap.read x) (← lap.read y) yes
+  if let some holds := t.constant? then
+    guard holds
+    return lap
+  return {lap with body := {lap.body with tests := lap.body.tests.push t}}
+
+private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap := do
+  let reg := fun i => lap.read (.reg i)
+  match op with
+  | .copy i | .wordOfOctet i | .wordOfBool i | .bits _ i =>
+    return lap.bind d (← reg i)
+  | .boolSet b => return lap.bind d (some (.literal (if b then 1 else 0)))
+  | .boolXor a b => return lap.term d (.binary .xor (← reg a) (← reg b))
+  | .octetOfWord w | .fromBits .binary32 w =>
+    let limit := match op with | .octetOfWord _ => 255 | _ => 0xffffffff
+    let tested ← lap.test .le w (.lit limit) true
+    return tested.bind d (← lap.read w)
+  | .fromBits .binary64 w => return lap.bind d (← lap.read w)
+  | .readOctet _ => none
+  | _ =>
+    let typed ← op.traverse reg lap.read
+    return lap.term d (.scalar typed)
+
+def Lap.scalar (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
+  | .set d x => do return lap.bind d (← lap.read x)
+  | .bin op d x y => do
+    return lap.term d (.binary op (← lap.read x) (← lap.read y))
+  | .select cmp d x y a b => do
+    return lap.term d (.select ⟨cmp,← lap.read x,← lap.read y,true⟩ (← lap.read a) (← lap.read b))
+  | .scalar d op => lap.scalarOp d op
+  | .move i d => do
+    guard ((ty i).isScalar)
+    let v ← lap.read (.reg i)
+    return (lap.bind i none).bind d v
+  | .clear i | .drop i => do
+    guard ((ty i).isScalar)
+    return lap.bind i none
+  | _ => none
+
+end Vive.Core.Loops.Lanes

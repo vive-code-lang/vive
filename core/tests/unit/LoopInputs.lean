@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.Loops.Inputs
+import Vive.Core.Optimize.Loops.Lanes.Helpers
 
 open Vive.Core Vive.Core.Loops
 
@@ -45,3 +46,31 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
 #guard observed 7 7 (dispatch := true) == some 3
 #guard observed 8 8 (dispatch := true) == some 11
 #guard observed 7 8 (dispatch := true) == none
+
+/-- An unknown host input need not hide a closed call elsewhere in the root.
+    Both successful result homes feed the same header value. -/
+private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
+  let root : Proc := {(default : Proc) with
+    name := "root", args := [word "host"]
+    locals := ["n","d","q","r","sum"].map (word · false), yes := ["host"], no := ["host"]}
+  let division : Proc := {(default : Proc) with
+    name := "divide"
+    args := [word "n",word "d",word "q" false,word "r" false],
+    yes := ["n","d","q","r"], no := ["n","d"]}
+  let calls := SSA.signatures [root,division]
+  let helper := CheckedProc.ofCode division #[
+    .step (.divmod 2 3 (.reg 0) (.reg 1)) 1 2, .ret true, .ret false] (calls := calls)
+  let entry := CheckedProc.ofCode root #[
+    .step (.set 1 (.lit 11)) 1 1, .step (.set 2 (divisor.elim (.reg 0) (fun n => .lit n))) 2 2,
+    .step (.call "divide" [] [1,2,3,4] []) 3 7, .step (.bin .add 5 (.reg 3) (.reg 4)) 4 4,
+    .step (.cmp .lt (.reg 0) (.reg 5)) 5 6, .jump 4, .ret true, .ret false] (calls := calls)
+  let graph : Checked := {records := [], procs := [entry,helper]}
+  let retained := InputPlan.analyze graph
+  let effects := EffectPlan.build graph retained
+  let inputs := Inputs.build graph root.name (some retained) (Lanes.Helpers.wordOutputs? effects)
+  let loop ← (discover entry).regions[0]?
+  (inputs.atHeader entry loop).lookup 5
+
+#guard quotientAndRemainder (some 4) == some 5
+#guard quotientAndRemainder (some 0) == none
+#guard quotientAndRemainder none == none

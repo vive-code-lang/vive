@@ -119,7 +119,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty)
-    then Loops.Inputs.build called.graph root (some inputs) else {}
+    then Loops.Inputs.build called.graph root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
   let storage := Thunk.mk fun _ => Loops.Storage.prepare called.graph root effects bounds
   let procedures := workers.map fun ⟨w,info⟩ =>
     plan called.graph inputs effects storage wordInputs w info (bounds.get! w.proc.decl.name)

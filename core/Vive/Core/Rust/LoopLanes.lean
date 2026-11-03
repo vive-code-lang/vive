@@ -26,7 +26,8 @@ private def renderReads (plan : Plan p) : String := Id.run do
     word := arg, binary := binaryExpr, compare := comparison,
     choose := fun c x y => "if " ++ c ++ " { " ++ x ++ " } else { " ++ y ++ " }",
     narrow := fun width x => s!"({x} as u{width})",
-    read := fun view i => s!"u64::from(v{view}[{i} as usize])", extent := fun view => s!"(v{view}.len() as u64)" }
+    scalar := fun _ => unreachable!,
+    read := fun _ view i => s!"u64::from(v{view}[{i} as usize])", extent := fun view => s!"(v{view}.len() as u64)" }
   let fitted := plan.fittedReduction
   let width := if fitted then "lane_count" else toString groupWidth
   let mutable := if fitted then "" else "mut "
@@ -57,7 +58,7 @@ private def renderReads (plan : Plan p) : String := Id.run do
   for (node,i) in plan.body.terms.toList.zipIdx do
     if used[i]! then
       let expr := match node with
-        | .readByte span =>
+        | .read span =>
           let source := plan.body.reads.toList.idxOf span
           if fitted && source == 0 then "u64::from(first_byte)"
           else s!"u64::from(lane_src{source}[lane as usize])"
@@ -77,6 +78,6 @@ private def renderReads (plan : Plan p) : String := Id.run do
   return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
 
 def render (plan : Plan p) : Option String :=
-  if plan.body.store.isNone then some (renderReads plan) else none
+  if plan.supportsRust then some (renderReads plan) else none
 
 end Vive.Core.Rust.LoopLanes

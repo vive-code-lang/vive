@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.Frames
+import Vive.Core.Native.SignedLanes
 import Vive.Core.CallEffects
 
 namespace Vive.Core.Native
@@ -52,6 +53,9 @@ def Module.lower (optimized : Optimizer.Program) (layout : Layout) (inputs : Inp
       fpEnvironment := (← proc.reachable).any fun
         | (.step (.scalar _ op) .., _) => op.arithmetic
         | _ => false
+  if widths.contains .u64 && !widths.contains .u32 &&
+      optimized.procedures.any (fun worker => worker.loops.lanes.any SignedLanes.needsShift32) then
+    widths := widths.push .u32
   let faulty ← graph.faultingProcs
   return {
     graph, layout, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,

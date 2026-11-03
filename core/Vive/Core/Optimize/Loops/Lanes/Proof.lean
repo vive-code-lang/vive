@@ -16,7 +16,12 @@ structure Inputs where
   ordinal : Nat
 
 def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
-  let word ← (readArg input.slots (.reg slot)).toOption
+  let actual ← (liveAt input.slots slot).toOption
+  let word ← match actual with
+    | .word w => some w
+    | .octet b => some b.toUInt64
+    | .fp _ raw => some raw.toNat.toUInt64
+    | _ => none
   if !input.cursors.contains slot then return word
   let index := word.toNat + input.ordinal
   guard (index < UInt64.size)
@@ -24,8 +29,9 @@ def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
 
 def Span.address? (span : Span) (input : Inputs) : Option (ByteView × UInt64) := do
   let view ← (readByteView input.slots span.view).toOption
-  let index := (← input.word span.cursor).toNat + span.offset
-  guard (index < UInt64.size && index < view.length)
+  let origin ← span.base.elim (some 0) input.word
+  let index := span.indexAt origin.toNat (← input.word span.cursor).toNat
+  guard (index < UInt64.size && index + span.layout.bytes ≤ view.length)
   return (view, index.toUInt64)
 
 def Value.eval? (input : Inputs) (terms : Array UInt64) : Value → Option UInt64
@@ -36,15 +42,116 @@ def Value.eval? (input : Inputs) (terms : Array UInt64) : Value → Option UInt6
 def Test.eval? (test : Test) (input : Inputs) (terms : Array UInt64) : Option Bool := do
   return test.cmp.eval (← test.left.eval? input terms) (← test.right.eval? input terms) == test.takeTrue
 
+private def raw (p : IEEE.Precision) (word : UInt64) := BitVec.ofNat p.width word.toNat
+
+/-- Evaluate the checked scalar vocabulary on its ABI bit representation.
+    The frame checker establishes operand kinds. The builder handles checked
+    narrow conversions before inserting a scalar node. -/
+private def scalarBits : ScalarOp UInt64 UInt64 → Option UInt64
+  | .copy x | .wordOfBool x | .wordOfOctet x | .bits _ x => some x
+  | .boolSet b => some (if b then 1 else 0)
+  | .boolXor x y => some (if x != y then 1 else 0)
+  | .octetOfWord x => if x ≤ 255 then some x else none
+  | .fromBits p x => if x.toNat < 2^p.width then some x else none
+  | .readOctet _ => none
+  | .ofWord p x => some (IEEE.ofWord p x).toNat.toUInt64
+  | .convert p q x => some (IEEE.convert p q (raw p x)).toNat.toUInt64
+  | .neg p x => some (IEEE.negate p (raw p x)).toNat.toUInt64
+  | .sqrt p x => some (IEEE.sqrt p (raw p x)).toNat.toUInt64
+  | .binary p op x y => some (op.apply p (raw p x) (raw p y)).toNat.toUInt64
+  | .fma p x y z => some (IEEE.fma p (raw p x) (raw p y) (raw p z)).toNat.toUInt64
+
 def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
-  | .readByte span => do
+  | .read span => do
     let (view, index) ← span.address? input
-    return view.wordAt input.mem index.toNat .u8
+    return view.wordAt input.mem index.toNat span.layout
+  | .scalar op => do
+    scalarBits (← op.traverse (Value.eval? input terms) (Value.eval? input terms))
   | .extent slot => do return (← (readByteView input.slots slot).toOption).length.toUInt64
+  | .magnitude x => do return wordMagnitude (← x.eval? input terms)
   | .binary op x y => do return op.eval (← x.eval? input terms) (← y.eval? input terms)
   | .select test a b => do
     let v := if ← test.eval? input terms then a else b
     v.eval? input terms
+
+private theorem raw32_fits (bits : BitVec 32) : bits.toNat.toUInt64.toNat ≤ 0xffffffff := by
+  have small := bits.isLt
+  rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (by omega)]
+  omega
+
+private theorem scalarBits_bound (op : ScalarOp UInt64 UInt64) (got : scalarBits op = some w) :
+    w.toNat ≤ scalarCap op := by
+  have full : w.toNat ≤ StoredWord.wordMax := Nat.le_of_lt_succ w.toNat_lt
+  cases op with
+  | ofWord p _ | convert _ p _ | neg p _ | sqrt p _ | binary p _ _ _ | fma p _ _ _ =>
+    cases p <;> first | exact full | (simp only [scalarBits,Option.some.injEq] at got; subst w; exact raw32_fits _)
+  | _ => exact full
+
+private theorem scalarCap_traverse (op : ScalarOp Value Value) (f : Value → Option UInt64)
+    (got : op.traverse f f = some mapped) : scalarCap mapped = scalarCap op := by
+  cases op <;> simp [ScalarOp.traverse,Option.bind_eq_some] at got
+  all_goals repeat' rcases got with ⟨_,_,got⟩
+  all_goals first | rfl | (cases ‹IEEE.Precision› <;> first | rfl | (cases ‹IEEE.Precision› <;> rfl))
+
+theorem Term.scalar_bound (op : ScalarOp Value Value)
+    (observed : (Term.scalar op).eval? input values = some w) : w.toNat ≤ scalarCap op := by
+  simp only [Term.eval?] at observed
+  cases got : op.traverse (Value.eval? input values) (Value.eval? input values) with
+  | none => simp [got] at observed
+  | some mapped =>
+    rw [← scalarCap_traverse op _ got]
+    exact scalarBits_bound mapped (by simpa [got] using observed)
+
+def WordNonfinite (p : IEEE.Precision) (word : UInt64) := IEEE.Nonfinite p (raw p word)
+
+private theorem nonfinite_encoded {v : IEEE.Raw p} (bad : IEEE.Nonfinite p v) :
+    WordNonfinite p v.toNat.toUInt64 := by
+  have small : v.toNat < UInt64.size := by cases p <;> have h := v.isLt <;> exact Nat.lt_of_lt_of_le h (by decide)
+  simpa only [WordNonfinite,raw,UInt64.toNat_ofNat',Nat.mod_eq_of_lt small,BitVec.ofNat_toNat,BitVec.setWidth_eq] using bad
+
+/-- A nonfinite operand reaching this node cannot disappear in a finite
+    result. Checked bit casts and integer operations break the chain. -/
+theorem Term.nonfinite_of_input (op : ScalarOp Value Value)
+    (parents : nonfiniteInputs? p op = some inputs) (member : v ∈ inputs)
+    (bad : ∀ value, v.eval? input values = some value → WordNonfinite p value)
+    (observed : (Term.scalar op).eval? input values = some w) : WordNonfinite p w := by
+  cases op <;> try simp [nonfiniteInputs?] at parents
+  case sqrt q x =>
+    by_cases eq : q = p
+    · subst q; simp [nonfiniteInputs?] at parents; subst inputs; simp at member; subst v
+      cases ha : x.eval? input values <;> simp [Term.eval?,ScalarOp.traverse,ha,scalarBits] at observed
+      rename_i a; subst w
+      exact nonfinite_encoded (IEEE.sqrt_nonfinite (bad a ha))
+    · simp [nonfiniteInputs?,eq] at parents
+  case binary q op x y =>
+    by_cases eq : q = p
+    · subst q
+      cases ha : x.eval? input values <;> cases hb : y.eval? input values <;>
+        simp [Term.eval?,ScalarOp.traverse,ha,hb,scalarBits] at observed
+      rename_i a b; subst w
+      apply nonfinite_encoded
+      cases op <;> simp [nonfiniteInputs?] at parents <;> subst inputs <;> simp at member
+      · rcases member with rfl | rfl
+        · exact IEEE.add_nonfinite (.inl (bad a ha))
+        · exact IEEE.add_nonfinite (.inr (bad b hb))
+      · subst v; exact IEEE.add_nonfinite (.inl (bad a ha))
+      · rcases member with rfl | rfl
+        · exact IEEE.mul_nonfinite (.inl (bad a ha))
+        · exact IEEE.mul_nonfinite (.inr (bad b hb))
+      · subst v; exact IEEE.div_nonfinite_left (bad a ha)
+    · simp [nonfiniteInputs?,eq] at parents
+  case fma q x y z =>
+    by_cases eq : q = p
+    · subst q; simp [nonfiniteInputs?] at parents; subst inputs; simp at member
+      cases ha : x.eval? input values <;> cases hb : y.eval? input values <;> cases hc : z.eval? input values <;>
+        simp [Term.eval?,ScalarOp.traverse,ha,hb,hc,scalarBits] at observed
+      rename_i a b c; subst w
+      apply nonfinite_encoded
+      rcases member with rfl | rfl | rfl
+      · exact IEEE.fma_nonfinite (.inl (bad a ha))
+      · exact IEEE.fma_nonfinite (.inr (.inl (bad b hb)))
+      · exact IEEE.fma_nonfinite (.inr (.inr (bad c hc)))
+    · simp [nonfiniteInputs?,eq] at parents
 
 /-- The same expression DAG and predicates carried by the selected plan.
     Preparation returns no publishable value at the first failed predicate. -/
@@ -60,28 +167,30 @@ structure ByteWrite where
   slot : Nat
   index : UInt64
   value : UInt64
+  layout : ByteLayout := .u8
 
 def Body.write? (body : Body) (input : Inputs) : Option ByteWrite := do
   let (span, value) ← body.store
   let (_, index) ← span.address? input
   let terms ← body.prepare? input
-  return ⟨span.view, index, ← value.eval? input terms⟩
+  return ⟨span.view, index, ← value.eval? input terms, span.layout⟩
 
 structure PreparedWrite where
   view : ByteView
   index : Nat
   value : UInt64
+  layout : ByteLayout := .u8
 
 def ByteWrite.prepare (slots : Slots) (w : ByteWrite) : Option PreparedWrite :=
   match readByteView slots w.slot with
   | .error _ => none
   | .ok view =>
-    if w.index.toNat + 1 ≤ view.length ∧ w.value ≤ ByteLayout.u8.maxValue then
-      some ⟨view, w.index.toNat, w.value⟩
+    if w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue then
+      some ⟨view, w.index.toNat, w.value, w.layout⟩
     else none
 
 def PreparedWrite.apply (w : PreparedWrite) (m : Memory) : Memory :=
-  RepeatedStores.writeField w.view m w.index w.value .u8
+  RepeatedStores.writeField w.view m w.index w.value w.layout
 
 private theorem read_other [Inhabited α] (xs : Array α) (x : α) (apart : i ≠ j) :
     (xs.set! i x)[j]! = xs[j]! := by
@@ -119,30 +228,35 @@ private theorem read_byte (v : ByteView) (m : Memory) (i : Nat) :
   simp [ByteView.wordAt, ByteLayout.shiftAt, ByteLayout.bigEndian, ByteLayout.bytes,
     Std.Range.forIn_eq_forIn_range', List.range', Id.run, bind, pure]
 
-/-- An earlier publication cannot change a later speculative read when their
-    backing regions differ or their absolute byte addresses differ. This also
-    covers disjoint windows into a single allocation. -/
+private theorem outside_field (data : ByteArray) (first : Nat) (byte : Nat → UInt8) (width atByte : Nat)
+    (apart : atByte < first ∨ first + width ≤ atByte) :
+    (CopyBytes.writeBytes data first byte width)[atByte]! = data[atByte]! := by
+  induction width with
+  | zero => rfl
+  | succ n ih =>
+    rw [CopyBytes.writeBytes, other_byte _ _ (by omega : first+n ≠ atByte)]
+    exact ih (by omega)
+
+/-- A complete field leaves every byte outside its physical interval intact,
+    including another window into the same backing allocation. -/
 theorem PreparedWrite.keeps_read (w : PreparedWrite) (view : ByteView) (index : Nat) (m : Memory)
     (present : view.region < m.regions.size)
-    (apart : w.view.region ≠ view.region ∨ w.view.start + w.index ≠ view.start + index) :
+    (apart : w.view.region ≠ view.region ∨ view.start + index < w.view.start + w.index ∨
+      w.view.start + w.index + w.layout.bytes ≤ view.start + index) :
     view.wordAt (w.apply m) index .u8 = view.wordAt m index .u8 := by
   rw [read_byte, read_byte]
-  simp only [apply, RepeatedStores.writeField, ByteLayout.bytes, CopyBytes.writeBytes, Nat.add_zero]
+  simp only [apply, RepeatedStores.writeField]
   by_cases other : w.view.region ≠ view.region
   · rw [read_other _ _ other]
   · have same := Classical.not_not.mp other
-    rw [same, read_written _ _ present]
-    rcases apart with apart | apart
-    · exact (other apart).elim
-    · rw [other_byte _ _ apart]
+    rw [same, read_written _ _ present, outside_field _ _ _ _ _ (apart.resolve_left other)]
 
-/-- In a coincident in-place span, earlier lane publications occupy the same
-    base plus smaller ordinals. They leave every later lane's input intact.
-    The current lane must perform its own reads before publishing its store. -/
+/-- Source-order publication of disjoint earlier fields leaves the next
+    input byte intact, including reads through a coincident backing view. -/
 theorem PreparedWrite.coincident_prefix (writes : List PreparedWrite) (view : ByteView)
     (base next : Nat) (m : Memory) (present : view.region < m.regions.size)
     (earlier : ∀ w ∈ writes, w.view.region ≠ view.region ∨
-      ∃ k < next, w.view.start + w.index = view.start + base + k) :
+      w.view.start + w.index + w.layout.bytes ≤ view.start + (base + next)) :
     view.wordAt (writes.foldl (fun mem w => w.apply mem) m) (base+next) .u8 =
       view.wordAt m (base+next) .u8 := by
   induction writes generalizing m with
@@ -152,20 +266,17 @@ theorem PreparedWrite.coincident_prefix (writes : List PreparedWrite) (view : By
       simpa [apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds] using present
     have tail := ih (w.apply m) stillPresent (fun s mem => earlier s (.tail w mem))
     simp only [List.foldl_cons,tail]
-    apply w.keeps_read view _ m present
-    rcases earlier w (.head rest) with apart | ⟨k,prior,atByte⟩
-    · exact .inl apart
-    · right; omega
+    exact w.keeps_read view _ m present ((earlier w (.head rest)).imp_right Or.inr)
 
 /-- A successful lane publishes exactly the bytes written by the original
     checked Core store. All slots and allocation/release receipts agree. -/
 theorem ByteWrite.prepared_store (w : ByteWrite) (ready : w.prepare slots = some write) :
-    runOp policy slots m (.byteStore w.slot (.lit w.index) (.lit w.value) .u8) =
+    runOp policy slots m (.byteStore w.slot (.lit w.index) (.lit w.value) w.layout) =
       .ok ⟨true, slots, write.apply m⟩ := by
   cases descriptor : readByteView slots w.slot with
   | error msg => simp [prepare, descriptor] at ready
   | ok view =>
-    by_cases fitted : w.index.toNat + 1 ≤ view.length ∧ w.value ≤ ByteLayout.u8.maxValue
+    by_cases fitted : w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue
     · simp only [prepare, descriptor, if_pos fitted, Option.some.injEq] at ready
       subst write
       exact RepeatedStores.run_store_field descriptor rfl rfl fitted.1 fitted.2
@@ -175,7 +286,7 @@ private def storeLap (policy : RunPolicy) (s : Result Effect) (w : ByteWrite) : 
   match s with
   | .error _ => .leave s
   | .ok before =>
-    let out := runOp policy before.slots before.mem (.byteStore w.slot (.lit w.index) (.lit w.value) .u8)
+    let out := runOp policy before.slots before.mem (.byteStore w.slot (.lit w.index) (.lit w.value) w.layout)
     match out with
     | .ok effect => if effect.ok then .again out else .leave out
     | .error _ => .leave out

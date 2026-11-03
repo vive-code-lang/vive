@@ -7,11 +7,11 @@ namespace Vive.Core.Loops.Lanes
 variable {input : Inputs} {w : UInt64} {v : Value}
 
 /-- Actual lane values and their stored-word bounds share expression indices. -/
-private structure Bounded (values : Array UInt64) (bounds : StoredWord.Bounds) : Prop where
+structure Bounded (values : Array UInt64) (bounds : StoredWord.Bounds) : Prop where
   size_eq : values.size = bounds.size
   holds : ∀ i w, values[i]? = some w → w.toNat ≤ StoredWord.argBound bounds (.reg i)
 
-private theorem Bounded.push (old : Bounded values bounds) {w : UInt64} (fits : w.toNat ≤ cap) :
+theorem Bounded.push (old : Bounded values bounds) {w : UInt64} (fits : w.toNat ≤ cap) :
     Bounded (values.push w) (bounds.push (StoredWord.encode cap)) := by
   constructor
   · simpa using old.size_eq
@@ -38,21 +38,49 @@ private theorem Value.bound_literal (v : Value) (observed : v.eval? input values
 private theorem extent_bound (w : UInt64) : w.toNat ≤ StoredWord.wordMax :=
   Nat.le_of_lt_succ w.toNat_lt
 
-private theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
+private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinimum yes no = true) :
+    ((Term.select test yes no).eval? input values).map UInt64.toNat = (do
+      let a ← yes.eval? input values
+      let b ← no.eval? input values
+      return min a.toNat b.toNat) := by
+  rcases test with ⟨cmp,x,y,taken⟩
+  cases cmp <;> cases taken <;> simp [Test.isMinimum] at fits
+  all_goals
+    rcases fits with ⟨rfl,rfl⟩
+    cases hx : yes.eval? input values <;> cases hy : no.eval? input values <;>
+      simp [Term.eval?, Test.eval?, IR.Cmp.eval, hx, hy, Nat.min_def,
+        UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
+  all_goals
+    rename_i a b
+    by_cases h : a.toNat < b.toNat
+    · simp [h,Nat.le_of_lt h,hx]
+    · by_cases eq : a.toNat = b.toNat
+      · simp [eq,h,hx,hy]
+      · have gt : ¬a.toNat ≤ b.toNat := by omega
+        simp [h,gt,hy]
+
+theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
     (observed : term.eval? input values = some w) : w.toNat ≤ term.upperBound bounds := by
   cases term with
-  | readByte span =>
+  | read span =>
     cases h : span.address? input with
     | none => simp [Term.eval?,h] at observed
     | some atView =>
       obtain ⟨view,i⟩ := atView
       simp [Term.eval?,h] at observed
       subst w
-      have fitted := UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat .u8)
-      have maxByte : ByteLayout.u8.maxValue.toNat = 255 := by decide
-      rw [maxByte] at fitted
-      exact fitted
+      exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
   | extent => exact extent_bound w
+  | scalar op => exact Term.scalar_bound op observed
+  | magnitude x =>
+    cases hx : x.eval? input values with
+    | none => simp [Term.eval?,hx] at observed
+    | some value =>
+      simp [Term.eval?,hx] at observed
+      subst w
+      apply Nat.le_trans _ (x.bound_of_eval bound hx)
+      unfold wordMagnitude
+      split <;> simp only [UInt64.le_iff_toNat_le] at * <;> omega
   | binary op a b =>
     cases ha : a.eval? input values with
     | none => simp [Term.eval?,ha] at observed
@@ -65,12 +93,27 @@ private theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
         exact StoredWord.binBound_sound (a.bound_of_eval bound ha) (b.bound_of_eval bound hb)
           (fun _ => a.bound_literal ha) (fun _ => b.bound_literal hb)
   | select test yes no =>
-    cases tested : test.eval? input values with
-    | none => simp [Term.eval?,tested] at observed
-    | some branch =>
-      cases branch <;> simp [Term.eval?,tested] at observed
-      · exact Nat.le_trans (no.bound_of_eval bound observed) (Nat.le_max_right ..)
-      · exact Nat.le_trans (yes.bound_of_eval bound observed) (Nat.le_max_left ..)
+    by_cases isMin : test.isMinimum yes no = true
+    · have result := congrArg (Option.map UInt64.toNat) observed
+      rw [minimum_eval test yes no isMin] at result
+      cases hy : yes.eval? input values with
+      | none => simp [hy] at result
+      | some y =>
+        cases hn : no.eval? input values with
+        | none => simp [hy,hn] at result
+        | some n =>
+          simp [hy,hn] at result
+          have h₁ := yes.bound_of_eval bound hy
+          have h₂ := no.bound_of_eval bound hn
+          simp only [Term.upperBound,isMin,if_true]
+          omega
+    · simp only [Term.upperBound,isMin,Bool.false_eq_true,↓reduceIte]
+      cases tested : test.eval? input values with
+      | none => simp [Term.eval?,tested] at observed
+      | some branch =>
+        cases branch <;> simp [Term.eval?,tested] at observed
+        · exact Nat.le_trans (no.bound_of_eval bound observed) (Nat.le_max_right ..)
+        · exact Nat.le_trans (yes.bound_of_eval bound observed) (Nat.le_max_left ..)
 
 private theorem fold_bounds (nodes : List Term) (initial : Bounded values bounds)
     (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :

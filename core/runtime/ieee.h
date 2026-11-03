@@ -86,4 +86,6 @@ static inline vv_ieee_control vv_ieee_save(void) { return 0; }
 static inline bool vv_ieee_admitted(void) { return false; }
 static inline void vv_ieee_restore(vv_ieee_control c) { (void)c; }
 #endif
+
+#include "ieee_lanes.h"
 #endif

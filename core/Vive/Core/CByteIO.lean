@@ -13,18 +13,22 @@ private def nativeOrder (layout : ByteLayout) (native : (String → String) → 
 
 private def wordType (layout : ByteLayout) := "uint" ++ toString (layout.bytes * 8) ++ "_t"
 
-/-- Read a complete element at a previously checked byte address. Parenthesizing
-    `memcpy` calls the C function directly; the macOS SDK macro adds a second
-    size check that prevents Clang from vectorizing these preflighted loops. -/
-def readElement (layout : ByteLayout) (address : String) : List String :=
+/-- Assemble an element in its specified byte order. -/
+def readValue (layout : ByteLayout) (address : String) : String :=
   let lanes := (List.range layout.bytes).map fun lane =>
     let b := "(uint64_t)(" ++ address ++ ")[" ++ toString lane ++ "]"
     let shift := layout.shiftAt lane
     if shift == 0 then b else "(" ++ b ++ " << " ++ toString shift ++ ")"
+  String.intercalate " | " lanes
+
+/-- Read a complete element at a previously checked byte address. Parenthesizing
+    `memcpy` calls the C function directly; the macOS SDK macro adds a second
+    size check that prevents Clang from vectorizing these preflighted loops. -/
+def readElement (layout : ByteLayout) (address : String) : List String :=
   nativeOrder layout (fun convert => ["    " ++ wordType layout ++ " in_element;",
     "    (memcpy)(&in_element, " ++ address ++ ", sizeof in_element);",
     "    uint64_t value = " ++ convert "in_element" ++ ";"])
-    ["    uint64_t value = " ++ String.intercalate " | " lanes ++ ";"]
+    ["    uint64_t value = " ++ readValue layout address ++ ";"]
 
 def oversizedElement (layout : ByteLayout) : Option String :=
   if layout.bytes == 8 then none else some s!"value > UINT64_C({layout.maxValue})"

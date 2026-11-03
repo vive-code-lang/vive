@@ -8,6 +8,10 @@ namespace Vive.Core.Loops
 
 private abbrev Words := Array (Option UInt64)
 
+/-- A checked helper may compute several word results from one set of
+    constant actuals. The caller supplies the evaluator used by its pipeline. -/
+abbrev WordCalls := String → Option (Array (Option UInt64) → Option (Array (Option UInt64)))
+
 /-- A word remains known only when both incoming executions agree. -/
 def agreeWord (a b : Option UInt64) := if a == b then a else none
 
@@ -44,11 +48,12 @@ private structure Names where
   aliases : Thunk SSA.Substitution
   parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
   joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
+  wordCalls : WordCalls
 
 private structure Body extends Names where
   calls : Array Call
 
-private def Body.prepare (p : CheckedProc) (retained : InputPlan) : Option Body := do
+private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
@@ -63,7 +68,7 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) : Option Body 
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
   let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
     ps.insert param.value (param.incoming.map Prod.snd)
-  return { aliases, parameters := params, calls }
+  return { aliases, parameters := params, wordCalls, calls }
 
 /-- Different incoming constants may meet on a branch whose direction is
     fixed by the caller. Share the ordinary executable-edge analysis across
@@ -125,6 +130,18 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
       | .step (.countZeros side d a) .. =>
         let n ← read a
         pure (if d.home == home then n.map side.count else none)
+      | .step (.call name [] args []) .. => do
+        let some evaluate := b.wordCalls name | return none
+        if !(args.map SSA.Binding.home).Nodup then return none
+        let mut actuals := #[]
+        for arg in args do
+          let .value _ input .. := arg | return none
+          actuals := actuals.push (← input.elim (pure none) (Names.value b p inputs))
+        let outputs := (evaluate actuals).getD #[]
+        for (arg,i) in args.zipIdx do
+          if let .value slot _ (some out) _ := arg then
+            if out == .result pc slot true then modify (·.insert out (outputs[i]?.join))
+        return (← get)[v]?.join
       | _ => pure none
     | _ => pure none
   modify (·.insert v result)
@@ -139,7 +156,8 @@ structure Inputs where
     procedures are internal workers in this export, independent of their
     visibility in the source module. Re-exporting one as root starts afresh.
     Once reached, a row only loses constants; recursion uses the same meet. -/
-def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan := none) : Inputs := Id.run do
+def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan := none)
+    (wordCalls : WordCalls := fun _ => none) : Inputs := Id.run do
   let procs := graph.proceduresByName
   let seeds := (root :: graph.residentEdits.map (·.2.target)).eraseDups
   let mut pending := seeds
@@ -157,7 +175,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     let words := rows.get! name
     if words.isEmpty && proc.graph.flow.get.toOption.any (·.calls.isEmpty) then continue
     let priorBody := bodies[name]?
-    let some body := priorBody.orElse (fun _ => Body.prepare proc retained) | return {}
+    let some body := priorBody.orElse (fun _ => Body.prepare proc retained wordCalls) | return {}
     let body := body.specialize proc retained words
     bodies := bodies.insert name body
     let mut cache : Cache := {}
@@ -177,8 +195,10 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
           queued := queued.insert call.target
           pending := call.target :: pending
   let workers := rows.fold (init := {}) fun known name words =>
-    if words.isEmpty then known else
-      (bodies[name]?).elim known fun body => known.insert name (words,body.toNames)
+    (bodies[name]?).elim known fun body =>
+      let closedCall := fun (c : Call) =>
+        c.actuals.all (fun v => !v.any (· matches .input _)) && (wordCalls c.target).isSome
+      if !words.isEmpty || body.calls.any closedCall then known.insert name (words,body.toNames) else known
   return ⟨workers⟩
 
 /-- Read the SSA name *currently* in each demanded frame home. A formal's

@@ -184,6 +184,21 @@ release:
   require (final.attempts == 3 && final.released == #[0,1,2] && final.held == 0 &&
     final.regions[2]!.data == #[5,7,173,173]) "fault unwinding changed prefix writes or release order"
 
+/-- A marker can be legal on one arm of a mapper and refuse on the other.
+    Check lane preparation directly so a scalar restart cannot mask a lost fast path. -/
+private def checkConditionalMarker (source : String) : IO Unit := do
+  let source := source.replace "  eq a reject" "  lt a 128 -> check_marker add_values
+check_marker: eq a reject"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource source)
+  let p ← IO.ofExcept (graph.entry "combine")
+  let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing conditional sum loop")
+  let some plan := planAt graph p r | throw (IO.userError "lost conditional lane mapper")
+  for marker in [99,200] do
+    let slots : Slots := #[view 0 1, view 1 1, view 2 1, word 0, word 0, word 0, word 1, word marker]
+    let mem : Memory := {regions := #[bytes [marker], bytes [0], bytes [173]]}
+    let prepared := plan.body.prepare? ⟨(Machine.frame p slots).slots,mem,plan.cursors,0⟩
+    require (prepared.isSome == (marker ≥ 128)) "lane acceptance ignored which arm tested the marker"
+
 private def checkNested (source : String) : IO Unit := do
   let nested := source.replace "private proc sum_unless" "private proc sum_leaf" ++ "
 private proc sum_unless in a:word b:word reject:word value?:word ok = value err =
@@ -222,4 +237,5 @@ def main (args : List String) : IO Unit := do
   checkCyclicHomes
   checkEffectful source
   checkNested source
+  checkConditionalMarker source
   IO.println "Matched 102 guarded sums, both window refusals, nested mappers and allocating refusal prefixes."

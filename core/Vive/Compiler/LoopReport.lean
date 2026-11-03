@@ -107,20 +107,25 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
     return { (recipe "shared-body span preflight" (some guards)) with preflight := some (c.trip.test,c.spans) }
   | .lanes =>
     let some v := w.loops.lanes[o.index]? | return recipe "lanes (payload unavailable)" none
-    let window := fun (s : Lanes.Span) => s!"{slot s.view}[{slot s.cursor} + {s.offset} ..]"
+    let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
     let fitted := v.fittedMap || v.fittedReduction
     let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {Lanes.groupWidth} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
-    unless fitted do
+    if v.needsBacking then
       if let some (dst,_) := v.body.store then
         guards := guards ++ v.body.reads.toList.eraseDups.filterMap fun src => do
           guard (v.needsSeparation src.view view.admittedByteLoans)
-          if v.body.readsAfterStore then return s!"disjoint lane windows for {window src} and {window dst}"
+          if fitted || !src.unitByte || !dst.unitByte || v.body.readsAfterStore then
+            return s!"parallel execution requires disjoint byte envelopes for {window src} and {window dst}"
           guard (src != dst)
           return s!"identical or disjoint lane windows for {window src} and {window dst}"
-      unless v.body.tests.isEmpty do
-        guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
-    let label := if v.fittedMap then "ordered fitted byte map" else if v.fittedReduction then "fitted reduction"
+    if !fitted && !v.body.tests.isEmpty then
+      guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
+    let label := if v.fittedMap then
+        if v.hasFloat then "fitted floating-point map"
+        else if v.spans.all (·.unitByte) then "ordered fitted byte map"
+        else "fitted strided map"
+      else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
     return recipe label (some guards)
   | .affine =>

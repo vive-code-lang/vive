@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include <errno.h>
+#include <fenv.h>
+#include <math.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#pragma STDC FENV_ACCESS ON
+
+extern bool vive_test_sample_map(const uint8_t *, size_t, uint8_t *, size_t,
+                            uint64_t, uint64_t, uint64_t);
+
+bool refusal_preserves_fp_state(void) {
+    uint8_t src[32] = {3, 0, 1}, dst[32] = {0};
+    fenv_t saved;
+    const int saved_errno = errno;
+    feholdexcept(&saved);
+    errno = 79;
+    /* The second byte refuses before its sqrt(-2). The third would run sqrt(-1). */
+    bool ok = vive_test_sample_map(src, sizeof(src), dst, sizeof(dst), 32, 0, UINT32_C(0xc0000000));
+    bool preserved = !ok && errno == 79 && !(fetestexcept(FE_INVALID));
+    fesetenv(&saved);
+    errno = saved_errno;
+    return preserved;
+}
+
+extern bool vive_test_exponent_map(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+
+bool committed_domain_matches_libm(void) {
+    uint8_t src[33], dst[33];
+    memset(src, 3, sizeof(src));
+    src[17] = 0;
+    fenv_t saved;
+    const int saved_errno = errno;
+    feholdexcept(&saved);
+    volatile float negative = -2.0f;
+    errno = 79;
+    volatile float domain = sqrtf(negative);
+    (void)domain;
+    const int expected_errno = errno;
+    const int expected_invalid = fetestexcept(FE_INVALID);
+    feclearexcept(FE_ALL_EXCEPT);
+    feraiseexcept(FE_OVERFLOW);
+    errno = 79;
+    bool ok = vive_test_exponent_map(src, sizeof(src), dst, sizeof(dst), 0, UINT32_C(0xc0000000));
+    bool matches = ok && errno == expected_errno && fetestexcept(FE_INVALID) == expected_invalid
+                   && fetestexcept(FE_OVERFLOW);
+    fesetenv(&saved);
+    errno = saved_errno;
+    return matches;
+}
+
+extern bool vive_test_carried_fenv(const uint8_t *, size_t, uint8_t *, size_t);
+
+bool carried_sqrt_sets_invalid(void) {
+    const size_t lengths[] = {1, 4, 8, 16};
+    uint8_t src[16], dst[16];
+    memset(src, 1, sizeof(src));
+    fenv_t saved;
+    const int saved_errno = errno;
+    feholdexcept(&saved);
+    bool matches = true;
+    for (size_t i = 0; i < sizeof(lengths)/sizeof(lengths[0]); ++i) {
+        size_t n = lengths[i];
+        feclearexcept(FE_ALL_EXCEPT);
+        bool ok = vive_test_carried_fenv(src, n, dst, n);
+        matches = matches && ok && (fetestexcept(FE_INVALID) != 0) == (n > 1);
+    }
+    fesetenv(&saved);
+    errno = saved_errno;
+    return matches;
+}

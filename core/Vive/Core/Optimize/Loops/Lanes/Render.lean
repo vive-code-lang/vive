@@ -11,24 +11,24 @@ structure Syntax where
   compare : Cmp → String → String → String
   choose : String → String → String → String
   narrow : Nat → String → String
-  read : Nat → String → String
+  read : ByteLayout → Nat → String → String
+  scalar : ScalarOp String String → String
   extent : Nat → String
+  /-- A full Core word reconstructed from the storage chosen for a DAG node. -/
+  term : Nat → String := fun i => s!"lv{i}"
 
 def storageBits (cap : Nat) :=
   if cap < 2^8 then 8 else if cap < 2^16 then 16 else if cap < 2^32 then 32 else 64
 
 def Syntax.index (s : Syntax) (span : Span) (lane : Option String) : String :=
-  let base := s.word (.reg span.cursor)
-  let start := if span.offset == 0 then base else
-    "(" ++ s.binary .add base (s.word (.lit span.offset.toUInt64)) ++ ")"
-  lane.elim start fun i => "(" ++ s.binary .add start i ++ ")"
+  span.indexExpr s.word lane
 
 def Syntax.value (s : Syntax) (plan : Plan p) : Value → String
   | .literal n => s.word (.lit n)
   | .input i =>
     let word := s.word (.reg i)
     if plan.cursors.contains i then "(" ++ s.binary .add word "lane" ++ ")" else word
-  | .term k => s!"lv{k}"
+  | .term k => s.term k
 
 private def uniform (cursors : Array Nat) : Value → Bool
   | .input i => !cursors.contains i
@@ -61,8 +61,13 @@ def Syntax.test (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) (t : T
   (if t.takeTrue then "(" else "!(") ++ pred ++ ")"
 
 def Syntax.expression (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) : Term → String
-  | .readByte span => s.read span.view (s.index span (some "lane"))
+  | .read span => s.read span.layout span.view (s.index span (some "lane"))
+  | .scalar op => s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan)))
   | .extent v => s.extent v
+  | .magnitude x =>
+    let word := s.value plan x
+    let neg := s.binary .sub (s.word (.lit 0)) word
+    s.choose (s.compare .le word neg) word neg
   | .binary op x y => s.binary op (s.value plan x) (s.value plan y)
   | .select t a b => s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b)
 

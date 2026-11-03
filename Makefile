@@ -149,6 +149,7 @@ test-core-loop-integration:
 	$(PYTHON) core/tests/integration/loop_qualification/overlap.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/loop_plans/motion.py
 	$(PYTHON) core/tests/integration/ordered_loops.py
+	CC="$(CC)" $(PYTHON) core/tests/integration/typed_lanes/check.py
 	$(PYTHON) core/tests/integration/loop_report.py
 
 test-core-word-unit:
