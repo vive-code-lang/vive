@@ -410,19 +410,52 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-/* Compare a nonempty fitted span. The first word settles early mismatches.
-   Big-endian integer order is unsigned lexicographic byte order. */
+#ifdef VV_BIG_WORD
+static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
+    uint64_t x, y;
+    (memcpy)(&x, a, sizeof x);
+    (memcpy)(&y, b, sizeof y);
+    if (x == y) return 0;
+    return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
+}
+#endif
+
+/* Resolve the first word in address order. On the calibrated Arm lowering,
+   fixed-size equality skips short common prefixes without calling libc.
+   Long matching runs amortize the host's bulk call. */
 static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
 #ifdef VV_BIG_WORD
-    if (n >= sizeof(uint64_t)) {
-        uint64_t x, y;
-        (memcpy)(&x, a, sizeof x);
-        (memcpy)(&y, b, sizeof y);
-        if (x != y) return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
-        a += sizeof x;
-        b += sizeof y;
-        n -= sizeof x;
+    const size_t w = sizeof(uint64_t);
+    if (n >= w) {
+        int cmp = vv_order_word(a, b);
+        if (cmp) return cmp;
+        a += w;
+        b += w;
+        n -= w;
     }
+#ifdef VV_APPLE_CLANG_SME2
+    while (n >= 2*w) {
+        if ((memcmp)(a, b, 2*w)) break;
+        a += 2*w;
+        b += 2*w;
+        n -= 2*w;
+        if (n >= 128) return (memcmp)(a, b, n);
+    }
+    while (n >= w) {
+        int cmp = vv_order_word(a, b);
+        if (cmp) return cmp;
+        a += w;
+        b += w;
+        n -= w;
+    }
+    while (n) {
+        if (*a != *b) return (int)*a - (int)*b;
+        ++a;
+        ++b;
+        --n;
+    }
+    return 0;
+#endif
 #endif
     return (memcmp)(a, b, n);
 }

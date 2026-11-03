@@ -77,19 +77,25 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
     | _ => s!"p{i}, n{i}"
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
-  if views.length ≥ 2 && pairs > views.length + results.length then
+  -- Each endpoint is formed once when an interval participates in more
+  -- than one disjointness test. All views here have a partner if pairs > 0.
+  if views.length ≥ 2 && 2 * pairs > views.length + results.length then
     let rangeName := fun name => "range_" ++ name
     let openRange := fun name extent =>
       let r := rangeName name
       ["  vv_addr_range " ++ r ++ ";", reject ("!vv_addr_range_open(&" ++ r ++ ", " ++ extent ++ ")")]
     let checkPair := fun a b => reject ("vv_addr_ranges_overlap(" ++ rangeName a ++ ", " ++ rangeName b ++ ")")
     let viewName := fun (i : Nat) => "p" ++ toString i
-    let ranges := results.flatMap (fun name => openRange name (wordRange name)) ++
-      views.flatMap (fun (s, i) => openRange (viewName i) (viewRange s i))
-    let checks := resultRows.flatMap (fun (name, rest) => rest.map (checkPair name)) ++
-      rows.flatMap fun ((_, i), rest) =>
-        (results.map (checkPair (viewName i))) ++ rest.map fun (_, j) => checkPair (viewName i) (viewName j)
-    return spanSizes ++ ranges ++ checks
+    -- Validate each pair as soon as both endpoints are available.
+    let words := ByteRanges.guardRows (fun _ => true) results.reverse
+    let inputs := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views.reverse
+    let wordChecks := words.reverse.flatMap fun (name, prior) =>
+      openRange name (wordRange name) ++ prior.map (checkPair name)
+    let inputChecks := inputs.reverse.flatMap fun ((s, i), prior) =>
+      let name := viewName i
+      openRange name (viewRange s i) ++ results.map (checkPair name) ++
+        prior.map fun (_, j) => checkPair name (viewName j)
+    return spanSizes ++ wordChecks ++ inputChecks
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
       let r := viewRange s i
