@@ -2,6 +2,17 @@
 
 The Core optimizer runs on checked procedures at their original block positions. Services, callable C entries and read-only Rust exports consume its results. `nativeC reference` executes the original checked graph. [Pass pipeline](../../Vive/Core/Optimize/Pipeline.lean)
 
+Inspect loop selection from the `core/` directory with the same root and target as the export.
+
+```sh
+lake exe vive loops ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive pcm_packet --proc pcm_16_ll --target c
+lake exe vive loops tests/integration/checked_optimizer/hosts.vive scan_status --target rust --goal size --json
+```
+
+Each worker profile reports source locations and checked PCs, induction and access facts, exit bindings, candidate costs, and the selection decision. The export root determines the reachable specializations and ABI. `--proc` accepts a source procedure, a typed instance such as `name<word>`, or its concrete symbol. Omit it to inspect every prepared worker. JSON includes the source-to-symbol mapping and distinguishes an export rejection from a requested instance outside that root. Saved work, setup and growth are selection estimates. Use the [performance suite](../../../benchmarks/README.md) for compile and native execution clocks.
+
+For a visible two-dimensional nest, `affineAssessments` records the projected addresses, dependence proofs and preferred order. Inspection also checks tile and interchange legality when the ordinary compiler kept an already contiguous traversal on cost grounds. `offers` records the alternatives the compiler actually considered for emission.
+
 | What the compiler knows | What changes in the native program |
 | --- | --- |
 | A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |

@@ -1,0 +1,225 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.Native
+import Vive.Core.Rust
+import Vive.Core.Optimize.Loops.Report
+import Vive.Core.Optimize.Loops.Affine.Lower
+import Vive.Core.Native.WorkerSelection
+
+namespace Vive.Compiler.LoopReport
+
+open Core Core.Loops
+open JsonOutput (encode object)
+
+def usage := "vive loops FILE ROOT [--proc INSTANCE] [--target c|rust] [--goal speed|size] [--json] [--trust-foreign-module FILE]"
+
+structure Request where
+  root : String
+  instanceName : Option String := none
+  target : Target := .c
+  goal : Goal := .speed
+  json : Bool := false
+  trusted : List String := []
+
+def parse (r : Request) : List String → Option Request
+  | [] => some r
+  | "--proc" :: n :: more => parse {r with instanceName := some n} more
+  | "--target" :: "c" :: more => parse {r with target := .c} more
+  | "--target" :: "rust" :: more => parse {r with target := .rust} more
+  | "--goal" :: goal :: more => Goal.parse? goal >>= fun g => parse {r with goal := g} more
+  | "--json" :: more => parse {r with json := true} more
+  | "--trust-foreign-module" :: path :: more => parse {r with trusted := path :: r.trusted} more
+  | _ => none
+
+private structure View where
+  worker : Optimizer.Procedure
+  profile : String
+  selection : Selection
+  admittedByteLoans : Bool
+
+private def views (program graph : Checked) (r : Request) : Result (List View) := do
+  match r.target with
+  | .rust =>
+    return (← Rust.plansFor program r.root r.goal (some graph)).map fun (w,s) => ⟨w,"safe",s,true⟩
+  | .c =>
+    checkForeignOrigins graph r.trusted
+    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false
+    let tables := PreparedTables.forExports program false
+    let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
+    let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
+    let rows ← entry.lowering.emitters.mapM fun e => do
+      let selections ← e.loopSelections read kernels.find? r.goal
+      return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans⟩ : View)
+    return rows.flatten
+
+private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
+  let w := view.worker
+  let slots := w.proc.decl.slots.toArray
+  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
+  let arg := fun (a : Arg) => match a with | .reg i => slot i | .lit n => toString n
+  let fixed := fun (values : List (Nat × UInt64)) => values.map fun (i,n) => s!"{slot i} = {n}"
+  let extent := fun (s : Span) => s!"{slot s.view} covers {s.width} byte(s) per lap at ^{s.pc}"
+  let recipe := fun label guards => ({label,guards} : Report.Recipe)
+  match o.kind with
+  | .ordered =>
+    let some ordered := w.loops.ordered[o.index]? | return recipe "ordered (payload unavailable)" none
+    match ordered with
+    | .motion _ motion =>
+      let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
+      return recipe s!"ordered invariant motion at {sites}" (some [])
+    | .elements _ m =>
+      let mut guards := [s!"{slot m.read} = 0 and {slot m.written} = 0",
+        s!"{slot m.length} = extent({slot m.source}) and is divisible by {m.input.bytes}",
+        s!"{slot m.destination} fits {m.output.bytes} bytes per input element"]
+      if let some (.word,i) := m.capture then
+        if !m.valueFit && m.captureFit && m.overflow.isSome && m.output.bytes < 8 then
+          guards := guards ++ [s!"{slot i} fits the output word"]
+        if m.selectedByte && m.output == .u8 then
+          guards := guards ++ [s!"selected-byte arm requires {slot i} divisible by 8 and below {8*m.input.bytes}"]
+        if m.zeroIdentity then guards := guards ++ [s!"identity arm requires {slot i} = 0"]
+      let apart := view.admittedByteLoans && ByteRanges.separateArgs w.proc.decl m.source m.destination
+      if (m.identity || m.zeroIdentity) && m.source != m.destination && !apart then
+        guards := guards ++ [s!"identity copy requires disjoint windows for {slot m.source} and {slot m.destination}"]
+      return recipe (if m.identity || m.zeroIdentity then "element-counted map with identity arm" else "element-counted map") (some guards)
+    | .counted _ variants =>
+      let guards := variants.toList.zipIdx.flatMap fun (v,i) =>
+        ((fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
+          v.spans.toList.map extent).map fun g => s!"variant {i}: {g}"
+      return recipe "element-counted scalar loop" (some guards)
+  | .lanes =>
+    let some v := w.loops.lanes[o.index]? | return recipe "lanes (payload unavailable)" none
+    let window := fun (s : Lanes.Span) => s!"{slot s.view}[{slot s.cursor} + {s.offset} ..]"
+    let fitted := v.fittedMap || v.fittedReduction
+    let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {Lanes.groupWidth} complete lanes"] ++
+      v.spans.map (fun span => s!"{window span} covers the prefix")
+    unless fitted do
+      if let some (dst,_) := v.body.store then
+        guards := guards ++ v.body.reads.toList.eraseDups.filterMap fun src => do
+          guard (v.needsSeparation src.view view.admittedByteLoans)
+          if v.body.readsAfterStore then return s!"disjoint lane windows for {window src} and {window dst}"
+          guard (src != dst)
+          return s!"identical or disjoint lane windows for {window src} and {window dst}"
+      unless v.body.tests.isEmpty do
+        guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
+    let label := if v.fittedMap then "ordered fitted byte map" else if v.fittedReduction then "fitted reduction"
+      else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
+    return recipe label (some guards)
+  | .affine =>
+    let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
+    let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
+      fun a b => s!"disjoint({slot a}, {slot b})"⟩
+    return ⟨v.kindName, some guards, v.dimensions⟩
+  | .version =>
+    let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
+    match v.guard with
+    | .iteration g =>
+      return recipe "per-lap bounds version" (some (s!"{slot g.index} < {arg g.limit}" ::
+        g.owners.map fun owner => s!"{slot g.index} < extent({slot owner})"))
+    | .entry g => return recipe "entry bounds version" (some [
+        s!"{slot g.index} <= {arg g.limit}", s!"{arg g.limit} < extent({slot g.owner})"])
+  | .counted =>
+    let some v := w.loops.counted.find? (·.head == o.entry) | return recipe "counted accesses" none
+    let bound := arg v.bound
+    let remaining := s!"({bound} - {slot v.control})"
+    let needs := (v.fields.map (·.need)).eraseDups.flatMap fun need => match need with
+      | .extent owner bytes => [s!"extent({slot owner}) >= {bytes}"]
+      | .cursor owner i stride => [s!"{slot i} <= extent({slot owner})",
+          s!"{remaining} <= (extent({slot owner}) - {slot i}) / {stride}"]
+    let rows := v.rows.toList.flatMap fun row => row.needs.map fun need =>
+      let cap := match need.capacity with | .bytes i => s!"extent({slot i})" | .word a => arg a
+      s!"{bound} <= {cap} / {need.stride}"
+    return recipe "counted accesses" (some (s!"{slot v.control} < {bound}" :: needs ++ rows))
+  | .strip =>
+    let some v := w.loops.strips.find? (·.header == o.entry) | return recipe "strided read loop" none
+    let last := slot v.limit
+    return recipe "strided read loop" (some ([s!"{slot v.counter} <= {last}",s!"{last} <= wordMax - {v.stride}"] ++
+      v.views.map fun owner => s!"extent({slot owner}) >= {v.stride} and {last} <= extent({slot owner}) - {v.stride}"))
+  | .short =>
+    let some v := w.loops.structuredLoops.find? (·.head == o.entry) | return recipe "two-lap version" none
+    return recipe "two-lap version" (some [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"])
+  | .structured | .counterCycle => return recipe (Report.name o.kind) (some [])
+  | _ => return recipe (Report.name o.kind) none
+
+private def factLookup (w : Optimizer.Procedure) : Nat → Facts w.proc :=
+  let table := Std.HashMap.ofList (w.loops.info.regions.toList.zip w.loops.facts.toList |>.map fun (r,f) => (r.header,f))
+  fun header => table[header]!
+
+private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
+  let sites := (w.loops.info.cyclicPCs.toList ++ w.loops.entryBounds.toList).eraseDups.mergeSort (· < ·)
+  encode (sites.filterMap fun pc => do
+    let a ← Optimizer.Access.atInstr w.proc.code[pc]!
+    return object [("pc",encode pc), ("width",encode a.width), ("view",encode a.owner),
+      ("entryWindow",encode (w.loops.entryBounds.contains pc)),
+      ("ordinary",encode (w.inBounds pc .ordinary)), ("guarded",encode (w.inBounds pc .guarded)),
+      ("full",encode (w.inBounds pc .full))])
+
+private def storageFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
+  encode (w.loops.storage.sites.map fun s =>
+    object [("metadataInBounds",encode s.metadata), ("missingLivenessReason",encode s.missingLivenessReason?),
+      ("occupiedCell",encode (if s.liveLinks then some s.cell else none)),
+      ("guard", object [("root",encode s.root), ("maskField",encode s.schema.mask),
+        ("metadataField",encode s.schema.words), ("cellsField",encode s.schema.cells),
+        ("condition",encode "mask < metadataExtent && cellCapacity <= metadataExtent - mask - 1")])])
+
+private def envelope (r : Request) (status : String) (fields : List (String × JsonOutput.Value)) :=
+  object ([("root",encode r.root), ("requestedInstance",encode r.instanceName),
+           ("target",encode (Report.name r.target)), ("goal",encode (Report.name r.goal)),
+           ("status",encode status)] ++ fields)
+
+private def failure (r : Request) (status diagnostic : String) (details : List (String × JsonOutput.Value) := []) : IO UInt32 := do
+  if r.json then IO.println (envelope r status (("diagnostic",encode diagnostic) :: details)).compress
+  else IO.eprintln diagnostic
+  return 1
+
+def run (path : String) (r : Request) : IO UInt32 := do
+  let program ← try load path catch e => return ← failure r "input-error" (toString e)
+  let trusted ← try r.trusted.mapM fun (file : String) => System.FilePath.toString <$> IO.FS.realPath file
+    catch e => return ← failure r "input-error" (toString e)
+  let preparation : Result _ := do
+    let (graph,renamed) ← program.reachableNamed r.root
+    return (← views program graph {r with trusted}, renamed)
+  match preparation with
+  | .error msg => failure r "export-error" msg
+  | .ok (all,renamed) =>
+    let instances := (all.map (·.worker.proc.decl.name)).eraseDups
+    let origins := Std.HashMap.ofList (renamed.map Prod.swap)
+    let originals := program.proceduresByName
+    let source := fun symbol => origins[symbol]? <|> originals[symbol]?.map fun _ => (⟨symbol,[]⟩ : ProcInstance)
+    let spelled := fun (i : ProcInstance) => if i.types.isEmpty then i.name else
+      i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
+    let sourceRows := instances.map fun n => object [("symbol",encode n),
+      ("source",encode ((source n).map (·.name))),
+      ("typeArguments",encode ((source n).map (fun i => i.types.map Ty.spelling)))]
+    let details := [("preparedInstances",encode instances), ("sourceInstances",encode sourceRows)]
+    let rows := all.filter fun v =>
+      let symbol := v.worker.proc.decl.name
+      r.instanceName.all fun wanted => wanted == symbol || (source symbol).any (fun i => wanted == i.name || wanted == spelled i)
+    if let some n := r.instanceName then
+      if rows.isEmpty then
+        let names := instances.map fun symbol => ((source symbol).map spelled).getD symbol
+        return ← failure r "missing-instance" s!"'{n}' is absent from export root '{r.root}'. Prepared instances: {String.intercalate ", " names}" details
+    if r.json then
+      let profiles := rows.map fun v => object [
+        ("profile", encode v.profile), ("source",encode ((source v.worker.proc.decl.name).map spelled)),
+        ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
+        ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
+        ("plan", Report.json v.worker.proc v.worker.loops.info
+          (factLookup v.worker) v.selection (describe v))]
+      IO.println (envelope r "ok" (("profiles",encode profiles) :: details)).compress
+    else
+      IO.println s!"{Report.name r.target} export {r.root}, {Report.name r.goal}"
+      for v in rows do
+        let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
+        IO.println s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
+        unless v.worker.loops.entryBounds.isEmpty do
+          let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
+          IO.println ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))
+        for assessment in v.worker.loops.affineAssessments.get do IO.println (Report.affineText assessment)
+        for s in v.worker.loops.storage.sites do
+          let occupied := if s.liveLinks then s!" and ^{s.cell} (occupied cell)" else ""
+          IO.println s!"  storage guard on place {s.root}: mask < metadata extent and capacity <= extent - mask - 1"
+          IO.println s!"    proves ^{s.metadata} (metadata extent){occupied}"
+          if let some reason := s.missingLivenessReason? then IO.println s!"    cell check retained: {reason}"
+    return 0
+
+end Vive.Compiler.LoopReport

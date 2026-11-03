@@ -91,4 +91,10 @@ Modes 0–3 use 1–16 samples at 8, 16, 24 and 32 bits. Modes 4–7 use 1,024�
   --out /tmp/vive-wave-all
 ```
 
-Select any of `short-8`, `short-16`, `short-24`, `short-32`, `wide-8`, `wide-16`, `wide-24`, `wide-32`, `refused` or `mixed`. Wide calls process 1,024–1,039 samples and short calls process 1–16. To inspect why a fitted worker was selected, run `lake env lean --run /path/to/benchmarks/studies/core/optimizer/wave_plan.lean /tmp/vive-wave-layouts/after/application/ports/ffmpeg/wav_container.vive` from the post-unification Core checkout. The diagnostic reports the loaded, constant-folded and final optimizer decisions, alongside the checked instructions changed by folding.
+Select any of `short-8`, `short-16`, `short-24`, `short-32`, `wide-8`, `wide-16`, `wide-24`, `wide-32`, `refused` or `mixed`. Wide calls process 1,024–1,039 samples and short calls process 1–16. Use the current Core checkout to inspect the C worker for the 16-bit arm under the same export root.
+
+```sh
+lake exe vive loops /tmp/vive-wave-layouts/after/application/ports/ffmpeg/wav_container.vive wav_swap_pcm --proc wav_swap16 --target c
+```
+
+The report names each ABI profile, its selected recipe, and the guards and scalar continuations. Use `--json` to retain the original sites, alternative costs, and rejection reasons with a study.

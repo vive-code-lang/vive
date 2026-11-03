@@ -3,7 +3,7 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.SSA
 
-private def valueName (slot : Nat → String) : Value → String
+def valueName (slot : Nat → String) : Value → String
   | .input i => "%" ++ slot i
   | .result pc i ok => s!"%{slot i}.{pc}.{if ok then "ok" else "err"}"
   | .param pc i => s!"%{slot i}.{pc}"
@@ -11,7 +11,7 @@ private def valueName (slot : Nat → String) : Value → String
   | .boolean b => toString b
   | .vacant => "_"
 
-private def edgeName : Edge → String
+def edgeName : Edge → String
   | .entry => "entry"
   | .from pc e => s!"^{pc}.{match e with | .success => "ok" | .refusal => "err" | .preflight => "preflight"}"
 
