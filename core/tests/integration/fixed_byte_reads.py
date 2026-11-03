@@ -177,6 +177,10 @@ def mixed_accesses():
             source = int.from_bytes(data[offset:offset+8], "big" if order else "little")
             value = (source >> 12) & 255
         yield "header_field", data, offset, order, value, data
+        raw = int.from_bytes(data[offset:offset+8], "big") if offset+8 <= size else None
+        field = None if raw is None else (raw >> 12) & 255
+        yield "header_through_calls", data, offset, order, field, data
+        yield "header_full_exit", data, offset, order, raw if order else field, data
 
     data = bytes(range(1, 7))
     for name in ("kept", "retained", "changed", "joined", "widths"):

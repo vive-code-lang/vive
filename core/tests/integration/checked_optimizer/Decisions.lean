@@ -33,6 +33,13 @@ def main (args : List String) : IO Unit := do
     header.bitDemand.windows[pc]?.map fun w => (w.offset,w.layout,w.shift)
   unless physical == [(1,.u16le,8),(5,.u16be,8)] do
     throw (IO.userError s!"endian field footprints {repr physical}")
+  for (root,narrow) in [("header_through_calls",true),("header_full_exit",false)] do
+    let graph ← IO.ofExcept (lowerKeys source root)
+    let compiled ← IO.ofExcept (Optimizer.run graph root)
+    let some reader := compiled.procedures.find? (fun w => BitDemand.hasWide w.proc) | throw (IO.userError root)
+    let windows := reader.bitDemand.windows.toList.map (fun (_,w) => (w.offset,w.layout.bytes))
+    unless windows == (if narrow then [(5,2)] else []) do
+      throw (IO.userError s!"{root}: helper physical windows {repr windows}")
   let some p := source.findProc? "word_distance" | throw (IO.userError "word_distance")
   let some pc := p.code.findIdx? (fun i => i matches .ret true) | throw (IO.userError "missing return")
   let q : GapPlan.Demand := ⟨pc,.word 1,.word 0,4⟩

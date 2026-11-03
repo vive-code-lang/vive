@@ -293,3 +293,33 @@ field:
   and out raw 255
   return ok
 end
+
+private proc header_word in data:bytes val index:word raw?:word ok = raw err =
+  bytes.read raw data index u64be ?
+  return ok
+end
+
+private proc middle_byte in val raw:word out?:word ok = out err =
+  shr out raw 12
+  and out out 255
+  return ok
+end
+
+proc header_through_calls in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word
+  call header_word data index raw ?
+  call middle_byte raw out ?
+  return ok
+end
+
+proc header_full_exit in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word
+  call header_word data index raw ?
+  eq mode 0 -> field full
+field:
+  call middle_byte raw out ?
+  return ok
+full:
+  set out raw
+  return ok
+end

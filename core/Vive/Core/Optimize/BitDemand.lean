@@ -109,11 +109,11 @@ private structure Demand where
   pending : List SSA.Value := []
 
 private def Demand.add (d : Demand) (v : SSA.Value) (need : Mask) : Demand := Id.run do
-  unless v matches .result .. | .param .. do return d
+  unless v matches .result .. | .param .. | .input .. do return d
   let old := d.masks.getD v 0
   let more := need ||| old
   if more == old then return d
-  return ⟨d.masks.insert v more,v :: d.pending⟩
+  return ⟨d.masks.insert v more,if v matches .input .. then d.pending else v :: d.pending⟩
 
 private def Demand.word (d : Demand) (w : SSA.Word) (need : Mask) : Demand :=
   match w with | .use v => d.add v need | _ => d
@@ -124,19 +124,28 @@ private def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : 
     | _,.value _ (some v) .. => s.add v all
     | _,_ => s) (fun s w => s.word w all)
 
-private def seed (p : CheckedProc) : Demand := Id.run do
+abbrev Inputs := Std.HashMap String (Array Mask)
+abbrev Exits := Bool → Nat → Mask
+
+private def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.run do
   let mut d := {}
   for site in p.graph.sites do
-    for result in site.returns do d := d.add result.value all
+    if let .ret ok := site.instruction then
+      for result in site.returns do d := d.add result.value (exitMask ok result.home)
     let .step op .. := site.instruction | continue
     match op with
     | .set (.value ..) _ | .bin _ (.value ..) .. | .select _ (.value ..) .. => pure ()
     | .byteLoad (.value ..) _ idx _ | .octetLoad (.value ..) _ idx _ => d := d.word idx all
+    | .call name [] args [] =>
+      if let some needs := inputs[name]? then
+        for (b,i) in args.zipIdx do
+          if let .value _ (some v) .. := b then d := d.add v needs[i]!
+      else d := d.observe op
     | _ => d := d.observe op
   return d
 
-private def solve (c : Context) : StateM Cache Demand := do
-  let mut d := seed c.p
+private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache Demand := do
+  let mut d := seed c.p inputs exits
   while true do
     let v :: rest := d.pending | break
     d := {d with pending := rest}
@@ -189,26 +198,63 @@ structure Plan where
   branches : Std.HashMap Nat Bool := {}
   deriving Inhabited
 
+def hasWide (p : CheckedProc) := p.code.any fun
+  | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
+  | _ => false
+
+structure OutputUse where
+  callee : String
+  onSuccess : Array Mask
+  onRefusal : Array Mask
+
+structure Observation where
+  plan : Plan
+  arguments : Array Mask
+  calls : Array OutputUse
+
+private def projection (context : Context) (demands : Demand) : StateM Cache Plan := do
+  let mut out : Plan := {}
+  for h : pc in [:context.p.graph.sites.size] do
+    let .step op .. := context.p.graph.sites[pc].instruction | continue
+    match op with
+    | .byteLoad (.value _ _ (some v) _) _ _ layout | .octetLoad (.value _ _ (some v) _) _ _ layout =>
+      if let some w := window? layout (demands.masks.getD v 0) then
+        out := {out with windows := out.windows.insert pc w}
+    | .cmp f a b =>
+      if let some take := compare? f (← wordFacts context a) (← wordFacts context b) then
+        out := {out with branches := out.branches.insert pc take}
+    | _ => pure ()
+  return out
+
+private def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
+  ⟨p,formals,Std.HashMap.ofList (p.graph.parameters.toList.map fun a => (a.value,a))⟩
+
 def analyze (p : CheckedProc) (formals : Array (Option UInt64)) : Plan := Id.run do
-  unless p.code.any (fun
-    | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
-    | _ => false) do return {}
-  let context := ⟨p,formals,Std.HashMap.ofList (p.graph.parameters.toList.map fun a => (a.value,a))⟩
-  let run : StateM Cache Plan := do
-    let demands ← solve context
-    let mut out : Plan := {}
-    for h : pc in [:p.graph.sites.size] do
-      let site := p.graph.sites[pc]
-      let .step op .. := site.instruction | continue
-      match op with
-      | .byteLoad (.value _ _ (some v) _) _ _ layout | .octetLoad (.value _ _ (some v) _) _ _ layout =>
-        if let some w := window? layout (demands.masks.getD v 0) then
-          out := {out with windows := out.windows.insert pc w}
-      | .cmp f a b =>
-        if let some take := compare? f (← wordFacts context a) (← wordFacts context b) then
-          out := {out with branches := out.branches.insert pc take}
-      | _ => pure ()
-    return out
+  unless hasWide p do return {}
+  let c := contextOf p formals
+  let run := do projection c (← solve c {} (fun _ _ => all))
   return run.run' {}
+
+/-- Separate result masks on success and refusal. An address-taken word is
+    observable storage. A window preflight remains on its original SSA edge. -/
+def observe (p : CheckedProc) (formals : Array (Option UInt64)) (inputs : Inputs) (exits : Exits) (wide : Bool) : Observation :=
+  let c := contextOf p formals
+  let run : StateM Cache Observation := do
+    let d ← solve c inputs exits
+    let arguments := p.decl.args.toArray.mapIdx fun i s =>
+      if s.ty != .word then all else if !s.live then 0 else
+      if p.graph.valueAt? 0 i == some (.input i) then d.masks.getD (.input i) 0 else all
+    let mut calls := #[]
+    for site in p.graph.sites do
+      let .step (.call name [] actuals []) .. := site.instruction | continue
+      unless inputs.contains name do continue
+      let need := fun (v : Option SSA.Value) => v.elim 0 fun x => d.masks.getD x 0
+      let demand := fun (ok : Bool) => actuals.toArray.map fun
+        | .value _ _ yes no => need (if ok then yes else no)
+        | .place _ => all
+      calls := calls.push ⟨name,demand true,demand false⟩
+    let out ← if wide then projection c d else pure {}
+    return ⟨out,arguments,calls⟩
+  run.run' {}
 
 end Vive.Core.BitDemand
