@@ -19,6 +19,13 @@ The `loops` stage compares two built Core checkouts. The pass clock times the sh
 
 The `export-stages` phase times source loading, callable C export from an already loaded source, and the two together in one warm process. Compare those clocks with a fresh `nativeC` process when a complete-export change exceeds the change in optimizer and renderer time. The export byte count identifies the result each compiler actually produced.
 
+Measure the downstream compilers from the build directory produced by a four-arm native suite run. The script reports executable text for every object. For each requested case it repeats the original Clang, Clang++ and rustc invocations with object-only output in balanced order. Linking and native execution have their own measurements.
+
+```sh
+python3 benchmarks/studies/core/range_planning/artifact_costs.py --built /tmp/vive-native-run \
+  --case opt-byte-range-sum --case ffmpeg-sobel-fused-row --report /tmp/vive-artifact-costs.json
+```
+
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
 
 The decision phase reads the normal `vive loops` report from each unified compiler. For the pre-cutover baseline `794e55638`, it builds the historical observer against that revision's own modules. Its rows identify candidate producers and original PCs, including candidates considered during worker construction or rendering. Its export status and byte count come from the normal target preparation. The unified report records which competing candidates the target selected.
