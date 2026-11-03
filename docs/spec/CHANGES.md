@@ -2,7 +2,7 @@
 
 ## Checked word SSA
 
-Core represents ordinary words by definition and uses block arguments at control-flow joins. The public source, VC-002 and VC-005 call bindings, success and refusal results, custody, and host ABI retain the same semantics. Surface continues to emit the same Core source. The paired edition and contract revision therefore stay at 0.1-draft.76 and 87.
+Core represents words, Booleans, octets and floating-point scalars by definition and uses block arguments at control-flow joins. The public source, VC-002 and VC-005 call bindings, success and refusal results, custody, and host ABI retain the same semantics. Surface continues to emit the same Core source. The paired edition and contract revision therefore stay at 0.1-draft.76 and 87.
 
 ## 0.1-draft.76 - procedure frames and calls
 
@@ -1836,3 +1836,5 @@ Interface review at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`: Reviewed the sha
 Interface review at `ec736c4dbcc0439be3094081557b37f1daff1a67`: Reviewed checked worker prototypes, foreign provider argument binding, name collisions and exit publication for C87. Surface emits the same Core signatures.
 
 Interface review at `fdfc3392e78fa2480e9a719ca24c4961650e95bf`: Reviewed shared public host admission, copied-buffer scratch, native and reference row observation, named frame expansion, and the maintained proof clients on the checked Core graph.
+
+Interface review at `72a4308f28988c7e64fe4ad9d4c621d3e26853e1`: Reviewed scalar SSA admission, typed operands, success/refusal/preflight call arguments, coalesced frame lowering and the unchanged Surface and host bindings in VC-002 and VC-005.

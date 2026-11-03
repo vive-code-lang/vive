@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fdfc3392e78fa2480e9a719ca24c4961650e95bf",
+  "reviewed_commit": "72a4308f28988c7e64fe4ad9d4c621d3e26853e1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1097,6 +1097,36 @@
     },
     {
       "path": "core/Vive/Core/IR/Program.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Operation.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Arguments.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Build.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Coalescing.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Correctness.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Dependencies.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/IR.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Print.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Substitution.lean"
     },
     {
       "path": "core/Vive/Core/ExclusiveSlices.lean"
@@ -2230,5 +2260,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed shared public host admission, copied-buffer scratch, native and reference row observation, named frame expansion, and the maintained proof clients on the checked Core graph."
+  "review_reason": "Reviewed scalar SSA admission, typed operands, success/refusal/preflight call arguments, coalesced frame lowering and the unchanged Surface and host bindings in VC-002 and VC-005."
 }
