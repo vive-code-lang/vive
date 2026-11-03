@@ -84,6 +84,7 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
   | .alloc dst n | .sinit dst n => return (dst,{root := .allocation pc, size := word? p pc n})
   | .fromWords dst words => return (dst,{root := .allocation pc, size := some words.length})
   | .init dst _ => return (dst,{root := .allocation pc, size := some 0})
+  | .put dst _ => return (dst,{(← get dst) with size := none})
   | _ => none
 
 /-- Solve only the requested places and the places from which their windows

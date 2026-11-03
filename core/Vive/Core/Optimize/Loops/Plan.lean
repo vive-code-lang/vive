@@ -48,7 +48,8 @@ private def orderedOffer (plan : Ordered.Plan p) (index laps : Nat) (proved : Na
         let bulk := if v.bulk.isSome then r.members.size else 0
         max n (elided + counter + bulk + v.motion.items.size)) 0
       let setup := variants.foldl (fun n v => max n (countedSetup v)) 0
-      ([Target.c,.rust], ⟨laps*work,setup,r.members.size*variants.size⟩)
+      let targets := if variants.any (·.bulk.isSome) then [Target.c] else [.c,.rust]
+      (targets, ⟨laps*work,setup,r.members.size*variants.size⟩)
     | .motion _ m =>
       let work := m.items.foldl (fun n item => n + match item.init with
         | .binary .mul .. | .linear .. => 2
@@ -134,6 +135,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         let work := if grouped && known.any (· < Lanes.groupWidth) then 0 else laps
         offers := offers.push (lanesOffer candidate r lanes.size work)
         lanes := lanes.push candidate
+  ordered := Ordered.withBackings p effects ordered
   lanes := Lanes.withBackings p effects lanes
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
   for h : i in [:affine.size] do offers := offers.push (affineOffer affine[i] i)

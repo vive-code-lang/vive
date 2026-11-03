@@ -141,3 +141,49 @@ declined:
   mul report last 2
   return ok
 end
+
+# Return the observable prefix on both source and capacity refusals.
+proc append_window in src:bytes out:mutbytes start:word stop:word capacity:word result?:word ok = result err =
+  locals data:buffer<u8> value:word byte:u8 last:u8 code:word size:word at:word
+  buffer.init data capacity ?
+  u8.from_word byte 171 else failed
+  buffer.put data byte else failed
+loop:
+  lt start stop else done
+  bytes.load value src start else short_source
+  u8.from_word byte value else failed
+  buffer.put data byte else short_capacity
+  drop value
+  add start start 1
+  jump loop
+done:
+  set code 0
+  jump publish
+short_source:
+  set code 1
+  jump publish
+short_capacity:
+  set code 2
+publish:
+  buffer.len size data
+  set at size
+drain:
+  eq at 0 -> finish take
+take:
+  buffer.take data last else failed
+  u8.to_word value last
+  drop last
+  sub at at 1
+  bytes.store out at value else failed
+  jump drain
+finish:
+  drop data
+  shl result start 8
+  add result result size
+  shl result result 2
+  add result result code
+  return ok
+failed:
+  drop data
+  return err
+end

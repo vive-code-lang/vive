@@ -316,33 +316,32 @@ refused:
 end
 
 proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
-  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word remaining:word
+  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word whole:word
   call byte_vector_len vec size ?
   bytes.len cap out
   le offset cap else refused
   sub room cap offset
   le size room else refused
   call byte_vector_slice vec 0 size part ?
+  and whole size 0xfffffffffffffff8
   set i 0
-copy:
-  sub remaining size i
-  lt remaining 8 -> tail full
-full:
+  set pos offset
+words:
+  lt i whole else tail
   slice.read byte part i u64be else held
-  add pos offset i
   bytes.write out pos u64be byte else held
   drop byte
   add i i 8
-  jump copy
+  add pos pos 8
+  jump words
 tail:
-  eq remaining 0 -> ready scalar
-scalar:
+  lt i size else ready
   slice.read byte part i u8 else held
-  add pos offset i
   bytes.store out pos byte else held
   drop byte
   add i i 1
-  jump copy
+  add pos pos 1
+  jump tail
 ready:
   drop part
   return ok

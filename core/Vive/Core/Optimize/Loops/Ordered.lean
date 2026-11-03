@@ -55,7 +55,8 @@ private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : 
   let observed := effects.region p r.members
   let views := (f.accesses.toList.map (·.view)).eraseDups.filter fun home =>
     let view := (slots[home]?).map (·.ty)
-    (view == some .bytes || view == some .mutbytes) && occupied.testBit home && observed.stableExtent home
+    (view == some .bytes || view == some .mutbytes || view == some (.slice .octet)) &&
+      occupied.testBit home && observed.stableExtent home
   let spans := f.accesses.filter fun s => views.contains s.view && available s.base &&
     (p.code[s.pc]! matches .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&
     s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
@@ -82,5 +83,21 @@ def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Reg
   let scratch := Motion.select defs r ordinary.get
   guard (!scratch.items.isEmpty)
   return .motion r scratch
+
+
+/-- Resolve all fresh-buffer copy origins in one demand-driven solve. -/
+def withBackings (p : CheckedProc) (effects : EffectPlan) (plans : Array (Plan p)) : Array (Plan p) := Id.run do
+  let mut wanted := #[]
+  for plan in plans do
+    if let .counted _ variants := plan then
+      for c in variants do
+        if let some (src,dst) := c.bulk.bind Bulk.appendPair? then
+          wanted := (wanted.push src).push dst
+  if wanted.isEmpty then return plans
+  let origins := effects.backings p wanted
+  return plans.map fun
+    | .counted r variants => .counted r (variants.map fun c =>
+      {c with bulk := c.bulk.map (·.withBackings origins r.header)})
+    | plan => plan
 
 end Vive.Core.Loops.Ordered

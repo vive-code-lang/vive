@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Backing
 
 namespace Vive.Core.Loops.Ordered
 
@@ -8,24 +9,39 @@ inductive Transfer where
   | fill (value : Arg)
   deriving Inhabited
 
-/-- Execute a complete prefix, restore loop-carried words, then run the last
-    scalar lap to publish all temporaries and take the original exit. -/
+inductive Destination where
+  | view (span : Span)
+  | append (buffer : Nat)
+  deriving Inhabited
+
+def Destination.width : Destination → Nat
+  | .view s => s.width
+  | .append _ => 1
+
+/-- A contiguous transfer can skip its final scalar lap when every changed
+    scalar is consumed, preserved, or reconstructed from its recurrence. -/
 structure Bulk where
   transfer : Transfer
-  destination : Span
+  destination : Destination
   advances : List (Nat × Int)
+  complete : Bool
+  disjoint : Bool := false
   deriving Inhabited
 
 private inductive Origin where
-  | entry (arg : Arg) | loaded (pc : Nat) | computed
+  | entry (arg : Arg) | loaded (pc : Nat) | computed | vacant
   deriving BEq, Inhabited
+
+private inductive Store where
+  | view (pc : Nat) (layout : ByteLayout) (value : Origin)
+  | append (buffer : Nat) (value : Origin)
 
 private structure Lap where
   values : Array Origin
   written : Std.HashSet Nat := {}
   live : Std.HashSet Nat := {}
   read : Option (Nat × ByteLayout) := none
-  store : Option (Nat × ByteLayout × Origin) := none
+  store : Option Store := none
 
 private def Lap.uses (lap : Lap) (args : List Arg) : Lap := Id.run do
   let mut live := lap.live
@@ -40,21 +56,33 @@ private def Lap.value (lap : Lap) : Arg → Origin
 private def Lap.write (lap : Lap) (dst : Nat) (value : Origin) : Lap :=
   {lap with written := lap.written.insert dst, values := lap.values.set! dst value}
 
-private def Lap.step (s : Lap) (pc : Nat) : Op → Option Lap
+private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option Lap
   | .set d a => some ((s.uses [a]).write d (s.value a))
   | .bin _ d a b => some ((s.uses [a,b]).write d .computed)
-  | .byteLoad d _ i layout => do
+  | .byteLoad d _ i layout | .octetLoad d _ i layout => do
     guard (s.read.isNone && s.store.isNone)
     return {(s.uses [i]).write d (.loaded pc) with read := some (pc,layout)}
+  | .scalar d (.octetOfWord a) => do
+    let some (load,.u8) := s.read | none
+    guard (s.value a == .loaded load)
+    return (s.uses [a]).write d (.loaded load)
+  | .drop d | .clear d => do
+    guard slots[d]!.ty.isScalar
+    return (s.uses [.reg d]).write d .vacant
   | .byteStore _ i a layout => do
     guard s.store.isNone
-    return {s.uses [i,a] with store := some (pc,layout,s.value a)}
+    return {s.uses [i,a] with store := some (.view pc layout (s.value a))}
+  | .put buf elem => do
+    guard (s.store.isNone && slots[buf]!.ty == .buf .octet)
+    let value := s.value (.reg elem)
+    return {(s.uses [.reg elem]).write elem .vacant with store := some (.append buf value)}
   | _ => none
 
 def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Array Span) :
     Option Bulk := do
   guard (!trip.postTest && trip.test == r.header && spans.size ≤ 2)
-  let mut lap : Lap := {values := (Array.range p.decl.slots.length).map fun i => .entry (.reg i)}
+  let slots := p.decl.slots.toArray
+  let mut lap : Lap := {values := (Array.range slots.size).map fun i => .entry (.reg i)}
   lap := lap.uses [.reg trip.counter,trip.limit]
   let mut pc := trip.body
   for _ in [:r.members.size] do
@@ -62,22 +90,28 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     guard (r.contains pc)
     match p.code[pc]! with
     | .jump dst => pc := dst
-    | .step op yes _ => lap ← lap.step pc op; pc := yes
+    | .step op yes _ => lap ← lap.step slots pc op; pc := yes
     | _ => none
   guard (pc == r.header)
-  guard (lap.live.toList.all (p.occupied[r.header]?.getD 0).testBit)
-  let (store,layout,value) ← lap.store
-  let destination ← spans.find? (·.pc == store)
-  guard (destination.step.natAbs == layout.bytes)
+  let occupied := p.occupied[r.header]?.getD 0
+  guard (lap.live.toList.all occupied.testBit)
+  let (destination,layout,step,value) ← match ← lap.store with
+    | .view store layout value => do
+      let span ← spans.find? (·.pc == store)
+      guard (span.step.natAbs == layout.bytes)
+      pure (Destination.view span,layout,span.step,value)
+    | .append buf value => do
+      guard (occupied.testBit buf)
+      pure (Destination.append buf,ByteLayout.u8,(1 : Int),value)
   let transfer : Transfer ← match lap.read,value with
     | some (read,input),.loaded use => do
       let source ← spans.find? (·.pc == read)
-      guard (read == use && input == layout && source.step == destination.step)
+      guard (read == use && input == layout && source.step == step)
       pure (.copy source)
     | none,.entry a => do
       guard (layout == .u8 && lap.value a == .entry a)
       if let .reg home := a then
-        guard ((p.occupied[r.header]?.getD 0).testBit home && (p.graph.valueAt? r.header home).isSome)
+        guard (occupied.testBit home && (p.graph.valueAt? r.header home).isSome)
       pure (.fill a)
     | _,_ => none
   let mut advances := []
@@ -85,6 +119,27 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     if lap.written.contains home && lap.values[home]! != .entry (.reg home) then
       let induction ← f.recurrences.find? (·.home == home)
       advances := (home,induction.step) :: advances
-  return ⟨transfer,destination,advances⟩
+  let complete := lap.written.toList.all fun home =>
+    lap.values[home]! == .vacant || lap.values[home]! == .entry (.reg home) ||
+      advances.any (·.1 == home)
+  return ⟨transfer,destination,advances,complete,false⟩
+
+/-- Appending uses unused capacity beyond the live extent. Only independent
+    allocation origins can discharge its overlap guard statically. -/
+def Bulk.appendPair? (b : Bulk) : Option (Nat × Nat) := do
+  let .copy source := b.transfer | none
+  let .append dest := b.destination | none
+  return (source.view,dest)
+
+def Bulk.withBackings (b : Bulk) (origins : Backings p) (header : Nat) : Bulk := Id.run do
+  let some (src,dst) := b.appendPair? | return b
+  let some source := origins.at? header src | return b
+  let some dest := origins.at? header dst | return b
+  let .allocation birth := dest.root | return b
+  let disjoint := match source.root with
+    | .formal _ | .literal _ => true
+    | .allocation other => birth != other
+    | .local _ => false
+  return {b with disjoint}
 
 end Vive.Core.Loops.Ordered

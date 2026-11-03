@@ -621,6 +621,20 @@ theorem reverseRange_at (root : liveAt slots buf = .ok (.buffer cap live))
   cases found : IndexedBuffer.reverseRange live a.toNat n.toNat <;>
     simp [runOp, dest, start, length, found, bind, Except.bind, pure, Except.pure]
 
+/-- A successful put appends the complete resident and consumes its slot.
+    Capacity refusal preserves both slots and the allocator history. -/
+theorem put_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (item : liveAt slots elem = .ok value) :
+    runOp policy slots mem (.put buf elem) =
+      if live.size < cap then
+        .ok ⟨true, (slots.set! elem none).set! buf (some (.buffer cap (live.push value))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  by_cases room : live.size < cap
+  · simp [runOp, dest, item, room, Nat.not_le_of_lt room, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, dest, room, Nat.le_of_not_gt room, bind, Except.bind, pure, Except.pure]
+
 /-- A borrowed run appends to one destination slot only. A capacity refusal preserves
     the complete incoming frame. Neither outcome takes an allocator step. -/
 theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))

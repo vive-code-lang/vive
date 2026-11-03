@@ -83,9 +83,24 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       return recipe (if m.identity || m.zeroIdentity then "element-counted map with identity arm" else "element-counted map") (some guards)
     | .counted _ variants =>
       let guards := variants.toList.zipIdx.flatMap fun (v,i) =>
+        let storage := v.bulk.toList.flatMap fun b => match b.destination,b.transfer with
+          | .append dst, .copy src =>
+            [s!"{slot dst} has capacity for the fitted prefix",
+             if b.disjoint then s!"{slot dst} has a separate backing from {slot src.view}"
+             else s!"disjoint source and append windows for {slot src.view} and {slot dst}"]
+          | .append dst, .fill _ => [s!"{slot dst} has capacity for the fitted prefix"]
+          | .view _, _ => []
         ((fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
-          v.spans.toList.map extent).map fun g => s!"variant {i}: {g}"
-      return recipe "element-counted scalar loop" (some guards)
+          v.spans.toList.map extent ++ storage).map fun g => s!"variant {i}: {g}"
+      let label := match variants.toList with
+        | [v] => match v.bulk with
+          | some b => match b.destination,b.transfer with
+            | .append _, _ => "bulk buffer append"
+            | .view _, .copy _ => "bulk copy"
+            | .view _, .fill _ => "bulk fill"
+          | none => "element-counted scalar loop"
+        | _ => "element-counted scalar loop"
+      return recipe label (some guards)
   | .span =>
     let some c := w.loops.sharedSpans[o.index]? | return recipe "shared-body span preflight" none
     let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]

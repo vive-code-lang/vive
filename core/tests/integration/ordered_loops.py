@@ -16,7 +16,7 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32", "observe_spans"):
+    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32", "observe_spans", "append_window"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -75,6 +75,41 @@ def check_fill(image):
                     at >= stop, b"\xae" + expected + b"\xfa"), (start, stop, value)
                 count += 1
     return count
+
+
+def check_append(image, work, lake):
+    append = image.vive_test_append_window
+    append.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t,
+                       U64, U64, U64, ct.POINTER(U64)]
+    append.restype = ct.c_bool
+    src = bytes([3, 251, 17, 0, 129, 8, 64, 255])
+    initial = bytes([0xcd] * 12)
+    encoded = lambda b: ",".join(map(str, b)) or "-"
+    rows = []
+    for start, stop, capacity in ((0, 0, 1), (0, 1, 2), (2, 7, 6), (0, 8, 12),
+                                  (2, 7, 3), (0, 9, 12), (7, 9, 2), (MASK, MASK, 1)):
+        at, code, copied = start, 0, bytearray([171])
+        while at < stop:
+            if at >= len(src):
+                code = 1
+                break
+            if len(copied) == capacity:
+                code = 2
+                break
+            copied.append(src[at])
+            at += 1
+        expected = copied + initial[len(copied):]
+        answer = (((at << 8) + len(copied)) * 4 + code) & MASK
+        buf, result = ct.create_string_buffer(initial), U64()
+        assert append(src, len(src), buf, len(initial), start, stop, capacity, ct.byref(result))
+        assert (buf.raw[:-1], result.value) == (expected, answer), (start, stop, capacity)
+        rows.append(f"append_window {encoded(src)} {encoded(initial)} {start},{stop},{capacity} "
+                    f"1/{answer} {encoded(expected)}")
+    records = work / "append-frames.txt"
+    records.write_text("\n".join(rows) + "\n")
+    subprocess.run([lake, "env", "lean", "--run", SOURCE.parents[1] / "ByteFrames.lean",
+                    SOURCE, records], cwd=CORE, check=True)
+    return len(rows)
 
 
 def check_counted(image, post):
@@ -167,10 +202,12 @@ def check_shared_spans(image):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
+    parser.add_argument("--lake", default=os.environ.get("LAKE", "lake"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
+        cases += check_append(image, Path(tmp), args.lake)
         print(f"{cases} ordered copy, fill, counted, strided FP and call frames matched.")

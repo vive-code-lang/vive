@@ -114,27 +114,42 @@ private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes 
       (e.storedWords.admits pc a layout) yes no
   | _ => none
 
-private def bulkPrefix (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run do
-  let address := fun (s : Span) =>
+private def guarded (test : String) (body : List Statement) : List Statement :=
+  Statement.text ("if (" ++ test ++ ") {") :: body ++ [Statement.text "}"]
+
+/-- Fit the entire source range before replacing any lap. A short destination
+    or a dependent overlap falls through to the original scalar path, whose
+    first refusal and previously written prefix remain observable. -/
+private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run do
+  let count := if b.complete then "laps" else "skip"
+  let address := fun (s : Span) (element : String) =>
     let first := firstIndex e s
-    let low := if s.step < 0 then s!"({first} - (skip - 1) * {s.width})" else first
-    s!"({e.place s.view}.data + (size_t){low})"
-  let dst := address b.destination
-  let mut body : List Statement := ["if (laps > 1) {", "const uint64_t skip = laps - 1;",
-    s!"const size_t bytes = (size_t)(skip * {b.destination.width});"]
-  match b.transfer with
-  | .copy source =>
-    let src := address source
-    body := body ++ [Statement.text s!"const uint8_t *from = {src};", s!"uint8_t *to = {dst};",
-      "if (from == to || !vv_byte_ranges_overlap(from, bytes, to, bytes)) {",
-      "if (from != to) vv_copy_disjoint(to, from, bytes);"]
-  | .fill a =>
-    body := body ++ [Statement.text ("if (" ++ e.arg a ++ " <= UINT8_MAX) {"),
-      s!"memset({dst}, (int){e.arg a}, bytes);"]
+    let low := if s.step < 0 then s!"({first} - ({count} - 1) * {s.width})" else first
+    s!"(({element} *){e.place s.view}.data + (size_t){low})"
+  let dst := match b.destination with
+    | .view span => address span "uint8_t"
+    | .append buf => s!"((uint8_t *){e.place buf}.data + {e.place buf}.len)"
+  let mut finish : List Statement := []
+  if let .append buf := b.destination then finish := [s!"{e.place buf}.len += bytes;"]
   for (i,step) in b.advances do
-    body := body ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
-      "skip * " ++ word step.natAbs ++ ";")]
-  return Statement.join "\n" (body ++ [go t.body, "}", "}"])
+    finish := finish ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
+      count ++ " * " ++ word step.natAbs ++ ";")]
+  finish := finish ++ [go (if b.complete then t.exit else t.body)]
+  let action : List Statement := match b.transfer with
+    | .copy source =>
+      let src := address source "const uint8_t"
+      if b.disjoint then Statement.text s!"vv_copy_disjoint({dst}, {src}, bytes);" :: finish
+      else [Statement.text s!"const uint8_t *from = {src};", s!"uint8_t *to = {dst};"] ++
+        guarded "from == to || !vv_byte_ranges_overlap(from, bytes, to, bytes)"
+          (Statement.text "if (from != to) vv_copy_disjoint(to, from, bytes);" :: finish)
+    | .fill a => guarded (e.arg a ++ " <= UINT8_MAX")
+        (Statement.text s!"memset({dst}, (int){e.arg a}, bytes);" :: finish)
+  let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
+  let fitted := match b.destination with
+    | .append buf => guarded s!"{count} <= {e.place buf}.cap - {e.place buf}.len" copy
+    | .view _ => copy
+  return Statement.join "\n" (if b.complete then fitted else
+    guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
 private def countedGuard (e : Emitter) (c : Counted) : String :=
   String.intercalate " && " <| (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
@@ -146,6 +161,9 @@ def preflight (e : Emitter) (c : Counted) (flag : String) : Statement :=
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Counted) (version : Nat) : Result Statement := do
   let t := c.trip
+  if let some bulk := c.bulk then
+    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c ++ ") {",
+      bulkTransfer e t bulk, "}", "}"]
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
@@ -172,7 +190,6 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     sites := sites.insert s.pc position
   let mut body : Array Statement := #[
     "{ uint64_t laps;", "if (" ++ countedGuard e c ++ ") {"]
-  if let some bulk := c.bulk then body := body.push (bulkPrefix e t bulk)
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do
     body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
