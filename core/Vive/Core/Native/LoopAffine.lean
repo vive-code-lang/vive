@@ -17,7 +17,7 @@ private def affineStep (e : Emitter) (cleanups : List (List Nat)) (entry pc : Na
   let text ← Instructions.emitOp e cleanups pc op yes no .ordinary true
   return text.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ " ;"
 
-private def affineFor (size : Nat) (it : Iterator) (body : Statement) : Statement := Id.run do
+private def affineFor (size : String) (it : Iterator) (body : Statement) : Statement := Id.run do
   match it with
   | .full a | .withinTile a =>
     let (first,limit) := match it with
@@ -62,7 +62,12 @@ def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : State
   let point := Statement.join "\n" pieces
   let point := if (plan.dimensions[1]?).any (·.dependent.isSome) then
     Statement.text s!"if (aff_column < {plan.columnLimit spelling "aff_row"}) " ++ "{\n" ++ point ++ "\n}" else point
-  let body := plan.iterators.foldr (affineFor plan.blockSize) point
+  let widths := if e.loops.policies.c.tileTarget.isNone then plan.nativeWidths else none
+  let (size, declaration) := match widths with
+    | some (arm,x86) =>
+      ("aff_tile", "enum { aff_tile = " ++ s!"VV_TRANSPOSE_TILE({arm}, {x86}, {plan.blockSize})" ++ " };\n")
+    | none => (toString plan.blockSize, "")
+  let body := Statement.text declaration ++ plan.iterators.foldr (affineFor size) point
   let guards := plan.guards spelling
   let fast : Statement := "{\n" ++ s!"const uint64_t aff_rows = {e.arg plan.rows}, aff_columns = {e.arg plan.columns};\n" ++
     "if (" ++ String.intercalate " && " guards ++ ") {\n" ++ body ++ "\n" ++

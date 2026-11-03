@@ -54,7 +54,7 @@ private def views (program graph : Checked) (r : Request) (policy : PolicyFile) 
       return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans,e.layout.runStores⟩ : View)
     return rows.flatten
 
-private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
+private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe := Id.run do
   let w := view.worker
   let slots := w.proc.decl.slots.toArray
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
@@ -141,7 +141,8 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
     let tiling := if v.kind == .tile || v.kind == .strip then
       some (v.blockSize,v.toRegion.tilePrices v.kind (view.selection.tileTarget.getD {})) else none
-    return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling}
+    let nativeTiles := if target == .c && w.loops.policies.c.tileTarget.isNone then v.nativeWidths else none
+    return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, nativeTiles}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
     match v.guard with
@@ -248,13 +249,13 @@ def run (path : String) (r : Request) : IO UInt32 := do
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info
-          (factLookup v.worker) v.selection (describe v))]
+          (factLookup v.worker) v.selection (describe r.target v))]
       IO.println (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
       IO.println s!"{Report.name r.target} export {r.root}, {Report.name r.goal}"
       for v in rows do
         let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
-        IO.println s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
+        IO.println s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe r.target v)}"
         unless v.worker.loops.entryBounds.isEmpty do
           let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
           IO.println ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))

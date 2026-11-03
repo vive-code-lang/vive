@@ -24,10 +24,28 @@ private def update (p : Policy) : String → List String → Except String Polic
     return {p with prices}
   | "growth", [bytes] => do return {p with growthBytes := some (← number bytes)}
   | "geometry", [vector,line,cache,registers] => do
-    let t : Affine.TileTarget := ⟨← number vector, ← number line, ← number cache, ← number registers⟩
+    let t : Affine.TileTarget := ⟨← number vector, ← number line, ← number cache, ← number registers,
+      (p.tileTarget.getD {}).transposeRates⟩
     if [t.vectorBytes,t.lineBytes,t.availableBytes,t.vectorRegisters].contains 0 then
       throw "target geometry must be positive"
     return {p with tileTarget := some t}
+  | "transpose", bytes :: width :: fields => do
+    let (fringe,cost) ← match fields with
+      | [cost] => pure (none,cost)
+      | [edges,cost] => do
+        let e ← match edges with
+          | "full" => pure (false,false) | "row" => pure (true,false)
+          | "column" => pure (false,true) | "both" => pure (true,true)
+          | _ => throw "unknown transpose edge geometry"
+        pure (some e,cost)
+      | _ => throw "expected a transpose width, optional edge geometry and cost"
+    let rate : Affine.TileRate := ⟨← number bytes, ← number width, ← number cost, fringe⟩
+    let t := p.tileTarget.getD {}
+    if rate.elementBytes == 0 || rate.width == 0 || rate.cost == 0 ||
+        t.transposeRates.any (fun old => old.elementBytes == rate.elementBytes && old.width == rate.width &&
+          (old.fringe == fringe || old.fringe.isNone || fringe.isNone)) then
+      throw "invalid or repeated transpose rate"
+    return {p with tileTarget := some {t with transposeRates := rate :: t.transposeRates}}
   | "lanes", widths => do return {p with laneWidths := ← widths.mapM number}
   | "history", [pc,k,i,w,entries,attempts,commits,rejects,replay,scalar] => do
     let width ← if w == "*" then pure none else some <$> number w
@@ -54,7 +72,8 @@ def loopPolicy : IO PolicyFile := do
     let tag :: proc :: target :: fields := (line.splitOn "\t").map String.trim |
       throw <| IO.userError s!"{at_}: expected tab-separated record, procedure and target"
     let key := (tag,proc,target)
-    if tag != "history" then
+    if proc == "*" && tag != "transpose" then throw <| IO.userError s!"{at_}: only transpose rates are target-wide"
+    if tag != "history" && tag != "transpose" then
       if seen.contains key then throw <| IO.userError s!"{at_}: repeated {tag} for {proc}/{target}"
       seen := seen.insert key
     let pair := file.getD proc {}

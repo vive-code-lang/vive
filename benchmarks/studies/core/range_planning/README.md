@@ -89,6 +89,20 @@ to 32 with byte-identical emitted C. The original records capture initial
 process affinity. Fresh rows also record sibling CPU ticks. The pass timer,
 whole-process clock and debugger count answer separate questions.
 
+## Calibrating transpose tiles
+
+Generate ordinary checked Core exports for the training and held-out shapes. Move the prepared directory to the target to measure the same exports with its deployment compiler. The driver checks every output element and interleaves candidate widths in shuffled blocks. It measures useful output points and excludes compilation from the clock.
+
+```sh
+study=benchmarks/studies/core/range_planning/tiles.py
+python3 "$study" prepare /tmp/vive-tiles
+python3 "$study" measure /tmp/vive-tiles --cc clang --flag=-march=native --report /tmp/target.json > /tmp/target.tsv
+```
+
+Use `--flag=-mcpu=native` on Apple Silicon. On Linux, `--cpu N` pins timing after the parallel build. Apply the generated TSV with `VIVE_LOOP_PROFILE=/tmp/target.tsv`. A `transpose` row supplies a target-wide rate (`*`) or a procedure-specific rate for one element size, legal width and optional edge class (`full`, `row`, `column` or `both`). Procedure-specific geometry overrides target-wide rates.
+
+Each training shape is normalized to its fastest measured legal width. The fitter minimizes the worst observed relative time within each edge class. The two static tile-stop expressions determine the class independently. Held-out shapes and the FFmpeg suite case are excluded from fitting. `tiles.py table ARM.json --x86 X86.json` reproduces the measurement rows for the two built-in C profiles. `vive loops --target c --json` reports the portable choice and the widths selected by the downstream compiler profiles.
+
 ## Diagnosing complete exports
 
 `--phase instructions` measures the entire nativeC child, a no-argument

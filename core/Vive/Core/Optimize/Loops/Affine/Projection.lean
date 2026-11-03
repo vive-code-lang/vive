@@ -262,6 +262,14 @@ private partial def projectActions (p : CheckedProc) (effects : EffectPlan) (dim
       q := q.assign dim.home bound
   return q
 
+/-- Identify the checked value copied by a point, independent of spelling
+    of the address calculation or copies of the loaded value. -/
+private def copiesElement (p : CheckedProc) (body : Array Nat) : Bool := body.any fun pc => Id.run do
+  let .step (.byteStore _ _ (.reg value) dstLayout) .. := p.code[pc]! | return false
+  let some (.result read _ true) := p.graph.valueAt? pc value | return false
+  let .step (.byteLoad _ _ _ srcLayout) .. := p.code[read]! | return false
+  return srcLayout == dstLayout && body.contains read
+
 private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Region)
     (row : Option Nat) (column : Nat) (before body : Array Nat) (dimensions : Array Dimension)
     (known : List (Nat × UInt64) := []) (program : List Action := []) : Except String Stage := do
@@ -277,7 +285,8 @@ private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Reg
   let projected : Option (Array Access) := q.accesses.mapM fun r => r.project? dimensions row.isSome
   let accesses ← projected.elim
     (throw "an ordered inner axis has no bounded access window") pure
-  return {row,column,beforeColumn := before,body,accesses,relations := q.accesses,actions := program,dimensions}
+  let copies := row.isSome && dimensions.size == 2 && accesses.size == 2 && copiesElement p body
+  return {row,column,beforeColumn := before,body,accesses,relations := q.accesses,actions := program,dimensions,copiesElement := copies}
 
 private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) :
     Option (List (Nat × Nat)) := do

@@ -126,6 +126,7 @@ structure Stage where
   actions : List Action := []
   relations : Array Relation := #[]
   dimensions : Array Dimension := #[]
+  copiesElement : Bool := false
   deriving Inhabited
 
 structure Region where

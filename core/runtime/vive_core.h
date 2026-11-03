@@ -215,6 +215,17 @@ static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
 
+/* Measured downstream profiles for scalar permutation loops. A target
+   outside the calibration families uses the cross-target minimax price. */
+#if defined(__apple_build_version__) && __clang_major__ == 21 && defined(__aarch64__) && defined(__ARM_FEATURE_SME2)
+#define VV_APPLE_CLANG_SME2 1
+#define VV_TRANSPOSE_TILE(arm, x86, portable) (arm)
+#elif defined(__linux__) && defined(__clang__) && __clang_major__ == 18 && defined(__x86_64__) && defined(__AVX512F__)
+#define VV_TRANSPOSE_TILE(arm, x86, portable) (x86)
+#else
+#define VV_TRANSPOSE_TILE(arm, x86, portable) (portable)
+#endif
+
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))

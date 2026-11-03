@@ -111,8 +111,17 @@ private def affineOffer (plan : Affine.Plan p) (index : Nat) (t : Affine.TileTar
     | .tile => (width,width)
     | _ => (1,width)
   let transfer := max 1 ((t.lineBytes + t.vectorBytes - 1) / t.vectorBytes)
-  let before := transfer * r.lineTransfers 1 group t
-  let after := transfer * r.lineTransfers rows cols t
+  -- Adjacent column tiles continue the same output streams. Count lines
+  -- over a band spanning at least one line, then amortize them over one
+  -- group. Charging every small tile for cold output lines hides reuse.
+  let (before,after) := match plan.kind,r.transposeElement? with
+    | .tile,some bytes =>
+      let line := (t.lineBytes+bytes-1) / bytes
+      let band := max width (((line+width-1) / width) * width)
+      let rounded := fun n => (n+band-1) / band
+      (rounded (transfer * r.lineTransfers 1 band t * group),
+       rounded (transfer * r.lineTransfers rows band t * width))
+    | _,_ => (transfer * r.lineTransfers 1 group t, transfer * r.lineTransfers rows cols t)
   let source := plan.stages.foldl (fun w s => w + Work.region p s.body) {}
   let groupWork := {source with branches := source.branches - traffic.loads - traffic.stores}
   let known := do
@@ -208,15 +217,18 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
   let offers := plans.offers ++ extras
   let policy := if target == .c then plans.policies.c else plans.policies.rust
   if offers.isEmpty then {} else
-  let priced := if policy.tileTarget.isNone && policy.laneWidths.isEmpty then offers else Id.run do
-    let geometry := policy.tileTarget.getD {}
+  let tileTarget := policy.tileTarget.orElse fun _ =>
+    if target == .c && plans.affine.any (fun a => a.kind == .tile && a.toRegion.transposeElement?.isSome)
+    then some Affine.portableTarget else none
+  let priced := if tileTarget.isNone && policy.laneWidths.isEmpty then offers else Id.run do
+    let geometry := tileTarget.getD {}
     let mut out := #[]
     for o in offers do
       if o.kind == .affine then
         if let some a := plans.affine[o.index]? then
           out := out.push (affineOffer (a.forTarget geometry) o.index geometry)
           continue
-      if o.kind == .lanes then
+      if o.kind == .lanes && (geometry.vectorBytes != (default : Affine.TileTarget).vectorBytes || !policy.laneWidths.isEmpty) then
         if let some a := plans.lanes[o.index]? then
           if let some r := plans.info.regions.find? (·.header == o.entry) then
             let natural := a.withBatch geometry.vectorBytes none
@@ -230,7 +242,7 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
     return out
   let chosen := choose plans.info.ranks target goal priced available policy.prices
     policy.growthBytes (some plans.sourceInstructions) policy.histories
-  {chosen with tileTarget := policy.tileTarget}
+  {chosen with tileTarget}
 
 private def payloadAt? (s : Selection) (pc : Nat) (kind : Kind) (payloads : Array α) : Option α := do
   let o ← s.offerAt? pc
