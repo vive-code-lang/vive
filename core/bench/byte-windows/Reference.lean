@@ -22,7 +22,8 @@ private def denied (src reason : String) : IO Unit := do
 
 private def checkPng (source : String) : IO Unit := do
   let client := "proc picture in input:bytes prev:bytes dest:mutbytes kind:word bpp:word out?:word ok = out err =\n  call png_unfilter input[1,3] prev[1,3] dest[2,3] kind bpp out else no\n  return ok\nno:\n  return err\nend\n"
-  let p ← IO.ofExcept <| Vive.Compiler.fromFiles {texts := [(source, ← IO.FS.readFile source), ("picture.vive", client)]}
+  let files ← Vive.Source.load source
+  let p ← IO.ofExcept <| Vive.Compiler.fromFiles {files with texts := files.texts ++ [("picture.vive", client)]}
   let src : List UInt8 := [250,3,5,7,90]
   let prev : List UInt8 := [91,40,10,90,92]
   let dest : List UInt8 := [18,27,0,0,0,36]
