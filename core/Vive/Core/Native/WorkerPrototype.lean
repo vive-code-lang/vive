@@ -24,7 +24,7 @@ def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := 
     else if !outlineTargets.isEmpty then "static\n#if " ++ String.intercalate " || " outlineTargets ++
       "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
     else "static inline "
-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
+  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
     cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
 /-- Keep the capacity test inline when a worker can succeed without reserving. -/
@@ -36,20 +36,20 @@ private def Emitter.relocatesStorage (e : Emitter) : Bool := Id.run do
     | .step (.smove src _ dst _) .. => src == store && dst == store
     | _ => false
 
-def workerPrototypes (p : Checked) (emitters : List Emitter) (inlineRoot : Option String) :
+def workerPrototypes (l : Lowering) (inlineRoot : Option String) :
     List (Emitter × String) :=
   -- A large block handler runs only after the destination fills. Keeping it
   -- separate avoids carrying its register pressure into a GCC x86 copy loop.
-  let boundaries : List String := emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>
+  let boundaries : List String := l.emitters.flatMap fun (e : Emitter) => e.boundedCopies.filterMap fun site =>
     match (e.proc.code[site.loop.writeExit]? : Option Instr) with
     | some (.step (.call name _ _ _) _ _) => some name
     | _ => none
   -- The specialization contains only this root and its dependencies. A call back
   -- to the root could recurse, which GCC cannot promise to inline.
-  let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
+  let selected := inlineRoot.filter fun root => !l.graph.procs.any fun proc => proc.code.any fun
     | .step (.call name ..) .. => name == root
     | _ => false
-  emitters.map fun e =>
+  l.emitters.map fun e =>
     let copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc
     let targets := (if e.relocatesStorage then [clangX86Speed] else []) ++
       (if copyBoundary then [gccX86Speed] else [])

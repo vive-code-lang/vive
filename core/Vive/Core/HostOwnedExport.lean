@@ -220,7 +220,7 @@ private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (pla
   let actuals := args.map fun a =>
     if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
     else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index
-  let target := procName layout.namePrefix l.names name
+  let target := l.toModule.symbol name
   let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " ((if banked then [banks] else []) ++ actuals) ++ ");"
   let dispose := if banked then l.frames.dispose name "rows" 0 args.length else []
   String.intercalate "\n" ((if banked then bankInit else []) ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])

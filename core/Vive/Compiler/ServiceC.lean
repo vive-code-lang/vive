@@ -16,7 +16,7 @@ def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
     if root.decl.liveOnExit ok s then "1" else "0")
   let bankArgs := if args.isEmpty then "NULL" else "(struct vive_row *[]){" ++ String.intercalate ", " (args.map fun (_,i) => s!"&rows[{i}]") ++ "}"
   let arguments := String.intercalate ", " ((if l.frames.banked "main" then [bankArgs] else []) ++ args.map fun (_,i) => s!"&slot{i}")
-  let function := Core.Native.procName l.layout.namePrefix l.names "main"
+  let function := l.toModule.symbol "main"
   let success := if l.faulty.contains "main" then "status > 0" else "status"
   let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
     [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
@@ -24,7 +24,7 @@ def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
   let dispose := l.frames.dispose "main" "rows" 0 count
   let main := ["int main(int argc, char **argv) {",
     "    if (!vive_config(argc, argv)) return 2;"] ++
-    (if l.ieee then ["    if (!vv_ieee_admitted()) return 2;"] else []) ++
+    (if l.fpEnvironment then ["    if (!vv_ieee_admitted()) return 2;"] else []) ++
     (libs.init grants).map ("    " ++ ·) ++ args.map (fun (s,i) => s!"    {l.layout.ctype s.ty} slot{i} = " ++ "{0};") ++
     [s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",s!"    vive_init(rows, {count});",
      s!"    int status = {function}({arguments});"] ++
@@ -37,7 +37,7 @@ def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
     [s!"    vive_collect_receipts(rows, {count});"] ++ report ++ ["#endif"] ++ dispose ++ ["#if VIVE_OBSERVE","    return 0;","#else","    return ok ? 0 : 1;","#endif","}"]
   let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
-    ["#include \"vive_service.h\"", Core.Native.exportHeader l.ieee]
+    ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
   return ⟨includes ++ unit.declarations, unit.definitions ++ [String.intercalate "\n" main]⟩
 
 end Vive.Compiler.Service

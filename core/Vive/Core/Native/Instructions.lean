@@ -123,32 +123,32 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
-  procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
+  e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
 
-def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Result String := do
+def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
-  let callee ← lookupProc p s.right.name
-  let values := e.inputsByName[s.right.name]?.getD []
+  let callee ← lookupProc e.graph s.right.name
+  let values := e.inputs[s.right.name]?.getD []
   let channel := e.frames.channel
   let fields := callee.decl.args.zipIdx.map fun (formal,j) =>
     let field := if values.contains j then " s" else " *s"
     let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
     "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.right.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
-  let invoke := procName e.layout.namePrefix e.names s.right.name ++ "(" ++ String.intercalate ", "
+  let invoke := e.toModule.symbol s.right.name ++ "(" ++ String.intercalate ", "
     ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args) ++ ")"
   return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
     "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
     (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";"] ++ (if channel then ["  frame->channel = vive_channel_local;"] else []) ++ ["  return NULL;", "}"])
 
-def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Statement := do
+def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
   let channel := e.frames.channel
   let actuals := fun (arm : Parallel.Arm) => do
-    return e.bankActuals arm.name arm.slots ++ (← e.joinActuals p arm)
+    return e.bankActuals arm.name arm.slots ++ (← e.joinActuals arm)
   let call := fun (arm : Parallel.Arm) (args : List String) =>
-    procName e.layout.namePrefix e.names arm.name ++ "(" ++ String.intercalate ", " args ++ ")"
+    e.toModule.symbol arm.name ++ "(" ++ String.intercalate ", " args ++ ")"
   let left := call s.left (← actuals s.left)
   let rightArgs ← actuals s.right
   let right := call s.right rightArgs
@@ -214,7 +214,7 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
   else if StoredWord.selectsMin cmp x y no yes then some "vv_word_max"
   else none
 
-def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false) : Result Statement := do
   let bounded := prechecked || e.toProcedure.inBounds pc body
   let r := e.place
@@ -297,7 +297,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     match ← Vive.Std.Native.lower op r with
     | .test expr => return cond expr yes no
     | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
-  | .joinStart => e.joined p (← Parallel.site e.proc pc)
+  | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
     let test := C.compare f (a x) (a y)
     if let some choice := LiteralBranches.find? e.proc yes no then
@@ -466,7 +466,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
     return guarded (a idx ++ " < " ++ r i ++ ".len")
-      (← e.layout.exchange p t cell (r elem))
+      (← e.layout.exchange e.graph t cell (r elem))
   | .swap i left right =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
@@ -478,11 +478,11 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       | some (base,count) =>
         let first := a base; let size := a count
         s!"({first} <= {len} && {size} <= {len} - {first} && {a left} - {first} < {size} && {a right} - {first} < {size}) || ({absolute})"
-    return guarded test (← e.layout.exchange p t x y)
+    return guarded test (← e.layout.exchange e.graph t x y)
   | .reverseRange i first count =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
-    let exchange ← e.layout.exchange p t (cell "lo + k") (cell "lo + n - 1 - k")
+    let exchange ← e.layout.exchange e.graph t (cell "lo + k") (cell "lo + n - 1 - k")
     let blockStart := match t with
       | .word | .owner => "n < 2 ? 0 : vv_reverse_blocks(&" ++ cell "lo" ++ ", n, sizeof(" ++ e.layout.ctype t ++ "))"
       | _ => "0"
@@ -535,10 +535,10 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
-    let callee ← lookupProc p name
+    let callee ← lookupProc e.graph name
     let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
-    let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
+    let target := e.toModule.symbol name ++ (if e.direct.contains pc then "_full" else "")
     let banks := e.bankActuals name args
     let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
     let invocation := target ++ arguments

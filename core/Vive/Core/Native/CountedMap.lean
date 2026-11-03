@@ -21,7 +21,7 @@ theorem elementFits {i count width capacity : Nat} (inside : i < count)
 
 /-- Keep the scalar CFG for unmatched shapes and ranges. Inside the counted
     loop the same checked mapper runs once between each read and write. -/
-def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
+def render? (e : Emitter) (plans : List (List Nat))
     (mode : Optimizer.Body) :
     Option (Nat × Statement) := do
   let selection ← e.countedMap
@@ -29,7 +29,7 @@ def render? (p : Checked) (e : Emitter) (plans : List (List Nat))
   let head := selection.head
   let b := selection.body
   let call := selection.call
-  let invoke ← (emitOp p e plans call.pc call.op call.success call.refusal mode).toOption
+  let invoke ← (emitOp e plans call.pc call.op call.success call.refusal mode).toOption
   let src := e.place b.source
   let dst := e.place b.dest
   let read := e.place b.read

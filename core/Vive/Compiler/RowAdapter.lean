@@ -22,7 +22,7 @@ def unit (program : Vive.Core.Checked) (name symbol : String) (freshBanks : Bool
   let banks := if !l.frames.banked name then [] else [if args.isEmpty then "NULL" else rows]
   let values := l.inputs[name]?.getD []
   let actuals := args.map fun (_,i) => (if values.contains i then "" else "&") ++ s!"a{i}"
-  let target := Core.Native.procName l.layout.namePrefix l.names name
+  let target := l.toModule.symbol name
   let invoke := s!"  bool ok = {target}(" ++ String.intercalate ", " (banks ++ actuals) ++ ");"
   let outputs := args.filterMap fun (s,i) =>
     let yes := q.decl.liveOnExit true s

@@ -7,7 +7,6 @@ open Vive.C (Statement)
 
 namespace Vive.Core.Native
 
-def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
 
 def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown procedure: " ++ name)

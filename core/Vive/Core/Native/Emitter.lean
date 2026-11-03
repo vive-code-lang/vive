@@ -1,8 +1,6 @@
-import Vive.Core.CLayout.Types
+import Vive.Core.Native.Module
 import Vive.Std.WordBlocks
 import Vive.Core.Native.RecordFields.Transfer
-import Vive.Core.Optimize.Inputs
-import Vive.Core.Native.Frames
 import Vive.Core.Optimize.FiniteFma
 
 /-! Inputs used to render a specialized C worker. -/
@@ -12,13 +10,7 @@ structure FoldSymbols where
   products : String
   lane : String
 
-structure Emitter extends Optimizer.Procedure where
-  layout : Layout
-  frames : Frames := {}
-  names : List String
-  faulty : List String
-  fpEnvironment : Bool := false
-  admittedByteLoans : Bool := false
+structure Emitter extends Optimizer.Procedure, Module where
   argumentCount : Nat := proc.decl.args.length
   /-- A capture names the same immutable descriptor as its incoming argument. -/
   sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
@@ -26,7 +18,6 @@ structure Emitter extends Optimizer.Procedure where
     | some (.input src) => some (argumentCount + j, src)
     | _ => none
   valueInputs : List Nat := []
-  inputsByName : InputPlan := {}
   finiteCaller : Option FiniteFma.Caller := none
   finiteRow : Option FiniteFma.Row := none
   recordFields : List RecordFields.Plan := []
@@ -39,5 +30,9 @@ structure Emitter extends Optimizer.Procedure where
   direct : List Nat := []
 
 def Emitter.banked (e : Emitter) := e.frames.banked e.proc.decl.name
+
+/-- Each worker is rendered with the module that selected its ABI. -/
+structure Lowering extends Module where
+  emitters : List Emitter
 
 end Vive.Core.Native

@@ -28,7 +28,7 @@ private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := I
 private def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
   let p := l.graph
   let namePrefix := l.layout.namePrefix
-  let generated := l.emitters.zip (l.names.map (procName namePrefix l.names))
+  let generated := l.emitters.zip (l.names.map l.toModule.symbol)
   let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
@@ -36,7 +36,7 @@ private def checkForeignSymbols (l : Lowering) (exported : String) : Result (Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if l.ieee && fpRuntimeSymbol symbol then
+      if l.fpEnvironment && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
@@ -58,7 +58,7 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
-  if l.ieee then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
+  if l.fpEnvironment then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   discard <| checkForeignSymbols l symbol
   let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
   return String.intercalate "\n\n" (header ++ l.widths.map (C.signedHelper l.layout.namePrefix) ++ (← l.definitions) ++ [wrapper])
@@ -85,16 +85,15 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
-  let wrapper ← Native.HostABI.exportWrapper l.layout decl symbol (Native.procName namePrefix l.names proc)
-    (l.faulty.contains proc) l.fixedReads l.ieee (l.inputs[proc]?.getD []) concurrent embedded byValue l.frames
+  let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue
   let workers ← l.render inlineRoot tables prepared
-  let header := if embedded then [] else [Native.exportHeader l.ieee]
+  let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := header ++ workers.declarations ++ foreigns,
                             definitions := workers.definitions ++ [wrapper.code]}
-  return { symbol, unit, providers, fpEnvironment := l.ieee, header := wrapper.header, valueSignature := wrapper.valueSignature }
+  return { symbol, unit, providers, fpEnvironment := l.fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/

@@ -8,9 +8,9 @@ namespace Vive.Core.Native
 private def readOnlyBytes (parent : String) : String :=
   "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }"
 
-def Emitter.joinActuals (e : Emitter) (p : Checked) (arm : Parallel.Arm) : Result (List String) := do
-  let callee ← lookupProc p arm.name
-  let values := e.inputsByName[arm.name]?.getD []
+def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : Result (List String) := do
+  let callee ← lookupProc e.graph arm.name
+  let values := e.inputs[arm.name]?.getD []
   (arm.slots.zip callee.decl.args).zipIdx.mapM fun ((i, formal), j) => do
     let parent := e.place i
     if (← e.typeAt i).reborrowsAs formal.ty then
@@ -22,7 +22,7 @@ def Emitter.callActuals (e : Emitter) (name : String) (formals : List Slot) (arg
     (windows : List CallWindow) : Result (Array String × Array String) := do
   let r := e.place
   let a := e.arg
-  let valueInputs := e.inputsByName[name]?.getD []
+  let valueInputs := e.inputs[name]?.getD []
   let mut actuals : Array String := #[]
   let mut guards : Array String := #[]
   for ((i, formal), pos) in (args.zip formals).zipIdx do

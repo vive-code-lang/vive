@@ -3,7 +3,7 @@ import Vive.Core.ByteLayout
 import Vive.Core.ByteRanges.Guards
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.CSignatures
-import Vive.Core.Native.Frames
+import Vive.Core.Native.Module
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
 
@@ -168,9 +168,13 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
   return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}"}
 
 /-- Emit the host checks and publish result words after a successful call. -/
-def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
-    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue : Bool) (frames : Frames) : Result Wrapper := do
-  let banked := frames.banked proc.decl.name
+def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
+    (protectCancellation embedded byValue : Bool) : Result Wrapper := do
+  let layout := module.layout
+  let target := module.symbol proc.decl.name
+  let mayFault := module.faulty.contains proc.decl.name
+  let valueInputs := module.inputs.getD proc.decl.name []
+  let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   if banked || entry.args.head?.any (fun s => s.live && s.ty == .owner) then
@@ -180,7 +184,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
-    return ← copiedBuffer layout entry symbol target mayFault fpEnvironment embedded byValue frames
+    return ← copiedBuffer layout entry symbol target mayFault module.fpEnvironment embedded byValue module.frames
   let outputs ← entry.hostSuccessResults
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
@@ -209,7 +213,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let success := if byValue then
     "(" ++ ret ++ "){ " ++ String.intercalate ", " (".ok = true" :: (fields.zip outputs).map
       (fun (f, (_, i)) => "." ++ f ++ " = x" ++ toString i)) ++ " }" else "true"
-  let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
+  let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
   let finish := if protectCancellation then
     let publish := if byValue then [] else ["  if (ok) {"] ++ stores.map ("  " ++ ·) ++ ["  }"]
     String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return " ++ failure ++ ";",
@@ -219,8 +223,8 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
     else if banked then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
       ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
     else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
-  let guards := (if fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
-    guardHostRanges views pointers fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) failure
+  let guards := (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
+    guardHostRanges views pointers module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews
