@@ -13,7 +13,7 @@ Each cell gives the two median elapsed-time ratios for the new compiler over rel
 | B-tree midpoint split | 0.974 / 0.985 | 0.909 / 0.874 |
 | Padded RGBA transpose, 192 × 128 | 0.891 / 0.868 | 0.524 / 0.517 |
 
-A separate three-version comparison included the pre-regression compiler `e4c1f3dd8`. Against that version, the M5 Max early DocID case took 1.006× / 0.907×, the late case took 0.957× / 0.966×, and the Xeon midpoint split took 0.999× / 0.972×. Those measurements include the complete call and its input validation. [Focused comparison](focused.tsv)
+A separate three-version comparison included the pre-regression compiler `e4c1f3dd8`. Against that version, the M5 Max early DocID case took 1.006× / 0.907×, the late case took 0.957× / 0.966×, and the Xeon midpoint split took 0.999× / 0.972×. Those measurements include the complete call and its input validation. In the three-version table, `candidate` is the fix, `after` is the regressing release and `prior` is the pre-regression compiler. [Focused comparison](focused.tsv)
 
 ## What changed
 
