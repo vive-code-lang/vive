@@ -1,5 +1,23 @@
 # Range planning costs
 
+## Unified loop planning
+
+The `loops` stage compares two built Core checkouts. The pass clock times the shared optimizer on an admitted, specialized export graph. The worker clock times C body rendering from its prepared lowering. The complete-export clock launches `nativeC` and writes the generated source to the null device. Clang compilation and generated-program execution are separate measurements. The candidate's per-procedure clocks isolate topology, scalar facts, callee effects, affine schedules and plan selection. A recorded instance name distinguishes an inspected helper from its export root.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --list-cases
+./benchmarks/bench study core-indexed-range-planning -- --stage loops \
+  --before-core /path/to/before/core --core /path/to/after/core \
+  --case pcm --case checked-lanes --case planar --report /tmp/loop-clocks.json
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase decisions \
+  --before-core /path/to/before/core --core /path/to/after/core \
+  --all-cases --report /tmp/loop-decisions.json
+```
+
+Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
+
+The decision phase reads the normal `vive loops` report from each unified compiler. For the pre-cutover baseline `794e55638`, it builds the historical observer against that revision's own modules. Its rows identify candidate producers and original PCs, including candidates considered during worker construction or rendering. Its export status and byte count come from the normal target preparation. The unified report records which competing candidates the target selected.
+
 The indexed pass records memory-access sites in a checked procedure and
 solves a byte-range rule only when it can justify an access. The whole-compiler clock includes process
 startup, loading imports, checking the input, all compiler passes, C
