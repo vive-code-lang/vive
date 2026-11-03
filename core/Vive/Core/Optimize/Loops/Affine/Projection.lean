@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Affine.Schedule
+import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.Optimize.Loops.Facts
@@ -355,10 +355,10 @@ private def strip? (p : CheckedProc) (effects : EffectPlan) (l : Loop) : Option 
   let r : Region := ⟨l.region.header,l.trip.exit,l.region.members,.lit 1,l.trip.limit,
     ⟨some 1,capOf l.trip.limit⟩,#[stage],[],[]⟩
   guard (stage.accesses.size ≥ 2 || stage.accesses.any (·.write))
-  guard ((capOf l.trip.limit).all (· ≥ 8))
+  guard (capOf l.trip.limit != some 1)
   let observed := effects.region p r.members
   guard (stage.accesses.all fun a => observed.stableExtent a.view)
-  (Plan.certify p r .strip 8).toOption
+  (Plan.certify p r .strip (r.tileWidth .strip)).toOption
 
 private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
     (known : List (Nat × UInt64)) : Except String Region := do
@@ -446,7 +446,7 @@ private def nested? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMa
   for ctx in contexts p effects outer.region known do
     let .ok r := nestRegion p effects loops outer inner ctx | continue
     let kind ← order? r
-    if let .ok plan := Plan.certify p r kind 8 then return plan
+    if let .ok plan := Plan.certify p r kind (r.tileWidth kind) then return plan
   none
 
 /-- Follow the unique bridge and require it to initialize the second
@@ -547,8 +547,8 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
             match nestRegion p effects loops outer inner ctx with
             | .error reason => assessment := {assessment with reason}
             | .ok model =>
-              let swap := Plan.certify p model .interchange 8
-              let tile := Plan.certify p model .tile 8
+              let swap := Plan.certify p model .interchange (model.tileWidth .interchange)
+              let tile := Plan.certify p model .tile (model.tileWidth .tile)
               let preferred := order? model
               let reason := match swap,tile with
                 | .error why,.error _ => why.message "reversed accesses can conflict"

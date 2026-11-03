@@ -48,6 +48,10 @@ structure Cost where
   lanes : Nat := 1
   trips : Option Nat := none
   addedInstructions : Int := 0
+  /-- Work shared across the original group, such as distinct cache-line transfers. -/
+  scalarGroup : Work := {}
+  /-- Dispatch already paid when testing the trip guard. -/
+  dispatch : Work := {}
   deriving Inhabited, Repr
 
 structure Quote where
@@ -65,13 +69,13 @@ structure Quote where
 def Cost.quote (c : Cost) (p : Prices := {}) : Quote := Id.run do
   let width := max 1 c.lanes
   let entry := c.entry.units p
-  let saving := (width * c.scalar.units p : Int) - c.grouped.units p
+  let saving := (width * c.scalar.units p + c.scalarGroup.units p : Int) - c.grouped.units p
   let breakEven := if saving > 0 then some (width * (entry / saving.toNat + 1)) else none
   let score := match c.trips with
     | some 0 => 0
-    | some n => ((n / width : Nat) * saving - entry) * 1024 / (n : Int)
+    | some n => ((n / width : Nat) * saving - entry - c.dispatch.units p) * 1024 / (n : Int)
     | none => saving * 1024 / (width : Int)
-  return ⟨saving,breakEven,score,entry,c.recovery.units p,c.addedInstructions*p.instructionBytes⟩
+  return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes⟩
 
 /-- Work performed by original checked instructions when pricing a replacement
     of an entire region. Moves and jumps are free in the coalesced frame. -/

@@ -78,7 +78,7 @@ private def workJSON (w : Work) := object [
 
 private def costJSON (c : Cost) (prices : Prices) := Id.run do
   let q := c.quote prices
-  return object [("scalar",workJSON c.scalar),("group",workJSON c.grouped),("entry",workJSON c.entry),
+  return object [("scalar",workJSON c.scalar),("scalarGroup",workJSON c.scalarGroup),("dispatch",workJSON c.dispatch),("group",workJSON c.grouped),("entry",workJSON c.entry),
     ("recovery",workJSON c.recovery),("width",encode c.lanes),("trips",encode c.trips),
     ("breakEven",encode q.breakEven),("groupSaving",encode q.groupSaving),
     ("setup",encode q.setup),("growthBytes",encode q.growthBytes)]

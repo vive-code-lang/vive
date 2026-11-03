@@ -39,8 +39,8 @@ private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option N
   let cost : Cost := match plan with
     | .elements _ m =>
       let direct := m.identity || m.zeroIdentity
-      let group := if direct then 8 else 1
-      {scalar := {calls := 1, loads := 1, stores := 1, branches := 2}
+      let group := if direct then max 1 (16 / m.input.bytes) else 1
+      {scalar := Work.region p r.members
        grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
        entry := {branches := 4, arithmetic := 2}, lanes := group, trips
        addedInstructions := r.members.size}
@@ -56,8 +56,8 @@ private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option N
                          grouped := if bulk then {loads := 1, stores := 1} else {}
                          lanes := if bulk then 8 else 1, trips}
         if c.quote.score > best.quote.score then best := c
-        setup := setup + preflightWork v
-      return {best with entry := setup, addedInstructions := r.members.size * variants.size}
+        setup := setup + {arithmetic := v.spans.size * 2, branches := v.spans.size}
+      return {best with entry := setup, dispatch := {branches := variants.size, calls := variants.size}, addedInstructions := r.members.size * variants.size}
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
@@ -77,7 +77,11 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
       | .extent _ => {}
       | .scalar (.ofWord ..) | .scalar (.convert ..) => {conversions := 1}
       | _ => {arithmetic := 1}
-  let scalar := group + Work.region p r.members
+  let source := Work.region p r.members
+  -- Charge the scalar helper arithmetic once. Loads and stores already occur
+  -- in the source row. A scalar call boundary is included in source.calls.
+  let scalar := source + {arithmetic := if source.calls == 0 then 0 else group.arithmetic - source.arithmetic,
+                          conversions := group.conversions}
   let cost : Cost := {scalar, grouped := group, lanes := Lanes.groupWidth, trips
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
                       recovery := if plan.body.tests.isEmpty then {} else scalar.times Lanes.groupWidth
@@ -88,11 +92,27 @@ private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
   let targets := if plan.supportsRust then [.c,.rust] else [.c]
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
     w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
-  let group := max 1 plan.blockSize
-  let cost : Cost := {scalar := traffic + {branches := 1}, grouped := traffic + {branches := 1}
+  let r := plan.toRegion
+  let t : Affine.TileTarget := {}
+  let width := if plan.kind == .interchange then t.lineBytes else plan.blockSize
+  let group := if plan.kind == .tile then width * width else width
+  let (rows,cols) := match plan.kind with
+    | .interchange => (width,1)
+    | .tile => (width,width)
+    | _ => (1,width)
+  let transfer := t.lineBytes / t.vectorBytes
+  let before := transfer * r.lineTransfers 1 group
+  let after := transfer * r.lineTransfers rows cols
+  let source := plan.stages.foldl (fun w s => w + Work.region p s.body) {}
+  let groupWork := {source with branches := source.branches - traffic.loads - traffic.stores}
+  let known := do
+    let .lit rows := plan.rows | none
+    let .lit cols := plan.columns | none
+    return rows.toNat * cols.toNat
+  let cost : Cost := {scalar := source + {branches := 1}, scalarGroup := {loads := before},
+                      grouped := groupWork.times group + {branches := 1, loads := after},
                       lanes := group, entry := {branches := plan.disjoint.length+plan.constants.length+1}
-                      trips := do return (← plan.caps.rows) * (← plan.caps.columns)
-                      addedInstructions := plan.members.size}
+                      trips := known, addedInstructions := plan.members.size}
   ⟨plan.entry,.affine,plan.members,targets,cost,index⟩
 
 structure Analysis (p : CheckedProc) where
