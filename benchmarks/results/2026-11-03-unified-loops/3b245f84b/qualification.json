@@ -289,6 +289,31 @@
       "hash_churn_reference_histories": 32,
       "forced_reserve_refusals": 120,
       "hash_constructor_reference_histories": 78
+    },
+    "m5_safe_rust_export_goals": {
+      "speed": {
+        "emitted_roots": 12,
+        "identical_to_prior_products": 12,
+        "matching_observed_frames": 12096,
+        "matching_reference": [
+          "complete"
+        ]
+      },
+      "size": {
+        "emitted_roots": 12,
+        "identical_to_prior_products": 12,
+        "matching_observed_frames": 12096,
+        "matching_reference": [
+          "complete"
+        ]
+      },
+      "multiview": {
+        "entry": "pair",
+        "identical_to_prior_product": true,
+        "matching_observed_frames": 3600
+      },
+      "compiler_revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
     }
   },
   "public_inspection": {
