@@ -4,6 +4,9 @@ import Vive.Core.Reference.Machine
 /-! Execute checked table initializers for native emission. -/
 namespace Vive.Core
 
+/-- Read an initializer from the concrete source module used for this export. -/
+abbrev TableReader := String → TableSpec → Result (Array UInt64)
+
 open Reference Reference.Machine
 
 /-- Materialize a checked unary initializer by executing its ordinary body for

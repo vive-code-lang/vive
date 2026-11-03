@@ -45,14 +45,14 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
   let generic := !schema.isEmpty
   let scannedTables := optimized.procedures.flatMap fun p => p.patterns.tableScans.toList.map (·.2.accessor)
   let plans := Std.HashMap.ofList (optimized.procedures.map fun w => (w.proc.decl.name,w))
+  let tableWords := tables.words concrete
   let mut workers : Workers := []
   let mut sections : List (Reference × Source) := []
   for (callee,types) in order do
     let some plan := plans[callee]? | continue
     let proc := plan.proc
-    if proc.decl.name == name then
-      sections := (.worker name,← definition schema concrete tables workers (.entry results) plan types) :: sections
-    else
+    let mut fn := Function.entry results
+    if callee != name then
       let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
         if ScalarInputs.retainsFormal graph proc i then none else some i
       let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
@@ -62,8 +62,10 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
         sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
       let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
                       writebacks, octets := octets.map Prod.fst, generic : Worker }
-      sections := (.worker proc.decl.name,← definition schema concrete tables workers (.worker worker) plan types) :: sections
-      workers := worker :: workers
+      fn := .worker worker
+    let emitter : Emitter := ⟨schema,plan,workers,fn⟩
+    sections := (.worker callee,← emitter.definition tableWords types) :: sections
+    if let .worker worker := fn then workers := worker :: workers
   -- Definitions were lowered callee first. In reverse order, each surviving
   -- caller marks exactly the workers and tables its emitted blocks refer to.
   let mut used := [Reference.worker name]

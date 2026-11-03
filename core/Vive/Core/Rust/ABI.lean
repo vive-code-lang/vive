@@ -100,6 +100,9 @@ def Function.returnValue : Function → Bool → List String → String
   | .entry (.separate ..), ok, words => (if ok then "Ok(" else "Err(") ++ tuple words ++ ")"
   | .entry (.both _), ok, words | .worker _, ok, words => tuple (toString ok :: words)
 
+def Function.result (fn : Function) (ok : Bool) : String :=
+  fn.returnValue ok ((fn.observed ok).map fun i => s!"v{i}")
+
 def Function.returnExit (fn : Function) (exit : TerminalWords.Exit) : String :=
   "return " ++ fn.returnValue exit.ok (exit.words.map arg) ++ ";"
 

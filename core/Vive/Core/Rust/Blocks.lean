@@ -156,15 +156,15 @@ structure ReadPlans where
 def ReadPlans.used (r : ReadPlans) := r.windows.any Option.isSome || r.scans.any Option.isSome
 
 /-- All block choices belong to one optimized procedure and its calling convention. -/
-structure BlockEmitter where
+structure Emitter where
   schema : List Record
   plan : Optimizer.Procedure
   workers : Workers
   fn : Function
 
-def BlockEmitter.block (e : BlockEmitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) : Instr → Result Block
+def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) : Instr → Result Block
   | .jump dst => pure ⟨edge pc dst,[dst],[]⟩
-  | .ret ok => pure ⟨"return " ++ e.fn.returnValue ok ((e.fn.observed ok).map fun i => s!"v{i}") ++ ";",[],[]⟩
+  | .ret ok => pure ⟨"return " ++ e.fn.result ok ++ ";",[],[]⟩
   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
   | .step (.call name _ args windows) yes no => do
     return ⟨(← call e.workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no,

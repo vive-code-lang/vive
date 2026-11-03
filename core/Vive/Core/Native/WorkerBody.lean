@@ -1,3 +1,4 @@
+import Vive.Core.Tabulate
 import Vive.Core.Native.WordBlocks
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.Emitter
@@ -39,9 +40,7 @@ namespace Native
 open Instructions
 open Target (clangX86Speed gccX86Speed)
 
-abbrev TableWords := String → TableSpec → Result (Array UInt64)
-
-private def Emitter.tabulation (e : Emitter) (tableWords : TableWords) : Result (List String) := do
+private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
   let words ← tableWords e.proc.decl.name spec
   let slot := e.place 0
@@ -425,7 +424,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version)
 private def versionGate (v : Optimizer.Version) (n : Nat) : Nat :=
   (match v.guard with | .iteration _ => n | .entry _ => 2*n) + v.header
 
-private def Emitter.emitBody (e : Emitter) (tableWords : TableWords) (code : List (Instr × Nat))
+private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Instr × Nat))
     (folds : List LinearByteFold.Plan) (sites : List Parallel.Site)
     (plans : List (List Nat)) (mode : Optimizer.Body) (declaration : String) (entry : List String := [])
     (finiteWorker : Bool := false) : Result String := do
@@ -644,7 +643,7 @@ private def Emitter.emit (e : Emitter) (read : LinearByteFold.ReadTable)
   return (privateBanks.elim body (e.activation prototype body), symbols)
 
 def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
-    (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
+    (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
   let signatures := workerPrototypes l inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else []) ++

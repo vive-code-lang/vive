@@ -8,11 +8,10 @@ import Vive.Core.Optimize.LoadRunPlan
 /-! Lower one admitted Rust procedure using the shared optimizer plan. -/
 namespace Vive.Core.Rust
 
-def definition (schema : List Record) (program : Checked) (tables : PreparedTables) (workers : Workers) (fn : Function) (plan : Optimizer.Procedure) (types : List String) : Result Source := do
+def Emitter.definition (emitter : Emitter) (tableWords : TableReader) (types : List String) : Result Source := do
+  let ⟨schema,plan,workers,fn⟩ := emitter
   let proc := plan.proc
   let decl := proc.decl
-  let result (ok : Bool) := fn.returnValue ok ((fn.observed ok).map fun i => s!"v{i}")
-  let emitter : BlockEmitter := ⟨schema,plan,workers,fn⟩
   let scans := proc.code.mapIdx fun i _ => do
     let plan ← plan.patterns.tableScans[i]?
     let callee ← workers.find? (·.decl.name == plan.accessor)
@@ -51,8 +50,8 @@ def definition (schema : List Record) (program : Checked) (tables : PreparedTabl
   let guard := minimum.toList.map fun m =>
     s!"if v{m.source}.len() <= {LoadRuns.maximum m.group.reads}usize" ++ " { return None; }"
   let cached ← decl.tabulate.toList.mapM fun spec => do
-    let rows ← tables.words program decl.name spec
-    return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
+    let rows ← tableWords decl.name spec
+    return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ fn.result true ++ ";") ""
   let rootValidation := (validation[0]?).filter (!·.action.total)
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
     fn.signature decl types schema] ++ fn.locals decl ++ guard ++ cached ++
