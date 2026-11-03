@@ -48,9 +48,9 @@ def TableSpec.nameIndependentStep : Instr → Bool
   | .fault | .step (.call ..) .. => false
   | .jump _ | .ret _ | .step _ .. => true
 
-private def sharedTableResult (lower : String → Result Checked) (name : String) (spec : TableSpec) :
+private def sharedTableResult (source : Checked) (name : String) (spec : TableSpec) :
     Option (Result (Array UInt64)) := do
-  let program ← (lower name).toOption
+  let program ← (source.reachable name).toOption
   let result := tabulateWords program name spec.count spec.width.bits
   if result.isOk then return result
   let proc ← program.findProc? name
@@ -61,7 +61,8 @@ private def sharedTableResult (lower : String → Result Checked) (name : String
     Specializing it as its own root executes the same cloned instructions, including
     their fuel cost. Failures are shared only when the entire diagnostic is
     independent of the requesting root. -/
-def PreparedTables.ofSource (source : Checked) (lower : String → Result Checked) : PreparedTables := Id.run do
+def PreparedTables.forExports (source : Checked) (shared : Bool) : PreparedTables := Id.run do
+  unless shared do return .empty
   let mut entries := empty.entries
   for proc in source.procs do
     let some spec := proc.decl.tabulate | continue
@@ -71,7 +72,7 @@ def PreparedTables.ofSource (source : Checked) (lower : String → Result Checke
     if entries.contains key then
       entries := entries.insert key none
     else
-      let values := Thunk.mk fun _ => sharedTableResult lower proc.decl.name spec
+      let values := Thunk.mk fun _ => sharedTableResult source proc.decl.name spec
       entries := entries.insert key (some values)
   return ⟨entries⟩
 

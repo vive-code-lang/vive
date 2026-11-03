@@ -126,8 +126,8 @@ def main : IO Unit := do
   let sharedLabels := { source with procs := source.procs.map fun proc =>
     { proc with tabulate := proc.tabulate.map fun spec => { spec with location := "same", sourceName := "same" } } }
   let checkedLabels ← IO.ofExcept (check sharedLabels)
-  let (lower, tables) := withCheckedLowering checkedLabels fun source lower =>
-    (lower, PreparedTables.ofSource source lower)
+  let lower := checkedLabels.reachable
+  let tables := PreparedTables.forExports checkedLabels true
   for (name, expected) in [("squares", rows), ("hashed", hashes)] do
     let lowered ← IO.ofExcept (lower name)
     let some root := lowered.findProc? name | throw (IO.userError name)

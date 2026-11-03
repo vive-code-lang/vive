@@ -1,54 +1,26 @@
 import Vive.Core.IR.Program
-import Vive.ControlFlow
 
 /-! Reachable instructions, direct calls, and their concrete type arguments. -/
 namespace Vive.Core
 
 def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
-  (ControlFlow.reachable p.code.size fun pc => Instr.successors p.code[pc]!).mapError
-      fun pc => s!"invalid value branch target {pc}"
+  p.graph.flow.get.map (·.live)
 
-@[inline] private def CheckedProc.filterMapMask (p : CheckedProc) (live : Array Bool)
-    (select : Instr → Nat → Option α) : List α := Id.run do
-  let mut rows := []
-  for h : pc in [:p.code.size] do
-    if live[pc]! then
-      if let some row := select p.code[pc] pc then rows := row :: rows
-  return rows.reverse
+/-- Foreign and abstract declarations expose no executable call sites. -/
+private def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
+  if p.decl.foreignSymbol.isSome || p.decl.isMethod then .ok ⟨#[], [], p.code.isEmpty⟩
+  else p.graph.flow.get
 
-/-- Project selected reachable instructions in source order. -/
 @[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
     Result (List α) := do
-  -- A trusted nounwind leaf has no Core body or modeled fault edges.
-  if p.decl.foreignSymbol.isSome || p.decl.isMethod then return []
-  return p.filterMapMask (← p.reachableMask) select
+  return ProcFlow.selectLive p.code (← p.bodyFlow).live select
 
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
   p.filterMapReachable fun ins pc => some (ins, pc)
 
-/-- Whether every instruction survives specialization. Foreign leaves have no executable body. -/
-def CheckedProc.allReachable (p : CheckedProc) : Result Bool := do
-  if p.decl.foreignSymbol.isSome || p.decl.isMethod then return p.code.isEmpty
-  return (← p.reachableMask).all id
+def CheckedProc.allReachable (p : CheckedProc) : Result Bool := p.bodyFlow.map (·.allReachable)
 
-private def callSite? (ins : Instr) (_ : Nat) : Option (String × List Ty) :=
-  match ins with
-  | .step (.call name args _ _) .. => some (name, args)
-  | _ => none
-
-/-- The direct calls in reachable instruction order. -/
-def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) :=
-  p.filterMapReachable callSite?
-
-structure ReachableCalls where
-  sites : List (String × List Ty)
-  allReachable : Bool
-
-/-- Source instances differ in their type substitutions, but share the same executable PCs. -/
-def CheckedProc.reachableCalls (p : CheckedProc) : Result ReachableCalls := do
-  if p.decl.foreignSymbol.isSome || p.decl.isMethod then return ⟨[], p.code.isEmpty⟩
-  let live ← p.reachableMask
-  return ⟨p.filterMapMask live callSite?, live.all id⟩
+def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) := p.bodyFlow.map (·.calls)
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
 structure ProcInstance where

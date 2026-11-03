@@ -85,18 +85,9 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
     every instruction survives specialization. Discovery orders its workers. -/
-def withCheckedLowering (checked : Checked) (finish : Checked → (String → Result Checked) → α)
-    (multipleEntries := false) : α :=
-  let lowerWith := fun (discover : String → Result (List ProcInstance))
-      (admitGraph : List ProcInstance → Result (Option Checked)) => finish checked fun entry => do
-    let all ← discover entry
-    if let some graph ← admitGraph all then return graph
-    lowerInstances checked entry all false
-  if multipleEntries then KeyLower.withSourceGraphs checked lowerWith
-    else lowerWith (concreteInstances checked) (sourceGraph? checked)
-
-
-def Checked.reachable (p : Checked) : String → Result Checked :=
-  withCheckedLowering p (fun _ lower => lower)
+def Checked.reachable (p : Checked) (entry : String) : Result Checked := do
+  let all ← concreteInstances p entry
+  if let some graph ← sourceGraph? p all then return graph
+  lowerInstances p entry all false
 
 end Vive.Core

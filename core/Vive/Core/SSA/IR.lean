@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operands
+import Vive.Core.IR.ControlFlow
 import Std.Data.TreeMap.AdditionalOperations
 
 namespace Vive.Core.SSA
@@ -132,6 +133,8 @@ structure Graph extends Body where
   private mk ::
   frame : Array Core.Instr
   frame_eq : frame = sites.map Site.lower
+  flow : Thunk (Result ProcFlow)
+  flow_eq : flow.get = ProcFlow.ofCode frame
 
 def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
     (values : Values) (calls : Signatures) : Graph := Id.run do
@@ -139,7 +142,8 @@ def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Param
   for p in params do
     for (edge,value) in p.incoming do
       args := args.alter edge fun prev => some ((p.value,value) :: prev.getD [])
-  return ⟨⟨sites,heads,params,values,args,calls⟩,sites.map Site.lower,rfl⟩
+  let frame := sites.map Site.lower
+  return ⟨⟨sites,heads,params,values,args,calls⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
 
 instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where

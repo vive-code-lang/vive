@@ -7,14 +7,15 @@ namespace Vive.Core.KeyLower
 def procedure (p : Checked) (name : String) : Result CheckedProc :=
   (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
 
-private def instancesWith (p : Checked) (callees : CheckedProc → List (String × Ty) → Result (List ProcInstance))
-    (entry : String) : Result (List ProcInstance) :=
+def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   (ProcInstance.mk entry []).reachableFrom fun at_ => do
     let proc ← procedure p at_.name
-    p.selectCallees (← callees proc (proc.decl.params.zip at_.types))
+    p.selectCallees (← proc.calleesAt (proc.decl.params.zip at_.types))
 
-def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
-  instancesWith p CheckedProc.calleesAt entry
+def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
+  let root ← procedure p entry
+  unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
+  instances p entry
 
 def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.hashRef _ key) .. => some (.hashRef, key)
@@ -24,17 +25,7 @@ def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.relateRefs relation _ key _) .. => some (.ofRef relation, key)
   | _ => none
 
-private def concreteWith (p : Checked) (discover : String → Result (List ProcInstance))
-    (entry : String) : Result (List ProcInstance) := do
-  let root ← procedure p entry
-  unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  discover entry
-
-def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
-  concreteWith p (instances p) entry
-
-private def sourceGraphWith (p : Checked) (allReachable : CheckedProc → Result Bool)
-    (all : List ProcInstance) : Result (Option Checked) := do
+def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) := do
   let mut reversed := []
   for inst in all do
     if !inst.types.isEmpty then return none
@@ -49,22 +40,7 @@ private def sourceGraphWith (p : Checked) (allReachable : CheckedProc → Result
     reversed := proc :: reversed
   let procs := reversed.reverse
   for proc in procs do
-    unless ← allReachable proc do return none
+    unless ← proc.allReachable do return none
   return some {p with procs}
-
-def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) :=
-  sourceGraphWith p CheckedProc.allReachable all
-
-/-- Share each source body's reachable calls and coverage across the entries of a batch. -/
-def withSourceGraphs (p : Checked) (finish : (String → Result (List ProcInstance)) →
-    (List ProcInstance → Result (Option Checked)) → α) : α :=
-  let bodies := p.procs.foldr (init := ({} : Std.HashMap String (Thunk (Result ReachableCalls)))) fun proc known =>
-    known.insert proc.decl.name (Thunk.mk fun _ => proc.reachableCalls)
-  let body := fun (proc : CheckedProc) => match bodies[proc.decl.name]? with
-    | some result => result.get
-    | none => proc.reachableCalls
-  let instances := instancesWith p fun proc bindings => do
-    return ProcInstance.atSites (← body proc).sites bindings
-  finish (concreteWith p instances) (sourceGraphWith p fun proc => do return (← body proc).allReachable)
 
 end Vive.Core.KeyLower
