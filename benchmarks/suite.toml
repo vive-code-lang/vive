@@ -7,6 +7,11 @@ cases = ["opt-byte-range-sum"]
 
 [[workload]]
 area = "core"
+name = "Checked byte addition and partial output"
+cases = ["opt-checked-byte-add-full", "opt-checked-byte-add-middle"]
+
+[[workload]]
+area = "core"
 name = "Owned-buffer compaction"
 cases = ["compact-mixed"]
 
@@ -47,6 +52,11 @@ cases = ["hash-map-owned-grow", "hash-map-iter-owners-consume-sparse"]
 
 [[workload]]
 area = "stdlib"
+name = "Policy-table collision chains"
+cases = ["hash-policy-reserved-collisions"]
+
+[[workload]]
+area = "stdlib"
 name = "Owning hash-set growth and reservation"
 cases = ["hash-set-owned-grow-4096", "hash-set-owned-reserved-4096"]
 
@@ -79,6 +89,11 @@ cases = ["wavpack-sign"]
 area = "ffmpeg"
 name = "Packed PCM copy"
 cases = ["pcm-s16le-copy"]
+
+[[workload]]
+area = "ffmpeg"
+name = "Padded RGBA transpose"
+cases = ["ffmpeg-transpose-rgba-padded"]
 
 [[workload]]
 area = "ffmpeg"

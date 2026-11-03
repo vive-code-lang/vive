@@ -1,0 +1,16 @@
+source = "benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive"
+procedure = "transpose_rgba"
+description = "Untiled 192×128 RGBA transpose with 16 pixels of source row padding"
+evidence = "ports/ffmpeg/transpose/experiments/tiles/README.md"
+legacy_storage = false
+
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "ffmpeg-transpose-rgba-padded"
+shape = "192x128-pitch208"
+unit = "pixel"
+units_per_call = 24576
+probe_calls = 128

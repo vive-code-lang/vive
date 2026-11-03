@@ -1,0 +1,32 @@
+source = "benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive"
+source_builder = "source.py"
+procedure = "combine"
+description = "Checked two-view byte addition with complete output, middle marker refusal and immediate overflow."
+evidence = "benchmarks/studies/core/checked_lanes/CLOCKS.md"
+
+[files]
+"controls.cc" = "benchmarks/studies/core/checked_lanes/fixtures/byte/controls.cc"
+"controls.rs" = "benchmarks/studies/core/checked_lanes/fixtures/byte/controls.rs"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-checked-byte-add-full"
+shape = "full"
+unit = "row"
+units_per_call = 1
+probe_calls = 64
+
+[[cases]]
+name = "opt-checked-byte-add-middle"
+shape = "middle"
+unit = "row"
+units_per_call = 1
+probe_calls = 64
+
+[[cases]]
+name = "opt-checked-byte-add-first"
+shape = "first"
+unit = "refusal"
+units_per_call = 1
+probe_calls = 1024

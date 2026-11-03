@@ -1,0 +1,23 @@
+source = "benchmarks/cases/stdlib/hash/hash_policy_probe/history.vive"
+procedure = "history"
+description = "Reserved policy-set insertion, duplicate probing, rehash, lookup and removal under constant or rotating hashes."
+evidence = "core/bench/hash-bound/README.md"
+cpp = "core/bench/hash-bound/stock.cpp"
+rust = "core/bench/hash-bound/stock.rs"
+cpp_symbol = "stock_history"
+rust_symbol = "stock_history"
+cpp_standard = "c++20"
+
+[[cases]]
+name = "hash-policy-reserved-collisions"
+shape = "constant"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 4
+
+[[cases]]
+name = "hash-policy-reserved-dispersed"
+shape = "rotating"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Visit destination rows in order, as in the transpose port's strided pack_row.
+# Each source row has 192 visible four-byte pixels and 16 padding pixels.
+proc transpose_rgba in src:bytes dst:mutbytes ok = err =
+  locals row:word col:word from:word to:word line:word pixel:word
+  set row 0
+rows: lt row 192 else done
+  set col 0
+columns: lt col 128 else next_row
+  mul line col 832
+  mul from row 4
+  add from from line
+  bytes.read pixel src from u32le ?
+  mul line row 512
+  mul to col 4
+  add to to line
+  bytes.write dst to u32le pixel ?
+  add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end

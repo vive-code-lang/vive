@@ -1,6 +1,6 @@
 # Vive performance suite
 
-The default run measures 32 native cases across 24 workloads. Each case checks its result and times the same operation in Vive, Clang++ and Rust. Supply two Vive checkouts to measure the effect of a compiler change on the same inputs. The maintained cases and optional studies are listed in [suite.toml](suite.toml).
+The default run measures 36 native cases across 27 workloads. Each case checks its result and times the same operation in Vive, Clang++ and Rust. Supply two Vive checkouts to measure the effect of a compiler change on the same inputs. The maintained cases and optional studies are listed in [suite.toml](suite.toml).
 
 ```sh
 ./benchmarks/bench list
@@ -9,7 +9,7 @@ The default run measures 32 native cases across 24 workloads. Each case checks i
 ./benchmarks/bench run png-paeth --built /tmp/vive-bench --out /tmp/vive-png
 ```
 
-The fresh four-arm runs took 3.07–3.11 s on an M5 Max and 2.62–2.64 s on a Xeon Platinum 8573C with prepared products. The [measured comparison](results/2026-11-02-curated/README.md) includes every case, both seeds and all three baselines.
+The [32-case unification comparison](results/2026-11-02-curated/README.md) took 3.07–3.11 s on an M5 Max and 2.62–2.64 s on a Xeon Platinum 8573C with prepared products. Four cases added for loop optimization cover checked partial writes, hash collision chains and two-dimensional scheduling.
 
 The [checked SSA study](results/2026-11-03-checked-ssa/README.md) measures procedure construction and complete C export. It includes a stage profile for PNG and a comparison of every observed bounds decision. The [Core compile-time comparison](results/2026-11-03-core-compile-time/README.md) measures faster SSA construction on linked modules and wide frames, with byte-for-byte C and Rust output comparisons.
 
@@ -17,10 +17,10 @@ The first run builds the checked-out Core compiler and native products as needed
 
 | Area | Native cases | Operations |
 |---|---:|---|
-| Core | 6 | Bounded byte scan, owned-buffer compaction, complete and truncated record reads, recursive call frames on either side of a frame boundary |
-| Standard library | 14 | Early and late DocID mismatches, UTF-8 ownership, overlapping slice moves, vector and hash-set reservation, hash-map insertion and consuming iteration, B-tree split and retention, wrapped deque growth, owning heap operations |
+| Core | 8 | Bounded byte scan, successful and partially refused byte addition, owned-buffer compaction, complete and truncated record reads, recursive call frames on either side of a frame boundary |
+| Standard library | 15 | Early and late DocID mismatches, UTF-8 ownership, overlapping slice moves, vector and hash-set reservation, hash-map insertion and consuming iteration, policy-table collision chains, B-tree split and retention, wrapped deque growth, owning heap operations |
 | Surface | 1 | AV1 header decoding through a Surface borrowed-byte wrapper |
-| FFmpeg | 6 | WavPack bit reads, PCM copy, PNG Paeth rows, escaped H.264 NAL scanning, recorded Matroska packet queues, planar-to-packed pixel conversion |
+| FFmpeg | 7 | WavPack bit reads, PCM copy, padded RGBA transpose, PNG Paeth rows, escaped H.264 NAL scanning, recorded Matroska packet queues, planar-to-packed pixel conversion |
 | DefraDB | 5 | Canonical field encoding, stored UUIDv5 document IDs, parent block hashing, index-order decisions, overlapping Regolith LZ4 matches |
 
 Cases with two inputs expose a meaningful boundary. The DocID comparison distinguishes a mismatch near the beginning of the original key from one after 39 common bytes. The two record inputs distinguish a successful second read from a truncated record that must still return its first field. The PNG case cycles through 76 recorded Paeth rows and checks every reconstructed byte.

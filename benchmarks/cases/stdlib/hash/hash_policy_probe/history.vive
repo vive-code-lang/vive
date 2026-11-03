@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/bench/hash-bound/words.vive
+
+proc history in mode:word n:word seed:word cap:word reserve:word result?:word ok = result err =
+  eq mode 2 -> rotating collision
+rotating:
+  call rotate_set n seed cap reserve result ?
+  return ok
+collision:
+  eq mode 3 ?
+  call constant_set n seed cap reserve result ?
+  return ok
+end
