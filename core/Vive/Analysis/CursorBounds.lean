@@ -107,16 +107,24 @@ def admitted (d : Domain) (facts : Option Facts) (ins : Instr Standard.Op Standa
   let some (s,i) := Bounds.access ins | return false
   return d.read facts (.word i) (.size s) == .strict
 
-theorem admitted_sound (solved : solve d graph entry = some table) (initial : Valid d entry start)
-    (trace : Visit (Bounds.Step graph) start pc x) (accessed : Bounds.access ins = some (s,i))
-    (argument : ∃ w, i.eval x = some w) (hit : admitted d (table[pc]?).join ins = true) : Bounds.InBounds x s i := by
-  obtain ⟨facts, found, valid⟩ := on_visit solved initial trace
-  rw [found] at hit
-  have strict : d.read facts (.word i) (.size s) = .strict := by simpa [admitted,accessed,Id.run] using hit
+theorem inBounds_on_visit (solved : solve d graph entry = some table) (initial : Valid d entry start)
+    (trace : Visit (Bounds.Step graph) start pc x) (found : (table[pc]?).join = some facts)
+    (strict : d.read facts (.word i) (.size s) = .strict) (argument : ∃ w, i.eval x = some w) :
+    Bounds.InBounds x s i := by
+  obtain ⟨actual,atPC,valid⟩ := on_visit solved initial trace
+  obtain rfl := Option.some.inj (atPC.symm.trans found)
   have lower := d.read_sound valid (.word i) (.size s)
   rw [strict] at lower
   obtain ⟨w,hw⟩ := argument
   exact bound_of_value lower hw
+
+theorem admitted_sound (solved : solve d graph entry = some table) (initial : Valid d entry start)
+    (trace : Visit (Bounds.Step graph) start pc x) (accessed : Bounds.access ins = some (s,i))
+    (argument : ∃ w, i.eval x = some w) (hit : admitted d (table[pc]?).join ins = true) : Bounds.InBounds x s i := by
+  obtain ⟨facts, found, _⟩ := on_visit solved initial trace
+  rw [found] at hit
+  have strict : d.read facts (.word i) (.size s) = .strict := by simpa [admitted,accessed,Id.run] using hit
+  exact inBounds_on_visit solved initial trace found strict argument
 
 /-- Reuse the existing bounds pass. A closed cursor solution can establish
     additional guards. Missing witnesses or exhausted flow leave the base

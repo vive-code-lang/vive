@@ -1,5 +1,36 @@
 host Point value:word
 
+proc scan_status in data:bytes stop:word cursor?:word value?:word ok = cursor value err = cursor value
+  set cursor 0
+  set value 999
+next:
+  lt cursor stop -> read done
+read:
+  bytes.load value data cursor else refused
+  lt value 64 -> advance high
+high:
+  lt value 128 else refused
+advance:
+  add cursor cursor 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+proc window_status in data:bytes first?:word second?:word third?:word ok = first second third err = first second third
+  set first 777
+  set second 888
+  set third 999
+  bytes.load first data 0 else refused
+  bytes.load second data 1 else refused
+  bytes.load third data 2 else refused
+  return ok
+refused:
+  return err
+end
+
 private proc successor in val x:word result?:word ok = result err =
   add result x 1
   return ok

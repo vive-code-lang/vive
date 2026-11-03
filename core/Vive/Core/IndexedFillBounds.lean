@@ -1,10 +1,33 @@
 import Vive.Core.ReferenceFacts
-import Vive.Core.Optimize.IndexedFill
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.WordUpdateBounds
 
 namespace Vive.Core.IndexedFill
 open Reference Reference.Machine RepeatedStores
+
+inductive Guard where
+  | below
+  | untilEqual
+
+def Guard.instr (g : Guard) (i : Nat) (bound : Arg) (store finish : Nat) : Instr :=
+  match g with
+  | .below => .step (.cmp .lt (.reg i) bound) store finish
+  | .untilEqual => .step (.cmp .eq (.reg i) bound) finish store
+
+structure Loop (p : CheckedProc) (head : Nat) where
+  guard : Guard
+  index : Nat
+  view : Nat
+  bound : Arg
+  value : Arg
+  finish : Nat
+  distinct : view ≠ index
+  stable : bound ≠ .reg index ∧ value ≠ .reg index
+  steps : ∃ store inc back storeNo incNo,
+    p.code[head]? = some (guard.instr index bound store finish) ∧
+    p.code[store]? = some (.step (.byteStore view (.reg index) value .u8) inc storeNo) ∧
+    WordUpdate.At p inc index 1 back incNo ∧
+    p.code[back]? = some (.jump head)
 
 private theorem Guard.check (g : Guard) (hit : proc.code[pc]? = some (g.instr i bound store finish))
     (index : readArg s (.reg i) = .ok first) (limit : readArg s bound = .ok stop) (ordered : first ≤ stop) :

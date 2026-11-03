@@ -1,5 +1,6 @@
 import Std.Data.HashMap
 import Vive.Core.ScalarInputs.WordActual
+import Vive.Core.Optimize.Loops.Info
 
 /-! Inlining at a bounded set of private call sites exposes literal arguments
     and shared caller state to the native compiler. -/
@@ -19,17 +20,11 @@ private def calls (p : CheckedProc) : List Site := Id.run do
       sites := ⟨pc, name, args⟩ :: sites
   return sites.reverse
 
-/-- The interval is a cost hint. Control flow and all checked calls stay intact. -/
-private def backedge (pc : Nat) : Instr → Option Nat
-  | .jump target => if target < pc then some target else none
-  | .step _ yes no => if min yes no < pc then some (min yes no) else none
-  | _ => none
-
-private def boundedWorker (p : Checked) (name : String) (limit : Nat) : Option CheckedProc := do
+private def boundedWorker (p : Checked) (cyclic : String → Bool) (name : String)
+    (limit : Nat) : Option CheckedProc := do
   let worker ← p.findProc? name
-  guard (worker.decl.isPrivate && worker.decl.foreignSymbol.isNone && worker.code.size ≤ limit)
-  for pc in [:worker.code.size] do
-    guard ((backedge pc worker.code[pc]!).isNone)
+  guard (worker.decl.isPrivate && worker.decl.foreignSymbol.isNone &&
+    worker.code.size ≤ limit && !cyclic name)
   return worker
 
 private def differ (p : CheckedProc) (first other : Site) : Bool :=
@@ -40,7 +35,7 @@ private def differ (p : CheckedProc) (first other : Site) : Bool :=
 /-- Several branches can call a small helper with exactly the same incoming
     operands. Inlining it into an already selected worker exposes their common
     state. Charge every copy in every selected caller context. -/
-private def forwarded (p : Checked) (outer : String) (worker : CheckedProc)
+private def forwarded (p : Checked) (cyclic : String → Bool) (outer : String) (worker : CheckedProc)
     (copies remaining : Nat) : Plan := Id.run do
   let sites := calls worker
   for s in sites do
@@ -48,7 +43,7 @@ private def forwarded (p : Checked) (outer : String) (worker : CheckedProc)
         !s.args.all (· < worker.decl.args.length) then continue
     let group := sites.filter fun t => t.callee == s.callee && t.args == s.args
     unless group.length ≥ 2 do continue
-    let some leaf := boundedWorker p s.callee 32 | continue
+    let some leaf := boundedWorker p cyclic s.callee 32 | continue
     if copies * group.length * leaf.code.size ≤ remaining then
       return [(worker.decl.name, group.map (·.pc))]
   return []
@@ -57,11 +52,10 @@ private def forwarded (p : Checked) (outer : String) (worker : CheckedProc)
     Spend at most 320 checked instructions across the selected direct calls
     and one level of repeated forwarding; the backend retains its ordinary
     inlining choices everywhere else. -/
-def plan (p : Checked) : Plan := Id.run do
+def plan (p : Checked) (regions : String → Array Loops.Region)
+    (cyclic : String → Bool) : Plan := Id.run do
   for caller in p.procs do
-    let mut loops := []
-    for pc in [:caller.code.size] do
-      if let some head := backedge pc caller.code[pc]! then loops := (head,pc) :: loops
+    let loops := regions caller.decl.name
     if loops.isEmpty then continue
     let sites := calls caller
     -- Count once per callee. Five or more sites exceed the per-worker budget.
@@ -74,13 +68,12 @@ def plan (p : Checked) : Plan := Id.run do
       unless 2 ≤ group.size && group.size ≤ 4 && group[0]?.any (·.pc == first.pc) do continue
       if first.callee == caller.decl.name then continue
       let selected := group.filter fun s => group.any (differ caller s)
-      let some entry := selected[0]? | continue
-      let some last := selected.back? | continue
-      unless loops.any (fun (head,latch) => head ≤ entry.pc && last.pc ≤ latch) do continue
-      let some worker := boundedWorker p first.callee 64 | continue
+      if selected.isEmpty then continue
+      unless loops.any (fun loop => selected.all fun s => loop.contains s.pc) do continue
+      let some worker := boundedWorker p cyclic first.callee 64 | continue
       let cost := selected.size * worker.code.size
       return (caller.decl.name, selected.toList.map (·.pc)) ::
-        forwarded p caller.decl.name worker selected.size (320 - cost)
+        forwarded p cyclic caller.decl.name worker selected.size (320 - cost)
   return []
 
 end Vive.Core.ContextCalls

@@ -1,39 +1,43 @@
 import Vive.Compiler.Load
-import Vive.Core.Check
-import Vive.Core.PackedLane
-import Vive.Frontend
+import Vive.Core.Optimize.Loops.Ordered
 open Vive.Core
 
-private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p f) : IO Nat := do
-  let .step _ body finish := f.code[plan.head]! | throw (IO.userError "expected map header")
-  let .step _ _ bad := f.code[plan.head]! | throw (IO.userError "expected fallible step")
-  let mut count := 0
-  for i in [body:finish] do
-    let ins := f.code[i]!
-    let mismatch := match ins with
-      | .step _ y no => IR.Instruction.step (.set plan.body.written (.lit 99)) y no
-      | .jump _ => Instr.jump finish
-      | _ => Instr.ret false
-    let changed := f.withCode (f.code.set! i mismatch)
-    if (PackedLane.analyze p changed).isSome then throw (IO.userError s!"changed {f.decl.name} body instruction {i} still selected")
-    count := count+1
-  let changed := f.withCode (f.code.set! plan.head (.step (.cmp .eq (.reg plan.body.read) (.reg plan.body.length)) body bad))
-  if (PackedLane.analyze p changed).isSome then throw (IO.userError "inverted header accepted")
-  for i in [0,1,2] do
-    let other := plan.mapper.withCode (plan.mapper.code.set! i (.ret false))
-    let program := {p with procs := p.procs.map fun proc => if proc.decl.name == other.decl.name then other else proc}
-    if (PackedLane.analyze program f).isSome then throw (IO.userError s!"changed mapper {i} still selected")
-  return count+4
+private def selected (g : Checked) (p : CheckedProc) :=
+  (Loops.discover p).regions.findSome? fun region => do
+    let map ← Loops.Ordered.elements? g p region.header
+    guard (map.selectedByte && map.input.bytes > 1 && map.output == .u8)
+    return (region,map)
+
+private def changed (g : Checked) (p : CheckedProc) (r : Loops.Region)
+    (map : Loops.Ordered.Elements) : IO Nat := do
+  let mut controls := 0
+  for pc in r.members do
+    let ins := p.code[pc]!
+    let different : Instr := match ins with
+      | .step _ yes no => .step (.set map.written (.lit 99)) yes no
+      | _ => .jump map.finish
+    if (selected g (p.withCode (p.code.set! pc different))).isSome then
+      throw (IO.userError s!"changed write cursor or exit accepted at {p.decl.name}:{pc}")
+    controls := controls + 1
+  let .call name .. := map.invocation.op | throw (IO.userError "missing scalar invocation")
+  let mapper ← IO.ofExcept (g.procedure name)
+  for pc in [:mapper.code.size] do
+    let replacement := mapper.withCode (mapper.code.set! pc (.ret false))
+    let altered := {g with procs := g.procs.map fun f => if f.decl.name == name then replacement else f}
+    if (selected altered p).isSome then
+      throw (IO.userError s!"bypassed a refused mapper at {name}:{pc}")
+    controls := controls+1
+  return controls
 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected source")
-  let p ← Vive.Compiler.load file
+  let program ← Vive.Compiler.load file
   let mut controls := 0
-  for f in p.procs do
-    let name := f.decl.name
-    if let some plan := PackedLane.analyze p f then
+  for p in program.procs do
+    let name := p.decl.name
+    if let some (r,map) := selected program p then
       unless name.startsWith "lane" do throw (IO.userError s!"unexpected selection {name}")
-      controls := controls+(← checkEntry p f plan)
+      controls := controls + (← changed program p r map)
     else if name.startsWith "lane" then throw (IO.userError s!"missed {name}")
-  if controls == 0 then throw (IO.userError "no mapped cases")
+  unless controls > 0 do throw (IO.userError "no projected cases")
   IO.println s!"{controls} changed checked CFG/mapper selections refused"

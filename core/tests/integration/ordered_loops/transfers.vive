@@ -1,0 +1,69 @@
+# A shifted copy deliberately uses one backing view for both ranges.
+proc copy_forward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+  locals i:word byte:word copied:word
+  set i 0
+  set byte 0
+loop: lt i count else done
+  bytes.load byte data src ?
+  set copied byte
+  bytes.store data dst copied ?
+  add dst dst 1
+  add i i 1
+  add src src 1
+  jump loop
+done: set last byte
+  return ok
+end
+
+proc copy_backward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+  locals byte:word
+  set byte 0
+loop: eq count 0 -> done body
+body: bytes.load byte data src ?
+  bytes.store data dst byte ?
+  sub count count 1
+  sub src src 1
+  sub dst dst 1
+  jump loop
+done: set last byte
+  return ok
+end
+
+proc fill in data:mutbytes start:word stop:word value:word ok = err =
+loop: lt start stop else done
+  bytes.store data start value ?
+  add start start 1
+  jump loop
+done: return ok
+end
+
+proc pretested in src:bytes start:word stop:word result?:word ok = result err =
+  locals a:word b:word next:word acc:word
+  set acc 17
+loop: lt start stop else done
+  bytes.load a src start ?
+  add next start 1
+  bytes.load b src next ?
+  xor acc acc a
+  mul acc acc 16777619
+  xor acc acc b
+  add start start 2
+  jump loop
+done: set result acc
+  return ok
+end
+
+proc posttested in src:bytes start:word stop:word result?:word ok = result err =
+  locals a:word b:word next:word acc:word
+  set acc 17
+loop: bytes.load a src start ?
+  add next start 1
+  bytes.load b src next ?
+  xor acc acc a
+  mul acc acc 16777619
+  xor acc acc b
+  add start start 2
+  lt start stop -> loop done
+done: set result acc
+  return ok
+end

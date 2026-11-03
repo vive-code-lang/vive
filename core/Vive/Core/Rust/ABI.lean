@@ -130,10 +130,6 @@ def Function.locals (fn : Function) (decl : Proc) : List String :=
     else if let some (.input src) := s.byteSource then some s!"let v{i}: &[u8] = v{src};"
     else some s!"let mut v{i}: u64 = 0;"
 
-def Function.writebacks : Function → List Nat
-  | .entry _ => []
-  | .worker w => w.writebacks
-
 def Function.table : Function → Option String
   | .entry _ => none
   | .worker w => w.octets

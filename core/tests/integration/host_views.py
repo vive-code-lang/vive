@@ -22,7 +22,7 @@ def main():
              "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("guarded", "dynamic", "split_status", "observe_status")]
+                        for name in ("guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status")]
         run([binary / "nativeRust", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:

@@ -10,6 +10,12 @@ import Vive.Core.ForeignWords
 import Vive.Core.CallBounds
 import Vive.Core.Difference.Reference
 import Vive.Core.SSA.Correctness
+import Vive.Core.Optimize.Loops.EffectProof
+import Vive.Core.Optimize.Loops.AccessSummaryProof
+import Vive.Core.Optimize.Loops.Lanes.Bounds
+import Vive.Core.Optimize.Loops.Affine.Proof
+import Vive.Core.Optimize.Loops.Affine.Envelope
+import Vive.Core.Optimize.Loops.Storage.Updates
 import Vive.Core.ReadWindowBounds
 import Vive.Core.Optimize.LoadRuns
 import Vive.Core.FixedByteBounds
@@ -19,7 +25,7 @@ import Vive.Core.FieldSlice
 import Vive.Core.EqualFieldBounds
 import Vive.Core.TableScanBounds
 import Vive.Core.CounterCycleBounds
-import Vive.Core.PackedLane.Semantics
+import Vive.Core.Optimize.Loops.ElementSemantics
 import Vive.Core.StoredWordBounds
 import Vive.Core.SignedProductBounds
 import Vive.Core.WordProductBounds

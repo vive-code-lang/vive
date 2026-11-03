@@ -29,13 +29,24 @@ private def admission (graph : Checked) (entry : String) (entryTypes : List Stri
     pending := rest
   return order.toList
 
-private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
-    (name : String) : Result String := do
+private structure Definition where
+  emitter : Emitter
+  types : List String
+  table : Option (String × WordTable)
+
+private structure Module where
+  concrete : Checked
+  schema : List Record
+  definitions : Array Definition
+
+/-- Bind the admitted worker ABI before qualifying any loop exit. Inspection
+    and emission consume the same prepared definitions in callee-first order. -/
+private def planModule (program : Checked) (lower : String → Result Checked)
+    (name : String) (goal : Loops.Goal) : Result Module := do
   let root ← program.procedure name
   let outputs ← root.decl.hostEntryResults true
   if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let entryTypes ← argumentTypes root.decl
-  let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
   let concrete ← lower name
   let results ← EntryResults.make root.decl outputs
   let order ← admission concrete name entryTypes
@@ -43,29 +54,49 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
   let graph := optimized.graph
   let schema := HostView.schema graph.records (optimized.procedures.flatMap (·.proc.decl.slots.map (·.ty)))
   let generic := !schema.isEmpty
-  let scannedTables := optimized.procedures.flatMap fun p => p.patterns.tableScans.toList.map (·.2.accessor)
+  let scannedTables := Std.HashSet.ofList <| optimized.procedures.flatMap fun p =>
+    p.loops.patterns.tableScans.toList.map (·.2.accessor)
   let plans := Std.HashMap.ofList (optimized.procedures.map fun w => (w.proc.decl.name,w))
-  let tableWords := tables.words concrete
   let mut workers : Workers := []
-  let mut sections : List (Reference × Source) := []
+  let mut definitions := #[]
   for (callee,types) in order do
     let some plan := plans[callee]? | continue
     let proc := plan.proc
     let mut fn := Function.entry results
+    let mut table := none
     if callee != name then
       let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
         if ScalarInputs.retainsFormal graph proc i then none else some i
-      let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
-        (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
+      let octets := if scannedTables.contains proc.decl.name then
+        (Loops.Observed.accessor? proc writebacks).map fun t => (s!"VIVE_OCTETS_{workers.length}",t)
         else none
-      if let some (symbol,table) := octets then
-        sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
+      table := octets
       let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
                       writebacks, octets := octets.map Prod.fst, generic : Worker }
       fn := .worker worker
-    let emitter : Emitter := ⟨schema,plan,workers,fn⟩
-    sections := (.worker callee,← emitter.definition tableWords types) :: sections
+    let outputs := Optimizer.FrameOutputs.mk fn.observed
+    let validation := Loops.Observed.records outputs proc plan.loops.info
+    let offers := Loops.Observed.recordOffers plan.loops.info validation .rust
+    let selected := Loops.select plan.loops .rust goal offers fun offer => match offer.kind with
+      | .tableScan => (plan.loops.patterns.tableScans[offer.entry]?).any fun scan =>
+          workers.any fun w => w.decl.name == scan.accessor && w.octets.isSome
+      | .ordered => (plan.loops.ordered[offer.index]?).any LoopOrdered.supports
+      | _ => true
+    let observed := Loops.Observed.reads proc plan.loops.patterns outputs selected validation
+    let emitter : Emitter := ⟨schema,plan,workers,fn,observed,selected⟩
+    definitions := definitions.push ⟨emitter,types,table⟩
     if let .worker worker := fn then workers := worker :: workers
+  return ⟨concrete,schema,definitions⟩
+
+private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
+    (goal : Loops.Goal) (name : String) : Result String := do
+  let prepared ← planModule program lower name goal
+  let tableWords := tables.words prepared.concrete
+  let mut sections : List (Reference × Source) := []
+  for d in prepared.definitions do
+    if let some (symbol,table) := d.table then
+      sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
+    sections := (.worker d.emitter.plan.proc.decl.name,← d.emitter.definition tableWords d.types) :: sections
   -- Definitions were lowered callee first. In reverse order, each surviving
   -- caller marks exactly the workers and tables its emitted blocks refer to.
   let mut used := [Reference.worker name]
@@ -74,15 +105,27 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
     if used.contains ref then
       used := source.uses ++ used
       code := source.code :: code
-  return String.intercalate "\n" (header :: (if generic then [HostView.Rust.trait schema] else []) ++ code)
+  let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
+  return String.intercalate "\n" (header :: (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema]) ++ code)
 
 def emit (program : Checked) (name : String) : Result String :=
-  emitUsing program (lowerKeys program ·) .empty name
+  emitUsing program (lowerKeys program ·) .empty .speed name
+
+/-- Inspect the same admitted concrete workers and ABI-qualified choices
+    used by the safe Rust exporter before unused symbols are pruned. -/
+def plansFor (p : Checked) (root : String) (goal := Loops.Goal.speed) (concrete : Option Checked := none) :
+    Result (List (Optimizer.Procedure × Loops.Selection)) := do
+  let lower := concrete.elim p.reachable (fun graph _ => pure graph)
+  let prepared ← planModule p lower root goal
+  return prepared.definitions.toList.map fun d => (d.emitter.plan, d.emitter.selected)
 
 /-- Each source group checks its declarations once. Independently emitted
     roots can share the source's lazy, name-independent table results. -/
-def prepare (p : Checked) (multipleEntries : Bool) : String → Result String :=
+def prepareWithGoal (p : Checked) (multipleEntries : Bool) (goal : Loops.Goal) : String → Result String :=
   let tables := PreparedTables.forExports p multipleEntries
-  emitUsing p p.reachable tables
+  emitUsing p p.reachable tables goal
+
+def prepare (p : Checked) (multipleEntries : Bool) : String → Result String :=
+  prepareWithGoal p multipleEntries .speed
 
 end Vive.Core.Rust

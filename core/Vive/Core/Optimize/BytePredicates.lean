@@ -171,9 +171,9 @@ def find? (p : CheckedProc) (head : Nat) : Option Plan := do
   else none
 
 /-- Inspect each candidate once across the exporter's possible structured layouts. -/
-def plans (p : CheckedProc) : Std.HashMap Nat Plan :=
+def plans (p : CheckedProc) (sites : Array Nat) : Std.HashMap Nat Plan :=
   if !p.decl.slots.any (·.ty == .bytes) then {} else
-    Std.HashMap.ofList <| p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
+    Std.HashMap.ofList <| sites.toList.filterMap fun pc => match p.code[pc]! with
       | .step (.cmp .lt (.reg _) _) .. =>
         (find? p pc).map (pc,·)
       | _ => none

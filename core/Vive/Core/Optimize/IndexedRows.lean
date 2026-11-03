@@ -1,4 +1,4 @@
-import Vive.Core.Optimize.FixedGroups
+import Vive.Core.Optimize.Loops.Lap
 
 namespace Vive.Core.IndexedRows
 
@@ -165,10 +165,6 @@ theorem arithmetic_sound (valid : Valid facts slots row)
   | sub | mulHi | xor | shr | bor | order | ashr _ =>
     cases x <;> cases y <;> simp [arithmetic] at hit
 
-private def unchanged (p : CheckedProc) (head finish : Nat) : Arg → Bool
-  | .lit _ => true
-  | .reg i => FixedGroups.stable p head finish i
-
 private def cover (b : Bound) (width : Nat) (cap : Capacity) : Option Need :=
   if 0 < b.stride ∧ b.offset+width ≤ b.stride then some ⟨cap,b.stride⟩ else none
 
@@ -185,15 +181,16 @@ theorem coveredField (coverage : cover b width cap = some need)
 /-- Follow the fallthrough path already checked by the counted loop. Each
     skipped comparison and byte read has a whole-row entry condition. A
     failed condition enters the original code with all its partial effects. -/
-def analyze (p : CheckedProc) (head finish control : Nat) : Option Plan := do
+def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Plan := do
   let mut facts : Facts := (Array.replicate p.decl.slots.length none).set! control (some ⟨1,0,false⟩)
   let mut plan : Plan := {}
-  for pc in [head+1:finish-1] do
-    let .step op yes _ ← p.code[pc]? | none
-    guard (yes == pc+1)
+  for pc in body do
+    let ins ← p.code[pc]?
+    if ins matches .jump _ then continue
+    let .step op _ _ := ins | none
     match op with
     | .byteLoad dst view index layout =>
-      guard (FixedGroups.stable p head finish view)
+      guard (Loops.keeps p view head body)
       let b ← bound facts index
       let need ← cover b layout.bytes (.bytes view)
       plan := { plan with
@@ -202,7 +199,7 @@ def analyze (p : CheckedProc) (head finish control : Nat) : Option Plan := do
         derivesIndex := plan.derivesIndex || b.lane }
       facts := facts.set! dst (some ⟨0,layout.maxValue.toNat,true⟩)
     | .cmp .lt index cap | .cmp .le index cap =>
-      guard (unchanged p head finish cap)
+      guard (Loops.keepsArg p head body cap)
       let b ← bound facts index
       let need ← cover b 1 (.word cap)
       plan := {plan with needs := need :: plan.needs, tests := pc :: plan.tests}

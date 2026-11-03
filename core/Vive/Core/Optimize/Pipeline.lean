@@ -1,15 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Patterns
 import Vive.Core.Optimize.ContextCalls
-import Vive.Core.Optimize.CountedMap
 import Vive.Core.Optimize.Calls
-import Vive.Core.Optimize.Versions
+import Vive.Core.Optimize.Loops.Plan
+import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.CallBounds.Plan
-import Vive.Core.BytePrefix
-import Vive.Core.Optimize.CounterCycles
-import Vive.Core.Optimize.CountedAccess
 import Vive.Core.WindowBounds
 import Vive.Core.FixedBytePlan
+import Vive.Core.BytePrefix
 import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.Optimize.Compaction.Vacancy
@@ -19,9 +16,6 @@ import Vive.Core.WordDemand
 import Vive.Core.LowWordPlan
 import Vive.Core.WordInputs.Select
 import Vive.Core.SignedProductPlan
-import Vive.Core.StripLoop
-import Vive.Core.Optimize.BoundedCopy
-import Vive.Core.Optimize.StructuredLoop.Plan
 
 namespace Vive.Core.Optimizer
 
@@ -40,31 +34,26 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
   | .full => b.full
 
 structure Procedure extends CallBounds.Worker where
-  patterns : Patterns proc
   inlineCalls : List Nat := []
-  countedMap : Option CountedMap.Selection := none
-  narrowWordExtrema : Bool := false
   bounds : Array BoundsAt
-  version : Option Version
   checkedInputs : Option (List Nat)
+  bytePrefix : Option (BytePrefix.Entry proc)
   narrowWords : List Nat
   lowCandidates : List Nat
   lowWords : List Nat
   storedWords : StoredWord.Plan proc
+  loops : Loops.Plans proc storedWords
   signedProducts : SignedProduct.Plan proc
-  cycles : CounterCycles.Analysis proc
-  counted : List (CountedAccess.Loop proc storedWords)
-  bytePrefix : Option (BytePrefix.Entry proc)
-  strips : List (StripLoop.Loop proc)
-  boundedCopies : List (BoundedCopy.Site proc)
-  structuredLoops : List (StructuredLoop.Loop proc)
   cursors : CursorBounds.Plan proc
   vacancies : CursorVacancy.Plan proc
 
 def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool :=
   (p.bounds[pc]?).any (·.admits body)
 
-private def plan (graph : Checked) (inputs : InputPlan) (w : CallBounds.Worker) (base : Array Bool) : Procedure := Id.run do
+private def plan (graph : Checked) (inputs : InputPlan) (effects : Loops.EffectPlan)
+    (storageProofs : Thunk Loops.Storage.Prepared)
+    (wordInputs : Loops.Inputs)
+    (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Array Bool) : Procedure := Id.run do
   let p := w.proc
   let narrow := WordNarrow.select graph p
   let cursors := CursorBounds.select p
@@ -91,24 +80,22 @@ private def plan (graph : Checked) (inputs : InputPlan) (w : CallBounds.Worker) 
   let bounds := if gaps.certificate.isNone then localBounds else localBounds.mapIdx fun pc b =>
     if !b.ordinary && (GapPlan.access pc p.code[pc]!).any (fun u =>
         gaps.proveGap pc u.high u.low u.width) then ⟨true,true,true⟩ else b
-  let version := loopVersion p inputs (bounds.map (·.ordinary))
-  let worker := {w with
-    ranges := if version.isSome then {} else w.ranges
-    stores := if version.isSome then none else w.stores
-    callers := if version.isSome then [] else w.callers}
-  let checkedInputs := if !worker.ranges.guarded.isEmpty && Range.outlinesFallback worker.ranges.guards then
+  let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none
   let joined := Parallel.hasGate p
   let low := if joined then [] else LowWord.select p
   let storedWords := StoredWord.analyze p
   let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
     if low.all (WordDemand.narrow c.mask) then c.locals else low
+  let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) fun pc => bounds[pc]!.ordinary
+  let bounds := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
+    if analysis.entryBounds.contains pc then ⟨true,true,true⟩ else b
+  let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
+  let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := worker, patterns := Patterns.analyze graph p, bounds, version, checkedInputs, narrowWords := if arity then narrow else [],
+    toWorker := w, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords, signedProducts := SignedProduct.analyze p,
-    cycles := CounterCycles.analyze p, counted := CountedAccess.select p storedWords, bytePrefix := BytePrefix.entry? p,
-    strips := StripLoop.select p low, boundedCopies := BoundedCopy.select p,
-    structuredLoops := if joined then [] else StructuredLoop.select p,
+    loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
 
 structure Program extends CallPlan where
@@ -128,15 +115,19 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
     bounds := bounds.insert p.decl.name b
   let called ← calls {graph with procs := procs.toList} root freshBanks
   let inputs := InputPlan.analyze called.graph
-  let contexts := ContextCalls.plan called.graph
-  let maps := CountedMap.plan called.graph
-  let procedures := (CallBounds.plan called.graph).map fun w =>
-    let name := w.proc.decl.name
-    let selected := maps.find? (·.name == name)
-    { plan called.graph inputs w (bounds.get! name) with
-      inlineCalls := (contexts.lookup name).getD []
-      countedMap := selected
-      narrowWordExtrema := maps.any (·.orderedHelper == some name) }
+  let effects := Loops.EffectPlan.build called.graph inputs
+  let workers := (CallBounds.plan called.graph).map fun w =>
+    (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
+  let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty)
+    then Loops.Inputs.build called.graph root (some inputs) else {}
+  let storage := Thunk.mk fun _ => Loops.Storage.prepare called.graph root effects bounds
+  let procedures := workers.map fun ⟨w,info⟩ =>
+    plan called.graph inputs effects storage wordInputs w info (bounds.get! w.proc.decl.name)
+  let regions := Std.HashMap.ofList (procedures.map fun w => (w.proc.decl.name,w.loops.info.regions))
+  let cyclic := Std.HashSet.ofList <| procedures.filterMap fun w =>
+    if w.loops.info.regions.isEmpty && w.loops.info.irreducible.isEmpty then none else some w.proc.decl.name
+  let contexts := ContextCalls.plan called.graph (regions.getD · #[]) cyclic.contains
+  let procedures := procedures.map fun w => {w with inlineCalls := (contexts.lookup w.proc.decl.name).getD []}
   return ⟨called,inputs,procedures⟩
 
 end Vive.Core.Optimizer

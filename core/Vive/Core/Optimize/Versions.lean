@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Access
+import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Projection
 import Vive.Analysis.RangeVersion
 
 namespace Vive.Core.Optimizer
@@ -10,70 +12,175 @@ inductive Guard where
   | iteration (guard : LoopVersion.Guard)
   | entry (guard : RangeVersion.Guard)
 
-structure Version where
+/-- Keep the closed solution with the exact guarded region it was solved on. -/
+inductive VersionFacts (graph : Bounds.Graph) : Guard → Type where
+  | iteration (g : LoopVersion.Guard) (table : Array (Option Bounds.Facts))
+      (closed : Bounds.solve graph g.facts = some table) : VersionFacts graph (.iteration g)
+  | entry (g : RangeVersion.Guard) (table : Array (Option Cursor.Facts))
+      (closed : Cursor.solve g.domain graph (g.seed g.domain) = some table) : VersionFacts graph (.entry g)
+
+private def VersionFacts.solve (graph : Bounds.Graph) : (guard : Guard) → Option (VersionFacts graph guard)
+  | .iteration g => match h : Bounds.solve graph g.facts with
+    | some facts => some (.iteration g facts h)
+    | none => none
+  | .entry g => match h : Cursor.solve g.domain graph (g.seed g.domain) with
+    | some facts => some (.entry g facts h)
+    | none => none
+
+def VersionFacts.admits (facts : VersionFacts graph gating) (pc owner : Nat) (index : Arg) : Bool :=
+  match facts with
+  | .iteration _ table _ => (table[pc]?).join.any (Bounds.proves · owner index)
+  | .entry g table _ => (table[pc]?).join.any fun f => g.domain.read f (.word index) (.size owner) == .strict
+
+def VersionFacts.Holds (facts : VersionFacts graph gating) (start : System.State) : Prop :=
+  match facts with
+  | .iteration g .. => Bounds.Holds g.facts start
+  | .entry g .. => Cursor.Valid g.domain (g.seed g.domain) start
+
+theorem VersionFacts.sound (facts : VersionFacts graph gating) (entered : facts.Holds initial)
+    (trace : Visit (Bounds.Step graph) initial pc x) (arg : ∃ w, index.eval x = some w)
+    (elided : facts.admits pc owner index = true) : Bounds.InBounds x owner index := by
+  cases facts with
+  | iteration g table closed =>
+    change (table[pc]?).join.any (Bounds.proves · owner index) = true at elided
+    cases atPC : (table[pc]?).join with
+    | none => rw [atPC] at elided; contradiction
+    | some f => rw [atPC] at elided; exact Bounds.inBounds_on_visit closed entered trace atPC elided
+  | entry g table closed =>
+    change (table[pc]?).join.any (fun f => g.domain.read f (.word index) (.size owner) == .strict) = true at elided
+    cases atPC : (table[pc]?).join with
+    | none => rw [atPC] at elided; contradiction
+    | some f => rw [atPC] at elided; exact Cursor.inBounds_on_visit closed entered trace atPC (beq_iff_eq.mp elided) arg
+
+/-- The guard either enters at the actual equality header or predicts a
+    comparison edge using the original operands in their original order. -/
+inductive Admission (p : CheckedProc) (header first : Nat) : Guard → Prop where
+  | iteration (g : LoopVersion.Guard) (cmp : Cmp) (reversed : Bool) (yes no : Nat)
+      (located : let args := LoopVersion.ordered reversed (.reg g.index) g.limit
+        p.code[header]? = some (.step (.cmp cmp args.1 args.2) yes no))
+      (edge : (if LoopVersion.prefixArm cmp reversed then yes else no) = first) :
+      Admission p header first (.iteration g)
+  | entry (g : RangeVersion.Guard) (yes no : Nat)
+      (located : p.code[header]? = some (.step (.cmp .eq (.reg g.index) g.limit) yes no))
+      (atHeader : first = header) : Admission p header first (.entry g)
+
+structure Version (p : CheckedProc) where
   header : Nat
-  region : LoopVersion.Region
+  region : Loops.Projection
   guard : Guard
-  unchecked : Nat → Bool
+  admission : Admission p header region.first guard
+  private inputs : InputPlan
+  private source : Bounds.Graph
+  private origin : source = effects p inputs .extent
+  private facts : VersionFacts (region.graph source) guard
+
+def Version.unchecked (v : Version p) (pc : Nat) := (v.region.position? pc).any fun i =>
+  (p.code[pc]?.bind Access.atInstr).any fun a => a.width == 1 && v.facts.admits i a.owner a.index
+
+theorem Version.unchecked_sound (v : Version p) (entered : v.facts.Holds start)
+    (path : v.region.Path (effects p v.inputs .extent) start pc x)
+    (atPC : p.code[pc]?.bind Access.atInstr = some a)
+    (argument : ∃ w, a.index.eval x = some w) (elided : v.unchecked pc = true) :
+    a.width = 1 ∧ Bounds.InBounds x a.owner a.index := by
+  rw [← v.origin] at path
+  obtain ⟨i,loc,visit⟩ := path.visit
+  have h : a.width = 1 ∧ v.facts.admits i a.owner a.index = true := by
+    simpa [unchecked,loc,atPC] using elided
+  exact ⟨h.1,v.facts.sound entered visit argument h.2⟩
 
 private def clonable : Instr → Bool
   | .jump _ | .ret _ => true
   | .step op .. => (op matches .set .. | .countZeros .. | .bin .. | .cmp .. | .load .. | .store .. | .drop .. | .clear ..)
   | _ => false
 
-/-- Keep each clone short. A transfer into its interior always enters the
-    ordinary code; only a guard can enter the unchecked copy. -/
-private def loopRegion (q : CheckedProc) (first header : Nat) : Option LoopVersion.Region := do
-  let pcs := (List.range (min 16 (q.code.size - first))).map (first + ·)
-  let back ← pcs.reverse.find? fun pc => (Instr.successors q.code[pc]!).contains header
-  let r : LoopVersion.Region := ⟨first,back+1-first⟩
-  guard ((pcs.take r.size).all fun pc => clonable q.code[pc]!)
-  return r
+/-- Only instructions reached in the guarded copy can benefit from it. An
+    opaque instruction resumes at its original PC, even inside a natural loop. -/
+private def reachable (p : CheckedProc) (r : Loops.Region) (first : Nat) (iteration : Bool) : Array Nat := Id.run do
+  let mut seen : Std.HashSet Nat := {}
+  let mut queue := [first]
+  while true do
+    let pc :: rest := queue | break
+    queue := rest
+    if (iteration && pc == r.header) || !r.contains pc || seen.contains pc then continue
+    let ins := p.code[pc]!
+    unless clonable ins do continue
+    seen := seen.insert pc
+    queue := Instr.successors ins ++ queue
+  return r.members.filter seen.contains
 
-private def version (q : CheckedProc) (base : Array Bool) (graph : Bounds.Graph) (pc : Nat)
-    (iteration : Bool) : Option Version := do
-  let .step (.cmp cmp a b) yes no := q.code[pc]! | none
-  let slots := q.decl.slots.toArray
-  let live := fun s => (q.occupied[pc]?.getD 0).testBit s
-  let choose := fun (reversed : Bool) (index limit : Arg) => do
-    let .reg i := index | none
-    if let .reg j := limit then guard (live j)
-    guard (live i && limit != index)
-    let first := if iteration then (if LoopVersion.prefixArm cmp reversed then yes else no) else pc
-    guard (if iteration then pc < first else !reversed && cmp == .eq && no > pc)
-    let region ← loopRegion q first pc
-    guard (iteration || (region.contains no && !region.contains yes))
-    let pcs := (List.range region.size).map (first + ·)
-    let owners := pcs.filterMap fun k => do
-      guard (!base[k]?.getD false)
-      let a ← Access.atInstr q.code[k]!
-      guard (a.width == 1 && a.index == index && live a.owner && (slots[a.owner]?).any (·.ty == .owner))
-      return a.owner
-    let inside := fun k => if region.contains k then q.code[k]?.bind Access.atInstr else none
-    let localGraph := region.graph graph
-    if iteration then
+private structure Test (p : CheckedProc) (pc : Nat) where
+  cmp : Cmp
+  a : Arg
+  b : Arg
+  yes : Nat
+  no : Nat
+  source : p.code[pc]? = some (.step (.cmp cmp a b) yes no)
+
+private def Test.read? (p : CheckedProc) (pc : Nat) : Option (Test p pc) :=
+  match source : p.code[pc]? with
+  | some (.step (.cmp cmp a b) yes no) => some ⟨cmp,a,b,yes,no,source⟩
+  | _ => none
+
+private def operands (a b : Arg) (reversed : Bool) :
+    Option { pair : Nat × Arg // LoopVersion.ordered reversed (.reg pair.1) pair.2 = (a,b) } :=
+  match reversed,a,b with
+  | false,.reg i,limit | true,limit,.reg i => some ⟨(i,limit),rfl⟩
+  | _,_,_ => none
+
+private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
+    (inputs : InputPlan) (base : Array Bool) (graph : Thunk Bounds.Graph)
+    (origin : graph.get = effects p inputs .extent) (iteration reversed : Bool) : Option (Version p) := do
+  let pc := r.header
+  let test ← Test.read? p pc
+  let live := fun s => (p.occupied[pc]?.getD 0).testBit s
+  let ⟨(i,limit),order⟩ ← operands test.a test.b reversed
+  let index : Arg := .reg i
+  if let .reg j := limit then guard (live j)
+  guard (live i && limit != index)
+  let taken := if LoopVersion.prefixArm test.cmp reversed then test.yes else test.no
+  let first := if iteration then taken else pc
+  guard (r.contains taken && taken != pc)
+  unless iteration do guard (!r.contains test.yes)
+  let members := reachable p r first iteration
+  let owners := members.toList.filterMap fun k => do
+    guard (!base[k]?.getD false)
+    let a ← p.code[k]?.bind Access.atInstr
+    guard (a.width == 1 && a.index == index && live a.owner && (slots[a.owner]?).any (·.ty == .owner))
+    return a.owner
+  let g ← (show Option { g : Guard // Admission p pc first g } from do
+    if isIteration : iteration then
       guard (owners.length ≥ 2)
-      let g : LoopVersion.Guard := ⟨i,limit,owners.eraseDups.take 2⟩
-      let facts ← Bounds.solve localGraph g.facts
-      let unchecked := fun k => (inside k).any fun a => a.width == 1 &&
-        (facts[k-first]?).join.any (Bounds.proves · a.owner a.index)
-      guard (pcs.countP (fun k => !base[k]?.getD false && unchecked k) ≥ 2)
-      return ⟨pc,region,.iteration g,unchecked⟩
-    let s ← owners.head?
-    let g : RangeVersion.Guard := ⟨i,limit,s⟩
-    let d := g.domain
-    let facts ← Cursor.solve d localGraph (g.seed d)
-    let unchecked := fun k => (inside k).any fun a => a.width == 1 &&
-      (facts[k-first]?).join.any (fun f => d.read f (.word a.index) (.size a.owner) == .strict)
-    guard (pcs.any fun k => !base[k]?.getD false && unchecked k)
-    return ⟨pc,region,.entry g,unchecked⟩
-  choose false a b <|> choose true b a
+      let g : LoopVersion.Guard := ⟨i,limit,owners.eraseDups⟩
+      return ⟨.iteration g,.iteration g test.cmp reversed test.yes test.no
+        (by change p.code[pc]? = some (.step (.cmp test.cmp _ _) _ _); rw [order]; exact test.source)
+        (by simp [first,taken,isIteration])⟩
+    else
+      let owner ← owners.head?
+      if entry : reversed = false ∧ test.cmp = .eq then
+        let g : RangeVersion.Guard := ⟨i,limit,owner⟩
+        have inputs : (index,limit) = (test.a,test.b) := by simpa [entry.1,LoopVersion.ordered,index] using order
+        have left := (Prod.mk.inj inputs).1
+        have right := (Prod.mk.inj inputs).2
+        return ⟨.entry g,.entry g test.yes test.no
+          (by simpa [entry.2,← left,← right,g,index] using test.source)
+          (by simp [first,isIteration])⟩
+      none)
+  let region ← Loops.Projection.ofPCs first members
+  let facts ← VersionFacts.solve (region.val.graph graph.get) g.val
+  let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,inputs,graph.get,origin,facts⟩
+  let count := members.countP fun k => !base[k]?.getD false && plan.unchecked k
+  guard (if iteration then count ≥ 2 else count > 0)
+  return plan
 
-def loopVersion (p : CheckedProc) (inputs : InputPlan) (base : Array Bool) : Option Version := do
-  guard (p.code.size ≤ 96 && p.code.any (fun i => (Access.atInstr i).isSome))
-  let heads := (List.range p.code.size).filter fun pc => p.code[pc]! matches .step (.cmp ..) ..
-  guard (!heads.isEmpty)
-  let graph := effects p inputs .extent
-  heads.findSome? (version p base graph · true) <|> heads.findSome? (version p base graph · false)
+/-- Each header offers its own guarded version. Sparse membership, local solver
+    numbering and exits all refer to this particular natural loop. -/
+def loopVersions (p : CheckedProc) (info : Loops.Info p) (inputs : InputPlan) (base : Array Bool) :
+    List (Version p) :=
+  let slots := p.decl.slots.toArray
+  if info.regions.isEmpty || !slots.any (·.ty == .owner) then [] else
+    let graph := Thunk.mk fun _ => effects p inputs .extent
+    info.regions.toList.flatMap fun r =>
+      let tryGuard := version p r slots inputs base graph rfl
+      (tryGuard true false).toList ++ (tryGuard true true).toList ++ (tryGuard false false).toList
 
 end Vive.Core.Optimizer

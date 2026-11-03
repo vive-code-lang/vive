@@ -17,7 +17,7 @@ def Goal.parse? : String → Option Goal
 inductive Kind where
   | ordered | lanes | affine
   | structured | short | counted | strip | version
-  | copy | fill | repeatStore | move | countShifts | byteRun | record
+  | copy | repeatStore | move | countShifts | byteRun | record
   | finiteFma | linearFold | counterCycle | tableScan | predicate | stridePair | equalFields
   deriving BEq, Hashable, Repr, Inhabited
 
@@ -43,7 +43,7 @@ structure Offer where
     scalar tail, a replay and all subsequent scalar backedges use the original
     header without retrying the same speculative guard. -/
 def Offer.entersFrom (o : Offer) (source : Option Nat) : Bool :=
-  (o.kind matches .ordered | .lanes | .affine) && source.all fun pc => !o.members.contains pc
+  (o.kind matches .ordered | .lanes | .affine | .short) && source.all fun pc => !o.members.contains pc
 
 inductive Disposition where
   | selected | target | unavailable | cost | budget | overlap

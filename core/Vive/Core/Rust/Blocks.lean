@@ -2,6 +2,7 @@
 import Vive.Core.Rust.ABI
 import Vive.Core.Rust.ControlFlow
 import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Loops.Observed
 
 /-! Render an optimized instruction and its outgoing edges. -/
 namespace Vive.Core.Rust
@@ -151,9 +152,7 @@ def predicateScan (s : BytePredicates.Plan) (reject : Nat) (terminal : Bool) (ed
 
 structure ReadPlans where
   windows : Array (Option ReadWindows.Plan) := #[]
-  scans : Array (Option (TableScans.Plan × String)) := #[]
-
-def ReadPlans.used (r : ReadPlans) := r.windows.any Option.isSome || r.scans.any Option.isSome
+  scans : Std.HashMap Nat (Loops.Observed.Table × String) := {}
 
 /-- All block choices belong to one optimized procedure and its calling convention. -/
 structure Emitter where
@@ -161,8 +160,12 @@ structure Emitter where
   plan : Optimizer.Procedure
   workers : Workers
   fn : Function
+  observed : Loops.Observed.Reads
+  selected : Loops.Selection
 
-def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) : Instr → Result Block
+/-- Render one original checked operation in the supplied control-flow layout.
+    Only its caller can supply the evidence that permits a bounded access. -/
+def Emitter.original (e : Emitter) (edge : Edge) (pc : Nat) (bounded : Bool) : Instr → Result Block
   | .jump dst => pure ⟨edge pc dst,[dst],[]⟩
   | .ret ok => pure ⟨"return " ++ e.fn.result ok ++ ";",[],[]⟩
   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
@@ -170,25 +173,35 @@ def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) : I
     return ⟨(← call e.workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no,
       [yes,no],[.worker name]⟩
   | .step op yes no => do
-    if let some rewrite := e.plan.cycles.rewrite? pc op yes no then
+    let shared := e.fn.table
+    let code := (← primitive e.schema e.plan.proc.decl op) ⟨edge pc yes,edge pc no,shared,bounded⟩
+    let uses := match op with | .lookup .. => shared.toList.map Reference.table | _ => []
+    return ⟨code,if op.canTakeFailure then [yes,no] else [yes],uses⟩
+
+def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) (ins : Instr) : Result Block := do
+    let .step op yes no := ins | return ← e.original edge pc false ins
+    if e.selected.kindAt? pc == some .counterCycle then
+      let some rewrite := e.plan.loops.cycles.rewrite? pc op yes no
+        | throw "missing selected counter cycle"
       match rewrite with
       | .advance cycle =>
         return ⟨s!"v{cycle.index} = v{cycle.index}.max({arg cycle.limit}); " ++ edge pc cycle.finish,
           [cycle.finish],[]⟩
       | .jump target => return ⟨edge pc target,[target],[]⟩
-    let shared := e.fn.table
-    let scalar := (← primitive e.schema e.plan.proc.decl op) ⟨edge pc yes,edge pc no,shared,e.plan.inBounds pc⟩
-    if let some (scan,table) := reads.scans[pc]?.join then
-      let terminal := scan.terminal e.plan.proc e.fn.writebacks
-      let (code,extra) := tableScan edge pc scan table terminal scalar
-      return ⟨code,if terminal then extra else yes :: no :: extra,[.table table]⟩
+    let original ← e.original edge pc (e.plan.inBounds pc) ins
+    let scalar := original.code
+    if let some (scan,table) := reads.scans[pc]? then
+      let (code,extra) := tableScan edge pc scan.plan table scan.terminal scalar
+      return ⟨code,if scan.terminal then extra else yes :: no :: extra,[.table table]⟩
     if let some window := reads.windows[pc]?.join then
       let (code,extra) ← readWindow edge e.workers e.schema e.plan.proc.decl pc window scalar
       let uses := window.steps.filterMap fun | .invoke name .. => some (.worker name) | _ => none
       return ⟨code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra,uses⟩
-    let plan := e.plan.patterns.equalFields.get? pc
-    let (code,extra) := plan.elim (scalar,[]) fun scan => equalSpan edge scan scalar
-    let uses := match op with | .lookup .. => shared.toList.map Reference.table | _ => []
-    return ⟨code,(if op.canTakeFailure then [yes,no] else [yes]) ++ extra,uses⟩
+    if e.selected.kindAt? pc == some .equalFields then
+      let some scan := e.plan.loops.patterns.equalFields.get? pc
+        | throw "missing selected equal-field loop"
+      let (code,extra) := equalSpan edge scan scalar
+      return {original with code,targets := original.targets ++ extra}
+    return original
 
 end Vive.Core.Rust

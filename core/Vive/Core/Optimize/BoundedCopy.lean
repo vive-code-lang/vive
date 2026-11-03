@@ -113,14 +113,6 @@ theorem complete_block_scratch (step : σ → β → σ × τ) (initial : σ × 
   rw [List.foldl_append]
   exact congrArg (fun state => step state last) (states earlier initial)
 
-def select (p : CheckedProc) : List (Site p) := Id.run do
-  unless p.decl.args.any (·.ty == .mutbytes) || p.decl.locals.any (·.ty == .mutbytes) do return []
-  let mut sites := []
-  for head in [:p.code.size] do
-    if let some (.step (.cmp .lt (.reg _) _) ..) := p.code[head]? then
-      if let some loop := find? p head then sites := ⟨head,loop⟩ :: sites
-  return sites
-
 /-- Large handlers with a backward edge can carry a second loop's live
     registers into the byte-copy loop when the backend inlines them. -/
 def outlineBoundary (p : CheckedProc) : Bool :=

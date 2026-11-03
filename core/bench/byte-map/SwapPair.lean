@@ -1,4 +1,4 @@
-import Vive.Core.IdentityMap
+import Vive.Core.Reference.Machine
 import Vive.Core.CopyBytes.Fields
 
 namespace Vive.Core.SwapPair

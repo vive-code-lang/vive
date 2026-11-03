@@ -179,10 +179,4 @@ def find? (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option P
     return ⟨back,cursor,view,limit,stride,last,action,bounded⟩
   else none
 
-def plans (p : CheckedProc) (observed : Bool → List Nat) : Std.HashMap Nat Plan :=
-  if !p.decl.slots.any (·.ty == .bytes) then {} else
-    Std.HashMap.ofList (p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
-      | .step (.cmp .lt (.reg _) _) .. => (find? p observed pc).map fun plan => (pc,plan)
-      | _ => none)
-
 end Vive.Core.RecordValidation

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.Optimize.WordUpdate
 
 namespace Vive.Core.CounterCycles
 
@@ -8,10 +8,6 @@ structure Key where
   finish : Nat
   deriving DecidableEq
 
-private instance : Hashable Key where
-  hash k := hash (k.index, k.finish, match k.limit with
-    | .lit n => (false,n) | .reg i => (true,i.toUInt64))
-
 /-- One source lap consists of a strict test, a unit increment and a jump
     to another header. Only the counter changes. -/
 structure Leg (p : CheckedProc) (pc : Nat) where
@@ -19,45 +15,70 @@ structure Leg (p : CheckedProc) (pc : Nat) where
   next : Nat
   stable : key.limit ≠ .reg key.index
   edges : ∃ inc back no, p.code[pc]? = some (.step (.cmp .lt (.reg key.index) key.limit) inc key.finish) ∧
-    p.code[inc]? = some (.step (.bin .add key.index (.reg key.index) (.lit 1)) back no) ∧
+    WordUpdate.At p inc key.index 1 back no ∧
     p.code[back]? = some (.jump next)
 
 private def leg? (p : CheckedProc) (pc : Nat) : Option (Leg p pc) :=
   match head : p.code[pc]? with
-  | some (.step (.cmp .lt (.reg i) limit) inc finish) =>
-    match advance : p.code[inc]? with
-    | some (.step (.bin .add dst (.reg src) (.lit stride)) back no) =>
-      match latch : p.code[back]? with
-      | some (.jump next) =>
-        if shape : dst = i ∧ src = i ∧ stride = 1 ∧ limit ≠ .reg i then
-          some ⟨⟨i,limit,finish⟩,next,shape.2.2.2,
-            ⟨inc,back,no,head,by simpa [shape.1,shape.2.1,shape.2.2.1] using advance,latch⟩⟩
-        else none
-      | _ => none
+  | some (.step (.cmp .lt (.reg i) limit) inc finish) => do
+    let bump ← WordUpdate.read? p inc
+    match latch : p.code[bump.yes]? with
+    | some (.jump next) =>
+      if shape : bump.slot = i ∧ bump.delta = 1 ∧ limit ≠ .reg i then
+        return ⟨⟨i,limit,finish⟩,next,shape.2.2,
+          inc,bump.yes,bump.no,head,shape.1 ▸ shape.2.1 ▸ bump.atPC,latch⟩
+      none
     | _ => none
   | _ => none
 
-/-- Reject a group if any of its recognized headers jumps outside the group.
-    A closed group may have many entries and need not be a natural loop. -/
-private def broken? (p : CheckedProc) (pc : Nat) : Option Key := do
-  let leg ← leg? p pc
-  if (leg? p leg.next).any (fun next => next.key == leg.key) then none else some leg.key
+private def follow (legs : Std.HashMap Nat (Key × Nat)) (known : Std.HashMap Nat Bool)
+    (start : Nat) (key : Key) : List Nat × Bool := Id.run do
+  let mut pc := start
+  let mut seen : Std.HashSet Nat := {}
+  let mut path := []
+  while true do
+    let some (nextKey,next) := legs[pc]? | return (path,false)
+    if nextKey != key then return (path,false)
+    if let some status := known[pc]? then return (path,status)
+    if seen.contains pc then return (path,true)
+    seen := seen.insert pc
+    path := pc :: path
+    pc := next
+  return (path,false)
+
+private def closedAt (p : CheckedProc) (keys : Std.HashMap Nat Key) (row : Nat × Key) :=
+  (leg? p row.1).any fun leg => leg.key == row.2 && keys[leg.next]? == some row.2
 
 structure Analysis (p : CheckedProc) where
   private mk ::
-  private excluded : Std.HashSet Key
-  private rejects : ∀ pc k, pc < p.code.size → broken? p pc = some k → excluded.contains k = true
+  private keys : Std.HashMap Nat Key
+  private closed : ∀ row ∈ keys.toList, closedAt p keys row = true
 
-def analyze (p : CheckedProc) : Analysis p :=
-  let keys := (List.range p.code.size).filterMap (broken? p)
-  ⟨.ofList keys, by
-    intro pc k inside broken
-    rw [Std.HashSet.contains_ofList,List.contains_iff_mem]
-    exact List.mem_filterMap.mpr ⟨pc,List.mem_range.mpr inside,broken⟩⟩
+private def empty (p : CheckedProc) : Analysis p := ⟨{},by simp⟩
 
-def Analysis.at? (a : Analysis p) (pc : Nat) : Option Key := do
-  let leg ← leg? p pc
-  if a.excluded.contains leg.key then none else some leg.key
+/-- Close each connected group independently. An unrelated broken leg with
+    the same index and stop cannot invalidate a closed group. A straight-line
+    prefix entering a group can use the same jump-to-limit transformation. -/
+def analyze (p : CheckedProc) (cyclic : Array Nat) : Analysis p := Id.run do
+  unless cyclic.any (fun pc => (leg? p pc).isSome) do return empty p
+  let mut legs : Std.HashMap Nat (Key × Nat) := {}
+  for pc in [:p.code.size] do
+    if let some leg := leg? p pc then legs := legs.insert pc (leg.key,leg.next)
+  let mut known : Std.HashMap Nat Bool := {}
+  let mut keys : Std.HashMap Nat Key := {}
+  for (pc,key,_) in legs do
+    unless known.contains pc do
+      let (path,closed) := follow legs known pc key
+      for next in path do
+        known := known.insert next closed
+        if closed then keys := keys.insert next key
+  if checked : keys.toList.all (closedAt p keys) = true then
+    return ⟨keys,List.all_eq_true.mp checked⟩
+  return empty p
+
+def Analysis.at? (a : Analysis p) (pc : Nat) : Option Key := a.keys[pc]?
+
+def Analysis.isEmpty (a : Analysis p) : Bool := a.keys.isEmpty
 
 /-- Either edge enters the same finite counter update and the same exit. -/
 def Analysis.sameEntry (a : Analysis p) (yes no : Nat) : Bool :=
@@ -78,24 +99,9 @@ def Analysis.rewrite? (a : Analysis p) (pc : Nat) (op : Op) (yes no : Nat) : Opt
     successor is selected with exactly the same counter, bound and exit. -/
 theorem Analysis.step (a : Analysis p) (chosen : a.at? pc = some k) :
     ∃ leg : Leg p pc, leg.key = k ∧ a.at? leg.next = some k := by
+  have h := a.closed (pc,k) (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr chosen)
   cases found : leg? p pc with
-  | none => simp [Analysis.at?,found] at chosen
-  | some leg =>
-    by_cases excluded : a.excluded.contains leg.key = true
-    · simp [Analysis.at?,found,excluded] at chosen
-    · have key : leg.key = k := by simpa [Analysis.at?,found,excluded] using chosen
-      refine ⟨leg,key,?_⟩
-      obtain ⟨_,_,_,head,_,_⟩ := leg.edges
-      have inside := (Array.getElem?_eq_some_iff.mp head).1
-      have closed : (leg? p leg.next).any (fun next => next.key == leg.key) = true := by
-        by_cases yes : (leg? p leg.next).any (fun next => next.key == leg.key) = true
-        · exact yes
-        · exact False.elim (excluded (a.rejects pc leg.key inside (by simp [broken?,found,yes])))
-      cases next : leg? p leg.next with
-      | none => simp [next] at closed
-      | some other =>
-        have same : other.key = leg.key := by simpa [next] using closed
-        rw [← key]
-        simp [Analysis.at?,next,same,excluded]
+  | none => simp [closedAt,found] at h
+  | some leg => exact ⟨leg,by simpa [closedAt,found,Analysis.at?] using h⟩
 
 end Vive.Core.CounterCycles

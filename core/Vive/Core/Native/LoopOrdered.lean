@@ -1,0 +1,247 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Ordered
+import Vive.Core.Native.ByteAccess
+import Vive.Core.Native.Instructions
+
+namespace Vive.Core.Native.LoopOrdered
+
+open Vive.C (Statement)
+open Instructions Loops Ordered
+
+private def bool (x : Bool) := if x then "true" else "false"
+private def word (n : Nat) := s!"UINT64_C({n})"
+
+private def doneElements (e : Emitter) (m : Elements) : Statement :=
+  s!"{e.place m.read} = {e.place m.length}; {e.place m.written} = elements * {m.output.bytes}; " ++ go m.finish
+
+private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (r : Region) (m : Elements) : Result Statement := do
+  let c := m.invocation
+  let invoke ← emitOp e cleanup c.pc c.op c.success c.refusal mode
+  let src := e.place m.source
+  let dst := e.place m.destination
+  let length := e.place m.length
+  let iw := m.input.bytes
+  let ow := m.output.bytes
+  let mut guards := [s!"{e.place m.read} == 0",s!"{e.place m.written} == 0",
+    s!"{length} == {src}.len",s!"{length} % {iw} == 0",s!"{length} / {iw} <= {dst}.len / {ow}"]
+  if let some (.word,home) := m.capture then
+    if !m.valueFit && m.captureFit && m.overflow.isSome && ow < 8 then
+      guards := guards ++ [s!"{e.place home} <= {word m.output.maxValue.toNat}"]
+  let mut out : List Statement := [
+    "if (" ++ String.intercalate " && " guards ++ ") {",
+    s!"const size_t elements = (size_t){length} / {iw};"]
+  if m.selectedByte && m.output == .u8 then
+    if let some (.word,home) := m.capture then
+      let shift := e.place home
+      let lane := if m.input.bigEndian then s!"{iw-1} - ({shift} >> 3)" else s!"({shift} >> 3)"
+      out := out ++ ([s!"if (({shift} & 7) == 0 && {shift} < {8*iw}) " ++ "{",
+        s!"const size_t lane = {lane};",
+        s!"for (size_t i = 0; i < elements; ++i) {dst}.data[i] = {src}.data[i * {iw} + lane];",
+        doneElements e m,"}"] : List Statement)
+  if iw == ow && (m.identity || m.zeroIdentity) then
+    let condition := if m.identity then [] else m.capture.toList.map fun (_,home) => s!"{e.place home} == 0"
+    let disjoint := m.source == m.destination || e.admittedByteLoans &&
+      ByteRanges.separateArgs e.proc.decl m.source m.destination
+    let condition := condition ++ (if disjoint then [] else
+      [s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"])
+    out := out ++ [Statement.text (if condition.isEmpty then "{" else
+      "if (" ++ String.intercalate " && " condition ++ ") {")]
+    if m.input == m.output then
+      if m.source != m.destination then
+        out := out ++ [Statement.text s!"vv_copy_disjoint({dst}.data, {src}.data, (size_t){length});"]
+    else
+      out := out ++ [Statement.text "for (size_t i = 0; i < elements; ++i) {"] ++
+        (readElement m.input (s!"{src}.data + i * {iw}") ++
+         writeElement m.output (s!"{dst}.data + i * {ow}")).map Statement.text ++ [Statement.text "}"]
+    out := out ++ [doneElements e m,"}"]
+  let store := label r.header ++ "_element_store"
+  out := out ++ [Statement.text "for (size_t i = 0; i < elements; ++i) {", "{"] ++
+    (readElement m.input (s!"{src}.data + i * {iw}")).map Statement.text ++
+    ([s!"{e.place c.sample} = value;", "}"] : List Statement)
+  if let some (.word,home) := m.capture then
+    if let some target := c.captureHome then out := out ++ [Statement.text s!"{e.place target} = {e.place home};"]
+  out := out ++ [invoke.retarget (label c.success) store, Statement.mark store ++ " {",
+    s!"const uint64_t value = {e.place c.sample};"]
+  if let some failure := m.overflow then
+    unless m.captureFit || m.valueFit do
+      if let some oversized := oversizedElement m.output then
+        out := out ++ ["if (" ++ oversized ++ ") " ++ go failure]
+  out := out ++ (writeElement m.output (s!"{dst}.data + i * {ow}")).map Statement.text ++
+    (["}", "}", doneElements e m,"}"] : List Statement)
+  return Statement.join "\n" out
+
+private def relation : IR.WordRelation → String
+  | .less => "VV_LOOP_LT" | .atMost => "VV_LOOP_LE" | .greater => "VV_LOOP_GT"
+  | .atLeast => "VV_LOOP_GE" | .equal => "VV_LOOP_EQ" | .different => "VV_LOOP_NE"
+
+private def countGuard (e : Emitter) (t : Trip) :=
+  s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {bool (t.step < 0)}, {word t.step.natAbs}, " ++
+  s!"{bool (t.phase < 0)}, {word t.phase.natAbs}, {relation t.relation}, {bool t.postTest}, &laps)"
+
+private def spanGuard (e : Emitter) (s : Span) :=
+  s!"vv_loop_span(laps, {e.place s.view}.len, {s.width}, {e.arg s.base}, {bool (s.scale < 0)}, " ++
+  s!"{word s.scale.natAbs}, {bool (s.offset < 0)}, {word s.offset.natAbs}, {bool (s.step < 0)}, {word s.step.natAbs})"
+
+/-- Span fitting has already established that this unsigned expression equals
+    its mathematical index at every executed access. -/
+private def firstIndex (e : Emitter) (s : Span) :=
+  let coefficient := s.scale % (UInt64.size : Int)
+  let base := if coefficient == 0 then "0" else if coefficient == 1 then e.arg s.base
+    else "(" ++ e.arg s.base ++ " * " ++ word coefficient.toNat ++ ")"
+  if s.offset == 0 then base else
+    "(" ++ base ++ (if s.offset < 0 then " - " else " + ") ++ word s.offset.natAbs ++ ")"
+
+private def initialWord (e : Emitter) (name : Nat → String) (value : Motion.Init) : String :=
+  let operand := fun v => match v with
+    | Motion.Operand.entry a => e.arg a
+    | .temp i => name i
+  match value with
+  | .binary f x y => binExpr e.layout.namePrefix f (operand x) (operand y)
+  | .zeros side x => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ operand x ++ ")"
+  | .select cmp a b x y => "(" ++ Vive.C.compare cmp (operand a) (operand b) ++
+      " ? " ++ operand x ++ " : " ++ operand y ++ ")"
+  | .linear base scale offset => "(" ++ e.arg base ++ " * " ++ word scale.toNat ++
+      " + " ++ word offset.toNat ++ ")"
+
+private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes no : Nat) :
+    Option Statement := do
+  match op with
+  | .byteLoad d v i layout | .octetLoad d v i layout =>
+    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,true⟩ layout (op matches .octetLoad ..) yes no
+  | .byteStore v i a layout =>
+    return ByteAccess.write (e.place v) ⟨i,position,true⟩ layout (e.arg a)
+      (e.storedWords.admits pc a layout) yes no
+  | _ => none
+
+private def bulkPrefix (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run do
+  let address := fun (s : Span) =>
+    let first := firstIndex e s
+    let low := if s.step < 0 then s!"({first} - (skip - 1) * {s.width})" else first
+    s!"({e.place s.view}.data + (size_t){low})"
+  let dst := address b.destination
+  let mut body : List Statement := ["if (laps > 1) {", "const uint64_t skip = laps - 1;",
+    s!"const size_t bytes = (size_t)(skip * {b.destination.width});"]
+  match b.transfer with
+  | .copy source =>
+    let src := address source
+    body := body ++ [Statement.text s!"const uint8_t *from = {src};", s!"uint8_t *to = {dst};",
+      "if (from == to || !vv_byte_ranges_overlap(from, bytes, to, bytes)) {",
+      "if (from != to) vv_copy_disjoint(to, from, bytes);"]
+  | .fill a =>
+    body := body ++ [Statement.text ("if (" ++ e.arg a ++ " <= UINT8_MAX) {"),
+      s!"memset({dst}, (int){e.arg a}, bytes);"]
+  for (i,step) in b.advances do
+    body := body ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
+      "skip * " ++ word step.natAbs ++ ";")]
+  return Statement.join "\n" (body ++ [go t.body, "}", "}"])
+
+private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (region : Region) (c : Counted) (version : Nat) : Result Statement := do
+  let t := c.trip
+  let stem := s!"{label region.header}_ordered_{version}_"
+  let block := fun pc : Nat => stem ++ toString pc
+  let cached := fun i : Nat => stem ++ "word_" ++ toString i
+  let next := stem ++ "next"
+  let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
+    m.insert (label pc) (if pc == region.header then next else block pc)
+  let rename := fun name => names.getD name name
+  let mut positions : Std.HashMap (Arg × Int × Int × Int) String := {}
+  let mut sites : Std.HashMap Nat String := {}
+  let mut cursors : Array (String × Span) := #[]
+  for s in c.spans do
+    let original := (Optimizer.Access.atInstr e.proc.code[s.pc]!).map (·.index)
+    if s.scale == 1 && s.offset == 0 && original == some s.base then
+      sites := sites.insert s.pc (e.arg s.base)
+      continue
+    let key := (s.base,s.scale,s.offset,s.step)
+    let position ← match positions[key]? with
+      | some name => pure name
+      | none => do
+        let name := stem ++ "index_" ++ toString cursors.size
+        cursors := cursors.push (name,s)
+        positions := positions.insert key name
+        pure name
+    sites := sites.insert s.pc position
+  let guards := (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
+    [countGuard e t,"laps != 0"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
+  let mut body : Array Statement := #[
+    "{ uint64_t laps;", "if (" ++ String.intercalate " && " guards ++ ") {"]
+  if let some bulk := c.bulk then body := body.push (bulkPrefix e t bulk)
+  for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
+  for (item,i) in c.motion.items.toList.zipIdx do
+    body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
+  body := body ++ #[Statement.text "for (uint64_t lap = 0; lap < laps; ++lap) {", Statement.jump (block region.header)]
+  for pc in region.members do
+    let stmt ← if pc == t.test then do
+      let enter := Statement.jump (rename (label t.body))
+      pure (if t.postTest then "if (lap + 1 == laps) " ++ go t.exit ++ " " ++ enter else enter)
+    else match e.proc.code[pc]! with
+      | .jump dst => pure (Statement.jump (rename (label dst)))
+      | .step op yes no => do
+        let moved := (c.motion.at? pc).map fun (i,item) =>
+          s!"{e.place item.dst} = {cached i}; " ++ go yes
+        let reduced := moved.orElse fun _ => sites[pc]?.bind fun pos => indexed e pc pos op yes no
+        let original ← reduced.elim (emitOp e cleanup pc op yes no mode) pure
+        pure (original.mapJumps rename)
+      | _ => throw "terminal instruction in a counted loop"
+    body := body.push (Statement.mark (block pc) ++ " " ++ stmt)
+  body := body.push (Statement.mark next ++ " ;")
+  for (name,s) in cursors do
+    if s.step != 0 then
+      body := body.push (name ++ (if s.step < 0 then " -= " else " += ") ++ word s.step.natAbs ++ ";")
+  for (item,i) in c.motion.items.toList.zipIdx do
+    if item.delta != 0 then body := body.push s!"{cached i} += {word item.delta.toNat};"
+  return Statement.join "\n" (body.toList ++ ([ "}", go t.exit, "}", "}"] : List Statement))
+
+private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (region : Region) (motion : Motion.Plan) : Result Statement := do
+  let stem := s!"{label region.header}_motion_"
+  let cached := fun i : Nat => stem ++ "word_" ++ toString i
+  let init := stem ++ "init"
+  let advance := stem ++ "advance"
+  let block := fun (phase : String) (pc : Nat) => stem ++ phase ++ toString pc
+  let lap (phase back : String) (items : Motion.Plan) := do
+    let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
+      m.insert (label pc) (if pc == region.header then back else block phase pc)
+    let body ← region.members.mapM fun pc => do
+      let ins := e.proc.code[pc]!
+      let stmt ← match ins with
+        | .jump dst => pure (go dst)
+        | .step op yes no =>
+          if let some (i,item) := items.at? pc then
+            pure (Statement.text (e.place item.dst ++ " = " ++ cached i ++ "; ") ++ go yes)
+          else emitOp e cleanup pc op yes no mode
+        | _ => throw "terminal instruction in a motion region"
+      return Statement.mark (block phase pc) ++ " " ++ stmt.mapJumps (fun s => names.getD s s)
+    return Statement.join "\n" body.toList
+  let mut body : Array Statement := #["{"]
+  let first ← match Motion.entryBody? e.proc region, e.proc.code[region.header]! with
+    | some dst, .step op yes no => do
+      let test ← emitOp e cleanup region.header op yes no mode
+      body := body.push (test.retarget (label dst) init)
+      pure dst
+    | _,_ => do
+      body := body.push (Statement.jump (block "first_" region.header))
+      body := body.push (← lap "first_" init {})
+      pure region.header
+  body := body.push (Statement.mark init ++ " ;")
+  for (item,i) in motion.items.toList.zipIdx do
+    body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
+  body := body.push (Statement.jump (block "lap_" first))
+  body := body.push (← lap "lap_" advance motion)
+  body := body.push (Statement.mark advance ++ " ;")
+  for (item,i) in motion.items.toList.zipIdx do
+    if item.delta != 0 then body := body.push s!"{cached i} += {word item.delta.toNat};"
+  return Statement.join "\n" (body.toList ++ [Statement.jump (block "lap_" region.header),"}"])
+
+def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (plan : Ordered.Plan e.proc) : Result Statement :=
+  match plan with
+  | .motion region scratch => emitMotion e cleanup mode region scratch
+  | .elements region m => emitElements e cleanup mode region m
+  | .counted region variants => do
+    let code ← variants.toList.zipIdx.mapM fun (c,i) => emitCounted e cleanup mode region c i
+    return Statement.join "\n" code
+
+end Vive.Core.Native.LoopOrdered

@@ -225,6 +225,88 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
     return width < n || y + tail - x < width;
 }
 
+/* Entry guards for counted Core loops. All arithmetic is in the mathematical
+   word range. A false result transfers control to the original checked loop. */
+enum vv_loop_relation {
+    VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE
+};
+
+static inline bool vv_loop_offset(uint64_t base, bool negative, uint64_t offset,
+                                  uint64_t *value) {
+    if (offset > (negative ? base : UINT64_MAX - base)) return false;
+    *value = negative ? base - offset : base + offset;
+    return true;
+}
+
+static inline bool vv_loop_count(uint64_t start, uint64_t limit, bool down,
+                                 uint64_t step, bool negative_phase, uint64_t phase,
+                                 enum vv_loop_relation test, bool post, uint64_t *count) {
+    uint64_t first, k = 0;
+    if (!vv_loop_offset(start, negative_phase, phase, &first)) return false;
+    switch (test) {
+    case VV_LOOP_LT:
+        if (first < limit) {
+            if (down) return false;
+            k = 1 + (limit - first - 1) / step;
+        }
+        break;
+    case VV_LOOP_LE:
+        if (first <= limit) {
+            if (down) return false;
+            k = (limit - first) / step;
+            if (k == UINT64_MAX) return false;
+            ++k;
+        }
+        break;
+    case VV_LOOP_GT:
+        if (first > limit) {
+            if (!down) return false;
+            k = 1 + (first - limit - 1) / step;
+        }
+        break;
+    case VV_LOOP_GE:
+        if (first >= limit) {
+            if (!down) return false;
+            k = (first - limit) / step;
+            if (k == UINT64_MAX) return false;
+            ++k;
+        }
+        break;
+    case VV_LOOP_EQ:
+        k = first == limit;
+        break;
+    case VV_LOOP_NE:
+        if (first != limit) {
+            if (down != (first > limit)) return false;
+            uint64_t distance = down ? first - limit : limit - first;
+            if (distance % step) return false;
+            k = distance / step;
+        }
+        break;
+    }
+    if (k > (down ? first : UINT64_MAX - first) / step || (post && k == UINT64_MAX))
+        return false;
+    *count = k + post;
+    return *count <= (down ? start : UINT64_MAX - start) / step;
+}
+
+static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
+                                uint64_t base, bool subtract_base, uint64_t scale,
+                                bool subtract_offset, uint64_t offset,
+                                bool down, uint64_t step) {
+    if (!count) return true;
+    uint64_t first;
+    if (subtract_base) {
+        if (subtract_offset || (scale && base > offset / scale)) return false;
+        first = offset - base * scale;
+    } else {
+        if (scale && base > UINT64_MAX / scale) return false;
+        if (!vv_loop_offset(base * scale, subtract_offset, offset, &first)) return false;
+    }
+    if (first > extent || width > extent - first) return false;
+    return !step || count - 1 <= (down ? first : extent - first - width) / step;
+}
+
 /* The source and destination have disjoint live ranges. Two end copies cover
    small lengths without reading or writing beyond either view. */
 static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {

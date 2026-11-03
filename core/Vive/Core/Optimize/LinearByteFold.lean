@@ -83,13 +83,9 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
 structure Plan extends Loop where
   kernel : Kernel
 
-def plans (p : Checked) (read : ReadTable) (prepared : PreparedKernels)
-    (proc : CheckedProc) (code : List (Instr × Nat)) : List Plan :=
-  code.filterMap fun (ins, pc) => do
-    match ins with
-    | .step (.cmp .eq ..) .. | .step (.cmp .lt ..) .. | .step (.byteLoad _ _ _ .u8) .. => pure ()
-    | _ => none
-    let loop ← find? proc pc
-    return ⟨loop, ← loop.source.kernel? p read prepared⟩
+def planAt? (p : Checked) (read : ReadTable) (prepared : PreparedKernels)
+    (proc : CheckedProc) (header : Nat) : Option Plan := do
+  let loop ← find? proc header
+  return ⟨loop, ← loop.source.kernel? p read prepared⟩
 
 end Vive.Core.LinearByteFold

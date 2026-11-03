@@ -1,4 +1,5 @@
-import Vive.Core.Optimize.FixedGroups
+import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Lap
 import Vive.Core.Optimize.IndexedRows
 import Vive.Core.StoredWordPlan
 
@@ -9,71 +10,71 @@ inductive Need where
   | cursor (view index stride : Nat)
   deriving BEq
 
-/-- Each selected field has either a global word bound or a checked lap whose
-    phase and field width fit entirely within one stride. -/
-inductive Coverage (p : CheckedProc) (ranges : StoredWord.Plan p) (head finish pc : Nat)
-    (index : Arg) (layout : ByteLayout) where
+/-- The offset at a field and the increment across a full lap are measured on
+    original control-flow edges. Both sums use Core's wrapping word arithmetic. -/
+inductive Coverage (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) (body : List Nat)
+    (pc ordinal : Nat) (index : Arg) (layout : ByteLayout) where
   | fixed (cap : Nat) (known : ranges.upper? pc index = some cap)
-  | strided (slot : Nat) (atSlot : index = .reg slot) (lap : FixedGroups.Lap p head finish slot)
-      (phase : Nat) (atPC : (lap.phases[pc]?).join = some phase) (fieldFits : phase + layout.bytes ≤ lap.stride)
+  | strided (slot : Nat) (atSlot : index = .reg slot) (stride phase : UInt64)
+      (lap : Loops.Advances p slot head body stride) (before : Loops.Advances p slot pc (body.take ordinal) phase)
+      (fits : phase.toNat + layout.bytes ≤ stride.toNat)
 
-structure Field (p : CheckedProc) (ranges : StoredWord.Plan p) (head finish : Nat) where
+inductive Source (p : CheckedProc) (pc view : Nat) (index : Arg) (layout : ByteLayout) : Prop where
+  | load : p.code[pc]? = some (.step (.byteLoad dst view index layout) yes no) → Source p pc view index layout
+  | store : p.code[pc]? = some (.step (.byteStore view index value layout) yes no) → Source p pc view index layout
+
+structure Site (p : CheckedProc) (body : List Nat) where
   pc : Nat
+  ordinal : Nat
+  atPC : body[ordinal]? = some pc
   view : Nat
   index : Arg
   layout : ByteLayout
-  stable : FixedGroups.stable p head finish view = true
-  coverage : Coverage p ranges head finish pc index layout
+  source : Source p pc view index layout
 
-def Field.need (f : Field p ranges head finish) : Need :=
+structure Field (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) (body : List Nat)
+    extends Site p body where
+  stable : Loops.keeps p view head body = true
+  coverage : Coverage p ranges head body pc ordinal index layout
+
+def Field.need (f : Field p ranges head body) : Need :=
   match f.coverage with
   | .fixed cap _ => .extent f.view (cap+f.layout.bytes)
-  | .strided slot _ lap .. => .cursor f.view slot lap.stride
-
-def stableArg (p : CheckedProc) (head finish : Nat) : Arg → Bool
-  | .lit _ => true
-  | .reg i => FixedGroups.stable p head finish i
+  | .strided slot _ stride .. => .cursor f.view slot stride.toNat
 
 structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) where
   head : Nat
-  finish : Nat
+  first : Nat
+  latch : Nat
   exit : Nat
   control : Nat
   bound : Arg
-  header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) exit)
-  nonempty : head+1 < finish
-  exitAfter : finish ≤ exit
-  boundFrame : stableArg p head finish bound = true
-  counter : FixedGroups.Lap p head finish control
-  unit : counter.stride = 1
-  fields : List (Field p ranges head finish)
+  body : List Nat
+  header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) first exit)
+  route : ∃ steps, body = steps ++ [latch] ∧ Loops.Route p latch first steps
+  back : p.code[latch]? = some (.jump head)
+  boundFrame : Loops.keepsArg p head body bound = true
+  counter : Loops.Advances p control head body 1
+  fields : List (Field p ranges head body)
   rows : Option IndexedRows.Plan := none
 
-def Loop.body (loop : Loop p ranges) := List.range' (loop.head+1) (loop.finish-(loop.head+1))
+private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
+  Std.DHashMap Nat (fun slot => Option (Loops.Cursor p slot head body))
 
-private def stride? (p : CheckedProc) (ranges : StoredWord.Plan p) (head finish pc : Nat)
-    (idx : Arg) (layout : ByteLayout) : Option (Coverage p ranges head finish pc idx layout) :=
-  match idx with
-  | .lit _ => none
-  | .reg i => do
-    let lap ← FixedGroups.readLap? p head finish i
-    guard (lap.stride < UInt64.size)
-    match atPC : (lap.phases[pc]?).join with
-    | some phase =>
-      if fits : phase + layout.bytes ≤ lap.stride then return .strided i rfl lap phase atPC fits
-      else none
+private def coverage? (ranges : StoredWord.Plan p) (site : Site p body) (cursors : Cursors p head body) :
+    Option (Coverage p ranges head body site.pc site.ordinal site.index site.layout) :=
+  let strided := fun (slot : Nat) (atSlot : site.index = .reg slot) => do
+    let cursor ← (cursors.get? slot).join
+    let phase := (cursor.phases[site.ordinal]?).getD 0
+    if fits : phase.toNat + site.layout.bytes ≤ cursor.stride.toNat then
+      return Coverage.strided slot atSlot cursor.stride phase cursor.full (cursor.atSite _ _ site.atPC) fits
+    none
+  let dynamic := match h : site.index with | .lit _ => none | .reg slot => strided slot h
+  dynamic.orElse fun _ => match known : ranges.upper? site.pc site.index with
+    | some cap => if cap + site.layout.bytes < UInt64.size then some (.fixed cap known) else none
     | none => none
 
-private def coverage? (p : CheckedProc) (ranges : StoredWord.Plan p) (head finish pc : Nat)
-    (idx : Arg) (layout : ByteLayout) : Option (Coverage p ranges head finish pc idx layout) :=
-  (stride? p ranges head finish pc idx layout).orElse fun _ =>
-    match bound : ranges.upper? pc idx with
-    | some cap => if cap + layout.bytes < UInt64.size then some (.fixed cap bound) else none
-    | none => none
-
-/-- One computed index can amortize its extent test across the loop. Keep
-    single strided or literal accesses compact. -/
-private def worthwhile (fields : List (Field p ranges head finish)) : Bool :=
+private def worthwhile (fields : List (Field p ranges head body)) : Bool :=
   match fields with
   | [] => false
   | [field] => match field.index,field.coverage with
@@ -81,56 +82,69 @@ private def worthwhile (fields : List (Field p ranges head finish)) : Bool :=
     | _,_ => false
   | _ => true
 
-private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (head first finish : Nat) :
-    Option (List (Field p ranges head finish)) := do
-  let mut fields := []
-  for pc in [first:finish-1] do
-    let .step op yes _ ← p.code[pc]? | none
-    guard (yes == pc+1)
-    match op with
-    | .set .. | .bin .. | .select .. => pure ()
-    | .call _ _ args [] =>
-      -- The call keeps its source position. Stability checks include every
-      -- actual that the call can write on either return.
-      guard (args.all fun i => (p.decl.slots[i]?).any (·.ty == .word))
-    | .byteLoad _ view idx layout | .byteStore view idx _ layout =>
-      if stable : FixedGroups.stable p head finish view = true then
-        let coverage ← coverage? p ranges head finish pc idx layout
-        fields := ⟨pc,view,idx,layout,stable,coverage⟩ :: fields
-      else return ← none
+private def sites? (p : CheckedProc) (body : List Nat) : Option (Array (Site p body)) := do
+  let pcs := body.toArray
+  let mut sites := #[]
+  for h : ordinal in [:pcs.size] do
+    let pc := pcs[ordinal]
+    have atPC : body[ordinal]? = some pc := by simp [pcs,pc]
+    match edge : p.code[pc]? with
+    | some (.jump _) => pure ()
+    | some (.step (.byteLoad _ view index layout) _ _) =>
+      sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.load edge⟩
+    | some (.step (.byteStore view index _ layout) _ _) =>
+      sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.store edge⟩
+    | some (.step op ..) => guard (op matches .set .. | .bin .. | .select .. | .call ..)
     | _ => return ← none
+  return sites
+
+private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat)
+    (body : List Nat) : Option (List (Field p ranges head body)) := do
+  let sites ← sites? p body
+  let mut views : Std.DHashMap Nat (fun v => PLift (Loops.keeps p v head body = true)) := {}
+  let mut cursors : Cursors p head body := {}
+  let mut fields := []
+  for site in sites do
+    let (held,extended) ← match views.get? site.view with
+      | some held => some (held,views)
+      | none =>
+        if stable : Loops.keeps p site.view head body = true then
+          some (PLift.up stable,views.insert site.view ⟨stable⟩)
+        else none
+    views := extended
+    if let .reg slot := site.index then
+      unless cursors.contains slot do cursors := cursors.insert slot (Loops.Cursor.read? p slot head body)
+    fields := ⟨site,held.down,← coverage? ranges site cursors⟩ :: fields
   guard (worthwhile fields)
   return fields.reverse
 
-private def bodyEnd? (p : CheckedProc) (head first exit : Nat) : Option Nat := do
-  if let some (.jump back) := p.code[exit-1]? then
-    if back == head then return exit
-  -- A refusal handler can lie between the backedge and the normal exit.
-  for pc in [first:exit] do
-    match ← p.code[pc]? with
-    | .step _ next _ => guard (next == pc+1)
-    | .jump back => if back == head then return pc+1 else return ← none
-    | _ => return ← none
-  none
-
-private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Option (Loop p ranges) := do
-  match edge : p.code[head]? with
+private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (region : Loops.Region) :
+    Option (Loop p ranges) := do
+  guard <| region.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
+  let head := region.header
+  match test : p.code[head]? with
   | some (.step (.cmp .lt (.reg control) bound) first exit) =>
-    guard (head+3 < exit && exit ≤ p.code.size)
-    let finish ← bodyEnd? p head first exit
-    if shape : first = head+1 ∧ head+1 < finish ∧ finish ≤ exit ∧
-        stableArg p head finish bound = true then
-      let counter ← FixedGroups.readLap? p head finish control
-      if unit : counter.stride = 1 then
-        let (fields, rows) ← match ordinaryFields? p ranges head first finish with
-          | some fields => some (fields, none)
-          | none => (IndexedRows.analyze p head finish control).map (fun plan => ([], some plan))
-        return ⟨head,finish,exit,control,bound,by simpa [shape.1] using edge,shape.2.1,
-          shape.2.2.1,shape.2.2.2,counter,unit,fields,rows⟩
-  | _ => pure ()
-  none
+    let [latch] := region.latches.toList | none
+    let back ← (show Option { dst : Nat // p.code[latch]? = some (.jump dst) } from
+      match p.code[latch]? with
+      | some (.jump dst) => some ⟨dst,rfl⟩
+      | _ => none)
+    guard (region.contains first && !region.contains exit)
+    let path ← Loops.Route.read p latch first region.members.size
+    let body := path.val ++ [latch]
+    if closes : back.val = head then
+      if stable : Loops.keepsArg p head body bound = true then
+        let counter ← Loops.Advances.read? p control head body
+        if unit : counter.val = 1 then
+          let (fields,rows) ← match ordinaryFields? p ranges head body with
+            | some fields => some (fields,none)
+            | none => (IndexedRows.analyze p head control body).map fun row => ([],some row)
+          return ⟨head,first,latch,exit,control,bound,body,test,⟨_,rfl,path.property⟩,closes ▸ back.property,stable,
+            unit ▸ counter.property,fields,rows⟩
+    none
+  | _ => none
 
-def select (p : CheckedProc) (ranges : StoredWord.Plan p) : List (Loop p ranges) :=
-  (List.range p.code.size).filterMap (at? p ranges)
+def select (p : CheckedProc) (ranges : StoredWord.Plan p) (info : Loops.Info p) : List (Loop p ranges) :=
+  info.regions.toList.filterMap (at? p ranges)
 
 end Vive.Core.CountedAccess

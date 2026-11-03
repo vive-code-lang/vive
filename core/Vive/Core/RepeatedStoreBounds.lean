@@ -81,7 +81,7 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
     ∃ inc no, p.code[head]? = some (.step (.byteStore loop.view (.reg loop.index) loop.value loop.layout) inc no) ∧
       runOp policy s m (.byteStore loop.view (.reg loop.index) loop.value loop.layout) =
         .ok ⟨true,s,writeField view m addr.toNat word loop.layout⟩ := by
-  obtain ⟨inc,_,_,no,_,_,store,_⟩ := loop.steps
+  obtain ⟨inc,_,_,no,store,_⟩ := loop.steps
   refine ⟨inc,no,store,?_⟩
   have total := room beginning fits
   have enough := Nat.mul_le_mul_right loop.layout.bytes (Nat.succ_le_of_lt visit)
@@ -89,33 +89,31 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
   have safe : ¬ addr.toNat + loop.layout.bytes > view.length := by omega
   exact run_store_field descriptor index read (by omega) valueFits
 
-/-- The other three instructions advance precisely the cursor and count, then
-    take the exit iff the new count is zero. They preserve the stored memory. -/
-theorem Loop.counters (loop : Loop p head)
-    (cursor : readArg s (.reg loop.index) = .ok pos)
-    (counter : readArg s (.reg loop.count) = .ok left) :
-    let advanced := s.set! loop.index (some (.word (pos+loop.layout.bytes.toUInt64)))
-    let counted := advanced.set! loop.count (some (.word (left-1)))
-    runOp policy s m (.bin .add loop.index (.reg loop.index) (.lit loop.layout.bytes.toUInt64)) =
-        .ok ⟨true,advanced,m⟩ ∧
-      runOp policy advanced m (.bin .sub loop.count (.reg loop.count) (.lit 1)) =
-        .ok ⟨true,counted,m⟩ ∧
-      runOp policy counted m (.cmp .eq (.reg loop.count) (.lit 0)) =
-        .ok ⟨left-1 == 0,counted,m⟩ := by
+private theorem Updates.run (updates : Updates p first second latch index count stride)
+    (different : index ≠ count) (cursor : readArg s (.reg index) = .ok pos)
+    (counter : readArg s (.reg count) = .ok left) :
+    let next := (s.set! index (some (.word (pos+stride)))).set! count (some (.word (left-1)))
+    ∃ middle, Reference.Machine.advance program policy ⟨p,first,s⟩ stack m =
+        .ok (.next ⟨p,second,middle⟩ stack m) ∧
+      Reference.Machine.advance program policy ⟨p,second,middle⟩ stack m =
+        .ok (.next ⟨p,latch,next⟩ stack m) := by
   dsimp only
-  have ne : loop.index ≠ loop.count := by
-    have h := loop.distinct
-    simpa using (List.nodup_cons.mp (List.nodup_cons.mp h).2).1
-  let advanced := s.set! loop.index (some (.word (pos+loop.layout.bytes.toUInt64)))
-  have same : readArg advanced (.reg loop.count) = .ok left := by
-    simpa [advanced,readArg,liveAt,Array.set!_eq_setIfInBounds,ne] using counter
-  have last : readArg (advanced.set! loop.count (some (.word (left-1)))) (.reg loop.count) = .ok (left-1) := by
-    have size : loop.count < advanced.size := by simpa [advanced] using present counter
-    simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt size,
-      bind,pure,Except.bind,Except.pure]
-  exact ⟨by simp only [runOp,cursor,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure],
-    by change runOp _ advanced _ _ = _; simp only [runOp,same,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure]; rfl,
-    by change runOp _ (advanced.set! _ _) _ _ = _; simp only [runOp,last,literal,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]; rfl⟩
+  cases updates with
+  | cursorFirst bump down =>
+    have same : readArg (s.set! index (some (.word (pos+stride)))) (.reg count) = .ok left := by
+      simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,different] using counter
+    exact ⟨_,bump.advanceWord cursor,by simpa [UInt64.sub_eq_add_neg] using down.advanceWord same⟩
+  | countFirst down bump =>
+    have same : readArg (s.set! count (some (.word (left-1)))) (.reg index) = .ok pos := by
+      simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,Ne.symm different] using cursor
+    refine ⟨s.set! count (some (.word (left-1))),
+      by simpa [UInt64.sub_eq_add_neg] using down.advanceWord counter,?_⟩
+    have commute : (s.set! count (some (.word (left-1)))).set! index (some (.word (pos+stride))) =
+        (s.set! index (some (.word (pos+stride)))).set! count (some (.word (left-1))) := by
+      simp only [Array.set!_eq_setIfInBounds]
+      exact Array.setIfInBounds_comm _ _ (Ne.symm different)
+    rw [← commute]
+    exact bump.advanceWord same
 
 /-- Neither counter write can replace the descriptor or the value used by
     the next store, including a value held in a different mutable word slot. -/
@@ -186,28 +184,28 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
   obtain ⟨_,_,_,write⟩ := loop.selected_store view (first := first) (n := 1) (j := 0)
     (by omega) one (by decide) descriptor index (by simpa using encoded) read fits (policy := policy) (m := m)
   rw [encoded] at write
-  obtain ⟨inc,dec,latch,no₁,no₂,no₃,store,bump,down,test⟩ := loop.steps
-  obtain ⟨incOk,decOk,testOk⟩ := loop.counters index counter (policy := policy)
-    (m := writeField view m first value loop.layout)
-  let slots := s.set! loop.index (some (.word (first.toUInt64 + loop.layout.bytes.toUInt64)))
-  let next := slots.set! loop.count (some (.word (left-1)))
+  obtain ⟨firstPC,secondPC,latch,_,store,updates,test⟩ := loop.steps
+  let next := loop.exitSlots s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
   let mem := writeField view m first value loop.layout
-  have cOk : runOp policy slots mem (.bin .add loop.count (.reg loop.count) (.lit (-1))) =
-      .ok ⟨true,next,mem⟩ := (WordUpdate.Matches.runOp_eq (.sub loop.count 1)).symm.trans decOk
-  have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) =
-      .ok ⟨left-1 == 0,next,mem⟩ := testOk
-  have a : advance program policy ⟨proc,head,s⟩ stack m = .ok (.next ⟨proc,inc,s⟩ stack mem) := by
+  have ne : loop.index ≠ loop.count := by
+    simpa using (List.nodup_cons.mp (List.nodup_cons.mp loop.distinct).2).1
+  obtain ⟨middle,b,c⟩ := updates.run ne index counter (program := program) (policy := policy)
+    (stack := stack) (m := mem)
+  have last := (loop.read_exit s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
+    (present index) (present counter)).2
+  have zero : readArg next (.lit 0) = .ok 0 := rfl
+  have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) = .ok ⟨left-1 == 0,next,mem⟩ := by
+    change readArg next (.reg loop.count) = .ok (left-1) at last
+    simp [runOp,last,zero,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
+  have a : advance program policy ⟨proc,head,s⟩ stack m = .ok (.next ⟨proc,firstPC,s⟩ stack mem) := by
     simp [advance,store,write,mem,bind,pure,Except.bind,Except.pure]
-  have b : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,dec,slots⟩ stack mem) :=
-    bump.advance_eq incOk
-  have c : advance program policy ⟨proc,dec,slots⟩ stack mem = .ok (.next ⟨proc,latch,next⟩ stack mem) :=
-    down.advance_eq cOk
+  change advance program policy ⟨proc,secondPC,middle⟩ stack mem = .ok (.next ⟨proc,latch,next⟩ stack mem) at c
   have d : advance program policy ⟨proc,latch,next⟩ stack mem =
       .ok (.next ⟨proc,if left-1 == 0 then loop.finish else head,next⟩ stack mem) := by
     simp [advance,test,dOk,bind,pure,Except.bind,Except.pure]
   rw [Nat.add_comm 4 fuel]
   simp only [exec,a,b,c,d,bind,Except.bind]
-  simp [exitSlots,next,slots,mem,UInt64.ofNat_add]
+  simp [next,mem,UInt64.ofNat_add]
 
 /-- Replacing a complete nonempty run leaves exactly the same continuation,
     live slots, memory and remaining instruction fuel at the source exit. -/

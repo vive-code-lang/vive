@@ -3,6 +3,14 @@ import Vive.Core.Optimize.WordUpdate
 /-! Recognize a counted loop which stores one invariant word in consecutive fields. -/
 namespace Vive.Core.RepeatedStores
 
+/-- The cursor and count are independent loop-carried words. Each source
+    order advances the same two values along its actual success edges. -/
+inductive Updates (p : CheckedProc) (first second latch index count : Nat) (stride : UInt64) : Prop where
+  | cursorFirst (cursor : WordUpdate.At p first index stride second no₁)
+      (counter : WordUpdate.At p second count (-1) latch no₂)
+  | countFirst (counter : WordUpdate.At p first count (-1) second no₁)
+      (cursor : WordUpdate.At p second index stride latch no₂)
+
 structure Loop (p : CheckedProc) (head : Nat) where
   view : Nat
   index : Nat
@@ -12,10 +20,9 @@ structure Loop (p : CheckedProc) (head : Nat) where
   finish : Nat
   distinct : [view,index,count].Nodup
   invariant : value ≠ .reg index ∧ value ≠ .reg count
-  steps : ∃ inc dec latch storeNo incNo decNo,
-    p.code[head]? = some (.step (.byteStore view (.reg index) value layout) inc storeNo) ∧
-    WordUpdate.At p inc index layout.bytes.toUInt64 dec incNo ∧
-    WordUpdate.At p dec count (-1) latch decNo ∧
+  steps : ∃ first second latch no,
+    p.code[head]? = some (.step (.byteStore view (.reg index) value layout) first no) ∧
+    Updates p first second latch index count layout.bytes.toUInt64 ∧
     p.code[latch]? = some (.step (.cmp .eq (.reg count) (.lit 0)) finish head)
 
 private structure Step (p : CheckedProc) (pc : Nat) where
@@ -30,18 +37,18 @@ private structure Step (p : CheckedProc) (pc : Nat) where
   | _ => none
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  let ⟨.byteStore view (.reg index) value layout, inc, storeNo, store⟩ ← step? p head | none
-  let bump ← WordUpdate.read? p inc
-  let down ← WordUpdate.read? p bump.yes
-  let ⟨.cmp .eq c zero, finish, back, test⟩ ← step? p down.yes | none
-  if shape : bump.slot = index ∧ bump.delta = layout.bytes.toUInt64 ∧ down.delta = -1 ∧
-      c = .reg down.slot ∧ zero = .lit 0 ∧ back = head then
-    if independent : [view,index,down.slot].Nodup ∧ value ≠ .reg index ∧ value ≠ .reg down.slot then
-      return ⟨view,index,down.slot,value,layout,finish,independent.1,independent.2,by
-        obtain ⟨slot,stride,minusOne,rfl,rfl,rfl⟩ := shape
-        exact ⟨inc,bump.yes,down.yes,storeNo,bump.no,down.no,store,
-          slot ▸ stride ▸ bump.atPC,minusOne ▸ down.atPC,test⟩⟩
-    else none
-  else none
+  let ⟨.byteStore view (.reg index) value layout, first, no, store⟩ ← step? p head | none
+  let a ← WordUpdate.read? p first
+  let b ← WordUpdate.read? p a.yes
+  let ⟨.cmp .eq (.reg count) (.lit 0), finish, back, test⟩ ← step? p b.yes | none
+  if independent : back = head ∧ [view,index,count].Nodup ∧ value ≠ .reg index ∧ value ≠ .reg count then
+    let complete := fun (updates : Updates p first a.yes b.yes index count layout.bytes.toUInt64) =>
+      (⟨view,index,count,value,layout,finish,independent.2.1,independent.2.2,
+        first,a.yes,b.yes,no,store,updates,independent.1 ▸ test⟩ : Loop p head)
+    if ab : a.slot = index ∧ a.delta = layout.bytes.toUInt64 ∧ b.slot = count ∧ b.delta = -1 then
+      return complete (.cursorFirst (ab.1 ▸ ab.2.1 ▸ a.atPC) (ab.2.2.1 ▸ ab.2.2.2 ▸ b.atPC))
+    if ba : a.slot = count ∧ a.delta = -1 ∧ b.slot = index ∧ b.delta = layout.bytes.toUInt64 then
+      return complete (.countFirst (ba.1 ▸ ba.2.1 ▸ a.atPC) (ba.2.2.1 ▸ ba.2.2.2 ▸ b.atPC))
+  none
 
 end Vive.Core.RepeatedStores

@@ -56,7 +56,7 @@ private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
     | _ => false
 
 def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Region)
-    (f : Facts p) (defs : Definitions p) : Option (Plan p) := do
+    (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) : Option (Plan p) := do
   if let some map := elements? program p r.header then return .elements r map
   guard (scalarRegion p r)
   if let some c := counted? p effects r f defs then return .counted r #[c]
@@ -65,7 +65,7 @@ def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Reg
     if let some c := counted? p effects r (defs.facts r (choice :: f.guards)) defs then
       variants := variants.push c
   if !variants.isEmpty then return .counted r variants
-  let scratch := Motion.select defs r f
+  let scratch := Motion.select defs r ordinary.get
   guard (!scratch.items.isEmpty)
   return .motion r scratch
 

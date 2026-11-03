@@ -15,8 +15,7 @@ def comparison (f : Cmp) (a b : String) : String :=
 
 def pred (f : Cmp) (a b : Arg) : String := comparison f (arg a) (arg b)
 
-def binary (f : Bin) (a b : Arg) : String :=
-  let x := arg a; let y := arg b
+def binaryExpr (f : Bin) (x y : String) : String :=
   match f with
   | .add => s!"{x}.wrapping_add({y})" | .sub => s!"{x}.wrapping_sub({y})"
   | .mul => s!"{x}.wrapping_mul({y})" | .xor => s!"{x} ^ {y}"
@@ -25,6 +24,8 @@ def binary (f : Bin) (a b : Arg) : String :=
   | .shl => s!"{x}.wrapping_shl({y} as u32)" | .shr => s!"{x}.wrapping_shr({y} as u32)"
   | .order => s!"u64::from({x} >= {y}) + u64::from({x} > {y})"
   | .ashr width => s!"({x} as i{width.bits}).wrapping_shr({y} as u32) as u64"
+
+def binary (f : Bin) (a b : Arg) : String := binaryExpr f (arg a) (arg b)
 
 def decoded (layout : ByteLayout) : String :=
   match layout with

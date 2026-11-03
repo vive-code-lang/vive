@@ -107,45 +107,38 @@ private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
   (f.decl.args[i]?).any (fun slot => slot.ty == .bytes && slot.live) &&
     (inputs[f.decl.name]?.getD []).contains i
 
-/-- The enclosing counter is a cost heuristic. Correctness depends on using
-    the same retained immutable formals at the call and at the entry test. -/
-private def enclosing? (f : CheckedProc) (code : List (Instr × Nat)) (pc : Nat) : Option Nat :=
-  code.findSome? fun (ins,head) => do
-    let .step (.cmp .lt (.reg _) (.reg limit)) enter _ := ins | none
-    guard (head < pc && enter ≤ pc && (f.decl.args[limit]?).any (fun s => s.ty == .word && s.live))
-    guard (code.any fun (line,atPC) => atPC > pc && jump? line == some head)
-    return limit
-
 private def site? (f : CheckedProc) (inputs : InputPlan) (rows : List Row)
-    (code : List (Instr × Nat)) (ins : Instr) (pc : Nat) : Option (Nat × Nat × Nat × Nat × String) := do
+    (enclosing? : Nat → Option Nat) (ins : Instr) (pc : Nat) : Option (Nat × Nat × Nat × Nat × String) := do
   let call ← call? ins
   let row ← rows.find? (·.name == call.name)
   guard (!call.windows.any fun w => w.position == row.left || w.position == row.right)
   let left ← call.args[row.left]?
   let right ← call.args[row.right]?
   guard (byteInput f inputs left && byteInput f inputs right)
-  let bound ← enclosing? f code pc
+  let bound ← enclosing? pc
   return (left,right,bound,pc,call.name)
 
-private def caller? (f : CheckedProc) (inputs : InputPlan) (rows : List Row) : Option Caller := do
+private def caller? (f : CheckedProc) (inputs : InputPlan) (rows : List Row)
+    (enclosing? : Nat → Option Nat) : Option Caller := do
   let code := f.code.toList.zipIdx
-  let candidates := code.filterMap fun (ins,pc) => site? f inputs rows code ins pc
+  let candidates := code.filterMap fun (ins,pc) => site? f inputs rows enclosing? ins pc
   let (left,right,bound,_,_) ← candidates.head?
   let sites := candidates.filterMap fun (a,b,n,pc,name) =>
     if a == left && b == right && n == bound then some (pc,name) else none
   return ⟨f.decl.name,left,right,bound,sites⟩
 
-def build (p : Checked) (inputs : InputPlan) : Plan := Id.run do
+def build (p : Checked) (inputs : InputPlan) (headers : String → Array Nat)
+    (enclosing? : String → Nat → Option Nat) : Plan := Id.run do
   if !p.procs.any (fun f => f.code.any fun
       | .step (.scalar _ (.fma .binary32 ..)) .. => true | _ => false) then return {}
   if p.procs.any (fun f => f.decl.foreignSymbol.isSome || f.code.any fun
       | .step .joinStart .. => true | _ => false) then return {}
   let rows := p.procs.filterMap fun f => do
-    let row ← (List.range f.code.size).findSome? (row? p f)
+    let row ← (headers f.decl.name).findSome? (row? p f)
     guard (byteInput f inputs row.left && byteInput f inputs row.right)
     return row
   if rows.isEmpty then return {}
-  let callers := p.procs.filterMap fun f => caller? f inputs rows
+  let callers := p.procs.filterMap fun f => caller? f inputs rows (enclosing? f.decl.name)
   let rows := rows.filter fun row => callers.any fun c => c.calls.any (·.2 == row.name)
   return ⟨rows,callers⟩
 

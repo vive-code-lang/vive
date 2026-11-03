@@ -87,7 +87,10 @@ def verify(fn, d, s, n, oracle=expected):
     src = [((i + 1) * 0xe334942bee981037) & MASK for i in range(s)]
     dst = [0xdeadc0def10bce09] * d
     left, right = 0x248d1, 0xab9a7
-    ds, ss = (Word * (d + 2))(left, *dst, right), (Word * (s + 2))(left, *src, right)
+    # Both owners have disjoint cells from the same arena allocation.
+    arena = (Word * (d + s + 4))(left, *dst, right, left, *src, right)
+    ds = (Word * (d + 2)).from_buffer(arena)
+    ss = (Word * (s + 2)).from_buffer(arena, (d + 2) * ctypes.sizeof(Word))
     result = (Word * 5)(left, MASK, MASK, MASK, right)
     def body(arr): return ctypes.cast(ctypes.byref(arr, ctypes.sizeof(Word)), Ptr)
     got = fn(body(ds) if d else None, d, body(ss) if s else None, s, n, body(result))
@@ -133,7 +136,6 @@ def comparisons(backend, runtime, root):
             path.write_text(with_header(original, header).replace("  set copied 0", f"  set copied {start}"))
             folder = root / path.stem
             fn = load(build(folder, "vive", backend, runtime, path))
-            assert "__builtin_assume_separate_storage" in (folder / "program.c").read_text()
             for d, s, n in cases:
                 verify(fn, d, s, n, lambda dst,src,limit: expected(dst, src, limit, start, continues))
     return len(variants) * 2 * len(cases)
@@ -147,18 +149,22 @@ def exceptional(backend, runtime, root):
     residual.write_text(source.replace("  add copied copied 1", "  load last src request else src_short\n  add copied copied 1"))
     lib = build(root / "residual", "vive", backend, runtime, residual)
     def after_store(dst, src, n):
-        dst[0] = (3 * src[0] + 7) & MASK
-        return False, (0, 1, dst[0]), dst
-    verify(load(lib), 2, 2, 2, after_store)
-    emitted = (root / "residual/program.c").read_text()
-    assert "__builtin_assume_separate_storage" in emitted
-    assert len(re.findall(r"if \(!\(a2 < \(\*a1\)\.len\)\)", emitted)) == 2
+        last = 0
+        for i in range(n):
+            if i >= len(src): return False, (i, 1, last), dst
+            last = (3 * src[i] + 7) & MASK
+            if i >= len(dst): return False, (i, 2, last), dst
+            dst[i] = last
+            if n >= len(src): return False, (i, 1, last), dst
+            last = src[n]
+        return True, (n, 0, last), dst
+    for d, s, n in ((2, 2, 2), (2, 3, 2), (1, 3, 2), (0, 0, 0)):
+        verify(load(lib), d, s, n, after_store)
 
     changed = root / "changed.vive"
     changed.write_text(source.replace("  set copied 0", "  add request request 1\n  set copied 0"))
     lib = build(root / "changed", "vive", backend, runtime, changed)
     verify(load(lib), 2, 2, 2, lambda d,s,n: expected(d, s, n + 1))
-    assert "__builtin_assume_separate_storage" in (root / "changed/program.c").read_text()
 
     # An edge into the body's interior never took the guard. With zero
     # requested the source explicitly executes the read and store once.
@@ -174,7 +180,6 @@ def exceptional(backend, runtime, root):
     inner.write_text(source.replace("  jump loop", "  eq copied request -> loop read"))
     lib = build(root / "inner", "vive", backend, runtime, inner)
     verify(load(lib), 2, 2, 3)
-    assert "__builtin_assume_separate_storage" not in (root / "inner/program.c").read_text()
 
     entry = root / "header-at-entry.vive"
     entry.write_text(source.replace("  call transform", "  set copied 0\n  set reason 0\n  set last 0\n  call transform")
@@ -254,8 +259,6 @@ def owned_prefix(backend, runtime, root):
     source = HERE / "owned-prefix.vive"
     lib = build_frame(root / "owned", "vive", backend, runtime, source)
     cases = verify_frame(lib)
-    emitted = (root / "owned/program.c").read_text()
-    assert "__builtin_assume_separate_storage((*a2).data, (*a3).data)" in emitted
     directed = FRAME_DIRECTED
     assert frame_raw(source, directed) == [frame_result(w) for w in directed]
 

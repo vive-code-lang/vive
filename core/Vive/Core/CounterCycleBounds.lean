@@ -1,5 +1,6 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.CounterCycles
+import Vive.Core.WordUpdateBounds
 import Vive.Core.Reference.Machine
 
 namespace Vive.Core.CounterCycles
@@ -36,9 +37,8 @@ private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc =
     let next := s.set! k.index (some (.word (first+1)))
     have testOk : advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,inc,s⟩ stack m) := by
       simp [advance,test,runOp,index,limit,IR.Cmp.eval,below,bind,pure,Except.bind,Except.pure]
-    have one : readArg s (.lit 1) = .ok 1 := rfl
-    have bumpOk : advance program policy ⟨proc,inc,s⟩ stack m = .ok (.next ⟨proc,back,next⟩ stack m) := by
-      simp [advance,bump,runOp,index,one,IR.Bin.eval,next,bind,pure,Except.bind,Except.pure]
+    have bumpOk : advance program policy ⟨proc,inc,s⟩ stack m = .ok (.next ⟨proc,back,next⟩ stack m) :=
+      bump.advanceWord index
     have jumpOk : advance program policy ⟨proc,back,next⟩ stack m =
         .ok (.next ⟨proc,leg.next,next⟩ stack m) := by
       simp [advance,jump,bind,pure,Except.bind,Except.pure]

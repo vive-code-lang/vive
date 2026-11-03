@@ -36,10 +36,10 @@ private theorem mem_dedup {v : Nat} (xs seen : List Nat) :
 
 theorem Loop.readAt (loop : Loop p) (read : Statement.read dst view layout ∈ loop.body) :
     view ∈ loop.views ∧ layout.bytes = loop.stride.toNat ∧
-    ∃ (pc no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst view (.reg loop.counter) layout) (pc+1) no) := by
-  obtain ⟨pc,_,atPC⟩ := loop.steps.member read
+    ∃ (pc next no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst view (.reg loop.counter) layout) next no) := by
+  obtain ⟨pc,_,next,atPC⟩ := loop.steps.member read
   obtain ⟨no,edge⟩ := atPC.edge
-  refine ⟨?_,atPC.readFits.2,pc,no,edge⟩
+  refine ⟨?_,atPC.readFits.2,pc,next,no,edge⟩
   rw [loop.guardedViews,List.eraseDups,mem_dedup]
   exact Or.inl (List.mem_filterMap.mpr ⟨_,read,rfl⟩)
 
@@ -48,10 +48,11 @@ private def operations (p : CheckedProc) (pcs : List Nat) := pcs.mapM fun pc =>
   | some (.step op _ _) => some op
   | _ => none
 
-theorem Steps.source_order (steps : Steps p counter limit stride pcs body) :
+theorem Steps.source_order (steps : Steps p counter limit stride first stop pcs body) :
     operations p pcs = some (body.map (Statement.source counter)) := by
   induction steps with
-  | nil => rfl
+  | done => rfl
+  | jump _ _ ih => exact ih
   | cons step _ ih =>
     obtain ⟨no,atPC⟩ := step.edge
     unfold operations at ih ⊢
@@ -135,18 +136,18 @@ theorem guarded_load (beginning : first ≤ last) (inside : j < trips first last
   have safe : ¬ atWord.toNat + layout.bytes > view.length := by omega
   simp [runOp,loadView,loadIndex,safe,bind,pure,Except.bind,Except.pure]
 
-theorem Loop.selected_load (loop : Loop p) (hit : Statement.read dst src layout ∈ loop.body)
+theorem Loop.selected_load (loop : Loop p) {first last j : Nat} (hit : Statement.read dst src layout ∈ loop.body)
     (beginning : first ≤ last) (inside : j < trips first last loop.stride.toNat)
     (guards : ∀ v ∈ loop.views, ∀ desc, readByteView s v = .ok desc →
       loop.stride.toNat ≤ desc.length ∧ last ≤ desc.length-loop.stride.toNat)
     (address : atWord.toNat = first+j*loop.stride.toNat)
     (descriptor : readByteView s src = .ok view) (index : readArg s (.reg loop.counter) = .ok atWord) :
-    ∃ (pc no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst src (.reg loop.counter) layout) (pc+1) no) ∧
+    ∃ (pc next no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst src (.reg loop.counter) layout) next no) ∧
       runOp policy s mem (.byteLoad dst src (.reg loop.counter) layout) =
         .ok ⟨true,s.set! dst (some (.word (view.wordAt mem atWord.toNat layout))),mem⟩ := by
-  obtain ⟨member,width,pc,no,edge⟩ := loop.readAt hit
+  obtain ⟨member,width,pc,next,no,edge⟩ := loop.readAt hit
   obtain ⟨enough,lastFits⟩ := guards src member view descriptor
-  exact ⟨pc,no,edge,guarded_load beginning inside (width ▸ enough) (width ▸ lastFits) address descriptor index⟩
+  exact ⟨pc,next,no,edge,guarded_load beginning inside (width ▸ enough) (width ▸ lastFits) address descriptor index⟩
 
 /-- Every admitted instruction preserves memory and every slot other than its
     destination, including a refused read that leaves all slots untouched. -/

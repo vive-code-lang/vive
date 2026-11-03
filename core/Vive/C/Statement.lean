@@ -20,12 +20,14 @@ instance : Append Statement := ⟨append⟩
 instance : HAppend String Statement Statement := ⟨fun s r => append (text s) r⟩
 instance : HAppend Statement String Statement := ⟨fun l s => append l (text s)⟩
 
-def retarget (old newName : String) : Statement → Statement
-  | .jump name => .jump (if name == old then newName else name)
-  | .append l r => .append (retarget old newName l) (retarget old newName r)
-  | .whenTarget test y => .whenTarget test (retarget old newName y)
-  | .target test y n => .target test (retarget old newName y) (retarget old newName n)
+def mapJumps (rename : String → String) : Statement → Statement
+  | .jump name => .jump (rename name)
+  | .append l r => .append (mapJumps rename l) (mapJumps rename r)
+  | .whenTarget test y => .whenTarget test (mapJumps rename y)
+  | .target test y n => .target test (mapJumps rename y) (mapJumps rename n)
   | s => s
+
+def retarget (old newName : String) := mapJumps fun name => if name == old then newName else name
 
 def join (sep : String) : List Statement → Statement
   | [] => text ""

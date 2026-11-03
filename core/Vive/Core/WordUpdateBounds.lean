@@ -24,4 +24,13 @@ theorem At.advance_eq (step : At proc pc i delta yes no)
   have raw := matched.runOp_eq.trans effect
   cases matched <;> simp [advance,hit,raw,bind,pure,Except.bind,Except.pure]
 
+/-- Advancing a live word leaves the remaining frame and memory intact. -/
+theorem At.advanceWord (step : WordUpdate.At p pc home delta yes no)
+    (read : readArg s (.reg home) = .ok word) :
+    advance program policy ⟨p,pc,s⟩ stack m =
+      .ok (.next ⟨p,yes,s.set! home (some (.word (word+delta)))⟩ stack m) :=
+  step.advance_eq (by
+    have literal : readArg s (.lit delta) = .ok delta := rfl
+    simp [runOp,read,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure])
+
 end Vive.Core.WordUpdate

@@ -5,9 +5,9 @@ import Vive.Core.Native.CallOperands
 import Vive.Core.CallEffects
 import Vive.Core.Parallel.Site
 import Vive.Core.Native.Operands
+import Vive.Core.Native.LoopStorage
 import Vive.Core.Native.Target
-import Vive.Core.Native.FixedTripCalls
-import Vive.Core.CByteIO
+import Vive.Core.Native.ByteAccess
 import Vive.Core.WordNarrow.Shift
 import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.Optimize.WordProducts
@@ -43,13 +43,6 @@ open Instructions
 private abbrev cond := C.branch
 
 def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
-
-private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
-  | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
-  | .reg _ =>
-    if layout == .u8 then some ("offset >= " ++ view ++ ".len") else
-    let width := toString layout.bytes
-    some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
 def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
 
@@ -274,11 +267,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return scalar
   | .divmod q rem x y =>
     if y == .lit 0 then return go no
+    let proceed := fun test action => if op.canTakeFailure then guarded test action else success action
     let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
       if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
-    if writes.isEmpty then return guarded (a y ++ " != 0") ""
+    if writes.isEmpty then return proceed (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
-      guarded "d != 0" (String.intercalate " " writes) ++ " }"
+      proceed "d != 0" (String.intercalate " " writes) ++ " }"
   | .clear _ => return go yes
   | .bank op =>
     match op with
@@ -307,7 +301,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
   | .select f dst x y t v =>
-    let symbol := if e.narrowWordExtrema then Instructions.extremumSymbol? f x y t v else none
+    let symbol := Instructions.extremumSymbol? f x y t v
     let value := match symbol with
       | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
       | none => "vv_select(" ++ C.compare f (a x) (a y) ++ ", " ++ a t ++ ", " ++ a v ++ ")"
@@ -345,38 +339,21 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
     return if bounded then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
-  | .load dst i idx | .byteLoad dst i idx .u8 =>
+  | .load dst i idx =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
-    return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+    return if bounded then success read else guarded (e.storageTest pc (a idx ++ " < " ++ src ++ ".len")) read
   | .octetFind dst src needle reverse =>
     let view := r src
     let direction := if reverse then "true" else "false"
     return "{ size_t at = vv_octet_find(&" ++ view ++ ", " ++ r needle ++ ", " ++ direction ++ "); " ++
       guarded ("at != " ++ view ++ ".len") (r dst ++ " = at;") ++ " }"
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
-    let src := r i
     let octets := match op with | .octetLoad .. => true | _ => false
-    let address := if octets then "((const uint8_t *)" ++ src ++ ".data + offset)" else src ++ ".data + offset"
-    let some short := shortByteRange src layout idx | return go no
-    let guard := if bounded then [] else ["  if (" ++ short ++ ") " ++ go no]
-    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
-      (readElement layout address).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
-  | .byteStore i idx val .u8 =>
-    let valueFits := e.storedWords.admits pc val .u8
-    let tests := (if bounded then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
-      (if valueFits then [] else [a val ++ " <= UINT8_MAX"])
-    let write := r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";"
-    return if tests.isEmpty then success write else guarded (String.intercalate " && " tests) write
+    let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
+    return ByteAccess.read (r dst) src ⟨idx,a idx,bounded⟩ layout octets yes no
   | .byteStore i idx val layout =>
-    let dst := r i
-    let some short := shortByteRange dst layout idx | return go no
-    let tests := (if bounded then [] else [short]) ++
-      (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
-    let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
-    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";",
-      "  const uint64_t value = " ++ a val ++ ";"] : List Statement) ++ guards ++
-      (writeElement layout (dst ++ ".data + offset")).map Statement.text ++ ["  " ++ go yes, "}"]
+    return ByteAccess.write (r i) ⟨idx,a idx,bounded⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
@@ -400,7 +377,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ("vv_slots_has(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return guarded test (r dst ++ " = &" ++ cell ++ ";")
+    return guarded (e.storageTest pc test) (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
@@ -558,7 +535,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
     unless e.faulty.contains name do
       let call := cond invocation yes no
-      if !e.direct.contains pc && (e.inlineCalls.contains pc || FixedTripCalls.selects e.proc callee args) then
+      if !e.direct.contains pc && e.inlineCalls.contains pc then
         return check ++ Statement.target clangX86Speed ("[[clang::always_inline]] " ++ call) call
       return check ++ call
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++

@@ -42,6 +42,9 @@ def counted(work, width, order, mode=""):
     body = (HERE / "fields.vive").read_text().replace("u16le", layout).replace("add index index 2", f"add index index {width}")
     if mode == "changing":
         body = body.replace(f"{layout} value else", f"{layout} count else")
+    if mode == "count-first":
+        inc = f"add index index {width}"
+        body = body.replace(f"{inc}\n  sub count count 1", f"sub count count 1\n  {inc}")
     if mode == "modular":
         body = body.replace(f"add index index {width}", f"sub index index {MAX + 1 - width}")
         body = body.replace("sub count count 1", f"add count {MAX} count")
@@ -61,10 +64,10 @@ def check_reference(fixtures):
     subprocess.run(["lake", "env", "lean", "--run", HERE / "Reference.lean", *args], cwd=CORE, check=True)
 
 
-def check_native(source, cc, rows):
+def check_native(source, cc, rows, compiler):
     emitted = source.with_suffix(".c")
     with emitted.open("wb") as out:
-        subprocess.run([CORE / ".lake/build/bin/nativeC", "export", source, "fill", "vive_probe"], stdout=out, check=True)
+        subprocess.run([compiler, "export", source, "fill", "vive_probe"], stdout=out, check=True)
     lib = source.with_suffix(".so")
     subprocess.run([cc, "-O3", "-std=c11", "-fPIC", "-shared", "-I", CORE / "runtime", emitted, "-o", lib], check=True)
     fun = C.CDLL(str(lib)).vive_probe
@@ -125,16 +128,17 @@ def indexed(work, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default="cc")
+    parser.add_argument("--compiler", type=Path, default=CORE / ".lake/build/bin/nativeC")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 8)
                          for order in (("little",) if width == 1 else ("little", "big"))]
-        counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular"))
+        counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular", "count-first"))
         indexed_cases = [indexed(work, mode) for mode in
                          ("below", "equal", "changing", "stride", "alternate", "commuted", "reversed")]
         check_reference(counted_cases + indexed_cases)
-        calls = sum(check_native(source, args.cc, rows) for source, rows in counted_cases)
-        indexed_calls = sum(check_native(source, args.cc, rows) for source, rows in indexed_cases)
+        calls = sum(check_native(source, args.cc, rows, args.compiler) for source, rows in counted_cases)
+        indexed_calls = sum(check_native(source, args.cc, rows, args.compiler) for source, rows in indexed_cases)
     print(f"{calls} full native return, cursor, count and memory comparisons matched")
     print(f"{indexed_calls} indexed fill return, cursor, bound and memory comparisons matched")

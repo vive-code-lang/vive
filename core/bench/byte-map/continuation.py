@@ -24,14 +24,7 @@ def build(core, work, cc):
     counts.write_text('#include <stdlib.h>\nint attempts, released, deny;\n'
                       'void *test_calloc(size_t n,size_t w){++attempts;return deny?NULL:calloc(n,w);}\n'
                       'void test_free(void *p){if(p)++released;free(p);}\n')
-    units = []
-    for name in ENTRIES:
-        path = work / (name + '.c')
-        with path.open('a') as f:
-            f.write(f'\nbool inner_{name}(const uint8_t *s,size_t n,uint8_t *d,size_t m,uint64_t *out) {{\n'
-                    '    vv_bytes src = {s,n}; vv_mutbytes dst = {d,m};\n'
-                    '    return vv_p_0(&src, &dst, out);\n}\n')
-        units.append(path)
+    units = [work / (name + suffix) for name in ENTRIES for suffix in ('.c', '_internal.c')]
     out = work / 'continuations.so'
     subprocess.run([cc, '-std=c11', '-O3', '-shared', '-fPIC', '-include', header,
                     '-I', core / 'runtime', *units, counts, '-o', out], check=True)

@@ -85,9 +85,9 @@ def Pair.commonExit (pair : Pair) (p : CheckedProc) (observed : Bool → List Na
 
 /-- Only paired backedges enter the loop without this test. A side entry
     through either arm continues with that scalar instruction. -/
-def pairs (p : CheckedProc) : Std.HashMap Nat Pair := Id.run do
+def pairs (p : CheckedProc) (sites : Array Nat) : Std.HashMap Nat Pair := Id.run do
   let mut candidates := []
-  for pc in [:p.code.size] do
+  for pc in sites do
     if let some plan := at? p pc then candidates := plan :: candidates
   let mut found := {}
   for left in candidates do
