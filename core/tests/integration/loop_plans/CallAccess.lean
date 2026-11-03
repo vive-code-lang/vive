@@ -55,6 +55,26 @@ private def planar : IO Unit := do
   check (narrowed.accesses == #[⟨0,⟨none,2⟩,4,false⟩,⟨0,⟨none,2⟩,4,true⟩] && (fixed 3).isNone)
     "a callee subwindow must fit its caller and its own field"
 
+private def mjpeg : IO Unit := do
+  let g ← Vive.Compiler.load "../ports/ffmpeg/mjpeg/idct.vive"
+  let effects := EffectPlan.build g (InputPlan.analyze g)
+  let p ← IO.ofExcept (g.procedure "jpeg_basis")
+  let some bounded := AccessSummary.project? effects "jpeg_basis" #[{maximum := 63}] |
+    throw (IO.userError "lost the bounded IDCT table")
+  check (bounded.outputs[0]!.maximum == 65535 &&
+    (AccessSummary.project? effects "jpeg_basis" #[{maximum := 64}]).isNone) "incorrect lookup extent or element width"
+  for precision in [8,12] do
+    let some pixel := AccessSummary.project? effects "jpeg_pixel" #[{},{constant := some precision}] |
+      throw (IO.userError "lost the MJPEG clip")
+    check (pixel.outputs[0]!.maximum == 2^precision.toNat - 1) "lost a bound across the clip's control-flow join"
+  for i in [0,17,63] do
+    let some summary := AccessSummary.project? effects "jpeg_basis" #[{constant := some i}] |
+      throw (IO.userError "lost a fitted table lookup")
+    let (out,_) ← IO.ofExcept (Machine.exec g {} 8 (Machine.frame p #[value i]) [] {})
+    let .returned true slots := out | throw (IO.userError "original table refused")
+    let result ← IO.ofExcept (readArg slots (.reg 0))
+    check (summary.outputs[0]!.constant? == some result) "lost the original basis value"
+
 private def negative : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "proc guarded in dst:mutbytes x:word mode:word ok = err =
   bytes.store dst 1 x ?
@@ -95,5 +115,6 @@ end")
 
 def main : IO Unit := do
   planar
+  mjpeg
   negative
-  IO.println "Checked all 18 planar call summaries, fitted/truncated pixel writes and conservative fallbacks."
+  IO.println "Checked 18 planar call summaries, fitted/truncated pixel writes, MJPEG table lookups and fallbacks."

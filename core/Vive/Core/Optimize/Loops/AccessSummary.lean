@@ -39,6 +39,15 @@ def Word.binary (op : Bin) (a b : Word) : Word :=
       | _,_,_ => none
     ⟨index,StoredWord.binaryUpper op x y a.maximum b.maximum⟩
 
+/-- Literal tables are immutable. Their declared element width was checked
+    once at admission, so a bounded variable lookup needs no table scan. -/
+def Word.lookup? (w : Word) (table : WordTable) : Option Word :=
+  if w.maximum < table.words.size then
+    match w.constant? with
+    | some k => table.words[k.toNat]?.map Word.literal
+    | none => some ⟨none,2^table.width.bits-1⟩
+  else none
+
 structure Input where
   constant : Option UInt64 := none
   maximum : Nat := StoredWord.wordMax
@@ -80,12 +89,22 @@ def Word.compare? (cmp : Cmp) (a b : Word) : Option Bool :=
   | none,none =>
     if a.index.isSome && decide (a.index = b.index) then some (!(cmp matches .lt)) else none
 
-private def selectWord (frame : Array Word) (cmp : Cmp) (x y yes no : Arg) : Word :=
-  match Word.compare? cmp (word frame x) (word frame y) with
-  | some taken => word frame (if taken then yes else no)
+def Word.refine (w : Word) (edge : IR.WordRelation) (other : Word) : Word :=
+  {w with maximum := min w.maximum (edge.upperBound other.maximum)}
+
+private def onComparison (frame : Array Word) (cmp : Cmp) (a b : Arg) (ok : Bool) :=
+  let edge := cmp.edge ok
+  let refine := fun (next : Array Word) (a b : Arg) (r : IR.WordRelation) => match a with
+    | .reg i => if r.impliesLE then next.modify i (·.refine r (word frame b)) else next
+    | .lit _ => next
+  refine (refine frame a b edge) b a edge.flip
+
+def Word.select (read : Arg → Word) (cmp : Cmp) (x y yes no : Arg) : Word :=
+  match Word.compare? cmp (read x) (read y) with
+  | some taken => read (if taken then yes else no)
   | none =>
-    let a := word frame yes
-    let b := word frame no
+    let a := read yes
+    let b := read no
     let result := a.join b
     if StoredWord.selectsMin cmp x y yes no then {result with maximum := min a.maximum b.maximum}
     else result
@@ -138,11 +157,13 @@ private partial def interpret (effects : EffectPlan) (p : CheckedProc) (inputs :
         let take := Word.compare? cmp (read a) (read b)
         if take != some true then
           choices := choices.set! pc (some (if take == some false then .no else .both))
-          seen := enter no frame seen
+          seen := enter no (onComparison frame cmp a b false) seen
         if take == some false then continue
+        next := onComparison frame cmp a b true
       | .set dst a => next := frame.set! dst (read a)
       | .bin f dst a b => next := frame.set! dst ((read a).binary f (read b))
-      | .select cmp dst a b yes no => next := frame.set! dst (selectWord frame cmp a b yes no)
+      | .lookup i table => next := frame.set! i (← frame[i]!.lookup? table)
+      | .select cmp dst a b yes no => next := frame.set! dst (Word.select read cmp a b yes no)
       | .countZeros side dst a =>
         next := frame.set! dst (((read a).constant?.map fun n => .literal (side.count n)).getD ⟨none,64⟩)
       | .divmod q r a b =>

@@ -136,6 +136,75 @@ theorem Word.compare_sound {a b : Word} {cmp : Cmp} (left : a.Holds inputs x) (r
           cases cmp <;> simp_all [Word.compare?,IR.Cmp.eval]
       · simp [Word.compare?,ha,hb,same] at picked
 
+theorem Word.refine_holds {a b : Word} {edge : IR.WordRelation} (left : a.Holds inputs x) (right : b.Holds inputs y)
+    (related : edge.holds x.toNat y.toNat) : (a.refine edge b).Holds inputs x := by
+  refine ⟨Nat.le_min.mpr ⟨left.1,?_⟩,left.2⟩
+  apply Nat.le_trans (IR.WordRelation.upper_sound related x.toNat_lt)
+  have cap := right.1
+  cases edge <;> simp [IR.WordRelation.upperBound] <;> omega
+
+/-- A joined select retains only a shared word identity. A select expressing
+    unsigned minimum also inherits the tighter of the two operand bounds. -/
+theorem Word.select_holds (read : Arg → Word) (value : Arg → UInt64)
+    (valid : ∀ a, (read a).Holds inputs (value a)) :
+    (Word.select read cmp x y yes no).Holds inputs
+      (value (if cmp.eval (value x) (value y) then yes else no)) := by
+  cases known : Word.compare? cmp (read x) (read y) with
+  | some taken =>
+    have choice := Word.compare_sound (valid x) (valid y) known
+    simpa [Word.select,known,choice] using valid (if taken then yes else no)
+  | none =>
+    let v := value (if cmp.eval (value x) (value y) then yes else no)
+    have joined : ((read yes).join (read no)).Holds inputs v := by
+      apply Word.join_holds
+      cases e : cmp.eval (value x) (value y) <;> simp [v,e,valid]
+    by_cases small : StoredWord.selectsMin cmp x y yes no = true
+    · obtain ⟨ordered,sameYes,sameNo⟩ : (cmp = .lt ∨ cmp = .le) ∧ yes = x ∧ no = y := by
+        cases cmp <;> simp [StoredWord.selectsMin] at small ⊢ <;> exact small
+      subst yes
+      subst no
+      have eq : v.toNat = min (value x).toNat (value y).toNat := by
+        rcases ordered with rfl | rfl <;>
+          simp only [v,IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;>
+          split <;> omega
+      refine ⟨?_,by simpa [Word.select,known,small,v] using joined.2⟩
+      change v.toNat ≤ (Word.select read cmp x y x y).maximum
+      rw [eq]
+      have left := (valid x).1
+      have right := (valid y).1
+      simp [Word.select,known,small]
+      omega
+    · simpa [Word.select,known,small,v] using joined
+
+/-- The source table's checked width bounds a variable result. A constant
+    subscript retains the precise source element, and both cases take the
+    successful reference edge with the original memory. -/
+theorem table_lookup (w : Word) (holds : w.Holds inputs x)
+    (issued : w.lookup? table = some result) (read : readArg slots (.reg i) = .ok x)
+    (width : ∀ (j : Nat) (v : UInt64), table.words[j]? = some v → v.toNat < 2^table.width.bits) :
+    ∃ v, runOp policy slots mem (.lookup i table) = .ok ⟨true,slots.set! i (some (.word v)),mem⟩ ∧
+      result.Holds inputs v := by
+  by_cases fits : w.maximum < table.words.size
+  · have inside := Nat.lt_of_le_of_lt holds.1 fits
+    let v := table.words[x.toNat]'inside
+    have found : table.words[x.toNat]? = some v := Array.getElem?_eq_getElem inside
+    refine ⟨v,by simp [runOp,read,found,bind,Except.bind,pure,Except.pure],?_⟩
+    cases known : w.constant? with
+    | none =>
+      have out : result = ⟨none,2^table.width.bits-1⟩ := by simpa [Word.lookup?,fits,known] using issued.symm
+      rw [out]
+      exact ⟨Nat.le_pred_of_lt (width _ _ found),fun _ h => by contradiction⟩
+    | some k =>
+      have eq := Word.constant_sound holds known
+      subst k
+      have out : result = .literal v := by simpa [Word.lookup?,fits,known,found] using issued.symm
+      rw [out]
+      refine ⟨Nat.le_refl _,?_⟩
+      intro idx same
+      have h : idx = ⟨none,v.toNat⟩ := by simpa [Word.literal] using same.symm
+      simp [h,Index.value]
+  · simp [Word.lookup?,fits] at issued
+
 /-- The original store publishes exactly the original field bytes. Both the
     projected address guard and the independently propagated value bound are
     necessary for that call edge to complete successfully. -/
@@ -160,6 +229,21 @@ theorem load_at_checked_index {idx : Index} (view : readByteView s slot = .ok sr
       s.set! dst (some (.word (src.wordAt mem (idx.start inputs) layout))),mem⟩ := by
   have logical := idx.value_fits inputs fits small
   simp [runOp,view,address,logical,Nat.not_lt.mpr fits,bind,Except.bind,pure,Except.pure]
+
+/-- A checked store followed by the callee's successful return produces the
+    precise original bytes and live-outs in the reference machine. This is
+    the terminal segment of a fitted pixel writer. -/
+theorem store_return {idx : Index} (f : Machine.Frame)
+    (site : f.proc.code[f.pc]? = some (.step (.byteStore slot a b layout) yes no))
+    (exit : f.proc.code[yes]? = some (.ret true)) (view : readByteView f.slots slot = .ok dst)
+    (address : readArg f.slots a = .ok (idx.value inputs)) (value : readArg f.slots b = .ok v)
+    (fits : idx.start inputs + layout.bytes ≤ dst.length) (small : dst.length < UInt64.size)
+    (upper : v.toNat ≤ maximum) (narrow : maximum ≤ layout.maxValue.toNat) :
+    Machine.exec graph policy 2 f [] mem = .ok (.returned true f.slots,
+      {mem with regions := mem.regions.set! dst.region (CopyBytes.writeBytes mem.regions[dst.region]!
+        (dst.start + idx.start inputs) (fun lane => (v >>> (layout.shiftAt lane).toUInt64).toUInt8) layout.bytes)}) := by
+  have raw := store_at_checked_index (policy := policy) (mem := mem) view address value fits small upper narrow
+  simp [Machine.exec,Machine.advance,site,raw,exit,bind,Except.bind,pure,Except.pure]
 
 /-- Execute the original step and retain its exact result. A completed
     nested call is one source step of its caller, including its memory and
