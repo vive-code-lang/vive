@@ -24,8 +24,7 @@ def Plan.guardAt? (plan : Plan p) (pc : Nat) : Option Sites :=
   plan.sites.find? fun s => s.metadata == pc || (s.cell == pc && s.liveLinks)
 
 structure Prepared where
-  readOnly : String → Bool := fun _ => false
-  schemas : List (Schema × Issuance) := []
+  byProcedure : Std.HashMap String Sites := {}
   deriving Inhabited
 
 private def potential (p : CheckedProc) :=
@@ -35,19 +34,18 @@ private def potential (p : CheckedProc) :=
 
 def prepare (graph : Checked) (root : String) (effects : EffectPlan)
     (bounds : Std.HashMap String (Array Bool) := {}) : Prepared := Id.run do
-  let candidates := graph.procs.filter potential
-  if candidates.isEmpty then return {}
+  unless graph.procs.any potential do return {}
   let reads := fun name => (effects.summary name).readOnly
-  let schemas := (candidates.filterMap fun q => (Probe.find? q reads).map (·.schema)).eraseDups
-  if schemas.isEmpty then return {}
   let procs := Std.HashMap.ofList <| graph.procs.map fun p =>
     (p.decl.name,Procedure.ofBody p reads (bounds.getD p.decl.name #[]))
-  return ⟨reads,schemas.map fun s => (s,assess graph procs root s)⟩
+  let probes := procs.toList.filterMap fun (name,p) => p.probe.map fun probe => (name,probe)
+  let schemas := (probes.map fun (_,probe) => probe.schema).eraseDups
+  let issuances := schemas.map fun s => (s,assess graph procs root s)
+  return ⟨Std.HashMap.ofList <| probes.filterMap fun (name,probe) => do
+    return (name,⟨probe,← issuances.lookup probe.schema⟩)⟩
 
-def select (prepared : Prepared) (p : CheckedProc) : Plan p := Id.run do
-  if prepared.schemas.isEmpty || !potential p then return {}
-  let some probe := Probe.find? p prepared.readOnly | return {}
-  let some live := prepared.schemas.lookup probe.schema | return {}
-  return ⟨#[⟨probe,live⟩]⟩
+/-- The worker comes from the graph that issued these facts at its checked PCs. -/
+def select (prepared : Prepared) (p : CheckedProc) : Plan p :=
+  ⟨prepared.byProcedure[p.decl.name]?.elim #[] (fun s => #[s])⟩
 
 end Vive.Core.Loops.Storage

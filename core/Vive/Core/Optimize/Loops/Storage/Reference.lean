@@ -28,6 +28,19 @@ inductive Source (heads : Nat) (cells : Array (Option α)) : Nat → Prop where
   | head (inside : i < heads) : Source heads cells i
   | next (live : cells[i]?.join = some v) : Source heads cells (heads+i)
 
+theorem masked_head (hash mask : UInt64) (cells : Array (Option α)) :
+    Source (mask.toNat + 1) cells ((hash &&& mask).toNat) := by
+  apply Source.head
+  rw [UInt64.toNat_and]
+  exact Nat.lt_succ_of_le (Nat.and_le_right ..)
+
+theorem cursor_address (mask index : UInt64) (inside : index.toNat < cap)
+    (geometry : mask.toNat + 1 + cap ≤ UInt64.size) :
+    (mask + 1 + index).toNat = mask.toNat + 1 + index.toNat := by
+  have first : mask.toNat + 1 < UInt64.size := by omega
+  have last : mask.toNat + 1 + index.toNat < UInt64.size := by omega
+  simp [UInt64.toNat_add,Nat.mod_eq_of_lt first,Nat.mod_eq_of_lt last]
+
 theorem Source.fits {words : Array UInt64} (h : Source heads cells p) (geometry : heads + cells.size ≤ words.size) :
     p < words.size := by
   cases h with

@@ -18,6 +18,15 @@ def Valid (s : Table) := ∀ k, 0 < k →
 def empty (heads cap : Nat) : Table :=
   ⟨heads,List.replicate heads (some 0) ++ List.replicate cap none⟩
 
+/-- A doubled directory size minus one cannot collide with the empty-table
+mask, including in the wrapping word semantics used by the constructor. -/
+theorem doubled_mask_ne_zero (cap : UInt64) : cap + cap - 1 ≠ 0 := by
+  intro zero
+  have word := congrArg UInt64.toNat zero
+  rw [UInt64.toNat_sub,UInt64.toNat_add] at word
+  simp [UInt64.size] at word
+  omega
+
 theorem empty_valid (heads cap : Nat) : Valid (empty heads cap) := by
   intro k hk
   have z : 0 ≠ k := by omega

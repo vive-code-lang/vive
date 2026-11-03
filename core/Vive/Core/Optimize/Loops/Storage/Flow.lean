@@ -3,49 +3,25 @@ import Vive.Core.Optimize.Loops.Storage.Probe
 
 namespace Vive.Core.Loops.Storage
 
-abbrev Incoming := Nat × SSA.Exit
-
-private structure Edges where
-  incoming : Array (List Incoming)
-  returns : Array (Nat × Bool)
-
-private def index (p : CheckedProc) (fits : Array Bool) : Edges := Id.run do
-  let mut incoming := Array.replicate p.code.size []
-  let mut returns := #[]
-  let live := p.graph.flow.get.toOption.map (·.live)
-  for pc in [:p.code.size] do
-    unless live.any (fun l => l[pc]!) do continue
-    let ins := p.code[pc]!
-    if let .ret ok := ins then returns := returns.push (pc,ok)
-    for (dst,exit) in SSA.successors ins do
-      -- A word load/store can refuse only on its bounds check. The earlier
-      -- access pass may have certified this check and merged the two targets.
-      if exit == .refusal && fits[pc]?.getD false &&
-          (ins matches .step (.store ..) .. | .step (.load ..) ..) then continue
-      incoming := incoming.modify dst ((pc,exit) :: ·)
-  return ⟨incoming,returns⟩
-
 structure Procedure where
   body : CheckedProc
-  private edges : Thunk Edges
+  private paths : Thunk Paths
   probe : Option Probe
 
 def Procedure.ofBody (p : CheckedProc) (callReadsOnly : String → Bool) (fits : Array Bool := #[]) : Procedure :=
-  ⟨p,Thunk.mk fun _ => index p fits,Probe.find? p callReadsOnly⟩
+  let paths := Thunk.mk fun _ => Paths.index p fits
+  ⟨p,paths,Probe.find? p callReadsOnly paths⟩
 
-def Procedure.incoming (p : Procedure) := p.edges.get.incoming
-def Procedure.returns (p : Procedure) := p.edges.get.returns
+def Procedure.incoming (p : Procedure) := p.paths.get.incoming
+def Procedure.returns (p : Procedure) := p.paths.get.returns
+
+def Procedure.prove [BEq α] [Hashable α] (p : Procedure) := @Paths.prove α _ _ p.paths.get
 
 abbrev Program := Std.HashMap String Procedure
 
 def touches (op : Op) (slot : Nat) : Bool :=
   op.foldOperands false (fun seen role i => seen || (i == slot && role != .read && role != .address))
     (fun seen _ => seen)
-
-def valueOf : SSA.Word → Option SSA.Value
-  | .literal n => some (.literal n)
-  | .use v => some v
-  | .load _ => none
 
 def inputOf : SSA.Binding → Option SSA.Value
   | .value _ v .. => v
@@ -54,37 +30,6 @@ def inputOf : SSA.Binding → Option SSA.Value
 def outputOf (ok : Bool) : SSA.Binding → Option SSA.Value
   | .value _ _ yes no => if ok then yes else no
   | .place _ => none
-
-def incomingValue (p : CheckedProc) (pc : Nat) (edge : Incoming) (v : SSA.Value) : SSA.Value :=
-  if (match v with | .param h _ => h == pc | _ => false) then
-    (p.graph.arguments[SSA.Edge.from edge.1 edge.2]?.bind (fun values => values.lookup v)).getD v
-  else v
-
-inductive Evidence (α : Type) where
-  | established | unknown | prior (pc : Nat) (requirement : α)
-
-/-- Check each distinct predecessor obligation once. Loops preserve a fact
-when every entry establishes it and every traversed backedge preserves it. -/
-def Procedure.prove [BEq α] [Hashable α] (p : Procedure) (pc : Nat) (requirement : α)
-    (entry : α → Bool) (transfer : Nat → α → Incoming → Evidence α) : Bool := Id.run do
-  let mut work := [(pc,requirement)]
-  let mut seen : Std.HashSet (Nat × α) := {}
-  let mut remaining := 8*p.body.code.size+1
-  while !work.isEmpty do
-    let key :: rest := work | break
-    work := rest
-    if seen.contains key then continue
-    if remaining == 0 then return false
-    remaining := remaining-1
-    seen := seen.insert key
-    let (current,goal) := key
-    if current == 0 && !entry goal then return false
-    for e in p.incoming[current]! do
-      match transfer current goal e with
-      | .established => pure ()
-      | .unknown => return false
-      | .prior src before => work := (src,before) :: work
-  return true
 
 /-- A result is fresh when every reaching definition initializes it or
 forwards a fresh result. -/
