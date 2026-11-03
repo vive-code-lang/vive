@@ -97,7 +97,7 @@ def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
         (l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode)
     | .structured => w.loops.structuredLoops.any fun l =>
         l.head == o.entry && (l.limit matches .lit _)
-    | .ordered | .span | .affine | .lanes => !banked
+    | .ordered | .span | .affine | .lanes | .channels => !banked
     | _ => true
 
 def folds (graph : Checked) (p : CheckedProc) (info : Info p)

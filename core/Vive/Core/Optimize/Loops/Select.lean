@@ -16,7 +16,7 @@ def Goal.parse? : String → Option Goal
   | _ => none
 
 inductive Kind where
-  | ordered | span | lanes | affine
+  | ordered | span | lanes | affine | channels
   | structured | short | counted | strip | version
   | copy | repeatStore | move | countShifts | byteRun | record
   | finiteFma | linearFold | counterCycle | tableScan | predicate | stridePair | equalFields
@@ -37,7 +37,7 @@ structure Offer where
     scalar tail, a replay and all subsequent scalar backedges use the original
     header without retrying the same speculative guard. -/
 def Offer.entersFrom (o : Offer) (source : Option Nat) : Bool :=
-  (o.kind matches .ordered | .span | .lanes | .affine | .short) && source.all fun pc => !o.members.contains pc
+  (o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) && source.all fun pc => !o.members.contains pc
 
 inductive Disposition where
   | selected | target | unavailable | cost | budget | overlap
@@ -140,7 +140,7 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
   -- The whole body and any expanded helpers contribute to the original
   -- footprint. A caller with a deployment byte budget can override it.
   let budget := growthBudget.getD (prices.instructionBytes *
-    offers.foldl (fun n o => max n (o.cost.scalar.units prices)) rank.size)
+    offers.foldl (fun n o => max n (max (o.cost.scalar.units prices) (rank.size + o.cost.expandedInstructions))) rank.size)
   let mut reasons := Array.replicate offers.size Disposition.overlap
   let mut rows := #[]
   for h : i in [:offers.size] do

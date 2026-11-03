@@ -13,6 +13,7 @@ import Vive.Core.Native.LoopLanes
 import Vive.Core.Native.StructuredLoop
 import Vive.Core.Native.LoopAffine
 import Vive.Core.Native.Scan
+import Vive.Core.Native.ChannelLoop
 import Vive.Core.Native.Target
 import Vive.C.Statement
 import Vive.Core.Native.ForeignWorker
@@ -453,6 +454,9 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some .lanes => do
         let some plan := e.loops.lanesAt? choice i | unreachable!
         pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
+      | some .channels => do
+        let some plan := e.loops.channelsAt? choice i | unreachable!
+        pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some .affine => do
         let some plan := e.loops.affineAt? choice i | unreachable!
         pure (gate ++ (← affineLoop e plan original plans))

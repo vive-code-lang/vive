@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Recipes
 import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Optimize.Loops.Lanes
+import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine
 import Vive.Core.Optimize.Loops.Storage
 import Vive.Core.Optimize.Loops.EntrySpan
@@ -19,6 +20,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) extends Recipes p
   sharedSpans : Array Ordered.Counted
   lanes : Array (Lanes.Plan p)
   affine : Array (Affine.Plan p)
+  channels : Array Channels.Plan
   offers : Array Offer
   affineAssessments : Thunk (Array Affine.Assessment)
 
@@ -182,10 +184,19 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   lanes := Lanes.withBackings p effects lanes
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
   for h : i in [:affine.size] do offers := offers.push (affineOffer affine[i] i)
+  let channels := Channels.select effects p info
+  for h : i in [:channels.size] do
+    let c := channels[i]
+    let work : Work := {loads := c.body.reads.size, stores := 1, arithmetic := c.body.terms.size - c.body.reads.size}
+    let count := 128 / c.bits
+    let cost : Cost := {scalar := work + {calls := 1, branches := 2 + c.body.reads.size}, grouped := work + {branches := 1, conversions := c.body.reads.size + 1},
+                        expandedInstructions := c.expandedInstructions, entry := {branches := 4 + c.body.reads.size}, lanes := count,
+                        addedInstructions := 2 * work.units + 4}
+    offers := offers.push ⟨c.region.header,.channels,c.region.members,[.c],cost,i⟩
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage.get p else {}
   return {
-    toRecipes := recipes, info, facts, entryBounds, storage := storagePlan, ordered, sharedSpans, lanes, affine, offers
+    toRecipes := recipes, info, facts, entryBounds, storage := storagePlan, ordered, sharedSpans, lanes, affine, channels, offers
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 
 def select (plans : Plans p stored) (target : Target) (goal : Goal)
@@ -209,5 +220,8 @@ def Plans.lanesAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
 
 def Plans.affineAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
   payloadAt? s pc .affine plans.affine
+
+def Plans.channelsAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
+  payloadAt? s pc .channels plans.channels
 
 end Vive.Core.Loops

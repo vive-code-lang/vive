@@ -1,0 +1,69 @@
+import ../../../std/channel_scan.vive
+
+private record Rolling
+private record Reject255
+
+private proc rolling in val left:word val above:word val corner:word sample:word ok = err =
+  xor sample sample left
+  add sample sample above
+  and sample sample 255
+  return ok
+end
+
+private proc rejecting in val left:word val above:word val corner:word sample:word ok = err =
+  lt sample 255 ?
+  call rolling left above corner sample ?
+  return ok
+end
+
+bind channel_step<Rolling> rolling
+bind channel_step<Reject255> rejecting
+
+proc rolling_row in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
+  call channel_scan<Rolling> src row n lanes ?
+  set done n
+  return ok
+end
+
+proc partial in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
+  call channel_scan<Reject255> src row n lanes ?
+  set done n
+  return ok
+end
+
+# The neighbouring channel was modified in source order. Grouping its
+# loads and stores requires a different dependence proof.
+proc neighbour in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
+  locals cap:word count:word stop:word lane:word i:word x:word left:word prior:word at:word
+  bytes.len cap row
+  bytes.len count src
+  le n cap ?
+  le n count ?
+  lt 0 lanes ?
+  le lanes n ?
+  sub stop n lanes
+  set lane 0
+channel:
+  set i lane
+  set left 0
+point:
+  bytes.load x src i ?
+  select.eq at i 0 1 i
+  sub at at 1
+  bytes.load prior row at ?
+  add x x prior
+  add x x left
+  and x x 255
+  bytes.store row i x ?
+  set left x
+  lt i stop -> step next
+step:
+  add i i lanes
+  jump point
+next:
+  add lane lane 1
+  lt lane lanes -> channel finish
+finish:
+  set done n
+  return ok
+end

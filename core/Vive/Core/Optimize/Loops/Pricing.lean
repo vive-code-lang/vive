@@ -52,6 +52,7 @@ structure Cost where
   scalarGroup : Work := {}
   /-- Dispatch already paid when testing the trip guard. -/
   dispatch : Work := {}
+  expandedInstructions : Nat := 0
   deriving Inhabited, Repr
 
 structure Quote where

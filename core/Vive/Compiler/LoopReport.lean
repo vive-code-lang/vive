@@ -128,6 +128,10 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
     return recipe label (some guards)
+  | .channels =>
+    let some p := w.loops.channels[o.index]? | return recipe "interleaved recurrence" none
+    return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
+      (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
   | .affine =>
     let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
