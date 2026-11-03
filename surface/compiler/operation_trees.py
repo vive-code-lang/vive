@@ -7,6 +7,7 @@ The emitted graph still requires Core admission and independent behavior checks.
 from dataclasses import dataclass
 
 from .operation_branches import word
+from .operation_emission import private_header
 from .operation_calls import BoundOperation, Formal, NAME, Operation, Slot, project
 from .operation_literals import specialize
 
@@ -237,16 +238,13 @@ def emit_private(plan, entry, *, origins=None):
     ids = {slot.name: 'a'+str(index) for index, slot in enumerate(plan.slots)}
     names = {field.name for field in plan.boundary.formals}
     typed = lambda s: s.core_type+('@'+ids[s.anchor.name] if s.anchor else '')
-    fields = ' '.join(ids[f.name]+('' if f.entry else '?')+':'+f.core_type+
-                      ('@'+ids[f.anchor] if f.anchor else '') for f in plan.boundary.formals)
-    roles = lambda edge: ' '.join(ids[name] for name in plan.boundary.roles(edge))
     lines = []
 
     def append(line, path=()):
         lines.append(line)
         if origins is not None: origins[len(lines)] = path
 
-    append(f'private proc {target} in {fields} ok {roles("ok")} err {roles("err")}')
+    append(private_header(target, plan.boundary, ids))
     locals_ = [ids[s.name]+':'+typed(s) for s in plan.slots if s.name not in names]
     if locals_:
         append('  locals '+' '.join(locals_))

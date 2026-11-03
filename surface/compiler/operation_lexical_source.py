@@ -6,6 +6,7 @@ qualified operation-tree plan, followed by ordinary Core admission at execution.
 from dataclasses import dataclass
 
 from .model import MAX_DOMAIN, fail
+from .operation_emission import emit_mapped
 from .parser import Parser
 from .operation_calls import Slot, project
 from .operation_literals import specialize
@@ -42,17 +43,8 @@ class LexicalProbe:
             limits='Private source experiment; no public admission, stored outcome, provider-behavior freshness or host grant.')
 
     def emit(self):
-        origins = {}
-        body = emit_private(self.plan, self.source.name.text, origins=origins)
-        prefix = 'import ' + self.library.import_path + '\n\n'
-        rows = []
-        for line, path in origins.items():
-            # Every generated instruction has an explicit authored origin,
-            # including synthetic cleanup of initial literal operands.
-            token = self.positions[path]
-            rows.append(dict(core_line=line + prefix.count('\n'), line=token.line, column=token.column,
-                             **({'source': token.source} if token.source else {})))
-        return prefix + body, rows
+        return emit_mapped(emit_private, self.plan, self.source.name.text, self.library.import_path,
+                           self.positions.__getitem__)
 
     def locations(self):
         def at(token):

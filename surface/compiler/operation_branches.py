@@ -6,6 +6,7 @@ Core admission. Raw word results are not bounded Surface numeric values.
 """
 from dataclasses import dataclass
 
+from .operation_emission import private_header
 from .operation_calls import Formal, NAME, Operation, Slot
 from .operation_literals import LiteralOperation
 
@@ -149,10 +150,7 @@ def emit_private(plan, entry, *, origins=None):
     fields.update({slot.name: slot for slot in plan.slots})
     boundary = {field.name: field for field in plan.boundary.formals}
     typed = lambda name: ids[name]+':'+fields[name].core_type
-    formals = [ids[f.name]+('' if f.entry else '?')+':'+f.core_type+
-               ('@'+ids[f.anchor] if f.anchor else '') for f in plan.boundary.formals]
-    roles = lambda edge: ' '.join(ids[name] for name in plan.boundary.roles(edge))
-    lines = [f'private proc {target} in {" ".join(formals)} ok {roles("ok")} err {roles("err")}']
+    lines = [private_header(target, plan.boundary, ids)]
     locals_ = [name for name in names if name not in boundary]
     if locals_:
         declarations = []

@@ -7,6 +7,7 @@ requires ordinary Core admission and independent behavior qualification.
 from dataclasses import dataclass
 
 from .model import MAX_DOMAIN, Diagnostic, fail
+from .operation_emission import emit_mapped
 from .parser import Parser
 from .operation_calls import Slot, project
 from .operation_literals import specialize
@@ -62,15 +63,8 @@ class TreeProbe:
             transport='private flat Core exits; no stored product or host grant')
 
     def emit(self):
-        origins = {}
-        body = emit_private(self.plan, self.parsed.name.text, origins=origins)
-        prefix = 'import '+self.library.import_path+'\n\n'
-        rows = []
-        for line, path in origins.items():
-            token = self.positions.get(path, self.parsed.name)
-            rows.append(dict(core_line=line+prefix.count('\n'), line=token.line, column=token.column,
-                             **({'source': token.source} if token.source else {})))
-        return prefix+body, rows
+        return emit_mapped(emit_private, self.plan, self.parsed.name.text, self.library.import_path,
+                           lambda path: self.positions.get(path, self.parsed.name))
 
 
 def parse(source, *, source_name=None, result_mode='named'):

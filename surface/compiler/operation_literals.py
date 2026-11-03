@@ -6,6 +6,7 @@ by the provider on both ordinary exits and disposed of by the wrapper afterward.
 """
 from dataclasses import dataclass
 
+from .operation_emission import private_header
 from .operation_calls import BoundOperation, NAME, Operation, Slot
 
 
@@ -67,13 +68,7 @@ def emit_private(specialized, entry):
     if target == specialized.operation.procedure:
         raise ValueError('private unit name collides with the called provider')
     slots = {field.name: 'a'+str(index) for index, field in enumerate(specialized.operation.formals)}
-    formals = []
-    for field in specialized.boundary.formals:
-        slot = slots[field.name]+('' if field.entry else '?')
-        kind = field.core_type+('@'+slots[field.anchor] if field.anchor is not None else '')
-        formals.append(slot+':'+kind)
-    roles = lambda edge: ' '.join(slots[name] for name in specialized.boundary.roles(edge))
-    lines = [f'private proc {target} in {" ".join(formals)} ok {roles("ok")} err {roles("err")}']
+    lines = [private_header(target, specialized.boundary, slots)]
     if specialized.literals:
         lines.append('  locals '+' '.join(slots[name]+':word' for name, _ in specialized.literals))
         lines.extend(f'  set {slots[name]} {value}' for name, value in specialized.literals)

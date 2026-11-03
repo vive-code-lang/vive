@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from .model import MAX_DOMAIN, Diagnostic, fail
+from .operation_emission import emit_mapped
 from .parser import Parser, RESERVED
 from .operation_calls import project
 from .operation_literals import specialize
@@ -31,15 +32,9 @@ class BodyProbe:
             transport='private flat Core exits; no stored product or host grant')
 
     def emit(self):
-        origins = {}
-        body = emit_private(self.plan, self.name.text, origins=origins)
-        prefix = 'import '+self.library.import_path+'\n\n'
-        mappings = []
-        for line, origin in origins.items():
-            token = self.positions.get(origin, self.name)
-            mappings.append(dict(core_line=line+prefix.count('\n'), line=token.line, column=token.column,
-                **({'source': token.source} if token.source else {})))
-        return prefix+body, sorted(mappings, key=lambda row: row['core_line'])
+        body, rows = emit_mapped(emit_private, self.plan, self.name.text, self.library.import_path,
+                           lambda path: self.positions.get(path, self.name))
+        return body, sorted(rows, key=lambda row: row['core_line'])
 
 
 @dataclass
