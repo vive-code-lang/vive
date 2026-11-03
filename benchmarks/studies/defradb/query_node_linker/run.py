@@ -13,7 +13,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from grade import CONTRASTS, PHASES, REVIEWER_CONTRASTS, compare, qualify
-from products import ARMS, DEFRADB, MODES, TOOLS, VIVE, historical_module, prepare, source_checkout
+from products import ARMS, DEFRADB, MODES, TOOLS, VIVE, prepare, source_checkout
+from benchmarks.run_study import load_script
 from symbols import inspect
 
 HERE = Path(__file__).resolve().parent
@@ -112,7 +113,7 @@ def main():
         if args.events=='regrade':
             oracle_file=directory/'original-query-oracle.py'
             oracle_file.write_bytes(subprocess.check_output(['git','-C',args.repo,'show',VIVE+':ports/defradb/bench/query_policy/check.py']))
-            check = historical_module(oracle_file,'defradb_query_oracle')
+            check = load_script('defradb_query_oracle', oracle_file)
             for row in original['validation']:
                 result = row['result']
                 if 'trace_ref' in result:
@@ -121,7 +122,7 @@ def main():
             data.update(allocations=qualify(check,original['validation']),validated=len(original['validation']),code=original['code'])
         else:
             source = source_checkout(args.repo,args.cache)
-            check = historical_module(source/'ports/defradb/bench/query_policy/check.py','defradb_query_oracle')
+            check = load_script('defradb_query_oracle', source/'ports/defradb/bench/query_policy/check.py')
             cases = args.case or (list(check.CASES) if args.original else ['offset_page','exhausted_offset'])
             if not set(cases)<=set(check.CASES):
                 parser.error('unknown registered node case')

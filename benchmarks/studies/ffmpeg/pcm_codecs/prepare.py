@@ -1,7 +1,6 @@
 """Prepare the two original PCM source trees and their stock or checked FFmpeg products."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,6 +11,7 @@ from time import perf_counter_ns
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from benchmarks.run_study import load_script
 from benchmarks.studies.ffmpeg.prepare import stage_snapshot
 from benchmarks.studies.ffmpeg.provider_link import relink_provider
 
@@ -37,9 +37,7 @@ def relink_lowering(args, source, core, dest, log):
     sdk = args.cache/'historical/pcm-codecs-linear/vive'
     module_path = source/'ports/ffmpeg/pcm/codec/build.py'
     sys.path.insert(0,str(source/'ports/ffmpeg'))
-    spec = importlib.util.spec_from_file_location('original_pcm_build',module_path)
-    original = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(original)
+    original = load_script('original_pcm_build',module_path)
     library = original.library(dest/'link',core/'.lake/build/bin/nativeC',core/'runtime',args.cc)
     (dest/'vive').mkdir(exist_ok=True)
     for program in ('ffmpeg','ffprobe'):

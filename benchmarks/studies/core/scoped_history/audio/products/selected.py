@@ -3,7 +3,6 @@
 import argparse
 from collections import defaultdict
 import gzip
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -21,6 +20,7 @@ import time
 from prepare import DEFAULT_COMPILERS, compiler_root, historical_compilers
 from scoped_audio import HERE, ROOT, application, dump, export, run, unified_application
 sys.path.insert(0,str(ROOT))
+from benchmarks.run_study import load_script
 from benchmarks.measure import median_interval
 
 GRAY = ("gray65x37-g3","gray128x64-g3","gray257x19-g3")
@@ -93,8 +93,7 @@ def v3_child(argv):
     library,app,fixture,name,action,limit,iterations=argv
     source=json.loads(gzip.decompress(Path(fixture).read_bytes()))[name]
     codec_path=Path(app)/"ports/ffmpeg/ffv1/v3/codec.py"
-    spec=importlib.util.spec_from_file_location("stored_ffv1_codec",codec_path)
-    codec=importlib.util.module_from_spec(spec);spec.loader.exec_module(codec)
+    codec = load_script("stored_ffv1_codec",codec_path)
     import base64
     decode=base64.b64decode
     raw=[decode(x)for x in source["frames"][:int(limit)]];packets=[decode(x)for x in source["packets"][:int(limit)]]

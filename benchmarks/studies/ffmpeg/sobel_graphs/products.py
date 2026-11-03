@@ -1,10 +1,10 @@
 """Build the source-pinned FFmpeg Sobel graph residents on one held SDK."""
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from benchmarks.run_study import load_script
 from benchmarks.source_patches import apply_patch
 from benchmarks.studies.core.checked_lanes.issuers import prepare as compiler
 from benchmarks.studies.ffmpeg.reservation_products.sdk import compile_unit, recipe
@@ -115,9 +115,7 @@ def operator(args, products):
 
 def original_controls(products, core, cc):
     experiment = INPUTS / "experiments/icl-interior/build.py"
-    spec = spec_from_file_location("sobel_interior", experiment)
-    module = module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_script("sobel_interior", experiment)
     module.PORT = sources(products.parents[1], "fixed")
     out = products / "interior"
     with issuer_lock(out):

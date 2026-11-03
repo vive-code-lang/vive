@@ -1,6 +1,5 @@
 """Build the actual Rust76 query nodes with checked native, scalar and linker-plugin policies."""
 from concurrent.futures import ThreadPoolExecutor
-import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 TOOLS = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOOLS))
+from benchmarks.run_study import load_script
 from benchmarks.studies.defradb.fifo_build import git_archive
 from benchmarks.toolchain_sources import issuer_lock
 
@@ -18,13 +18,6 @@ DEFRADB = '76e33a06a85d4e5108a59f2aac92070df70e51de'
 TRIPLE = 'x86_64-unknown-linux-gnu'
 ARMS = ('scalar', 'ordinary', 'plugin-scalar', 'plugin-native', 'plugin-bitcode')
 MODES = ('node', 'trace', 'audit', 'symbols')
-
-
-def historical_module(file, name):
-    spec = importlib.util.spec_from_file_location(name, file)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def source_checkout(repo, cache):
@@ -52,7 +45,7 @@ def materialize(args, source):
     if (base/'prepared').is_file():
         return base
     ports = source/'ports/defradb'
-    original = historical_module(ports/'bench/query_policy/prepare.py', 'query_policy_prepare')
+    original = load_script('query_policy_prepare', ports/'bench/query_policy/prepare.py')
     binaries = tools(args, source)
     with TemporaryDirectory(prefix='query-nodes-', dir=args.cache) as tmp:
         staged = Path(tmp)/'node'

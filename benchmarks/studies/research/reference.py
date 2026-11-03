@@ -1,6 +1,5 @@
 """Run native Lean probes against the selected checkout's compiled Core modules."""
 
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -11,6 +10,7 @@ import sys
 from .common import HERE, ROOT
 
 sys.path.insert(0, str(ROOT))
+from benchmarks.run_study import load_script
 from benchmarks.build import lake_for
 from benchmarks.studies.core.optimizer.probe import text_bytes
 
@@ -42,9 +42,7 @@ def executable(out, args, source):
     lake = Path(lake_for(core, args.lake)).resolve()
     lean = lake.with_name("lean")
     harness = ROOT / "core/bench/resource/fault-stack/timing/run.py"
-    spec = importlib.util.spec_from_file_location("fault_stack_probe", harness)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_script("fault_stack_probe", harness)
     if older_core(core):
         # Adapt only the public loader and namespace. The timed Lean body,
         # argument histories, reference operations and correctness checks are shared.

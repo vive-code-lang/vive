@@ -10,7 +10,8 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-from products import DEFRADB, VIVE, build_arm, git_archive, historical_module, issuer_lock, source_checkout
+from products import DEFRADB, VIVE, build_arm, git_archive, issuer_lock, source_checkout
+from benchmarks.run_study import load_script
 from run import ORIGINAL, plan, run_cases, save
 
 PINS = {'before':'b5df8260c36f9208b1617c1a51c9fc84aace0bed',
@@ -55,7 +56,7 @@ def providers(args, original):
                         name, target = arm.split('-')
                         path, tools = roots[name]
                         ports = path/'ports/defradb'
-                        provider=historical_module(ports/'bench/query_policy/prepare.py','policy_'+name)
+                        provider=load_script('policy_'+name, ports/'bench/query_policy/prepare.py')
                         provider.scalar_policy(client,ports,tools/'nativeRust',run)
                         if target=='c':
                             provider.native_policy(client,ports,path/'core',tools/'nativeC',args.cc,args.ar,run)
@@ -91,8 +92,8 @@ def main(default_output):
     args.cache.mkdir(parents=True,exist_ok=True)
     source=source_checkout(args.repo,args.cache)
     bench=source/'ports/defradb/bench/query_policy'
-    old=historical_module(bench/'prepare.py','stock_node_sources')
-    check=historical_module(bench/'check.py','stock_node_oracle')
+    old=load_script('stock_node_sources', bench/'prepare.py')
+    check=load_script('stock_node_oracle', bench/'check.py')
     cached=all((args.cache/'frozen-node'/arm/mode).is_file() for arm in ARMS for mode in MODES)
     if not args.toolchain and not cached:
         rustc=subprocess.check_output(['rustup','which','--toolchain','1.99.1','rustc'],text=True).strip()
