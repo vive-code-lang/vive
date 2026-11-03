@@ -74,14 +74,13 @@ private structure CFG where
   effects : Array SiteEffects
   predecessors : Array (List Edge)
   heads : Array Nat
-  writes : Array (Std.TreeMap Nat (Nat × Definition))
+  writes : Array (Array (Nat × Definition))
 
-/-- Each instruction inherits the preceding straight-line definitions.
-    Persistent maps share unchanged bindings between successive instructions. -/
+/-- Index each straight-line definition once, in source order for its slot. -/
 private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
     (preds : Array (List Edge)) : CFG := Id.run do
   let mut heads := Array.range code.size
-  let mut writes := Array.replicate code.size {}
+  let mut writes := Array.replicate entry.size #[]
   for pc in [1:code.size] do
     let [.from prev .success] := preds[pc]! | continue
     unless prev+1 == pc do continue
@@ -89,10 +88,21 @@ private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : 
     if op.canTakeFailure then continue
     let head := heads[prev]!
     heads := heads.set! pc head
-    let before := effects[prev]!.success.foldl (init := writes[prev]!) fun row (slot,defn) =>
-      row.insert slot (prev,defn)
-    writes := writes.set! pc before
+    for (slot,defn) in effects[prev]!.success do
+      writes := writes.modify slot (·.push (prev,defn))
   return ⟨entry,effects,preds,heads,writes⟩
+
+/-- Find the last write before a use, within its own basic block. -/
+private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
+  let writes := cfg.writes[slot]!
+  let mut lo := 0
+  let mut hi := writes.size
+  while lo < hi do
+    let mid := (lo+hi)/2
+    if writes[mid]!.1 < pc then lo := mid+1 else hi := mid
+  if lo == 0 then return none
+  let previous := writes[lo-1]!
+  return if head ≤ previous.1 then some previous else none
 
 private structure Renaming (s : Type) where
   cfg : CFG
@@ -111,7 +121,7 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
       | some (.copy src) => Renaming.read r prev src
       | none => Renaming.read r prev slot
   let v ← if head != pc then
-    match r.cfg.writes[pc]![slot]? with
+    match r.cfg.localWrite? head pc slot with
     | some (_, .value v) => pure v
     | some (atPC, .copy src) => Renaming.read r atPC src
     | none => Renaming.read r head slot
