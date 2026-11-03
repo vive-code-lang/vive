@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "kind": "final correctness qualification",
+  "compiler_revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+  "original_revision": "794e55638a51ff818b74737e46f91f20947b2721",
+  "qualified_checkpoint_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+  "checkpoint_report": "../qualification.json",
+  "source_census": {
+    "primary_paths": [
+      "core/bench",
+      "core/tests",
+      "core/spec/examples",
+      "core/std",
+      "benchmarks/cases",
+      "ports"
+    ],
+    "primary": {
+      "original_files": 1447,
+      "admitted_files": 1290,
+      "matching_source_admission_diagnostics": 157,
+      "public_procedure_attempts_per_backend": 38701,
+      "c_exports": 9027,
+      "matching_c_export_diagnostics": 29674,
+      "changed_c_text": 3295,
+      "safe_rust_exports": 5052,
+      "matching_rust_export_diagnostics": 33649,
+      "changed_rust_text": 370,
+      "matching_c_headers": 16,
+      "pre_loop_gap_sites": 17388,
+      "pre_loop_gap_proved": 3275,
+      "pre_loop_gap_kept": 14113,
+      "missing_original_gap_sites": 0,
+      "lost_original_gap_proofs": 0,
+      "gained_gap_proofs": 0
+    },
+    "supplemental_paths": [
+      "core/examples",
+      "core/design",
+      "benchmarks/studies"
+    ],
+    "supplemental": {
+      "original_files": 384,
+      "admitted_files": 85,
+      "matching_source_admission_diagnostics": 299,
+      "public_procedure_attempts_per_backend": 677,
+      "c_exports": 232,
+      "matching_c_export_diagnostics": 445,
+      "changed_c_text": 61,
+      "safe_rust_exports": 97,
+      "matching_rust_export_diagnostics": 580,
+      "changed_rust_text": 4,
+      "matching_c_headers": 0,
+      "pre_loop_gap_sites": 486,
+      "pre_loop_gap_proved": 37,
+      "pre_loop_gap_kept": 449,
+      "missing_original_gap_sites": 0,
+      "lost_original_gap_proofs": 0,
+      "gained_gap_proofs": 0
+    },
+    "combined": {
+      "original_files": 1831,
+      "admitted_files": 1375,
+      "matching_source_admission_diagnostics": 456,
+      "public_procedure_attempts_per_backend": 39378,
+      "c_exports": 9259,
+      "matching_c_export_diagnostics": 30119,
+      "changed_c_text": 3356,
+      "safe_rust_exports": 5149,
+      "matching_rust_export_diagnostics": 34229,
+      "changed_rust_text": 374,
+      "matching_c_headers": 16,
+      "pre_loop_gap_sites": 17874,
+      "pre_loop_gap_proved": 3312,
+      "pre_loop_gap_kept": 14562,
+      "missing_original_gap_sites": 0,
+      "lost_original_gap_proofs": 0,
+      "gained_gap_proofs": 0
+    },
+    "counting": "Source files come from the original Git revision. Each public root in each admitted input graph contributes an export attempt. The C and Rust fields distinguish successful products from matching target diagnostics.",
+    "gap_observer": "Coverage.lean observes GapPlan.planAccesses on the checked procedures after constant propagation. The shared-span re-entry and Sobel executions below observe the later loop entry and version-specific proofs."
+  },
+  "checkpoint_delta": {
+    "compared_source_files": 1447,
+    "changed_c_export_text": 80,
+    "changed_rust_export_text": 0,
+    "source_and_target_diagnostic_changes": 0,
+    "c_header_changes": 0,
+    "pre_loop_gap_decision_changes": 0
+  },
+  "native_object_compilation": {
+    "method": "Each distinct candidate translation unit is compared byte for byte with the fully compiled checkpoint corpus. A previous object check is reused when the compiler version, flags and runtime match. The final unit ledger records both lexical indices. Every remaining unit was freshly compiled.",
+    "fresh_object_compilations": 742,
+    "byte_identical_object_checks_reused": 16294,
+    "failed_object_compilations": 0,
+    "platforms": {
+      "m5_arm64": {
+        "C": {
+          "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "distinct_translation_units": 2478,
+          "flags": {
+            "-O2": {
+              "compiled": 113,
+              "reused": 2365
+            },
+            "-Os": {
+              "compiled": 113,
+              "reused": 2365
+            }
+          }
+        },
+        "Rust": {
+          "compiler": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+          "distinct_translation_units": 1084,
+          "flags": {
+            "2": {
+              "reused": 1052,
+              "compiled": 32
+            }
+          }
+        }
+      },
+      "xeon_x86_64": {
+        "clang-18": {
+          "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "distinct_translation_units": 2478,
+          "flags": {
+            "-O2": {
+              "compiled": 113,
+              "reused": 2365
+            },
+            "-Os": {
+              "compiled": 113,
+              "reused": 2365
+            }
+          }
+        },
+        "gcc-13": {
+          "compiler": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "distinct_translation_units": 2478,
+          "flags": {
+            "-O2": {
+              "compiled": 113,
+              "reused": 2365
+            },
+            "-Os": {
+              "compiled": 113,
+              "reused": 2365
+            }
+          }
+        },
+        "rustc": {
+          "compiler": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+          "distinct_translation_units": 1084,
+          "flags": {
+            "2": {
+              "reused": 1052,
+              "compiled": 32
+            }
+          }
+        }
+      }
+    }
+  },
+  "corrected_sobel": {
+    "tracked_study_input": "benchmarks/studies/ffmpeg/sobel_frames/rows.vive",
+    "tracked_input_outcome": "Both original and final Core loaders report the obsolete storage import.",
+    "measured_source_builder": "benchmarks/cases/ports/ffmpeg/video/sobel_rows/source.py",
+    "procedure": "sobel_icl",
+    "adapter": "The maintained benchmark builder removes the historical storage import before export.",
+    "emitted_c_text_bytes": {
+      "original": 14655,
+      "checkpoint": 25245,
+      "corrected": 17221
+    },
+    "independent_histories_per_profile": 51072,
+    "observations": [
+      "return",
+      "exact published prefix",
+      "source bytes",
+      "overlap refusal",
+      "destination canaries"
+    ],
+    "inputs": "Zero through 63-byte destinations, each input-row truncation mask and cutoff, independent and wrapping cursors, and aliases of each input with the output. A zero scale and finite bias give each completed pixel the independent expected value seven.",
+    "m5_profiles": [
+      "original, checkpoint and corrected Apple Clang -O3",
+      "corrected Apple Clang -Os"
+    ],
+    "xeon_profiles": [
+      "corrected Clang 18 -O3",
+      "corrected Clang 18 -Os",
+      "corrected GCC 13 fatal ASan/UBSan"
+    ]
+  },
+  "fresh_semantic_execution": {
+    "both_platforms": {
+      "normal_make_target": "make test-core-loops PYTHON=python3",
+      "ordered_transfer_strict_float_and_call_frames": 926,
+      "shared_span_reentry": "observe_spans executes a fitted call-containing loop followed by a short view. It observes partial writes and the refusal continuation after re-entry.",
+      "fixed_byte_reads": {
+        "complete_reference_frames": 4727,
+        "complete_native_c_frames_and_canaries": 14181,
+        "safe_rust_reads": 795
+      },
+      "rank_and_triangular_cases": 149,
+      "motion_reference_c_and_rust_histories": 1008,
+      "refusing_nest_reference_frames": 96,
+      "refusing_nest_native_frames": 288,
+      "public_core_spec": {
+        "fixtures": 226,
+        "expectations": {
+          "positive": 118,
+          "negative": 108
+        },
+        "bounded_oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "rust_host_inputs": 4
+      },
+      "surface": {
+        "source_revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+        "full_scalar_cases_through_core_reference_and_native_O0_O2": 391,
+        "edit_and_mutation_controls": "passed",
+        "exports": 26,
+        "reference_calls": 393,
+        "rust_calls": 393
+      }
+    },
+    "checked_prefix_histories_per_profile": 38364,
+    "m5_prefix_profiles": [
+      "Apple Clang -O3",
+      "Apple Clang -Os",
+      "Apple Clang fatal ASan/UBSan"
+    ],
+    "xeon_prefix_profiles": [
+      "Clang 18 -O3",
+      "Clang 18 -Os",
+      "GCC 13 -O3",
+      "GCC 13 -Os",
+      "GCC 13 fatal ASan/UBSan"
+    ],
+    "strict_float": {
+      "source_histories": 746,
+      "m5_complete_observations": 11936,
+      "m5_changed": 0,
+      "xeon_complete_observations": 12576,
+      "xeon_changed": 0,
+      "xeon_original_vs_retained_differences": 0,
+      "xeon_compiler_flag_profiles": {
+        "clang-18/plain": 2096,
+        "clang-18/fma": 2096,
+        "clang-18/explicit": 2096,
+        "gcc-13/plain": 2096,
+        "gcc-13/fma": 2096,
+        "gcc-13/explicit": 2096
+      }
+    },
+    "xeon_original_drivers": {
+      "completed": [
+        "prefix-clang-O3",
+        "prefix-clang-Os",
+        "prefix-gcc-O3",
+        "prefix-gcc-Os",
+        "prefix-asan-ubsan",
+        "finite-fma",
+        "finite-fma-asan",
+        "fp-state",
+        "audit",
+        "loop-suite",
+        "core-frames",
+        "host-views",
+        "linked-calls",
+        "native-ref",
+        "native-ref-sanitize",
+        "reverse-sanitize",
+        "read-span-rust",
+        "byte-predicates",
+        "strip-prefix",
+        "copy-runs",
+        "copy-edges",
+        "loop-version",
+        "repeated-stores",
+        "hash-churn",
+        "hash-constructor",
+        "surface-exports"
+      ],
+      "finite_fma_protected_entries_per_profile": 30000,
+      "finite_fma_admitted_per_profile": 26697,
+      "internal_and_public_copy_histories": 4736,
+      "protected_page_copy_calls": 5220,
+      "hash_churn_reference_histories": 32,
+      "forced_reserve_refusals": 120,
+      "hash_constructor_reference_histories": 78
+    }
+  },
+  "public_inspection": {
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 766,
+    "grammar_examples": 5,
+    "additional_cli_witnesses": 13,
+    "actual_worker_profiles": 16
+  },
+  "proof_audit": {
+    "command": "lake env lean Audit.lean",
+    "lean": "4.19.0",
+    "public_theorem_declarations": 9718,
+    "axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "platforms": [
+      "Apple M5 Max arm64",
+      "Intel Xeon Platinum 8573C x86-64 Linux"
+    ]
+  },
+  "normal_macos_tools": "The shared developer checkout rebuilt vive, nativeC and nativeRust with deployment target 14.0. Their observed outputs, including the benchmark-adapted Sobel export, match the source-pinned release SDK.",
+  "raw_source_host_groups": {
+    "m5": "work/2026-11-03/jeff-vive-sync-vive-optimizer-runtime-gaps/payloads/unified-loops-3b245f84b-m5-qualification",
+    "xeon": "work/2026-11-03/jeff-vive-sync-vive-optimizer-runtime-gaps/payloads/unified-loops-3b245f84b-xeon-qualification"
+  },
+  "scope": "The formal audit covers the Core theorem development. Native observations cover the stated inputs and target profiles. Runtime and compiler timing are retained in the paired benchmark cohorts."
+}
