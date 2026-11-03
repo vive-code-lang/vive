@@ -20,9 +20,9 @@ open Lean Vive.Core Vive.Core.Loops
     count := count + found.recurrences.size + found.accesses.size + (if found.trip.isSome then 1 else 0)
   return count
 
-@[noinline] private def inputFacts (program : Optimizer.Program) (root : String) : Nat := Id.run do
+@[noinline] private def inputFacts (program : Optimizer.Program) (root : String) (effects : EffectPlan) : Nat := Id.run do
   if program.procedures.all (·.loops.info.regions.isEmpty) then return 0
-  let words := Inputs.build program.graph root (some program.inputs)
+  let words := Inputs.build program.graph root (some program.inputs) (Lanes.Helpers.wordOutputs? effects)
   let mut count := 0
   for w in program.procedures do
     for region in w.loops.info.regions do count := count + (words.atHeader w.proc region).length
@@ -41,8 +41,10 @@ open Lean Vive.Core Vive.Core.Loops
     if (Ordered.select graph effects w.proc r f defs ordinary).isSome then count := count + 1
   return count
 
-@[noinline] private def lanes (effects : EffectPlan) (w : Optimizer.Procedure) : Nat :=
-  let candidates := (w.loops.info.regions.zip w.loops.facts).filterMap fun (r,f) => Lanes.plan? effects w.proc r f
+@[noinline] private def lanes (effects : EffectPlan) (w : Optimizer.Procedure)
+    (words : Region → List (Nat × UInt64)) : Nat :=
+  let candidates := (w.loops.info.regions.zip w.loops.facts).filterMap fun (r,f) =>
+    Lanes.plan? effects w.proc r f (words r)
   (Lanes.withBackings w.proc effects candidates).foldl (fun n plan => n + plan.spans.length) 0
 
 @[noinline] private def schedule (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure)
@@ -81,17 +83,19 @@ def main (args : List String) : IO Unit := do
   let graphInput ← IO.mkRef program.graph
   let programInput ← IO.mkRef program
   let effects := EffectPlan.build program.graph program.inputs
-  let words := Std.HashMap.ofList ((w.loops.info.regions.zip w.loops.facts).toList.map
-    fun (r,f) => (r.header, f.guards))
+  let known := Thunk.mk fun _ => Inputs.build program.graph root (some program.inputs) (Lanes.Helpers.wordOutputs? effects)
+  let words := Std.HashMap.ofList (w.loops.info.regions.toList.map fun r =>
+    (r.header, known.get.atHeader w.proc r))
+  let atHeader := fun (r : Region) => words.getD r.header []
   let rows := [
     ← clock rounds "topology" (do return topology (← input.get)),
-    ← clock rounds "root-literal-inputs" (do return inputFacts (← programInput.get) root),
+    ← clock rounds "root-literal-inputs" (do return inputFacts (← programInput.get) root effects),
     ← clock rounds "call-effects" (do return callEffects (← graphInput.get) program.inputs),
     ← clock rounds "scalar-facts" (do return scalarFacts (← input.get)),
     ← clock rounds "recipes" (do return recipes program.inputs (← input.get)),
     ← clock rounds "ordered-schedules" (do return ordered program.graph effects (← input.get)),
-    ← clock rounds "lane-schedules" (do return lanes effects (← input.get)),
-    ← clock rounds "affine-schedules" (do return schedule program.graph effects (← input.get) (fun r => words.getD r.header [])),
+    ← clock rounds "lane-schedules" (do return lanes effects (← input.get) atHeader),
+    ← clock rounds "affine-schedules" (do return schedule program.graph effects (← input.get) atHeader),
     ← clock rounds "selection" (do return selection (← input.get))]
   let members := w.loops.info.regions.foldl (fun n r => n + r.members.size) 0
   let spans := w.loops.facts.foldl (fun n f => n + f.accesses.size) 0
