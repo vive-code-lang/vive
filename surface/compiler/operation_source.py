@@ -176,15 +176,7 @@ def parse(source, *, source_name=None, result_mode='named'):
                         fail('S_TREE_SCOPE', 'word initializers cannot contain expressions', p.token)
                     p.take(';'); action = dict(kind='set', token=local, name=local.text, value=value)
                 else:
-                    p.take('('); bindings = {}
-                    if p.token.text != ')':
-                        while True:
-                            formal = p.name(); p.take(':'); actual = p.name()
-                            if formal.text in bindings:
-                                fail('S_DUPLICATE', 'duplicate explicit role binding', formal)
-                            bindings[formal.text] = actual.text
-                            if not p.accept(','): break
-                    p.take(')'); policy = p.take() if p.token.text == 'both' else None
+                    bindings = p.role_bindings(); policy = p.take() if p.token.text == 'both' else None
                     good = block(depth+1)
                     if policy:
                         if p.token.text == 'else':

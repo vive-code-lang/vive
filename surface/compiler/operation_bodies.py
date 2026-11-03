@@ -124,15 +124,7 @@ def parse_branches(p, name, *, syntax='continuation', allow_nested=False):
                     fail('S_BODY_SCOPE', 'only raw-word locals, exchange, drop and return are in this probe', token)
                 local = p.reference() if allow_nested else p.name()
                 if allow_nested and p.token.text == '(':
-                    has_nested = True; p.take('('); bindings = {}
-                    if p.token.text != ')':
-                        while True:
-                            formal = p.name(); p.take(':'); actual = p.name()
-                            if formal.text in bindings:
-                                fail('S_DUPLICATE', 'duplicate explicit role binding', formal)
-                            bindings[formal.text] = actual.text
-                            if not p.accept(','): break
-                    p.take(')'); policy = p.take() if p.token.text == 'both' else None
+                    has_nested = True; bindings = p.role_bindings(); policy = p.take() if p.token.text == 'both' else None
                     _, good = parse_actions(path+(len(actions),'ok'), depth+1)
                     if policy:
                         if p.token.text == 'else':

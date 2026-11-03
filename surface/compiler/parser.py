@@ -77,6 +77,22 @@ class Parser:
             fail('S_SYNTAX', 'expected an identifier', token)
         return self.take()
 
+    def role_bindings(self, duplicate_message='duplicate explicit role binding'):
+        self.take('(')
+        bindings = {}
+        if self.token.text != ')':
+            while True:
+                formal = self.name()
+                self.take(':')
+                actual = self.name()
+                if formal.text in bindings:
+                    fail('S_DUPLICATE', duplicate_message, formal)
+                bindings[formal.text] = actual.text
+                if not self.accept(','):
+                    break
+        self.take(')')
+        return bindings
+
     def integer(self):
         token = self.take()
         if not re.fullmatch(r'0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*', token.text):

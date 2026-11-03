@@ -100,14 +100,7 @@ def parse_declaration(p, module, name, *, start=None):
     p.take(')'); authored = 0
 
     def call(token):
-        p.take('('); bindings = {}
-        if p.token.text != ')':
-            while True:
-                formal = p.name(); p.take(':'); actual = p.name()
-                if formal.text in bindings: fail('S_DUPLICATE', 'duplicate explicit callee binding', formal)
-                bindings[formal.text] = actual.text
-                if not p.accept(','): break
-        p.take(')')
+        bindings = p.role_bindings('duplicate explicit callee binding')
         return dict(kind='call', token=token, bindings=bindings)
 
     def block(depth):
