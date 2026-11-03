@@ -1,142 +1,132 @@
 import byte_vector.vive
 import utf8_scalar.vive
 
-# Return the first non-ASCII byte or the end. The caller has already read an
-# ASCII lead. Checked word loads never cross the end of the byte view.
-private proc ascii_end in src:bytes start:word n:word next?:word ok = next err =
-  locals pos:word room:word mask:word lane:word other:word at:word
-  set pos start
+# Validate the prefix held in a big-endian word. Both byte descriptors use
+# this state machine. A scalar straddling a nonfinal window is retried at its
+# lead byte. On refusal, used is the valid prefix and error is the length of
+# the malformed subsequence, or zero for truncation at the actual input end.
+private proc utf8_window in val window:word val room:word used?:word error?:word ok = used err = used error
+  locals limit:word left:word lead:word width:word low:word high:word mask:word step:word shift:word consumed:word byte:word
+  select.lt limit room 8 room 8
+  set used 0
 scan:
-  sub room n pos
-  lt room 8 -> tail word_block
-word_block:
-  bytes.read mask src pos u64le else refused
-  and mask mask 0x8080808080808080
-  eq mask 0 -> first_clear hit
-first_clear:
-  lt room 32 -> advance_eight wide
-wide:
-  add at pos 8
-  bytes.read lane src at u64le else refused
-  add at at 8
-  bytes.read other src at u64le else refused
-  or lane lane other
-  add at at 8
-  bytes.read other src at u64le else refused
-  or lane lane other
-  and lane lane 0x8080808080808080
-  eq lane 0 -> advance_wide advance_eight
-advance_wide:
-  add pos pos 32
-  jump scan
-advance_eight:
-  add pos pos 8
-  jump scan
-hit:
-  ctz at mask
-  shr at at 3
-  add pos pos at
-  jump done
-tail:
-  lt pos n else done
-  bytes.load lane src pos else refused
-  lt lane 128 else done
-  add pos pos 1
-  jump tail
-done:
-  set next pos
-  return ok
-refused:
-  return err
-end
-
-# Decode a non-ASCII lead in the owned-byte window, including the special
-# second-byte bounds that exclude overlong forms and non-scalar values.
-private proc utf8_wide_lead in val lead:word width?:word low?:word high?:word ok = width low high err =
-  le lead 244 else bad
+  sub left limit used
+  eq left 0 -> complete first
+first:
+  shr lead window 56
+  lt lead 128 -> ascii classify
+ascii:
+  and mask window 0x8080808080808080
+  clz step mask
+  shr step step 3
+  select.lt step left step left step
+  jump advance
+classify:
+  set consumed 1
+  lt lead 194 -> malformed lead_ok
+lead_ok:
   set low 128
   set high 191
+  lt lead 224 -> pair wide
+pair:
+  set width 2
+  # Eight bytes can contain four complete two-byte scalars.
+  eq left 8 else continuation
+  and mask window 0xe0c0e0c0e0c0e0c0
+  eq mask 0xc080c080c080c080 else continuation
+  and mask window 0x1e001e001e001e00
+  sub mask mask 0x0100010001000100
+  and mask mask 0x8000800080008000
+  eq mask 0 else continuation
+  set used 8
+  return ok
+wide:
+  le lead 244 else malformed
   lt lead 240 -> three four
 three:
   set width 3
   select.eq low lead 224 160 low
   select.eq high lead 237 159 high
-  return ok
+  jump continuation
 four:
   set width 4
   select.eq low lead 240 144 low
   select.eq high lead 244 143 high
-  return ok
-bad:
-  return err
-end
-
-
-# A zero error length denotes an incomplete scalar at the end of the input.
-# An invalid lead consumes one byte. For a malformed continuation, error is
-# the length of the leading subsequence before it. Valid is the lead offset.
-proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
-  locals n:word mask:word next:word byte:word width:word low:word high:word consumed:word pos:word
-  bytes.len n src
-  set valid 0
-scan:
-  eq valid n -> done first_byte
-first_byte:
-  bytes.load byte src valid else truncated
-  lt byte 128 -> ascii_run classify
-ascii_run:
-  call ascii_end src valid n next else truncated
-  set valid next
-  drop next
-  eq valid n -> done high
-high:
-  bytes.load byte src valid else truncated
-classify:
-  set consumed 1
-  lt byte 194 -> malformed allowed
-allowed:
-  set low 128
-  set high 191
-  lt byte 224 -> two wider
-two:
-  add pos valid 1
-  lt pos n else truncated
-  bytes.load byte src pos else truncated
-  and mask byte 192
-  eq mask 128 else malformed
-  add valid pos 1
-  jump scan
-wider:
-  lt byte 240 -> three four_or_invalid
-three:
-  set width 3
-  select.eq low byte 224 160 low
-  select.eq high byte 237 159 high
-  jump second
-four_or_invalid:
-  le byte 244 else malformed
-  set width 4
-  select.eq low byte 240 144 low
-  select.eq high byte 244 143 high
-second:
-  add pos valid 1
 continuation:
-  lt pos n else truncated
-  bytes.load byte src pos else truncated
+  lt consumed left else exhausted
+  shl shift consumed 3
+  shl byte window shift
+  shr byte byte 56
   le low byte else malformed
   le byte high else malformed
   add consumed consumed 1
-  add pos pos 1
-  eq consumed width -> complete ordinary
+  eq consumed width -> scalar ordinary
 ordinary:
   set low 128
   set high 191
   jump continuation
-complete:
-  set valid pos
+scalar:
+  set step width
+advance:
+  add used used step
+  eq used limit -> complete more
+more:
+  shl shift step 3
+  shl window window shift
   jump scan
+exhausted:
+  lt limit room -> complete truncated
 malformed:
   set error consumed
+  return err
+truncated:
+  set error 0
+  return err
+complete:
+  return ok
+end
+
+private proc borrowed_prefix in src:bytes val pos:word val end:word val room:word window?:word ok = window err =
+  locals i:word shift:word byte:word acc:word
+  le 8 room -> full tail
+full:
+  bytes.read window src pos u64be ?
+  return ok
+tail:
+  set i pos
+  set shift 56
+  set acc 0
+next:
+  bytes.load byte src i ?
+  shl byte byte shift
+  or acc acc byte
+  add i i 1
+  eq i end -> done advance
+advance:
+  sub shift shift 8
+  jump next
+done:
+  set window acc
+  return ok
+end
+
+proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
+  locals n:word room:word window:word used:word
+  bytes.len n src
+  set valid 0
+scan:
+  eq valid n -> done read
+read:
+  sub room n valid
+  call borrowed_prefix src valid n room window else truncated
+  call utf8_window window room used error -> advance invalid
+advance:
+  add valid valid used
+  drop window
+  drop used
+  jump scan
+invalid:
+  add valid valid used
   return err
 truncated:
   set error 0
@@ -254,103 +244,22 @@ absent:
 end
 
 private proc validate_byte_vector in vec:ref<ByteVector> valid?:word error?:word ok = valid err = valid error
-  locals size:word window:word byte:word width:word low:word high:word room:word mask:word step:word next:word shift:word
+  locals n:word room:word window:word used:word
   set valid 0
-  call byte_vector_len vec size else truncated
+  call byte_vector_len vec n else truncated
 scan:
-  eq valid size -> done inspect
-inspect:
+  eq valid n -> done read
+read:
+  sub room n valid
   call byte_vector_prefix_word vec valid window else truncated
-  sub room size valid
-  shr byte window 56
-  lt byte 128 -> ascii nonascii
-ascii:
-  and mask window 0x8080808080808080
-  eq mask 0 -> ascii_word ascii_prefix
-ascii_prefix:
-  clz step mask
-  shr step step 3
-  le step 4 -> reuse_prefix ascii_advance
-reuse_prefix:
-  shl shift step 3
-  shl window window shift
-  add valid valid step
-  sub room room step
-  shr byte window 56
-  jump nonascii
-ascii_word:
-  le 32 room -> ascii_run tail
-tail:
-  select.lt step room 8 room 8
-ascii_advance:
-  add valid valid step
+  call utf8_window window room used error -> advance invalid
+advance:
+  add valid valid used
   drop window
+  drop used
   jump scan
-ascii_run:
-  call byte_vector_ascii_end vec valid next else truncated
-  set valid next
-  drop next
-  drop window
-  jump scan
-nonascii:
-  lt byte 194 -> bad_one lead
-lead:
-  lt byte 224 -> pair wide
-pair:
-  le 8 room else one_pair
-  # Each 16-bit lane must have a 110xxxxx lead and a 10xxxxxx tail.
-  and mask window 0xe0c0e0c0e0c0e0c0
-  eq mask 0xc080c080c080c080 else one_pair
-  # Exclude C0 and C1. Each masked lane is zero or at least 0x0200.
-  # Subtracting 0x0100 per lane sets its sign bit exactly when it was zero,
-  # even if the preceding subtraction borrowed.
-  and mask window 0x1e001e001e001e00
-  sub mask mask 0x0100010001000100
-  and mask mask 0x8000800080008000
-  eq mask 0 else one_pair
-  add valid valid 8
-  drop window
-  jump scan
-one_pair:
-  lt 1 room else truncated
-  shr byte window 48
-  and byte byte 192
-  eq byte 128 else bad_one
-  add valid valid 2
-  drop window
-  jump scan
-wide:
-  call utf8_wide_lead byte width low high else bad_one
-  lt 1 room else truncated
-  shr byte window 48
-  and byte byte 255
-  le low byte else bad_one
-  le byte high else bad_one
-  lt 2 room else truncated
-  shr byte window 40
-  and byte byte 192
-  eq byte 128 else bad_two
-  eq width 3 -> complete fourth
-fourth:
-  lt 3 room else truncated
-  shr byte window 32
-  and byte byte 192
-  eq byte 128 else bad_three
-complete:
-  add valid valid width
-  drop width
-  drop low
-  drop high
-  drop window
-  jump scan
-bad_one:
-  set error 1
-  return err
-bad_two:
-  set error 2
-  return err
-bad_three:
-  set error 3
+invalid:
+  add valid valid used
   return err
 truncated:
   set error 0
