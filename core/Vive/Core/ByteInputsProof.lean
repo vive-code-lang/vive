@@ -5,30 +5,24 @@ import Vive.Core.ReferenceHistory
 namespace Vive.Core.ByteInputs
 open Reference
 
-private theorem bound {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
-    ∃ a, v = .ok a ∧ f a = .ok y := by
-  cases v with
-  | error => contradiction
-  | ok a => exact ⟨a,rfl,h⟩
-
 /-- A successful byte store may write its shared region. It never rebinds a
     descriptor, including a descriptor of an overlapping read-only window. -/
 theorem store_preserves_slots {s : Slots} (executed : runOp policy s m (.byteStore d idx a layout) = .ok out) :
     out.slots = s := by
-  obtain ⟨view,_,next⟩ := bound executed
-  obtain ⟨v,_,next⟩ := bound next
-  obtain ⟨w,_,done⟩ := bound next
+  obtain ⟨view,_,next⟩ := Result.bind_ok executed
+  obtain ⟨v,_,next⟩ := Result.bind_ok next
+  obtain ⟨w,_,done⟩ := Result.bind_ok next
   dsimp only at done
   split at done
   · cases done; rfl
-  · obtain ⟨_,_,last⟩ := bound done
-    obtain ⟨_,_,finish⟩ := bound last
+  · obtain ⟨_,_,last⟩ := Result.bind_ok done
+    obtain ⟨_,_,finish⟩ := Result.bind_ok last
     cases finish; rfl
 
 theorem load_preserves_other {s : Slots} (executed : runOp policy s m (.byteLoad d src idx layout) = .ok out)
     (other : i ≠ d) : out.slots[i]? = s[i]? := by
-  obtain ⟨view,_,next⟩ := bound executed
-  obtain ⟨v,_,done⟩ := bound next
+  obtain ⟨view,_,next⟩ := Result.bind_ok executed
+  obtain ⟨v,_,done⟩ := Result.bind_ok next
   dsimp only at done
   split at done <;> cases done
   · rfl

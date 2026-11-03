@@ -12,11 +12,11 @@ private theorem header_eq (same : t[i]? = s[i]?) : header t i = header s i := by
 
 private theorem store_header {s : Slots} (raw : runOp policy s m (.store d idx value) = .ok out) :
     header out.slots i = header s i := by
-  obtain ⟨v,stored,next⟩ := bind_ok raw
+  obtain ⟨v,stored,next⟩ := Result.bind_ok raw
   cases v <;> try contradiction
   case owner id cells =>
-    obtain ⟨pos,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨pos,_,next⟩ := Result.bind_ok next
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done
     · rfl
     · by_cases hit : i = d

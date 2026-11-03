@@ -54,7 +54,7 @@ private theorem operation (h : Valid f s) (raw : runOp policy s m op = .ok out) 
     simp only [transfer]
     split
     · rename_i hit
-      obtain ⟨x,read,done⟩ := bind_ok raw
+      obtain ⟨x,read,done⟩ := Result.bind_ok raw
       cases done
       exact inserted keep (assigned (known_fits h hit read))
     · exact keep
@@ -63,8 +63,8 @@ private theorem operation (h : Valid f s) (raw : runOp policy s m op = .ok out) 
     case ashr width =>
       cases width <;> try exact keep
       all_goals
-        obtain ⟨x,_,more⟩ := bind_ok raw
-        obtain ⟨y,_,done⟩ := bind_ok more
+        obtain ⟨x,_,more⟩ := Result.bind_ok raw
+        obtain ⟨y,_,done⟩ := Result.bind_ok more
         cases done
         apply inserted keep
         apply assigned

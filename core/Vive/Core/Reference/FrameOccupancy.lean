@@ -56,22 +56,22 @@ private theorem unchanged {action : Result Check.Live}
 private theorem checked_drop (admitted : Check.effect p d s (.drop i) = .ok (yes,no)) :
     yes = s.set! i .vacant ∧ no = s := by
   have ⟨ran,rest⟩ := unchanged admitted
-  obtain ⟨_,_,final⟩ := bind_ok ran
+  obtain ⟨_,_,final⟩ := Result.bind_ok ran
   exact ⟨(Except.ok.inj final).symm, rest⟩
 
 private theorem checked_alloc (admitted : Check.effect p d s (.alloc i arg) = .ok (yes,no)) :
     yes = s.set! i .live ∧ no = s := by
   have ⟨ran,rest⟩ := unchanged admitted
-  obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨_,_,final⟩ := bind_ok ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨_,_,final⟩ := Result.bind_ok ran
   exact ⟨(Except.ok.inj final).symm, rest⟩
 
 private theorem checked_move (admitted : Check.effect p d s (.move src dst) = .ok (yes,no)) :
     no = s ∧ ∃ state : SlotState, state.present = some true ∧
       yes = (s.set! src .vacant).set! dst state := by
   have ⟨ran,rest⟩ := unchanged admitted
-  obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   refine ⟨rest,?_⟩
   cases root : (Check.slotAt d dst).loanFrom with
   | none =>
@@ -79,24 +79,24 @@ private theorem checked_move (admitted : Check.effect p d s (.move src dst) = .o
     exact ⟨.live, rfl, (Except.ok.inj ran).symm⟩
   | some rootName =>
     simp only [root] at ran
-    obtain ⟨parent,_,ran⟩ := bind_ok ran
+    obtain ⟨parent,_,ran⟩ := Result.bind_ok ran
     cases companion : (Check.slotAt d dst).secondView with
     | none =>
       simp only [companion] at ran
-      obtain ⟨_,_,ran⟩ := bind_ok ran
-      obtain ⟨_,_,final⟩ := bind_ok ran
+      obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+      obtain ⟨_,_,final⟩ := Result.bind_ok ran
       exact ⟨.borrowed parent, rfl, (Except.ok.inj final).symm⟩
     | some other =>
       simp only [companion] at ran
-      obtain ⟨second,_,ran⟩ := bind_ok ran
-      obtain ⟨_,_,final⟩ := bind_ok ran
+      obtain ⟨second,_,ran⟩ := Result.bind_ok ran
+      obtain ⟨_,_,final⟩ := Result.bind_ok ran
       exact ⟨.paired parent second, rfl, (Except.ok.inj final).symm⟩
 
 theorem move (h : Realizes s slots) (typed : Check.effect p d s (.move src dst) = .ok (yes,no))
     (ran : runOp policy slots mem (.move src dst) = .ok out) :
     Realizes (if out.ok then yes else no) out.slots := by
   obtain ⟨_,state,occupied,after⟩ := checked_move typed
-  obtain ⟨value,_,result⟩ := bind_ok ran
+  obtain ⟨value,_,result⟩ := Result.bind_ok ran
   cases result
   rw [after]
   exact (h.put src .vacant none rfl).put dst state (some value) occupied
@@ -105,7 +105,7 @@ theorem drop (h : Realizes s slots) (typed : Check.effect p d s (.drop i) = .ok 
     (ran : runOp policy slots mem (.drop i) = .ok out) :
     Realizes (if out.ok then yes else no) out.slots := by
   obtain ⟨after,_⟩ := checked_drop typed
-  obtain ⟨_,_,result⟩ := bind_ok ran
+  obtain ⟨_,_,result⟩ := Result.bind_ok ran
   cases result
   rw [after]
   exact h.put i .vacant none rfl
@@ -148,8 +148,8 @@ private theorem entry_bits {xs : List Slot} (ran : xs.mapM (Check.entrySlot d) =
   | nil => cases ran; rfl
   | cons slot rest ih =>
     rw [List.mapM_cons] at ran
-    obtain ⟨state,head,remaining⟩ := bind_ok ran
-    obtain ⟨states,tail,done⟩ := bind_ok remaining
+    obtain ⟨state,head,remaining⟩ := Result.bind_ok ran
+    obtain ⟨states,tail,done⟩ := Result.bind_ok remaining
     cases done
     simp only [List.map_cons, entry_present head, ih tail]
 
@@ -173,16 +173,16 @@ private theorem checkedEach {items : List α} {body : α → PUnit → Result (F
   | nil => simp
   | cons head tail ih =>
     rw [List.forIn_cons] at ran
-    obtain ⟨step,checked,rest⟩ := bind_ok ran
+    obtain ⟨step,checked,rest⟩ := Result.bind_ok ran
     obtain ⟨rfl,holds⟩ := visit head step checked
     exact List.forall_mem_cons.mpr ⟨holds,ih rest⟩
 
 theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
     ∀ slot ∈ d.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true := by
   unfold Check.checkSlotDeclarations at ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨u,locals,_⟩ := bind_ok ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨u,locals,_⟩ := Result.bind_ok ran
   cases u
   refine checkedEach (duty := fun slot : Slot => slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true) ?_ locals
   intro slot step good
@@ -284,11 +284,11 @@ private theorem compare (h : Realizes s slots) (typed : Check.effect p d s (.cmp
     (ran : runOp policy slots mem (.cmp cmp a b) = .ok out) :
     Realizes (if out.ok then yes else no) out.slots := by
   have ⟨action, refused⟩ := unchanged typed
-  obtain ⟨_,_,action⟩ := bind_ok action
-  obtain ⟨_,_,last⟩ := bind_ok action
+  obtain ⟨_,_,action⟩ := Result.bind_ok action
+  obtain ⟨_,_,last⟩ := Result.bind_ok action
   have success : yes = s := (Except.ok.inj last).symm
-  obtain ⟨x,_,ran⟩ := bind_ok ran
-  obtain ⟨y,_,result⟩ := bind_ok ran
+  obtain ⟨x,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨y,_,result⟩ := Result.bind_ok ran
   cases result
   simp only [success, refused, ite_self]
   exact h
@@ -308,12 +308,12 @@ private theorem Transfer.preserve (opKind : Transfer op) (before : Realizes s sl
   | compare => exact ⟨FrameOccupancy.compare before typed ran, Or.inr rfl⟩
   | move =>
     refine ⟨FrameOccupancy.move before typed ran, Or.inl ?_⟩
-    obtain ⟨_,_,done⟩ := bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
     cases done
     rfl
   | drop =>
     refine ⟨FrameOccupancy.drop before typed ran, Or.inl ?_⟩
-    obtain ⟨_,_,done⟩ := bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
     cases done
     rfl
 

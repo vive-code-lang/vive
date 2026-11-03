@@ -170,9 +170,9 @@ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List
   | nil => intro _ _ _ _ done; cases done; exact ⟨rfl, fun _ _ outside => ⟨rfl, outside⟩, fun _ _ _ live => live⟩
   | cons w ws ih =>
     intro initial parents actual kept done
-    obtain ⟨parent,_,next⟩ := bind_ok done
-    obtain ⟨a,_,next⟩ := bind_ok next
-    obtain ⟨n,_,next⟩ := bind_ok next
+    obtain ⟨parent,_,next⟩ := Result.bind_ok done
+    obtain ⟨a,_,next⟩ := Result.bind_ok next
+    obtain ⟨n,_,next⟩ := Result.bind_ok next
     cases narrowed : parent.window a.toNat n.toNat with
     | none => simp [narrowed,pure,Except.pure] at next
     | some child =>
@@ -213,7 +213,7 @@ theorem Reference.prepare_whole_source {v : Value} {j : Nat} (done : prepareCall
 
 private theorem view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
     slots[i]! = some (.byteView v) := by
-  obtain ⟨value,live,done⟩ := bind_ok h
+  obtain ⟨value,live,done⟩ := Result.bind_ok h
   cases value <;> try contradiction
   case byteView other =>
     cases done
@@ -244,9 +244,9 @@ private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
   | nil => intro _ _ _ _ done atSlot parents views; cases done; exact ⟨⟨atSlot,parents⟩,views⟩
   | cons w ws ih =>
     intro initial parents actual kept done atSlot saved views
-    obtain ⟨parent,read,next⟩ := bind_ok done
-    obtain ⟨a,_,next⟩ := bind_ok next
-    obtain ⟨n,_,next⟩ := bind_ok next
+    obtain ⟨parent,read,next⟩ := Result.bind_ok done
+    obtain ⟨a,_,next⟩ := Result.bind_ok next
+    obtain ⟨n,_,next⟩ := Result.bind_ok next
     cases narrowed : parent.window a.toNat n.toNat with
     | none => simp [narrowed,pure,Except.pure] at next
     | some child =>

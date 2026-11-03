@@ -24,12 +24,6 @@ private theorem CallHistory.declared (path : CallHistory p faulty proc outer) : 
   | entry found _ => exact List.mem_of_find?_eq_some (by simpa using found)
   | call _ found _ _ _ _ _ => exact List.mem_of_find?_eq_some (by simpa using found)
 
-private theorem bind_ok {action : Result α} {f : α → Result β} {value : β}
-    (ok : (action >>= f) = .ok value) : ∃ x, action = .ok x ∧ f x = .ok value := by
-  cases action with
-  | error msg => cases ok
-  | ok x => exact ⟨x,rfl,ok⟩
-
 private theorem map_names {action : α → Result β} {xs : List α} {ys : List β}
     {source : α → String} {target : β → String}
     (mapped : xs.mapM action = .ok ys)
@@ -41,26 +35,26 @@ private theorem map_names {action : α → Result β} {xs : List α} {ys : List 
     simp [← eq]
   | cons x xs ih =>
     rw [List.mapM_cons] at mapped
-    obtain ⟨y,got,tail⟩ := bind_ok mapped
-    obtain ⟨rest,scanned,returned⟩ := bind_ok tail
+    obtain ⟨y,got,tail⟩ := Result.bind_ok mapped
+    obtain ⟨rest,scanned,returned⟩ := Result.bind_ok tail
     have eq : y :: rest = ys := Except.ok.inj returned
     simp only [← eq,List.map_cons,preserved x y got,ih scanned]
 
 /-- Inference returns exactly one row per procedure, in declaration order. -/
 theorem summary_names (inferred : Analysis.summaries p faulty = .ok known) :
     known.map Prod.fst = p.procs.map (·.decl.name) := by
-  obtain ⟨bodies,prepared,solved⟩ := bind_ok inferred
+  obtain ⟨bodies,prepared,solved⟩ := Result.bind_ok inferred
   have fixed := close_fixed solved
   have sources : bodies.map (fun pair => pair.1.decl.name) = p.procs.map (·.decl.name) := by
     apply map_names prepared
     intro proc pair atProc
-    obtain ⟨_,_,returned⟩ := bind_ok atProc
+    obtain ⟨_,_,returned⟩ := Result.bind_ok atProc
     obtain rfl := Except.ok.inj returned
     rfl
   refine Eq.trans (?_ : known.map Prod.fst = bodies.map (fun pair => pair.1.decl.name)) sources
   apply map_names fixed
   rintro ⟨proc,sites⟩ row atProc
-  obtain ⟨_,_,returned⟩ := bind_ok atProc
+  obtain ⟨_,_,returned⟩ := Result.bind_ok atProc
   obtain rfl := Except.ok.inj returned
   rfl
 

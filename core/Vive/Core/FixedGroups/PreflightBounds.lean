@@ -127,7 +127,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
   cases op <;> try (simp [advance?] at accepted)
   case set d a =>
     subst next
-    obtain ⟨w,read,done⟩ := bind_ok raw
+    obtain ⟨w,read,done⟩ := Result.bind_ok raw
     cases done
     apply valid.put
     intro term atArg
@@ -135,7 +135,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
     rfl
   case len d view =>
     subst next
-    obtain ⟨n,read,done⟩ := bind_ok raw
+    obtain ⟨n,read,done⟩ := Result.bind_ok raw
     cases done
     apply valid.put
     intro term known
@@ -161,7 +161,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
         by_cases bounded : bits < 64
         · simp [advance?,bounded] at accepted
           subst next
-          obtain ⟨w,read,more⟩ := bind_ok raw
+          obtain ⟨w,read,more⟩ := Result.bind_ok raw
           have literal : readArg s (.lit bits) = .ok bits := rfl
           simp [literal,bind,Except.bind,pure,Except.pure] at more
           cases more
@@ -176,7 +176,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
       · simp [advance?,zero] at accepted
       · simp [advance?,zero] at accepted
         subst next
-        obtain ⟨w,read,more⟩ := bind_ok raw
+        obtain ⟨w,read,more⟩ := Result.bind_ok raw
         have literal : readArg s (.lit divisor) = .ok divisor := rfl
         simp [literal,zero,bind,Except.bind,pure,Except.pure] at more
         cases more

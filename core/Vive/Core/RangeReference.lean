@@ -174,80 +174,80 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
   case byteLoad dst src idx layout =>
-    obtain ⟨_,_,next⟩ := bind_ok raw
-    obtain ⟨_,_,done⟩ := bind_ok next
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other dst _
   case octetLoad dst src idx layout =>
-    obtain ⟨view,_,next⟩ := bind_ok raw
+    obtain ⟨view,_,next⟩ := Result.bind_ok raw
     cases view <;> try contradiction
     case slice cells start stop =>
-      obtain ⟨_,_,done⟩ := bind_ok next
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
       dsimp only at done
       split at done
       · cases done; cases known; exact fun _ _ => rfl
-      · obtain ⟨_,_,lanes⟩ := bind_ok done
-        obtain ⟨_,_,finish⟩ := bind_ok lanes
+      · obtain ⟨_,_,lanes⟩ := Result.bind_ok done
+        obtain ⟨_,_,finish⟩ := Result.bind_ok lanes
         cases finish; cases known; exact set_other dst _
   case byteStore dst idx arg layout =>
-    obtain ⟨_,_,next⟩ := bind_ok raw
-    obtain ⟨_,_,next⟩ := bind_ok next
-    obtain ⟨_,_,done⟩ := bind_ok next
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done
     · cases done; exact fun _ _ => rfl
-    · obtain ⟨_,_,last⟩ := bind_ok done
-      obtain ⟨_,_,finish⟩ := bind_ok last
+    · obtain ⟨_,_,last⟩ := Result.bind_ok done
+      obtain ⟨_,_,finish⟩ := Result.bind_ok last
       cases finish; exact fun _ _ => rfl
   case set d a =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
   case scalar d form =>
-    obtain ⟨result,_,done⟩ := bind_ok raw
+    obtain ⟨result,_,done⟩ := Result.bind_ok raw
     cases result <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case countZeros side d a =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
   case bin fn d a b | equalWordSlices d a b =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     cases done; cases known; exact set_other d _
   case divmod q rem a b =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_pair_other q rem _ _
   case cmp fn a b =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     cases done; exact fun _ _ => rfl
   case lookup d table =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases found : table.words[v.toNat]? <;> simp [found,pure,Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case select fn d a b yes no =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
-    obtain ⟨w,_,next⟩ := bind_ok next
-    obtain ⟨k,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨w,_,next⟩ := Result.bind_ok next
+    obtain ⟨k,_,done⟩ := Result.bind_ok next
     cases done; cases known; exact set_other d _
   case move src dst =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_pair_other src dst _ _
   case pack dst fields =>
-    obtain ⟨values,_,done⟩ := bind_ok raw
+    obtain ⟨values,_,done⟩ := Result.bind_ok raw
     cases done; cases known
     intro i outside
     simp only [List.mem_cons,not_or] at outside
     rw [set_other dst _ i (by simpa using outside.1)]
     exact moved_other s fields i outside.2
   case unpack src fields =>
-    obtain ⟨value,_,done⟩ := bind_ok raw
+    obtain ⟨value,_,done⟩ := Result.bind_ok raw
     cases value <;> try contradiction
     case record vs =>
       cases done; cases known
@@ -258,92 +258,92 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       obtain ⟨field,v⟩ := pair
       exact outside.2 (equal ▸ (List.of_mem_zip member).1)
   case drop d =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
   case load d src a =>
-    obtain ⟨cells,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,done⟩ := bind_ok next
+    obtain ⟨cells,_,next⟩ := Result.bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok next
     cases found : cells[v.toNat]? <;> simp [found,pure,Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case store d idx arg =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
     cases v <;> try contradiction
-    obtain ⟨i,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨i,_,next⟩ := Result.bind_ok next
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case copyWithin d first stop dest =>
-    obtain ⟨⟨_, live⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, next⟩ := bind_ok next
-    obtain ⟨c, _, done⟩ := bind_ok next
+    obtain ⟨⟨_, live⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, next⟩ := Result.bind_ok next
+    obtain ⟨c, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.copyWithin live a.toNat b.toNat c.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case copyFromSlice d first stop src =>
-    obtain ⟨⟨_, live⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, next⟩ := bind_ok next
-    obtain ⟨source, _, done⟩ := bind_ok next
+    obtain ⟨⟨_, live⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, next⟩ := Result.bind_ok next
+    obtain ⟨source, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.copyFromSlice live a.toNat b.toNat source <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case appendSlice d src =>
-    obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
-    obtain ⟨source, _, done⟩ := bind_ok next
+    obtain ⟨⟨cap, live⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨source, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.appendSlice live cap source <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case smoveWithin d first stop dest =>
-    obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, next⟩ := bind_ok next
-    obtain ⟨c, _, done⟩ := bind_ok next
+    obtain ⟨⟨_, cells⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, next⟩ := Result.bind_ok next
+    obtain ⟨c, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.moveWithin cells a.toNat b.toNat c.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case srotate d first cut stop =>
-    obtain ⟨⟨_, cells⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, next⟩ := bind_ok next
-    obtain ⟨c, _, done⟩ := bind_ok next
+    obtain ⟨⟨_, cells⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, next⟩ := Result.bind_ok next
+    obtain ⟨c, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.rotateOccupied cells a.toNat b.toNat c.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case extendWithin d first stop =>
-    obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, done⟩ := bind_ok next
+    obtain ⟨⟨cap, live⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.extendWithin live cap a.toNat b.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case reverseRange d first count =>
-    obtain ⟨⟨cap, live⟩, _, next⟩ := bind_ok raw
-    obtain ⟨a, _, next⟩ := bind_ok next
-    obtain ⟨b, _, done⟩ := bind_ok next
+    obtain ⟨⟨cap, live⟩, _, next⟩ := Result.bind_ok raw
+    obtain ⟨a, _, next⟩ := Result.bind_ok next
+    obtain ⟨b, _, done⟩ := Result.bind_ok next
     cases found : IndexedBuffer.reverseRange live a.toNat b.toNat <;>
       simp [found, pure, Except.pure] at done <;> subst out <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
   case smask d arr start =>
-    obtain ⟨⟨_,_⟩,_,first⟩ := bind_ok raw
-    obtain ⟨_,_,done⟩ := bind_ok first
+    obtain ⟨⟨_,_⟩,_,first⟩ := Result.bind_ok raw
+    obtain ⟨_,_,done⟩ := Result.bind_ok first
     cases done; cases known; exact set_other d _
   case sfind d arr start limit =>
-    obtain ⟨⟨_,_⟩,_,first⟩ := bind_ok raw
-    obtain ⟨_,_,second⟩ := bind_ok first
-    obtain ⟨_,_,done⟩ := bind_ok second
+    obtain ⟨⟨_,_⟩,_,first⟩ := Result.bind_ok raw
+    obtain ⟨_,_,second⟩ := Result.bind_ok first
+    obtain ⟨_,_,done⟩ := Result.bind_ok second
     cases done; cases known; exact set_other d _
   case len d src =>
-    obtain ⟨n,_,done⟩ := bind_ok raw
+    obtain ⟨n,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
 
 theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
@@ -355,21 +355,21 @@ theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     | some changed => exact writes (reference_writes raw known)
   cases op <;> try exact ordinary
   case cmp fn a b =>
-    obtain ⟨v,left,next⟩ := bind_ok raw
-    obtain ⟨w,right,done⟩ := bind_ok next
+    obtain ⟨v,left,next⟩ := Result.bind_ok raw
+    obtain ⟨w,right,done⟩ := Result.bind_ok next
     cases done
     exact compare_permits r fn a b left right
   case store dst idx value =>
-    obtain ⟨v,stored,next⟩ := bind_ok raw
+    obtain ⟨v,stored,next⟩ := Result.bind_ok raw
     cases v <;> try contradiction
-    obtain ⟨i,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨i,_,next⟩ := Result.bind_ok next
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done
     · simp [Rule.effect,writtenSlots,Rule.writes,Effect.permits]
     · obtain ⟨_,idx,lim,test,len⟩ := writes (r := r) (set_other (s := s) dst _)
       exact ⟨fun _ => store_length stored _,idx,lim,test,len⟩
   case len d src =>
-    obtain ⟨n,read,done⟩ := bind_ok raw
+    obtain ⟨n,read,done⟩ := Result.bind_ok raw
     cases done
     obtain ⟨len,idx,lim,other,_⟩ := writes (r := r) (set_other (s := s) d (some (.word n.toUInt64)))
     refine ⟨len,idx,lim,other,?_⟩

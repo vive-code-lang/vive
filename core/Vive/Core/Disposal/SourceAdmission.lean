@@ -4,12 +4,6 @@ import Vive.Core.Disposal.Admission
 
 namespace Vive.Core.Disposal
 
-private theorem bind_success {x : Result α} {next : α → Result β} {value : β}
-    (result : (x >>= next) = .ok value) : ∃ a, x = .ok a ∧ next a = .ok value := by
-  cases x with
-  | error e => cases result
-  | ok a => exact ⟨a,rfl,result⟩
-
 /-- The exact graph and instance list on which the source checker completed both safety passes. -/
 def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
   ∃ sources instances, raw.methodInstances = .ok instances ∧
@@ -26,42 +20,42 @@ private theorem intern_methods (p : Checked) : (ByteLiterals.intern p).methods =
 theorem checked_safety_image {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
     ∃ safe visits, SafetyImage checked safe visits := by
   unfold check withChecked withCheckedBindings at accepted
-  obtain ⟨sources,_,h⟩ := bind_success accepted
-  obtain ⟨⟨expanded,workers,authored,residents⟩,_,h⟩ := bind_success h
-  obtain ⟨scope,_,h⟩ := bind_success h
-  obtain ⟨residentEdits,_,h⟩ := bind_success h
-  obtain ⟨bodies,_,h⟩ := bind_success h
-  obtain ⟨records,_,h⟩ := bind_success h
-  obtain ⟨sourceMethods,_,h⟩ := bind_success h
-  cases authored <;> obtain ⟨methods,_,h⟩ := bind_success h
+  obtain ⟨sources,_,h⟩ := Result.bind_ok accepted
+  obtain ⟨⟨expanded,workers,authored,residents⟩,_,h⟩ := Result.bind_ok h
+  obtain ⟨scope,_,h⟩ := Result.bind_ok h
+  obtain ⟨residentEdits,_,h⟩ := Result.bind_ok h
+  obtain ⟨bodies,_,h⟩ := Result.bind_ok h
+  obtain ⟨records,_,h⟩ := Result.bind_ok h
+  obtain ⟨sourceMethods,_,h⟩ := Result.bind_ok h
+  cases authored <;> obtain ⟨methods,_,h⟩ := Result.bind_ok h
   all_goals
-    obtain ⟨withoutErr,_,h⟩ := bind_success h
-    obtain ⟨procs,_,h⟩ := bind_success h
+    obtain ⟨withoutErr,_,h⟩ := Result.bind_ok h
+    obtain ⟨procs,_,h⟩ := Result.bind_ok h
     generalize ready : ByteLiterals.intern ({ records, procs, methods, residentEdits } : Checked) = raw at h
     have aligned : raw.methods = methods := by rw [← ready,intern_methods]
     cases use : methods.any (·.2.hasDefault) with
     | false =>
       simp only [use,Bool.false_eq_true,if_false,pure_bind] at h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨instances,enumerated,h⟩ := bind_success h
-      obtain ⟨_,disposed,h⟩ := bind_success h
-      obtain ⟨_,parallel,h⟩ := bind_success h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨_,_,returned⟩ := bind_success h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
+      obtain ⟨_,disposed,h⟩ := Result.bind_ok h
+      obtain ⟨_,parallel,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
       exact ⟨raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],disposed,parallel⟩
     | true =>
       simp only [use,if_true,pure_bind] at h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨instances,enumerated,h⟩ := bind_success h
-      obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := bind_success h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨_,disposed,h⟩ := bind_success h
-      obtain ⟨_,parallel,h⟩ := bind_success h
-      obtain ⟨_,_,h⟩ := bind_success h
-      obtain ⟨_,_,returned⟩ := bind_success h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
+      obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨_,disposed,h⟩ := Result.bind_ok h
+      obtain ⟨_,parallel,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
       exact ⟨safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,disposed,parallel⟩
@@ -91,7 +85,7 @@ theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
   obtain ⟨_,_,_,_,disposed,_⟩ := image
   unfold checkDisposal at disposed
   simp only [enabled,Bool.not_true,Bool.false_eq_true,if_false,pure_bind] at disposed
-  obtain ⟨faulty,restrictions,_⟩ := bind_success disposed
+  obtain ⟨faulty,restrictions,_⟩ := Result.bind_ok disposed
   exact ⟨faulty,restrictions⟩
 
 /-- Every selected local disposal in this image excludes a resource along any finite

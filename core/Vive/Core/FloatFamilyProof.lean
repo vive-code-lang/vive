@@ -3,12 +3,6 @@ import Vive.Core.Check.Parameters
 /-! Selection of the two concrete procedures checked for a private float family. -/
 namespace Vive.Core.FloatFamilies
 
-private theorem successBind {ε α β : Type} {source : Except ε α} {k : α → Except ε β} {b : β}
-    (h : (source >>= k) = .ok b) : ∃ a, source = .ok a ∧ k a = .ok b := by
-  cases source with
-  | error _ => cases h
-  | ok a => exact ⟨a, rfl, h⟩
-
 private theorem successAt {α : Type} {source : Result α} {v : α} {location : String}
     (h : problemAt location source = .ok v) : source = .ok v := by
   cases source with
@@ -132,10 +126,10 @@ private theorem emittedBodies (scope : ProcedureScope) (d : Proc) (bodies : List
       p32.body = prepared.map (specializeLine t .binary32) ∧
       p64.body = prepared.map (specializeLine t .binary64) := by
   unfold Check.floatImplementations at h
-  obtain ⟨t, ht, h⟩ := successBind h
-  obtain ⟨lines, prepared, h⟩ := successBind h
+  obtain ⟨t, ht, h⟩ := Result.bind_ok h
+  obtain ⟨lines, prepared, h⟩ := Result.bind_ok h
   have params : d.params = [t] := by
-    obtain ⟨_, _, h₁⟩ := successBind (successAt ht)
+    obtain ⟨_, _, h₁⟩ := Result.bind_ok (successAt ht)
     by_cases admitted : (d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
         d.foreignSymbol.isNone && d.byteMap.isNone && d.tabulate.isNone) = true
     · simp only [admitted, if_true, pure_bind] at h₁
@@ -146,7 +140,7 @@ private theorem emittedBodies (scope : ProcedureScope) (d : Proc) (bodies : List
         | cons _ _ => simp [shape] at h₁
         | nil =>
           simp only [shape] at h₁
-          obtain ⟨_, _, ret⟩ := successBind h₁
+          obtain ⟨_, _, ret⟩ := Result.bind_ok h₁
           have eq : a = t := Except.ok.inj ret
           exact congrArg (fun name => [name]) eq
     · simp [admitted] at h₁

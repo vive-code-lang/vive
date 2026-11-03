@@ -114,7 +114,7 @@ private theorem alloc_sound (valid : Valid cap fs s) (raw : runOp policy s m (.a
     The observed word can wrap when a mathematical length exceeds UInt64.max. -/
 private theorem length_sound (raw : runOp policy s m (.len cap src) = .ok out) (apart : src ≠ cap) :
     Holds cap src out.slots := by
-  obtain ⟨size,measured,done⟩ := bind_ok raw
+  obtain ⟨size,measured,done⟩ := Result.bind_ok raw
   cases done
   intro n h read seen
   have stayed := header_eq (Range.set_other (s := s) cap (some (.word size.toUInt64)) src (by simpa using apart))

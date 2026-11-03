@@ -190,7 +190,7 @@ theorem reference_step {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p
   have permit := selected_at hit atPC
   cases op <;> try exact False.elim (Bool.false_ne_true permit)
   case set d a =>
-    obtain ⟨x,read,done⟩ := bind_ok run; cases done
+    obtain ⟨x,read,done⟩ := Result.bind_ok run; cases done
     obtain ⟨u,seen,operand⟩ := frame.read read
     have pair : agrees (d == i) x u := by
       by_cases used : names i a
@@ -200,24 +200,24 @@ theorem reference_step {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p
     exact ⟨⟨true,t.set! d (some (.word u)),mem⟩,by simp [runOp,seen,bind,pure,Except.bind,Except.pure],
       rfl,rfl,frame.write pair⟩
   case bin f d a b =>
-    obtain ⟨x,left,more⟩ := bind_ok run; obtain ⟨y,right,done⟩ := bind_ok more; cases done
+    obtain ⟨x,left,more⟩ := Result.bind_ok run; obtain ⟨y,right,done⟩ := Result.bind_ok more; cases done
     obtain ⟨u,lu,first⟩ := frame.read left; obtain ⟨v,rv,second⟩ := frame.read right
     exact ⟨⟨true,t.set! d (some (.word (f.eval u v))),mem⟩,by simp [runOp,lu,rv,bind,pure,Except.bind,Except.pure],rfl,rfl,
       frame.write (bin_agrees permit first second)⟩
   case cmp f a b =>
-    obtain ⟨x,left,more⟩ := bind_ok run; obtain ⟨y,right,done⟩ := bind_ok more; cases done
+    obtain ⟨x,left,more⟩ := Result.bind_ok run; obtain ⟨y,right,done⟩ := Result.bind_ok more; cases done
     obtain ⟨u,lu,first⟩ := frame.read left; obtain ⟨v,rv,second⟩ := frame.read right
     obtain ⟨ac,bc⟩ : names i a = false ∧ names i b = false := by simpa [permits] using permit
     cases operand_exact first ac; cases operand_exact second bc
     exact ⟨⟨f.eval x y,t,mem⟩,by simp [runOp,lu,rv,bind,pure,Except.bind,Except.pure],rfl,rfl,frame⟩
   case len d src =>
-    obtain ⟨n,len,done⟩ := bind_ok run; cases done
+    obtain ⟨n,len,done⟩ := Result.bind_ok run; cases done
     have away : src ≠ i := Ne.symm (by simpa [permits] using permit)
     have same : readLength t mem src = readLength s mem src := by simp only [readLength,liveAt,frame.other away]
     exact ⟨⟨true,t.set! d (some (.word n.toUInt64)),mem⟩,by simp [runOp,same,len,bind,pure,Except.bind,Except.pure],
       rfl,rfl,frame.write (exact_agrees rfl)⟩
   case byteLoad d src index layout =>
-    obtain ⟨view,read,more⟩ := bind_ok run; obtain ⟨x,idx,done⟩ := bind_ok more
+    obtain ⟨view,read,more⟩ := Result.bind_ok run; obtain ⟨x,idx,done⟩ := Result.bind_ok more
     obtain ⟨away,ac⟩ : i ≠ src ∧ names i index = false := by simpa [permits] using permit
     have same : readByteView t src = readByteView s src := by simp only [readByteView,liveAt,frame.other (Ne.symm away)]
     obtain ⟨u,lu,first⟩ := frame.read idx; cases operand_exact first ac

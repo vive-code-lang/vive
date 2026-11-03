@@ -19,7 +19,7 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
     simp
   | cons head rest ih =>
     rw [List.forIn_cons] at ran
-    obtain ⟨next, first, later⟩ := bind_ok ran
+    obtain ⟨next, first, later⟩ := Result.bind_ok ran
     obtain ⟨same, headDuty⟩ := checked head start next first
     rw [same] at later
     obtain ⟨count, duties⟩ := ih later
@@ -39,12 +39,12 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
     (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.ty.isRegister = false → slot.byteSource.isSome = false →
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
-  obtain ⟨base, args, rest⟩ := bind_ok accepted
-  obtain ⟨finish, locals, _⟩ := bind_ok rest
+  obtain ⟨base, args, rest⟩ := Result.bind_ok accepted
+  obtain ⟨finish, locals, _⟩ := Result.bind_ok rest
   have ⟨nArgs, formals⟩ := visit (duty := fun arg i => s[i]!.present = some (d.liveOnExit ok arg))
       (ran := args) (by
     intro arg i next ran
-    obtain ⟨u, required, ran⟩ := bind_ok ran
+    obtain ⟨u, required, ran⟩ := Result.bind_ok ran
     have present : s[i]!.present = some (d.liveOnExit ok arg) := by
       by_cases known : s[i]!.present = some (d.liveOnExit ok arg)
       · exact known
@@ -55,8 +55,8 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
     | none => simpa [root, bind, Except.bind, pure, Except.pure] using ran.symm
     | some name =>
       simp only [root] at ran
-      obtain ⟨_,_,ran⟩ := bind_ok ran
-      obtain ⟨_,_,ran⟩ := bind_ok ran
+      obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+      obtain ⟨_,_,ran⟩ := Result.bind_ok ran
       split at ran
       · simp [bind, Except.bind, throw, MonadExceptOf.throw] at ran
       · simpa [bind, Except.bind, pure, Except.pure] using ran.symm)
@@ -69,7 +69,7 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
       intro scalar lit
       simp [scalar,lit] at skip
     · simp only [if_neg skip] at ran
-      obtain ⟨u, required, ran⟩ := bind_ok ran
+      obtain ⟨u, required, ran⟩ := Result.bind_ok ran
       refine ⟨?_, ?_⟩
       · simpa [bind, Except.bind, pure, Except.pure] using ran.symm
       · intro _ _

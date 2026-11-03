@@ -34,7 +34,7 @@ private theorem literal_put (h : Holds (some f) s) (same : table = f.table)
     (lo : f.first ≤ i.toNat) (hi : i.toNat < f.limit)
     (raw : runOp p s m (.sput table (.lit i) elem) = .ok out) :
     out.ok = true ∧ Holds (some { f with first := i.toNat + 1 }) out.slots := by
-  obtain ⟨⟨n,cells⟩, read, tail⟩ := bind_ok raw
+  obtain ⟨⟨n,cells⟩, read, tail⟩ := Result.bind_ok raw
   subst table
   have absent := h n cells read i.toNat lo hi
   simp only [readArg, bind, Except.bind, pure, Except.pure, absent] at tail

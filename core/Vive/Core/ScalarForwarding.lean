@@ -32,27 +32,27 @@ private theorem reference_writes (raw : runOp policy s m op = .ok out)
   cases op <;> try exact Range.reference_writes raw known
   case joinStart => cases raw; exact fun _ _ => rfl
   case init dst capacity | sinit dst capacity =>
-    obtain ⟨_,_,done⟩ := bind_ok raw
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
     dsimp only at done
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact Range.set_other dst _
   case borrowField dst source field =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     split at done <;> try contradiction
     split at done <;> try contradiction
     cases done; cases known; exact Range.set_other dst _
   case readRef dst source =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     split at done <;> try contradiction
     cases done; cases known; exact Range.set_other dst _
   case openSlice dst source start count =>
-    obtain ⟨_,_,next⟩ := bind_ok raw
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
     dsimp only at next
-    split at next <;> obtain ⟨_,sourceOK,next⟩ := bind_ok next <;> cases sourceOK
+    split at next <;> obtain ⟨_,sourceOK,next⟩ := Result.bind_ok next <;> cases sourceOK
     all_goals
-      obtain ⟨_,_,next⟩ := bind_ok next
-      obtain ⟨_,_,done⟩ := bind_ok next
+      obtain ⟨_,_,next⟩ := Result.bind_ok next
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
       split at done <;> cases done <;> cases known
       all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
   case relateRefs => cases raw

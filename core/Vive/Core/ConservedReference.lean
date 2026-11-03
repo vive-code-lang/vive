@@ -42,30 +42,30 @@ private theorem run_models (p : Config) (distinct : p.slots.Nodup) (desc : Descr
     Models (p.event out.ok op) p s out.slots := by
   cases op <;> try exact Models.forget
   case set d a =>
-    obtain ⟨v,read,done⟩ := bind_ok executed
+    obtain ⟨v,read,done⟩ := Result.bind_ok executed
     cases done
     cases a with
     | lit => exact p.write_models distinct desc d .other trivial
     | reg i => exact p.write_models distinct desc d (.copy i) read
   case bin fn d a b =>
-    obtain ⟨v,left,next⟩ := bind_ok executed
-    obtain ⟨w,right,done⟩ := bind_ok next
+    obtain ⟨v,left,next⟩ := Result.bind_ok executed
+    obtain ⟨w,right,done⟩ := Result.bind_ok next
     cases done
     exact p.write_models distinct desc d _ (Source.bin_produced fn a b left right)
   case select fn d a b yes no =>
-    obtain ⟨v,_,next⟩ := bind_ok executed
-    obtain ⟨w,_,next⟩ := bind_ok next
-    obtain ⟨k,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok executed
+    obtain ⟨w,_,next⟩ := Result.bind_ok next
+    obtain ⟨k,_,done⟩ := Result.bind_ok next
     cases done
     exact p.write_models distinct desc d .other trivial
   case cmp fn a b =>
-    obtain ⟨v,left,next⟩ := bind_ok executed
-    obtain ⟨w,right,done⟩ := bind_ok next
+    obtain ⟨v,left,next⟩ := Result.bind_ok executed
+    obtain ⟨w,right,done⟩ := Result.bind_ok next
     cases done
     exact compared p desc fn left right
   case load d src a =>
-    obtain ⟨cells,_,next⟩ := bind_ok executed
-    obtain ⟨v,_,next⟩ := bind_ok next
+    obtain ⟨cells,_,next⟩ := Result.bind_ok executed
+    obtain ⟨v,_,next⟩ := Result.bind_ok next
     cases found : cells[v.toNat]? with
     | none =>
       simp [found,pure,Except.pure] at next
@@ -80,10 +80,10 @@ private theorem run_models (p : Config) (distinct : p.slots.Nodup) (desc : Descr
     · simp only [Config.event,if_pos tracked]; exact Models.forget
     have outside : d ∉ p.words := fun mem => tracked (List.contains_iff_mem.mpr mem)
     simp only [Config.event,tracked,if_false]
-    obtain ⟨owner,owned,next⟩ := bind_ok executed
+    obtain ⟨owner,owned,next⟩ := Result.bind_ok executed
     cases owner <;> try contradiction
-    obtain ⟨i,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
+    obtain ⟨i,_,next⟩ := Result.bind_ok next
+    obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done
     · exact Models.keep desc
     · exact Models.keep (desc.store outside owned _ _)

@@ -613,20 +613,14 @@ private theorem settles {nodes : List DemandNode} {rs : List Record} {current : 
         · exact .inl ⟨final,by simpa [Disposal.close,hn,eq] using finished,fixed⟩
         · exact .inr ⟨failed,msg,.next hn eq path,refused,by simpa [Disposal.close,hn,eq] using finished⟩
 
-private theorem bind_value {action : Result α} {cont : α → Result β}
-    (ok : (action >>= cont) = .ok value) : ∃ a, cont a = .ok value := by
-  cases action with
-  | error msg => cases ok
-  | ok a => exact ⟨a,ok⟩
-
 private theorem node_declaration {p : Checked} {excluded : CallRestrictions} {q : CheckedProc} {n : DemandNode}
     (ok : node p excluded q = .ok n) : n.proc = q.decl := by
   delta node at ok
   -- Transport checks its arguments first. Every later route returns the same input declaration.
   by_cases transport : (q.decl.foreignMode == .transport) = true
-  all_goals first | (rw [if_pos transport] at ok; obtain ⟨_,ok⟩ := bind_value ok) | rw [if_neg transport] at ok
+  all_goals first | (rw [if_pos transport] at ok; obtain ⟨_,_,ok⟩ := Result.bind_ok ok) | rw [if_neg transport] at ok
   all_goals
-    iterate 4 obtain ⟨_,ok⟩ := bind_value ok
+    iterate 4 obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     exact congrArg DemandNode.proc (Except.ok.inj ok).symm
 
 private theorem checked_capacity {p : Checked} {excluded : CallRestrictions} {procs : List CheckedProc}

@@ -1,3 +1,4 @@
+import Vive.Core.Result
 import Vive.HostView.IR
 import Vive.Core.IR.Word
 import Vive.Core.IR.Grants
@@ -7,8 +8,6 @@ import Vive.IEEE.Format
 
 /-! Value types and source declarations before instruction resolution. -/
 namespace Vive.Core
-
-abbrev Result := Except String
 
 inductive Ty where
   | host (kind : HostView.Kind)

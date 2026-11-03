@@ -78,7 +78,7 @@ private theorem advance_valid (current : Current p policy root initial f stack)
             pure (Next.next {f with pc := if out.ok then yes else no, slots := out.slots} stack out.mem)) =
               .ok next → validNext p policy root initial next := by
         intro ran
-        obtain ⟨out,raw,done⟩ := bind_ok ran
+        obtain ⟨out,raw,done⟩ := Result.bind_ok ran
         cases done
         exact ⟨_,saved,History.op prior found raw⟩
       cases op <;> try exact ordinary (by simpa [advance,found] using stepped)

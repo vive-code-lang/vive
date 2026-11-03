@@ -54,7 +54,7 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
     simp only [operation]; split <;> try exact True.intro
     rename_i checked
     have ne := bne_iff_ne.mp checked
-    obtain ⟨n,read,done⟩ := bind_ok ran; cases done
+    obtain ⟨n,read,done⟩ := Result.bind_ok ran; cases done
     change Range.word _ d ≤ extent _ v
     rw [extent_eq (Range.set_other (s := s) d _ v (by simpa using Ne.symm ne))]
     have len : readLength s {} v = .ok n := read
@@ -67,27 +67,27 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       rename_i checked
       have := beq_iff_eq.mp checked
       subst k
-      obtain ⟨v,read,done⟩ := bind_ok ran
+      obtain ⟨v,read,done⟩ := Result.bind_ok ran
       change Except.ok 0 = _ at read; cases read; cases done
       exact Nat.le_zero.mp (Range.set_word_le _ _)
     | reg src =>
       simp only [operation]; split <;> try exact True.intro
       rename_i checked
       have ne := bne_iff_ne.mp checked
-      obtain ⟨v,read,done⟩ := bind_ok ran; cases done
+      obtain ⟨v,read,done⟩ := Result.bind_ok ran; cases done
       exact ⟨by simpa [values,Range.seen read] using Range.set_word_le (s := s) d v,word_after _ ne⟩
   case bin fn d a b =>
     cases fn <;> cases a <;> cases b <;> try exact True.intro
     all_goals simp only [operation]
     case add.reg.lit src k =>
-      obtain ⟨v,read,more⟩ := bind_ok ran
-      obtain ⟨c,lit,done⟩ := bind_ok more
+      obtain ⟨v,read,more⟩ := Result.bind_ok ran
+      obtain ⟨c,lit,done⟩ := Result.bind_ok more
       change Except.ok k = _ at lit; cases lit; cases done
       change Range.word _ d ≤ Range.word s src + k.toNat
       rw [Range.seen read]; exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
     case add.lit.reg k src =>
-      obtain ⟨c,lit,more⟩ := bind_ok ran
-      obtain ⟨v,read,done⟩ := bind_ok more
+      obtain ⟨c,lit,more⟩ := Result.bind_ok ran
+      obtain ⟨v,read,done⟩ := Result.bind_ok more
       change Except.ok k = _ at lit; cases lit; cases done
       change Range.word _ d ≤ Range.word s src + k.toNat
       rw [Range.seen read,Nat.add_comm]; exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
@@ -95,8 +95,8 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       split <;> try exact True.intro
       rename_i checked
       have ⟨dl,dh⟩ := Bool.and_eq_true_iff.mp checked
-      obtain ⟨h,rh,more⟩ := bind_ok ran
-      obtain ⟨l,rl,done⟩ := bind_ok more; cases done
+      obtain ⟨h,rh,more⟩ := Result.bind_ok ran
+      obtain ⟨l,rl,done⟩ := Result.bind_ok more; cases done
       intro ordered
       simp only [values,Range.seen rh,Range.seen rl] at ordered
       change Range.word _ d + Range.word _ lo ≤ Range.word _ hi

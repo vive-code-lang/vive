@@ -47,8 +47,8 @@ private theorem read_after_set {s : Slots} {d : Nat} {v w : UInt64}
 private theorem bin_result {s : Slots} (raw : runOp policy s m (.bin fn d a b) = .ok out)
     (read : readArg out.slots (.reg d) = .ok v) :
     ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ v = fn.eval x y := by
-  obtain ⟨x,l,next⟩ := bind_ok raw
-  obtain ⟨y,r,done⟩ := bind_ok next
+  obtain ⟨x,l,next⟩ := Result.bind_ok raw
+  obtain ⟨y,r,done⟩ := Result.bind_ok next
   cases done
   exact ⟨x,y,l,r,read_after_set read⟩
 
@@ -94,8 +94,8 @@ private theorem ordered_min (t : OrderTest) (x y : UInt64) :
 private theorem select_result {s : Slots} (raw : runOp policy s m (.select cmp d a b a b) = .ok out)
     (read : readArg out.slots (.reg d) = .ok v) :
     ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ v = (if cmp.eval x y then x else y) := by
-  obtain ⟨x,l,next⟩ := bind_ok raw
-  obtain ⟨y,r,done⟩ := bind_ok next
+  obtain ⟨x,l,next⟩ := Result.bind_ok raw
+  obtain ⟨y,r,done⟩ := Result.bind_ok next
   by_cases h : cmp.eval x y = true <;> simp [h,l,r,bind,Except.bind,pure,Except.pure] at done <;>
     subst out <;> exact ⟨x,y,l,r,by simpa [h] using read_after_set read⟩
 

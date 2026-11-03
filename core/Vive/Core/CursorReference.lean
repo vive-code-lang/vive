@@ -176,7 +176,7 @@ private theorem measure_permits (unique : c.slots.Nodup) (bound : c.length < s.s
     (raw : runOp policy s m (.len c.length c.source) = .ok out) :
     Event.measure.permits (c.project s) (c.project out.slots) := by
   obtain ⟨sc, si, sl, sn, ci, cl, cn, il, inn, ln⟩ := distinct_pairs unique
-  obtain ⟨n, seen, done⟩ := bind_ok raw
+  obtain ⟨n, seen, done⟩ := Result.bind_ok raw
   cases done
   change c.project (s.set! c.length (some (.word n.toUInt64))) = _
   rw [project_word (Ne.symm sn) (Ne.symm cn) bound]
@@ -188,7 +188,7 @@ private theorem zero_permits (unique : c.slots.Nodup) (bound : c.index < s.size)
     (raw : runOp policy s m (.set c.index (.lit 0)) = .ok out) :
     Event.zero.permits (c.project s) (c.project out.slots) := by
   obtain ⟨sc, si, sl, sn, ci, cl, cn, il, inn, ln⟩ := distinct_pairs unique
-  obtain ⟨w, loaded, done⟩ := bind_ok raw
+  obtain ⟨w, loaded, done⟩ := Result.bind_ok raw
   have same : w = 0 := Except.ok.inj loaded.symm
   subst w
   cases done
@@ -201,8 +201,8 @@ private theorem increment_permits (unique : c.slots.Nodup) (bound : c.index < s.
     (raw : runOp policy s m (.bin .add c.index (.reg c.index) (.lit 1)) = .ok out) :
     Event.increment.permits (c.project s) (c.project out.slots) := by
   obtain ⟨sc, si, sl, sn, ci, cl, cn, il, inn, ln⟩ := distinct_pairs unique
-  obtain ⟨x, seen, tail⟩ := bind_ok raw
-  obtain ⟨one, loaded, done⟩ := bind_ok tail
+  obtain ⟨x, seen, tail⟩ := Result.bind_ok raw
+  obtain ⟨one, loaded, done⟩ := Result.bind_ok tail
   have same : one = 1 := Except.ok.inj loaded.symm
   subst one
   cases done
@@ -235,8 +235,8 @@ private theorem ordered_permits (ordered : (scalar s i).toNat < (scalar s j).toN
 
 private theorem compare_permits (raw : runOp policy s m (.cmp fn a b) = .ok out) :
     (c.compare fn a b out.ok).permits (c.project s) (c.project out.slots) := by
-  obtain ⟨l, left, tail⟩ := bind_ok raw
-  obtain ⟨r, right, done⟩ := bind_ok tail
+  obtain ⟨l, left, tail⟩ := Result.bind_ok raw
+  obtain ⟨r, right, done⟩ := Result.bind_ok tail
   cases done
   cases yes : fn.eval l r <;> cases fn <;> cases a <;> cases b <;>
     try { simpa only [Config.compare, yes] using (show Event.keep.permits (c.project s) (c.project s) from rfl) }
@@ -251,7 +251,7 @@ private theorem compare_permits (raw : runOp policy s m (.cmp fn a b) = .ok out)
 private theorem opened_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size)
     (raw : runOp policy s m (.compactOpen c.cursor c.source (.lit 0)) = .ok out) :
     Event.opened.permits (c.project s) (c.project out.slots) := by
-  obtain ⟨⟨cap, cells⟩, read, done⟩ := bind_ok raw
+  obtain ⟨⟨cap, cells⟩, read, done⟩ := Result.bind_ok raw
   change bufferRead s c.source = .ok (cap, cells) at read
   simp [readArg] at done
   cases done
@@ -266,7 +266,7 @@ private theorem next_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     (outside : dst ∉ c.slots)
     (raw : runOp policy s m (.compactNext c.cursor dst) = .ok out) :
     (if out.ok then Event.next else Event.keep).permits (c.project s) (c.project out.slots) := by
-  obtain ⟨⟨cap, state⟩, read, done⟩ := bind_ok raw
+  obtain ⟨⟨cap, state⟩, read, done⟩ := Result.bind_ok raw
   change compactRead s c.cursor = .ok (cap, state) at read
   cases taken : state.next with
   | none =>
@@ -286,9 +286,9 @@ private theorem keep_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     (outside : src ∉ c.slots)
     (raw : runOp policy s m (.compactKeep c.cursor src) = .ok out) :
     Event.keep.permits (c.project s) (c.project out.slots) := by
-  obtain ⟨⟨cap, state⟩, read, tail⟩ := bind_ok raw
+  obtain ⟨⟨cap, state⟩, read, tail⟩ := Result.bind_ok raw
   change compactRead s c.cursor = .ok (cap, state) at read
-  obtain ⟨item, _, done⟩ := bind_ok tail
+  obtain ⟨item, _, done⟩ := Result.bind_ok tail
   cases kept : state.keep item with
   | none =>
     simp only [kept, pure, Except.pure] at done
@@ -304,7 +304,7 @@ private theorem keep_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
 
 private theorem last_preserves (raw : runOp policy s m (.compactLast dst cursor) = .ok out) :
     (c.preserves (some (if out.ok then [dst] else []))).permits (c.project s) (c.project out.slots) := by
-  obtain ⟨⟨cap, state⟩, _, done⟩ := bind_ok raw
+  obtain ⟨⟨cap, state⟩, _, done⟩ := Result.bind_ok raw
   cases last : state.kept.back? with
   | none =>
     simp only [last, pure, Except.pure] at done

@@ -125,20 +125,20 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       exact Nat.le_min.mpr ⟨arg_bound valid left,IR.WordRelation.upper_sound (cmp.edge_sound _ _) x.toNat_lt⟩
   case set d a =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
-    obtain ⟨x,read,done⟩ := bind_ok raw
+    obtain ⟨x,read,done⟩ := Result.bind_ok raw
     cases done
     exact Nat.le_trans (Range.set_word_le _ _) (arg_bound valid read)
   case bin fn d a b =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
-    obtain ⟨x,left,more⟩ := bind_ok raw
-    obtain ⟨y,right,done⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := Result.bind_ok raw
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
     exact Nat.le_trans (Range.set_word_le _ _) (bin_bound valid left right)
   case select fn d a b yes no =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
-    obtain ⟨x,left,more⟩ := bind_ok raw
-    obtain ⟨y,right,more⟩ := bind_ok more
-    obtain ⟨v,read,done⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := Result.bind_ok raw
+    obtain ⟨y,right,more⟩ := Result.bind_ok more
+    obtain ⟨v,read,done⟩ := Result.bind_ok more
     cases done
     apply Nat.le_trans (Range.set_word_le _ _)
     by_cases h : selectsMin fn a b yes no = true
@@ -159,8 +159,8 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
       · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
   case byteLoad d src idx layout =>
-    obtain ⟨v,_,next⟩ := bind_ok raw
-    obtain ⟨off,_,done⟩ := bind_ok next
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨off,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> cases done
     · contradiction

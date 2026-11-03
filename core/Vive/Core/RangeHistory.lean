@@ -6,8 +6,8 @@ open Reference
 
 theorem cmp_values (raw : runOp policy s m (.cmp cmp a b) = .ok out) :
     out.slots = s ∧ ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ out.ok = cmp.eval x y := by
-  obtain ⟨x,left,more⟩ := bind_ok raw
-  obtain ⟨y,right,done⟩ := bind_ok more
+  obtain ⟨x,left,more⟩ := Result.bind_ok raw
+  obtain ⟨y,right,done⟩ := Result.bind_ok more
   cases done
   exact ⟨rfl,x,y,left,right,rfl⟩
 

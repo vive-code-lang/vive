@@ -51,7 +51,7 @@ private theorem advance_with_caller {p : Checked} {policy : RunPolicy} {f : Fram
             let e ← runOp policy f.slots mem ins
             pure (Next.next {f with pc := if e.ok then yes else no, slots := e.slots} (localStack ++ saved :: tail) e.mem)
             : Result Next) = .ok (withCaller saved tail next) := by
-        obtain ⟨out,raw,done⟩ := bind_ok ran
+        obtain ⟨out,raw,done⟩ := Result.bind_ok ran
         cases done
         simp [raw,bind,Except.bind,pure,Except.pure]
       cases op <;> try (simpa [advance,found] using viaOp _ (by simpa [advance,found] using step))

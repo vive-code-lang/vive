@@ -119,7 +119,7 @@ private theorem scalar_fits (small : smallScalar op = true)
   cases op <;> try contradiction
   case bits precision src =>
     cases precision <;> try contradiction
-    obtain ⟨bits,_,done⟩ := bind_ok produced
+    obtain ⟨bits,_,done⟩ := Result.bind_ok produced
     cases done
     refine ⟨_,rfl,?_⟩
     change bits.toNat % 2^64 < 2^32
@@ -192,13 +192,13 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
   have old := h i mark
   cases op <;> try exact unchanged raw known old
   case countZeros side d a =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done
     apply set_preserves old
     intro _
     exact Nat.lt_of_le_of_lt (side.count_le v) (by decide)
   case scalar d op =>
-    obtain ⟨value,produced,done⟩ := bind_ok raw
+    obtain ⟨value,produced,done⟩ := Result.bind_ok raw
     cases value with
     | none => cases done; exact old
     | some v =>
@@ -211,29 +211,29 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
         rw [Range.set_other d _ i (by simpa using same)] at read
         exact old w read
   case set d a =>
-    obtain ⟨v,read,done⟩ := bind_ok raw
+    obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases done
     apply set_preserves old
     rintro rfl
     exact arg_fits h (by simpa [keeps] using known) read
   case bin op d a b =>
-    obtain ⟨v,ra,next⟩ := bind_ok raw
-    obtain ⟨w,rb,done⟩ := bind_ok next
+    obtain ⟨v,ra,next⟩ := Result.bind_ok raw
+    obtain ⟨w,rb,done⟩ := Result.bind_ok next
     cases done
     apply set_preserves old
     rintro rfl
     exact bin_fits h (by simpa [keeps] using known) ra rb
   case select cmp d a b yes no =>
-    obtain ⟨x,_,next⟩ := bind_ok raw
-    obtain ⟨y,_,next⟩ := bind_ok next
-    obtain ⟨v,read,done⟩ := bind_ok next
+    obtain ⟨x,_,next⟩ := Result.bind_ok raw
+    obtain ⟨y,_,next⟩ := Result.bind_ok next
+    obtain ⟨v,read,done⟩ := Result.bind_ok next
     cases done
     apply set_preserves old
     rintro rfl
     apply arg_fits h _ read
     split <;> simp_all [keeps]
   case lookup d table =>
-    obtain ⟨v,_,done⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases hit : table.words[v.toNat]? <;> simp [hit,pure,Except.pure] at done <;> subst out
     · exact old
     · apply set_preserves old
@@ -243,8 +243,8 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
       obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp hit
       exact of_decide_eq_true (by simpa [same] using all v.toNat bound)
   case byteLoad d src a layout =>
-    obtain ⟨view,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,done⟩ := bind_ok next
+    obtain ⟨view,_,next⟩ := Result.bind_ok raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> cases done
     · exact old

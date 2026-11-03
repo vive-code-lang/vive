@@ -731,17 +731,11 @@ end Reference
 
 open Reference
 
-theorem Reference.bind_ok {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
-    ∃ x, v = .ok x ∧ f x = .ok y := by
-  cases v with
-  | error => contradiction
-  | ok x => exact ⟨x,rfl,h⟩
-
 theorem Reference.alloc_frame (raw : runOp policy s mem (.alloc d size) = .ok out) :
     ∃ n, readArg s size = .ok n ∧
       ((out.ok = false ∧ out.slots = s) ∨
        (out.ok = true ∧ ∃ id, out.slots = s.set! d (some (.owner id (Array.replicate n.toNat 0))))) := by
-  obtain ⟨n,read,done⟩ := bind_ok raw
+  obtain ⟨n,read,done⟩ := Result.bind_ok raw
   refine ⟨n,read,?_⟩
   unfold newOwner at done
   cases allowance : request policy mem n.toNat with
@@ -786,18 +780,6 @@ private theorem fields_size (xs : List (Nat × Value)) (s : Slots) :
 private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v).size = s.size := by
   simp [Array.set!_eq_setIfInBounds]
 
-@[irreducible] private def Sized (s : Slots) (action : Result Effect) :=
-  ∀ out, action = .ok out → out.slots.size = s.size
-
-private theorem sized_bind {v : Result α} {f : α → Result Effect} :
-    Sized s (v >>= f) ↔ ∀ x, v = .ok x → Sized s (f x) := by
-  cases v <;> simp [Sized,bind,Except.bind]
-
-private theorem sized_pure (out : Effect) : Sized s (pure out) ↔ out.slots.size = s.size := by
-  simp [Sized,pure,Except.pure]
-
-private theorem sized_throw (msg : String) : Sized s (throw msg) := by simp [Sized,throw]
-
 /-- Host accessors inspect immutable input and can replace only their named destination. -/
 theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host h) = .ok out) :
     out.mem = mem ∧ (out.slots = s ∨ ∃ d v, h.destination = some d ∧ out.slots = s.set! d (some v)) := by
@@ -812,34 +794,34 @@ theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host 
 
 set_option maxHeartbeats 1000000 in
 theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.size = s.size := by
-  suffices fit : Sized s (runOp policy s mem op) by
-    unfold Sized at fit
+  suffices fit : Result.Ensures (fun out : Effect => out.slots.size = s.size) (runOp policy s mem op) by
+    unfold Result.Ensures at fit
     exact fit out raw
   cases op
   case alloc d size =>
-    simp only [runOp,sized_bind]
+    simp only [runOp,Result.ensures_bind]
     intro n _
-    unfold Sized
+    unfold Result.Ensures
     intro out actual
     exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := n.toNat)
       (init := fun _ => pure (Array.replicate n.toNat 0)) actual
   case fromWords d items =>
-    unfold Sized
+    unfold Result.Ensures
     intro out actual
     exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := items.length)
       (init := fun _ => items.toArray.mapM (readArg s)) actual
   case host h =>
-    unfold Sized
+    unfold Result.Ensures
     intro result ran
     rcases (Reference.host_frame ran).2 with unchanged | ⟨d,v,_,changed⟩
     · simp [unchanged]
     · simp [changed, size_set]
-  all_goals try simp only [runOp,sized_bind,sized_pure,sized_throw]
+  all_goals try simp only [runOp,Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
   all_goals
     iterate 7
       all_goals try intros
-      all_goals try simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+      all_goals try simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
       all_goals try split
-  all_goals try solve | simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+  all_goals try solve | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
 
 end Vive.Core

@@ -9,11 +9,11 @@ theorem after_refused_next
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok result)
     (refused : result.ok = false) :
     ∃ cap c, liveAt result.slots cursor = .ok (.compact cap c) ∧ c.unread = [] := by
-  obtain ⟨⟨cap,c⟩,read,tail⟩ := bind_ok raw
+  obtain ⟨⟨cap,c⟩,read,tail⟩ := Result.bind_ok raw
   change (do
     let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
     pure (cap,state)) = .ok (cap,c) at read
-  obtain ⟨value,live,shape⟩ := bind_ok read
+  obtain ⟨value,live,shape⟩ := Result.bind_ok read
   cases value <;> simp [pure,Except.pure,throw,Except.error] at shape
   case compact cap' c' =>
     obtain ⟨rfl,rfl⟩ := shape

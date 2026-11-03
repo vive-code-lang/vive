@@ -246,7 +246,7 @@ theorem Certificate.reference_step (c : Certificate p bounds)
   obtain ⟨uses,found,ok⟩ := c.reads_at atPC
   cases op <;> try contradiction
   case set dst a =>
-    obtain ⟨x,read,done⟩ := bind_ok run
+    obtain ⟨x,read,done⟩ := Result.bind_ok run
     cases done
     have eq : [(a,Need.result dst)] = uses := by simpa [reads] using found
     subst uses
@@ -256,15 +256,15 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     exact ⟨⟨true,(project c.mask s).set! dst (some (.word (operand c.mask a x))),mem⟩,
       by simp [runOp,project_read c.mask read,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ same⟩
   case bin f dst a b =>
-    obtain ⟨x,left,more⟩ := bind_ok run
-    obtain ⟨y,right,done⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := Result.bind_ok run
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
     have same := binary_result bounds reach left right found ok
     refine ⟨⟨true,(project c.mask s).set! dst (some (.word (f.eval (operand c.mask a x) (operand c.mask b y)))),mem⟩,
       by simp [runOp,project_read c.mask left,project_read c.mask right,bind,pure,Except.bind,Except.pure],
       rfl,rfl,updated _ _ _ same⟩
   case countZeros side dst a =>
-    obtain ⟨x,read,done⟩ := bind_ok run
+    obtain ⟨x,read,done⟩ := Result.bind_ok run
     cases done
     have eq : [(a,Need.full)] = uses := by simpa [reads] using found
     subst uses
@@ -273,8 +273,8 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     exact ⟨⟨true,(project c.mask s).set! dst (some (.word (side.count x))),mem⟩,
       by simp [runOp,arg,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case cmp f a b =>
-    obtain ⟨x,left,more⟩ := bind_ok run
-    obtain ⟨y,right,done⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := Result.bind_ok run
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
     have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads] using found
     subst uses
@@ -284,9 +284,9 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     rw [exact_operand bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
     exact ⟨⟨f.eval x y,project c.mask s,mem⟩,by simp [runOp,ra,rb,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
   case select f dst a b yesArg noArg =>
-    obtain ⟨x,left,more⟩ := bind_ok run
-    obtain ⟨y,right,more⟩ := bind_ok more
-    obtain ⟨v,picked,done⟩ := bind_ok more
+    obtain ⟨x,left,more⟩ := Result.bind_ok run
+    obtain ⟨y,right,more⟩ := Result.bind_ok more
+    obtain ⟨v,picked,done⟩ := Result.bind_ok more
     cases done
     have eq : [(a,Need.full),(b,.full),(yesArg,.result dst),(noArg,.result dst)] = uses := by simpa [reads] using found
     subst uses
@@ -305,13 +305,13 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     dsimp only [selected] at final
     simp only [runOp,ra,rb,bind,pure,Except.bind,Except.pure,final,selected]
   case len dst src =>
-    obtain ⟨n,read,done⟩ := bind_ok run
+    obtain ⟨n,read,done⟩ := Result.bind_ok run
     cases done
     exact ⟨⟨true,(project c.mask s).set! dst (some (.word n.toUInt64)),mem⟩,
       by simp [runOp,project_length c.mask read,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case byteLoad dst src idx layout =>
-    obtain ⟨v,get,more⟩ := bind_ok run
-    obtain ⟨off,read,done⟩ := bind_ok more
+    obtain ⟨v,get,more⟩ := Result.bind_ok run
+    obtain ⟨off,read,done⟩ := Result.bind_ok more
     have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
     subst uses
     have arg := project_read c.mask read
@@ -323,10 +323,10 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     · exact ⟨⟨true,(project c.mask s).set! dst (some (.word (v.wordAt mem off.toNat layout))),mem⟩,
         by simp [runOp,project_view c.mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case octetLoad dst src idx layout =>
-    obtain ⟨view,get,more⟩ := bind_ok run
+    obtain ⟨view,get,more⟩ := Result.bind_ok run
     cases view <;> try cases more
     case slice cells first stop =>
-      obtain ⟨off,read,done⟩ := bind_ok more
+      obtain ⟨off,read,done⟩ := Result.bind_ok more
       have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
       subst uses
       have arg := project_read c.mask read
@@ -337,18 +337,18 @@ theorem Certificate.reference_step (c : Certificate p bounds)
       · cases done
         exact ⟨⟨false,project c.mask s,mem⟩,
           by simp [runOp,view,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
-      · obtain ⟨skip,_,rest⟩ := bind_ok done
+      · obtain ⟨skip,_,rest⟩ := Result.bind_ok done
         cases skip
-        obtain ⟨word,loaded,final⟩ := bind_ok rest
+        obtain ⟨word,loaded,final⟩ := Result.bind_ok rest
         cases final
         simp [bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at loaded
         exact ⟨⟨true,(project c.mask s).set! dst (some (.word word)),mem⟩,
           by simp [runOp,view,arg,edge,loaded,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case octetFind dst src j reverse =>
-    obtain ⟨view,get,more⟩ := bind_ok run
+    obtain ⟨view,get,more⟩ := Result.bind_ok run
     cases view <;> try cases more
     case slice cells first stop =>
-      obtain ⟨v,read,done⟩ := bind_ok more
+      obtain ⟨v,read,done⟩ := Result.bind_ok more
       cases v <;> try cases done
       case octet needle =>
         have view := project_live c.mask get rfl
@@ -365,9 +365,9 @@ theorem Certificate.reference_step (c : Certificate p bounds)
           exact ⟨⟨true,(project c.mask s).set! dst (some (.word i.toUInt64)),mem⟩,
             by simp [runOp,view,byte,hit,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case byteStore src idx a layout =>
-    obtain ⟨v,get,more⟩ := bind_ok run
-    obtain ⟨off,index,more⟩ := bind_ok more
-    obtain ⟨x,read,done⟩ := bind_ok more
+    obtain ⟨v,get,more⟩ := Result.bind_ok run
+    obtain ⟨off,index,more⟩ := Result.bind_ok more
+    obtain ⟨x,read,done⟩ := Result.bind_ok more
     have eq : [(idx,Need.full),(a,.full)] = uses := by simpa [reads] using found
     subst uses
     have ri := project_read c.mask index

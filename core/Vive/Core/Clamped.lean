@@ -185,8 +185,8 @@ private def guard? (proc : CheckedProc) (dst base cap : Nat) : Option (Guard pro
 private theorem cmp_result (raw : runOp policy s m (.cmp cmp a b) = .ok out)
     (left : readArg out.slots a = .ok l) (right : readArg out.slots b = .ok r) :
     out.ok = cmp.eval l r := by
-  obtain ⟨x,rx,next⟩ := bind_ok raw
-  obtain ⟨y,ry,done⟩ := bind_ok next
+  obtain ⟨x,rx,next⟩ := Result.bind_ok raw
+  obtain ⟨y,ry,done⟩ := Result.bind_ok next
   cases done
   simp_all
 
@@ -260,8 +260,8 @@ theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Range.RawStep 
 theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Range.RawStep proc policy) start pc t)
     (inside : c.dst < t.size) : ∃ v, readArg t (.reg c.dst) = .ok v := by
   obtain ⟨before,_,out,_,raw,rfl,_⟩ := c.add.before rfl trace
-  obtain ⟨b,_,next⟩ := bind_ok raw
-  obtain ⟨step,_,done⟩ := bind_ok next
+  obtain ⟨b,_,next⟩ := Result.bind_ok raw
+  obtain ⟨step,_,done⟩ := Result.bind_ok next
   cases done
   have valid : c.dst < before.size := by simpa [Array.set!_eq_setIfInBounds] using inside
   exact ⟨b + step,by simp [readArg,liveAt,Array.set!_eq_setIfInBounds,

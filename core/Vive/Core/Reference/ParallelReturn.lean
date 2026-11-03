@@ -14,12 +14,6 @@ private theorem whole_call_of_read (ins : Option Instr) (message : String)
   next => cases read; rfl
   next => contradiction
 
-private theorem successful_bind {x : Result α} {k : α → Result β} (done : (x >>= k) = .ok result) :
-    ∃ value, x = .ok value ∧ k value = .ok result := by
-  cases x with
-  | error _ => contradiction
-  | ok a => exact ⟨a, rfl, done⟩
-
 /-- Every accepted fork names one whole-argument left call and the same right call
     on both left outcomes. The successors come directly from the checked procedure. -/
 theorem site_calls (q : CheckedProc) (pc : Nat) (s : Parallel.Site) (admitted : Parallel.site q pc = .ok s) :
@@ -30,9 +24,9 @@ theorem site_calls (q : CheckedProc) (pc : Nat) (s : Parallel.Site) (admitted : 
   unfold Parallel.site at admitted
   split at admitted
   next _ leftPC unstarted gate =>
-    obtain ⟨⟨left, lt, xs, ry, rn⟩, leftCall, fromLeft⟩ := successful_bind admitted
-    obtain ⟨⟨right, ts, ys, both, leftOnly⟩, rightYes, fromRight⟩ := successful_bind fromLeft
-    obtain ⟨⟨again, us, zs, rightOnly, neither⟩, rightNo, accepted⟩ := successful_bind fromRight
+    obtain ⟨⟨left, lt, xs, ry, rn⟩, leftCall, fromLeft⟩ := Result.bind_ok admitted
+    obtain ⟨⟨right, ts, ys, both, leftOnly⟩, rightYes, fromRight⟩ := Result.bind_ok fromLeft
+    obtain ⟨⟨again, us, zs, rightOnly, neither⟩, rightNo, accepted⟩ := Result.bind_ok fromRight
     simp only [bind, Except.bind, pure, Except.pure] at accepted
     split at accepted <;> rename_i equal <;> try contradiction
     simp only [Bool.and_eq_true, beq_iff_eq] at equal

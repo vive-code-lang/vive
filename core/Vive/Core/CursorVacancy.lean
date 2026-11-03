@@ -41,7 +41,7 @@ private theorem compact_seen
       let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
       pure (cap,state)) = .ok (cap,c)) :
     liveAt slots cursor = .ok (.compact cap c) := by
-  obtain ⟨value,seen,shape⟩ := bind_ok read
+  obtain ⟨value,seen,shape⟩ := Result.bind_ok read
   cases value <;> simp [pure,Except.pure,throw,Except.error] at shape
   case compact capacity state =>
     obtain ⟨rfl,rfl⟩ := shape
@@ -70,7 +70,7 @@ private theorem ordinary (valid : Valid cursor lower slots)
 private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok out) :
     Valid cursor (if out.ok then min cap (lower+1) else lower) out.slots := by
-  obtain ⟨⟨capacity,c⟩,read,tail⟩ := bind_ok raw
+  obtain ⟨⟨capacity,c⟩,read,tail⟩ := Result.bind_ok raw
   change (do
     let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
     pure (cap,state)) = .ok (capacity,c) at read
@@ -98,14 +98,14 @@ private theorem keep_effect (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) :
     ∃ after, effect cap cursor out.ok (.compactKeep cursor src) lower = some after ∧
       Valid cursor after out.slots := by
-  obtain ⟨⟨capacity,c⟩,read,tail⟩ := bind_ok raw
+  obtain ⟨⟨capacity,c⟩,read,tail⟩ := Result.bind_ok raw
   change (do
     let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
     pure (cap,state)) = .ok (capacity,c) at read
   have seen := compact_seen read
   have inside := seen_in_frame seen
   have bound := seen_bound valid seen
-  obtain ⟨item,_,done⟩ := bind_ok tail
+  obtain ⟨item,_,done⟩ := Result.bind_ok tail
   cases c using Compaction.casesUnread with
   | mk kept holes unread =>
     by_cases empty : holes = 0
@@ -129,7 +129,7 @@ private theorem keep_effect (valid : Valid cursor lower slots)
 private theorem last_valid (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactLast dst source) = .ok out) :
     Valid cursor (preserve cursor (some (if out.ok then [dst] else [])) lower) out.slots := by
-  obtain ⟨⟨capacity,c⟩,_,done⟩ := bind_ok raw
+  obtain ⟨⟨capacity,c⟩,_,done⟩ := Result.bind_ok raw
   cases last : c.kept.back? with
   | none =>
     simp [last,pure,Except.pure] at done

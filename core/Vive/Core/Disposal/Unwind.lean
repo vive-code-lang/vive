@@ -6,13 +6,6 @@ this module separately from the native compiler. -/
 
 namespace Vive.Core.Disposal
 
-private theorem checked_bind {action : Result α} {f : α → Result β} {result : β}
-    (checked : (action >>= f) = .ok result) :
-    ∃ value, action = .ok value ∧ f value = .ok result := by
-  cases action with
-  | error msg => cases checked
-  | ok value => exact ⟨value,rfl,checked⟩
-
 private theorem accumulate_steps {items : List α} {initial final : β}
     {write : α → β → Result (ForInStep β)} {le : β → β → Prop} {picked : α → Prop} {has : β → Prop}
     (ordered : ∀ s, le s s) (trans : ∀ {x y z}, le x y → le y z → le x z)
@@ -28,7 +21,7 @@ private theorem accumulate_steps {items : List α} {initial final : β}
     exact ⟨ordered _,by simp⟩
   | cons x xs ih =>
     rw [List.forIn_cons] at checked
-    obtain ⟨made,h,tail⟩ := checked_bind checked
+    obtain ⟨made,h,tail⟩ := Result.bind_ok checked
     obtain ⟨next,rfl,first,inserted⟩ := one x initial made h
     obtain ⟨last,present⟩ := ih tail
     refine ⟨trans first last,?_⟩
@@ -68,7 +61,7 @@ private theorem emitted_member {types : List Ty} {loc chosen : String} {t : Ty}
     (inserted : picked → loc = chosen ∧ t ∈ types) :
     ∃ next, made = .yield next ∧ acc.toList.Sublist next.toList ∧
       (picked → (chosen,t) ∈ next.toList) := by
-  obtain ⟨next,walk,returned⟩ := checked_bind step
+  obtain ⟨next,walk,returned⟩ := Result.bind_ok step
   have contents := appended_types walk
   have yielded := (Except.ok.inj returned).symm
   refine ⟨next,yielded,?_,?_⟩
@@ -133,8 +126,8 @@ private theorem required_in_disposal {proc : CheckedProc} {chosen : Analysis.Sit
     (admitted : Analysis.infer records known proc code = .ok result)
     (selected : chosen ∈ code) (wanted : MustInclude known proc chosen t) :
     ∃ deps, t.dropParams records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ result := by
-  obtain ⟨sites,build,rest⟩ := checked_bind admitted
-  obtain ⟨needed,checked,returned⟩ := checked_bind rest
+  obtain ⟨sites,build,rest⟩ := Result.bind_ok admitted
+  obtain ⟨needed,checked,returned⟩ := Result.bind_ok rest
   let loc := proc.decl.body[Analysis.pc chosen]!.location
   have contains : (loc,t) ∈ sites.toList := by
     have progress := accumulate_steps (le := fun a b : Sites => a.toList.Sublist b.toList)
@@ -142,7 +135,7 @@ private theorem required_in_disposal {proc : CheckedProc} {chosen : Analysis.Sit
       (fun a => .refl a.toList) (fun x y => x.trans y) (fun order mem => order.subset mem)
       (checked := build) (one := by
         intro site old made step
-        obtain ⟨types,read,tail⟩ := checked_bind step
+        obtain ⟨types,read,tail⟩ := Result.bind_ok step
         apply emitted_member tail
         rintro rfl
         exact ⟨rfl,wanted types read⟩)
@@ -162,8 +155,8 @@ theorem mapped_member {f : α → Result β} {xs : List α} {ys : List β}
   | nil => cases mem
   | cons h rest ih =>
     rw [List.mapM_cons] at done
-    obtain ⟨first,hf,tail⟩ := checked_bind done
-    obtain ⟨other,ho,returned⟩ := checked_bind tail
+    obtain ⟨first,hf,tail⟩ := Result.bind_ok done
+    obtain ⟨other,ho,returned⟩ := Result.bind_ok tail
     have eq : first :: other = ys := Except.ok.inj returned
     subst ys
     rcases List.mem_cons.mp mem with same | later
@@ -181,7 +174,7 @@ theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty 
   delta checkDisposal at accepted
   simp only [enabled, restrictions, Bool.not_true, Bool.false_eq_true, if_false, Bind.bind,
     Except.bind,pure,Except.pure] at accepted
-  obtain ⟨known,found,_⟩ := checked_bind accepted
+  obtain ⟨known,found,_⟩ := Result.bind_ok accepted
   exact ⟨known,found⟩
 
 private theorem summary_obligation {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
@@ -191,14 +184,14 @@ private theorem summary_obligation {p : Checked} {proc : CheckedProc} {sites : L
     (wanted : MustInclude known proc chosen t) :
     ∃ required, (proc.decl.name,required) ∈ known ∧
       ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ required := by
-  obtain ⟨bodies,prepared,solved⟩ := checked_bind inferred
+  obtain ⟨bodies,prepared,solved⟩ := Result.bind_ok inferred
   have fixed := close_fixed solved
   obtain ⟨pair,member,row⟩ := mapped_member prepared declared
   have pairEq : (proc,sites) = pair := by
     simpa [body,Bind.bind,Except.bind,pure,Except.pure] using row
   subst pair
   obtain ⟨out,found,pass⟩ := mapped_member fixed member
-  obtain ⟨required,ran,returned⟩ := checked_bind pass
+  obtain ⟨required,ran,returned⟩ := Result.bind_ok pass
   have eq : (proc.decl.name,required) = out := Except.ok.inj returned
   exact ⟨required,eq.symm ▸ found,required_in_disposal ran selected wanted⟩
 

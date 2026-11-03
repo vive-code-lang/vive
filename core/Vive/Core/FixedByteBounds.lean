@@ -83,7 +83,7 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
         | none => exact keep
         | some k =>
           apply assign_sound keep
-          obtain ⟨v,read,done⟩ := bind_ok raw
+          obtain ⟨v,read,done⟩ := Result.bind_ok raw
           cases done
           have notView : d ≠ view := by simpa using different
           rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm notView))]
@@ -101,8 +101,8 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
         | none => exact keep
         | some k =>
           apply assign_sound keep
-          obtain ⟨v,read,more⟩ := bind_ok raw
-          obtain ⟨z,literal,done⟩ := bind_ok more
+          obtain ⟨v,read,more⟩ := Result.bind_ok raw
+          obtain ⟨z,literal,done⟩ := Result.bind_ok more
           change Except.ok width = Except.ok z at literal
           cases literal
           cases done

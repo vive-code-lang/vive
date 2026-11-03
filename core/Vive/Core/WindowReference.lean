@@ -43,56 +43,50 @@ private theorem wrote (p : Config) (shape : p.slots = s.size) (d : Nat)
     (s.set! d (some (.word w))).size = s.size :=
   ⟨write_permits p shape d meaning, by simp [Array.set!_eq_setIfInBounds]⟩
 
-private theorem bound {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
-    ∃ a, v = .ok a ∧ f a = .ok y := by
-  cases v with
-  | error => contradiction
-  | ok a => exact ⟨a,rfl,h⟩
-
 private theorem run_permits (p : Config) (shape : p.slots = s.size)
     (supportedOp : supported (.step op yes no) = true) (raw : runOp policy s m op = .ok out) :
     (p.action op out.ok).permits (project p.span s m) (project p.span out.slots out.mem) ∧
     out.slots.size = s.size := by
   cases op <;> try contradiction
   case set dst a =>
-    obtain ⟨w,read,done⟩ := bound raw
+    obtain ⟨w,read,done⟩ := Result.bind_ok raw
     cases done
     exact wrote p shape dst (seen read).symm
   case bin fn dst a b =>
-    obtain ⟨l,left,next⟩ := bound raw
-    obtain ⟨r,right,done⟩ := bound next
+    obtain ⟨l,left,next⟩ := Result.bind_ok raw
+    obtain ⟨r,right,done⟩ := Result.bind_ok next
     cases done
     apply wrote p shape
     simpa only [← seen (i := p.span) (m := m) left, ← seen (i := p.span) (m := m) right] using
       (Expr.bin_sound (x := project p.span s m) fn a b)
   case cmp fn a b =>
-    obtain ⟨l,left,next⟩ := bound raw
-    obtain ⟨r,right,done⟩ := bound next
+    obtain ⟨l,left,next⟩ := Result.bind_ok raw
+    obtain ⟨r,right,done⟩ := Result.bind_ok next
     cases done
     refine ⟨?_,rfl⟩
     simpa only [Config.action, ← seen (i := p.span) (m := m) left, ← seen (i := p.span) (m := m) right] using
       (compare_sound (x := project p.span s m) fn a b)
   case select fn dst a b yes no =>
-    obtain ⟨l,_,next⟩ := bound raw
-    obtain ⟨r,_,next⟩ := bound next
-    obtain ⟨w,read,done⟩ := bound next
+    obtain ⟨l,_,next⟩ := Result.bind_ok raw
+    obtain ⟨r,_,next⟩ := Result.bind_ok next
+    obtain ⟨w,read,done⟩ := Result.bind_ok next
     cases done
     apply wrote p shape
     split at read
     · exact Or.inl (seen read).symm
     · exact Or.inr (seen read).symm
   case move src dst =>
-    obtain ⟨v,_,done⟩ := bound raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done
     exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
   case drop src =>
-    obtain ⟨v,_,done⟩ := bound raw
+    obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done
     exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
   case openSpan dst source start count =>
-    obtain ⟨cells,_,next⟩ := bound raw
-    obtain ⟨a,_,next⟩ := bound next
-    obtain ⟨n,_,next⟩ := bound next
+    obtain ⟨cells,_,next⟩ := Result.bind_ok raw
+    obtain ⟨a,_,next⟩ := Result.bind_ok next
+    obtain ⟨n,_,next⟩ := Result.bind_ok next
     cases opened : Span.project cells a.toNat n.toNat with
     | none =>
       simp [opened,pure,Except.pure] at next
@@ -103,7 +97,7 @@ private theorem run_permits (p : Config) (shape : p.slots = s.size)
       subst out
       exact ⟨trivial,by simp [Array.set!_eq_setIfInBounds]⟩
   case len dst source =>
-    obtain ⟨n,read,done⟩ := bound raw
+    obtain ⟨n,read,done⟩ := Result.bind_ok raw
     cases done
     apply wrote p shape
     change (if source == p.span then Expr.length else .unknown).means _ _
@@ -113,8 +107,8 @@ private theorem run_permits (p : Config) (shape : p.slots = s.size)
       exact Nat.mod_le .. 
     · simp [eq, Expr.means]
   case load dst source idx =>
-    obtain ⟨cells,_,next⟩ := bound raw
-    obtain ⟨w,_,next⟩ := bound next
+    obtain ⟨cells,_,next⟩ := Result.bind_ok raw
+    obtain ⟨w,_,next⟩ := Result.bind_ok next
     cases atIndex : cells[w.toNat]? with
     | none =>
       simp [atIndex, pure, Except.pure] at next
