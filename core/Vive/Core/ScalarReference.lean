@@ -10,7 +10,7 @@ private def quiet (p : IEEE.Precision) (x : IEEE.Raw p) := match IEEE.decode p x
 inductive ScalarStep (policy : RunPolicy) (s : Slots) (mem : Memory) (dst : Nat)
     (op : ScalarInstr) : Effect → Prop where
   | canonical (executed : runOp policy s mem (.scalar dst op) = .ok e) : ScalarStep policy s mem dst op e
-  | nan (arithmetic : op.arithmetic = true)
+  | nan (arithmetic : ScalarOp.arithmetic op = true)
       (computed : scalarResult s op = .ok (some (.fp p ref)))
       (original : quiet p ref = true) (selected : quiet p choice = true) :
       ScalarStep policy s mem dst op ⟨true, s.set! dst (some (.fp p choice)), mem⟩
@@ -69,7 +69,7 @@ end Machine
 
 /-- Bit transport and sign changes have one outcome. The choice of arithmetic
     NaN payload and the ambient floating-point environment play no role. -/
-theorem ScalarStep.bitOnly {policy s mem dst op e} (bits : op.arithmetic = false) :
+theorem ScalarStep.bitOnly {policy s mem dst op e} (bits : ScalarOp.arithmetic op = false) :
     ScalarStep policy s mem dst op e ↔ runOp policy s mem (.scalar dst op) = .ok e := by
   constructor
   · intro step
