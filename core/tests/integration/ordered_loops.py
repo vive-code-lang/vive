@@ -16,7 +16,8 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32", "observe_spans", "append_window"):
+    for name in ("copy_forward", "copy_backward", "copy_words", "fill", "pretested", "posttested",
+                 "strided_f32", "observe_spans", "append_window"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -28,28 +29,30 @@ def load(work, bin_dir):
     return ct.CDLL(str(lib))
 
 
-def check_copy(image, name, step):
+def check_copy(image, name, step, width=1):
     copy = getattr(image, "vive_test_" + name)
     copy.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, ct.POINTER(U64)]
     copy.restype = ct.c_bool
     count = 0
-    for src in (0, 1, 5, 8, 9, 15, MASK):
-        for dst in (0, 2, 5, 7, 10, 15, MASK):
-            for n in (0, 1, 3, 6, 16):
-                before = bytes(range(16))
+    size = 72
+    before = bytes(range(size))
+    for src in (0, 1, 5, 8, 9, 32, size - width, MASK):
+        for dst in (0, 2, 5, 7, 10, 32, size - width, MASK):
+            for n in (0, 1, 3, 6, 16, 35):
                 expected = bytearray(before)
                 last = 0
                 ok = True
                 for i in range(n):
                     a, b = (src + i * step) & MASK, (dst + i * step) & MASK
-                    if a >= len(expected) or b >= len(expected):
+                    if a + width > size or b + width > size:
                         ok = False
                         break
-                    last = expected[a]
-                    expected[b] = last
+                    element = expected[a:a + width]
+                    last = int.from_bytes(element, "little")
+                    expected[b:b + width] = element
                 buf = ct.create_string_buffer(b"\xae" + before + b"\xfa")
                 out = U64(MASK)
-                actual = copy(ct.byref(buf, 1), 16, src, dst, n, ct.byref(out))
+                actual = copy(ct.byref(buf, 1), size, src, dst, n, ct.byref(out))
                 assert (actual, out.value, buf.raw[:-1]) == (
                     ok, last if ok else MASK, b"\xae" + expected + b"\xfa"), (name, src, dst, n)
                 count += 1
@@ -207,6 +210,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
+        cases += check_copy(image, "copy_words", 4, width=4)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
         cases += check_append(image, Path(tmp), args.lake)

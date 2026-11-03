@@ -29,6 +29,20 @@ done: set last byte
   return ok
 end
 
+proc copy_words in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+  locals value:word
+  set value 0
+loop: eq count 0 -> done body
+body: bytes.read value data src u32le ?
+  bytes.write data dst u32le value ?
+  sub count count 1
+  add src src 4
+  add dst dst 4
+  jump loop
+done: set last value
+  return ok
+end
+
 proc fill in data:mutbytes start:word stop:word value:word ok = err =
 loop: lt start stop else done
   bytes.store data start value ?

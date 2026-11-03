@@ -344,22 +344,42 @@ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) 
     if (n == 1) *dst = *src;
 }
 
-/* A fitted sequence of equal-width loads and stores. With a loop-carried
-   dependence, each load must see writes committed by preceding iterations. */
+/* A fitted sequence of equal-width loads and stores in execution order. */
 static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
                                    size_t width, bool reverse) {
     if (dst == src || !n) return;
     if (!vv_byte_ranges_overlap(dst, n, src, n)) {
         vv_copy_disjoint(dst, src, n);
-    } else if (reverse == ((uintptr_t)dst > (uintptr_t)src)) {
+        return;
+    }
+    if (reverse == ((uintptr_t)dst > (uintptr_t)src)) {
         (memmove)(dst, src, n);
-    } else {
-        for (size_t i = 0; i < n; i += width) {
-            size_t at = reverse ? n - i - width : i;
-            uint8_t value[sizeof(uint64_t)];
-            (memcpy)(value, src+at, width);
-            (memcpy)(dst+at, value, width);
+        return;
+    }
+
+    size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;
+    if (distance >= width) {
+        /* Every dependent byte reads a completed element. The output repeats
+           the first distance bytes in traversal order. Each copy reads only
+           the completed prefix (suffix on a backward traversal). */
+        size_t first = reverse ? n - distance : 0;
+        vv_copy_disjoint(dst + first, src + first, distance);
+        for (size_t done = distance; done < n; ) {
+            size_t count = done < n - done ? done : n - done;
+            size_t to = reverse ? n - done - count : done;
+            size_t from = reverse ? n - count : 0;
+            vv_copy_disjoint(dst + to, dst + from, count);
+            done += count;
         }
+        return;
+    }
+
+    /* An overlapping part of this element still holds its original bytes. */
+    for (size_t i = 0; i < n; i += width) {
+        size_t at = reverse ? n - i - width : i;
+        uint8_t value[sizeof(uint64_t)];
+        (memcpy)(value, src + at, width);
+        (memcpy)(dst + at, value, width);
     }
 }
 
