@@ -188,7 +188,7 @@ def solve_counts(args, cores, sources, config, roles, out):
 
 
 def run(args,out):
-    if args.stage in ('distance', 'identity'):
+    if args.stage in ('distance', 'identity', 'ssa'):
         return distance.compare(args,out)
     histories=history()['captures']
     if args.history:
@@ -235,7 +235,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=ROOT)
     parser.add_argument('--cache',type=Path,default=ROOT/'.research-cache/indexed-range-planning')
-    parser.add_argument('--stage',choices=('first','indexed','shipping','slot-mask','distance','identity'),default='indexed')
+    parser.add_argument('--stage',choices=('first','indexed','shipping','slot-mask','distance','identity','ssa'),default='indexed')
     parser.add_argument('--phase',choices=('costs','compiler','pass','solves','instructions','all'),default='costs')
     parser.add_argument('--case',action='append')
     parser.add_argument('--issuer',action='append',default=[],metavar='ROLE=CORE')

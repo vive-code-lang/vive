@@ -28,11 +28,16 @@ CASES = {
 def compare(args, out):
     cases = CASES
     module, metric = 'DistancePass', 'checks_proved'
-    if args.stage == 'identity':
+    if args.stage in ('identity', 'ssa'):
         cases = {'record-field': CASES['record-field'], 'png-copy': CASES['png-copy'],
                  'record-copy-join': (FIXTURE, 'record_copy_join', 'record_copy_join'),
                  'selected-copies': (FIXTURE, 'selected_copies', 'selected_copies'),
                  'av1-header': ('ports/ffmpeg/av1_obu/header.vive', 'av1_sized_obu_header', 'av1_sized_obu_header')}
+        if args.stage == 'ssa':
+            cases.update({'copied-call': (FIXTURE, 'copied_call', 'copied_call'),
+                          'loop-snapshot': (FIXTURE, 'loop_snapshot', 'loop_snapshot'),
+                          'limited-loop': CASES['limited-loop'],
+                          'sha256-compress': ('ports/defradb/sha256/sha256.vive', 'sha256_compress', 'sha256_update')})
         module, metric = 'WordPass', 'remaining_comparisons'
     if args.list_cases:
         return list(cases)
@@ -44,14 +49,17 @@ def compare(args, out):
         raise ValueError(f'{args.stage} supports pass and compiler clocks')
     actors = {}
     if 'pass' in phases:
-        source = (HERE / (module + '.lean')).read_text()
         for arm, core in cores.items():
-            dependencies = {}
+            actor_module = 'SSAWordPass' if args.stage == 'ssa' and (core/'Vive/Core/SSA/Build.lean').is_file() else module
+            source = (HERE / (actor_module + '.lean')).read_text()
+            dependencies = {'WordClock': (HERE / 'WordClock.lean').read_text()} if module == 'WordPass' else {}
             if module == 'DistancePass':
                 observer = 'GapObserver' if (core/'Vive/Core/Difference/Plan.lean').is_file() else 'HistoricalGapObserver'
                 dependencies['GapObserver'] = (HERE / (observer + '.lean')).read_text()
+            program = 'ssaWordPass' if actor_module == 'SSAWordPass' else actor_module[0].lower() + actor_module[1:]
             actors[arm] = build(args.cache / args.stage / arm, core, package=f'{args.stage}_benchmark',
-                                module=module, program=module[0].lower()+module[1:], source=source, lake=args.lake, dependencies=dependencies)
+                                module=actor_module, program=program, source=source, lake=args.lake,
+                                dependencies=dependencies)
     if args.prepare_only:
         return {arm: str(actor) for arm, actor in actors.items()}
     if args.cpu is not None:

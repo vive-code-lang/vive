@@ -103,3 +103,15 @@ Use the same paired runner with `--stage identity` to compare word propagation a
 `record-field` and `png-copy` measure the copy-free path. `record-copy-join` tests a remaining-length guard forwarded through two branches. `selected-copies` compares two words whose original sources can differ across the join. `av1-header` measures the FFmpeg port’s sized OBU reader with real calls, copies and error exits. Use `--case NAME --phase pass` for a short iteration.
 
 The [M5 Max comparison](../../../results/2026-11-02-word-identity/README.md) retains both seeds, optimizer decisions and native qualification.
+
+## Checked scalar SSA
+
+Use `--stage ssa` to measure scalar SSA construction and word optimization. For the isolated clock, an SSA compiler reconstructs a checked procedure from its coalesced frame before running the word pass. A frame-based compiler runs its word pass on the admitted procedure. The complete-export clock runs the public compiler from source. The cases cover record and PNG helpers, copies and joins, call refusal, loop-carried values and the DefraDB SHA-256 compression loop.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning -- --stage ssa \
+  --before-core /path/to/baseline/core --core /path/to/candidate/core \
+  --cache /tmp/vive-ssa --full --seed 20261102 --report /tmp/vive-ssa.json
+```
+
+The [M5 Max cutover measurements](../../../results/2026-11-03-checked-ssa/README.md) include both seeds, a PNG admission profile, the full gap-decision ledger and native qualification.
