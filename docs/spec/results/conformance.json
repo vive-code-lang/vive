@@ -3,8 +3,8 @@
   "edition": "0.1-draft.76",
   "contract_revision": 87,
   "passed": true,
-  "git_base": "72a4308f28988c7e64fe4ad9d4c621d3e26853e1",
-  "reviewed_core_revision": "72a4308f28988c7e64fe4ad9d4c621d3e26853e1",
+  "git_base": "4c581374737dd17629de99ebca02b7e779fdaf0d",
+  "reviewed_core_revision": "4c581374737dd17629de99ebca02b7e779fdaf0d",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",

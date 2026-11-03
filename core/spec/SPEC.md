@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `72a4308f28988c7e64fe4ad9d4c621d3e26853e1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4c581374737dd17629de99ebca02b7e779fdaf0d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1685,13 +1685,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/deque_into_iter.vive](../std/deque_into_iter.vive) |
 | [core/Vive/Core/Reference/WordEntry.lean](../Vive/Core/Reference/WordEntry.lean) |
 | [core/Vive/Core/OutputPlacement.lean](../Vive/Core/OutputPlacement.lean) |
-| [core/Vive/Core/RemainingBounds.lean](https://github.com/vive-code-lang/vive/blob/72a4308f28988c7e64fe4ad9d4c621d3e26853e1/core/Vive/Core/RemainingBounds.lean) |
+| [core/Vive/Core/RemainingBounds.lean](https://github.com/vive-code-lang/vive/blob/4c581374737dd17629de99ebca02b7e779fdaf0d/core/Vive/Core/RemainingBounds.lean) |
 | [core/Vive/Core/Declarations.lean](../Vive/Core/Declarations.lean) |
 | [core/Vive/Core/Declarations/Projection.lean](../Vive/Core/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Compiler/LocalExports.lean](../Vive/Compiler/LocalExports.lean) |
 | [core/Vive/Core/TableRows.lean](../Vive/Core/TableRows.lean) |
-| [core/Vive/Core/RemainingPlan.lean](https://github.com/vive-code-lang/vive/blob/72a4308f28988c7e64fe4ad9d4c621d3e26853e1/core/Vive/Core/RemainingPlan.lean) |
+| [core/Vive/Core/RemainingPlan.lean](https://github.com/vive-code-lang/vive/blob/4c581374737dd17629de99ebca02b7e779fdaf0d/core/Vive/Core/RemainingPlan.lean) |
 | [core/Vive/Core/Optimize/Compaction/Close.lean](../Vive/Core/Optimize/Compaction/Close.lean) |
 | [core/Vive/Core/Optimize/Compaction/Vacancy.lean](../Vive/Core/Optimize/Compaction/Vacancy.lean) |
 | [core/Vive/Core/ResultRanges.lean](../Vive/Core/ResultRanges.lean) |
@@ -2243,7 +2243,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/tests/integration/fixed_byte_reads.py](../tests/integration/fixed_byte_reads.py) |
 | [core/std/tests/collections/check.py](../std/tests/collections/check.py) |
 | [core/Vive/Core/IR/Instruction.lean](../Vive/Core/IR/Instruction.lean) |
-| [core/Vive/Core/IR/Procedure.lean](../Vive/Core/IR/Procedure.lean) |
+| [core/Vive/Core/IR/ControlFlow.lean](../Vive/Core/IR/ControlFlow.lean) |
+| [core/Vive/Core/IR/FieldIdentity.lean](../Vive/Core/IR/FieldIdentity.lean) |
 | [core/Vive/Core/IR/Word.lean](../Vive/Core/IR/Word.lean) |
 | [core/Vive/C/Export.lean](../Vive/C/Export.lean) |
 | [core/Vive/C/TranslationUnit.lean](../Vive/C/TranslationUnit.lean) |

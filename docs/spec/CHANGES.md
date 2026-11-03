@@ -1838,3 +1838,5 @@ Interface review at `ec736c4dbcc0439be3094081557b37f1daff1a67`: Reviewed checked
 Interface review at `fdfc3392e78fa2480e9a719ca24c4961650e95bf`: Reviewed shared public host admission, copied-buffer scratch, native and reference row observation, named frame expansion, and the maintained proof clients on the checked Core graph.
 
 Interface review at `72a4308f28988c7e64fe4ad9d4c621d3e26853e1`: Reviewed scalar SSA admission, typed operands, success/refusal/preflight call arguments, coalesced frame lowering and the unchanged Surface and host bindings in VC-002 and VC-005.
+
+Interface review at `4c581374737dd17629de99ebca02b7e779fdaf0d`: Reviewed scalar SSA name resolution, graph-local reachability and call sites, shared batch table preparation and field identity. Core admission, frame ABI and Surface contracts are preserved.

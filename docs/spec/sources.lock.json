@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "72a4308f28988c7e64fe4ad9d4c621d3e26853e1",
+  "reviewed_commit": "4c581374737dd17629de99ebca02b7e779fdaf0d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2059,7 +2059,10 @@
       "path": "core/Vive/Core/IR/Instruction.lean"
     },
     {
-      "path": "core/Vive/Core/IR/Procedure.lean"
+      "path": "core/Vive/Core/IR/ControlFlow.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/FieldIdentity.lean"
     },
     {
       "path": "core/Vive/Core/IR/Word.lean"
@@ -2260,5 +2263,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed scalar SSA admission, typed operands, success/refusal/preflight call arguments, coalesced frame lowering and the unchanged Surface and host bindings in VC-002 and VC-005."
+  "review_reason": "Reviewed scalar SSA name resolution, graph-local reachability and call sites, shared batch table preparation and field identity. Core admission, frame ABI and Surface contracts are preserved."
 }
