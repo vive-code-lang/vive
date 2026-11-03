@@ -1,0 +1,129 @@
+host	seed	kernel	before_text_bytes	new_text_bytes	clang_time_ratio
+m5	20261102	opt_byte_sum	1768	1768	
+m5	20261102	compact	428	428	
+m5	20261102	opt_record_root_partial	320	340	
+m5	20261102	activation_frames	264	264	
+m5	20261102	key_compare	328	704	
+m5	20261102	std_primitive_utf8_owned	3168	3196	1.014098648642875
+m5	20261102	std_slice_ranges_word	1468	1468	
+m5	20261102	std_vector_owned	536	536	
+m5	20261102	std_hash_owned_map	3184	3184	
+m5	20261102	std_hash_iter_owners	1776	1776	
+m5	20261102	std_hash_owned_set	4092	4092	
+m5	20261102	std_btree_bulk	14660	13860	
+m5	20261102	std_btree_retain_region	10516	9952	
+m5	20261102	std_queue_wrap_words	2760	2760	0.9907018896103053
+m5	20261102	std_queue_heap_owner	1632	1632	
+m5	20261102	surface_av1_header	976	976	
+m5	20261102	wavpack	1080	1080	
+m5	20261102	audio_pcm_maps	2756	2780	
+m5	20261102	png	5644	5648	
+m5	20261102	format_nal	596	596	
+m5	20261102	mkv_fifo	376	376	
+m5	20261102	video_swscale_planar	2416	2444	1.0044984685096658
+m5	20261102	db_lww_field	3200	3200	
+m5	20261102	db_docid_v5	1528	1528	
+m5	20261102	db_block_sha256	1852	1812	
+m5	20261102	db_ordering	532	532	
+m5	20261102	db_regolith_match	1048	1048	
+m5	20261102	checked_byte_lanes	848	844	
+m5	20261102	hash_policy_probe	6212	6212	1.003031937995825
+m5	20261102	transpose	908	3680	
+m5	20261102	sobel_rows	2384	2228	0.9802758519690044
+m5	20261102	std_queue_wrap_phases	2852	2852	
+m5	7112026	opt_byte_sum	1768	1768	
+m5	7112026	compact	428	428	
+m5	7112026	opt_record_root_partial	320	340	
+m5	7112026	activation_frames	264	264	
+m5	7112026	key_compare	328	704	
+m5	7112026	std_primitive_utf8_owned	3168	3196	1.0008276118576127
+m5	7112026	std_slice_ranges_word	1468	1468	
+m5	7112026	std_vector_owned	536	536	
+m5	7112026	std_hash_owned_map	3184	3184	
+m5	7112026	std_hash_iter_owners	1776	1776	
+m5	7112026	std_hash_owned_set	4092	4092	
+m5	7112026	std_btree_bulk	14660	13860	
+m5	7112026	std_btree_retain_region	10516	9952	
+m5	7112026	std_queue_wrap_words	2760	2760	1.0015990339333949
+m5	7112026	std_queue_heap_owner	1632	1632	
+m5	7112026	surface_av1_header	976	976	
+m5	7112026	wavpack	1080	1080	
+m5	7112026	audio_pcm_maps	2756	2780	
+m5	7112026	png	5644	5648	
+m5	7112026	format_nal	596	596	
+m5	7112026	mkv_fifo	376	376	
+m5	7112026	video_swscale_planar	2416	2444	0.9829288073537343
+m5	7112026	db_lww_field	3200	3200	
+m5	7112026	db_docid_v5	1528	1528	
+m5	7112026	db_block_sha256	1852	1812	
+m5	7112026	db_ordering	532	532	
+m5	7112026	db_regolith_match	1048	1048	
+m5	7112026	checked_byte_lanes	848	844	
+m5	7112026	hash_policy_probe	6212	6212	0.9851377605972487
+m5	7112026	transpose	908	3680	
+m5	7112026	sobel_rows	2384	2228	1.0182356867651485
+m5	7112026	std_queue_wrap_phases	2852	2852	
+xeon	20261102	opt_byte_sum	948	948	
+xeon	20261102	compact	400	400	
+xeon	20261102	opt_record_root_partial	315	315	
+xeon	20261102	activation_frames	199	199	
+xeon	20261102	key_compare	281	281	
+xeon	20261102	std_primitive_utf8_owned	2956	2956	0.9950027568884872
+xeon	20261102	std_slice_ranges_word	2268	2268	
+xeon	20261102	std_vector_owned	561	561	
+xeon	20261102	std_hash_owned_map	3154	3154	
+xeon	20261102	std_hash_iter_owners	2472	2472	
+xeon	20261102	std_hash_owned_set	4424	4424	
+xeon	20261102	std_btree_bulk	19015	18983	
+xeon	20261102	std_btree_retain_region	14276	14452	
+xeon	20261102	std_queue_wrap_words	2798	2798	0.986142627633071
+xeon	20261102	std_queue_heap_owner	1869	1869	
+xeon	20261102	surface_av1_header	1165	1165	
+xeon	20261102	wavpack	1385	1385	
+xeon	20261102	audio_pcm_maps	4471	4471	
+xeon	20261102	png	8646	8630	
+xeon	20261102	format_nal	629	629	
+xeon	20261102	mkv_fifo	298	298	
+xeon	20261102	video_swscale_planar	3389	3389	1.0006740532792995
+xeon	20261102	db_lww_field	3127	3079	
+xeon	20261102	db_docid_v5	3718	3702	
+xeon	20261102	db_block_sha256	4869	4869	
+xeon	20261102	db_ordering	379	379	
+xeon	20261102	db_regolith_match	1081	1081	
+xeon	20261102	checked_byte_lanes	1227	1227	
+xeon	20261102	hash_policy_probe	7697	7697	0.9828383976236827
+xeon	20261102	transpose	15582	2033	
+xeon	20261102	sobel_rows	2447	2447	0.9894460547366567
+xeon	20261102	std_queue_wrap_phases	2974	2974	
+xeon	7112026	opt_byte_sum	948	948	
+xeon	7112026	compact	400	400	
+xeon	7112026	opt_record_root_partial	315	315	
+xeon	7112026	activation_frames	199	199	
+xeon	7112026	key_compare	281	281	
+xeon	7112026	std_primitive_utf8_owned	2956	2956	1.0125002860909997
+xeon	7112026	std_slice_ranges_word	2268	2268	
+xeon	7112026	std_vector_owned	561	561	
+xeon	7112026	std_hash_owned_map	3154	3154	
+xeon	7112026	std_hash_iter_owners	2472	2472	
+xeon	7112026	std_hash_owned_set	4424	4424	
+xeon	7112026	std_btree_bulk	19015	18983	
+xeon	7112026	std_btree_retain_region	14276	14452	
+xeon	7112026	std_queue_wrap_words	2798	2798	0.9765817736974663
+xeon	7112026	std_queue_heap_owner	1869	1869	
+xeon	7112026	surface_av1_header	1165	1165	
+xeon	7112026	wavpack	1385	1385	
+xeon	7112026	audio_pcm_maps	4471	4471	
+xeon	7112026	png	8646	8630	
+xeon	7112026	format_nal	629	629	
+xeon	7112026	mkv_fifo	298	298	
+xeon	7112026	video_swscale_planar	3389	3389	0.991937859335879
+xeon	7112026	db_lww_field	3127	3079	
+xeon	7112026	db_docid_v5	3718	3702	
+xeon	7112026	db_block_sha256	4869	4869	
+xeon	7112026	db_ordering	379	379	
+xeon	7112026	db_regolith_match	1081	1081	
+xeon	7112026	checked_byte_lanes	1227	1227	
+xeon	7112026	hash_policy_probe	7697	7697	0.9923965421670233
+xeon	7112026	transpose	15582	2033	
+xeon	7112026	sobel_rows	2447	2447	0.9834355895937312
+xeon	7112026	std_queue_wrap_phases	2974	2974	
