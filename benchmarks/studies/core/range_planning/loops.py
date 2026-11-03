@@ -149,15 +149,16 @@ def compare(args, out):
     if args.cpu is not None and not hasattr(os, "sched_getaffinity"):
         raise ValueError("CPU pinning is available on Linux")
     cores = {"before": args.before_core.resolve(), "after": args.core.resolve()}
-    if args.phase == "decisions":
+    if args.phase in ("decisions", "all"):
         original = None if (cores["before"] / "Vive/Core/Optimize/Loops/Plan.lean").is_file() else \
             actor(args.cache, "before", cores["before"], "HistoricalLoops", args.lake)
-    elif args.phase in ("costs", "all", "pass", "compiler"):
+    if args.phase in ("costs", "all", "pass", "compiler", "export-stages"):
         if args.phase != "compiler":
             passes = {arm: actor(args.cache, arm, core, "LoopPass", args.lake) for arm, core in cores.items()}
+        if args.phase in ("costs", "all", "pass"):
             stages = actor(args.cache, "after", cores["after"], "LoopStages", args.lake)
-    else:
-        raise ValueError("loops supports pass, compiler, costs, all and decisions")
+    elif args.phase != "decisions":
+        raise ValueError("loops supports pass, compiler, export-stages, costs, all and decisions")
     names = args.case or (list(CASES) if args.full or args.all_cases else ["acyclic", "pcm", "deep-nest"])
     if args.prepare_only:
         return {"prepared": True, "phase": args.phase, "cases": names}
@@ -168,12 +169,15 @@ def compare(args, out):
     for name in names:
         case = CASES[name]
         path = source(args.repo.resolve(), out / "inputs", name, case)
-        if args.phase == "decisions":
+        if args.phase in ("decisions", "all"):
             reports[name] = decisions(cores, original, path, case, args.cpu)
+        if args.phase == "decisions":
             continue
         phases = ["optimizer", "c-workers"] if args.phase == "pass" else ["complete-c-export"]
         if args.phase in ("costs", "all"):
             phases = ["optimizer", "c-workers", "complete-c-export"]
+        if args.phase == "export-stages":
+            phases = ["source-load", "loaded-c-export", "source-to-c", "complete-c-export"]
         for phase in phases:
             ratios = []
             orders = [list(cores), list(reversed(cores))] * (pairs // 2)
@@ -197,7 +201,7 @@ def compare(args, out):
                     ratios.append(values["after"] / values["before"])
             cells.append(dict(case=name, phase=phase, median_ratio=statistics.median(ratios),
                               interval95=median_interval(ratios)))
-        if args.phase != "compiler":
+        if args.phase in ("pass", "costs", "all"):
             for trial in range(pairs + 1):
                 output = result([stages, path, case.root, case.instance, str(rounds)], args.cpu)
                 profile = json.loads(output)

@@ -238,7 +238,7 @@ def main():
     parser.add_argument('--repo',type=Path,default=ROOT)
     parser.add_argument('--cache',type=Path,default=ROOT/'.research-cache/indexed-range-planning')
     parser.add_argument('--stage',choices=('first','indexed','shipping','slot-mask','distance','identity','ssa','loops'),default='indexed')
-    parser.add_argument('--phase',choices=('costs','compiler','pass','solves','instructions','decisions','all'),default='costs')
+    parser.add_argument('--phase',choices=('costs','compiler','pass','solves','instructions','decisions','export-stages','all'),default='costs')
     parser.add_argument('--case',action='append')
     parser.add_argument('--issuer',action='append',default=[],metavar='ROLE=CORE')
     parser.add_argument('--core',type=Path);parser.add_argument('--before-core',type=Path)

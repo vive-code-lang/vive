@@ -12,7 +12,12 @@ The `loops` stage compares two built Core checkouts. The pass clock times the sh
 ./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase decisions \
   --before-core /path/to/before/core --core /path/to/after/core \
   --all-cases --report /tmp/loop-decisions.json
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase export-stages \
+  --before-core /path/to/before/core --core /path/to/after/core \
+  --case sobel --report /tmp/sobel-export.json
 ```
+
+The `export-stages` phase times source loading, callable C export from an already loaded source, and the two together in one warm process. Compare those clocks with a fresh `nativeC` process when a complete-export change exceeds the change in optimizer and renderer time. The export byte count identifies the result each compiler actually produced.
 
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
 
