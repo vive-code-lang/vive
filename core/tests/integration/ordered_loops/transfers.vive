@@ -67,3 +67,20 @@ loop: bytes.load a src start ?
 done: set result acc
   return ok
 end
+
+# Four-byte FP loads and stores can overlap on consecutive three-byte laps.
+proc strided_f32 in data:mutbytes start:word stop:word shift:word seed:word ok = err =
+  locals cursor:word target:word bits:word x:f32 acc:f32
+  fp.from_bits acc seed ?
+  set cursor start
+head: lt cursor stop else done
+  bytes.read bits data cursor u32le ?
+  fp.from_bits x bits ?
+  fp.add acc acc x
+  fp.bits bits acc
+  add target cursor shift
+  bytes.write data target u32le bits ?
+  add cursor cursor 3
+  jump head
+done: return ok
+end

@@ -1,7 +1,9 @@
 """Compare checked loop prefixes, overlap, last values and refusals with scalar execution."""
+import argparse
 import ctypes as ct
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -12,17 +14,17 @@ U64 = ct.c_uint64
 MASK = (1 << 64) - 1
 
 
-def load(work):
+def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested"):
+    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32"):
         c = work / (name + ".c")
         with c.open("w") as stream:
-            subprocess.run([CORE / ".lake/build/bin/nativeC", "export", SOURCE, name, "vive_test_" + name],
+            subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
                            stdout=stream, check=True)
         products.append(c)
     lib = work / "transfers.so"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-shared", "-fPIC",
-                    "-I", CORE / "runtime", *products, "-o", lib], check=True)
+                    "-I", CORE / "runtime", *products, CORE / "runtime/runtime.c", "-o", lib], check=True)
     return ct.CDLL(str(lib))
 
 
@@ -98,9 +100,39 @@ def check_counted(image, post):
     return count
 
 
+def check_strided_f32(image):
+    run = image.vive_test_strided_f32
+    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, U64]
+    run.restype = ct.c_bool
+    original = bytearray(24)
+    struct.pack_into("<f", original, 0, 1.0)
+    struct.pack_into("<f", original, 8, -0.5)
+    count = 0
+    for length in (3, 7, 13, 24):
+        for start, stop in ((0, 0), (0, 15), (2, 14), (MASK - 1, MASK)):
+            for shift in (0, 1, 3, MASK - 1):
+                expected, cursor, acc = original.copy(), start, 1.0
+                while cursor < stop:
+                    dest = (cursor + shift) & MASK
+                    if cursor + 4 > length or dest + 4 > length:
+                        break
+                    value, = struct.unpack_from("<f", expected, cursor)
+                    struct.pack_into("<f", expected, dest, acc + value)
+                    acc, = struct.unpack_from("<f", expected, dest)
+                    cursor += 3
+                actual = ct.create_string_buffer(bytes(original))
+                ok = run(actual, length, start, stop, shift, 0x3F800000)
+                assert (ok, actual.raw[:-1]) == (cursor >= stop, expected), (length, start, stop, shift)
+                count += 1
+    return count
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
-        image = load(Path(tmp))
+        image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
-        cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
-        print(f"{cases} ordered copy, fill and pre/post-tested frames matched.")
+        cases += check_fill(image) + check_counted(image, False) + check_counted(image, True) + check_strided_f32(image)
+        print(f"{cases} ordered copy, fill, pre/post-tested and strided FP frames matched.")
