@@ -61,6 +61,13 @@ open Lean Vive.Core Vive.Core.Loops
     let summary := effects.summary p.decl.name
     n + (if summary.pure then 1 else 0) + (if summary.mayFault then 1 else 0)) 0
 
+@[noinline] private def bitFacts (graph : Checked) (root : String)
+    (arguments : String → Array (Option UInt64)) : Nat :=
+  (BitDemand.program graph root arguments).fold (fun n _ p => n + p.windows.size + p.branches.size) 0
+
+@[noinline] private def contexts (graph : Checked) (root : String) (retained : InputPlan) : Nat :=
+  (ContextCalls.prepare graph root retained).choices.fold (fun n _ c => n + c.sites + c.residualWork) 0
+
 private def clock (rounds : Nat) (name : String) (action : IO Nat) : IO Json := do
   let mut score := 0
   let start ← IO.monoNanosNow
@@ -87,10 +94,21 @@ def main (args : List String) : IO Unit := do
   let words := Std.HashMap.ofList (w.loops.info.regions.toList.map fun r =>
     (r.header, known.get.atHeader w.proc r))
   let atHeader := fun (r : Region) => words.getD r.header []
+  let retained := InputPlan.analyze concrete
+  let simplified ← IO.ofExcept <| concrete.procs.mapM fun q =>
+    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained
+  let contextInput ← IO.mkRef {concrete with procs := simplified}
+  let byName := Thunk.mk fun _ => program.graph.proceduresByName
   let rows := [
     ← clock rounds "topology" (do return topology (← input.get)),
     ← clock rounds "root-literal-inputs" (do return inputFacts (← programInput.get) root effects),
     ← clock rounds "call-effects" (do return callEffects (← graphInput.get) program.inputs),
+    ← clock rounds "call-specialization" (do return contexts (← contextInput.get) root retained),
+    ← clock rounds "bit-demand" (do return bitFacts (← graphInput.get) root known.get.arguments),
+    ← clock rounds "fresh-owner-writes" (do return (Initialization.select byName (← input.get).proc).size),
+    ← clock rounds "channel-recurrences" (do
+      let w ← input.get
+      return (Channels.select effects w.proc w.loops.info).foldl (fun n a => n+a.carried.size+a.body.terms.size) 0),
     ← clock rounds "scalar-facts" (do return scalarFacts (← input.get)),
     ← clock rounds "recipes" (do return recipes program.inputs (← input.get)),
     ← clock rounds "ordered-schedules" (do return ordered program.graph effects (← input.get)),

@@ -158,3 +158,6 @@ build(Path("/tmp/vive-wide-clock"), Path("core"), package="wide_clock",
 PYTHON
 /tmp/vive-wide-clock/.lake/build/bin/wideClock 2048 16
 ```
+
+
+The stage clock also isolates fresh-owner default analysis and channel-recurrence discovery for the requested worker, and call specialization and demanded bits for its reachable graph. A stage's witness counts selected allocation sites, carried values plus projected terms, priced sites plus residual instructions, or narrowed loads plus folded branches respectively. Record a zero witness when the analysis runs and safely finds no transformation. These stage samples are distinct from the complete optimizer, loaded native export, downstream compilation and execution clocks.
