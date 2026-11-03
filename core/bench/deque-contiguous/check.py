@@ -30,7 +30,8 @@ def check(issuer, out):
     checked = run([bins / 'vive', 'check', source]).strip()
     (out / 'unit.c').write_text(run([bins / 'nativeC', 'export', source, 'contiguous_case', 'vive_contiguous']))
     clients = []
-    for name, flags in [('release', ['-O3']), ('fatal', ['-O2', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
+    for name, flags in [('release', ['-O3']), ('fatal', ['-O2', '-DVV_COMPACT_SLOT_METADATA=1',
+                       '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
         client = out / name
         run([os.environ['CC'], *flags, '-std=c11', '-DVIVE_OWNER_TRACE_CAPACITY=128',
              '-Dvive_extract_case=vive_contiguous', '-I', issuer / 'runtime', '-I', out, SHARED / 'native.c', '-o', client])
@@ -49,8 +50,12 @@ def check(issuer, out):
     stats = dict(histories=0, original_owners=0, setup_denials=0, next_allocation_denials=0, branches={})
     reference = []
     with (out / 'histories.tsv').open('w') as log:
-        for cap in (0, 1, 2, 4, 8, 16, 32):
-            cases = [(cap, n, front, reps, copies) for n in range(cap+1) for front in range(n+1)
+        for cap in (0, 1, 2, 4, 8, 16, 32, 64):
+            # At 64 cells the interval header fits in the reserved metadata.
+            # Exercise contiguous, wrapped, almost full and full owning rings.
+            sizes = range(cap+1) if cap < 64 else (2, 31, 49, 63, 64)
+            cases = [(cap, n, front, reps, copies) for n in sizes
+                     for front in (range(n+1) if cap < 64 else sorted({0, 1, n//2, n-1, n}))
                      for copies in (0, 1) for reps in (0, 1, 2)]
             images = run([stock], tape(cases)).splitlines()
             rows = native([(*case, -1) for case in cases])

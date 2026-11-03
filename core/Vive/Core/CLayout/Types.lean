@@ -45,6 +45,12 @@ structure Layout where
   recursiveDrops : Bool := false
   runStores : List Ty := []
 
+/-- Indexed cell types whose membership metadata can be observed through a
+    native argument, including an owning record or a reference to one. -/
+def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
+  let order ← roots.foldlM (visitType (typeDependencies p) []) {}
+  return order.types.filterMap fun | .slots elem => some elem | _ => none
+
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let order ← roots.foldlM (visitType (typeDependencies p) []) {}
   let mut types := order.types

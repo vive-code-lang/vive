@@ -38,10 +38,9 @@ def Module.helperSymbols (m : Module) : String → String :=
 /-- A private store with bulk resident transfers can replace its flags with
     an exact interval representation. An exposed record, foreign observer or
     host-owned element keeps its existing physical layout. -/
-private def intervalStores (graph : Checked) (root : String) (layout : Layout) : List Ty := Id.run do
+private def intervalStores (graph : Checked) (root : String) (layout : Layout) : Result (List Ty) := do
+  if layout.recursiveDrops then return []
   let some entry := graph.findProc? root | return []
-  unless entry.decl.args.all (fun s => s.ty.isScalar || s.ty.isByteView) do return []
-  if layout.recursiveDrops || graph.procs.any (·.decl.foreignSymbol.isSome) then return []
   let mut stores := []
   for p in graph.procs do
     -- Relocation only after successful growth is an amortized cold use.
@@ -55,7 +54,11 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
       if let some i := store then
         if let .slots ty := slots[i]!.ty then
           if (layout.hostBinding ty).isNone && !stores.contains ty then stores := ty :: stores
-  return stores
+  if stores.isEmpty then return []
+  let externals := entry :: graph.procs.filter (·.decl.foreignSymbol.isSome)
+  let actuals := externals.flatMap fun p => p.decl.args.map (·.ty)
+  let exposed ← exposedSlotTypes graph actuals.eraseDups
+  return stores.filter (!exposed.contains ·)
 
 def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layout) (inputs : InputPlan)
     (observe freshBanks admittedByteLoans : Bool) : Result Module := do
@@ -80,8 +83,9 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
       optimized.procedures.any (fun worker => worker.loops.lanes.any SignedLanes.needsShift32) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
+  let runStores ← intervalStores graph root layout
   return {
-    graph, layout := {layout with runStores := intervalStores graph root layout}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
+    graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
     admittedByteLoans, names := graph.procs.map (·.decl.name),
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 
