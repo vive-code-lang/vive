@@ -1,6 +1,6 @@
 source = "benchmarks/cases/stdlib/hash/hash_policy_probe/history.vive"
 procedure = "history"
-description = "Reserved policy-set insertion, duplicate probing, rehash, lookup and removal under constant or rotating hashes."
+description = "Policy-set insertion, duplicate probing, rehash, lookup and removal under constant or rotating hashes."
 evidence = "core/bench/hash-bound/README.md"
 cpp = "core/bench/hash-bound/stock.cpp"
 rust = "core/bench/hash-bound/stock.rs"
@@ -21,3 +21,10 @@ shape = "rotating"
 unit = "lifecycle"
 units_per_call = 1
 probe_calls = 8
+
+[[cases]]
+name = "hash-policy-growing-collisions"
+shape = "growing-constant"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 4

@@ -22,13 +22,16 @@ static Word expected(Word count, Word seed, bool collision) {
 
 Sample exercise(void *symbol, const Settings &s) {
     auto run = reinterpret_cast<Kernel>(symbol);
-    const bool collision = s.shape == "constant";
-    const Word mode = collision ? 3 : 2;
+    const bool collision = s.shape != "rotating";
+    const bool reserved = s.shape != "growing-constant";
     constexpr Word count = 256;
     Word out;
-    require(run(mode,count,s.seed,count,1,&out) && out == expected(count,s.seed,collision), "policy chain history");
+    auto history = [&](Word seed) {
+        return run(collision ? 3 : 2, count, seed, reserved ? count : 0, reserved, &out);
+    };
+    require(history(s.seed) && out == expected(count,s.seed,collision), "policy chain history");
     return measure(s,[&](Word i) {
-        require(run(mode,count,s.seed+i,count,1,&out), "policy chain refused");
+        require(history(s.seed+i), "policy chain refused");
         return out;
     });
 }

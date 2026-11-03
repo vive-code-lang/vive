@@ -47,7 +47,9 @@ Clang 18.1.3 compiled all three arms at `-O3 -march=x86-64-v3`, using Boost 1.83
 
 ## Dense policy chains
 
-The opt-in implementation stores original keys, values and cached digests in one slot arena. Its directory holds chain heads, next links and a free list. Growing preserves the relative order of colliding keys. The ordinary map, set and compiler sources are unchanged. Source `e69aebe3` supplies the library and `62100895` adds the owning growth histories.
+The opt-in implementation stores original keys, values and cached digests in one slot arena. Its directory holds chain heads, next links and a free list. The library at `e69aebe3` preserved the relative order of colliding keys when growing. The owning growth histories are from `62100895`.
+
+New entries now become bucket heads. Rehash walks each old chain once and prepends its residents to their new buckets using their cached digests. An immediate duplicate finds the new head in one comparison. The [collision study](https://github.com/vive-code-lang/vive/blob/8a099ba22b144bcce3732fd9133c9603e8d33930/benchmarks/studies/stdlib/hash_policies/RESULTS.md) measures how insertion order and rehash order together affect the subsequent lookup and removal history.
 
 The normal 3b8 compiler issued all four Vive entry points. All 672 complete ordinary histories agreed with both Clang++ containers. The constructor, two-policy, owner and churn receivers also passed. There were 48 forced constructor refusals/retries, 24 physical insert refusals returning the original offers, and 240 reserved churn histories with zero allocations during churn.
 
