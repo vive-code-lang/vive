@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
+
+namespace Vive.Core.Loops.Affine
+
+/-- One coefficient of a checked index. A constant divisor represents the
+    floor used by image subsampling. Coordinates are numbered in source order. -/
+structure Term where
+  axis : Nat
+  scale : Nat
+  divisor : Nat := 1
+  deriving BEq, Repr, Inhabited
+
+structure Index where
+  terms : List Term := []
+  offset : Nat := 0
+  base : Option Nat := none
+  deriving BEq, Repr, Inhabited
+
+def Index.coordinate (axis : Nat) : Index := {terms := [⟨axis,1,1⟩]}
+def Index.constant? (i : Index) :=
+  if i.terms.isEmpty && i.base.isNone then some i.offset else none
+
+def Index.eval (i : Index) (coord origin : Nat → Nat) :=
+  i.terms.foldl (fun sum t => sum + t.scale * (coord t.axis / t.divisor))
+    ((i.base.map origin).getD 0 + i.offset)
+
+def Index.add? (a b : Index) : Option Index := do
+  guard (a.base.isNone || b.base.isNone)
+  let mut terms := a.terms
+  for t in b.terms do
+    if let some prior := terms.find? (·.axis == t.axis) then
+      guard (prior.divisor == t.divisor)
+      terms := terms.map fun u => if u.axis == t.axis then {u with scale := u.scale+t.scale} else u
+    else terms := t :: terms
+  return ⟨terms.mergeSort (fun l r => l.axis ≤ r.axis),a.offset+b.offset,a.base.orElse fun _ => b.base⟩
+
+def Index.scale? (a : Index) (k : Nat) : Option Index := do
+  if k == 0 then return {}
+  guard (a.base.isNone || k == 1)
+  return {a with terms := a.terms.map fun t => {t with scale := t.scale*k}, offset := a.offset*k}
+
+def Index.divideAxis? (a : Index) (d : Nat) : Option Index := do
+  guard (a.base.isNone && a.offset == 0)
+  let [t] := a.terms | none
+  guard (t.scale == 1)
+  return {terms := [{t with divisor := t.divisor*d}]}
+
+/-- The upper limit is evaluated in the frame at this source loop's entry.
+    A dependent limit also records its expression in preceding coordinates. -/
+structure Dimension where
+  home : Nat
+  limit : Arg
+  maximum : Option Nat
+  dependent : Option Index := none
+  deriving Repr, Inhabited
+
+structure Relation where
+  view : Nat
+  index : Index
+  width : Nat
+  write : Bool
+  deriving BEq, Repr, Inhabited
+
+/-- Inner axes whose order stays fixed execute their original point program.
+    In particular, a reduction seed and all of its ordered updates stay
+    within the enclosing point when an outer pair is interchanged or tiled. -/
+inductive Action where
+  | site (pc : Nat)
+  | repeatAxis (axis : Nat) (body : List Action)
+  deriving Inhabited
+
+private partial def flatten : List Action → List Nat
+  | [] => []
+  | .site pc :: rest => pc :: flatten rest
+  | .repeatAxis _ body :: rest => flatten body ++ flatten rest
+
+def Action.sites (actions : List Action) := (flatten actions).toArray
+
+end Vive.Core.Loops.Affine
