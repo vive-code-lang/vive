@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4f27667227d11d740ce7235755a1de161657a5ce`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2098,6 +2098,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/ScalarInputs/Plan.lean](../Vive/Core/ScalarInputs/Plan.lean) |
 | [core/Vive/Core/Native/Emitter.lean](../Vive/Core/Native/Emitter.lean) |
 | [core/Vive/Core/Native/Module.lean](../Vive/Core/Native/Module.lean) |
+| [core/Vive/Core/Native/BlockPlan.lean](../Vive/Core/Native/BlockPlan.lean) |
+| [core/Vive/Core/Native/WordBlocks.lean](../Vive/Core/Native/WordBlocks.lean) |
+| [core/Vive/Core/Native/Sha256.lean](../Vive/Core/Native/Sha256.lean) |
+| [core/Vive/Std/Compression.lean](../Vive/Std/Compression.lean) |
+| [core/Vive/Std/Sha1.lean](../Vive/Std/Sha1.lean) |
+| [core/Vive/Std/Sha256.lean](../Vive/Std/Sha256.lean) |
 | [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
 | [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
 | [core/bench/utf8-mutate/ascii_region.vive](../bench/utf8-mutate/ascii_region.vive) |

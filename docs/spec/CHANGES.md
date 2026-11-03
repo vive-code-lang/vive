@@ -1842,3 +1842,5 @@ Interface review at `72a4308f28988c7e64fe4ad9d4c621d3e26853e1`: Reviewed scalar 
 Interface review at `4c581374737dd17629de99ebca02b7e779fdaf0d`: Reviewed scalar SSA name resolution, graph-local reachability and call sites, shared batch table preparation and field identity. Core admission, frame ABI and Surface contracts are preserved.
 
 Interface review at `4f27667227d11d740ce7235755a1de161657a5ce`: Reviewed native module and worker ABI ownership, Rust function and table rendering, certified loop selection, shared call discovery and reference frame and operand proofs. Surface syntax, observable execution and host interfaces retain their existing contracts.
+
+Interface review at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`: Reviewed checked bounds edges, stdlib compression layout and exit contexts, native hardware plan selection and Surface operation emission. Public declaration and host contracts retain their previous meaning.

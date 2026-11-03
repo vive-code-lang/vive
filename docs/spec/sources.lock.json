@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4f27667227d11d740ce7235755a1de161657a5ce",
+  "reviewed_commit": "38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1624,6 +1624,24 @@
       "path": "core/Vive/Core/Native/Module.lean"
     },
     {
+      "path": "core/Vive/Core/Native/BlockPlan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/WordBlocks.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Sha256.lean"
+    },
+    {
+      "path": "core/Vive/Std/Compression.lean"
+    },
+    {
+      "path": "core/Vive/Std/Sha1.lean"
+    },
+    {
+      "path": "core/Vive/Std/Sha256.lean"
+    },
+    {
       "path": "core/bench/byte-map/host.c"
     },
     {
@@ -2284,5 +2302,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed native module and worker ABI ownership, Rust function and table rendering, certified loop selection, shared call discovery and reference frame and operand proofs. Surface syntax, observable execution and host interfaces retain their existing contracts."
+  "review_reason": "Reviewed checked bounds edges, stdlib compression layout and exit contexts, native hardware plan selection and Surface operation emission. Public declaration and host contracts retain their previous meaning."
 }

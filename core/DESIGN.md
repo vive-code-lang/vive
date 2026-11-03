@@ -108,6 +108,8 @@ Shared mutable memory also needs an ordering rule. A publisher writes a payload,
 
 ## Source algorithms and native support
 
+The SHA-1 and SHA-256 recognizers share the [compression layout](Vive/Std/Compression.lean). It defines which chaining words and schedule words a round updates, and the byte extent a native worker must preserve. Each recognizer supplies its own schedule expansion and round function. [C block planning](Vive/Core/Native/BlockPlan.lean) selects the hardware entry point, allocates its symbols and checks whether a caller fills the complete schedule.
+
 Put algorithms, data structures, codecs and application policy in checked Vive
 libraries. Core provides the smallest set of operations needed to express and
 check those libraries. A library type should be able to say who owns a value,
