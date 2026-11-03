@@ -1,0 +1,198 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Difference.Plan
+
+namespace Vive.Core.Loops.EntrySpan
+
+/-- A word-sized remaining capacity is meaningful only after the source has
+    established operand order. The subtraction may overwrite the old length's
+    frame home. Its SSA definition still names the original length. -/
+theorem exact_subtraction {length start count : UInt64} (ordered : start ≤ length)
+    (fits : count ≤ length-start) : start.toNat + count.toNat ≤ length.toNat := by
+  have h := UInt64.le_iff_toNat_le.mp fits
+  rw [UInt64.toNat_sub_of_le length start ordered] at h
+  have := UInt64.le_iff_toNat_le.mp ordered
+  omega
+
+theorem field_in_window {first count stride phase width extent lap : Nat}
+    (preflight : first + count*stride ≤ extent) (member : lap < count)
+    (field : phase + width ≤ stride) :
+    first + lap*stride + phase + width ≤ extent := by
+  have bound := Nat.mul_le_mul_right stride (Nat.succ_le_of_lt member)
+  rw [Nat.succ_mul] at bound
+  omega
+
+theorem word_field_in_window {first count stride phase extent lap : UInt64} {width : Nat}
+    (preflight : first.toNat + count.toNat*stride.toNat ≤ extent.toNat)
+    (member : lap.toNat < count.toNat) (field : phase.toNat + width ≤ stride.toNat) :
+    (first + lap*stride + phase).toNat + width ≤ extent.toNat := by
+  have fit := field_in_window preflight member field
+  have lim := extent.toNat_lt
+  have product : lap.toNat*stride.toNat < 2^64 := by omega
+  have base : first.toNat + lap.toNat*stride.toNat < 2^64 := by omega
+  have offset : first.toNat + lap.toNat*stride.toNat + phase.toNat < 2^64 := by omega
+  simpa only [UInt64.toNat_add,UInt64.toNat_mul,Nat.mod_eq_of_lt product,
+    Nat.mod_eq_of_lt base,Nat.mod_eq_of_lt offset] using fit
+
+theorem divided_window {first room count stride extent : Nat}
+    (preflight : first + room ≤ extent) (fits : count ≤ room / stride) :
+    first + count*stride ≤ extent := by
+  have bound := Nat.le_trans (Nat.mul_le_mul_right stride fits) (Nat.div_mul_le_self room stride)
+  omega
+
+private inductive Goal where
+  | order (lo hi : SSA.Value)
+  | window (view : Nat) (base count : SSA.Value) (scale : Nat)
+  deriving BEq, Hashable, Inhabited
+
+private def Goal.map (f : SSA.Value → SSA.Value) : Goal → Goal
+  | .order a b => .order (f a) (f b)
+  | .window v a b scale => .window v (f a) (f b) scale
+
+private def Goal.mentions (g : Goal) (v : SSA.Value) := match g with
+  | .order a b | .window _ a b _ => a == v || b == v
+
+private def Goal.closed : Goal → Bool
+  | .order (.literal a) (.literal b) => a ≤ b
+  | .order a b => a == b || a == .literal 0 || b == .literal (-1)
+  | .window _ (.literal 0) (.literal 0) _ => true
+  | _ => false
+
+structure Context (p : CheckedProc) where
+  predecessors : Array (List SSA.Edge)
+  effects : EffectPlan
+  gaps : GapPlan.Plan p
+
+def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p := Id.run do
+  let mut preds := Array.replicate p.code.size []
+  let live := (p.graph.flow.get.toOption.map (·.live)).getD #[]
+  preds := preds.modify 0 (.entry :: ·)
+  for h : pc in [:p.code.size] do
+    unless live[pc]?.getD false do continue
+    for (dst,kind) in SSA.successors p.code[pc] do
+      preds := preds.modify dst (.from pc kind :: ·)
+  return ⟨preds,effects,gaps⟩
+
+private def value? : SSA.Word → Option SSA.Value
+  | .literal n => some (.literal n) | .use v => some v | .load _ => none
+
+private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
+    Option Vive.Analysis.Difference.Value := do
+  if v == .literal 0 then return .zero
+  let i ← v.home?
+  guard (p.graph.valueAt? pc i == some v)
+  return .word i
+
+private def Context.previousGap (c : Context p) (pc : Nat) : Goal → Bool
+  | .order a b => ((differenceValue p pc a).bind fun lo =>
+      (differenceValue p pc b).map fun hi => c.gaps.proveGap pc hi lo 0).getD false
+  | .window v a (.literal n) scale =>
+      (differenceValue p pc a).any fun lo => c.gaps.proveGap pc (.extent v) lo (n.toNat*scale)
+  | _ => false
+
+private structure Memo where
+  answers : Std.HashMap (Nat × Goal) Bool := {}
+  remaining : Nat := 0
+
+/-- An SSA comparison contributes order on its taken edge. Use a stronger
+    endpoint to answer a demand, or keep walking the original demand. -/
+private def strengthened (g : Goal) (lo hi : SSA.Value) : List Goal :=
+  if lo == hi then [] else match g with
+  | .order a b =>
+    (if a == lo then [.order hi b] else []) ++ (if b == hi then [.order a lo] else [])
+  | .window v base count scale =>
+    (if count == lo then [.window v base hi scale] else []) ++
+    (if base == lo then [.window v hi count scale] else [])
+
+mutual
+  private partial def before (c : Context p) (pc : Nat) (g : Goal) : StateM Memo Bool := do
+    if g.mentions .vacant then return false
+    if g.closed || c.previousGap pc g then return true
+    if let some old := (← get).answers[(pc,g)]? then return old
+    let m ← get
+    if m.remaining == 0 then return false
+    -- A cyclic premise supplies no proof. Independent incoming edges must
+    -- each supply a finite derivation of the same requested fact.
+    set ({answers := m.answers.insert (pc,g) false, remaining := m.remaining-1} : Memo)
+    let incoming := c.predecessors[pc]!
+    let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
+    modify fun m => {m with answers := m.answers.insert (pc,g) known}
+    return known
+
+  private partial def onEdge (c : Context p) (dst : Nat) (edge : SSA.Edge) (goal : Goal) : StateM Memo Bool := do
+    let args := p.graph.arguments.getD edge []
+    let g := goal.map fun v => match v with
+      | .param pc _ => if pc == dst then (args.lookup v).getD v else v
+      | _ => v
+    if g.mentions .vacant then return false
+    if g.closed then return true
+    let .from pc kind := edge | return false
+    if let .window view .. := g then
+      unless (c.effects.onEdge p pc kind).stableExtent view do return false
+    if let .step op .. := p.graph.sites[pc]!.instruction then
+      if let .cmp cmp left right := op then
+        if let some a := value? left then
+          if let some b := value? right then
+            let rel := cmp.edge (kind == .success)
+            let stronger := (if rel.impliesLE then strengthened g a b else []) ++
+              (if rel.flip.impliesLE then strengthened g b a else [])
+            if ← stronger.anyM fun sub => before c pc sub then return true
+      if kind == .success then
+        if let .window view base count scale := g then
+          match op with
+          | .len d v =>
+            if count == .result pc d.home true && v.home == view && scale == 1 && base == .literal 0 then
+              return true
+          | .bin .sub d high low =>
+            if count == .result pc d.home true && scale == 1 && value? low == some base then
+              if let some hi := value? high then
+                return (← before c pc (.order base hi)) && (← before c pc (.window view (.literal 0) hi 1))
+          | .divmod quotient _ raw divisor =>
+            if count == .result pc quotient.home true && scale > 0 && scale < UInt64.size &&
+                value? divisor == some (.literal scale.toUInt64) then
+              if let some amount := value? raw then return ← before c pc (.window view base amount 1)
+          | _ => pure ()
+    if kind != .preflight && p.graph.sites[pc]!.results.any (fun v =>
+        match v with | .result _ _ ok => ok == (kind == .success) && g.mentions v | _ => false) then
+      return false
+    before c pc g
+end
+
+private def entryValue? (p : CheckedProc) (r : Region) : Arg → Option SSA.Value
+  | .lit n => some (.literal n)
+  | .reg home => p.graph.valueAt? r.header home
+
+/-- Project a finite positive-stride field to the capacity demanded at the
+    original external entry. No speculative guard is introduced. -/
+private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Option Goal := do
+  guard (!t.postTest && t.phase == 0 && 0 ≤ s.offset)
+  -- The admitting comparison bounds this lap's element index even if its
+  -- recurrence jumps over the stop or wraps on a subsequent lap.
+  if t.relation == .less && s.base == .reg t.counter && s.scale > 0 &&
+      s.offset.toNat + s.width ≤ s.scale.toNat then
+    return .window s.view (.literal 0) (← entryValue? p r t.limit) s.scale.toNat
+  guard (s.scale == 1 && s.step > 0 && s.offset.toNat + s.width ≤ s.step.toNat)
+  let base ← entryValue? p r s.base
+  let count ← if t.step == -1 && t.limit == .lit 0 &&
+      (t.relation == .different || t.relation == .greater) then entryValue? p r (.reg t.counter)
+    else if t.step == 1 && t.relation == .less then entryValue? p r t.limit else none
+  return .window s.view base count s.step.toNat
+
+def covered (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) : Array Nat := Id.run do
+  let some trip := f.trip | return #[]
+  if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return #[]
+  let effects := Thunk.mk fun _ => context.get.effects.region p r.members
+  let action : StateM Memo (Array Nat) := do
+    let mut out := #[]
+    for s in f.accesses do
+      if already s.pc then continue
+      let some g := obligation p r trip s | continue
+      let c := context.get
+      unless effects.get.stableExtent s.view do continue
+      let known ← r.entries.allM fun e => onEdge c r.header e.edge g
+      if known then out := out.push s.pc
+    return out
+  return action.run' {remaining := 8 * min 512 (p.code.size+1)}
+
+end Vive.Core.Loops.EntrySpan
