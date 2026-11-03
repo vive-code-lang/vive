@@ -6,8 +6,11 @@ namespace Vive.Core.Loops
 
 structure Region where
   header : Nat
-  /-- Sorted original instruction PCs, including nested regions. -/
-  members : Array Nat
+  /-- Half-open interval in the procedure's canonical instruction ranks. -/
+  first : Nat
+  stop : Nat
+  private body : Thunk (Array Nat) := Thunk.mk fun _ => #[]
+  private hasPC : Nat → Bool
   /-- Original instruction PCs of backedges into the header. -/
   latches : Array Nat
   entries : Array Continuation
@@ -16,17 +19,42 @@ structure Region where
   /-- The enclosing and immediately nested headers are original PCs. -/
   parent : Option Nat
   children : Array Nat
-  deriving Repr, Inhabited
+
+instance : Inhabited Region := ⟨⟨0,0,0,Thunk.mk fun _ => #[],fun _ => false,#[],#[],#[],#[],none,#[]⟩⟩
+
+/-- Sorted original instruction PCs, including nested regions. Materialized
+    only when an analysis requests the complete body. -/
+@[inline] def Region.members (region : Region) : Array Nat := region.body.get
 
 @[inline] def Region.contains (region : Region) (pc : Nat) : Bool :=
-  region.members.binSearchContains pc (· < ·)
+  region.hasPC pc
+
+instance : Repr Region where
+  reprPrec r n := reprPrec (r.header,r.members,r.latches,r.entries,r.backedges,r.exits,r.parent,r.children) n
 
 structure Info (p : CheckedProc) where
   /-- Inner loops precede their parents. -/
   regions : Array Region := #[]
   /-- Cyclic components remaining after removing dominance backedges. -/
   irreducible : Array (Array Nat) := #[]
-  deriving Repr, Inhabited
+  private innermost : Array Nat := #[]
+  private positions : Array Nat := #[]
+  deriving Inhabited
+
+instance : Repr (Info p) where
+  reprPrec info n := reprPrec (info.regions,info.irreducible) n
+
+/-- Map each original PC to its canonical position for plan selection. Acyclic
+    procedures allocate the identity layout only when selection needs it. -/
+def Info.ranks (info : Info p) : Array Nat :=
+  if info.positions.isEmpty then Array.range p.code.size else info.positions
+
+/-- Coverage of a site-local candidate: its innermost natural loop, the
+    residual cyclic component, or the individual acyclic instruction. -/
+def Info.membersAt (info : Info p) (pc : Nat) : Array Nat :=
+  match info.innermost[pc]?.bind (info.regions[·]?) with
+  | some r => r.members
+  | none => (info.irreducible.find? (·.binSearchContains pc (· < ·))).getD #[pc]
 
 private def mayCycle (code : Array Instr) : Bool := Id.run do
   for h : pc in [:code.size] do
@@ -59,35 +87,53 @@ def discover (p : CheckedProc) : Info p := Id.run do
       Continuation.ofEdge p (.from pc kind) dst)
   let forest := ControlFlow.LoopForest.discover edges
   if forest.loops.isEmpty then return { irreducible := forest.irreducible.map pcs }
-  let mut incoming := Array.replicate heads.size (#[] : Array Continuation)
-  incoming := incoming.modify 0 (·.push (Continuation.ofEdge p .entry 0))
-  -- A dead predecessor contributes neither an entry nor an SSA argument.
+  let mut indices := Array.replicate heads.size forest.loops.size
+  for i in [:forest.loops.size] do indices := indices.set! forest.loops[i]!.header i
+  let innermost := blockOf.map fun b => (indices[forest.owner[b]!]?).getD forest.loops.size
+  let mut boundaries := #[0]
+  let mut ranks := Array.replicate p.code.size 0
+  let mut next := 0
+  for b in forest.order do
+    for pc in [heads[b]!:stop b] do
+      ranks := ranks.set! pc next
+      next := next + 1
+    boundaries := boundaries.push next
+  let mut entries := Array.replicate forest.loops.size (#[] : Array Continuation)
+  let mut backs := entries
+  let mut exits := entries
+  let mut latches := Array.replicate forest.loops.size (#[] : Array Nat)
+  if let some i := indices[0]? then
+    if i < forest.loops.size then entries := entries.modify i (·.push (Continuation.ofEdge p .entry 0))
+  -- Charge an edge to precisely the regions it exits, stopping at the first
+  -- common ancestor. A dead predecessor contributes no entry or SSA argument.
   for b in forest.reachable do
-    for e in outgoing[b]! do incoming := incoming.modify blockOf[e.target]! (·.push e)
-  let mut marked := Array.replicate heads.size heads.size
+    for e in outgoing[b]! do
+      let dst := blockOf[e.target]!
+      let index := indices[dst]!
+      if let some target := forest.loops[index]? then
+        if target.covers forest.rank[b]! then
+          backs := backs.modify index (·.push e)
+          let pc := stop b - 1
+          if latches[index]!.back? != some pc then latches := latches.modify index (·.push pc)
+        else entries := entries.modify index (·.push e)
+      let mut src := forest.owner[b]!
+      while src < heads.size do
+        let i := indices[src]!
+        let loop := forest.loops[i]!
+        if loop.covers forest.rank[dst]! then break
+        exits := exits.modify i (·.push e)
+        src := loop.parent.getD heads.size
   let mut regions := #[]
-  for loop in forest.loops do
-    let header := loop.header
-    for b in loop.blocks do marked := marked.set! b header
-    let inside := fun pc => marked[blockOf[pc]!]! == header
-    let mut entries := #[]
-    let mut backedges := #[]
-    let mut latches := #[]
-    for e in incoming[header]! do
-      if let .from src _ := e.edge then
-        if inside src then
-          backedges := backedges.push e
-          if latches.back? != some src then latches := latches.push src
-          continue
-      entries := entries.push e
-    let mut exits := #[]
-    for b in loop.blocks do
-      for e in outgoing[b]! do
-        unless inside e.target do exits := exits.push e
+  for i in [:forest.loops.size] do
+    let loop := forest.loops[i]!
+    let lo := boundaries[loop.first]!
+    let hi := boundaries[loop.stop]!
     regions := regions.push {
-      header := heads[header]!, members := pcs loop.blocks, latches := latches.qsort (· < ·),
-      entries, backedges, exits,
+      header := heads[loop.header]!, first := lo, stop := hi, body := Thunk.mk fun _ => pcs loop.blocks,
+      hasPC := fun pc => (ranks[pc]?).any (fun pos => lo ≤ pos && pos < hi),
+      latches := latches[i]!.qsort (· < ·),
+      entries := entries[i]!, backedges := backs[i]!, exits := exits[i]!,
       parent := loop.parent.map (heads[·]!), children := loop.children.map (heads[·]!) }
-  return ⟨regions, forest.irreducible.map pcs⟩
+  return ⟨regions, forest.irreducible.map pcs, innermost, ranks⟩
 
 end Vive.Core.Loops

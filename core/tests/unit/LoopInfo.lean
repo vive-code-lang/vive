@@ -17,9 +17,14 @@ private def nested (order : Array Nat) : Bool := Id.run do
   let #[inner, outer] := info.regions | return false
   let member := fun (pcs : Array Nat) => (pcs.map pos).qsort (· < ·)
   let exits := fun (r : Region) => r.exits.map fun e => (e.edge, e.target)
+  let intervals := info.regions.all fun r => (Array.range code.size).all fun pc =>
+    let atPC := info.ranks[pc]!
+    (r.first ≤ atPC && atPC < r.stop) == r.members.contains pc
   return inner.header == pos 2 && inner.members == member #[2,3,4,5] &&
     inner.latches == member #[4,5] && inner.parent == some (pos 1) &&
     outer.children == #[pos 2] && outer.members == member #[1,2,3,4,5,6,7] &&
+    intervals && info.membersAt (pos 3) == inner.members &&
+    info.membersAt (pos 6) == outer.members && info.membersAt (pos 8) == #[pos 8] &&
     exits inner == #[(.from (pos 2) .refusal, pos 6)] &&
     exits outer == #[(.from (pos 1) .refusal, pos 8)] && info.irreducible.isEmpty
 
