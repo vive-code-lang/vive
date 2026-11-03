@@ -1,0 +1,397 @@
+{
+  "m5": {
+    "baseline": "794e55638",
+    "prior": "44509ba67",
+    "candidate": "3b245f84b",
+    "controls": "Previous matched driver, baseline, handwritten C++ and handwritten Rust binaries. All corrected C objects were recompiled and linked.",
+    "kernels": {
+      "opt_byte_sum": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "compact": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "opt_record_root_partial": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "activation_frames": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "key_compare": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_primitive_utf8_owned": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_slice_ranges_word": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_vector_owned": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_owned_map": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_iter_owners": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_owned_set": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_btree_bulk": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_btree_retain_region": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_queue_wrap_words": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_queue_heap_owner": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "surface_av1_header": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "wavpack": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "audio_pcm_maps": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "png": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "format_nal": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "mkv_fifo": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "video_swscale_planar": {
+        "emitted_c_identical": false,
+        "object_identical": false,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_lww_field": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_docid_v5": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_block_sha256": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_ordering": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_regolith_match": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "checked_byte_lanes": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "hash_policy_probe": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "transpose": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "sobel_rows": {
+        "emitted_c_identical": false,
+        "object_identical": false,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      }
+    }
+  },
+  "xeon": {
+    "baseline": "794e55638",
+    "prior": "44509ba67",
+    "candidate": "3b245f84b",
+    "controls": "Previous matched driver, baseline, handwritten C++ and handwritten Rust binaries. All corrected C objects were recompiled and linked.",
+    "kernels": {
+      "opt_byte_sum": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "compact": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "opt_record_root_partial": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "activation_frames": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "key_compare": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_primitive_utf8_owned": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_slice_ranges_word": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_vector_owned": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_owned_map": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_iter_owners": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_hash_owned_set": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_btree_bulk": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_btree_retain_region": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_queue_wrap_words": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "std_queue_heap_owner": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "surface_av1_header": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "wavpack": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "audio_pcm_maps": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "png": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "format_nal": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "mkv_fifo": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "video_swscale_planar": {
+        "emitted_c_identical": false,
+        "object_identical": false,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_lww_field": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_docid_v5": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_block_sha256": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_ordering": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "db_regolith_match": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "checked_byte_lanes": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "hash_policy_probe": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "transpose": {
+        "emitted_c_identical": true,
+        "object_identical": true,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      },
+      "sobel_rows": {
+        "emitted_c_identical": false,
+        "object_identical": false,
+        "before_object": "after.o",
+        "after_object": "after.o"
+      }
+    }
+  },
+  "safe_rust_byte_sum": {
+    "measured_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+    "reissued_revision": "3b245f84b1bd8ace90d0806b4d0bd5d6319c90de",
+    "generated_bytes": 1251,
+    "byte_identical": true,
+    "command": "nativeRust export core/bench/optimizer/byte-loops/loops.vive sum_range"
+  }
+}
