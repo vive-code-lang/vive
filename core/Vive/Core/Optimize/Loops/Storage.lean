@@ -7,8 +7,12 @@ import Vive.Core.Optimize.Loops.Effects
 namespace Vive.Core.Loops.Storage
 
 structure Sites extends Probe where
-  liveLinks : Bool
+  issuance : Issuance
   deriving BEq, Inhabited, Repr
+
+def Sites.liveLinks (s : Sites) := s.issuance == .proved
+
+def Sites.missingLivenessReason? (s : Sites) := s.issuance.reason?
 
 structure Plan (p : CheckedProc) where
   sites : Array Sites := #[]
@@ -21,7 +25,7 @@ def Plan.guardAt? (plan : Plan p) (pc : Nat) : Option Sites :=
 
 structure Prepared where
   readOnly : String → Bool := fun _ => false
-  schemas : List (Schema × Bool) := []
+  schemas : List (Schema × Issuance) := []
   deriving Inhabited
 
 private def potential (p : CheckedProc) :=
@@ -38,7 +42,7 @@ def prepare (graph : Checked) (root : String) (effects : EffectPlan)
   if schemas.isEmpty then return {}
   let procs := Std.HashMap.ofList <| graph.procs.map fun p =>
     (p.decl.name,Procedure.ofBody p reads (bounds.getD p.decl.name #[]))
-  return ⟨reads,schemas.map fun s => (s,issued graph procs root s)⟩
+  return ⟨reads,schemas.map fun s => (s,assess graph procs root s)⟩
 
 def select (prepared : Prepared) (p : CheckedProc) : Plan p := Id.run do
   if prepared.schemas.isEmpty || !potential p then return {}

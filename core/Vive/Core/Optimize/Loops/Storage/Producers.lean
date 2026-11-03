@@ -100,17 +100,36 @@ def publications (g : Program) (s : Schema) : List (String × Nat × Bool) := Id
       results := (name,pc,checked) :: results
   return results
 
-def issued (graph : Checked) (g : Program) (root : String) (s : Schema) : Bool := Id.run do
-  let some entry := g[root]? | return false
-  let .named name _ := s.record | return false
-  unless (graph.records.find? (·.name == name)).any (fun r => r.isPrivate && !r.isHostOwned) do return false
-  unless entry.body.decl.args.all (fun a => !a.live || closedInput graph.records s.record (graph.records.length+8) a.ty) do
-    return false
-  unless graph.procs.all (fun p =>
-      (p.decl.foreignSymbol.isNone || p.decl.args.all (·.ty.isScalar)) &&
-      !p.code.any (fun i => i matches .step (.bank ..) .. | .step (.protocol ..) ..)) do
-    return false
+inductive Issuance where
+  | proved
+  | openRepresentation
+  | input (procedure slot : String)
+  | opaque (procedure : String)
+  | missingPublisher
+  | mutation (procedure : String) (pc : Nat)
+  deriving BEq, Repr, Inhabited
+
+def Issuance.reason? : Issuance → Option String
+  | .proved => none
+  | .openRepresentation => some "the record representation is externally supplied"
+  | .input proc slot => some s!"{proc} accepts the collection through input {slot}"
+  | .opaque proc => some s!"{proc} can expose storage outside the checked mutation history"
+  | .missingPublisher => some "the checked closure contains no collection constructor"
+  | .mutation proc pc => some s!"{proc} packs the collection at PC {pc} without a closed link proof"
+
+def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuance := Id.run do
+  let some entry := g[root]? | return .openRepresentation
+  let .named name _ := s.record | return .openRepresentation
+  unless (graph.records.find? (·.name == name)).any (fun r => r.isPrivate && !r.isHostOwned) do return .openRepresentation
+  if let some a := entry.body.decl.args.find? (fun a => a.live && !closedInput graph.records s.record (graph.records.length+8) a.ty) then
+    return .input root a.name
+  if let some p := graph.procs.find? (fun p =>
+      (p.decl.foreignSymbol.isSome && !p.decl.args.all (·.ty.isScalar)) ||
+      p.code.any (fun i => i matches .step (.bank ..) .. | .step (.protocol ..) ..)) then
+    return .opaque p.decl.name
   let witnesses := publications g s
-  return !witnesses.isEmpty && witnesses.all (·.2.2)
+  if witnesses.isEmpty then return .missingPublisher
+  if let some (proc,pc,_) := witnesses.find? (!·.2.2) then return .mutation proc pc
+  return .proved
 
 end Vive.Core.Loops.Storage

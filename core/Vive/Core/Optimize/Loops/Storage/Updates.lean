@@ -119,4 +119,40 @@ theorem remove_physical {cells : Array (Option α)} (old : Valid (project heads 
   rw [project_rewire heads words cells source fits geometry apart]
   exact remove_valid old active child
 
+/-- The producer's three checked mutations use exactly the owner words and
+    occupancy arrays projected above. Each refusal returns the original
+    frame and memory. -/
+theorem store_word (owned : Reference.liveAt frame owner = .ok (.owner receipt words))
+    (position : Reference.readArg frame index = .ok pos) (read : Reference.readArg frame val = .ok word) :
+    Reference.runOp policy frame mem (.store owner index val) =
+      if pos.toNat < words.size then
+        .ok ⟨true,frame.set! owner (some (.owner receipt (words.set! pos.toNat word))),mem⟩
+      else .ok ⟨false,frame,mem⟩ := by
+  by_cases fits : pos.toNat < words.size <;>
+    simp [Reference.runOp,owned,position,read,fits,Nat.not_le.mpr,Nat.le_of_not_gt,
+      pure,bind,Except.bind,Except.pure]
+
+theorem put_cell (indexed : Reference.readIndexed frame table = .ok (count,cells))
+    (position : Reference.readArg frame index = .ok pos) (resident : Reference.liveAt frame elem = .ok value) :
+    Reference.runOp policy frame mem (.sput table index elem) =
+      match cells[pos.toNat]? with
+      | some none => .ok ⟨true,(frame.set! elem none).set! table
+          (some (.indexed (count+1) (cells.set! pos.toNat (some value)))),mem⟩
+      | _ => .ok ⟨false,frame,mem⟩ := by
+  cases atIndex : cells[pos.toNat]? with
+  | none => simp [Reference.runOp,indexed,position,atIndex,pure,bind,Except.bind,Except.pure]
+  | some occupant =>
+    cases occupant <;> simp [Reference.runOp,indexed,position,resident,atIndex,pure,bind,Except.bind,Except.pure]
+
+theorem take_cell (indexed : Reference.readIndexed frame table = .ok (count,cells))
+    (position : Reference.readArg frame index = .ok pos) :
+    Reference.runOp policy frame mem (.stake table index elem) =
+      match cells[pos.toNat]?.join with
+      | some value => .ok ⟨true,(frame.set! table (some (.indexed (count-1)
+          (cells.set! pos.toNat none)))).set! elem (some value),mem⟩
+      | none => .ok ⟨false,frame,mem⟩ := by
+  cases atIndex : cells[pos.toNat]?.join <;>
+    change cells[pos.toNat]?.bind id = _ at atIndex <;>
+    simp [Reference.runOp,indexed,position,atIndex,pure,bind,Except.bind,Except.pure]
+
 end Vive.Core.Loops.Storage.Directory
