@@ -1,49 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
-  locals lanes:word
-  bytes.read lanes src pos u64le ?
-  xor lanes lanes pattern
-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
-  sub mask lanes 0x0101010101010101
-  xor lanes lanes 0xffffffffffffffff
-  and mask mask lanes
-  and mask mask 0x8080808080808080
-  return ok
-end
-
-# Find the first byte equal to value at or after start, or return the length.
+# Return the first equal byte at or after start, or the view length.
 proc byte_find in src:bytes start:word value:word at?:word ok = at err =
-  locals n:word pos:word room:word pattern:word lanes:word matches:word byte:word
+  locals n:word pos:word byte:word
   bytes.len n src
-  lt start n -> range absent
-range: lt value 256 -> search absent
-search: mul pattern value 0x0101010101010101
+  lt value 256 else absent
   set pos start
-block: sub room n pos
-  lt room 8 -> tail read
-read: bytes.read lanes src pos u64le ?
-  xor lanes lanes pattern
-  # Subtraction can flag a higher neighbor. The first flagged byte always matches.
-  sub matches lanes 0x0101010101010101
-  xor lanes lanes 0xffffffffffffffff
-  and matches matches lanes
-  and matches matches 0x8080808080808080
-  eq matches 0 -> advance hit
-hit: ctz byte matches
-  shr byte byte 3
-  add at pos byte
-  return ok
-advance: add pos pos 8
-  jump block
-tail: lt pos n -> single absent
-single: bytes.load byte src pos ?
+scan:
+  lt pos n -> read absent
+read:
+  bytes.load byte src pos ?
   eq byte value -> found next
-next: add pos pos 1
-  jump tail
-found: set at pos
+next:
+  add pos pos 1
+  jump scan
+found:
+  set at pos
   return ok
-absent: set at n
+absent:
+  set at n
   return ok
 end
 

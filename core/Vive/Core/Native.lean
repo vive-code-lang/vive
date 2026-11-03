@@ -38,7 +38,7 @@ private def checkForeignSymbols (l : Lowering) (exported : String) : Result (Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if l.fpEnvironment && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-      if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+      if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask","vv_ascii_prefix","vv_equal_prefix"].contains symbol ||
           l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
           (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"

@@ -82,6 +82,11 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
   -- in the source row. A scalar call boundary is included in source.calls.
   let scalar := source + {arithmetic := if source.calls == 0 then 0 else group.arithmetic - source.arithmetic,
                           conversions := group.conversions}
+  -- Grouped guards reduce independent lane predicates to a single decision
+  -- before any writes commit. A register-wide boolean reduction is part of
+  -- the success path as well as the price of replaying a failing group.
+  if !plan.body.tests.isEmpty then
+    group := group + {arithmetic := Nat.log2 Lanes.groupWidth, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := Lanes.groupWidth, trips
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
                       recovery := if plan.body.tests.isEmpty then {} else scalar.times Lanes.groupWidth

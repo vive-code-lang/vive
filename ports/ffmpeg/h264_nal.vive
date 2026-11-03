@@ -1,75 +1,44 @@
 import ../../core/std/byte_io.vive
-
-# Every adjacent zero pair in a 16-byte group includes an odd-indexed byte.
-# Subtract one in those byte lanes. A zero sets its high bit in the difference
-# and has it clear in the input; mask out all other positions.
-private proc nal_odd_clear in raw:word ok = err =
-  locals delta:word inverted:word high:word
-  sub delta raw 0x0100010001000100
-  xor inverted raw 0xffffffffffffffff
-  and high delta inverted
-  and high high 0x8000800080008000
-  eq high 0 else failed
-  return ok
-failed:
-  return err
-end
-
-private proc nal_group_clear in src:bytes pos:word ok = err =
-  locals raw:word at:word
-  bytes.read raw src pos u64le else failed
-  call nal_odd_clear raw else failed
-  add at pos 8
-  bytes.read raw src at u64le else failed
-  call nal_odd_clear raw else failed
-  return ok
-failed:
-  return err
-end
+import ../../core/std/byte_search.vive
 
 # pos is the first byte of a candidate 00 00 xx. Mode 0 finds 01/03;
 # once unescaping starts, mode 1 also treats 02 as a boundary. Mode 2
 # finds only Annex B start codes. No read extends beyond the logical view.
 private proc nal_event in src:bytes pos:word mode:word kind?:word ok = kind err =
-  locals n:word limit:word at:word byte:word a:word b:word room:word
+  locals n:word limit:word at:word candidate:word byte:word second:word zero:word
   bytes.len n src
   le 3 n else end_of_input
   sub limit n 3
+  set zero 0
 next:
-  le pos limit else end_of_input
-  bytes.load a src pos else failed
-  eq a 0 -> single wide_candidate
-wide_candidate:
-  sub room n pos
-  le 16 room -> group single
-group:
-  call nal_group_clear src pos -> advance single
-advance:
-  add pos pos 16
+  call byte_find src pos zero candidate else failed
+  le candidate limit else end_of_input
+  set pos candidate
+  drop candidate
+  add at pos 1
+  bytes.load second src at else failed
+  eq second 0 -> third skip_pair
+skip_pair:
+  add pos pos 2
   jump next
-single:
+third:
   add at pos 2
   bytes.load byte src at else failed
-  eq byte 0 -> zero nonzero
-zero:
+  eq byte 0 -> adjacent nonzero
+adjacent:
   add pos pos 1
   jump next
 nonzero:
-  # A nonzero byte cannot start either of the next two candidates.
-  eq byte 1 -> prefix other
+  eq byte 1 -> found other
 other:
   eq mode 2 -> skip escape
 escape:
-  eq byte 3 -> prefix maybe_two
+  eq byte 3 -> found maybe_two
 maybe_two:
   eq mode 1 -> check_two skip
 check_two:
-  eq byte 2 -> prefix skip
-prefix:
-  eq a 0 else skip
-  add at pos 1
-  bytes.load b src at else failed
-  eq b 0 else skip
+  eq byte 2 -> found skip
+found:
   set kind byte
   return ok
 skip:

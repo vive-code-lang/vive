@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Operands
+import Vive.Core.Optimize.BytePredicates
+import Vive.Core.Optimize.EqualFields
+
+namespace Vive.Core.Native.Scan
+
+private def test (e : Emitter) (t : BytePredicates.Test) : String :=
+  let (a,b) := if t.byteOnLeft then ("byte",e.arg t.bound) else (e.arg t.bound,"byte")
+  let c := match t.cmp with | .lt => "<" | .le => "<=" | .eq => "=="
+  (if t.onTrue then "(" else "!(") ++ a ++ " " ++ c ++ " " ++ b ++ ")"
+
+private def accepts (e : Emitter) : BytePredicates.Predicate → String
+  | .atom t => test e t
+  | .both t p => "(" ++ test e t ++ " && " ++ accepts e p ++ ")"
+  | .either t p => "(" ++ test e t ++ " || " ++ accepts e p ++ ")"
+
+/-- Commit the last load as well as its cursor. The original checked step
+    handles the first mismatch, the exhausted view and their distinct exits. -/
+def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
+  let pos := e.place s.cursor
+  let view := e.place s.view
+  let skip := match s.predicate with
+    | .atom ⟨.eq, bound, _, false⟩ =>
+      let key := e.arg bound
+      s!"const uint8_t *hit = {key} <= UINT8_MAX ? (const uint8_t *)(memchr)(data,(int){key},count) : NULL;\n" ++
+        "size_t n = hit ? (size_t)(hit-data) : count;"
+    | _ => if s.predicate.isAscii then "size_t n = vv_ascii_prefix(data,count);" else
+      "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++
+        accepts e s.predicate ++ ")) break; }"
+  return String.intercalate "\n" ["{",s!"uint64_t end = {e.arg s.limit};",
+    s!"if (end > {view}.len) end = {view}.len;",s!"if ({pos} < end) " ++ "{",
+    s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});",skip,
+    "if (n) { " ++ s!"{e.place s.value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
+
+def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
+  let r := s.loop.reads
+  let (a,b,pos) := (e.place r.left,e.place r.right,e.place r.index)
+  let limits := s.loop.latch.bound.limits.map fun n => s!"if (end > {e.arg n}) end = {e.arg n};"
+  return String.intercalate "\n" <| ["{",s!"uint64_t end = {a}.len < {b}.len ? {a}.len : {b}.len;"] ++
+    limits ++ [s!"if ({pos} < end) " ++ "{",s!"const size_t n = vv_equal_prefix({a}.data+{pos}, {b}.data+{pos}, end-{pos});",
+    "if (n) { " ++ s!"{pos} += n; {e.place r.a} = {a}.data[{pos}-1]; {e.place r.b} = {e.place r.a};" ++ " }","}","}"]
+
+end Vive.Core.Native.Scan

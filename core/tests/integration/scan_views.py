@@ -1,0 +1,71 @@
+"""Compare the two native scan lowerings at the same mismatch or hit."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+CORE = Path(__file__).resolve().parents[2]
+BIN = CORE / ".lake/build/bin"
+
+DRIVER = r'''
+mod order { include!("order.rs"); }
+mod find { include!("find.rs"); }
+extern "C" {
+    fn vive_order(a: *const u8, n: usize, b: *const u8, m: usize, out: &mut u64) -> bool;
+    fn vive_find(a: *const u8, n: usize, start: u64, key: u64, out: &mut u64) -> bool;
+}
+fn main() {
+    for n in [0usize,1,3,7,8,9,16,31,32,33,63] {
+        let a: Vec<_> = (0..n).map(|i| (23*i+51) as u8).collect();
+        for m in [n.saturating_sub(1), n, n+1] {
+            let mut b = a.clone();
+            b.resize(m, 0);
+            for offset in 0..=m {
+                for key in [0,128,255] {
+                    if offset < m { b[offset] = key; }
+                    let wanted = match a.cmp(&b) {
+                        std::cmp::Ordering::Less => 0, std::cmp::Ordering::Equal => 1, _ => 2,
+                    };
+                    assert_eq!(order::evaluate(&a,&b), Some(wanted));
+                    let mut got = 99;
+                    assert!(unsafe { vive_order(a.as_ptr(),n,b.as_ptr(),m,&mut got) } && got==wanted);
+                }
+                if offset < n && offset < m { b[offset] = a[offset]; }
+            }
+        }
+        for start in [0,1,7,n as u64,u64::MAX] {
+            for key in [0u64,51,255,256,u64::MAX] {
+                let wanted = a.iter().enumerate().find(|(i,x)| *i as u64>=start && u64::from(**x)==key)
+                    .map_or(n, |(i,_)| i) as u64;
+                assert_eq!(find::evaluate(&a,start,key),Some(wanted));
+                let mut got = 99;
+                assert!(unsafe { vive_find(a.as_ptr(),n,start,key,&mut got) } && got==wanted);
+            }
+        }
+    }
+}
+'''
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        objects = []
+        for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find")):
+            path = CORE / "std" / (source + ".vive")
+            for backend, suffix, extra in (("nativeRust", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
+                with (out / (name + suffix)).open("w") as file:
+                    subprocess.run([BIN / backend, "export", path, procedure, *extra], check=True, stdout=file)
+            obj = out / (name + ".o")
+            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-I", CORE / "runtime",
+                            "-c", out / (name + ".c"), "-o", obj], check=True)
+            objects.extend(["-C", f"link-arg={obj}"])
+        driver = out / "driver.rs"
+        driver.write_text(DRIVER)
+        subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "-Awarnings", "-O", driver,
+                        *objects, "-o", out / "driver"], check=True)
+        subprocess.run([out / "driver"], check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -75,9 +75,18 @@ def Recipes.alternatives (recipes : Recipes p stored) (info : Info p) : Array Of
     make pc kind targets {scalar := {loads := 1, branches := 2}, grouped := {loads := 1, branches := 1},
                           lanes := 8, entry := {branches := 1}, addedInstructions := 2}
   for (pc,_) in recipes.patterns.byteRuns do offers := offers.push (scan pc .byteRun c)
-  for pc in recipes.patterns.equalFields.keys do offers := offers.push (scan pc .equalFields rust)
+  for pc in recipes.patterns.equalFields.keys do
+    offers := offers.push (make pc .equalFields [.c,.rust]
+      {scalar := Work.region p (info.membersAt pc), grouped := {loads := 2, arithmetic := 1, branches := 1}
+       entry := {branches := 3}, lanes := 8, addedInstructions := 5})
   for (pc,_) in recipes.patterns.tableScans do offers := offers.push (scan pc .tableScan rust)
-  for (pc,_) in recipes.patterns.predicates do offers := offers.push (scan pc .predicate rust)
+  for (pc,s) in recipes.patterns.predicates do
+    let width := match s.predicate with
+      | .atom ⟨.eq,_,_,false⟩ => 16
+      | _ => if s.predicate.isAscii then 8 else 1
+    offers := offers.push (make pc .predicate [.c,.rust]
+      {scalar := Work.region p (info.membersAt pc), grouped := {loads := 1, arithmetic := s.predicate.bounds.length, branches := 1}
+       entry := {branches := 2}, lanes := width, addedInstructions := 4})
   for (pc,_) in recipes.patterns.strides do offers := offers.push (scan pc .stridePair rust)
   unless recipes.cycles.isEmpty do
     for pc in [:p.code.size] do

@@ -200,8 +200,19 @@ def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) (in
     if e.selected.kindAt? pc == some .equalFields then
       let some scan := e.plan.loops.patterns.equalFields.get? pc
         | throw "missing selected equal-field loop"
-      let (code,extra) := equalSpan edge scan scalar
-      return {original with code,targets := original.targets ++ extra}
+      if let some full := scan.terminal? then
+        let (code,extra) := equalSpan edge full scalar
+        return {original with code,targets := original.targets ++ extra}
+      let r := scan.loop.reads
+      let first := s!"v{r.index}"
+      let end_ := scan.loop.latch.bound.limits.foldl (fun s a => s!"{s}.min({arg a})")
+        s!"(v{r.left}.len().min(v{r.right}.len()) as u64)"
+      let skip := String.intercalate "\n" [s!"let end = {end_};",
+        s!"if {first} < end " ++ "{",s!"let range = {first} as usize..end as usize;",
+        s!"let a = &v{r.left}[range.clone()]; let b = &v{r.right}[range];",
+        "let n = a.iter().zip(b).position(|(x,y)| x != y).unwrap_or(a.len());",
+        "if n > 0 { " ++ s!"v{r.a} = u64::from(a[n-1]); v{r.b} = v{r.a}; {first} += n as u64;" ++ " }", "}"]
+      return {original with code := skip ++ "\n" ++ scalar}
     return original
 
 end Vive.Core.Rust

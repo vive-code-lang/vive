@@ -162,9 +162,6 @@ def find? (p : CheckedProc) (head : Nat) : Option Plan := do
   let .step (.cmp .lt (.reg cursor) limit) read finish ← p.code[head]? | none
   let .step (.byteLoad value view (.reg index) .u8) compare short ← p.code[read]? | none
   guard (index == cursor && value != cursor && (p.decl.slots[view]?).any (·.ty == .bytes))
-  -- The false edge of an equality search advances. Its hit may run more tests.
-  if let some (.step (.cmp .eq ..) _ miss) := p.code[compare]? then
-    guard (!advances p miss cursor head)
   let (predicate,rejections) ← chain p cursor value head compare p.code.size
   if fixed : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true then
     return ⟨view,cursor,value,limit,predicate,finish,short,rejections,fixed⟩

@@ -12,6 +12,7 @@ import Vive.Core.Native.LoopOrdered
 import Vive.Core.Native.LoopLanes
 import Vive.Core.Native.StructuredLoop
 import Vive.Core.Native.LoopAffine
+import Vive.Core.Native.Scan
 import Vive.Core.Native.Target
 import Vive.C.Statement
 import Vive.Core.Native.ForeignWorker
@@ -435,6 +436,11 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | _ => text
     let text := (records[i]?).elim text fun plan =>
       Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
+    let text := if chosen i .equalFields then
+      (r.patterns.equalFields.get? i).elim text (fun s => Statement.text (Scan.equalPrefix e s) ++ "\n" ++ text)
+      else if chosen i .predicate then
+        (r.patterns.predicates[i]?).elim text (fun s => Statement.text (Scan.predicate e s) ++ "\n" ++ text)
+      else text
     let original := Statement.mark (label i) ++ " " ++ text
     let gate := Statement.mark (entryGate i) ++ " "
     let text ← match choice.kindAt? i with

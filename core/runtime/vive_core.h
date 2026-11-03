@@ -342,6 +342,34 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
+/* The first unequal byte or the fitted end. Never load across the view.
+   Check the first pair before issuing a full word on early-exit workloads. */
+static inline size_t vv_equal_prefix(const uint8_t *a, const uint8_t *b, size_t n) {
+    if (!n || a[0] != b[0]) return 0;
+    size_t i = 0;
+    while (n-i >= sizeof(uint64_t)) {
+        uint64_t x, y;
+        (memcpy)(&x, a+i, sizeof x);
+        (memcpy)(&y, b+i, sizeof y);
+        if (x != y) break;
+        i += sizeof x;
+    }
+    while (i < n && a[i] == b[i]) ++i;
+    return i;
+}
+
+static inline size_t vv_ascii_prefix(const uint8_t *a, size_t n) {
+    size_t i = 0;
+    while (n-i >= sizeof(uint64_t)) {
+        uint64_t x;
+        (memcpy)(&x, a+i, sizeof x);
+        if (x & UINT64_C(0x8080808080808080)) break;
+        i += sizeof x;
+    }
+    while (i < n && a[i] < 128) ++i;
+    return i;
+}
+
 /* Return the view length when no octet matches. The backward search uses
    bounded memchr blocks, then selects the last hit in the matching block. */
 static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {

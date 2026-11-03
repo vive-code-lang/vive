@@ -20,7 +20,7 @@ inductive LoopRewrite (p : CheckedProc) (pc : Nat) where
     the original instruction address certified by its recognizer. -/
 structure Patterns (p : CheckedProc) where
   loops : Std.DHashMap Nat (LoopRewrite p) := {}
-  equalFields : Std.DHashMap Nat (EqualFields.Plan p) := {}
+  equalFields : Std.DHashMap Nat (EqualFields.Prefix p) := {}
   byteRuns : Std.HashMap Nat BytePredicateRun.Plan := {}
   tableScans : Std.HashMap Nat TableScans.Plan := {}
   strides : Std.HashMap Nat GuardedStrides.Pair := {}
@@ -38,7 +38,7 @@ def Patterns.analyze (p : CheckedProc) (sites : Array Nat) : Patterns p := Id.ru
       if let some loop := RepeatedStores.find? p pc then
         patterns := {patterns with loops := patterns.loops.insert pc (.repeatStore loop)}
     | .step (.cmp .lt (.reg _) _) yes _ | .step (.cmp .eq (.reg _) _) _ yes =>
-      if let some scan := EqualFields.find? p pc yes then
+      if let some scan := EqualFields.prefix? p pc yes then
         patterns := {patterns with equalFields := patterns.equalFields.insert pc scan}
       if let some scan := TableScans.find? p pc then
         patterns := {patterns with tableScans := patterns.tableScans.insert pc scan}

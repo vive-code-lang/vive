@@ -200,18 +200,29 @@ structure Plan (p : CheckedProc) (head : Nat) where
   mismatch : LiteralExit p loop.latch.onEqual.exits.less
   finish : LimitExit p loop.latch.head loop.reads.index loop.latch.bound
 
-def find? (p : CheckedProc) (head next : Nat) : Option (Plan p head) := do
+/-- The equal-prefix loop has a reusable continuation even when its stop
+    observes the index or the last two bytes, or takes arbitrary checked code. -/
+structure Prefix (p : CheckedProc) (head : Nat) where
+  pc : Nat
+  loop : Loop p pc
+  header : loop.latch.head = head
+
+def prefix? (p : CheckedProc) (head next : Nat) : Option (Prefix p head) := do
   let pc := match p.code[next]? with
     | some (.step (.cmp .lt ..) body _) | some (.step (.cmp .eq ..) _ body) => body
     | _ => next
   let reads ← reads? p pc
   let latch ← latch? p pc reads
   let loop : Loop p pc := ⟨reads,latch⟩
-  if h : loop.latch.head = head ∧ loop.latch.onEqual.exits.less = loop.latch.onEqual.exits.greater ∧
+  if h : loop.latch.head = head then return ⟨pc,loop,h⟩ else none
+
+def Prefix.terminal? (s : Prefix p head) : Option (Plan p head) := do
+  let loop := s.loop
+  if h : loop.latch.onEqual.exits.less = loop.latch.onEqual.exits.greater ∧
       ∀ slot ∈ loop.reads.written, p.decl.args.length ≤ slot then
     let mismatch ← literalExit? p loop.latch.onEqual.exits.less p.code.size
     let finish ← loop.latch.header.limitExit?
-    return ⟨pc,loop,h.1,h.2.2,h.2.1,mismatch,finish⟩
+    return ⟨s.pc,loop,s.header,h.2,h.1,mismatch,finish⟩
   else none
 
 end Vive.Core.EqualFields
