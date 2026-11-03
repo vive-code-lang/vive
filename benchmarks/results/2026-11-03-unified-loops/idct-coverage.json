@@ -1,0 +1,97 @@
+{
+  "compiler_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+  "captured_utc": "2026-11-03T08:21:59Z",
+  "host": "Apple M5 Max",
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "fixture": "core/tests/integration/loop_affine/rank.vive",
+  "reference_cases": 149,
+  "matching_native_cases": 149,
+  "coordinate_visits": {
+    "rank_transform": [
+      {
+        "line": 151,
+        "count": 512
+      }
+    ],
+    "triangle_strict": [
+      {
+        "line": 61,
+        "count": 28
+      }
+    ],
+    "triangle_inclusive": [
+      {
+        "line": 61,
+        "count": 36
+      }
+    ]
+  },
+  "idct_cohorts": [
+    {
+      "name": "full8",
+      "ac": 1,
+      "precision": 8,
+      "source_bytes": 1024,
+      "horizontal": {
+        "line": 280,
+        "count": 512
+      },
+      "vertical": {
+        "line": 369,
+        "count": 512
+      }
+    },
+    {
+      "name": "full12",
+      "ac": 1,
+      "precision": 12,
+      "source_bytes": 1024,
+      "horizontal": {
+        "line": 280,
+        "count": 0
+      },
+      "vertical": {
+        "line": 369,
+        "count": 512
+      }
+    },
+    {
+      "name": "dc",
+      "ac": 0,
+      "precision": 8,
+      "source_bytes": 1024,
+      "horizontal": {
+        "line": 280,
+        "count": 0
+      },
+      "vertical": {
+        "line": 369,
+        "count": 0
+      }
+    },
+    {
+      "name": "short",
+      "ac": 1,
+      "precision": 8,
+      "source_bytes": 560,
+      "horizontal": {
+        "line": 280,
+        "count": 0
+      },
+      "vertical": {
+        "line": 369,
+        "count": 0
+      }
+    }
+  ],
+  "idct_driver": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdlib.h>\nbool vive_rank_idct(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);\nint main(int argc, char **argv) {\n    uint8_t src[1024], dst[1024] = {0};\n    for (size_t i=0; i<sizeof src; ++i) src[i] = (uint8_t)(17*i+13);\n    const size_t n=(size_t)strtoul(argv[3],NULL,10);\n    return (int)(vive_rank_idct(src,n,dst,sizeof dst,(uint64_t)strtoul(argv[1],NULL,10),\n                              (uint64_t)strtoul(argv[2],NULL,10)) != (n==sizeof src));\n}\n",
+  "replay": [
+    "python3 core/tests/integration/loop_affine/rank.py --coverage \"$work\"",
+    "Write idct_driver from this file to \"$work/exercise-idct.c\".",
+    "clang -O2 -std=c11 -fprofile-instr-generate -fcoverage-mapping -pthread -I core/runtime \"$work/exercise-idct.c\" \"$work/rank_idct.c\" core/runtime/runtime.c -o \"$work/exercise-idct\"",
+    "For each idct_cohorts row run the following with its name, ac, precision and source_bytes.",
+    "LLVM_PROFILE_FILE=\"$work/$name.profraw\" \"$work/exercise-idct\" \"$ac\" \"$precision\" \"$source_bytes\"",
+    "llvm-profdata merge -sparse \"$work/$name.profraw\" -o \"$work/$name.profdata\"",
+    "llvm-cov show \"$work/exercise-idct\" -instr-profile=\"$work/$name.profdata\" \"$work/rank_idct.c\" | rg \" = aff_axis_2;\""
+  ]
+}
