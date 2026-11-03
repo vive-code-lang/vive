@@ -410,7 +410,7 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-#ifdef VV_BIG_WORD
+#if defined(VV_BIG_WORD) && defined(VV_APPLE_CLANG_SME2)
 static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
     uint64_t x, y;
     (memcpy)(&x, a, sizeof x);
@@ -427,8 +427,10 @@ static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
 #ifdef VV_BIG_WORD
     const size_t w = sizeof(uint64_t);
     if (n >= w) {
-        int cmp = vv_order_word(a, b);
-        if (cmp) return cmp;
+        uint64_t x, y;
+        (memcpy)(&x, a, sizeof x);
+        (memcpy)(&y, b, sizeof y);
+        if (x != y) return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
         a += w;
         b += w;
         n -= w;

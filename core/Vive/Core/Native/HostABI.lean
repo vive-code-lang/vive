@@ -77,9 +77,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
     | _ => s!"p{i}, n{i}"
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
-  -- Each endpoint is formed once when an interval participates in more
-  -- than one disjointness test. All views here have a partner if pairs > 0.
-  if views.length ≥ 2 && 2 * pairs > views.length + results.length then
+  let cached := fun (_ : Unit) =>
     let rangeName := fun name => "range_" ++ name
     let openRange := fun name extent =>
       let r := rangeName name
@@ -95,7 +93,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
       let name := viewName i
       openRange name (viewRange s i) ++ results.map (checkPair name) ++
         prior.map fun (_, j) => checkPair name (viewName j)
-    return spanSizes ++ wordChecks ++ inputChecks
+    spanSizes ++ wordChecks ++ inputChecks
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
       let r := viewRange s i
@@ -107,6 +105,12 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
+  if views.length ≥ 2 then
+    -- Dense checks reuse enough endpoints to amortize opening each range.
+    -- With one shared endpoint the cheaper schedule depends on lowering.
+    if pairs > views.length + results.length then return cached ()
+    if 2 * pairs > views.length + results.length then
+      return ["#ifdef VV_APPLE_CLANG_SME2"] ++ cached () ++ ["#else"] ++ separate ++ ["#endif"]
   let [_] := views | return separate
   if results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
