@@ -2,6 +2,8 @@
 
 This release compares [Core and stdlib 24f0a2b27](https://github.com/vive-code-lang/vive/commit/24f0a2b27c528c097a24ce8fd556d4c719e04ecb) with [the previous release e4c1f3dd8](https://github.com/vive-code-lang/vive/commit/e4c1f3dd8ab932bb077f5b9e8b613fef5c342756). Both arms use their own production library and runtime. The C++ and Rust controls, inputs, driver and output checks are shared. The [design](../../../docs/research/optimization-policy.md) describes the decisions exposed by the optimizer.
 
+All 32 native before arms use the retained C output of `e4c1f3dd8`. The M5 compiler baseline was built from that release. The Xeon compiler baseline was built from [`746b666c5`](https://github.com/vive-code-lang/vive/commit/746b666c566d7f344e1c73863883458a6179d339). A Git comparison of the two Core trees found one changed file, `core/design/loop-optimizer.md`. The compiler, runtime and stdlib sources match. [Build provenance](conditions.json)
+
 ## Native execution
 
 Each runtime cell gives the range of the two seeds’ median paired after/before ratios. A ratio of 0.75 means the new code took 25% less time. The control columns give after/C++ and after/Rust, each the median across the two seeds. Execution starts at the compiled entry point. Each of the 44 workload shapes has an independent output witness.

@@ -86,5 +86,11 @@
     "object_size_kernels": 32,
     "timed_kernels": 5,
     "blocks_per_seed": 8
+  },
+  "before_provenance": {
+    "native_c": "All 32 before products use the retained e4c1f3dd8 release exports.",
+    "m5_compiler_source": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+    "xeon_compiler_checkout": "746b666c566d7f344e1c73863883458a6179d339",
+    "core_tree_difference": "Only core/design/loop-optimizer.md differs between the release and the Xeon baseline checkout."
   }
 }
