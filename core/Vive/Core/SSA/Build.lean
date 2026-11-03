@@ -166,10 +166,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       effects := effects.push {}
       continue
     effects := effects.push (footprint pc ins promoted (returnsAt d formals ins) cleanup calls retained)
-    let edges := ins.edges Exit.success fun _ ok => if ok then .success else .refusal
-    for (dst,exit) in edges do preds := preds.modify dst (.from pc exit :: ·)
-    if let .step (.call _ _ _ (_ :: _)) _ no := ins then
-      preds := preds.modify no (.from pc .preflight :: ·)
+    for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   preds := preds.modify 0 (.entry :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
   let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[]⟩

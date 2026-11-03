@@ -29,6 +29,14 @@ inductive Edge where
   | from (pc : Nat) (exit : Exit)
   deriving BEq, Hashable, Repr, Inhabited
 
+/-- A failed window preflight and a refused callee carry different SSA values,
+    even when their continuations share a block. -/
+@[inline] def successors (ins : Core.Instr) : List (Nat × Exit) :=
+  let ordinary := ins.edges .success fun _ ok => if ok then .success else .refusal
+  match ins with
+  | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
+  | _ => ordinary
+
 structure Parameter where
   value : Value
   incoming : List (Edge × Value)

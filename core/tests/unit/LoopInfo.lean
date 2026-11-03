@@ -1,0 +1,57 @@
+import Vive.Core.Optimize.Loops.Info
+
+open Vive.Core Vive.Core.Loops
+
+private def choose (yes no : Nat) : Instr := .step (.cmp .eq (.lit 1) (.lit 2)) yes no
+
+-- Both arms of the inner comparison have their own latch. The block following
+-- the inner exit still belongs to the outer loop under either physical layout.
+private def nested (order : Array Nat) : Bool := Id.run do
+  let code : Array Instr := #[.jump 1, choose 2 8, choose 3 6, choose 4 5,
+    .jump 2, .jump 2, .jump 7, .jump 1, .ret true]
+  let mut rank := Array.replicate code.size 0
+  for i in [:order.size] do rank := rank.set! order[i]! i
+  let pos := fun (pc : Nat) => rank[pc]!
+  let p := CheckedProc.ofCode default (order.map fun pc => code[pc]!.retarget pos)
+  let info := discover p
+  let #[inner, outer] := info.regions | return false
+  let member := fun (pcs : Array Nat) => (pcs.map pos).qsort (· < ·)
+  let exits := fun (r : Region) => r.exits.map fun e => (e.edge, e.target)
+  return inner.header == pos 2 && inner.members == member #[2,3,4,5] &&
+    inner.latches == member #[4,5] && inner.parent == some (pos 1) &&
+    outer.children == #[pos 2] && outer.members == member #[1,2,3,4,5,6,7] &&
+    exits inner == #[(.from (pos 2) .refusal, pos 6)] &&
+    exits outer == #[(.from (pos 1) .refusal, pos 8)] && info.irreducible.isEmpty
+
+#guard nested (Array.range 9)
+#guard nested #[0,6,8,4,1,7,3,2,5]
+
+-- The 1↔2 cycle has two entries. Loop 2 inside it has a self-loop child 3.
+private def irreducible := discover <| CheckedProc.ofCode default
+  #[choose 1 2, choose 2 4, choose 1 3, choose 2 3, .ret true]
+#guard irreducible.irreducible == #[#[1,2]]
+#guard irreducible.regions.map (·.header) == #[3,2]
+#guard irreducible.regions[0]!.parent == some 2
+
+-- A backward jump in an acyclic layout and a dead self-loop need no planner.
+private def dag := discover <| CheckedProc.ofCode default
+  #[.jump 3, .ret true, .jump 2, .jump 1]
+#guard dag.regions.isEmpty && dag.irreducible.isEmpty
+
+private def refusedCall : Bool := Id.run do
+  let args : List Slot := [{name := "data", ty := .bytes, live := true},
+    {name := "cursor", ty := .word, live := true}]
+  let names := args.map (·.name)
+  let d : Proc := {(default : Proc) with name := "window", args, yes := names, no := names}
+  let p := CheckedProc.ofCode d
+    #[.jump 1, .step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 2 3, .jump 1, .ret false]
+    (calls := SSA.signatures [d])
+  let #[r] := (discover p).regions | return false
+  let some returned := p.graph.sites[3]!.returns.find? (·.home == 1) | return false
+  let incoming := fun (kind : SSA.Exit) => do
+    let e ← r.exits.find? fun e => e.edge == .from 1 kind && e.target == 3
+    e.arguments.lookup returned.value
+  return r.exits.size == 2 && incoming .refusal == some (.result 1 1 false) &&
+    incoming .preflight == p.graph.valueAt? 1 1 && incoming .preflight != incoming .refusal
+
+#guard refusedCall
