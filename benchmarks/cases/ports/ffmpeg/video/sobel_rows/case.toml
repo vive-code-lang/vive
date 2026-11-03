@@ -1,0 +1,17 @@
+source = "benchmarks/studies/ffmpeg/sobel_frames/rows.vive"
+source_builder = "source.py"
+procedure = "sobel_icl"
+description = "One fused Sobel interior row from the saved 1920×1080 gray frame, with exact stock output."
+evidence = "benchmarks/studies/core/checked_lanes/README.md"
+cpp = "benchmarks/studies/core/checked_lanes/fixtures/sobel.cpp"
+rust = "benchmarks/studies/core/checked_lanes/fixtures/sobel.rs"
+cpp_standard = "c++20"
+cpp_symbol = "vive_sobel_icl_fma"
+rust_symbol = "vive_sobel_icl_fma"
+
+[[cases]]
+name = "ffmpeg-sobel-fused-row"
+shape = "fused"
+unit = "pixel"
+units_per_call = 1918
+probe_calls = 32
