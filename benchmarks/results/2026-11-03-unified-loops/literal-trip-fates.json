@@ -1,0 +1,194 @@
+[
+  {
+    "source": "core/bench/scalar-inputs/inputs.vive",
+    "root": "counted_prefix",
+    "callee": "count_until",
+    "limits": [
+      "4"
+    ]
+  },
+  {
+    "source": "ports/defradb/bootstrap_typed_client/canonical.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/bootstrap_typed_client/natural.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/bootstrap_typed_client/natural_genesis.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/bootstrap_typed_client/natural_history.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/bootstrap_typed_client/session.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/composite.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/create.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/delete.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/increment.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/linear.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/genesis_block/update.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_blockstore/admit.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_blockstore/counter.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_collection_metadata/metadata.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_collection_metadata/schema_reply.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_counter/blocks.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_counter/receiver.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_rest/reply.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_rest_server/schema.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/natural_schema/bind.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/schema_block/collection.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/schema_block/field.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  },
+  {
+    "source": "ports/defradb/schema_block/scalar.vive",
+    "root": "cbor_links_at",
+    "callee": "composite_token",
+    "limits": [
+      "6"
+    ]
+  }
+]

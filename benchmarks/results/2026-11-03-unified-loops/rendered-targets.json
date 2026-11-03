@@ -1,0 +1,154 @@
+{
+  "revision": "794e55638a51ff818b74737e46f91f20947b2721",
+  "compiler_source": "e4f6c7b4e8426e34fa8cc2a37f5549c4eca5e07a",
+  "unit": "occurrences of the recorded template signatures in public C and safe Rust exports",
+  "selected_input_manifest": "1,447 Core sources under core/bench, core/tests, core/spec/examples, core/std, benchmarks/cases and ports",
+  "exports_with_signature": 437,
+  "signature_occurrences": 787,
+  "ledger": "rendered-baseline.tsv.gz",
+  "ledger_columns": [
+    "input",
+    "root",
+    "backend",
+    "rendered_fn",
+    "preceding_label",
+    "line",
+    "family",
+    "conditional_context",
+    "emitted_statement"
+  ],
+  "visibility": "The compiler preprocessed the observed guard stacks with vive_core.h and the listed optimization flags. Counts describe included statements. Runtime guard hits require execution.",
+  "rendered": [
+    {
+      "backend": "C",
+      "family": "FMA row accumulators",
+      "context": "#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__) && defined(__FMA__)",
+      "sites": 1
+    },
+    {
+      "backend": "C",
+      "family": "bounded copy gate",
+      "context": "#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+      "sites": 223
+    },
+    {
+      "backend": "C",
+      "family": "counted body entry",
+      "context": "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+      "sites": 224
+    },
+    {
+      "backend": "C",
+      "family": "separate storage assumption",
+      "context": "#if defined(__has_builtin) / #if __has_builtin(__builtin_assume_separate_storage)",
+      "sites": 21
+    },
+    {
+      "backend": "C",
+      "family": "short-trip entry",
+      "context": "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+      "sites": 42
+    },
+    {
+      "backend": "C",
+      "family": "strip full trips",
+      "context": "#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+      "sites": 1
+    },
+    {
+      "backend": "C",
+      "family": "structured unroll pragma",
+      "context": "#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+      "sites": 194
+    },
+    {
+      "backend": "Rust",
+      "family": "byte predicate chunks",
+      "context": "unconditional",
+      "sites": 47
+    },
+    {
+      "backend": "Rust",
+      "family": "checked equal span",
+      "context": "unconditional",
+      "sites": 3
+    },
+    {
+      "backend": "Rust",
+      "family": "irreducible scalar dispatch",
+      "context": "unconditional",
+      "sites": 7
+    },
+    {
+      "backend": "Rust",
+      "family": "matched table window",
+      "context": "unconditional",
+      "sites": 2
+    },
+    {
+      "backend": "Rust",
+      "family": "paired stride entry",
+      "context": "unconditional",
+      "sites": 19
+    },
+    {
+      "backend": "Rust",
+      "family": "row fitted extent",
+      "context": "unconditional",
+      "sites": 3
+    }
+  ],
+  "c_preprocessor": {
+    "Apple M5 Max": {
+      "cc -O0": {
+        "separate storage assumption": 21
+      },
+      "cc -O3": {
+        "bounded copy gate": 223,
+        "counted body entry": 224,
+        "separate storage assumption": 21,
+        "short-trip entry": 42
+      },
+      "cc -Os": {
+        "separate storage assumption": 21
+      }
+    },
+    "Intel Xeon Platinum 8573C": {
+      "clang-18 -O0": {
+        "separate storage assumption": 21
+      },
+      "clang-18 -O3": {
+        "bounded copy gate": 223,
+        "counted body entry": 224,
+        "separate storage assumption": 21,
+        "short-trip entry": 42,
+        "structured unroll pragma": 194
+      },
+      "clang-18 -Os": {
+        "separate storage assumption": 21
+      },
+      "clang-18 -O3 -mfma": {
+        "FMA row accumulators": 1,
+        "bounded copy gate": 223,
+        "counted body entry": 224,
+        "separate storage assumption": 21,
+        "short-trip entry": 42,
+        "structured unroll pragma": 194
+      },
+      "gcc-13 -O0": {},
+      "gcc-13 -O3": {
+        "bounded copy gate": 223,
+        "counted body entry": 224,
+        "short-trip entry": 42,
+        "strip full trips": 1
+      },
+      "gcc-13 -Os": {},
+      "gcc-13 -O3 -mfma": {
+        "bounded copy gate": 223,
+        "counted body entry": 224,
+        "short-trip entry": 42,
+        "strip full trips": 1
+      }
+    }
+  }
+}
