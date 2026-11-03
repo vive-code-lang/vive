@@ -1,3 +1,4 @@
+import hash_table_storage.vive
 # Directory heads and links use slot + 1. A free cell lends its link to the
 # free list. Rehash reads cached digests without calling the stored policy.
 method policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =
@@ -16,8 +17,8 @@ lazy:
   jump ready
 sized:
   set room 4
-  call policy_size_for room cap ?
-  call policy_storage<K,V> cells meta room mask ?
+  call chained_capacity_for room cap ?
+  call chained_storage<PolicyCell<K,V>> cells meta room mask ?
 ready:
   set top 0
   set free 0
@@ -52,35 +53,6 @@ declined:
   return err
 end
 
-private proc policy_storage<K,V> in cells?:slots<PolicyCell<K,V>> meta?:owner cap:word mask?:word ok cells meta cap mask err cap
-  locals dirs:word words:word
-  add dirs cap cap
-  add words dirs cap
-  slots.init cells cap else refused
-  owner.new meta words else release_cells
-  sub mask dirs 1
-  return ok
-release_cells:
-  slots.release_empty cells else broken
-refused:
-  return err
-broken:
-  fault
-end
-
-private proc policy_size_for in cap:word need:word ok = err =
-size:
-  le need cap -> ready more
-more:
-  # Doubling must leave room for three metadata words per slot.
-  le cap 3074457345618258602 else refused
-  add cap cap cap
-  jump size
-ready:
-  return ok
-refused:
-  return err
-end
 
 # Move each occupied chain directly into the new directory, using cached digests.
 private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word next_cap:word ok = err =
@@ -88,7 +60,7 @@ private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:
   slots.capacity cap cells
   eq next_cap cap -> done allocate
 allocate:
-  call policy_storage<K,V> fresh nextmeta next_cap newmask else refused
+  call chained_storage<PolicyCell<K,V>> fresh nextmeta next_cap newmask else refused
   add dirs newmask 1
   add old_dirs mask 1
   set out 0
@@ -153,7 +125,7 @@ size:
   le need room -> restore grow
 grow:
   select.lt room room 4 4 room
-  call policy_size_for room need else refused
+  call chained_capacity_for room need else refused
   call policy_rehash<K,V> cells meta mask top free room else refused
 restore:
   pack map cells meta mask top free builder
@@ -216,7 +188,7 @@ broken:
 end
 
 proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err = duplicate
-  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V>
+  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V> growth:word
   ref.local state map
   ref.local query key
   call policy_digest<K,V,P> state query hash else no_digest
@@ -242,9 +214,8 @@ end_pos:
   slots.capacity cap cells
   lt top cap -> extend grow
 grow:
-  le cap 1537228672809129301 else refused
-  mul cap cap 4
-  select.lt cap cap 4 4 cap
+  set growth 2
+  call chained_capacity_grow cap growth else refused
   call policy_rehash<K,V> cells meta mask top free cap else refused
 extend:
   set i top

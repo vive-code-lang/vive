@@ -8,12 +8,22 @@ private record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
 private record MapEntry<K,V> map:HashMap<K,V> pos:word hash:word key:K
 private record MapVacant<K,V> map:HashMap<K,V> pos:word hash:word key:K
 
+# Open addressing reserves a quarter of each power-of-two backing for empty
+# probes. Reservation, shrink and insertion all use the same usable count.
+private proc hm_live_capacity in room:word ok = err =
+  locals empty:word
+  shr empty room 2
+  sub room room empty
+  return ok
+end
+
 # Choose the smallest power-of-two backing at or above cap that fits need.
 private proc hm_buckets in cap:word need:word ok = err =
   locals limit:word
 size:
-  shr limit cap 2
-  sub limit cap limit
+  set limit cap
+  call hm_live_capacity limit -> usable usable
+usable:
   le need limit -> ready more
 more:
   le cap 9223372036854775807 else refused
@@ -57,12 +67,13 @@ end
 
 # The map grows before inserting a new key into a three-quarters-full table.
 proc map_capacity_ref<K,V> in map:ref<HashMap<K,V>> count?:word ok = count err =
-  locals cells:ref<slots<HmBucket<K,V>>> cap:word spare:word
+  locals cells:ref<slots<HmBucket<K,V>>> cap:word
   ref.field cells map cells
   slots.capacity cap cells
   drop cells
-  shr spare cap 2
-  sub count cap spare
+  set count cap
+  call hm_live_capacity count -> usable usable
+usable:
   return ok
 end
 
@@ -217,8 +228,9 @@ proc map_shrink_to<K,V> in map:HashMap<K,V> minimum:word ok = err =
   locals cells:slots<HmBucket<K,V>> mask:word live:word need:word cap:word limit:word
   unpack map cells mask
   add cap mask 1
-  shr limit cap 2
-  sub limit cap limit
+  set limit cap
+  call hm_live_capacity limit -> usable usable
+usable:
   le limit minimum -> done size
 size:
   slots.len live cells
@@ -261,8 +273,9 @@ private proc hm_insert_at<K,V> in cells:slots<HmBucket<K,V>> mask:word pos:word 
   locals n:word cap:word limit:word bucket:HmBucket<K,V>
   slots.len n cells
   add cap mask 1
-  shr limit cap 2
-  sub limit cap limit
+  set limit cap
+  call hm_live_capacity limit -> usable usable
+usable:
   lt n limit -> insert grow
 grow:
   le cap 9223372036854775807 else refused
