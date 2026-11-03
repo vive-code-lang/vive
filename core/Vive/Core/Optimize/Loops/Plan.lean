@@ -16,6 +16,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) extends Recipes p
   entryBounds : Std.HashSet Nat
   storage : Storage.Plan p
   ordered : Array (Ordered.Plan p)
+  sharedSpans : Array Ordered.Counted
   lanes : Array (Lanes.Plan p)
   affine : Array (Affine.Plan p)
   offers : Array Offer
@@ -28,6 +29,9 @@ private def knownLaps (f : Facts p) : Option Nat := do
   let (_, .literal first) ← rec.initial.head? | none
   guard (rec.initial.all fun (_,v) => v == .literal first)
   trip.count? first.toNat limit.toNat
+
+private def countedSetup (c : Ordered.Counted) :=
+  6 + 4 * c.spans.size + c.guards.length + c.motion.items.size
 
 private def orderedOffer (plan : Ordered.Plan p) (index laps : Nat) (proved : Nat → Bool) : Offer :=
   let r := plan.region
@@ -43,8 +47,7 @@ private def orderedOffer (plan : Ordered.Plan p) (index laps : Nat) (proved : Na
         let counter := if v.trip.step.natAbs == 1 then 0 else 1
         let bulk := if v.bulk.isSome then r.members.size else 0
         max n (elided + counter + bulk + v.motion.items.size)) 0
-      let setup := variants.foldl (fun n v =>
-        max n (6 + 4*v.spans.size + v.guards.length + v.motion.items.size)) 0
+      let setup := variants.foldl (fun n v => max n (countedSetup v)) 0
       ([Target.c,.rust], ⟨laps*work,setup,r.members.size*variants.size⟩)
     | .motion _ m =>
       let work := m.items.foldl (fun n item => n + match item.init with
@@ -109,6 +112,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let ⟨info,defs,facts,ordinary,entryBounds,words⟩ := analysis
   let inputWords := fun (r : Region) => words.getD r.header []
   let mut ordered := #[]
+  let mut sharedSpans := #[]
   let mut lanes := #[]
   let mut offers := recipes.alternatives info
   unless info.regions.isEmpty do
@@ -117,6 +121,13 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let laps := min 256 (known.getD 8)
       if let some candidate := Ordered.select graph effects p r f defs source then
         offers := offers.push (orderedOffer candidate ordered.size laps proved)
+        if let some span := candidate.sharedSpan? proved then
+          let checks := span.spans.size
+          -- Both versions test the same unresolved endpoints. A shared
+          -- body adds a fit predicate at each access and keeps one call site.
+          let cost : Cost := ⟨laps * checks, countedSetup span, 1 + (checks : Int)⟩
+          offers := offers.push ⟨r.header,.span,r.members,[.c],cost,sharedSpans.size⟩
+          sharedSpans := sharedSpans.push span
         ordered := ordered.push candidate
       if let some candidate := Lanes.plan? effects p r f then
         let grouped := !candidate.fittedMap && !candidate.fittedReduction
@@ -129,7 +140,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage.get p else {}
   return {
-    toRecipes := recipes, info, facts, entryBounds, storage := storagePlan, ordered, lanes, affine, offers
+    toRecipes := recipes, info, facts, entryBounds, storage := storagePlan, ordered, sharedSpans, lanes, affine, offers
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 
 def select (plans : Plans p stored) (target : Target) (goal : Goal)
@@ -144,6 +155,9 @@ private def payloadAt? (s : Selection) (pc : Nat) (kind : Kind) (payloads : Arra
 
 def Plans.orderedAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
   payloadAt? s pc .ordered plans.ordered
+
+def Plans.sharedSpanAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
+  payloadAt? s pc .span plans.sharedSpans
 
 def Plans.lanesAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
   payloadAt? s pc .lanes plans.lanes

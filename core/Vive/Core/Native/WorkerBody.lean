@@ -329,11 +329,14 @@ private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=
   (match v.guard with | .iteration _ => n | .entry _ => 2*n) + v.header
 
 private structure WorkerCode where
+  declarations : Statement
   first : Statement
   blocks : List Statement
   auxiliary : Statement
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
+
+private def spanFlag (pc : Nat) := s!"span_fit_{pc}"
 
 private def indexPC (rows : List α) (pc : α → Nat) : Std.HashMap Nat α :=
   rows.foldl (fun index row => index.insert (pc row) row) {}
@@ -366,8 +369,14 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let shortHeaders := indexPC short (·.head)
   let foldHeaders := indexPC folds (·.head)
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
+  let mut spanSites : Std.HashMap Nat String := {}
+  let mut declarations := #[]
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
+    if let some c := r.sharedSpanAt? choice o.entry then
+      let flag := spanFlag o.entry
+      declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
+      for access in c.spans do spanSites := spanSites.insert access.pc flag
   for v in versions do
     gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),
       fun source => source.all (fun pc => pc != v.header && !v.region.contains pc))
@@ -394,7 +403,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
           let limit := e.arg key.limit
           pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
         | some (.jump target) => pure (go target)
-        | none => emitOp e plans i op yes no mode
+        | none => emitOp e plans i op yes no mode (spanFit := spanSites[i]?)
     let stmt := (stripHeaders[i]?).elim stmt fun loop => e.strip loop stmt
     let stmt := (foldHeaders[i]?).elim stmt fun loop =>
       e.linearByteFold loop ++ "\n" ++ stmt
@@ -429,6 +438,9 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     let original := Statement.mark (label i) ++ " " ++ text
     let gate := Statement.mark (entryGate i) ++ " "
     let text ← match choice.kindAt? i with
+      | some .span => do
+        let some c := r.sharedSpanAt? choice i | unreachable!
+        pure (gate ++ LoopOrdered.preflight e c (spanFlag i) ++ "\n" ++ original)
       | some .ordered => do
         let some plan := e.loops.orderedAt? choice i | unreachable!
         pure (gate ++ (← LoopOrdered.render e plans mode plan) ++ "\n" ++ original)
@@ -445,7 +457,8 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     body := body.push (redirect i text)
   let countedBodies ← counted.mapM (e.countedBody plans mode redirect)
   let fast ← versions.mapM (fun v => e.versionBody v code plans redirect)
-  return ⟨.jump (enter none (label 0)), body.toList, Statement.join "\n" (fast.flatten ++ countedBodies)⟩
+  return ⟨Statement.join "\n" declarations.toList, .jump (enter none (label 0)), body.toList,
+    Statement.join "\n" (fast.flatten ++ countedBodies)⟩
 
 /-- Conditional code shares ordinary blocks, fallbacks and cleanup labels
     across target profiles. Label use is tracked through the alternatives. -/
@@ -458,7 +471,8 @@ private def sameStatement : Statement → Statement → Bool
 
 private def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   let branch := fun x y => if sameStatement x y then x else Statement.target test x y
-  ⟨branch a.first b.first, a.blocks.zipWith branch b.blocks, branch a.auxiliary b.auxiliary⟩
+  ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
+    branch a.auxiliary b.auxiliary⟩
 
 private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc)
@@ -502,8 +516,9 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
   let prelude := ((← e.tabulation tableWords) ++ locals ++ e.storagePrelude).map Statement.text
-  let auxiliary := match body.auxiliary with | .text "" => [] | s => [s]
-  let lines := prelude ++ entry ++ ["  " ++ body.first] ++ body.blocks ++ auxiliary ++ exits
+  let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
+  let lines := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first] ++ body.blocks ++
+    present body.auxiliary ++ exits
   return C.function declaration lines
 
 private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)

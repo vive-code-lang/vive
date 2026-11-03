@@ -16,7 +16,7 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32"):
+    for name in ("copy_forward", "copy_backward", "fill", "pretested", "posttested", "strided_f32", "observe_spans"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -127,6 +127,43 @@ def check_strided_f32(image):
     return count
 
 
+def check_shared_spans(image):
+    run = image.vive_test_observe_spans
+    run.argtypes = [ct.c_void_p, ct.c_size_t] * 3 + [U64] * 6 + [ct.POINTER(U64)]
+    run.restype = ct.c_bool
+    source = bytes([7, 0, 19, 250, 31, 45, 54, 67])
+    # Extents, two cursor intervals, marker/bias, committed byte indices, live word, trace and outcome.
+    cases = [
+        ((8, 8, 1), (0, 3), (4, 8), MASK, 1, (0, 1, 2, 4, 5, 6, 7), 67, 67, True),
+        ((3, 8, 1), (0, 5), (0, 0), MASK, 0, (0, 1, 2), 19, 19, False),
+        ((8, 3, 1), (0, 5), (0, 0), MASK, 0, (0, 1, 2), 250, 250, False),
+        ((8, 8, 1), (0, 6), (0, 0), 19, 1, (0, 1), 4096 + 19, 19, False),
+        ((8, 8, 1), (0, 6), (0, 0), MASK, 6, (0, 1, 2), 250, 250, False),
+        ((6, 8, 1), (0, 2), (4, 8), MASK, 1, (0, 1, 4, 5), 45, 45, False),
+        ((8, 6, 1), (0, 2), (4, 8), MASK, 1, (0, 1, 4, 5), 54, 54, False),
+        ((8, 8, 1), (0, 2), (5, 8), 54, 1, (0, 1, 5), 4096 + 54, 54, False),
+        ((8, 8, 0), (0, 3), (4, 8), MASK, 0, (), 7, 0x88, False),
+        ((8, 8, 1), (4, 4), (MASK - 1, MASK), MASK, 0, (), 777, 0x88, False),
+        ((0, 0, 1), (2, 2), (7, 7), MASK, 0, (), 777, 0x88, True),
+        ((8, 8, 1), (0, 8), (0, 0), MASK, MASK - 2, range(8), 67, 67, True),
+    ]
+    for extents, first, later, marker, bias, prefix, last, traced, ok in cases:
+        src = ct.create_string_buffer(b"\xaa" + source + b"\xbb")
+        dst = ct.create_string_buffer(b"\xdd" + b"\xcc" * len(source) + b"\xee")
+        trace = ct.create_string_buffer(b"\x99\x88\x77")
+        expected = bytearray(dst.raw)
+        for i in prefix:
+            expected[i + 1] = 255 if source[i] == 0 else (source[i] + bias) & MASK
+        report = U64(MASK)
+        nsrc, ndst, ntrace = extents
+        assert run(ct.byref(src, 1), nsrc, ct.byref(dst, 1), ndst, ct.byref(trace, 1), ntrace,
+                   *first, *later, marker, bias, ct.byref(report))
+        assert (report.value, dst.raw, trace.raw) == (
+            2 * last + ok, expected, bytes([0x99, traced, 0x77, 0])
+        ), (extents, first, later, marker, bias)
+    return len(cases)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
@@ -134,5 +171,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
-        cases += check_fill(image) + check_counted(image, False) + check_counted(image, True) + check_strided_f32(image)
-        print(f"{cases} ordered copy, fill, pre/post-tested and strided FP frames matched.")
+        cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
+        cases += check_strided_f32(image) + check_shared_spans(image)
+        print(f"{cases} ordered copy, fill, counted, strided FP and call frames matched.")

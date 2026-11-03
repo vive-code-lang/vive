@@ -86,6 +86,10 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
         ((fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
           v.spans.toList.map extent).map fun g => s!"variant {i}: {g}"
       return recipe "element-counted scalar loop" (some guards)
+  | .span =>
+    let some c := w.loops.sharedSpans[o.index]? | return recipe "shared-body span preflight" none
+    let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]
+    return { (recipe "shared-body span preflight" (some guards)) with preflight := some (c.trip.test,c.spans) }
   | .lanes =>
     let some v := w.loops.lanes[o.index]? | return recipe "lanes (payload unavailable)" none
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{slot s.cursor} + {s.offset} ..]"
@@ -108,7 +112,7 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
     let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
-    return ⟨v.kindName, some guards, v.dimensions⟩
+    return {label := v.kindName, guards := some guards, dimensions := v.dimensions}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
     match v.guard with

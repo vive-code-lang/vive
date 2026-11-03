@@ -84,3 +84,60 @@ head: lt cursor stop else done
   jump head
 done: return ok
 end
+
+private proc span_gate in trace:mutbytes value:word marker:word last:word ok = err =
+  set last value
+  bytes.store trace 0 value else refused
+  eq value marker -> marked passed
+marked:
+  add last last 4096
+refused: return err
+passed: return ok
+end
+
+# Both outer laps enter the same unit-stride inner loop with new limits.
+proc shared_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word last?:word ok = last err = last
+  locals cursor:word bound:word phase:word byte:word result:word
+  set last 777
+  set phase 0
+outer: lt phase 2 else done
+  eq phase 0 -> first_entry later_entry
+first_entry:
+  set cursor first
+  set bound stop
+  jump inner
+later_entry:
+  set cursor restart
+  set bound finish
+inner: lt cursor bound else next_phase
+  bytes.load byte src cursor else refused
+  call span_gate trace byte marker last else refused
+  eq byte 0 -> escape normal
+escape:
+  set result 255
+  jump store
+normal:
+  add result byte bias
+store:
+  bytes.store dst cursor result else refused
+  add cursor cursor 1
+  jump inner
+next_phase:
+  add phase phase 1
+  jump outer
+done: return ok
+refused: return err
+end
+
+# Expose the live word on both checked outcomes through one ordinary value result.
+proc observe_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word report?:word ok = report err =
+  locals last:word
+  call shared_spans src dst trace first stop restart finish marker bias last -> accepted declined
+accepted:
+  mul report last 2
+  add report report 1
+  return ok
+declined:
+  mul report last 2
+  return ok
+end

@@ -108,9 +108,9 @@ private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes 
     Option Statement := do
   match op with
   | .byteLoad d v i layout | .octetLoad d v i layout =>
-    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,true⟩ layout (op matches .octetLoad ..) yes no
+    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,.proved⟩ layout (op matches .octetLoad ..) yes no
   | .byteStore v i a layout =>
-    return ByteAccess.write (e.place v) ⟨i,position,true⟩ layout (e.arg a)
+    return ByteAccess.write (e.place v) ⟨i,position,.proved⟩ layout (e.arg a)
       (e.storedWords.admits pc a layout) yes no
   | _ => none
 
@@ -135,6 +135,13 @@ private def bulkPrefix (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run
     body := body ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
       "skip * " ++ word step.natAbs ++ ";")]
   return Statement.join "\n" (body ++ [go t.body, "}", "}"])
+
+private def countedGuard (e : Emitter) (c : Counted) : String :=
+  String.intercalate " && " <| (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
+    [countGuard e c.trip,"laps != 0"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
+
+def preflight (e : Emitter) (c : Counted) (flag : String) : Statement :=
+  Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c ++ ";\n}")
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Counted) (version : Nat) : Result Statement := do
@@ -163,10 +170,8 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         positions := positions.insert key name
         pure name
     sites := sites.insert s.pc position
-  let guards := (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
-    [countGuard e t,"laps != 0"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
   let mut body : Array Statement := #[
-    "{ uint64_t laps;", "if (" ++ String.intercalate " && " guards ++ ") {"]
+    "{ uint64_t laps;", "if (" ++ countedGuard e c ++ ") {"]
   if let some bulk := c.bulk then body := body.push (bulkPrefix e t bulk)
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do

@@ -3,8 +3,12 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CORE.parent))
+from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
 BIN = CORE / ".lake/build/bin"
 PCM = CORE.parent / "benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
@@ -28,6 +32,22 @@ def main():
     aliases = {s["symbol"]: s["source"] for s in pcm["sourceInstances"]}
     assert all(aliases[w["instance"]] == "pcm_16_ll" for w in workers)
     assert any(o["disposition"] == "selected" for w in workers for o in w["offers"])
+
+    with TemporaryDirectory() as tmp:
+        status, sobel = report(binary, sobel_source(CORE.parent, Path(tmp)), "sobel_icl", "sobel_row", "c")
+    assert status == 0
+    preflights = [(p, o["preflight"]) for p in sobel["profiles"] for o in p["plan"]["offers"]
+                  if o["kind"] == "span" and o["disposition"] == "selected"]
+    assert preflights
+    for profile, preflight in preflights:
+        region = next(r for r in profile["plan"]["regions"] if r["header"] == preflight["entry"])
+        sites = preflight["sites"]
+        assert sorted(s["view"] for s in sites) == ["bot"] * 3 + ["mid"] * 2 + ["top"] * 3
+        assert all(s["access"] == "read" and s["width"] == 1 for s in sites)
+        assert all(s["edges"][1] in region["exits"] and s["edges"][0]["edge"] == f"^{s['pc']}.ok" for s in sites)
+        ordinary = {f["pc"]: f["ordinary"] for f in profile["baseAccessFacts"]}
+        assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
+        assert any(s["view"] == "dst" and ordinary[s["pc"]] for s in region["facts"]["spans"])
 
     instance = "policy_find<word,word,RotateBuilder>"
     status, dual = report(binary, DUAL, "simultaneous_history", instance, "c")

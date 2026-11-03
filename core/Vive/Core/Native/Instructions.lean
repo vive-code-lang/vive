@@ -208,7 +208,8 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
   else none
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false) : Result Statement := do
+    (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false)
+    (spanFit : Option String := none) : Result Statement := do
   let bounded := prechecked || e.toProcedure.inBounds pc body
   let r := e.place
   let a := e.arg
@@ -351,9 +352,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
-    return ByteAccess.read (r dst) src ⟨idx,a idx,bounded⟩ layout octets yes no
+    return ByteAccess.read (r dst) src ⟨idx,a idx,.of bounded spanFit⟩ layout octets yes no
   | .byteStore i idx val layout =>
-    return ByteAccess.write (r i) ⟨idx,a idx,bounded⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
+    return ByteAccess.write (r i) ⟨idx,a idx,.of bounded spanFit⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++

@@ -15,6 +15,8 @@ In JSON, `affineAssessments` lists each projected axis, its upper bound, and the
 
 `baseAccessFacts` identifies accesses proved from checked entry windows before any loop guard. `storageFacts` gives the geometry guard for a hash-table probe and the occupied cell it proves. When an open boundary or an uncertified publisher keeps the cell check, the report names that reason.
 
+A selected C `span` offer tests the whole range on entry and shares one loop body between fitted and short inputs. Its `preflight.sites` lists the accesses covered by that test and their original success and refusal edges. In the eight-bit Sobel row, it covers three top-row reads, two middle-row reads and three bottom-row reads. The destination write already has an ordinary bounds proof.
+
 | What the compiler knows | What changes in the native program |
 | --- | --- |
 | A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |

@@ -27,6 +27,11 @@ private def edgeJSON (slot : Nat → String) (k : Continuation) : JsonOutput.Val
       object [("parameter", encode (SSA.valueName slot parameter)),
               ("incoming", encode (SSA.valueName slot incoming))]))]
 
+private def spanFields (slot : Nat → String) (s : Span) := [
+  ("pc", encode s.pc), ("view", encode (slot s.view)), ("width", encode s.width),
+  ("base", encode (argName slot s.base)), ("scale", encode s.scale),
+  ("offset", encode s.offset), ("step", encode s.step)]
+
 private def factsJSON (slot : Nat → String) (facts : Facts p) : JsonOutput.Value :=
   let trip := facts.trip.map fun t => object [
     ("test", encode t.test), ("counter", encode (slot t.counter)), ("step", encode t.step),
@@ -36,10 +41,7 @@ private def factsJSON (slot : Nat → String) (facts : Facts p) : JsonOutput.Val
   let recurrences := facts.recurrences.map fun r => object [
     ("value", encode (SSA.valueName slot r.value)), ("step", encode r.step),
     ("initial", encode (r.initial.map fun (e,v) => (SSA.edgeName e, SSA.valueName slot v)))]
-  let spans := facts.accesses.map fun s => object [
-    ("pc", encode s.pc), ("view", encode (slot s.view)), ("width", encode s.width),
-    ("base", encode (argName slot s.base)), ("scale", encode s.scale),
-    ("offset", encode s.offset), ("step", encode s.step)]
+  let spans := facts.accesses.map fun s => object (spanFields slot s)
   object [("trip", encode trip), ("recurrences", encode recurrences), ("spans", encode spans)]
 
 private def operandJSON : Arg → JsonOutput.Value
@@ -59,16 +61,27 @@ structure Recipe where
   label : String
   guards : Option (List String) := none
   dimensions : Array Affine.Dimension := #[]
+  preflight : Option (Nat × Array Span) := none
 
 private def location (p : CheckedProc) (pc : Nat) :=
   (p.decl.body[pc]?.map (·.location)).getD p.decl.location
 
-private def offerJSON (p : CheckedProc) (selection : Selection) (describe : Offer → Recipe)
+private def spanAccess (p : CheckedProc) (s : Span) : String :=
+  if p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) .. then "write" else "read"
+
+private def spanEdges (p : CheckedProc) (s : Span) :=
+  (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
+
+private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Selection) (describe : Offer → Recipe)
     (i : Nat) (o : Offer) : JsonOutput.Value :=
   let recipe := describe o
   let domain := if recipe.dimensions.isEmpty then [] else
     [("rank",encode recipe.dimensions.size), ("dimensions",encode (recipe.dimensions.map dimensionJSON))]
-  object (domain ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
+  let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [
+    ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
+      object (spanFields slot span ++ [("access",encode (spanAccess p span)),
+        ("location",encode (location p span.pc)), ("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
+  object (domain ++ preflight ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
     ("kind", encode (name o.kind)), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (o.targets.map name)), ("disposition", encode (name (selection.dispositionAt i))),
@@ -137,7 +150,7 @@ def json (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Select
     ("unknownAffineAccesses", encode (missingSpans p r f)),
     ("selectedEntries", encode (coverage r s))]
   return object [("instance", encode p.decl.name), ("regions", encode regions),
-    ("irreducible", encode info.irreducible), ("offers", encode (s.offers.mapIdx (offerJSON p s describe)))]
+    ("irreducible", encode info.irreducible), ("offers", encode (s.offers.mapIdx (offerJSON p slot s describe)))]
 
 private def pcList (pcs : Array Nat) : String :=
   String.intercalate ", " (pcs.toList.map fun pc => s!"^{pc}")
@@ -167,6 +180,11 @@ def text (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Select
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
     lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, saved {o.cost.saved}, setup {o.cost.setup}, growth {o.cost.growth}"
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
+    if let some (_,spans) := recipe.preflight then
+      lines := lines.push s!"    one entry preflight covers {spans.size} checked accesses. On failure the shared body checks each access."
+      for span in spans do
+        let edges := (spanEdges p span).map fun k => s!"{SSA.edgeName k.edge} -> ^{k.target}"
+        lines := lines.push s!"      ^{span.pc} {spanAccess p span} {slot span.view}, {String.intercalate ", " edges}"
   for cycle in info.irreducible do lines := lines.push ("  irreducible CFG " ++ pcList cycle)
   return String.intercalate "\n" lines.toList
 
