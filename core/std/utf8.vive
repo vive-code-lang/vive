@@ -53,18 +53,29 @@ four:
   select.eq low lead 240 144 low
   select.eq high lead 244 143 high
 continuation:
-  lt consumed left else exhausted
-  shl shift consumed 3
-  shl byte window shift
-  shr byte byte 56
-  le low byte else malformed
+  # The first continuation has a lead-specific range. Every later one is
+  # 10xxxxxx. Visit bytes in order so a short or malformed scalar reports
+  # the number of valid bytes preceding its first invalid continuation.
+  lt 1 left else exhausted
+  shr byte window 48
+  and byte byte 255
+  sub byte byte low
+  sub high high low
   le byte high else malformed
-  add consumed consumed 1
-  eq consumed width -> scalar ordinary
-ordinary:
-  set low 128
-  set high 191
-  jump continuation
+  eq width 2 -> scalar third
+third:
+  set consumed 2
+  lt 2 left else exhausted
+  shr byte window 40
+  and byte byte 192
+  eq byte 128 else malformed
+  eq width 3 -> scalar fourth
+fourth:
+  set consumed 3
+  lt 3 left else exhausted
+  shr byte window 32
+  and byte byte 192
+  eq byte 128 -> scalar malformed
 scalar:
   set step width
 advance:
