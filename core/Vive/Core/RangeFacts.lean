@@ -85,10 +85,7 @@ def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base
 
-def Rule.edges (r : Rule) : Instr → List (Nat × Effect)
-  | .jump dst => [(dst,r.writes [])]
-  | .step op yes no => [(yes,r.effect true op), (no,r.effect false op)]
-  | _ => []
+def Rule.edges (r : Rule) (ins : Instr) := ins.mapEdges (r.writes []) r.effect
 
 def Rule.graph (r : Rule) (proc : CheckedProc) := proc.code.map r.edges
 

@@ -48,10 +48,7 @@ def Config.event (c : Config) (ok : Bool) (op : Op) : Event :=
   | .compactLast dst _ => c.preserves (some (if ok then [dst] else []))
   | _ => c.preserves (Range.writtenSlots ok op)
 
-def Config.edges (c : Config) : Instr → List (Nat × Event)
-  | .jump dst => [(dst,.keep)]
-  | .step op yes no => [(yes,c.event true op),(no,c.event false op)]
-  | _ => []
+def Config.edges (c : Config) (ins : Instr) := ins.mapEdges .keep c.event
 
 def Config.graph (c : Config) (proc : CheckedProc) := proc.code.map c.edges
 
