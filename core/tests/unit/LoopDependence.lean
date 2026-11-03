@@ -9,5 +9,6 @@ private def aliases (offset : Nat) : System :=
   conflictSystem .fusion {}
     ⟨0,{column := 2},1,true⟩ ⟨0,{column := 2, offset},1,false⟩
 
-#guard (proveEmpty? (aliases 3) 10).isSome
-#guard (proveEmpty? (aliases 4) 10).isNone
+#guard (proveEmpty (aliases 3) 10).isOk
+#guard !(proveEmpty (aliases 4) 10).isOk
+#guard proveEmpty (aliases 3) 10 0 matches .error (.budget ..)

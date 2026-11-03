@@ -160,11 +160,11 @@ theorem Region.problem_for (r : Region) (kind : Kind) (changed : (kind == .strip
   simp only [pairs,List.mem_flatMap,List.mem_filterMap]
   exact ⟨a,left,b,right,by simp [same,write]⟩
 
-private def certify : (qs : List System) → Option (PLift (∀ q ∈ qs, Empty q))
-  | [] => some ⟨by simp⟩
+private def certifyProblems : (qs : List System) → Except Refusal (PLift (∀ q ∈ qs, Empty q))
+  | [] => pure ⟨by simp⟩
   | q :: qs => do
-    let proof ← proveEmpty? q 10
-    let tail ← certify qs
+    let proof ← proveEmpty q 10
+    let tail ← certifyProblems qs
     return ⟨by
       intro x member
       cases List.mem_cons.mp member with
@@ -180,22 +180,49 @@ structure Plan (p : CheckedProc) extends Region where
 
 def Plan.dimensions (plan : Plan p) := plan.toRegion.dimensions
 
-def Plan.certify? (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) : Option (Plan p) := do
-  guard (r.rows != .lit 0 && r.columns != .lit 0)
+/-- Bound the number of systems before constructing any. Grouping by the
+    checked view counts exactly the read/write pairs considered by `pairs`.
+    Small schedules avoid allocating a counting table. -/
+private def relationBudget (left right : Array Access) : Except Refusal Unit := do
+  let limit := 128
+  if left.size * right.size ≤ limit then return ()
+  let mut counts : Std.HashMap Nat (Nat × Nat) := {}
+  for b in right do
+    let (all,writes) := counts[b.view]?.getD (0,0)
+    counts := counts.insert b.view (all+1, if b.write then writes+1 else writes)
+  let requested := left.foldl (fun n a =>
+    let (all,writes) := counts[a.view]?.getD (0,0)
+    n + (if a.write then all else writes)) 0
+  if requested > limit then throw (.budget "dependence pair" requested limit)
+
+def bodyBudget (sites : Nat) : Except Refusal Unit := do
+  if sites > 512 then throw (.budget "source body" sites 512)
+
+def accessBudget (accesses : Nat) : Except Refusal Unit := do
+  if accesses > 128 then throw (.budget "projected access" accesses 128)
+
+def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) : Except Refusal (Plan p) := do
+  bodyBudget r.members.size
+  let operands := r.stages.foldl (fun n stage => n + stage.accesses.size) 0
+  accessBudget operands
+  unless kind == .strip do
+    let left := r.stages[0]!.accesses
+    relationBudget left (if kind == .fusion then r.stages[1]!.accesses else left)
+  if r.rows == .lit 0 || r.columns == .lit 0 then throw .geometry
   for (limit,cap) in [(r.rows,r.caps.rows),(r.columns,r.caps.columns)] do
-    if let .lit n := limit then guard (cap.all (n.toNat ≤ ·))
-  guard (r.stages.all fun stage => stage.dimensions.all fun d => d.dependent.all fun i =>
+    if let .lit n := limit then unless cap.all (n.toNat ≤ ·) do throw .geometry
+  unless r.stages.all (fun stage => stage.dimensions.all fun d => d.dependent.all fun i =>
     i.offset < UInt64.size && i.terms.all fun t =>
-      t.scale < UInt64.size && 0 < t.divisor && t.divisor < UInt64.size)
-  guard (r.stages.all fun stage => stage.accesses.all fun a =>
+      t.scale < UInt64.size && 0 < t.divisor && t.divisor < UInt64.size) do throw .geometry
+  unless r.stages.all (fun stage => stage.accesses.all fun a =>
     0 < a.address.rowDivisor && 0 < a.address.columnDivisor &&
     a.address.rowDivisor < UInt64.size && a.address.columnDivisor < UInt64.size &&
     a.address.row < UInt64.size && a.address.column < UInt64.size &&
-    a.address.offset + a.width < UInt64.size)
+    a.address.offset + a.width < UInt64.size) do throw .geometry
   if h : 0 < blockSize then
-    let proof ← certify (r.problems kind)
+    let proof ← certifyProblems (r.problems kind)
     return ⟨r,kind,blockSize,h,proof.down⟩
-  none
+  throw .geometry
 
 def Plan.kindName (plan : Plan p) := plan.kind.name
 

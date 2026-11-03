@@ -3,6 +3,25 @@ import Vive.Core.Optimize.Loops.Affine
 
 open Vive.Core
 
+/-- Each plane is disjoint. A small unrolled kernel can interchange, while
+    a larger one keeps its scalar order before building quadratic systems. -/
+private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit := do
+  let stores := String.join ((List.range planes).map fun i =>
+    s!"  add at pixel {512*i}\n  bytes.store dst at 0 ?\n")
+  let source := "proc fill in dst:mutbytes ok = err =\n  locals r:word c:word pixel:word at:word\n" ++
+    "  set r 0\nrows: lt r 8 else done\n  set c 0\ncols: lt c 8 else next\n" ++
+    "  mul pixel c 16\n  add pixel pixel r\n" ++ stores ++
+    "  add c c 1\n  jump cols\nnext: add r r 1\n  jump rows\ndone: return ok\nend"
+  let g ← IO.ofExcept (Vive.Compiler.fromSource source)
+  let p ← IO.ofExcept (g.entry "fill")
+  let info := Loops.discover p
+  let facts := info.regions.map (Loops.facts p)
+  let effects := Loops.EffectPlan.build g (InputPlan.analyze g)
+  let reordered := (Loops.Affine.select g p info facts effects).any (·.kind == .interchange)
+  let assessments := Loops.Affine.assess p info facts effects
+  unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
+    throw (IO.userError s!"incorrect unrolled-plane schedule for {planes} planes")
+
 def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected affine loop fixture")
   let g ← Vive.Compiler.load file
@@ -23,3 +42,5 @@ def main (args : List String) : IO Unit := do
   let facts := info.regions.map (Loops.Definitions.build p).facts
   let plans := Loops.Affine.select g p info facts effects
   if plans.any (·.kind == .fusion) then throw (IO.userError "fused a read of a future producer byte")
+  checkPairBudget 2 none
+  checkPairBudget 12 (some "affine dependence pair budget exceeded (144 > 128)")

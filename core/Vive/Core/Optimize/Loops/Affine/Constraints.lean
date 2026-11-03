@@ -134,6 +134,16 @@ def Derived.tighten (r : Derived s) : Derived s :=
 structure Empty (s : System) : Prop where
   excludes : ∀ x, ¬ s.holds x
 
+inductive Refusal where
+  | dependence
+  | geometry
+  | budget (work : String) (requested limit : Nat)
+
+def Refusal.message (dependence : String) : Refusal → String
+  | .dependence => dependence
+  | .geometry => "the guarded domain is empty or its arithmetic exceeds the checked word range"
+  | .budget work requested limit => s!"affine {work} budget exceeded ({requested} > {limit})"
+
 private def eliminate (s : System) (v : Nat) (p n : Derived s) : Derived s :=
   let u := (n.row.coefficient v).natAbs
   let t := (p.row.coefficient v).natAbs
@@ -151,7 +161,7 @@ private def contradiction (rows : List (Derived s)) : Option (PLift (Empty s)) :
 
 /-- Eliminate only the projected variables. Every generated inequality carries
     its derivation from the input. Exceeding the pair budget yields unknown. -/
-def proveEmpty? (s : System) (variables : Nat) (budget := 160) : Option (PLift (Empty s)) := do
+def proveEmpty (s : System) (variables : Nat) (budget := 160) : Except Refusal (PLift (Empty s)) := do
   let mut rows := s.attach.map fun ⟨r,h⟩ => (⟨r,fun _ feasible => feasible r h⟩ : Derived s).tighten
   let mut remaining := budget
   for v in [:variables] do
@@ -159,7 +169,7 @@ def proveEmpty? (s : System) (variables : Nat) (budget := 160) : Option (PLift (
     let positive := rows.filter fun r => 0 < r.row.coefficient v
     let negative := rows.filter fun r => r.row.coefficient v < 0
     let pairs := positive.length * negative.length
-    if remaining < pairs then return ← none
+    if remaining < pairs then throw (.budget "elimination" (budget-remaining+pairs) budget)
     remaining := remaining-pairs
     let mut next := rows.filter fun r => r.row.coefficient v == 0
     for p in positive do
@@ -167,6 +177,6 @@ def proveEmpty? (s : System) (variables : Nat) (budget := 160) : Option (PLift (
         let r := (eliminate s v p n).tighten
         unless next.any (·.row == r.row) do next := r :: next
     rows := next
-  contradiction rows
+  (contradiction rows).elim (throw .dependence) pure
 
 end Vive.Core.Loops.Affine

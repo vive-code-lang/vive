@@ -241,11 +241,14 @@ private def initial (p : CheckedProc) (region : Loops.Region) (known : List (Nat
     | _ => ({} : Word)
   ⟨known.foldl (fun ws (i,n) => ws.set! i (Word.literal n.toNat)) initial,#[]⟩
 
-private def applySite (p : CheckedProc) (effects : EffectPlan) (q : Projection) (pc : Nat) : Except Nat Projection :=
-  (projectStep p effects q pc).elim (.error pc) .ok
+private def applySite (p : CheckedProc) (effects : EffectPlan) (q : Projection) (pc : Nat) : Except String Projection := do
+  let some q := projectStep p effects q pc |
+    throw s!"point operation ^{pc} lacks an affine address, a fitted value or a total effect summary"
+  (accessBudget q.accesses.size).mapError (Refusal.message "")
+  return q
 
 private partial def projectActions (p : CheckedProc) (effects : EffectPlan) (dims : Array Dimension)
-    (start : Projection) (actions : List Action) : Except Nat Projection := do
+    (start : Projection) (actions : List Action) : Except String Projection := do
   let mut q := start
   for action in actions do
     match action with
@@ -272,13 +275,12 @@ private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Reg
     (known : List (Nat × UInt64) := []) (program : List Action := []) : Except String Stage := do
   let mut q := initial p region known
   if let some i := row then q := q.assign i (axisWord dimensions[0]! 0)
-  let explain := fun pc => s!"point operation ^{pc} lacks an affine address, a fitted value or a total effect summary"
-  for pc in before do q ← (applySite p effects q pc).mapError explain
+  for pc in before do q ← applySite p effects q pc
   let c := if row.isSome then 1 else 0
   q := q.assign column (axisWord dimensions[c]! c)
   if program.isEmpty then
-    for pc in body do q ← (applySite p effects q pc).mapError explain
-  else q ← (projectActions p effects dimensions q program).mapError explain
+    for pc in body do q ← applySite p effects q pc
+  else q ← projectActions p effects dimensions q program
   if q.accesses.isEmpty then throw "point has no memory accesses"
   let projected : Option (Array Access) := q.accesses.mapM fun r => r.project? dimensions row.isSome
   let accesses ← projected.elim
@@ -364,7 +366,7 @@ private def strip? (p : CheckedProc) (effects : EffectPlan) (l : Loop) : Option 
   guard ((capOf l.trip.limit).all (· ≥ 8))
   let observed := effects.region p r.members
   guard (stage.accesses.all fun a => observed.stableExtent a.view)
-  Plan.certify? p r .strip 8
+  (Plan.certify p r .strip 8).toOption
 
 private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
     (known : List (Nat × UInt64)) : Except String Region := do
@@ -452,7 +454,7 @@ private def nested? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMa
   for ctx in contexts p effects outer.region known do
     let .ok r := nestRegion p effects loops outer inner ctx | continue
     let kind ← order? r
-    if let some plan := Plan.certify? p r kind 8 then return plan
+    if let .ok plan := Plan.certify p r kind 8 then return plan
   none
 
 /-- Follow the unique bridge and require it to initialize the second
@@ -494,6 +496,7 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
     (a b : Loop) (bridge : Array Nat) (known : List (Nat × UInt64)) :
     Option (FusionAssessment × Option (Plan p)) := Id.run do
   let members := a.region.members ++ bridge ++ b.region.members
+  if !(bodyBudget members.size).isOk then return none
   let writes := (used p effects members).2
   let stable := fun i => !writes.contains i
   if let .reg bound := a.trip.limit then
@@ -512,12 +515,13 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
         ⟨some 1,limitCap ctx a.trip.limit⟩,#[l,r],[],ctx⟩
       let some disjoint := guards p effects region | continue
       let region := {region with disjoint}
-      let certificate := Plan.certify? p region .fusion 1
-      if certificate.isNone then
-        if refusal.isNone then refusal := some (⟨b.region.header,region,false,"a later producer can overlap an earlier consumer"⟩,none)
-      else if !disjointSlots p effects l r then
+      match Plan.certify p region .fusion 1 with
+      | .error why =>
+        let reason := why.message "a later producer can overlap an earlier consumer"
+        if refusal.isNone then refusal := some (⟨b.region.header,region,false,reason⟩,none)
+      | .ok plan =>
+        if disjointSlots p effects l r then return some (⟨b.region.header,region,true,""⟩,some plan)
         if refusal.isNone then refusal := some (⟨b.region.header,region,false,"a stage reads a scalar carried by the other"⟩,none)
-      else return some (⟨b.region.header,region,true,""⟩,certificate)
   return refusal
 
 /-- Opt-in scheduling diagnostics can also establish legality for a nest
@@ -541,6 +545,9 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
     if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t⟩
   for r in info.regions do
     let mut assessment : Assessment := {header := r.header}
+    if let .error why := bodyBudget r.members.size then
+      out := out.push {assessment with reason := why.message ""}
+      continue
     if let #[child] := r.children then
       if let some outer := loops[r.header]? then
         if let some inner := loops[child]? then
@@ -548,20 +555,23 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
             match nestRegion p effects loops outer inner ctx with
             | .error reason => assessment := {assessment with reason}
             | .ok model =>
-              let swap := (Plan.certify? p model .interchange 8).isSome
-              let tile := (Plan.certify? p model .tile 8).isSome
+              let swap := Plan.certify p model .interchange 8
+              let tile := Plan.certify p model .tile 8
               let preferred := order? model
-              let reason := if !swap && !tile then "reversed accesses can conflict" else
-                if preferred.isNone then "source order is already contiguous" else ""
-              assessment := ⟨r.header,some model,swap,tile,preferred,reason,none⟩
+              let reason := match swap,tile with
+                | .error why,.error _ => why.message "reversed accesses can conflict"
+                | _,_ => if preferred.isNone then "source order is already contiguous" else ""
+              assessment := ⟨r.header,some model,swap.isOk,tile.isOk,preferred,reason,none⟩
               break
         else assessment := {assessment with reason := "inner trip is unknown"}
       else assessment := {assessment with reason := "outer trip is unknown"}
     if let some a := loops[r.header]? then
       if let some (b,bridge) := nextSibling? p effects loops a then
-        if let some (fusion,_) := sibling? p effects loops a b bridge (constantsAt r) then
+        if let .error why := bodyBudget (r.members.size + bridge.size + b.region.members.size) then
+          assessment := {assessment with reason := why.message ""}
+        else if let some (fusion,_) := sibling? p effects loops a b bridge (constantsAt r) then
           assessment := {assessment with fusion := some fusion}
-    if r.children.size == 1 || assessment.fusion.isSome then out := out.push assessment
+    if r.children.size == 1 || assessment.fusion.isSome || !assessment.reason.isEmpty then out := out.push assessment
   return out
 
 def select (_graph : Checked) (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
@@ -572,6 +582,7 @@ def select (_graph : Checked) (p : CheckedProc) (info : Info p) (facts : Array (
     if let some trip := counterTrip r f then loops := loops.insert r.header ⟨r,trip⟩
   let mut result := #[]
   for region in info.regions do
+    if !(bodyBudget region.members.size).isOk then continue
     let some l := loops[region.header]? | continue
     if let #[child] := region.children then
       if let some inner := loops[child]? then
