@@ -1,0 +1,145 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Effects
+
+namespace Vive.Core.Loops
+
+/-- An allocation site describes a family of dynamic allocations. Equal site
+    names permit a relative interval proof, never a must-alias conclusion. -/
+inductive BackingRoot where
+  | formal (i : Nat)
+  | literal (region : Nat)
+  | allocation (pc : Nat)
+  | local (i : Nat)
+  deriving BEq, Inhabited, Repr
+
+/-- Offsets are relative to the root in its storage units. An unknown offset
+    still retains the provenance shared by all incoming paths. -/
+structure Backing where
+  root : BackingRoot
+  offset : Option Nat := some 0
+  size : Option Nat := none
+  deriving BEq, Inhabited, Repr
+
+private def common (a b : Option Backing) : Option Backing := do
+  let a ← a
+  let b ← b
+  guard (a.root == b.root)
+  return ⟨a.root, if a.offset == b.offset then a.offset else none,
+    if a.size == b.size then a.size else none⟩
+
+private abbrev Row := Array (Option Backing)
+
+structure Backings where
+  private indices : Array (Option Nat)
+  private rows : Array (Option Row)
+
+def Backings.at? (b : Backings) (pc slot : Nat) : Option Backing := do
+  let row ← (b.rows[pc]?).join
+  let j ← (b.indices[slot]?).join
+  (row[j]?).join
+
+private def parent? : Op → Option (Nat × Nat)
+  | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .borrowLocal dst src => some (dst,src)
+  | _ => none
+
+private def dependencies (p : CheckedProc) (wanted : Array Nat) : Array Nat := Id.run do
+  let mut sources : Array (List Nat) := Array.replicate p.decl.slots.length []
+  for ins in p.code do
+    if let .step op .. := ins then
+      if let some (dst,src) := parent? op then sources := sources.modify dst (src :: ·)
+  let mut seen := 0
+  let mut pending := wanted.toList
+  let mut selected := #[]
+  while true do
+    let i :: rest := pending | break
+    pending := rest
+    unless seen.testBit i do
+      seen := seen ||| (1 <<< i)
+      selected := selected.push i
+      pending := sources[i]! ++ pending
+  return selected
+
+private def word? (p : CheckedProc) (pc : Nat) : Arg → Option Nat
+  | .lit w => some w.toNat
+  | .reg i => match p.graph.valueAt? pc i with | some (.literal w) => some w.toNat | _ => none
+
+private def entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Backing := do
+  let s := slots[i]!
+  if i < p.decl.args.length && s.live && !s.ty.isScalar then return {root := .formal i}
+  match ← s.byteSource with
+  | .input j => return {root := .formal j}
+  | .literal b => return {root := .literal b.region, size := some b.data.size}
+
+private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
+    (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do
+  match op with
+  | .move src dst => return (dst, ← get src)
+  | .openSpan dst src a n | .openSlice dst src a n =>
+    let parent ← get src
+    return (dst,{parent with offset := (· + ·) <$> parent.offset <*> word? p pc a, size := word? p pc n})
+  | .borrowLocal dst src =>
+    if slots[src]!.ty.isScalar then return (dst,{root := .local src, size := some 1})
+    return (dst, ← get src)
+  | .alloc dst n | .sinit dst n => return (dst,{root := .allocation pc, size := word? p pc n})
+  | .fromWords dst words => return (dst,{root := .allocation pc, size := some words.length})
+  | .init dst _ => return (dst,{root := .allocation pc, size := some 0})
+  | _ => none
+
+/-- Solve only the requested places and the places from which their windows
+    can be derived. Each join can lose an exact offset, extent, or root once.
+    A failed preflight preserves the original row, even if the callee's
+    ordinary refusal replaces a descriptor at the very same destination. -/
+def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings := Id.run do
+  let slots := p.decl.slots.toArray
+  let selected := dependencies p wanted
+  let mut indices : Array (Option Nat) := Array.replicate slots.size none
+  for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
+  let mut rows : Array (Option Row) := Array.replicate p.code.size none
+  if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows⟩
+  rows := rows.set! 0 (some (selected.map (entry p slots)))
+  let mut work := [0]
+  while true do
+    let pc :: rest := work | break
+    work := rest
+    let incoming := rows[pc]!.get!
+    let ins := p.code[pc]!
+    let get := fun i => indices[i]!.bind fun j => incoming[j]!
+    for (dst,exit) in SSA.successors ins do
+      let mut out := incoming
+      if let .step op .. := ins then
+        let changed := effects.onEdge p pc exit
+        if changed.external then out := Array.replicate selected.size none
+        else if changed.descriptors != 0 then
+          out := incoming.mapIdx fun j value => if changed.descriptors.testBit selected[j]! then none else value
+        if exit == .success then
+          if let some (home,view) := generated? p slots pc get op then
+            if let some j := indices[home]! then out := out.set! j (some view)
+      let merged := (rows[dst]!).elim out fun old => old.zipWith common out
+      if rows[dst]! != some merged then
+        rows := rows.set! dst (some merged)
+        work := dst :: work
+  return ⟨indices,rows⟩
+
+def Backing.apart (a b : Backing) : Bool :=
+  a.root == b.root && (a.size == some 0 || b.size == some 0 ||
+    ((fun x n y => decide (x+n ≤ y)) <$> a.offset <*> a.size <*> b.offset).getD false ||
+    ((fun x n y => decide (x+n ≤ y)) <$> b.offset <*> b.size <*> a.offset).getD false)
+
+/-- Read/write byte inputs are separated only under an admitted loan frame.
+    Two readonly inputs can alias. For unresolved byte roots the target can
+    test the actual view ranges before entering its optimized schedule. -/
+def Backings.separationAt (b : Backings) (p : CheckedProc) (pc : Nat)
+    (admittedByteLoans : Bool) (left right : Nat) : Separation := Id.run do
+  let slots := p.decl.slots.toArray
+  let byteViews := slots[left]!.ty.isByteView && slots[right]!.ty.isByteView
+  if let some x := b.at? pc left then
+    if let some y := b.at? pc right then
+      if x.apart y then return .proved
+      if byteViews && admittedByteLoans then
+        if let .formal a := x.root then
+          if let .formal c := y.root then
+            if ByteRanges.separateArgs p.decl a c || ByteRanges.separateArgs p.decl c a then return .proved
+  if left != right && byteViews then return .guard left right
+  return .unknown
+
+end Vive.Core.Loops

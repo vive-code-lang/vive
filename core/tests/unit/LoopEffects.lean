@@ -1,0 +1,80 @@
+import Vive.Core.Optimize.Loops.Backing
+
+open Vive.Core Vive.Core.Loops
+
+private def formal (name : String) (ty : Ty) : Slot := {name,ty,live := true}
+private def proc (name : String) (args : List Slot) (code : Array Instr)
+    (locals : List Slot := []) (callees : List Proc := []) : CheckedProc :=
+  let decl := { (default : Proc) with name, args, locals, yes := args.map (·.name), no := args.map (·.name) }
+  CheckedProc.ofCode decl code (calls := SSA.signatures (decl :: callees))
+
+-- The callee writes only on the path which refuses. Its two exits and the
+-- caller's untouched window preflight all reach the same continuation.
+private def publishedPrefix : Bool := Id.run do
+  let dst := formal "dst" .mutbytes
+  let mode := formal "mode" .word
+  let writer := proc "writer" [dst, mode] #[
+    .step (.cmp .eq (.reg 1) (.lit 0)) 1 3,
+    .step (.byteStore 0 (.lit 0) (.lit 17) .u8) 2 2, .ret false, .ret true]
+  let caller := proc "caller" [mode, dst] #[
+    .step (.call "writer" [] [1,0] [⟨0,.lit 0,.lit 1⟩]) 1 1, .ret true] (callees := [writer.decl])
+  let plan := EffectPlan.build {records := [], procs := [caller,writer]} {}
+  let changed := fun exit => (plan.onEdge caller 0 exit).writes
+  return changed .success == 0 && changed .refusal == 2 &&
+    plan.onEdge caller 0 .preflight == {} && plan.stableExtent caller #[0] 1 &&
+    (plan.summary "caller").success.any (·.writes == 2)
+
+#guard publishedPrefix
+
+private def storageAndControl : Bool := Id.run do
+  let owner := formal "owner" .owner
+  let scalar := formal "i" .word
+  let growing := proc "growing" [owner,scalar] #[.step (.reserve 0 (.reg 1)) 1 2, .ret true, .ret false]
+  let fallible := proc "filter" [scalar] #[.step (.cmp .lt (.reg 0) (.lit 42)) 1 2, .ret true, .ret false]
+  let reordered := proc "reordered" [scalar] #[.jump 2, .ret true, .jump 1]
+  let recursion := proc "recursion" [] #[.step (.call "recursion" [] [] []) 1 2, .ret true, .ret false]
+  let plan := EffectPlan.build {records := [], procs := [growing,fallible,reordered,recursion]} {}
+  let failed := plan.onEdge growing 0 .refusal
+  return failed.allocation && failed.descriptors == 0 && !plan.stableExtent growing #[0] 0 &&
+    (plan.summary "filter").pure && !(plan.summary "filter").total &&
+    (plan.summary "reordered").total && (plan.summary "recursion").mayDiverge
+
+#guard storageAndControl
+
+-- The write uses a moved local descriptor. The summary names the backing
+-- formal, and ordinary scalar output slots do not acquire that memory effect.
+private def movedView : Bool := Id.run do
+  let dst := formal "dst" .mutbytes
+  let p := proc "move-view" [dst] #[.step (.move 0 1) 1 1,
+    .step (.byteStore 1 (.lit 2) (.lit 99) .u8) 2 2, .step (.move 1 0) 3 3,
+    .ret true] [{dst with name := "local",live := false}]
+  return ((EffectPlan.build {records := [], procs := [p]} {}).summary "move-view").success.any fun e =>
+    e.writes == 1 && e.descriptors == 1
+
+#guard movedView
+
+private def separation : Bool := Id.run do
+  let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
+  let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3⟩⟩
+  let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3⟩⟩
+  return windowSeparation d false a b == .proved &&
+    byteSeparation d true 0 1 == .guard 0 1 &&
+    byteSeparation d false 0 2 == .guard 0 2 &&
+    byteSeparation d true 0 2 == .proved && byteSeparation d true 2 2 == .unknown
+
+#guard separation
+
+private def joinedWindows : Bool := Id.run do
+  let span := fun name => {name,ty := .span,live := false : Slot}
+  let p := proc "project" [formal "root" .owner, formal "flag" .word] #[
+    .step (.openSpan 2 0 (.lit 0) (.lit 4)) 1 7,
+    .step (.openSpan 3 0 (.lit 4) (.lit 4)) 2 7,
+    .step (.cmp .eq (.reg 1) (.lit 0)) 3 4,
+    .step (.move 2 4) 5 5, .step (.move 3 4) 5 5,
+    .step (.len 1 4) 6 6, .ret true, .ret false] [span "a",span "b",span "choice"]
+  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[2,3,4]
+  return b.separationAt p 2 false 2 3 == .proved &&
+    b.at? 5 4 == some ⟨.formal 0,none,some 4⟩ &&
+    (b.at? 7 4).isNone
+
+#guard joinedWindows
