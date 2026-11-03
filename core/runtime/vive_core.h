@@ -333,6 +333,25 @@ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) 
     if (n == 1) *dst = *src;
 }
 
+/* A fitted sequence of equal-width loads and stores. With a loop-carried
+   dependence, each load must see writes committed by preceding iterations. */
+static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
+                                   size_t width, bool reverse) {
+    if (dst == src || !n) return;
+    if (!vv_byte_ranges_overlap(dst, n, src, n)) {
+        vv_copy_disjoint(dst, src, n);
+    } else if (reverse == ((uintptr_t)dst > (uintptr_t)src)) {
+        (memmove)(dst, src, n);
+    } else {
+        for (size_t i = 0; i < n; i += width) {
+            size_t at = reverse ? n - i - width : i;
+            uint8_t value[sizeof(uint64_t)];
+            (memcpy)(value, src+at, width);
+            (memcpy)(dst+at, value, width);
+        }
+    }
+}
+
 static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
                                 uint64_t start, uint64_t count) {
     if (start > len || count > len - start) return false;
@@ -349,13 +368,21 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-/* A constant-size first comparison can stay in the caller on early exits.
-   Hand the remaining fitted range to the target's lexicographic primitive. */
+/* The first fitted word settles early mismatches without a library call.
+   Big-endian integer order is unsigned lexicographic byte order. */
 static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
-    if (n < sizeof(uint64_t)) return (memcmp)(a, b, n);
-    int first = (memcmp)(a, b, sizeof(uint64_t));
-    if (first || n == sizeof(uint64_t)) return first;
-    return (memcmp)(a+sizeof(uint64_t), b+sizeof(uint64_t), n-sizeof(uint64_t));
+#ifdef VV_BIG_WORD
+    if (n >= sizeof(uint64_t)) {
+        uint64_t x, y;
+        (memcpy)(&x, a, sizeof x);
+        (memcpy)(&y, b, sizeof y);
+        if (x != y) return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
+        a += sizeof x;
+        b += sizeof y;
+        n -= sizeof x;
+    }
+#endif
+    return n ? (memcmp)(a, b, n) : 0;
 }
 
 /* The first unequal byte or the fitted end. Never load across the view.

@@ -118,9 +118,8 @@ private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes 
 private def guarded (test : String) (body : List Statement) : List Statement :=
   Statement.text ("if (" ++ test ++ ") {") :: body ++ [Statement.text "}"]
 
-/-- Fit the entire source range before replacing any lap. A short destination
-    or a dependent overlap falls through to the original scalar path, whose
-    first refusal and previously written prefix remain observable. -/
+/-- Fit the entire source range before replacing any lap. Short views resume the original checked path.
+    Fitted overlapping transfers preserve the iteration order of their stores. -/
 private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run do
   let count := if b.complete then "laps" else "skip"
   let address := fun (s : Span) (element : String) =>
@@ -140,9 +139,7 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
     | .copy source =>
       let src := address source "const uint8_t"
       if b.disjoint then Statement.text s!"vv_copy_disjoint({dst}, {src}, bytes);" :: finish
-      else [Statement.text s!"const uint8_t *from = {src};", s!"uint8_t *to = {dst};"] ++
-        guarded "from == to || !vv_byte_ranges_overlap(from, bytes, to, bytes)"
-          (Statement.text "if (from != to) vv_copy_disjoint(to, from, bytes);" :: finish)
+      else Statement.text s!"vv_copy_ordered({dst}, {src}, bytes, {b.destination.width}, {decide (source.step < 0)});" :: finish
     | .fill a => guarded (e.arg a ++ " <= UINT8_MAX")
         (Statement.text s!"memset({dst}, (int){e.arg a}, bytes);" :: finish)
   let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
