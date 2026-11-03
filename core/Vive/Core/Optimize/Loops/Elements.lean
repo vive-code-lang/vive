@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout
 import Vive.Core.LowWordPlan
+import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.StoredWordPlan
 
 namespace Vive.Core.Loops.Ordered
@@ -200,30 +201,6 @@ private theorem scalarBin_agrees (a : x.agrees input v) (b : y.agrees input w) :
   unfold scalarBin
   split <;> simp_all [Scalar.agrees, IR.Bin.eval, UInt64.and_comm]
 
-private inductive WordPath (p : CheckedProc) : Nat → List Op → Prop where
-  | done (atPC : p.code[pc]? = some (.ret true)) : WordPath p pc []
-  | jump (atPC : p.code[pc]? = some (.jump target)) (rest : WordPath p target ops) : WordPath p pc ops
-  | assign (atPC : p.code[pc]? = some (.step (.set d a) yes no)) (rest : WordPath p yes ops) :
-      WordPath p pc (.set d a :: ops)
-  | bin (atPC : p.code[pc]? = some (.step (.bin f d a b) yes no)) (rest : WordPath p yes ops) :
-      WordPath p pc (.bin f d a b :: ops)
-
-private def wordPath? (p : CheckedProc) : Nat → (pc : Nat) → Option { ops // WordPath p pc ops }
-  | 0, _ => none
-  | fuel+1, pc => do
-    match atPC : (p.code[pc]? : Option Instr) with
-    | some (.ret true) => return ⟨[],.done atPC⟩
-    | some (.jump target) =>
-      let ⟨ops,rest⟩ ← wordPath? p fuel target
-      return ⟨ops,.jump atPC rest⟩
-    | some (.step (.set d a) yes _) =>
-      let ⟨ops,rest⟩ ← wordPath? p fuel yes
-      return ⟨.set d a :: ops,.assign atPC rest⟩
-    | some (.step (.bin f d a b) yes _) =>
-      let ⟨ops,rest⟩ ← wordPath? p fuel yes
-      return ⟨.bin f d a b :: ops,.bin atPC rest⟩
-    | _ => none
-
 /-- Evaluate the concrete scalar mapper along a pure, returning path. Captures
     may be specialized at the map entry. Unknown scalar results stay unknown. -/
 private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
@@ -232,7 +209,7 @@ private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
   if p.decl.foreignSymbol.isSome then return unknown
   -- Longer or cyclic mappers still run as original checked calls. This budget
   -- limits only the optional identity, lane and range summary.
-  let some path := wordPath? p (min p.code.size 128) 0 | return unknown
+  let some path := WordPath.collect? p (min p.code.size 128) 0 | return unknown
   let mut values := (Array.range p.decl.slots.length).map Scalar.input
   let mut specialized := values
   let mut ranges := (StoredWord.entry p).setIfInBounds 0 (StoredWord.encode spec.input.maxValue.toNat)
@@ -257,9 +234,8 @@ private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
       values := values.set! d (scalarBin f (scalarAt values a) (scalarAt values b))
       specialized := specialized.set! d (scalarBin f (scalarAt specialized a) (scalarAt specialized b))
       live := live.set! d true
-    | _ => return unknown
-    ranges := StoredWord.transfer ranges op true
-    guarded := StoredWord.transfer guarded op true
+    ranges := StoredWord.transfer ranges op.op true
+    guarded := StoredWord.transfer guarded op.op true
   return (values[0]!,specialized[0]!,StoredWord.argBound ranges (.reg 0),StoredWord.argBound guarded (.reg 0))
 
 /-- Follow checked success edges through one lap. Abstract words distinguish

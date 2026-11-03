@@ -1,7 +1,67 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Machine
+import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.ByteLayout
 import Vive.Core.CopyBytes.Fields
+
+namespace Vive.Core.Loops
+open Reference Reference.Machine
+
+def WordPath.eval : List WordPath.Assignment → Slots → Result Slots
+  | [], slots => pure slots
+  | .set d a :: rest, slots => do
+    let x ← readArg slots a
+    WordPath.eval rest (slots.set! d (some (.word x)))
+  | .bin f d a b :: rest, slots => do
+    let x ← readArg slots a
+    let y ← readArg slots b
+    WordPath.eval rest (slots.set! d (some (.word (f.eval x y))))
+
+private theorem nextAt {finish : Nat → Result (Stop × Memory)} (edge : advance program policy start stack mem = .ok (.next next stack mem))
+    (history : ∃ n, ∀ fuel, exec program policy (fuel+n) next stack mem = finish fuel) :
+    ∃ n, ∀ fuel, exec program policy (fuel+n) start stack mem = finish fuel := by
+  obtain ⟨n, later⟩ := history
+  refine ⟨n+1, fun fuel => ?_⟩
+  rw [Nat.add_succ,exec,edge]
+  exact later fuel
+
+/-- Each checked pure path runs its actual word operations, including all
+    intervening jumps, then restores the caller at its original success edge.
+    The step count is independent of the caller's remaining fuel. -/
+theorem WordPath.exec_return (path : WordPath mapper pc ops) (evaluated : WordPath.eval ops slots = .ok out)
+    (program : Checked) (policy : RunPolicy) (k : Continuation) (stack : List Continuation) (mem : Memory) :
+    ∃ n, ∀ fuel, exec program policy (fuel+n) ⟨mapper,pc,slots⟩ (k :: stack) mem =
+      exec program policy fuel {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents out)} stack mem := by
+  induction path generalizing slots with
+  | done atPC =>
+    simp [WordPath.eval,pure,Except.pure] at evaluated
+    subst out
+    refine ⟨1, fun fuel => ?_⟩
+    simp [exec,advance,atPC,bind,Except.bind,pure,Except.pure]
+  | jump atPC rest ih =>
+    apply nextAt _ (ih evaluated)
+    simp [advance,atPC,bind,Except.bind,pure,Except.pure]
+  | @assign pc yes ops d a no atPC rest ih =>
+    cases read : readArg slots a with
+    | error message => simp [WordPath.eval,read,bind,Except.bind] at evaluated
+    | ok x =>
+      have tail := ih (slots := slots.set! d (some (.word x))) (by
+        simpa [WordPath.eval,read,bind,Except.bind] using evaluated)
+      apply nextAt _ tail
+      simp [advance,atPC,runOp,read,bind,Except.bind,pure,Except.pure]
+  | @bin pc yes ops f d a b no atPC rest ih =>
+    cases left : readArg slots a with
+    | error message => simp [WordPath.eval,left,bind,Except.bind] at evaluated
+    | ok x =>
+      cases right : readArg slots b with
+      | error message => simp [WordPath.eval,left,right,bind,Except.bind] at evaluated
+      | ok y =>
+        have tail := ih (slots := slots.set! d (some (.word (f.eval x y)))) (by
+          simpa [WordPath.eval,left,right,bind,Except.bind] using evaluated)
+        apply nextAt _ tail
+        simp [advance,atPC,runOp,left,right,bind,Except.bind,pure,Except.pure]
+
+end Vive.Core.Loops
 
 namespace Vive.Core.Loops.Ordered.Elements
 open Reference Reference.Machine
@@ -195,19 +255,24 @@ private theorem store_in_range (view : readByteView s target = .ok dst)
   simp [runOp,view,index,source,putByte,ByteLayout.bytes,max,noOverflow,Nat.not_lt.mpr available,
     ByteLayout.shiftAt,Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,Except.bind,pure,Except.pure]
 
-/-- A real checked store from this mapper takes the success edge and changes
-    exactly the destination byte in interpreter memory, even with a suspended
-    caller. All other regions and slots retain their previous values. -/
-theorem advance_selected_store (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt8)
-    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+private theorem maskedByte (w : UInt64) : (w &&& 255).toUInt8 = w.toUInt8 := by
+  rw [UInt64.toUInt8_and]
+  apply UInt8.toBitVec_inj.mp
+  exact BitVec.and_allOnes
+
+/-- The checked store writes the selected physical byte, in either byte order
+    and at every supported element width, while preserving the suspended stack. -/
+theorem advance_selected_store (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
     (hit : proc.code[pc]? = some (.step (.byteStore target idx arg .u8) yes no))
     (view : readByteView s target = .ok dst) (index : readArg s idx = .ok i)
-    (source : readArg s arg = .ok ((.band : Bin).eval ((.shr : Bin).eval (assemble l withOr a b c d) (8*j).toUInt64) 255))
+    (source : readArg s arg = .ok ((src.wordAt m r l >>> (8*j).toUInt64) &&& 255))
     (available : i.toNat+1 ≤ dst.length) :
+    let lane := if l.bigEndian then l.bytes-1-j else j
     advance program policy ⟨proc,pc,s⟩ stack m =
-      .ok (.next ⟨proc,yes,s⟩ stack (putByte dst i.toNat (originalByte l j a b c d) m)) := by
-  have actual := store_in_range (policy := policy) (m := m) view index source available (masked_fits ..)
-  rw [selected_byte l j withOr a b c d min max inside] at actual
+      .ok (.next ⟨proc,yes,s⟩ stack (putByte dst i.toNat m.regions[src.region]![src.start+r+lane]! m)) := by
+  dsimp only
+  have actual := store_in_range (policy := policy) (m := m) view index source available UInt64.and_le_right
+  rw [maskedByte,physicalLane src m r j l inside] at actual
   simp [advance,hit,actual,bind,Except.bind,pure,Except.pure]
 
 private def byteAt (src : ByteView) (j : Nat) (m : Memory) : UInt8 :=
@@ -279,33 +344,30 @@ private theorem lane_lt (jlt : j < l.bytes) : laneIndex l j < l.bytes := by
   unfold laneIndex
   split <;> omega
 
-private def octet (src : ByteView) (r : Nat) (l : ByteLayout) (m : Memory) (k : Nat) : UInt8 :=
-  if k < l.bytes then byteAt src (r+k) m else 0
+private def mappedByte (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (m : Memory) : UInt8 :=
+  ((src.wordAt m r l >>> (8*j).toUInt64) &&& 255).toUInt8
 
-private def mappedByte (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory) :=
-  let b := octet src r l m
-  ((.band : Bin).eval ((.shr : Bin).eval (assemble l withOr (b 0) (b 1) (b 2) (b 3)) (8*j).toUInt64) 255).toUInt8
+private theorem map_reads_lane (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (m : Memory)
+    (inside : j < l.bytes) : mappedByte src r l j m = byteAt src (r+laneIndex l j) m := by
+  simpa only [mappedByte,maskedByte,byteAt,laneIndex,Nat.add_assoc] using physicalLane src m r j l inside
 
-private theorem map_reads_lane (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory)
-    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :
-    mappedByte src r l j withOr m = byteAt src (r+laneIndex l j) m := by
-  let b := octet src r l m
-  have select := selected_byte l j withOr (b 0) (b 1) (b 2) (b 3) min max inside
-  change _ = [b 0,b 1,b 2,b 3].getD (laneIndex l j) 0 at select
-  rw [show mappedByte src r l j withOr m = _ from select]
-  have fits := lane_lt inside
-  have choices : laneIndex l j=0 ∨ laneIndex l j=1 ∨ laneIndex l j=2 ∨ laneIndex l j=3 := by omega
-  rcases choices with h|h|h|h <;> rw [h] at fits ⊢ <;> simp [List.getD,b,octet,fits]
-
-/-- The checked loop reads each packed element from the current memory and
-    writes its projection before starting the next element. -/
-private def runPrefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+/-- Read one element from the current memory, then publish its output byte. -/
+private def runPrefix (dst : ByteView) (width : Nat) (read : Nat → Memory → UInt8)
     (n r pos : Nat) (m : Memory) : Memory :=
   match n with
   | 0 => m
   | count+1 =>
-    let next := putByte dst pos (mappedByte src r l j withOr m) m
-    runPrefix src dst l j withOr count (r+l.bytes) (pos+1) next
+    runPrefix dst width read count (r+width) (pos+1) (putByte dst pos (read r m) m)
+
+/-- Preserving source order gives the original memory at every prefix,
+    including overlapping views where a store changes a subsequent input. -/
+theorem orderedProjection (src dst : ByteView) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
+    (n r pos : Nat) (m : Memory) :
+    runPrefix dst l.bytes (fun i m => mappedByte src i l j m) n r pos m =
+      runPrefix dst l.bytes (fun i m => byteAt src (i+laneIndex l j) m) n r pos m := by
+  congr 1
+  funext i memory
+  exact map_reads_lane src i l j memory inside
 
 /-- The counted native loop can take every source byte from its entry memory.
     Disjoint ranges permit this even when both views belong to one backing. -/
@@ -314,19 +376,18 @@ private def sampledPrefix (src : ByteView) (l : ByteLayout) (j : Nat) (entry : M
   | 0 => []
   | count+1 => byteAt src (r+laneIndex l j) entry :: sampledPrefix src l j entry count (r+l.bytes)
 
-private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
-    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
     (n r pos : Nat) (entry m : Memory) (live : src.region < m.regions.size)
     (extent : r+n*l.bytes ≤ src.length)
     (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos)
     (agree : ∀ off, off < src.length → byteAt src off m = byteAt src off entry) :
-    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j entry n r) := by
+    runPrefix dst l.bytes (fun i m => mappedByte src i l j m) n r pos m = writes dst pos m (sampledPrefix src l j entry n r) := by
   induction n generalizing r pos m with
   | zero => rfl
   | succ n ih =>
     have ext : r + n*l.bytes+l.bytes ≤ src.length := by simpa [Nat.succ_mul,Nat.add_assoc] using extent
     have lane : r+laneIndex l j < src.length := by have := lane_lt inside; omega
-    have same := (map_reads_lane src r l j withOr m min max inside).trans (agree _ lane)
+    have same := (map_reads_lane src r l j m inside).trans (agree _ lane)
     let v := byteAt src (r+laneIndex l j) entry
     let next := putByte dst pos v m
     have stillLive : src.region < next.regions.size := by simpa [next,putByte,Array.set!_eq_setIfInBounds] using live
@@ -349,12 +410,11 @@ private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (w
 /-- At any length, the ordinary sequential pixel reads and writes produce the
     same entire memory as copying the selected lane out of the entry buffer.
     The caller's remaining computation can observe that same memory. -/
-theorem projected_prefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
-    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+theorem projected_prefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
     (n r pos : Nat) (m : Memory) (live : src.region < m.regions.size)
     (extent : r+n*l.bytes ≤ src.length)
     (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos) :
-    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j m n r) :=
-  prefix_agrees src dst l j withOr min max inside n r pos m m live extent ranges (fun _ _ => rfl)
+    runPrefix dst l.bytes (fun i m => mappedByte src i l j m) n r pos m = writes dst pos m (sampledPrefix src l j m n r) :=
+  prefix_agrees src dst l j inside n r pos m m live extent ranges (fun _ _ => rfl)
 
 end Vive.Core.Loops.Ordered.Elements
