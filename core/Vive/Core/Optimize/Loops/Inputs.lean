@@ -39,10 +39,12 @@ private structure Call where
   target : String
   actuals : Array (Option SSA.Value)
 
-private structure Body where
+private structure Names where
+  aliases : Thunk SSA.Substitution
+  parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
+
+private structure Body extends Names where
   calls : Array Call
-  aliases : SSA.Substitution
-  parameters : Std.HashMap SSA.Value (List SSA.Value)
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
@@ -55,19 +57,22 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) : Option Body 
       | .value _ input .. => input
       | .place _ => none
     calls := calls.push ⟨name,actuals⟩
-  let aliases := if calls.isEmpty || retained.isEmpty then {} else p.graph.retainedValues (retained.getD · [])
-  let params := p.graph.parameters.foldl (init := {}) fun ps param =>
+  let hasAliases := !calls.isEmpty && !retained.isEmpty
+  let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
+  let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
     ps.insert param.value (param.incoming.map Prod.snd)
-  return ⟨calls,aliases,params⟩
+  return ⟨⟨aliases,params⟩,calls⟩
 
 private abbrev Cache := Std.HashMap SSA.Value (Option UInt64)
 
 /-- Evaluate only the SSA definitions demanded by a call operand or header.
     A provisional unknown cuts cyclic parameters. A parameter's own unchanged
     backedge carries its previous value, so the other edges determine it. -/
-private partial def Body.value (b : Body) (p : CheckedProc) (inputs : Words)
+private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
     (source : SSA.Value) : StateM Cache (Option UInt64) := do
-  let v := b.aliases.resolve source
+  let v := match source with
+    | .result .. | .param .. => b.aliases.get.resolve source
+    | _ => source
   match v with
   | .input i => return inputs[i]?.join
   | .literal n => return some n
@@ -76,16 +81,16 @@ private partial def Body.value (b : Body) (p : CheckedProc) (inputs : Words)
   modify (·.insert v none)
   let read := fun (w : SSA.Word) => match w with
     | .literal n => pure (some n)
-    | .use x => Body.value b p inputs x
+    | .use x => Names.value b p inputs x
     | .load _ => pure none
   let result ← match v with
     | .param .. => do
-      let first :: rest := (b.parameters.getD v []).filter (fun x => b.aliases.resolve x != v)
+      let first :: rest := (b.parameters.get.getD v []).filter (fun x => b.aliases.get.resolve x != v)
         | pure none
-      let mut n ← Body.value b p inputs first
+      let mut n ← Names.value b p inputs first
       for x in rest do
         if n.isNone then break
-        n := agreeWord n (← Body.value b p inputs x)
+        n := agreeWord n (← Names.value b p inputs x)
       pure n
     | .result pc home true => do
       match p.graph.sites[pc]!.instruction with
@@ -107,8 +112,7 @@ private partial def Body.value (b : Body) (p : CheckedProc) (inputs : Words)
   return result
 
 structure Inputs where
-  private rows : Std.HashMap String Words := {}
-  private bodies : Std.HashMap String Body := {}
+  private workers : Std.HashMap String (Words × Names) := {}
   deriving Inhabited
 
 /-- All ordinary calls in one concrete, single-root export. The host root and
@@ -131,17 +135,18 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     let some proc := procs[name]? | return {}
     if proc.decl.foreignSymbol.isSome then continue
     if proc.decl.isMethod || !proc.decl.params.isEmpty then return {}
+    let words := rows.get! name
+    if words.isEmpty && proc.graph.flow.get.toOption.any (·.calls.isEmpty) then continue
     let priorBody := bodies[name]?
     let some body := priorBody.orElse (fun _ => Body.prepare proc retained) | return {}
     if priorBody.isNone then bodies := bodies.insert name body
-    let words := rows.get! name
     let mut cache : Cache := {}
     for call in body.calls do
       if (graph.methods.lookup call.target).isSome then return {}
       let prior := rows[call.target]?
       if prior.any (·.isEmpty) then continue
       let eval := call.actuals.mapM fun actual =>
-        actual.elim (pure none) (body.value proc words)
+        actual.elim (pure none) (body.toNames.value proc words)
       let (incoming, next) := eval.run cache
       cache := next
       let joined := prior.elim incoming (mergeWords · incoming)
@@ -151,17 +156,18 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
         unless queued.contains call.target do
           queued := queued.insert call.target
           pending := call.target :: pending
-  return ⟨rows,bodies⟩
+  let workers := rows.fold (init := {}) fun known name words =>
+    if words.isEmpty then known else
+      (bodies[name]?).elim known fun body => known.insert name (words,body.toNames)
+  return ⟨workers⟩
 
 /-- Read the SSA name *currently* in each demanded frame home. A formal's
     entry constant cannot justify a use of a later definition in that home. -/
 def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region) : List (Nat × UInt64) := Id.run do
-  let some words := inputs.rows[p.decl.name]? | return []
-  if words.isEmpty then return []
-  let some b := inputs.bodies[p.decl.name]? | return []
+  let some (words,names) := inputs.workers[p.decl.name]? | return []
   let some homes := p.graph.values[region.header]? | return []
   let collect : StateM Cache (List (Nat × UInt64)) := homes.toList.filterMapM fun (home,v) => do
-    return (← b.value p words v).map (home, ·)
+    return (← names.value p words v).map (home, ·)
   return collect.run' {}
 
 end Vive.Core.Loops
