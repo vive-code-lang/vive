@@ -145,6 +145,72 @@ def Number.isFinite : Number → Bool
   | .finite .. => true
   | _ => false
 
+/-- A NaN or infinity in the exact IEEE execution. -/
+def Nonfinite (p : Precision) (value : Raw p) := (decode p value).isFinite = false
+
+private theorem nan_nonfinite (p : Precision) : Nonfinite p (quietNaN p) := by
+  unfold Nonfinite
+  cases p <;> decide
+
+private theorem inf_nonfinite (p : Precision) (sign : Bool) : Nonfinite p (infinity p sign) := by
+  unfold Nonfinite
+  cases p <;> cases sign <;> decide
+
+private theorem finish_nonfinite (h : n.isFinite = false) : Nonfinite p (finish p n) := by
+  cases n with
+  | finite => contradiction
+  | infinity s => exact inf_nonfinite p s
+  | nan => exact nan_nonfinite p
+
+private theorem sum_nonfinite (x y : Number) (h : x.isFinite = false ∨ y.isFinite = false) :
+    (sum x y).isFinite = false := by
+  cases x with
+  | finite => cases y <;> simp_all [Number.isFinite,sum,invalid]
+  | nan => cases y <;> rfl
+  | infinity s =>
+    cases y with
+    | infinity t => cases s <;> cases t <;> rfl
+    | finite | nan => rfl
+
+private theorem product_nonfinite (x y : Number) (h : x.isFinite = false ∨ y.isFinite = false) :
+    (product x y).isFinite = false := by
+  cases x with
+  | finite _ n _ => cases y <;> cases n <;> simp_all [Number.isFinite,product,invalid]
+  | nan => cases y <;> rfl
+  | infinity s =>
+    cases y with
+    | finite _ n _ => cases n <;> rfl
+    | infinity | nan => rfl
+
+theorem add_nonfinite (h : Nonfinite p a ∨ Nonfinite p b) : Nonfinite p (add p a b) :=
+  finish_nonfinite (sum_nonfinite _ _ h)
+
+theorem mul_nonfinite (h : Nonfinite p a ∨ Nonfinite p b) : Nonfinite p (mul p a b) :=
+  finish_nonfinite (product_nonfinite _ _ h)
+
+theorem fma_nonfinite (h : Nonfinite p a ∨ Nonfinite p b ∨ Nonfinite p c) :
+    Nonfinite p (fma p a b c) := by
+  apply finish_nonfinite
+  apply sum_nonfinite
+  rcases h with left | middle | right
+  · exact Or.inl (product_nonfinite _ _ (Or.inl left))
+  · exact Or.inl (product_nonfinite _ _ (Or.inr middle))
+  · exact Or.inr right
+
+theorem sqrt_nonfinite (h : Nonfinite p a) : Nonfinite p (sqrt p a) := by
+  unfold Nonfinite at h
+  cases x : decode p a with
+  | finite => simp [x,Number.isFinite] at h
+  | nan => simpa [sqrt,x] using nan_nonfinite p
+  | infinity s => cases s <;> simp [sqrt,x,inf_nonfinite,nan_nonfinite]
+
+theorem div_nonfinite_left (h : Nonfinite p a) : Nonfinite p (div p a b) := by
+  unfold Nonfinite at h
+  cases x : decode p a with
+  | finite => simp [x,Number.isFinite] at h
+  | nan => cases y : decode p b <;> simp [div,x,y,nan_nonfinite]
+  | infinity s => cases y : decode p b <;> simp [div,x,y,nan_nonfinite,inf_nonfinite]
+
 private theorem logRatio_one {n : Nat} (nonzero : n ≠ 0) : logRatio n 1 = (n.log2 : Int) := by
   have one : (1 : Nat).log2 = 0 := by simp [Nat.log2]
   simp [logRatio, one, Nat.log2_self_le nonzero]
