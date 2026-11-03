@@ -1,7 +1,7 @@
 import Vive.HostView.IR
 import Vive.Core.IR.Word
 import Vive.Core.IR.Grants
-import Vive.Core.IR.Procedure
+import Vive.Core.IR.FieldIdentity
 import Vive.Std.Manifest
 import Vive.IEEE.Format
 

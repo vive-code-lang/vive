@@ -69,33 +69,28 @@ private def footprint (pc : Nat) (ins : Core.Instr) (promoted : Nat → Bool)
   return op.foldOperands {} slot word
 
 
-private structure Predecessor where
-  pc : Nat
-  exit : Exit
-  deriving Inhabited
-
 private structure CFG where
   entry : Array Bool
   effects : Array SiteEffects
-  predecessors : Array (List Predecessor)
+  predecessors : Array (List Edge)
   heads : Array Nat
   writes : Array (Std.TreeMap Nat (Nat × Definition))
 
 /-- Each instruction inherits the preceding straight-line definitions.
     Persistent maps share unchanged bindings between successive instructions. -/
 private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
-    (preds : Array (List Predecessor)) : CFG := Id.run do
+    (preds : Array (List Edge)) : CFG := Id.run do
   let mut heads := Array.range code.size
   let mut writes := Array.replicate code.size {}
   for pc in [1:code.size] do
-    let [pred] := preds[pc]! | continue
-    unless pred.pc+1 == pc && pred.exit == .success do continue
-    let .step op .. := code[pred.pc]! | continue
+    let [.from prev .success] := preds[pc]! | continue
+    unless prev+1 == pc do continue
+    let .step op .. := code[prev]! | continue
     if op.canTakeFailure then continue
-    let head := heads[pred.pc]!
+    let head := heads[prev]!
     heads := heads.set! pc head
-    let before := effects[pred.pc]!.success.foldl (init := writes[pred.pc]!) fun row (slot,defn) =>
-      row.insert slot (pred.pc,defn)
+    let before := effects[prev]!.success.foldl (init := writes[prev]!) fun row (slot,defn) =>
+      row.insert slot (prev,defn)
     writes := writes.set! pc before
   return ⟨entry,effects,preds,heads,writes⟩
 
@@ -109,30 +104,29 @@ private structure Renaming (s : Type) where
 private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value := do
   if let some v := (← r.values.get).lookup pc slot then return v
   let head := r.cfg.heads[pc]!
-  let fromEdge := fun (pred : Predecessor) => match r.cfg.effects[pred.pc]!.definition pred.exit slot with
-    | some (.value v) => pure v
-    | some (.copy src) => Renaming.read r pred.pc src
-    | none => Renaming.read r pred.pc slot
-  let entry := if pc == 0 && r.cfg.entry[slot]! then Value.input slot else .vacant
+  let fromEdge : Edge → ST s Value
+    | .entry => pure (if r.cfg.entry[slot]! then .input slot else .vacant)
+    | .from prev exit => match r.cfg.effects[prev]!.definition exit slot with
+      | some (.value v) => pure v
+      | some (.copy src) => Renaming.read r prev src
+      | none => Renaming.read r prev slot
   let v ← if head != pc then
     match r.cfg.writes[pc]![slot]? with
     | some (_, .value v) => pure v
     | some (atPC, .copy src) => Renaming.read r atPC src
     | none => Renaming.read r head slot
-  else match pc, r.cfg.predecessors[pc]! with
-    | _, [] => pure entry
-    | _+1, [pred] => fromEdge pred
-    | _, preds => join preds fromEdge entry
+  else match r.cfg.predecessors[pc]! with
+    | [] => pure .vacant
+    | [edge] => fromEdge edge
+    | edges => do
+      let key := Value.param pc slot
+      r.values.modify (·.record pc slot key)
+      let incoming ← edges.foldlM (init := []) fun rows edge => do
+        return (edge, ← fromEdge edge) :: rows
+      r.parameters.modify (·.push ⟨key,incoming⟩)
+      pure ((key.commonIncoming? (incoming.map Prod.snd)).getD key)
   r.values.modify (·.record pc slot v)
   return v
-where
-  join (preds : List Predecessor) (fromEdge : Predecessor → ST s Value) (entry : Value) := do
-    let key := Value.param pc slot
-    r.values.modify (·.record pc slot key)
-    let mut incoming := if pc == 0 then [(Edge.entry, entry)] else []
-    for pred in preds do incoming := (.from pred.pc pred.exit, ← fromEdge pred) :: incoming
-    r.parameters.modify (·.push ⟨key,incoming⟩)
-    return (key.commonIncoming? (incoming.map Prod.snd)).getD key
 
 private def returnsAt (d : Proc) (words : List (Slot × Nat)) : Core.Instr → List Nat
   | .ret ok => words.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
@@ -155,7 +149,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let live := (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
   let mut effects := #[]
-  let mut preds : Array (List Predecessor) := Array.replicate code.size []
+  let mut preds : Array (List Edge) := Array.replicate code.size []
   for h : pc in [:code.size] do
     let ins := code[pc]
     if !(live[pc]?.getD false) then
@@ -163,9 +157,10 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       continue
     effects := effects.push (footprint pc ins promoted (returnsAt d formals ins) cleanup calls retained)
     let edges := ins.edges Exit.success fun _ ok => if ok then .success else .refusal
-    for (dst,exit) in edges do preds := preds.modify dst (⟨pc,exit⟩ :: ·)
+    for (dst,exit) in edges do preds := preds.modify dst (.from pc exit :: ·)
     if let .step (.call _ _ _ (_ :: _)) _ no := ins then
-      preds := preds.modify no (⟨pc,.preflight⟩ :: ·)
+      preds := preds.modify no (.from pc .preflight :: ·)
+  preds := preds.modify 0 (.entry :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
   let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[]⟩
   for h : pc in [:effects.size] do

@@ -3,7 +3,9 @@ import Vive.Core.SSA.Build
 
 namespace Vive.Core
 
-structure CheckedProc extends IR.Procedure Proc SSA.Graph where
+structure CheckedProc where
+  decl : Proc
+  graph : SSA.Graph
   /-- Live owning slots before each instruction; an exceptional call releases
       only the caller's unpassed slots because its callee owns the rest. -/
   unwind : Array (List Nat) := #[]
@@ -15,7 +17,7 @@ structure CheckedProc extends IR.Procedure Proc SSA.Graph where
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨⟨decl, SSA.build decl code calls⟩, unwind, occupied⟩
+  ⟨decl, SSA.build decl code calls, unwind, occupied⟩
 
 /-- A control-flow or operand edit creates a new graph with new SSA bindings.
     Certificates remain indexed by the exact checked procedure they describe. -/
