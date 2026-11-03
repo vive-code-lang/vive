@@ -6,6 +6,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
 | [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |
 | [Operation source boundary](operation-source-boundary.md) | Core-reviewed S5 boundary for exact views and split duties; private terminal and whole-operation forwarding subsets are implemented; branch plans have separate internal qualification, while owning Surface bodies and OS adapters remain pending |
