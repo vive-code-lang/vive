@@ -13,7 +13,7 @@ end Vive.Core.IR
 
 namespace Vive.Core
 
-@[specialize inst] private def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
+@[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
   | .copy a => return .copy (← s a)
   | .boolSet b => pure (.boolSet b)

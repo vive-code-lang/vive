@@ -61,7 +61,7 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
-def ScalarOp.arithmetic : ScalarInstr → Bool
+def ScalarOp.arithmetic : ScalarOp S W → Bool
   | .copy .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true

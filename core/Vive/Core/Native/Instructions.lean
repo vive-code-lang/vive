@@ -1,3 +1,4 @@
+import Vive.Core.Native.Scalar
 import Vive.Core.ValueInputs
 import Vive.NativeViews
 import Vive.Std.Native
@@ -85,35 +86,6 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : S
   unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
   return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
-
-private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run do
-  let r := e.place
-  let load := fun (p : IEEE.Precision) i => "vv_ieee_" ++ p.spelling ++ "(" ++ r i ++ ")"
-  let bits := fun (p : IEEE.Precision) value =>
-    "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
-  let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
-  match op with
-  | .copy i => return e.place i
-  | .boolSet b => return toString b
-  | .boolXor a b => return s!"({e.place a} != {e.place b})"
-  | .wordOfBool i => return "(uint64_t)" ++ e.place i
-  | .octetOfWord a => return "(uint8_t)(" ++ e.arg a ++ ")"
-  | .wordOfOctet i => return "(uint64_t)" ++ e.place i
-  | .readOctet i => return "*" ++ e.place i
-  | .fromBits _ a => return e.arg a
-  | .ofWord p a => return bits p (cast p (e.arg a))
-  | .bits _ i => return r i
-  | .convert p q i => return bits q (cast q (load p i))
-  | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
-  | .sqrt p i =>
-    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
-    return bits p (fn ++ load p i ++ ")")
-  | .binary p fn i j =>
-    let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
-    return bits p (load p i ++ token ++ load p j)
-  | .fma p i j k =>
-    let fn := if p == .binary32 then "fmaf(" else "fma("
-    return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
@@ -231,7 +203,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let left := r x; let right := r y
       return cond (s!"{left}.len == {right}.len && (!{left}.len || !memcmp({left}.data, {right}.data, {left}.len))") yes no
   | .scalar i instr =>
-    let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    let assign := r i ++ " = " ++ scalarExpression e.place e.arg instr ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then
       unless fitsBinary32 do return guarded (a x ++ " <= UINT32_MAX") assign
