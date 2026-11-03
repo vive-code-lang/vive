@@ -53,7 +53,7 @@ structure Continuations where
   no : String
   shared : Option String := none
   bounded : Bool := false
-  window : Option BitDemand.Window := none
+  read : ByteLayout → BitDemand.Footprint := .full
   decision : Option Bool := none
 
 private def Continuations.next (k : Continuations) (stmt : String) := stmt ++ " " ++ k.yes
@@ -90,11 +90,11 @@ def primitive (schema : List Record) (decl : Proc) : Op → Result (Continuation
       let load := s!"v{view}.get({arg index} as usize)"
       "if let Some(&value) = " ++ load ++ " { " ++ k.next s!"v{dst} = value;" ++ " } " ++ k.no
   | .byteLoad dst view index layout | .octetLoad dst view index layout => pure fun k =>
-    let value := match k.window with
-      | none => decoded layout
-      | some w =>
-        let bytes := s!"let b = b[{w.offset}..].first_chunk::<{w.layout.bytes}>().unwrap();"
-        "{ " ++ bytes ++ s!" ({decoded w.layout}) << {w.shift} " ++ "}"
+    let f := k.read layout
+    let layout := f.logical
+    let value := if f.layout == layout then decoded layout else
+      let bytes := s!"let b = b[{f.offset}..].first_chunk::<{f.layout.bytes}>().unwrap();"
+      "{ " ++ bytes ++ s!" ({decoded f.layout}) << {f.shift} " ++ "}"
     if k.bounded then
       if layout == .u8 then k.next s!"v{dst} = u64::from(v{view}[{arg index} as usize]);"
       else k.next s!"let b = v{view}[{arg index} as usize..].first_chunk::<{layout.bytes}>().unwrap(); v{dst} = {value};"

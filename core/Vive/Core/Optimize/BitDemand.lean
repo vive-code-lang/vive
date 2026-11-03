@@ -176,27 +176,47 @@ private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache
     | _ => pure ()
   return d
 
-/-- Shift is expressed in result bits; offset is expressed in input bytes. -/
-structure Window where
-  offset : Nat
+/-- Every physical read lives inside the logical access whose success or refusal
+    Core observes. Both backends take the checked extent from this record. -/
+structure Footprint where
+  logical : ByteLayout
   layout : ByteLayout
+  offset : Nat
   shift : Nat
-  deriving Inhabited, Repr
+  within : offset + layout.bytes ≤ logical.bytes
+  deriving Repr
 
-def window? (layout : ByteLayout) (need : Mask) : Option Window := do
-  let bytes := (List.range layout.bytes).filter fun i => (need >>> (i*8).toUInt64) &&& 255 != 0
+def Footprint.full (logical : ByteLayout) : Footprint :=
+  ⟨logical,logical,0,0,by simp⟩
+
+instance : Inhabited Footprint := ⟨.full .u8⟩
+
+theorem Footprint.fits (f : Footprint) {index extent : Nat} (admitted : index + f.logical.bytes ≤ extent) :
+    index + f.offset + f.layout.bytes ≤ extent := by
+  have := f.within
+  omega
+
+def window? (logical : ByteLayout) (need : Mask) : Option Footprint := do
+  let bytes := (List.range logical.bytes).filter fun i => (need >>> (i*8).toUInt64) &&& 255 != 0
   let first ← bytes.head?
   let last ← bytes.getLast?
-  let layouts := if layout.bigEndian then [.u8,.u16be,.u24be,.u32be,.u48be] else
+  let layouts := if logical.bigEndian then [.u8,.u16be,.u24be,.u32be,.u48be] else
     [.u8,.u16le,.u24le,.u32le,.u48le]
-  let smaller ← (layouts : List ByteLayout).find? fun l => last-first+1 ≤ l.bytes && l.bytes < layout.bytes
-  let low := min first (layout.bytes-smaller.bytes)
-  return ⟨if layout.bigEndian then layout.bytes-low-smaller.bytes else low,smaller,low*8⟩
+  let smaller : {l : ByteLayout // l.bytes < logical.bytes} ← (layouts : List ByteLayout).findSome? fun l =>
+    if h : last-first+1 ≤ l.bytes ∧ l.bytes < logical.bytes then some ⟨l,h.2⟩ else none
+  let low := min first (logical.bytes-smaller.val.bytes)
+  have room : low ≤ logical.bytes - smaller.val.bytes := Nat.min_le_right _ _
+  have := smaller.property
+  let offset := if logical.bigEndian then logical.bytes-low-smaller.val.bytes else low
+  return ⟨logical,smaller.val,offset,low*8,by dsimp [offset]; split <;> omega⟩
 
 structure Plan where
-  windows : Std.HashMap Nat Window := {}
+  windows : Std.HashMap Nat Footprint := {}
   branches : Std.HashMap Nat Bool := {}
   deriving Inhabited
+
+def Plan.read (p : Plan) (pc : Nat) (logical : ByteLayout) : Footprint :=
+  p.windows.getD pc (.full logical)
 
 def hasWide (p : CheckedProc) := p.code.any fun
   | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1

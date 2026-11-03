@@ -109,7 +109,7 @@ private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes 
     Option Statement := do
   match op with
   | .byteLoad d v i layout | .octetLoad d v i layout =>
-    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,.proved⟩ layout (op matches .octetLoad ..) yes no e.bitDemand.windows[pc]?
+    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,.proved⟩ (e.bitDemand.read pc layout) (op matches .octetLoad ..) yes no
   | .byteStore v i a layout =>
     return ByteAccess.write (e.place v) ⟨i,position,.proved⟩ layout (e.arg a)
       (e.storedWords.admits pc a layout) yes no
