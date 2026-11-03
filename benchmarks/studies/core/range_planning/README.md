@@ -115,3 +115,16 @@ Use `--stage ssa` to measure scalar SSA construction and word optimization. For 
 ```
 
 The [M5 Max cutover measurements](../../../results/2026-11-03-checked-ssa/README.md) include both seeds, a PNG admission profile, the full gap-decision ledger and native qualification.
+
+The [Core compile-time comparison](../../../results/2026-11-03-core-compile-time/README.md) repeats the nine workloads after optimizing SSA construction. Its width sweep holds the number of writes per word constant. Use it when changing how Core looks up a scalar definition. The native probe prints total construction time in nanoseconds and instructions per procedure.
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+from benchmarks.studies.core.pass_actor import build
+source = Path("benchmarks/studies/core/range_planning/WideClock.lean")
+build(Path("/tmp/vive-wide-clock"), Path("core"), package="wide_clock",
+      module="WideClock", program="wideClock", source=source.read_text(), lake="lake")
+PYTHON
+/tmp/vive-wide-clock/.lake/build/bin/wideClock 2048 16
+```
