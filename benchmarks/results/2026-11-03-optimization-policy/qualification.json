@@ -1,0 +1,186 @@
+{
+  "corpus": {
+    "baseline_revision": "e4c1f3dd8ab932bb077f5b9e8b613fef5c342756",
+    "candidate_revision": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "frozen_input_revision": "794e55638a51ff818b74737e46f91f20947b2721",
+    "input_files": 1831,
+    "source_admitted": 1383,
+    "public_procedure_attempts_per_backend": 39644,
+    "baseline": {
+      "procedure": 39378,
+      "C": 9259,
+      "Rust-error": 34229,
+      "C-error": 30119,
+      "Rust": 5149,
+      "admission-error": 456,
+      "C-header": 16
+    },
+    "candidate": {
+      "procedure": 39644,
+      "C": 9260,
+      "Rust-error": 34495,
+      "C-error": 30384,
+      "Rust": 5149,
+      "admission-error": 448,
+      "C-header": 16
+    },
+    "changes": {
+      "Rust": 1015,
+      "C": 4197,
+      "admission-error": 9,
+      "C-error": 265,
+      "Rust-error": 266,
+      "procedure": 266
+    },
+    "public_interface_changes": {
+      "C-header": 0,
+      "provider-header": 0,
+      "Rust-binding": 0
+    },
+    "previously_successful_exports_lost": 0,
+    "previously_admitted_files_lost": 0,
+    "new_distinct_generated_units": {
+      "C": 1328,
+      "Rust": 183
+    },
+    "candidate_units_identical_to_prior_corpus": {
+      "C": 1191,
+      "Rust": 906
+    },
+    "current_library_sources": {
+      "input_files": 69,
+      "source_files": "candidate checkout",
+      "baseline": {
+        "procedure": 5465,
+        "C": 186,
+        "Rust-error": 5291,
+        "C-error": 5279,
+        "Rust": 174,
+        "admission-error": 17
+      },
+      "candidate": {
+        "procedure": 5530,
+        "C": 244,
+        "Rust-error": 5298,
+        "C-error": 5286,
+        "Rust": 232,
+        "admission-error": 17
+      },
+      "lost": []
+    },
+    "compile_note": "Only emitted texts absent from the previously qualified corpus are compiled against candidate runtime headers. Identical texts are counted separately.",
+    "fresh_object_compilations": {
+      "clang-18 -O2": 1328,
+      "gcc-13 -O2": 1328,
+      "clang-18 -Os": 1328,
+      "gcc-13 -Os": 1328,
+      "rustc 2": 183
+    },
+    "failed_objects": [],
+    "native_compilers": {
+      "/usr/bin/clang-18": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "/usr/bin/gcc-13": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+    }
+  },
+  "m5_utf8": {
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "issuer": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "groups": {
+      "empty": 1,
+      "single": 256,
+      "pair": 65536,
+      "scalar": 1112064,
+      "third": 53760,
+      "fourth": 128000,
+      "boundary-owner": 63,
+      "truncated-owner": 98,
+      "invalid-owner": 98,
+      "window": 16128,
+      "random": 2200
+    },
+    "rust_report": "1378204 inputs, 1149675 valid, 632 owned Rust controls",
+    "native_report": "1378204 inputs, 1149675 valid, 918743 protected-edge inputs, 38575 owned calls, 35243 refusals, 1636 allocation denials",
+    "reference": "66 Rust validation outcomes and 498 owned Reference outcomes",
+    "checked": "checked 99 procedures",
+    "refusals": {
+      "check": "$RUN/forge.vive:2: unknown record 'PackedBytes'\n",
+      "export": "$RUN/forge.vive: $RUN/forge.vive:2: unknown record 'PackedBytes'\n"
+    }
+  },
+  "m5_owned_utf8": {
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "issuer": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "stock": "1378204 inputs, 1149675 valid, 632 owned Rust controls",
+    "results": {
+      "release": "1378204 transfers, 1149675 valid, 918743 protected input edges",
+      "fatal": "1378204 transfers, 1149675 valid, 918743 protected input edges"
+    },
+    "source_tape": "$RUN/corpus.bin"
+  },
+  "m5_owning_deque": {
+    "histories": 4842,
+    "original_owners": 89586,
+    "setup_denials": 176,
+    "next_allocation_denials": 19,
+    "branches": {
+      "already contiguous": 572,
+      "rotate at zero": 516,
+      "shift low then high": 1264,
+      "shift high then low": 424,
+      "rotate at free": 452
+    },
+    "reference": 74,
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "issuer": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "checked": "checked 76 procedures"
+  },
+  "m5_ordered_copy_sanitizer": "24288 traces matched the original element order",
+  "m5_lean_audit": "9956 public theorem declarations checked; axioms: [propext, Quot.sound, Classical.choice]",
+  "xeon_lean_audit": "9956 public theorem declarations checked; axioms: [propext, Quot.sound, Classical.choice]",
+  "utf8_symbolic": "Z3 4.16.0: no counterexample or poison for any of the 2^64 input words",
+  "fp_state": {
+    "m5": "212992 complete row/errno/fenv comparisons passed",
+    "xeon": "212992 complete row/errno/fenv comparisons passed"
+  },
+  "xeon_sort-words": {
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "cases": 1380,
+    "large": 100,
+    "reference": "160 scoped sorts",
+    "rejections": {
+      "escape-view.vive": "$VIVE/core/bench/slice-bound-sort/rejected/escape-view.vive:1: unknown borrow source 'child'",
+      "live-view.vive": "$VIVE/core/bench/slice-bound-sort/rejected/live-view.vive:4: 'vive_exclusive_0_root' has a live read span or reference (vive_exclusive_0_callee_0/1: call vive_exclusive_0_swap<T> vive_exclusive_0_root vive_exclusive_0_first vive_exclusive_0_count position position else close)"
+    }
+  },
+  "xeon_sort-owners": {
+    "histories": 3264,
+    "sorted": 1912,
+    "refused": 648,
+    "invalid_cut": 704,
+    "changed_on_refusal": 86,
+    "original_owner_observations": 112256,
+    "allocations_during_sort": 0,
+    "reference": "128 scoped sorts",
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "stable": false
+  },
+  "xeon_select-owners": {
+    "histories": 4232,
+    "selected": 1312,
+    "refused_comparator": 1216,
+    "refused_bounds": 1704,
+    "changed_on_refusal": 35,
+    "differing_rust_status": 0,
+    "original_owner_observations": 161136,
+    "allocations_during_selection": 0,
+    "reference": "42 scoped sorts",
+    "source": "24f0a2b27c528c097a24ce8fd556d4c719e04ecb",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+  }
+}

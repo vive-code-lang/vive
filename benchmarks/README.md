@@ -15,6 +15,8 @@ The [checked SSA study](results/2026-11-03-checked-ssa/README.md) measures proce
 
 The [typed loop and container comparison](results/2026-11-03-typed-loop-bodies/README.md) separates runtime, Core optimization, C export and Clang compilation across 44 native cases on M5 Max and Xeon 8573C.
 
+The [optimization policy comparison](results/2026-11-03-optimization-policy/README.md) measures fresh allocations, plan selection, scans, interleaved recurrences and collection policies on the same 44 shapes. It includes legal implementation alternatives and their measured costs.
+
 The first run builds the checked-out Core compiler and native products as needed. The last command reuses the build on the same host. The runner needs Python 3.11 or later, Lake, Clang, clang++ and rustc. It can use the matching Lean toolchain in `.research-cache/toolchains/` or one selected with `--lake`. Use a full checkout so the original workload sources and fixtures are available.
 
 | Area | Native cases | Operations |
