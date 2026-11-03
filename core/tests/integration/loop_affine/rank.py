@@ -153,7 +153,7 @@ def check_reference(work, rows, core, lake):
     records.write_text("".join(
         f"{c.name} {encoded(c.source) if c.source is not None else '_'} {encoded(c.initial)} "
         f"{','.join(map(str, c.words))} {int(c.ok)} {encoded(c.output)}\n" for c in rows))
-    subprocess.run([lake, "env", "lean", "--run", HERE / "rank.lean", SOURCE, records],
+    subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", SOURCE, records],
                    cwd=core, check=True)
 
 

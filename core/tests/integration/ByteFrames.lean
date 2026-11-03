@@ -18,13 +18,14 @@ def main (args : List String) : IO Unit := do
       | some entry => pure entry
       | none => IO.ofExcept (prepareHostEntry program name)
     entries := entries.insert name entry
-    let reads := if src == "_" then #[] else #[bytes src]
+    let reads := if src == "_" then #[] else (src.splitOn "/").toArray.map bytes
     let inputs := (reads.toList.map HostInput.bytes) ++ [.mutbytes (bytes dst)] ++
-      ((words.splitOn ",").map fun n => .word n.toNat!.toUInt64)
+      (if words == "_" then [] else (words.splitOn ",").map fun n => .word n.toNat!.toUInt64)
     let (report,regions) ← IO.ofExcept (entry.runObserved inputs 200000)
-    unless report.fault.isNone && report.ok == (status == "1") &&
+    let outcome := (if report.ok then "1" else "0") :: report.outputs.map (toString ·.2)
+    unless report.fault.isNone && String.intercalate "/" outcome == status &&
         regions.map ByteArray.data == (reads.push (bytes output)).map ByteArray.data &&
         report.ownersCreated == report.ownersReleased.size && report.elementsHeld == 0 do
-      throw (IO.userError s!"rank fixture {count}: {name} {words} {repr report}")
+      throw (IO.userError s!"byte frame {count}: {name} {words} {repr report}")
     count := count + 1
-  IO.println s!"Reference matched {count} rank, dependence and IDCT outcomes."
+  IO.println s!"Reference matched {count} expected outcomes and byte regions."
