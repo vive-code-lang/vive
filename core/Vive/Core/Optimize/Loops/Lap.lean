@@ -1,0 +1,155 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.FixedGroups
+
+namespace Vive.Core.Loops
+
+/-- Original instructions, in execution order along their success edges.
+    A copied instruction still takes its original refusal when that edge
+    differs from the success continuation. -/
+inductive Route (p : CheckedProc) (stop : Nat) : Nat → List Nat → Prop where
+  | done : Route p stop stop []
+  | jump : p.code[pc]? = some (.jump next) → Route p stop next tail → Route p stop pc (pc::tail)
+  | step : p.code[pc]? = some (.step op next no) → Route p stop next tail → Route p stop pc (pc::tail)
+
+def Route.read (p : CheckedProc) (stop : Nat) :
+    (pc fuel : Nat) → Option { pcs : List Nat // Route p stop pc pcs }
+  | pc, fuel => do
+    if atStop : pc = stop then return ⟨[],atStop ▸ .done⟩
+    let fuel + 1 := fuel | none
+    match source : p.code[pc]? with
+    | some (.jump next) =>
+      let tail ← read p stop next fuel
+      return ⟨pc::tail.val,.jump source tail.property⟩
+    | some (.step _ next _) =>
+      let tail ← read p stop next fuel
+      return ⟨pc::tail.val,.step source tail.property⟩
+    | _ => none
+
+private def preserves (p : CheckedProc) (index pc next : Nat) (delta : UInt64)
+    (pair : Nat × Bool) : Bool :=
+  pair.1 != next || (FixedGroups.edge? p pc index pair.2).any (fun e => e.target == next && e.delta == delta)
+
+/-- All outcomes that continue in this copy have the same modular increment.
+    This includes a refusal coalesced with success. -/
+structure Advance (p : CheckedProc) (index pc next : Nat) where
+  delta : UInt64
+  edges : (FixedGroups.targets p pc).all (preserves p index pc next delta) = true
+
+def Advance.read? (p : CheckedProc) (index pc next : Nat) : Option (Advance p index pc next) := do
+  let (_,ok) ← (FixedGroups.targets p pc).find? (·.1 == next)
+  let source ← FixedGroups.edge? p pc index ok
+  if edges : (FixedGroups.targets p pc).all (preserves p index pc next source.delta) = true then
+    return ⟨source.delta,edges⟩
+  none
+
+theorem Advance.atEdge (a : Advance p index pc next)
+    (member : (next,ok) ∈ FixedGroups.targets p pc) :
+    ∃ e : FixedGroups.Edge p pc index ok, e.target = next ∧ e.delta = a.delta := by
+  have good := List.all_eq_true.mp a.edges _ member
+  cases found : FixedGroups.edge? p pc index ok with
+  | none => simp [preserves,found] at good
+  | some e =>
+    exact ⟨e,by simpa [preserves,found] using good⟩
+
+inductive Advances (p : CheckedProc) (index stop : Nat) : List Nat → UInt64 → Prop where
+  | done : Advances p index stop [] 0
+  | step (edge : Advance p index pc (pcs.head?.getD stop)) :
+      Advances p index stop pcs delta → Advances p index stop (pc::pcs) (edge.delta + delta)
+
+def Advances.read? (p : CheckedProc) (index stop : Nat) :
+    (pcs : List Nat) → Option { delta : UInt64 // Advances p index stop pcs delta }
+  | [] => some ⟨0,.done⟩
+  | pc::pcs => do
+    let edge ← Advance.read? p index pc (pcs.head?.getD stop)
+    let tail ← read? p index stop pcs
+    return ⟨edge.delta + tail.val,.step edge tail.property⟩
+
+/-- Preservation only needs the outcomes that follow this original spine. -/
+def keeps (p : CheckedProc) (slot stop : Nat) : List Nat → Bool
+  | [] => true
+  | pc :: pcs => (FixedGroups.targets p pc).all (fun (dst,ok) =>
+      dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs
+
+def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
+  | .lit _ => true
+  | .reg slot => keeps p slot stop pcs
+
+private theorem head_take {pcs : List Nat} {i pc stop : Nat} (located : pcs[i]? = some pc) :
+    (pcs.take i).head?.getD pc = pcs.head?.getD stop := by
+  cases pcs with
+  | nil => simp at located
+  | cons first rest => cases i <;> simp_all
+
+theorem keeps_take (located : pcs[i]? = some pc) (stable : keeps p slot stop pcs = true) :
+    keeps p slot pc (pcs.take i) = true := by
+  induction pcs generalizing i with
+  | nil => simp at located
+  | cons atPC rest ih =>
+    cases i with
+    | zero => rfl
+    | succ i =>
+      have inside : rest[i]? = some pc := by simpa using located
+      obtain ⟨one,tail⟩ := Bool.and_eq_true_iff.mp stable
+      have next := head_take (stop := stop) inside
+      simpa [List.take_succ_cons,keeps,next,one] using ih inside tail
+
+/-- One traversal records the phase before each instruction. A cursor used by
+    many fields shares both its full-lap proof and its phase array. -/
+private inductive Phases (p : CheckedProc) (slot stop : Nat) :
+    UInt64 → List Nat → List UInt64 → UInt64 → Prop where
+  | done : Phases p slot stop start [] [] start
+  | step (e : Advance p slot pc (pcs.head?.getD stop)) :
+      Phases p slot stop (start + e.delta) pcs offsets finish →
+      Phases p slot stop start (pc::pcs) (start::offsets) finish
+
+private def Phases.read? (p : CheckedProc) (slot stop : Nat) :
+    (start : UInt64) → (pcs : List Nat) →
+      Option { row : List UInt64 × UInt64 // Phases p slot stop start pcs row.1 row.2 }
+  | start, [] => some ⟨([],start),.done⟩
+  | start, pc :: pcs => do
+    let edge ← Advance.read? p slot pc (pcs.head?.getD stop)
+    let rest ← read? p slot stop (start + edge.delta) pcs
+    return ⟨(start::rest.val.1,rest.val.2),.step edge rest.property⟩
+
+private theorem Phases.whole (path : Phases p slot stop start pcs phases finish) :
+    ∃ delta, Advances p slot stop pcs delta ∧ start + delta = finish := by
+  induction path with
+  | done => exact ⟨0,.done,by simp⟩
+  | step edge tail ih =>
+    obtain ⟨delta,changes,last⟩ := ih
+    exact ⟨_,.step edge changes,by simpa [UInt64.add_assoc] using last⟩
+
+private theorem Phases.before (path : Phases p slot stop start pcs phases finish) (located : pcs[i]? = some pc) :
+    ∃ phase delta, phases[i]? = some phase ∧ Advances p slot pc (pcs.take i) delta ∧ start + delta = phase := by
+  induction path generalizing i with
+  | done => simp at located
+  | @step current s rest tail _ edge _ ih =>
+    cases i with
+    | zero => exact ⟨_,0,rfl,.done,by simp⟩
+    | succ i =>
+      have inside : rest[i]? = some pc := by simpa using located
+      obtain ⟨phase,delta,atI,changes,sum⟩ := ih inside
+      let continued : Advance p slot current ((rest.take i).head?.getD pc) :=
+        ⟨edge.delta,by rw [head_take (stop := stop) inside]; exact edge.edges⟩
+      exact ⟨phase,_,by simpa using atI,.step continued changes,by simpa [continued,UInt64.add_assoc] using sum⟩
+
+structure Cursor (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) where
+  stride : UInt64
+  phases : Array UInt64
+  full : Advances p slot stop pcs stride
+  atSite : ∀ (i pc : Nat), pcs[i]? = some pc →
+    Advances p slot pc (pcs.take i) ((phases[i]?).getD 0)
+
+def Cursor.read? (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) : Option (Cursor p slot stop pcs) := do
+  let row ← Phases.read? p slot stop 0 pcs
+  return {
+    stride := row.val.2, phases := row.val.1.toArray
+    full := by
+      obtain ⟨delta,changes,last⟩ := row.property.whole
+      simpa [← last] using changes
+    atSite := by
+      intro i pc located
+      obtain ⟨phase,delta,atI,changes,sum⟩ := row.property.before located
+      simpa [atI,← sum] using changes }
+
+end Vive.Core.Loops
