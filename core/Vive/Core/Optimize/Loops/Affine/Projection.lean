@@ -86,15 +86,7 @@ private def Word.binary (op : Bin) (a b : Word) : Word := Id.run do
       return Word.literal (op.eval x.toUInt64 y.toUInt64).toNat
   let bound := StoredWord.binaryUpper op (a.constant.map Nat.toUInt64) (b.constant.map Nat.toUInt64)
     a.maximum b.maximum
-  let address := do
-    match op with
-    | .add => (← a.address).add? (← b.address)
-    | .mul =>
-      if let some x := a.constant then (← b.address).scale? x
-      else (← a.address).scale? (← b.constant)
-    | .shl => (← a.address).scale? (2^((← b.constant)%64))
-    | .shr => (← a.address).divideAxis? (2^((← b.constant)%64))
-    | _ => none
+  let address := do (← a.address).binary? op (← b.address)
   return ⟨address,bound⟩
 
 private def sources (p : CheckedProc) (effects : EffectPlan) (op : Op) : List Nat × List Nat :=

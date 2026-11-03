@@ -46,6 +46,21 @@ def Index.divideAxis? (a : Index) (d : Nat) : Option Index := do
   guard (t.scale == 1)
   return {terms := [{t with divisor := t.divisor*d}]}
 
+/-- Project a Core word operation to a monotone byte index. Arithmetic in a
+    fully constant expression keeps its original word semantics. A consumer
+    proves the dynamic index and its access width fit before using it. -/
+def Index.binary? (op : Bin) (a b : Index) : Option Index := do
+  if let some x := a.constant? then
+    if let some y := b.constant? then
+      return {offset := (op.eval x.toUInt64 y.toUInt64).toNat}
+  match op with
+  | .add => a.add? b
+  | .mul =>
+    if let some k := a.constant? then b.scale? k else a.scale? (← b.constant?)
+  | .shl => a.scale? (2^((← b.constant?)%64))
+  | .shr => a.divideAxis? (2^((← b.constant?)%64))
+  | _ => none
+
 /-- The upper limit is evaluated in the frame at this source loop's entry.
     A dependent limit also records its expression in preceding coordinates. -/
 structure Dimension where
