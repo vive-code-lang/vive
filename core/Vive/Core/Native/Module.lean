@@ -3,6 +3,7 @@ import Vive.Core.CLayout.Types
 import Vive.Core.Native.Frames
 import Vive.Core.Native.SignedLanes
 import Vive.Core.CallEffects
+import Vive.Core.Optimize.CallPlacement
 
 namespace Vive.Core.Native
 
@@ -18,7 +19,6 @@ structure Module where
   fixedReads : Bool
   fpEnvironment : Bool
   admittedByteLoans : Bool
-  runStores : List Ty := []
 
 def procName (namePrefix : String) (names : List String) (name : String) :=
   namePrefix ++ "p_" ++ toString (names.idxOf name)
@@ -44,6 +44,9 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   if layout.recursiveDrops || graph.procs.any (·.decl.foreignSymbol.isSome) then return []
   let mut stores := []
   for p in graph.procs do
+    -- Relocation only after successful growth is an amortized cold use.
+    -- It cannot pay for a different membership representation on every put/take.
+    if CallPlacement.relocation p then continue
     let slots := p.decl.slots.toArray
     for ins in p.code do
       let store : Option Nat := match ins with
@@ -78,8 +81,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
   return {
-    graph, layout, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
-    admittedByteLoans, runStores := intervalStores graph root layout, names := graph.procs.map (·.decl.name),
+    graph, layout := {layout with runStores := intervalStores graph root layout}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
+    admittedByteLoans, names := graph.procs.map (·.decl.name),
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 
 end Vive.Core.Native

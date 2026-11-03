@@ -16,28 +16,30 @@ static unsigned value[257];
 static void compare(const vv_slots *s) {
     size_t live = 0;
     for (size_t i=0; i<s->cap; ++i) {
-        assert(vv_slots_has(s,i) == expected[i] && vv_slots_vacant(s,i) != expected[i]);
+        assert(vv_slots_has_runs(s,i) == expected[i] && vv_slots_vacant_runs(s,i) != expected[i]);
         if (expected[i]) { ++live; assert(((unsigned *)s->data)[i] == value[i]); }
         size_t first=i;
         uint64_t mask=0;
         while (first<s->cap && !expected[first]) ++first;
         for (size_t j=i; j<s->cap && j-i<64; ++j)
             if (expected[j]) mask |= UINT64_C(1) << (j-i);
-        assert(vv_slots_find(s,i,s->cap) == first && vv_slots_mask(s,i) == mask);
+        assert(vv_slots_find_runs(s,i,s->cap) == first && vv_slots_mask_runs(s,i) == mask);
     }
     assert(s->len == live);
 }
 
 static void put(vv_slots *s, size_t i, unsigned record) {
-    assert(vv_slots_vacant(s,i));
+    assert(vv_slots_vacant_runs(s,i));
     ((unsigned *)s->data)[i] = value[i] = record;
-    vv_slots_occupy(s,i);
+    assert(vv_slots_change_one(s,i,true));
+    assert(!vv_slots_change_one(s,i,true));
     expected[i]=true;
 }
 static unsigned take(vv_slots *s, size_t i) {
-    assert(vv_slots_has(s,i));
+    assert(vv_slots_has_runs(s,i));
     unsigned x=((unsigned *)s->data)[i];
-    vv_slots_vacate(s,i);
+    assert(vv_slots_change_one(s,i,false));
+    assert(!vv_slots_change_one(s,i,false));
     expected[i]=false;
     return x;
 }
@@ -58,13 +60,13 @@ int main(void) {
     compare(&s);
     refuse=false;
     assert(vv_slots_reserve_runs(&s,257,sizeof(unsigned)));
-    assert(vv_slots_move_within(&s,113,128,118,sizeof(unsigned)));
+    assert(vv_slots_move_within_runs(&s,113,128,118,sizeof(unsigned)));
     memmove(value+118,value+113,15*sizeof(unsigned));
     memset(expected+113,0,5);
     memset(expected+128,1,5);
-    assert(!vv_slots_move_within(&s,0,15,123,sizeof(unsigned)));
-    assert(!vv_slots_rotate(&s,30,32,40,sizeof(unsigned)));
-    assert(vv_slots_rotate(&s,0,7,35,sizeof(unsigned)));
+    assert(!vv_slots_move_within_runs(&s,0,15,123,sizeof(unsigned)));
+    assert(!vv_slots_rotate_runs(&s,30,32,40,sizeof(unsigned)));
+    assert(vv_slots_rotate_runs(&s,0,7,35,sizeof(unsigned)));
     for (unsigned i=0;i<35;++i) value[i]=(i+7)%35;
     compare(&s);
     (void)take(&s,5);

@@ -43,6 +43,7 @@ structure Layout where
   hostViews : List Record := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
+  runStores : List Ty := []
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let order ← roots.foldlM (visitType (typeDependencies p) []) {}
@@ -92,6 +93,9 @@ def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
 def Layout.storeArgs (l : Layout) (elem : Ty) : String :=
   ", sizeof(" ++ l.ctype elem ++ ")" ++
     (if (l.hostBinding elem).isSome then ", _Alignof(" ++ l.ctype elem ++ ")" else "")
+
+def Layout.slotFunction (l : Layout) (elem : Ty) (operation : String) : String :=
+  "vv_slots_" ++ operation ++ (if l.runStores.contains elem then "_runs" else "")
 
 def Layout.storeFunction (l : Layout) (elem : Ty) (operation : String) : String :=
   (if (l.hostBinding elem).isSome then "vv_host_" else "vv_") ++ operation

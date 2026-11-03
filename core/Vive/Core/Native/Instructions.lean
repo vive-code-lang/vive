@@ -182,6 +182,7 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false)
     (spanFit : Option String := none) : Result Statement := do
+  let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let bounded := prechecked || e.toProcedure.inBounds pc body
   let r := e.place
   let a := e.arg
@@ -349,7 +350,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let store ← e.contents i
     let test ← match ← e.typeAt i with
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
-      | .slots _ | .ref (.slots _) => pure ("vv_slots_has(&" ++ store ++ ", " ++ a idx ++ ")")
+      | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
     return guarded (e.storageTest pc test) (r dst ++ " = &" ++ cell ++ ";")
@@ -392,7 +393,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let elem ← elemType e i
     let operation := match op, ← e.typeAt i with
       | .init .., _ => "buffer_init"
-      | _, .slots _ => if e.runStores.contains elem then "slots_reserve_runs" else "slots_reserve"
+      | _, .slots _ => if e.layout.runStores.contains elem then "slots_reserve_runs" else "slots_reserve"
       | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
   | .shrinkTo i floor =>
@@ -406,9 +407,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | _ => store ++ ".len"
     return success (r dst ++ " = " ++ length ++ ";")
   | .sfind dst i start limit =>
-    return success (r dst ++ " = vv_slots_find(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
+    return success (r dst ++ " = " ++ (← slotFn i "find") ++ "(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
   | .smask dst i start =>
-    return success (r dst ++ " = vv_slots_mask(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
+    return success (r dst ++ " = " ++ (← slotFn i "mask") ++ "(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
@@ -464,30 +465,34 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return guarded (r i ++ ".len == 0") free
   | .sinit i n =>
     let elem ← elemType e i
-    let init := if e.runStores.contains elem then "slots_init_runs" else "slots_init"
+    let init := if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
     return cond (e.layout.storeFunction elem init ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
-    return cond ("vv_slots_has(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
+    return cond ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
-    return guarded ("vv_slots_vacant(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (e.layout.transfer (← elemType e i) cell (r elem) ++ " vv_slots_occupy(&" ++ r i ++ ", " ++ a idx ++ ");")
+    if e.layout.runStores.contains (← elemType e i) then
+      return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, true)") (e.layout.transfer (← elemType e i) cell (r elem))
+    return guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
+      (e.layout.transfer (← elemType e i) cell (r elem) ++ " " ++ (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .stake i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
-    return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
+    if e.layout.runStores.contains (← elemType e i) then
+      return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, false)") (e.layout.transfer (← elemType e i) (r elem) cell)
+    return guarded ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
+      (e.layout.transfer (← elemType e i) (r elem) cell ++ " " ++ (← slotFn i "vacate") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .srotate table first cut stop => do
     let elem := e.layout.ctype (← elemType e table)
-    return cond (s!"vv_slots_rotate(&{r table}, {a first}, {a cut}, {a stop}, sizeof({elem}))") yes no
+    return cond ((← slotFn table "rotate") ++ s!"(&{r table}, {a first}, {a cut}, {a stop}, sizeof({elem}))") yes no
   | .smoveWithin table first stop dest => do
     let elem := e.layout.ctype (← elemType e table)
-    return cond (s!"vv_slots_move_within(&{r table}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
+    return cond ((← slotFn table "move_within") ++ s!"(&{r table}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
   | .smove src fromIdx dst toIdx =>
     let t ← elemType e src
     let cell := e.layout.typedCell t
-    let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
+    let ok := (← slotFn src "has") ++ "(&" ++ r src ++ ", " ++ a fromIdx ++ ") && " ++ (← slotFn dst "vacant") ++ "(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
     return guarded ok (e.layout.transfer t (cell (r dst) (a toIdx)) (cell (r src) (a fromIdx)) ++ " " ++
-      "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
+      (← slotFn dst "occupy") ++ "(&" ++ r dst ++ ", " ++ a toIdx ++ "); " ++ (← slotFn src "vacate") ++ "(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name

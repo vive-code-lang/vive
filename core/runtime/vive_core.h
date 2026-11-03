@@ -746,7 +746,11 @@ static inline bool vv_slots_reserve_mode(vv_slots *slots, uint64_t count, size_t
     unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
     if (!data) return false;
     unsigned char *used = data + n * elem_size;
-    vv_occupancy_grow(used, data + old * elem_size, old, n, compact);
+    if (compact) vv_occupancy_grow(used, data + old * elem_size, old, n, true);
+    else {
+        memmove(used, data + old * elem_size, old);
+        memset(used + old, 0, n - old);
+    }
     slots->data = data;
     slots->used = used;
     slots->cap = n;
@@ -774,6 +778,60 @@ static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size
 }
 
 static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+    return i < s->cap && s->used[i];
+}
+static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+    return i < s->cap && !s->used[i];
+}
+
+/* A put/take can commit membership together with its test because the
+   following typed move cannot refuse. Extending either end of a single
+   run changes one endpoint. Only a split or merge normalizes the run set. */
+static inline bool vv_slots_change_one(vv_slots *s, size_t i, bool put) {
+    if (i >= s->cap) return false;
+    unsigned char *p = s->used;
+    unsigned tag = VV_COMPACT_SLOT_METADATA ? vv_run_count(p, s->cap) : 0;
+    if (!tag) {
+        if ((p[i] != 0) == put) return false;
+        p[i] = put;
+    } else if (tag == 1) {
+        if (!put) return false;
+        vv_live_run only = {i,i+1};
+        vv_runs_write(p,&only,1);
+    } else {
+        /* For a wrapped interval the two physical endpoints are independent.
+           Merging two neighbouring runs uses the general transition. */
+        for (unsigned j = 0; j + 1 < tag; ++j) {
+            vv_live_run r = vv_run_read(p,j);
+            unsigned char *bounds = p+1+2*j*sizeof(size_t);
+            if (i >= r.lo && i < r.hi) {
+                if (put) return false;
+                if (r.hi-r.lo > 1 && (i == r.lo || i+1 == r.hi)) {
+                    if (i == r.lo) { ++r.lo; memcpy(bounds,&r.lo,sizeof(size_t)); }
+                    else { --r.hi; memcpy(bounds+sizeof(size_t),&r.hi,sizeof(size_t)); }
+                    goto done;
+                }
+                break;
+            }
+            if (put && i+1 == r.lo && (!j || vv_run_read(p,j-1).hi != i)) {
+                memcpy(bounds,&i,sizeof(size_t));
+                goto done;
+            }
+            if (put && i == r.hi && (j+2 == tag || vv_run_read(p,j+1).lo != i+1)) {
+                ++r.hi;
+                memcpy(bounds+sizeof(size_t),&r.hi,sizeof(size_t));
+                goto done;
+            }
+        }
+        if (vv_occupancy_range(p,s->cap,i,i+1,true) == put) return false;
+        vv_occupancy_set(p,s->cap,i,i+1,put);
+    }
+done:
+    if (put) ++s->len; else --s->len;
+    return true;
+}
+
+static inline bool vv_slots_has_runs(const vv_slots *s, uint64_t i) {
     return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,true);
 }
 
@@ -782,8 +840,6 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
 static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
     uint64_t end = limit < s->cap ? limit : s->cap;
     if (start >= end) return limit;
-    unsigned tag = vv_run_count(s->used,s->cap);
-    if (tag) return vv_runs_find(s->used,tag,start,limit);
     if (s->used[start]) return start;
 #ifdef VV_LITTLE_WORD
     while (end - start >= sizeof(uint64_t)) {
@@ -802,8 +858,6 @@ static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     if (start >= s->cap) return 0;
     uint64_t n = s->cap - start;
     if (n > 64) n = 64;
-    unsigned tag = vv_run_count(s->used,s->cap);
-    if (tag) return vv_runs_mask(s->used,tag,start,start+n);
     const unsigned char *used = s->used + start;
     uint64_t mask = 0, i = 0;
 #ifdef VV_LITTLE_WORD
@@ -818,29 +872,48 @@ static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     return mask;
 }
 
-static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+static inline bool vv_slots_vacant_runs(const vv_slots *s, uint64_t i) {
     return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,false);
+}
+
+static inline uint64_t vv_slots_find_runs(const vv_slots *s, uint64_t start, uint64_t limit) {
+    if (start >= limit || start >= s->cap) return limit;
+    unsigned tag = vv_run_count(s->used, s->cap);
+    return tag ? vv_runs_find(s->used, tag, start, limit) : vv_slots_find(s, start, limit);
+}
+static inline uint64_t vv_slots_mask_runs(const vv_slots *s, uint64_t start) {
+    if (start >= s->cap) return 0;
+    unsigned tag = vv_run_count(s->used, s->cap);
+    size_t count = s->cap-start < 64 ? s->cap-start : 64;
+    return tag ? vv_runs_mask(s->used, tag, start, start+count) : vv_slots_mask(s, start);
 }
 
 /* Move opaque residents without copying their custody. The overlapping
    portion remains occupied and only the two exposed ends change flags. */
-static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
-                                       uint64_t dest, size_t stride) {
+static inline bool vv_slots_move_within_mode(vv_slots *s, uint64_t first, uint64_t stop,
+                                            uint64_t dest, size_t stride, bool runs) {
     if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
         return false;
     size_t count = (size_t)(stop - first);
     if (!count) return true;
-    if (!vv_occupancy_range(s->used,s->cap,first,stop,true)) return false;
+    if (runs ? !vv_occupancy_range(s->used, s->cap, first, stop, true) :
+               memchr(s->used + first, 0, stop - first) != NULL) return false;
     if (first == dest) return true;
     size_t distance = first < dest ? dest - first : first - dest;
     size_t exposed = distance < count ? distance : count;
     size_t incoming = dest < first ? dest : dest + count - exposed;
     size_t outgoing = dest < first ? stop - exposed : first;
-    if (!vv_occupancy_range(s->used,s->cap,incoming,incoming+exposed,false)) return false;
+    if (runs ? !vv_occupancy_range(s->used, s->cap, incoming, incoming+exposed, false) :
+               memchr(s->used + incoming, 1, exposed) != NULL) return false;
     unsigned char *data = s->data;
     memmove(data + dest * stride, data + first * stride, count * stride);
-    vv_occupancy_set(s->used,s->cap,outgoing,outgoing+exposed,false);
-    vv_occupancy_set(s->used,s->cap,incoming,incoming+exposed,true);
+    if (runs) {
+        vv_occupancy_set(s->used, s->cap, outgoing, outgoing+exposed, false);
+        vv_occupancy_set(s->used, s->cap, incoming, incoming+exposed, true);
+    } else {
+        memset(s->used + outgoing, 0, exposed);
+        memset(s->used + incoming, 1, exposed);
+    }
     return true;
 }
 
@@ -865,11 +938,12 @@ static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char 
 
 /* Rotate two initialized runs. Occupancy and owner identities stay with
    the same backing, and all refusal checks precede the first byte move. */
-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
-                                   uint64_t stop, size_t stride) {
+static inline bool vv_slots_rotate_mode(vv_slots *s, uint64_t first, uint64_t cut,
+                                        uint64_t stop, size_t stride, bool runs) {
     if (first > cut || cut > stop || stop > s->cap) return false;
     if (first == stop) return true;
-    if (!vv_occupancy_range(s->used,s->cap,first,stop,true)) return false;
+    if (runs ? !vv_occupancy_range(s->used, s->cap, first, stop, true) :
+               memchr(s->used + first, 0, stop - first) != NULL) return false;
     if (cut == first || cut == stop) return true;
     unsigned char *start = (unsigned char *)s->data + first * stride;
     size_t left = (cut-first) * stride, right = (stop-cut) * stride;
@@ -897,14 +971,36 @@ static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
     return true;
 }
 
+static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop, uint64_t dest, size_t stride) {
+    return vv_slots_move_within_mode(s, first, stop, dest, stride, false);
+}
+static inline bool vv_slots_move_within_runs(vv_slots *s, uint64_t first, uint64_t stop, uint64_t dest, size_t stride) {
+    return vv_slots_move_within_mode(s, first, stop, dest, stride, true);
+}
+static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut, uint64_t stop, size_t stride) {
+    return vv_slots_rotate_mode(s, first, cut, stop, stride, false);
+}
+static inline bool vv_slots_rotate_runs(vv_slots *s, uint64_t first, uint64_t cut, uint64_t stop, size_t stride) {
+    return vv_slots_rotate_mode(s, first, cut, stop, stride, true);
+}
+
 /* Generated typed moves call these after checking the source or destination. */
-static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+static inline void vv_slots_occupy_runs(vv_slots *s, size_t i) {
     vv_occupancy_set(s->used,s->cap,i,i+1,true);
     ++s->len;
 }
 
-static inline void vv_slots_vacate(vv_slots *s, size_t i) {
+static inline void vv_slots_vacate_runs(vv_slots *s, size_t i) {
     vv_occupancy_set(s->used,s->cap,i,i+1,false);
+    --s->len;
+}
+
+static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+    s->used[i] = 1;
+    ++s->len;
+}
+static inline void vv_slots_vacate(vv_slots *s, size_t i) {
+    s->used[i] = 0;
     --s->len;
 }
 
