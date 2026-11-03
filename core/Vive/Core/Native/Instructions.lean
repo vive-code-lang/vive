@@ -391,7 +391,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
     let elem ← elemType e i
     let operation := match op, ← e.typeAt i with
-      | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
+      | .init .., _ => "buffer_init"
+      | _, .slots _ => if e.runStores.contains elem then "slots_reserve_runs" else "slots_reserve"
+      | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
   | .shrinkTo i floor =>
     let elem ← elemType e i
@@ -462,7 +464,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return guarded (r i ++ ".len == 0") free
   | .sinit i n =>
     let elem ← elemType e i
-    return cond (e.layout.storeFunction elem "slots_init" ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
+    let init := if e.runStores.contains elem then "slots_init_runs" else "slots_init"
+    return cond (e.layout.storeFunction elem init ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
     return cond ("vv_slots_has(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>

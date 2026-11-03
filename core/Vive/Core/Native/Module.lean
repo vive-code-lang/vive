@@ -18,6 +18,7 @@ structure Module where
   fixedReads : Bool
   fpEnvironment : Bool
   admittedByteLoans : Bool
+  runStores : List Ty := []
 
 def procName (namePrefix : String) (names : List String) (name : String) :=
   namePrefix ++ "p_" ++ toString (names.idxOf name)
@@ -34,7 +35,26 @@ def Module.helperSymbols (m : Module) : String → String :=
       name := name ++ "_"
     return name
 
-def Module.lower (optimized : Optimizer.Program) (layout : Layout) (inputs : InputPlan)
+/-- A private store with bulk resident transfers can replace its flags with
+    an exact interval representation. An exposed record, foreign observer or
+    host-owned element keeps its existing physical layout. -/
+private def intervalStores (graph : Checked) (root : String) (layout : Layout) : List Ty := Id.run do
+  let some entry := graph.findProc? root | return []
+  unless entry.decl.args.all (fun s => s.ty.isScalar || s.ty.isByteView) do return []
+  if layout.recursiveDrops || graph.procs.any (·.decl.foreignSymbol.isSome) then return []
+  let mut stores := []
+  for p in graph.procs do
+    let slots := p.decl.slots.toArray
+    for ins in p.code do
+      let store : Option Nat := match ins with
+        | .step (.smoveWithin i ..) .. | .step (.srotate i ..) .. => some i
+        | _ => none
+      if let some i := store then
+        if let .slots ty := slots[i]!.ty then
+          if (layout.hostBinding ty).isNone && !stores.contains ty then stores := ty :: stores
+  return stores
+
+def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layout) (inputs : InputPlan)
     (observe freshBanks admittedByteLoans : Bool) : Result Module := do
   let graph := optimized.graph
   let mut widths := #[]
@@ -59,7 +79,7 @@ def Module.lower (optimized : Optimizer.Program) (layout : Layout) (inputs : Inp
   let faulty ← graph.faultingProcs
   return {
     graph, layout, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
-    admittedByteLoans, names := graph.procs.map (·.decl.name),
+    admittedByteLoans, runStores := intervalStores graph root layout, names := graph.procs.map (·.decl.name),
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 
 end Vive.Core.Native

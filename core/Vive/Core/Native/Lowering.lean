@@ -20,7 +20,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let layout ← match hostLayout with
     | some layout => pure layout
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
-  let module ← Module.lower optimized {layout with namePrefix} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans
+  let module ← Module.lower optimized root {layout with namePrefix} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans
   return ⟨module, Emitter.plan module optimized.procedures⟩
 
 def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)

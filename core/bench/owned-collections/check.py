@@ -181,9 +181,10 @@ def check_native(vive, native, tmp, sanitize):
     denials = ", ".join(f"{name}@{attempt}" for name, attempt in faults)
     print("native/reference: original allocation addresses, full hash collision, wrapped ring, table growth, "
           f"entry tickets and nested fault cleanup agree; denied every observed growth allocation: {denials}")
-    runtime = tmp / "slots-runtime"
-    run(cc, *flags, HERE / "slots_runtime.c", "-o", runtime)
-    run(runtime)
+    for fixture in ("slots_runtime", "slot_intervals"):
+        runtime = tmp / fixture
+        run(cc, *flags, HERE / (fixture + ".c"), "-o", runtime)
+        run(runtime)
     print("runtime: sparse layout, relocation and ownership checks passed")
 
 
