@@ -33,10 +33,12 @@ private theorem width_fits (n : Nat) : n < 2^(width n) := by
   · simp [width,zero]
   · simpa [width,zero] using (Nat.lt_log2_self (n := n))
 
-private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
-    (rb : readArg s b = .ok y) : (fn.eval x y).toNat ≤ binBound facts fn a b := by
-  have hx := arg_bound valid ra
-  have hy := arg_bound valid rb
+/-- A transfer needs only bounds and the identity of literal operands. This
+    applies equally to words read from a frame or from a checked expression. -/
+theorem binBound_sound {x y : UInt64} {fn : Bin}
+    (hx : x.toNat ≤ argBound facts a) (hy : y.toNat ≤ argBound facts b)
+    (left : ∀ k, a = .lit k → k = x) (right : ∀ k, b = .lit k → k = y) :
+    (fn.eval x y).toNat ≤ binBound facts fn a b := by
   have wide := full (fn.eval x y)
   let bits := width (max (argBound facts a) (argBound facts b))
   have xbits : x.toNat < 2^bits :=
@@ -72,8 +74,7 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
     cases b with
     | reg => exact wide
     | lit k =>
-      change Except.ok k = Except.ok y at rb
-      cases rb
+      cases right k rfl
       apply Nat.le_min.mpr ⟨wide,?_⟩
       simp only [IR.Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq]
       exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul_right _ hx)
@@ -84,8 +85,7 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
       rw [UInt64.toNat_shiftRight]
       exact Nat.le_trans (Nat.shiftRight_le ..) hx
     | lit k =>
-      change Except.ok k = Except.ok y at rb
-      cases rb
+      cases right k rfl
       simp only [binBound,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
         Nat.mod_mod,Nat.shiftRight_eq_div_pow]
       exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) hx)
@@ -94,8 +94,7 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
     cases a with
     | reg => exact wide
     | lit k =>
-      change Except.ok k = Except.ok x at ra
-      cases ra
+      cases left k rfl
       simp only [binBound]
       split
       · rename_i noWrap
@@ -104,6 +103,39 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
         exact Nat.le_trans (Nat.sub_le ..) hx
       · exact wide
   | ashr | mulHi => exact wide
+
+private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
+    (rb : readArg s b = .ok y) : (fn.eval x y).toNat ≤ binBound facts fn a b :=
+  binBound_sound (arg_bound valid ra) (arg_bound valid rb)
+    (fun _ e => by subst a; exact Except.ok.inj ra) (fun _ e => by subst b; exact Except.ok.inj rb)
+
+theorem binaryUpper_sound {x y : UInt64} (hx : x.toNat ≤ a) (hy : y.toNat ≤ b)
+    (left : ∀ k, l = some k → k = x) (right : ∀ k, r = some k → k = y) :
+    (fn.eval x y).toNat ≤ binaryUpper fn l r a b := by
+  let s : Slots := #[some (.word x),some (.word y)]
+  let facts := #[encode a,encode b]
+  have valid : Valid facts s := by
+    intro i code atSlot
+    cases i with
+    | zero =>
+      have same : encode a = code := Option.some.inj atSlot
+      subst code
+      exact encode_bound hx (full x)
+    | succ i =>
+      cases i with
+      | zero =>
+        have same : encode b = code := Option.some.inj atSlot
+        subst code
+        exact encode_bound hy (full y)
+      | succ i => rw [Array.getElem?_eq_none (by simp [facts] : facts.size ≤ i+1+1)] at atSlot; contradiction
+  unfold binaryUpper
+  apply bin_bound (s := s) valid
+  · cases h : l with
+    | none => rfl
+    | some k => rw [left k h]; rfl
+  · cases h : r with
+    | none => rfl
+    | some k => rw [right k h]; rfl
 
 private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
     (chosen : learned facts op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w := by

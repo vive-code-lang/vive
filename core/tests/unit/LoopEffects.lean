@@ -55,12 +55,13 @@ private def movedView : Bool := Id.run do
 
 private def separation : Bool := Id.run do
   let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
+  let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d #[0,1,2]
   let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3⟩⟩
   let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3⟩⟩
-  return windowSeparation d false a b == .proved &&
-    byteSeparation d true 0 1 == .guard 0 1 &&
-    byteSeparation d false 0 2 == .guard 0 2 &&
-    byteSeparation d true 0 2 == .proved && byteSeparation d true 2 2 == .unknown
+  return origins.windowSeparationAt 0 false a b == .proved &&
+    origins.separationAt 0 true 0 1 == .guard 0 1 &&
+    origins.separationAt 0 false 0 2 == .guard 0 2 &&
+    origins.separationAt 0 true 0 2 == .proved && origins.separationAt 0 true 2 2 == .unknown
 
 #guard separation
 
@@ -73,7 +74,7 @@ private def joinedWindows : Bool := Id.run do
     .step (.move 2 4) 5 5, .step (.move 3 4) 5 5,
     .step (.len 1 4) 6 6, .ret true, .ret false] [span "a",span "b",span "choice"]
   let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[2,3,4]
-  return b.separationAt p 2 false 2 3 == .proved &&
+  return b.separationAt 2 false 2 3 == .proved &&
     b.at? 5 4 == some ⟨.formal 0,none,some 4⟩ &&
     (b.at? 7 4).isNone
 

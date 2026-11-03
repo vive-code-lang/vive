@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Check.CallAccess
 
 namespace Vive.Core.Loops
 
@@ -29,11 +30,11 @@ private def common (a b : Option Backing) : Option Backing := do
 
 private abbrev Row := Array (Option Backing)
 
-structure Backings where
+structure Backings (p : CheckedProc) where
   private indices : Array (Option Nat)
   private rows : Array (Option Row)
 
-def Backings.at? (b : Backings) (pc slot : Nat) : Option Backing := do
+def Backings.at? (b : Backings p) (pc slot : Nat) : Option Backing := do
   let row ← (b.rows[pc]?).join
   let j ← (b.indices[slot]?).join
   (row[j]?).join
@@ -89,7 +90,7 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     can be derived. Each join can lose an exact offset, extent, or root once.
     A failed preflight preserves the original row, even if the callee's
     ordinary refusal replaces a descriptor at the very same destination. -/
-def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings := Id.run do
+def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
   let slots := p.decl.slots.toArray
   let selected := dependencies p wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
@@ -125,21 +126,42 @@ def Backing.apart (a b : Backing) : Bool :=
     ((fun x n y => decide (x+n ≤ y)) <$> a.offset <*> a.size <*> b.offset).getD false ||
     ((fun x n y => decide (x+n ≤ y)) <$> b.offset <*> b.size <*> a.offset).getD false)
 
+inductive Separation where
+  | proved
+  | guard (left right : Nat)
+  | unknown
+  deriving BEq, Inhabited, Repr
+
+structure Window where
+  slot : Nat
+  range : Option CallWindow := none
+
+private def Backing.project (b : Backing) (p : CheckedProc) (pc : Nat) : Option CallWindow → Backing
+  | none => b
+  | some w => {b with offset := (· + ·) <$> b.offset <*> word? p pc w.start, size := word? p pc w.count}
+
 /-- Read/write byte inputs are separated only under an admitted loan frame.
     Two readonly inputs can alias. For unresolved byte roots the target can
     test the actual view ranges before entering its optimized schedule. -/
-def Backings.separationAt (b : Backings) (p : CheckedProc) (pc : Nat)
-    (admittedByteLoans : Bool) (left right : Nat) : Separation := Id.run do
+def Backings.windowSeparationAt (b : Backings p) (pc : Nat)
+    (admittedByteLoans : Bool) (left right : Window) : Separation := Id.run do
   let slots := p.decl.slots.toArray
-  let byteViews := slots[left]!.ty.isByteView && slots[right]!.ty.isByteView
-  if let some x := b.at? pc left then
-    if let some y := b.at? pc right then
-      if x.apart y then return .proved
+  let byteViews := slots[left.slot]!.ty.isByteView && slots[right.slot]!.ty.isByteView
+  let relative := windowsApart left.range right.range
+  if left.slot == right.slot && relative then return .proved
+  if let some x := b.at? pc left.slot then
+    if let some y := b.at? pc right.slot then
+      if x.root == y.root && x.offset.isSome && x.offset == y.offset && relative then return .proved
+      if (x.project p pc left.range).apart (y.project p pc right.range) then return .proved
       if byteViews && admittedByteLoans then
         if let .formal a := x.root then
           if let .formal c := y.root then
             if ByteRanges.separateArgs p.decl a c || ByteRanges.separateArgs p.decl c a then return .proved
-  if left != right && byteViews then return .guard left right
+  if left.slot != right.slot && byteViews then return .guard left.slot right.slot
   return .unknown
+
+def Backings.separationAt (b : Backings p) (pc : Nat)
+    (admittedByteLoans : Bool) (left right : Nat) : Separation :=
+  b.windowSeparationAt pc admittedByteLoans ⟨left,none⟩ ⟨right,none⟩
 
 end Vive.Core.Loops

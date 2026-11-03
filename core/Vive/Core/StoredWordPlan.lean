@@ -42,6 +42,12 @@ def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
   | .order => 2
   | _ => wordMax
 
+/-- Apply the same checked word transfer to two abstract values. The bounds
+    array uses the encoded representation even when an input cap is zero. -/
+def binaryUpper (fn : Bin) (left right : Option UInt64) (a b : Nat) : Nat :=
+  let operand := fun (value : Option UInt64) i => (value.map fun n => (.lit n : Arg)).getD (.reg i)
+  binBound #[encode a,encode b] fn (operand left 0) (operand right 1)
+
 /-- The two result arms are the operands of an unsigned minimum. Exchanging
     only those arms recognizes the corresponding maximum. -/
 def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=

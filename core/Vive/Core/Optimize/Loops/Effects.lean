@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
-import Vive.Core.Check.CallAccess
 
 namespace Vive.Core.Loops
 
@@ -42,8 +41,10 @@ structure CallSummary where
   mayDiverge : Bool := false
   deriving Inhabited, Repr
 
-def CallSummary.pure (s : CallSummary) : Bool :=
-  !s.during.observable && s.during.reads == 0 && s.during.writes == 0 && s.during.descriptors == 0
+def CallSummary.readOnly (s : CallSummary) : Bool :=
+  !s.during.observable && s.during.writes == 0 && s.during.descriptors == 0
+
+def CallSummary.pure (s : CallSummary) : Bool := s.readOnly && s.during.reads == 0
 
 def CallSummary.total (s : CallSummary) : Bool :=
   s.success.isSome && s.refusal.isNone && !s.mayFault && !s.mayDiverge
@@ -255,13 +256,19 @@ private partial def visit (graph : Std.HashMap String CheckedProc) (inputs : Inp
   return known.insert name result
 
 structure EffectPlan where
+  private procedures : Thunk (Std.HashMap String CheckedProc)
   private summaries : Thunk Summaries
   private inputs : InputPlan
 
 def EffectPlan.build (graph : Checked) (inputs : InputPlan) : EffectPlan :=
-  ⟨Thunk.mk (fun _ =>
-    let byName := graph.proceduresByName
-    graph.procs.foldl (fun known p => visit byName inputs [] p.decl.name known) {}), inputs⟩
+  let procs := Thunk.mk fun _ => graph.proceduresByName
+  ⟨procs,Thunk.mk (fun _ =>
+    graph.procs.foldl (fun known p => visit procs.get inputs [] p.decl.name known) {}),inputs⟩
+
+def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
+
+def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List Nat) :=
+  plan.inputs.writes name args
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (unknown arity) (·.get)
@@ -284,43 +291,5 @@ def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : 
 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
   (plan.region p pcs).stableExtent slot
-
-inductive Separation where
-  | proved
-  | guard (left right : Nat)
-  | unknown
-  deriving BEq, Inhabited, Repr
-
-structure Window where
-  slot : Nat
-  range : Option CallWindow := none
-
-/-- A stable formal or an immutable local entry copy names the argument's
-    original backing. A projected call restores the saved parent on both exits. -/
-private def entryByteRoot (p : CheckedProc) (i : Nat) : Option Nat := do
-  let slots := p.decl.slots.toArray
-  let slot ← slots[i]?
-  guard slot.ty.isByteView
-  guard <| p.code.all fun ins => match ins with
-    | .step (.call _ _ args ws) .. => args.zipIdx.all fun (a,j) => a != i || ws.any (·.position == j)
-    | .step op .. => (primitive slots op true).stableExtent i
-    | _ => true
-  if i < p.decl.args.length then return i
-  let some (.input j) := slot.byteSource | none
-  return j
-
-def windowSeparation (p : CheckedProc) (admittedByteLoans : Bool) (a b : Window) : Separation := Id.run do
-  unless (p.decl.slots[a.slot]?).any (·.ty.isByteView) && (p.decl.slots[b.slot]?).any (·.ty.isByteView) do
-    return .unknown
-  if a.slot == b.slot then return if windowsApart a.range b.range then .proved else .unknown
-  if let some x := entryByteRoot p a.slot then
-    if let some y := entryByteRoot p b.slot then
-      if x == y then return if windowsApart a.range b.range then .proved else .unknown
-      if admittedByteLoans && (ByteRanges.separateArgs p.decl x y || ByteRanges.separateArgs p.decl y x) then
-        return .proved
-  return .guard a.slot b.slot
-
-def byteSeparation (p : CheckedProc) (admittedByteLoans : Bool) (left right : Nat) : Separation :=
-  windowSeparation p admittedByteLoans ⟨left,none⟩ ⟨right,none⟩
 
 end Vive.Core.Loops
