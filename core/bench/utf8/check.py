@@ -37,6 +37,13 @@ def corpus(path):
                 for retained in range(1,len(data)):
                     put('truncated-owner',prefix+data[:retained],True)
                     put('invalid-owner',prefix+data[:retained]+b'\xff',True)
+        # Substitute every octet at every position in complete and split
+        # eight-byte regions, with restricted UTF-8 leads on both sides.
+        for text in ('AéB🙂星çCDE', 'ࠀ퟿𐀀', '􏿿éΩA', 'abcdefgh🙂', 'é'*8):
+            sample=text.encode()
+            for i in range(len(sample)):
+                for byte in range(256):
+                    put('window', sample[:i]+bytes([byte])+sample[i+1:])
         rng=random.Random(48715)
         for i in range(2200):
             data=bytes(rng.randrange(256) for _ in range(rng.randrange(32)))

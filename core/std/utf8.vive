@@ -1,5 +1,66 @@
+import word_byte_search.vive
 import byte_vector.vive
 import utf8_scalar.vive
+
+# Test a complete eight-byte transition from a scalar boundary back to one.
+# Each lead requires one, two or three following continuation positions.
+# A negative result asks the ordinary scalar state machine for the stop.
+private proc utf8_complete_window in val window:word ok = err =
+  locals high:word six:word five:word four:word lead:word wide:word longest:word need:word cont:word x:word y:word bad:word allowed:word exceptional:word at_e0:word at_ed:word at_f0:word at_f4:word
+  and high window 0x8080808080808080
+  eq high 0 -> accept classify
+classify:
+  shl six window 1
+  and lead high six
+  shl five window 2
+  and wide lead five
+  shl four window 3
+  and longest wide four
+  shr need lead 8
+  shr x wide 16
+  or need need x
+  shr x longest 24
+  or need need x
+  xor cont high lead
+  eq need cont else replay
+  and x lead 0x80
+  and y wide 0x8080
+  or x x y
+  and y longest 0x808080
+  or x x y
+  eq x 0 else replay
+  # Leads C0, C1 and F5..FF cannot encode a Unicode scalar.
+  call word_byte_at_least_lanes window 0xc2c2c2c2c2c2c2c2 allowed ?
+  and x allowed lead
+  eq x lead else replay
+  eq wide 0 -> accept long
+long:
+  call word_byte_at_least_lanes window 0xf5f5f5f5f5f5f5f5 exceptional ?
+  eq exceptional 0 else replay
+  call word_byte_equal_lanes window 0xe0e0e0e0e0e0e0e0 at_e0 ?
+  call word_byte_equal_lanes window 0xedededededededed at_ed ?
+  call word_byte_equal_lanes window 0xf0f0f0f0f0f0f0f0 at_f0 ?
+  call word_byte_equal_lanes window 0xf4f4f4f4f4f4f4f4 at_f4 ?
+  shr at_e0 at_e0 8
+  shr at_ed at_ed 8
+  shr at_f0 at_f0 8
+  shr at_f4 at_f4 8
+  and x at_e0 five
+  xor bad x at_e0
+  and y at_ed five
+  or bad bad y
+  or four four five
+  and x at_f0 four
+  xor x x at_f0
+  or bad bad x
+  and y at_f4 four
+  or bad bad y
+  eq bad 0 -> accept replay
+accept:
+  return ok
+replay:
+  return err
+end
 
 # Validate the prefix held in a big-endian word. Both byte descriptors use
 # this state machine. A scalar straddling a nonfinal window is retried at its
@@ -7,6 +68,13 @@ import utf8_scalar.vive
 # the malformed subsequence, or zero for truncation at the actual input end.
 private proc utf8_window in val window:word val room:word used?:word error?:word ok = used err = used error
   locals limit:word left:word lead:word width:word low:word high:word mask:word step:word shift:word consumed:word byte:word
+  le 8 room -> block scalar_entry
+block:
+  call utf8_complete_window window -> eight scalar_entry
+eight:
+  set used 8
+  return ok
+scalar_entry:
   select.lt limit room 8 room 8
   set used 0
 scan:
