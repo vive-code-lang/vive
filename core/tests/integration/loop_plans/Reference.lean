@@ -16,7 +16,7 @@ private def word (n : Nat) : Option Reference.Value := some (.word n.toUInt64)
     together, and last-lane scalar writebacks read the pre-commit snapshot. -/
 private def commitGroup (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (m : Memory) :
     Option (Machine.Frame × Memory) := do
-  let width := Loops.Lanes.groupWidth
+  let width := plan.groupWidth
   let input := fun k => (⟨frame.slots,m,plan.cursors,k⟩ : Loops.Lanes.Inputs)
   let prepared ← (List.range width).mapM fun k => do
     let w ← plan.body.write? (input k)
@@ -60,12 +60,12 @@ private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.P
   let mut advanced := 0
   let mut checkpoint := entry
   let mut published := m
-  while advanced + Loops.Lanes.groupWidth ≤ count do
+  while advanced + plan.groupWidth ≤ count do
     let some (next, memory) := commitGroup plan checkpoint published | break
     checkpoint := next
     published := memory
-    advanced := advanced + Loops.Lanes.groupWidth
-  require (advanced == first / Loops.Lanes.groupWidth * Loops.Lanes.groupWidth) "wrong restart point"
+    advanced := advanced + plan.groupWidth
+  require (advanced == first / plan.groupWidth * plan.groupWidth) "wrong restart point"
   let (after, resumed) ← IO.ofExcept (Machine.exec program {} (32*count+8) checkpoint [] published)
   let .returned resumedOk resumedSlots := after | throw (IO.userError "group resume faulted")
   require (resumedOk == ok && resumed.regions.map (·.data) == result.regions.map (·.data))
@@ -228,14 +228,16 @@ def main (args : List String) : IO Unit := do
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing sum loop")
   let some plan := planAt program p r |
     throw (IO.userError "checked sum has no grouped plan")
-  let w := Loops.Lanes.groupWidth
-  for n in [0,1,w-1,w,w+1,2*w+1] do
-    for bad in [0,n/2,n-1,n] do
-      for marker in [false,true] do
-        for short in [false,true] do checkSum program p plan n bad marker short
+  for width in [4,16,32] do
+    let batch := plan.withBatch 16 (some width)
+    let w := batch.groupWidth
+    for n in [0,1,w-1,w,w+1,2*w+1] do
+      for bad in [0,n/2,n-1,n] do
+        for marker in [false,true] do
+          for short in [false,true] do checkSum program p batch n bad marker short
   checkWindows
   checkCyclicHomes
   checkEffectful source
   checkNested source
   checkConditionalMarker source
-  IO.println "Matched 102 guarded sums, both window refusals, nested mappers and allocating refusal prefixes."
+  IO.println "Matched guarded sums at three commit widths, both window refusals, nested mappers and allocating refusal prefixes."

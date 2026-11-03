@@ -62,6 +62,7 @@ structure Recipe where
   guards : Option (List String) := none
   dimensions : Array Affine.Dimension := #[]
   preflight : Option (Nat × Array Span) := none
+  tiling : Option (Nat × List (Nat × Nat)) := none
 
 private def location (p : CheckedProc) (pc : Nat) :=
   (p.decl.body[pc]?.map (·.location)).getD p.decl.location
@@ -76,27 +77,30 @@ private def workJSON (w : Work) := object [
   ("arithmetic", encode w.arithmetic), ("loads", encode w.loads), ("stores", encode w.stores),
   ("branches", encode w.branches), ("calls", encode w.calls), ("conversions", encode w.conversions)]
 
-private def costJSON (c : Cost) (prices : Prices) := Id.run do
-  let q := c.quote prices
-  return object [("scalar",workJSON c.scalar),("scalarGroup",workJSON c.scalarGroup),("dispatch",workJSON c.dispatch),("group",workJSON c.grouped),("entry",workJSON c.entry),
+private def costJSON (c : Cost) (q : Quote) :=
+  object [("scalar",workJSON c.scalar),("scalarGroup",workJSON c.scalarGroup),("dispatch",workJSON c.dispatch),("group",workJSON c.grouped),("entry",workJSON c.entry),
     ("recovery",workJSON c.recovery),("width",encode c.lanes),("trips",encode c.trips),
     ("breakEven",encode q.breakEven),("groupSaving",encode q.groupSaving),
-    ("setup",encode q.setup),("growthBytes",encode q.growthBytes)]
+    ("setup",encode q.setup),("growthBytes",encode q.growthBytes),("score",encode q.score),
+    ("observedWork",encode (q.observedWork.map fun (scalar,planned) => [scalar,planned]))]
 
 private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Selection) (describe : Offer → Recipe)
     (i : Nat) (o : Offer) : JsonOutput.Value :=
   let recipe := describe o
   let domain := if recipe.dimensions.isEmpty then [] else
     [("rank",encode recipe.dimensions.size), ("dimensions",encode (recipe.dimensions.map dimensionJSON))]
+  let tiling := recipe.tiling.toList.map fun (width,prices) => ("tiling",object [
+    ("width",encode width),("candidates",encode (prices.map fun (w,cost) =>
+      object [("width",encode w),("price",encode cost)]))])
   let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [
     ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
       object (spanFields slot span ++ [("access",encode (spanAccess p span)),
         ("location",encode (location p span.pc)), ("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
-  object (domain ++ preflight ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
-    ("kind", encode (name o.kind)), ("recipe", encode recipe.label),
+  object (domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
+    ("kind", encode (name o.kind)), ("index", encode o.index), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (o.targets.map name)), ("disposition", encode (name (selection.dispositionAt i))),
-    ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.prices)])
+    ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.quotes[i]!)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a
     child or a sibling loop even though its own entry is in a different region. -/
@@ -188,7 +192,7 @@ def text (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Select
     let o := s.offers[i]
     let recipe := describe o
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
-    let q := o.cost.quote s.prices
+    let q := s.quotes[i]!
     lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then

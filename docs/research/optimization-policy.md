@@ -1,6 +1,24 @@
 # Designing Core optimizations and standard-library representations
 
-**Design proposal.** Keep Core's checked procedure graph, scalar SSA, typed places, reference executor and public outcomes. Extend the facts that an optimization can ask for and the alternatives its planner can compare. The standard library owns the meaning and invariants of its operations. Core establishes when a cheaper physical implementation has the same observations. Target policy chooses among the legal implementations. The source audit below uses revision `175438f0e`. The published execution comparison used compiler `e4c1f3dd8`. [Checked IR](../../core/Vive/Core/SSA/IR.lean) · [Current pipeline](../../core/Vive/Core/Optimize/Pipeline.lean) · [Native and compiler measurements](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md)
+**Implementation and design.** Core retains the checked procedure graph, scalar SSA, typed places and reference executor. The optimizer queries that graph before selecting the physical operations described below. The standard library owns the meaning and invariants of its operations. Core establishes when a cheaper physical implementation has the same observations. Target policy chooses among the legal implementations. The source audit below uses revision `175438f0e`. The published execution comparison used compiler `e4c1f3dd8`. [Checked IR](../../core/Vive/Core/SSA/IR.lean) · [Current pipeline](../../core/Vive/Core/Optimize/Pipeline.lean) · [Native and compiler measurements](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md)
+
+## Using the implementation
+
+Use `lake exe vive loops FILE ROOT --target c --json` from Core to inspect each concrete procedure and backend profile. The report includes the checked entry and continuations, eligible and rejected offers, estimated setup, group, replay and growth costs, the break-even trip count, and selected regions. For affine tiles it lists the priced sizes and the selected width. It also shows the private calling contexts, observable default ranges at fresh allocations and indexed-storage element types using interval membership. The Rust report uses `--target rust`. [Optimizer pipeline](../../core/Vive/Core/Optimize/Pipeline.lean) · [Plan selection](../../core/Vive/Core/Optimize/Loops/Select.lean)
+
+The portable price model counts issued operations. To price an actual workload, pass the same `VIVE_LOOP_PROFILE=/absolute/path/profile.json` environment variable to `vive loops`, `nativeC export` or `nativeRust export`. It also applies to their multi-export paths. Use the concrete `plan.instance`, offer `entry`, `kind` and `index` from the report on the compiler revision used to collect the counts. For a speculative lane plan, an optional site `width` identifies one commit width. This example represents an observed bypass on every entry to a checked summation loop.
+
+```json
+[{"procedure":"sum_range","target":"c","sites":[{"entry":1,"kind":"lanes","index":0,"counts":{
+  "entries":64,"attempts":64,"committedGroups":0,"rejectedGroups":0,"replaySteps":0,"scalarSteps":64
+}}]}]
+```
+
+`entries` pays for dispatch on every encounter. `attempts` counts entries that reach setup, including an unsuccessful preflight. Every committed or rejected group pays for its grouped operations. `replaySteps` counts the actual scalar prefix of rejected groups. `scalarSteps` counts all remaining scalar iterations, including tails. The report's `observedWork` gives modeled scalar and planned work on those observations in that order. The clock for native execution is measured separately.
+
+Each row optionally accepts `growthBytes` for a procedure-wide emitted-code budget and `prices` with integer `load`, `store`, `branch`, `call`, `convert` and `instructionBytes` costs. The optional `tileTarget` specifies `vectorBytes`, `lineBytes`, `availableBytes` and `vectorRegisters`. These set the memory geometry for tiling and the register size used to price lanes. For checked groups, `laneWidths` can offer smaller commits or up to two physical vectors per commitment. Ordinary fitted regions stream their admitted prefix. Native floating-point vector support still depends on the target ISA and observable arithmetic profile. Dependence and range certificates are shared by the legal positive tile sizes. [Affine scheduling](../../core/Vive/Core/Optimize/Loops/Affine/Schedule.lean) · [Pricing](../../core/Vive/Core/Optimize/Loops/Pricing.lean)
+
+The fresh-owner analysis follows moved storage and checked call exits. An overwrite allocation can skip all default stores, or retain zeroing for a sparse set of observed words before any branch can replace them. The allocator profile defines which physical route represents the same allocation attempt. Checked bit demand can narrow a physical read across private call exits. C and Rust both test the original logical footprint. The shared library scan can stop at the first mismatch or accept a complete UTF-8 block. Interleaved integer recurrences keep independent channels in registers. Closed indexed storage can use exact occupied intervals and materialize flags when holes become fragmented. The library owns growth, collision and sorting policy. [Initialization](../../core/Vive/Core/Optimize/Initialization.lean) · [Call and bit demand](../../core/Vive/Core/Optimize/BitDemand/Calls.lean) · [Channel recurrences](../../core/Vive/Core/Optimize/Loops/Channels.lean) · [UTF-8 qualification](../../core/bench/utf8/README.md) · [Sort calibration](../../benchmarks/studies/stdlib/order_crossover/README.md)
 
 ## Decision boundaries
 
@@ -39,7 +57,7 @@ quote(plan, target, context, goal)            → runtime estimate, emitted byte
 
 The query result distinguishes an unconditional fact, a fact available inside a guard's scope, and unknown. Preflight, success and refusal use their own SSA edge arguments. A candidate owns the fallback PC and those arguments, the last committed iteration, and the state needed to resume there. A lowering backend consumes this plan. The library owns any abstract-state transitions on which the proof relies. A Surface wrapper supplies its normal checked result domains through the same call interface. Any removal of a result-domain check needs a proved provider postcondition. The equally guarded handwritten Core AV1 wrapper is the control for this boundary. [Guarded Core control](../../surface/tests/libraries/borrowed-bytes/av1/costs/control.vive) · [Current call summaries](../../core/Vive/Core/Optimize/Loops/Effects.lean)
 
-## What the current implementation decides
+## Decisions in the audited baseline
 
 | Current decision | Assessment | Proposed decision |
 |---|---|---|

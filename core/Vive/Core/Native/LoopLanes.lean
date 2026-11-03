@@ -14,13 +14,14 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
   match r.op with
   | .xor => storageBits cap
   | .add =>
-    let bits := storageBits (cap * groupWidth)
+    let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
 /-- Emit a fixed-width pure validation loop and a separate commit. Source
 and destination spans use real backing addresses. The original header follows
 this fragment with the complete state of the first uncommitted iteration. -/
 private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+  let groupWidth := plan.groupWidth
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,

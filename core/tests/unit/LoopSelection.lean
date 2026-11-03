@@ -40,3 +40,10 @@ private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
                              entry := {branches := 4}, lanes := 4}
 #guard batch.quote.breakEven == some 8
 #guard ({batch with trips := some 4}.quote.score < 0) && ({batch with trips := some 8}.quote.score > 0)
+
+-- Failed speculation and the actually replayed prefix have different costs.
+-- The first trace commits 32 groups. The second refuses in its first lap
+-- every time, so the grouped candidate loses even with the same entry count.
+private def checkedBatch : Cost := {batch with recovery := {loads := 4}, dispatch := {branches := 1}}
+#guard (checkedBatch.quoteHistory {} ⟨8,8,32,0,0,0⟩).observedWork == some (128,72)
+#guard (checkedBatch.quoteHistory {} ⟨8,8,0,8,8,0⟩).observedWork == some (8,56)

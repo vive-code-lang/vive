@@ -110,7 +110,7 @@ structure Program extends CallPlan where
 
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
-def run (graph : Checked) (root : String) (freshBanks := true) : Result Program := do
+def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) : Result Program := do
   let retained := if graph.procs.any (fun q => q.code.any fun i => i matches .step (.call ..) ..)
     then InputPlan.analyze graph else {}
   let mut bounds : Std.HashMap String (Array Bool) := {}
@@ -138,6 +138,9 @@ def run (graph : Checked) (root : String) (freshBanks := true) : Result Program 
     plan called.graph byName inputs effects storage wordInputs demands w info (bounds.get! w.proc.decl.name)
   let procedures := procedures.map fun w =>
     {w with inlineCalls := ContextCalls.hints specialized.choices w.proc, callContext := specialized.choices[w.proc.decl.name]?}
+  let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
+    let policies := policy.getD w.proc.decl.name {}
+    {w with loops := {w.loops with policies}}
   return ⟨called,inputs,procedures⟩
 
 end Vive.Core.Optimizer

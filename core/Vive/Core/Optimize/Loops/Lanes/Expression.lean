@@ -7,8 +7,6 @@ import Vive.Core.Optimize.Loops.Lanes.Access
 
 namespace Vive.Core.Loops.Lanes
 
-def groupWidth : Nat := 16
-
 inductive Value where
   | literal (word : UInt64)
   | input (slot : Nat)

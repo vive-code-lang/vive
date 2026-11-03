@@ -50,22 +50,27 @@ private def priceTile (r : Region) (kind : Kind) (t : TileTarget) (width : Nat) 
   average (literalCount r.columns) cols <|
     average (if kind == .strip then none else literalCount r.rows) rows cost
 
-def Region.tileWidth (r : Region) (kind : Kind) (t : TileTarget := {}) : Nat := Id.run do
-  unless kind == .tile || kind == .strip do return 1
+/-- Evaluate the scalar and subvector shapes, full vectors, cache-line
+    multiples and a known short dimension. All use the same dependence
+    certificate. Only their physical working sets and tails differ. -/
+def Region.tilePrices (r : Region) (kind : Kind) (t : TileTarget := {}) : List (Nat × Nat) := Id.run do
+  unless kind == .tile || kind == .strip do return [(1,0)]
   let elem := max 1 <| r.stages.foldl (fun w s => s.accesses.foldl (fun n a => max n a.width) w) 0
   let bound := if kind == .strip then r.caps.columns else
     [r.caps.rows,r.caps.columns].reduceOption.foldl (fun m n => some ((m.map (min n)).getD n)) none
   let fit := fun n => max 1 <| bound.elim n (min n)
   let line := max 1 (t.lineBytes / elem)
   let vector := max 1 (t.vectorBytes / elem)
-  let candidates := ([1,vector,line/2,line,line*2] ++ bound.toList.filter (· ≤ line*2)).map fit
-  let mut best := 1
-  let mut price := priceTile r kind t best
-  for width in candidates.eraseDups do
-    let next := priceTile r kind t width
-    if next < price || (next == price && width < best) then
-      best := width
-      price := next
-  return best
+  let lanes := (List.range (vector.log2+1)).map fun k => 2^k
+  let widths := (lanes ++ [vector,line/2,line,line*2] ++ bound.toList.filter (· ≤ line*2)).map fit
+  return widths.eraseDups.map fun width => (width,priceTile r kind t width)
+
+def Region.tileWidth (r : Region) (kind : Kind) (t : TileTarget := {}) : Nat :=
+  let costs := r.tilePrices kind t
+  (costs.foldl (fun best next =>
+    if next.2 < best.2 || (next.2 == best.2 && next.1 < best.1) then next else best) costs.head!).1
+
+def Plan.forTarget (p : Plan proc) (t : TileTarget) : Plan proc :=
+  p.withBlock (max 1 (p.toRegion.tileWidth p.kind t)) (by omega)
 
 end Vive.Core.Loops.Affine

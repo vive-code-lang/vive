@@ -14,8 +14,9 @@ def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
     | _ => none
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
-    (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none) : Result Lowering := do
-  let optimized ← Optimizer.run graph root freshBanks
+    (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
+    (policy : Loops.PolicyFile := {}) : Result Lowering := do
+  let optimized ← Optimizer.run graph root freshBanks policy
   let graph := optimized.graph
   let layout ← match hostLayout with
     | some layout => pure layout

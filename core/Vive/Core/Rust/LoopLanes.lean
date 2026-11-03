@@ -22,6 +22,7 @@ private def fittedSlice (plan : Plan p) (s : Span) : String :=
 reductions. Slice each fitted window once so iteration inside a group has
 the same established bounds as the C lowering. -/
 private def renderReads (plan : Plan p) : String := Id.run do
+  let groupWidth := plan.groupWidth
   let exprs : Syntax := {
     word := arg, binary := binaryExpr, compare := comparison,
     choose := fun c x y => "if " ++ c ++ " { " ++ x ++ " } else { " ++ y ++ " }",

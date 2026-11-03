@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.LoopProfile
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Compiler.ServiceC
@@ -7,12 +8,12 @@ import Vive.Core.Reference.WordEntry
 
 namespace Vive.Compiler
 
-def executable (p : Core.Checked) (observe := false) : Frontend.Result C.TranslationUnit := do
+def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) : Frontend.Result C.TranslationUnit := do
   discard <| p.entry "main"
   if observe || Service.selected p then
     return ← Service.executable (← p.reachable "main")
   Core.Reference.checkMain p
-  let entry ← Core.renderExport p "main" "vive_core_main" [] .external
+  let entry ← Core.renderExport p "main" "vive_core_main" [] .external policy
   return { entry.unit with
     declarations := entry.unit.declarations ++ ["#include <inttypes.h>", "#include <stdio.h>"],
     definitions := entry.unit.definitions ++ [C.function "int main(void)"
@@ -23,8 +24,9 @@ abbrev Exporter := String → String → C.Placement → Frontend.Result C.Expor
 
 /-- Specialize reachable procedures for each export. Exports from one checked
     region share its instance and table analysis without sharing host grants. -/
-def exporter (p : Core.Checked) (symbols trusted valueRoots : List String) : Frontend.Result Exporter := do
-  Core.prepareExports p trusted (symbols.length > 1) valueRoots
+def exporter (p : Core.Checked) (symbols trusted valueRoots : List String)
+    (policy : Core.Loops.PolicyFile := {}) : Frontend.Result Exporter := do
+  Core.prepareExports p trusted (symbols.length > 1) valueRoots policy
 
 
 end Vive.Compiler

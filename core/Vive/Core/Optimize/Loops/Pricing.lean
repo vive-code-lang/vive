@@ -55,6 +55,18 @@ structure Cost where
   expandedInstructions : Nat := 0
   deriving Inhabited, Repr
 
+/-- Counts from the same target and concrete offer. Scalar steps include
+    tails and bypassed entries. Replay steps count the observed scalar prefix
+    of a rejected group, including the first refusal. -/
+structure History where
+  entries : Nat
+  attempts : Nat
+  committedGroups : Nat
+  rejectedGroups : Nat
+  replaySteps : Nat
+  scalarSteps : Nat
+  deriving Inhabited, Repr
+
 structure Quote where
   groupSaving : Int
   breakEven : Option Nat
@@ -62,6 +74,7 @@ structure Quote where
   setup : Nat
   recovery : Nat
   growthBytes : Int
+  observedWork : Option (Nat × Nat) := none
   deriving Inhabited, Repr
 
 /-- Compare like units (1024ths of an issued operation per scalar iteration).
@@ -71,12 +84,30 @@ def Cost.quote (c : Cost) (p : Prices := {}) : Quote := Id.run do
   let width := max 1 c.lanes
   let entry := c.entry.units p
   let saving := (width * c.scalar.units p + c.scalarGroup.units p : Int) - c.grouped.units p
-  let breakEven := if saving > 0 then some (width * (entry / saving.toNat + 1)) else none
+  let breakEven := if saving > 0 then some (width * ((entry + c.dispatch.units p) / saving.toNat + 1)) else none
   let score := match c.trips with
     | some 0 => 0
     | some n => ((n / width : Nat) * saving - entry - c.dispatch.units p) * 1024 / (n : Int)
     | none => saving * 1024 / (width : Int)
-  return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes⟩
+  return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes,none⟩
+
+/-- Charge scalar work on the paths that actually ran. Common tail work
+    cancels in the score. A failed group pays its speculation and actual
+    scalar replay. The entry predicate is charged on both outcomes. -/
+def Cost.quoteHistory (c : Cost) (p : Prices) (h : History) : Quote := Id.run do
+  let q := c.quote p
+  let width := max 1 c.lanes
+  let unit := c.scalar.units p
+  let scalar := (width * unit + c.scalarGroup.units p) * h.committedGroups +
+    (h.scalarSteps + h.replaySteps) * unit
+  let replay := if q.recovery == 0 then h.replaySteps * unit else
+    (h.replaySteps * q.recovery + width - 1) / width
+  let planned := h.entries * c.dispatch.units p + h.attempts * c.entry.units p +
+    (h.committedGroups + h.rejectedGroups) * c.grouped.units p + replay + h.scalarSteps * unit
+  let steps := max 1 (h.committedGroups * width + h.scalarSteps + h.replaySteps)
+  return {q with
+    score := ((scalar : Int) - planned) * 1024 / (steps : Int)
+    observedWork := some (scalar,planned)}
 
 /-- Work performed by original checked instructions when pricing a replacement
     of an entire region. Moves and jumps are free in the coalesced frame. -/

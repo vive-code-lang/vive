@@ -42,7 +42,7 @@ private structure Module where
 /-- Bind the admitted worker ABI before qualifying any loop exit. Inspection
     and emission consume the same prepared definitions in callee-first order. -/
 private def planModule (program : Checked) (lower : String → Result Checked)
-    (name : String) (goal : Loops.Goal) : Result Module := do
+    (name : String) (goal : Loops.Goal) (policy : Loops.PolicyFile) : Result Module := do
   let root ← program.procedure name
   let outputs ← root.decl.hostEntryResults true
   if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
@@ -50,7 +50,7 @@ private def planModule (program : Checked) (lower : String → Result Checked)
   let concrete ← lower name
   let results ← EntryResults.make root.decl outputs
   let order ← admission concrete name entryTypes
-  let optimized ← Optimizer.run concrete name
+  let optimized ← Optimizer.run concrete name (policy := policy)
   let graph := optimized.graph
   let schema := HostView.schema graph.records (optimized.procedures.flatMap (·.proc.decl.slots.map (·.ty)))
   let generic := !schema.isEmpty
@@ -96,8 +96,8 @@ private def planModule (program : Checked) (lower : String → Result Checked)
   return ⟨concrete,schema,definitions⟩
 
 private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
-    (goal : Loops.Goal) (name : String) : Result String := do
-  let prepared ← planModule program lower name goal
+    (goal : Loops.Goal) (policy : Loops.PolicyFile) (name : String) : Result String := do
+  let prepared ← planModule program lower name goal policy
   let tableWords := tables.words prepared.concrete
   let mut sections : List (Reference × Source) := []
   for d in prepared.definitions do
@@ -116,21 +116,22 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
   return String.intercalate "\n" (header :: (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema]) ++ code)
 
 def emit (program : Checked) (name : String) : Result String :=
-  emitUsing program (lowerKeys program ·) .empty .speed name
+  emitUsing program (lowerKeys program ·) .empty .speed {} name
 
 /-- Inspect the same admitted concrete workers and ABI-qualified choices
     used by the safe Rust exporter before unused symbols are pruned. -/
-def plansFor (p : Checked) (root : String) (goal := Loops.Goal.speed) (concrete : Option Checked := none) :
+def plansFor (p : Checked) (root : String) (goal := Loops.Goal.speed) (concrete : Option Checked := none)
+    (policy : Loops.PolicyFile := {}) :
     Result (List (Optimizer.Procedure × Loops.Selection)) := do
   let lower := concrete.elim p.reachable (fun graph _ => pure graph)
-  let prepared ← planModule p lower root goal
+  let prepared ← planModule p lower root goal policy
   return prepared.definitions.toList.map fun d => (d.emitter.plan, d.emitter.selected)
 
 /-- Each source group checks its declarations once. Independently emitted
     roots can share the source's lazy, name-independent table results. -/
-def prepareWithGoal (p : Checked) (multipleEntries : Bool) (goal : Loops.Goal) : String → Result String :=
+def prepareWithGoal (p : Checked) (multipleEntries : Bool) (goal : Loops.Goal) (policy : Loops.PolicyFile := {}) : String → Result String :=
   let tables := PreparedTables.forExports p multipleEntries
-  emitUsing p p.reachable tables goal
+  emitUsing p p.reachable tables goal policy
 
 def prepare (p : Checked) (multipleEntries : Bool) : String → Result String :=
   prepareWithGoal p multipleEntries .speed

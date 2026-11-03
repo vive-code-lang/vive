@@ -151,6 +151,7 @@ test-core-loop-integration:
 	$(PYTHON) core/tests/integration/loop_qualification/overlap.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/loop_plans/motion.py
 	$(PYTHON) core/tests/integration/ordered_loops.py
+	$(PYTHON) core/tests/integration/loop_profile.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/typed_lanes/check.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/channel_recurrences/check.py
 	$(PYTHON) core/tests/integration/loop_report.py

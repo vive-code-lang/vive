@@ -178,6 +178,11 @@ structure Plan (p : CheckedProc) extends Region where
   blockPositive : 0 < blockSize
   legality : ∀ q ∈ toRegion.problems kind, Empty q
 
+/-- The dependence problems describe execution order independently of the
+    positive strip size. A target may reuse the certificate for another size. -/
+def Plan.withBlock (p : Plan proc) (n : Nat) (positive : 0 < n) : Plan proc :=
+  {p with blockSize := n, blockPositive := positive}
+
 def Plan.dimensions (plan : Plan p) := plan.toRegion.dimensions
 
 /-- Bound the number of systems before constructing any. Grouping by the

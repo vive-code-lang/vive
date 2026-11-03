@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Pricing
 
 namespace Vive.Core.Loops
 
 inductive Target where | c | rust
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Hashable, Repr, Inhabited
 
 inductive Goal where | speed | size
   deriving BEq, Repr, Inhabited
@@ -43,13 +44,32 @@ inductive Disposition where
   | selected | target | unavailable | cost | budget | overlap
   deriving BEq, Repr, Inhabited
 
+abbrev Histories := Std.HashMap (Nat × Kind × Nat × Option Nat) History
+
+structure Policy where
+  prices : Prices := {}
+  growthBytes : Option Nat := none
+  histories : Histories := {}
+  laneWidths : List Nat := []
+  tileTarget : Option Affine.TileTarget := none
+  deriving Inhabited
+
+structure Policies where
+  c : Policy := {}
+  rust : Policy := {}
+  deriving Inhabited
+
+abbrev PolicyFile := Std.HashMap String Policies
+
 structure Selection where
   prices : Prices := {}
   offers : Array Offer := #[]
+  quotes : Array Quote := #[]
   chosen : Array Offer := #[]
   dispositions : Array Disposition := #[]
   private entries : Std.HashMap Nat Offer := {}
   private coverage : Std.HashSet Nat := {}
+  tileTarget : Option Affine.TileTarget := none
   deriving Inhabited
 
 def Selection.offerAt? (s : Selection) (pc : Nat) := s.entries[pc]?
@@ -118,12 +138,12 @@ private def pareto (alternatives : Array Alternative) (budget limit : Nat) : Arr
     else bounded := bounded.push a
   return bounded
 
-private def withinBudget (rows : Array Interval) (offers : Array Offer) (prices : Prices)
+private def withinBudget (rows : Array Interval) (quotes : Array Quote)
     (budget : Nat) : List Nat := Id.run do
   let mut frontiers : Array (Array Alternative) := #[#[{}]]
   for h : i in [:rows.size] do
     let row := rows[i]
-    let bytes := (offers[row.offer]!.cost.quote prices).growthBytes.toNat
+    let bytes := quotes[row.offer]!.growthBytes.toNat
     let mut alternatives := frontiers[i]!
     for previous in frontiers[predecessor rows i row.start]! do
       if previous.bytes + bytes ≤ budget then
@@ -135,7 +155,7 @@ private def withinBudget (rows : Array Interval) (offers : Array Offer) (prices 
     best disjoint children. A tied score retains the earlier selection. -/
 def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Offer)
     (available : Offer → Bool := fun _ => true) (prices : Prices := {})
-    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) : Selection := Id.run do
+    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) (histories : Histories := {}) : Selection := Id.run do
   if offers.isEmpty then return {}
   -- The whole body and any expanded helpers contribute to the original
   -- footprint. A caller with a deployment byte budget can override it.
@@ -144,9 +164,13 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
     offers.foldl (fun n o => max n (max (o.cost.scalar.units prices) (source + o.cost.expandedInstructions))) source)
   let mut reasons := Array.replicate offers.size Disposition.overlap
   let mut rows := #[]
+  let mut quotes := #[]
   for h : i in [:offers.size] do
     let o := offers[i]
-    let quote := o.cost.quote prices
+    let known := if histories.isEmpty then none else
+      histories[(o.entry,o.kind,o.index,some o.cost.lanes)]? <|> histories[(o.entry,o.kind,o.index,(none : Option Nat))]?
+    let quote := known.elim (o.cost.quote prices) (o.cost.quoteHistory prices)
+    quotes := quotes.push quote
     let score := quote.rank goal
     if !o.targets.contains target then reasons := reasons.set! i .target
     else if !available o then reasons := reasons.set! i .unavailable
@@ -178,10 +202,10 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
     if let some pred := takeFrom[i]! then
       let id := rows[i]!.offer
       ids := id :: ids
-      bytes := bytes + (offers[id]!.cost.quote prices).growthBytes.toNat
+      bytes := bytes + quotes[id]!.growthBytes.toNat
       next := pred
     else next := i
-  if bytes > budget then ids := (withinBudget rows offers prices budget).reverse
+  if bytes > budget then ids := (withinBudget rows quotes budget).reverse
   let mut chosen := #[]
   let mut entries := {}
   let mut coverage : Std.HashSet Nat := {}
@@ -191,6 +215,6 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
     chosen := chosen.push o
     entries := entries.insert o.entry o
     coverage := o.members.foldl (fun s pc => s.insert pc) (coverage.insert o.entry)
-  return ⟨prices,offers,chosen,reasons,entries,coverage⟩
+  return ⟨prices,offers,quotes,chosen,reasons,entries,coverage,none⟩
 
 end Vive.Core.Loops

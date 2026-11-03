@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.LoopProfile
 import Vive.Compiler.Load
 import Vive.Core.Native
 import Vive.Core.Rust
@@ -36,20 +37,21 @@ private structure View where
   profile : String
   selection : Selection
   admittedByteLoans : Bool
+  intervalStores : List Ty := []
 
-private def views (program graph : Checked) (r : Request) : Result (List View) := do
+private def views (program graph : Checked) (r : Request) (policy : PolicyFile) : Result (List View) := do
   match r.target with
   | .rust =>
-    return (← Rust.plansFor program r.root r.goal (some graph)).map fun (w,s) => ⟨w,"safe",s,true⟩
+    return (← Rust.plansFor program r.root r.goal (some graph) policy).map fun (w,s) => ⟨w,"safe",s,true,[]⟩
   | .c =>
     checkForeignOrigins graph r.trusted
-    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false
+    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy
     let tables := PreparedTables.forExports program false
     let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
     let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
     let rows ← entry.lowering.emitters.mapM fun e => do
       let selections ← e.loopSelections read kernels.find? r.goal
-      return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans⟩ : View)
+      return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans,e.layout.runStores⟩ : View)
     return rows.flatten
 
 private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
@@ -109,7 +111,7 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
     let some v := w.loops.lanes[o.index]? | return recipe "lanes (payload unavailable)" none
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
     let fitted := v.fittedMap || v.fittedReduction
-    let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {Lanes.groupWidth} complete lanes"] ++
+    let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
     if v.needsBacking then
       if let some (dst,_) := v.body.store then
@@ -134,9 +136,12 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
   | .affine =>
     let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
+    let v := view.selection.tileTarget.elim v v.forTarget
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
-    return {label := v.kindName, guards := some guards, dimensions := v.dimensions}
+    let tiling := if v.kind == .tile || v.kind == .strip then
+      some (v.blockSize,v.toRegion.tilePrices v.kind (view.selection.tileTarget.getD {})) else none
+    return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
     match v.guard with
@@ -203,9 +208,10 @@ def run (path : String) (r : Request) : IO UInt32 := do
   let program ← try load path catch e => return ← failure r "input-error" (toString e)
   let trusted ← try r.trusted.mapM fun (file : String) => System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
+  let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
   let preparation : Result _ := do
     let (graph,renamed) ← program.reachableNamed r.root
-    return (← views program graph {r with trusted}, renamed)
+    return (← views program graph {r with trusted} policy, renamed)
   match preparation with
   | .error msg => failure r "export-error" msg
   | .ok (all,renamed) =>
@@ -233,6 +239,9 @@ def run (path : String) (r : Request) : IO UInt32 := do
     if r.json then
       let profiles := rows.map fun v => object [
         ("profile", encode v.profile), ("source",encode ((source v.worker.proc.decl.name).map spelled)),
+        ("intervalStores",encode (v.intervalStores.map Ty.spelling)),
+        ("ownerInitializers",encode ((v.worker.freshOwners.toList.mergeSort (fun a b => a.1 ≤ b.1)).map fun (pc,ranges) =>
+          object [("pc",encode pc),("zeroRanges",encode (ranges.map fun (r : Nat × Nat) => [r.1,r.2]))])),
         ("callSpecialization", object ((v.worker.callContext.map fun c => [
           ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
           ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork),("inlineSite",encode c.inlineSite)]).getD [])),

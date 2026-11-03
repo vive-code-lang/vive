@@ -1,3 +1,4 @@
+import Vive.Compiler.LoopProfile
 import Vive.Compiler.Load
 import Vive.Core.Rust
 
@@ -5,7 +6,7 @@ open Vive
 
 private def exporter (file : String) (multipleEntries : Bool) (goal : Core.Loops.Goal) : IO (String → Frontend.Result String) := do
   let program ← Compiler.load file
-  let emit := Core.Rust.prepareWithGoal program multipleEntries goal
+  let emit := Core.Rust.prepareWithGoal program multipleEntries goal (← Compiler.loopPolicy)
   return fun name => (emit name).mapError fun err => s!"{file}: {err}"
 
 private structure Export where

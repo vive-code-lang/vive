@@ -17,7 +17,7 @@ private def withExports (path : String) (symbols flags : List String)
     (write : (String → String → Frontend.Result C.Export) → IO Unit) : IO UInt32 := do
   try
     let (trusted, valueRoots) ← Compiler.exportOptions symbols flags
-    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path) symbols trusted valueRoots)
+    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path) symbols trusted valueRoots (← Compiler.loopPolicy))
     write fun proc symbol => emit proc symbol .external
     return (0 : UInt32)
   catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
@@ -57,7 +57,9 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
 def main : List String → IO UInt32
   | "export-local" :: args => Compiler.exportLocal args
   | ["--observe", path] => process path fun p => C.TranslationUnit.render <$> Compiler.executable p true
-  | [path] => process path fun p => C.TranslationUnit.render <$> Compiler.executable p
+  | [path] => do
+    let policy ← Compiler.loopPolicy
+    process path fun p => C.TranslationUnit.render <$> Compiler.executable p (policy := policy)
   | ["tables", path] => process path Vive.Core.tableRows
   | "reference" :: path :: flags => process path fun p => Compiler.reference p flags
   | "export" :: path :: proc :: symbol :: flags => do

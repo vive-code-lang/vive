@@ -76,12 +76,12 @@ structure Native.Callable where
   includes : List String
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
-def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool) :
-    Result Native.Callable := do
+def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
+    (policy : Loops.PolicyFile := {}) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
   let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy)
   if copied then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
@@ -96,12 +96,13 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
-    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
+    (policy : Loops.PolicyFile := {}) : Result C.Export := do
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
-  let entry ← Native.prepareCallable p proc symbol embedded byValue
+  let entry ← Native.prepareCallable p proc symbol embedded byValue policy
   let workers ← entry.lowering.render inlineRoot tables prepared
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
@@ -112,16 +113,16 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
 def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : C.Placement) : Result C.Export := do
-  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
+    (placement : C.Placement) (policy : Loops.PolicyFile := {}) : Result C.Export := do
+  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement (policy := policy)
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
-def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := []) :
-    Result (String → String → C.Placement → Result C.Export) := do
+def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
+    (policy : Loops.PolicyFile := {}) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
-    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol)
+    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code
