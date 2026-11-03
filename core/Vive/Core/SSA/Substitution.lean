@@ -10,6 +10,12 @@ partial def Substitution.resolve (aliases : Substitution) (v : Value) : Value :=
   | some other => aliases.resolve other
   | none => v
 
+/-- The common incoming definition, ignoring a parameter's own backedges. -/
+def Value.commonIncoming? (self : Value) (values : List Value) : Option Value := do
+  let first ← values.find? (· != self)
+  guard <| values.all fun v => v == self || v == first
+  return first
+
 /-- Fold trivial loop parameters, then share parameters with exactly the same
     ordered operands at the same block. Success and refusal remain distinct. -/
 def Substitution.simplify (initial : Substitution) (parameters : Array Parameter) : Substitution := Id.run do
@@ -21,9 +27,9 @@ def Substitution.simplify (initial : Substitution) (parameters : Array Parameter
       if aliases.contains p.value then continue
       let .param pc _ := p.value | continue
       let values := p.incoming.map (aliases.resolve ·.2)
-      match (values.filter (· != p.value)).eraseDups with
-      | [v] => aliases := aliases.insert p.value v
-      | _ =>
+      match p.value.commonIncoming? values with
+      | some v => aliases := aliases.insert p.value v
+      | none =>
         if let some other := leaders[(pc,values)]? then aliases := aliases.insert p.value other
         else leaders := leaders.insert (pc,values) p.value
     if aliases.size == size then break

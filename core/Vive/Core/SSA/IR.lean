@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operands
+import Std.Data.TreeMap.AdditionalOperations
 
 namespace Vive.Core.SSA
 
@@ -106,7 +107,14 @@ def signatures (procs : List Proc) : Signatures := Id.run do
       ⟨s.live, d.liveOnExit true s, d.liveOnExit false s⟩)
   return calls
 
-abbrev Values := Std.HashMap (Nat × Nat) Value
+/-- Only demanded scalar homes have entries at an instruction. -/
+abbrev Values := Array (Std.TreeMap Nat Value)
+
+@[inline] def Values.lookup (values : Values) (pc home : Nat) :=
+  values[pc]?.bind fun row => row[home]?
+
+@[inline] def Values.record (values : Values) (pc home : Nat) (v : Value) :=
+  values.modify pc (·.insert home v)
 
 /-- Checked operations, basic-block entries and the values carried by their edges. -/
 structure Body where
@@ -133,10 +141,10 @@ def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Param
       args := args.alter edge fun prev => some ((p.value,value) :: prev.getD [])
   return ⟨⟨sites,heads,params,values,args,calls⟩,sites.map Site.lower,rfl⟩
 
-instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] {} {}⟩
+instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where
   reprPrec g _ := repr (g.sites,g.parameters)
 
-def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values[(pc,home)]?
+def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values.lookup pc home
 
 end Vive.Core.SSA

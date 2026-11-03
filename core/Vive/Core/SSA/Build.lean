@@ -79,14 +79,14 @@ private structure CFG where
   effects : Array SiteEffects
   predecessors : Array (List Predecessor)
   heads : Array Nat
-  writes : Std.HashMap (Nat × Nat) (Array (Nat × Definition))
+  writes : Array (Std.TreeMap Nat (Nat × Definition))
 
-/-- Index local writes in source order. A use in a long basic block goes
-    straight to its last definition or to the block's incoming parameter. -/
+/-- Each instruction inherits the preceding straight-line definitions.
+    Persistent maps share unchanged bindings between successive instructions. -/
 private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
     (preds : Array (List Predecessor)) : CFG := Id.run do
   let mut heads := Array.range code.size
-  let mut writes := {}
+  let mut writes := Array.replicate code.size {}
   for pc in [1:code.size] do
     let [pred] := preds[pc]! | continue
     unless pred.pc+1 == pc && pred.exit == .success do continue
@@ -94,55 +94,45 @@ private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : 
     if op.canTakeFailure then continue
     let head := heads[pred.pc]!
     heads := heads.set! pc head
-    for (slot,defn) in effects[pred.pc]!.success do
-      writes := writes.alter (head,slot) fun old => some ((old.getD #[]).push (pred.pc,defn))
+    let before := effects[pred.pc]!.success.foldl (init := writes[pred.pc]!) fun row (slot,defn) =>
+      row.insert slot (pred.pc,defn)
+    writes := writes.set! pc before
   return ⟨entry,effects,preds,heads,writes⟩
 
-private def prior (writes : Array (Nat × Definition)) (pc : Nat) : Option (Nat × Definition) := Id.run do
-  let mut first := 0
-  let mut stop := writes.size
-  while first < stop do
-    let middle := (first+stop)/2
-    if writes[middle]!.1 < pc then first := middle+1 else stop := middle
-  if first == 0 then return none
-  return writes[first-1]?
+private structure Renaming (s : Type) where
+  cfg : CFG
+  values : ST.Ref s Values
+  parameters : ST.Ref s (Array Parameter)
 
-private structure Renaming where
-  values : Values := {}
-  parameters : Array Parameter := #[]
-
-/-- Read a binding only when an operation, return or another block parameter
-    needs it. Install the provisional parameter before following a backedge. -/
-private partial def reaching (cfg : CFG) (pc slot : Nat) : StateM Renaming Value := do
-  if let some v := (← get).values[(pc,slot)]? then return v
-  let head := cfg.heads[pc]!
-  if head != pc then
-    let v ← match prior (cfg.writes.getD (head,slot) #[]) pc with
-      | some (_, .value v) => pure v
-      | some (atPC, .copy src) => reaching cfg atPC src
-      | none => reaching cfg head slot
-    modify fun s => {s with values := s.values.insert (pc,slot) v}
-    return v
-  let key := Value.param pc slot
-  let preds := cfg.predecessors[pc]!
-  let join := preds.length + (if pc == 0 then 1 else 0) > 1
-  if join then modify fun s => {s with values := s.values.insert (pc,slot) key}
-  let mut incoming := if pc == 0 then
-    [(Edge.entry, if cfg.entry[slot]! then Value.input slot else .vacant)] else []
-  for pred in preds do
-    let value ← match cfg.effects[pred.pc]!.definition pred.exit slot with
-      | some (.value v) => pure v
-      | some (.copy src) => reaching cfg pred.pc src
-      | none => reaching cfg pred.pc slot
-    incoming := (.from pred.pc pred.exit, value) :: incoming
-  let distinct := ((incoming.map Prod.snd).filter (· != key)).eraseDups
-  let value := match distinct with
-    | [] => if join then key else .vacant
-    | [one] => one
-    | _ => key
-  modify fun s => ⟨s.values.insert (pc,slot) value,
-    if join then s.parameters.push ⟨key,incoming⟩ else s.parameters⟩
-  return value
+/-- Memoize demanded bindings in place. Install a join's provisional name
+    before following its backedges. Single predecessors forward directly. -/
+private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value := do
+  if let some v := (← r.values.get).lookup pc slot then return v
+  let head := r.cfg.heads[pc]!
+  let fromEdge := fun (pred : Predecessor) => match r.cfg.effects[pred.pc]!.definition pred.exit slot with
+    | some (.value v) => pure v
+    | some (.copy src) => Renaming.read r pred.pc src
+    | none => Renaming.read r pred.pc slot
+  let entry := if pc == 0 && r.cfg.entry[slot]! then Value.input slot else .vacant
+  let v ← if head != pc then
+    match r.cfg.writes[pc]![slot]? with
+    | some (_, .value v) => pure v
+    | some (atPC, .copy src) => Renaming.read r atPC src
+    | none => Renaming.read r head slot
+  else match pc, r.cfg.predecessors[pc]! with
+    | _, [] => pure entry
+    | _+1, [pred] => fromEdge pred
+    | _, preds => join preds fromEdge entry
+  r.values.modify (·.record pc slot v)
+  return v
+where
+  join (preds : List Predecessor) (fromEdge : Predecessor → ST s Value) (entry : Value) := do
+    let key := Value.param pc slot
+    r.values.modify (·.record pc slot key)
+    let mut incoming := if pc == 0 then [(Edge.entry, entry)] else []
+    for pred in preds do incoming := (.from pred.pc pred.exit, ← fromEdge pred) :: incoming
+    r.parameters.modify (·.push ⟨key,incoming⟩)
+    return (key.commonIncoming? (incoming.map Prod.snd)).getD key
 
 private def returnsAt (d : Proc) (words : List (Slot × Nat)) : Core.Instr → List Nat
   | .ret ok => words.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
@@ -152,8 +142,8 @@ private def returnsAt (d : Proc) (words : List (Slot × Nat)) : Core.Instr → L
     preflight reaches its continuation with the caller's original values.
     Address-taken words stay in places for the lifetime of the procedure. -/
 def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
-    (retained : String → List Nat := fun _ => []) : Graph := Id.run do
-  if code.isEmpty then return Graph.ofSites #[] #[] #[] {} calls
+    (retained : String → List Nat := fun _ => []) : Graph := runST fun s => do
+  if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
   let mut scalars := slots.map (·.ty.isScalar)
   for ins in code do
@@ -177,28 +167,27 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     if let .step (.call _ _ _ (_ :: _)) _ no := ins then
       preds := preds.modify no (⟨pc,.preflight⟩ :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
-  let rename : StateM Renaming Unit := do
-    for h : pc in [:effects.size] do
-      for i in effects[pc].reads do discard <| reaching cfg pc i
-  let mut names := (rename.run {}).2
-  let aliases := ({} : Substitution).simplify names.parameters
-  let parameterCount := names.parameters.size
+  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[]⟩
+  for h : pc in [:effects.size] do
+    for i in effects[pc].reads do discard <| names.read pc i
+  let parameters ← names.parameters.get
+  let aliases := ({} : Substitution).simplify parameters
   -- A copy's defining home is usable only while it still holds that name.
-  -- Query these possible residences sparsely, including joined representatives.
-  let homes : StateM Renaming Unit := do
-    for h : pc in [:effects.size] do
-      for i in effects[pc].reads do
-        if let some other := (aliases.resolve (names.values.getD (pc,i) .vacant)).home? then
-          if i != other then discard <| reaching cfg pc other
-  names := (homes.run names).2
-  let aliases := if names.parameters.size == parameterCount then aliases else ({} : Substitution).simplify names.parameters
+  for h : pc in [:effects.size] do
+    for i in effects[pc].reads do
+      if let some other := (aliases.resolve (((← names.values.get).lookup pc i).getD .vacant)).home? then
+        if i != other then discard <| names.read pc other
+  let allParams ← names.parameters.get
+  let aliases := if allParams.size == parameters.size then aliases else ({} : Substitution).simplify allParams
   let norm := aliases.resolve
-  let values := if aliases.isEmpty then names.values else names.values.map fun _ v => norm v
-  let params := names.parameters.filterMap fun p =>
+  let raw ← names.values.get
+  let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
+  let params := if aliases.isEmpty then allParams else allParams.filterMap fun p =>
     if aliases.contains p.value then none
     else some {p with incoming := p.incoming.map fun (e,v) => (e,norm v)}
   let sites := code.mapIdx fun pc ins => Id.run do
-    let atSlot := fun i => values.getD (pc,i) .vacant
+    let row := values[pc]!
+    let atSlot := fun i => row.getD i .vacant
     let use := fun i => (⟨i,atSlot i⟩ : Use)
     let info := effects[pc]!
     let result := fun ok i => (info.definition (if ok then .success else .refusal) i).map fun
@@ -218,7 +207,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
         | _ => none
       let homes := info.reads.map fun i =>
         let v := atSlot i
-        let home := v.home?.filter fun j => j == i || values[(pc,j)]? == some v
+        let home := v.home?.filter fun j => j == i || row[j]? == some v
         (v,home.getD i)
       return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
     | .jump dst => return ⟨.jump dst, [], [], []⟩
