@@ -68,13 +68,16 @@ end Native
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
 
-private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : C.Placement) (tables : PreparedTables := .empty)
-    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
-  checkForeignOrigins p trustedModules
-  let (embedded, inlineRoot) := match placement with
-    | .external => (false, none)
-    | .embedded requested => (true, if requested then some proc else none)
+/-- Worker plans and the admitted host ABI of a callable C export. -/
+structure Native.Callable where
+  lowering : Native.Lowering
+  wrapper : Native.HostABI.Wrapper
+  providers : List (String × List Foreign.Param)
+  includes : List String
+
+/-- Prepare workers for the specialized program after checking its foreign grants. -/
+def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool) :
+    Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
   let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
@@ -86,14 +89,25 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
   let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue
-  let workers ← l.render inlineRoot tables prepared
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  let foreigns := if embedded then [] else providers.map fun (name, shape) => Native.foreignPrototype name shape
-  let unit := {workers with declarations := header ++ workers.declarations ++ foreigns,
-                            definitions := workers.definitions ++ [wrapper.code]}
-  return { symbol, unit, providers, fpEnvironment := l.fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
+  return ⟨l,wrapper,providers,header⟩
+
+private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
+    (placement : C.Placement) (tables : PreparedTables := .empty)
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
+  checkForeignOrigins p trustedModules
+  let (embedded, inlineRoot) := match placement with
+    | .external => (false, none)
+    | .embedded requested => (true, if requested then some proc else none)
+  let entry ← Native.prepareCallable p proc symbol embedded byValue
+  let workers ← entry.lowering.render inlineRoot tables prepared
+  let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
+  let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
+                            definitions := workers.definitions ++ [entry.wrapper.code]}
+  return { symbol, unit, providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
+           header := entry.wrapper.header, valueSignature := entry.wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
