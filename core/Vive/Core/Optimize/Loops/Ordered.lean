@@ -74,7 +74,12 @@ def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Reg
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) : Option (Plan p) := do
   if let some map := elements? program p r.header then return .elements r map
   guard (scalarRegion p r)
-  if let some c := counted? p effects r f defs then return .counted r #[c]
+  if let some c := counted? p effects r f defs then
+    -- Hoisting total word operations needs no estimated trip count or
+    -- duplicated scalar fallback when no fit or specialization test is due.
+    if c.guards.isEmpty && c.spans.isEmpty && c.trip.step.natAbs == 1 then
+      return .motion r c.motion
+    return .counted r #[c]
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
     if let some c := counted? p effects r (defs.facts r (choice :: f.guards)) defs then
