@@ -43,15 +43,19 @@ private def Byte.evaluate (read mapped : Nat → UInt8) : Byte → UInt8
   | .input i => read i
   | .result i => mapped i
 
+private def logicalByte : IR.Bin → UInt8 → UInt8 → UInt8
+  | .band, a, b => a &&& b
+  | .bor, a, b => a ||| b
+  | .xor, a, b => a ^^^ b
+  | _,_,_ => 0
+
 private theorem byteBinary_agrees (read mapped : Nat → UInt8) (selected : byteBinary op x y = some z) :
-    z.evaluate read mapped =
-      (match op with
-       | .band => x.evaluate read mapped &&& y.evaluate read mapped
-       | .bor => x.evaluate read mapped ||| y.evaluate read mapped
-       | .xor => x.evaluate read mapped ^^^ y.evaluate read mapped
-       | _ => 0) := by
+    z.evaluate read mapped = logicalByte op (x.evaluate read mapped) (y.evaluate read mapped) := by
   unfold byteBinary at selected
-  split at selected <;> simp_all [Byte.evaluate,UInt8.and_comm,UInt8.or_comm,UInt8.xor_comm]
+  split at selected <;> cases selected <;> simp [logicalByte,Byte.evaluate]
+  all_goals
+    apply UInt8.toBitVec_inj.mp
+    first | exact BitVec.allOnes_and.symm | exact BitVec.and_allOnes.symm
 
 private def wordAt (words : Array Word) : Arg → Word
   | .lit n => literal n
