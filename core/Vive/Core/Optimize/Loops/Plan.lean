@@ -22,6 +22,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) extends Recipes p
   affine : Array (Affine.Plan p)
   channels : Array Channels.Plan
   offers : Array Offer
+  sourceInstructions : Nat
   affineAssessments : Thunk (Array Affine.Assessment)
 
 private def knownLaps (f : Facts p) : Option Nat := do
@@ -89,7 +90,7 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
   -- the success path as well as the price of replaying a failing group.
   if !plan.body.tests.isEmpty then
     group := group + {arithmetic := Nat.log2 Lanes.groupWidth, branches := 1}
-  let cost : Cost := {scalar, grouped := group, lanes := Lanes.groupWidth, trips
+  let cost : Cost := {scalar, grouped := group, lanes := Lanes.groupWidth, trips, expandedInstructions := plan.expandedInstructions
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
                       recovery := if plan.body.tests.isEmpty then {} else scalar.times Lanes.groupWidth
                       addedInstructions := group.units + plan.spans.length}
@@ -197,12 +198,13 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     then Storage.select storage.get p else {}
   return {
     toRecipes := recipes, info, facts, entryBounds, storage := storagePlan, ordered, sharedSpans, lanes, affine, channels, offers
+    sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 
 def select (plans : Plans p stored) (target : Target) (goal : Goal)
     (extras : Array Offer := #[]) (available : Offer → Bool := fun _ => true) : Selection :=
   let offers := plans.offers ++ extras
-  if offers.isEmpty then {} else choose plans.info.ranks target goal offers available
+  if offers.isEmpty then {} else choose plans.info.ranks target goal offers available (sourceInstructions := some plans.sourceInstructions)
 
 private def payloadAt? (s : Selection) (pc : Nat) (kind : Kind) (payloads : Array α) : Option α := do
   let o ← s.offerAt? pc

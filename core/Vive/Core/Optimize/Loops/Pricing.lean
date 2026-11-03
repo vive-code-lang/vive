@@ -97,4 +97,12 @@ def Work.region (p : CheckedProc) (sites : Array Nat) : Work :=
     | .step op yes no => total + operation op (yes != no && op.canTakeFailure)
     | _ => total) {}
 
+/-- Baseline issued operations of the complete scalar procedure. A checked
+    load includes its refusal branch and a call includes the return transfer.
+    This is the code-size allowance consumed by all disjoint alternatives. -/
+def Work.procedure (p : CheckedProc) : Nat :=
+  p.code.foldl (fun n ins => n + match ins with
+    | .step op yes no => max 1 (operation op (yes != no && op.canTakeFailure)).units
+    | _ => 1) 0
+
 end Vive.Core.Loops

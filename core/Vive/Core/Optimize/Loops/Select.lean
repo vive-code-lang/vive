@@ -135,12 +135,13 @@ private def withinBudget (rows : Array Interval) (offers : Array Offer) (prices 
     best disjoint children. A tied score retains the earlier selection. -/
 def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Offer)
     (available : Offer → Bool := fun _ => true) (prices : Prices := {})
-    (growthBudget : Option Nat := none) : Selection := Id.run do
+    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) : Selection := Id.run do
   if offers.isEmpty then return {}
   -- The whole body and any expanded helpers contribute to the original
   -- footprint. A caller with a deployment byte budget can override it.
+  let source := sourceInstructions.getD rank.size
   let budget := growthBudget.getD (prices.instructionBytes *
-    offers.foldl (fun n o => max n (max (o.cost.scalar.units prices) (rank.size + o.cost.expandedInstructions))) rank.size)
+    offers.foldl (fun n o => max n (max (o.cost.scalar.units prices) (source + o.cost.expandedInstructions))) source)
   let mut reasons := Array.replicate offers.size Disposition.overlap
   let mut rows := #[]
   for h : i in [:offers.size] do

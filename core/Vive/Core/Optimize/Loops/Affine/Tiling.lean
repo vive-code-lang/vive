@@ -9,6 +9,7 @@ structure TileTarget where
   vectorBytes : Nat := 16
   lineBytes : Nat := 64
   availableBytes : Nat := 16 * 1024
+  vectorRegisters : Nat := 16
   deriving Inhabited
 
 private def ceilDiv (n d : Nat) := (n + d - 1) / d
@@ -37,7 +38,12 @@ private def priceTile (r : Region) (kind : Kind) (t : TileTarget) (width : Nat) 
   let cols := width
   let traffic := r.lineTransfers rows cols t
   let overflow := traffic - t.availableBytes / t.lineBytes
-  let work := 1 + rows + traffic + overflow * min rows cols
+  -- For a change of contiguous coordinate the emitter has a single level of
+  -- blocking. Keeping a transposed tile in registers avoids a spill/reload
+  -- pass. Ordinary ordered strips need only a streaming vector.
+  let bytes := r.stages.foldl (fun w s => s.accesses.foldl (fun n a => max n a.width) w) 0
+  let spill := if kind == .tile then ceilDiv (rows*cols*bytes - t.vectorRegisters*t.vectorBytes) t.vectorBytes else 0
+  let work := 1 + rows + traffic + overflow * min rows cols + 2*spill
   let cost := 65536 * work
   let average := fun (n : Option Nat) (group : Nat) (amount : Nat) =>
     n.elim (amount / group) fun n => amount * ceilDiv n group / max 1 n

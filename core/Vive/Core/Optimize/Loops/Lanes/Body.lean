@@ -23,6 +23,7 @@ structure Plan (p : CheckedProc) where
   reductions : Array Reduction
   writebacks : Array (Nat × Value)
   separated : List (Nat × SeparationScope)
+  expandedInstructions : Nat
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
 
@@ -143,7 +144,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     lap.body.store.all (fun (_,v) => ok v))
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
-  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],⟨cmp,left,right,yes,no,h⟩⟩
+  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
