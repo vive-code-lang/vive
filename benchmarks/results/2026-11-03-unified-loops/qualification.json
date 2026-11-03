@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "kind": "correctness qualification",
+  "baseline_revision": "794e55638a51ff818b74737e46f91f20947b2721",
+  "compiler_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+  "corpus": {
+    "input_scope": [
+      "core/bench",
+      "core/tests",
+      "core/spec/examples",
+      "core/std",
+      "benchmarks/cases",
+      "ports"
+    ],
+    "original_source_files": 1447,
+    "admitted_sources": 1290,
+    "matching_original_source_admission_diagnostics": 157,
+    "public_procedure_attempts_per_backend": 38701,
+    "c": {
+      "successful_exports": 9027,
+      "matching_original_diagnostics": 29674,
+      "identical_emitted_text": 5732,
+      "changed_emitted_text": 3295
+    },
+    "safe_rust": {
+      "successful_exports": 5052,
+      "matching_original_diagnostics": 33649,
+      "identical_emitted_text": 4682,
+      "changed_emitted_text": 370
+    },
+    "identical_c_headers": 16,
+    "platforms": [
+      "Apple M5 Max arm64",
+      "Intel Xeon Platinum 8573C x86-64 Linux"
+    ]
+  },
+  "pre_loop_gap_analysis": {
+    "observer": "Coverage.lean queries GapPlan.planAccesses on each checked procedure after constant propagation. Loop entry guards and version-specific span proofs have separate execution witnesses.",
+    "loaded_source_files": 547,
+    "source_files_skipped_at_admission": 18,
+    "access_sites": 17388,
+    "proved": 3275,
+    "kept_checks": 14113,
+    "missing_original_sites": 0,
+    "lost_proofs": 0,
+    "gained_proofs": 0
+  },
+  "native_object_compilation": {
+    "grouping": "Each distinct emitted translation unit compiled once per compiler and flag set. Identical bytes were grouped across public roots.",
+    "distinct_c_units": 2383,
+    "distinct_safe_rust_units": 1052,
+    "c_flags": [
+      "-O2",
+      "-Os"
+    ],
+    "rust_opt_level": 2,
+    "m5": {
+      "c": "Apple Clang 21.0.0",
+      "rust": "rustc 1.96.0",
+      "c_objects": 4766,
+      "rust_objects": 1052,
+      "failures": 0
+    },
+    "xeon": {
+      "compilers": {
+        "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+        "gcc": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+      },
+      "clang_objects": 4766,
+      "gcc_objects": 4766,
+      "rust_objects": 1052,
+      "failures": 0
+    }
+  },
+  "core_proofs": {
+    "command": "lake env lean Audit.lean",
+    "lean": "4.19.0",
+    "public_theorem_declarations": 9712,
+    "axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "platforms": [
+      "M5",
+      "Xeon"
+    ]
+  },
+  "reference_and_native_execution": {
+    "both_platforms": {
+      "normal_loop_suite": "make test-core-loops PYTHON=python3",
+      "fixed_byte_reads": {
+        "complete_reference_frames": 4727,
+        "complete_native_c_frames_and_canaries": 14181,
+        "safe_rust_reads": 795
+      },
+      "refusing_nested_loops": {
+        "reference_frames": 96,
+        "native_frames_and_canaries": 288
+      },
+      "overlapping_byte_views": {
+        "reference_frames": 360,
+        "native_frames_and_canaries": 1080
+      },
+      "invariant_and_induction_motion": {
+        "reference_c_and_rust_histories": 1008
+      },
+      "ordered_transfer_and_float_loops": {
+        "copy_fill_pretest_posttest_and_strided_float_histories": 914
+      },
+      "rank_three_and_triangular_loops": {
+        "checked_reference_and_native_c_outcomes": 149,
+        "m5_physical_coverage": "idct-coverage.json"
+      },
+      "host_boundaries": [
+        "host views through reference, native C, direct safe Rust and C FFI",
+        "linked private copies, ownership state and FIFO workers"
+      ],
+      "public_specification": {
+        "fixtures": 226,
+        "expectations": {
+          "positive": 118,
+          "negative": 108
+        },
+        "bounded_oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "rust_host_inputs": 4
+      },
+      "surface": {
+        "scalar_cases_through_reference_c_O0_and_c_O2": 391,
+        "edit_and_mutation_controls": "passed",
+        "checked_exports": 26,
+        "checked_export_reference_calls": 393,
+        "checked_export_rust_calls": 393
+      }
+    },
+    "checked_byte_prefix": {
+      "histories_per_profile": 38364,
+      "observations": [
+        "return",
+        "published prefix",
+        "overflow and marker refusal",
+        "short extent",
+        "overlapping views",
+        "buffer canaries"
+      ],
+      "m5_profiles": [
+        "Apple Clang -O3",
+        "Apple Clang -Os",
+        "Apple Clang fatal ASan/UBSan"
+      ],
+      "xeon_profiles": [
+        "Clang 18 -O3",
+        "Clang 18 -Os",
+        "GCC 13 -O3",
+        "GCC 13 -Os",
+        "GCC 13 fatal ASan/UBSan"
+      ]
+    },
+    "strict_floating_point": {
+      "source_histories": 746,
+      "m5_full_before_after_observations": 11936,
+      "m5_changed": 0,
+      "xeon_full_before_after_observations": 12576,
+      "xeon_changed": 0,
+      "xeon_original_vs_retained_history_differences": 0,
+      "xeon_profiles": {
+        "clang-18/plain": 2096,
+        "clang-18/fma": 2096,
+        "clang-18/explicit": 2096,
+        "gcc-13/plain": 2096,
+        "gcc-13/fma": 2096,
+        "gcc-13/explicit": 2096
+      }
+    },
+    "xeon_original_cases": {
+      "protected_fma_entries_per_profile": 30000,
+      "admitted_fma_entries_per_profile": 26697,
+      "fma_profiles": [
+        "Clang 18 -O3 -mfma",
+        "GCC 13 -mfma fatal ASan/UBSan"
+      ],
+      "native_machine_comparisons_per_release_and_sanitizer": 15,
+      "copy_return_and_memory_checks": 10332,
+      "internal_and_public_overlapping_copy_frames": 4736,
+      "protected_copy_page_boundary_calls": 5220,
+      "post_allocation_abi_inputs": 245,
+      "direct_core_allocation_inputs": 17,
+      "comparison_exports_against_core": 18,
+      "hash_churn_histories_per_release_and_sanitizer": 320,
+      "hash_churn_reference_histories": 32,
+      "hash_churn_forced_reserve_refusals": 120,
+      "hash_constructor_normal_histories": 30,
+      "hash_constructor_refusal_and_retry_histories": 48,
+      "hash_constructor_reference_histories": 78,
+      "additional_executed_drivers": [
+        "strip-loops with GCC and Clang",
+        "portable reverse-byte maps with ASan/UBSan",
+        "safe Rust side entry and nontermination",
+        "byte-predicate runs",
+        "repeated and indexed stores"
+      ]
+    }
+  },
+  "paired_spec_and_cli": {
+    "source_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 766,
+    "grammar_examples": 5,
+    "additional_cli_witnesses": 11,
+    "actual_target_profiles": 14
+  },
+  "rendered_baseline": {
+    "ledger": "rendered-baseline.tsv.gz",
+    "target_profiles": "rendered-targets.json",
+    "exports_with_observed_signatures": 437,
+    "observed_emitted_statements": 787,
+    "measure": "Emitted statements and their compile-time target guards."
+  },
+  "provenance": {
+    "m5_sdk": "Git archive of the compiler revision with private Lake outputs. Normal shared vive, nativeC and nativeRust produced the same outputs. The default loop Make target linked all three at minimum macOS 14.0 with the deployment variable initially unset.",
+    "m5_surface_metadata_revision": "67d52df5692d718a53d508e97da2b1802144654d",
+    "m5_surface_execution_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+    "m5_surface_metadata_note": "The Surface harness obtained its reporting revision from the developer checkout while running the frozen SDK. Four benchmark-study files differ between those revisions. Core, Surface and the exercised test harness are identical.",
+    "xeon_surface_and_public_spec_revision": "44509ba670315564c451203f617d49bd8a1bae0c",
+    "historical_driver_repairs": [
+      "The original copy-runs guard-page host used descriptor pointers. Both compilers emit the same by-value worker signature. The repaired test adapter exercised the original overlapping-memory oracle on the final compiler.",
+      "The Linux Clang 18 installation lacks its ASan runtime archive. GCC 13 supplied the fatal ASan/UBSan profile for the hash-churn and constructor observers."
+    ],
+    "source_host_reservation": "work/2026-11-03/jeff-vive-sync-vive-optimizer-runtime-gaps"
+  },
+  "scope": "The axiom audit covers the Core formal development. Runtime observers compare finite inputs on the listed machines and compiler profiles. Compiler and kernel timing results are recorded separately."
+}
