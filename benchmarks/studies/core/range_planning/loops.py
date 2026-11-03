@@ -36,12 +36,23 @@ CASES = {
     "deep-nest": Case("", "probe", "probe"),
     "many-loops": Case("", "probe", "probe"),
     "wide-fields": Case("", "probe", "probe"),
+    "affine-budget": Case("", "probe", "probe"),
     "irreducible": Case("", "probe", "probe"),
 }
 
 
 def generated(name):
     """Put bounded, observable work in each CFG. Vary topology independently of input magnitude."""
+    if name == "affine-budget":
+        # Twelve unrolled planes yield 144 same-view store pairs.
+        stores = [line for plane in range(12) for line in
+                  (f"  add at pixel {512 * plane}", "  bytes.store dst at 0 ?")]
+        return "\n".join(["proc probe in dst:mutbytes ok = err =",
+                          "  locals r:word c:word pixel:word at:word", "  set r 0",
+                          "rows: lt r 8 else done", "  set c 0", "cols: lt c 8 else next",
+                          "  mul pixel c 16", "  add pixel pixel r", *stores,
+                          "  add c c 1", "  jump cols", "next: add r r 1", "  jump rows",
+                          "done: return ok", "end", ""])
     if name == "wide-fields":
         fields = 128
         return "\n".join(["proc probe in view:bytes limit:word result?:word ok = result err = result",
