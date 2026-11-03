@@ -43,6 +43,13 @@ structure Checked where
 def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
   findDecl? p.procs (·.decl.name) name
 
+def Checked.procedure (p : Checked) (name : String) : Result CheckedProc :=
+  (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
+
+/-- Index repeated lookups while preserving declaration order for the first match. -/
+def Checked.proceduresByName (p : Checked) : Std.HashMap String CheckedProc :=
+  p.procs.foldr (fun q byName => byName.insert q.decl.name q) {}
+
 @[simp] theorem Checked.findProc?_eq (p : Checked) (name : String) :
     p.findProc? name = p.procs.find? (·.decl.name == name) :=
   List.findM?_id _ _

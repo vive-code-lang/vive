@@ -9,7 +9,7 @@ private def blockName (pc : Nat) := "block_" ++ toString pc
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/
 def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
     (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
-  let proc ← procedure p at_.name
+  let proc ← p.procedure at_.name
   -- The checked instructions already initialize private copies. Clone the
   -- body's actual bindings so the ordinary recheck does not copy them twice.
   let d := ValueInputs.bodyScope proc.decl

@@ -110,7 +110,7 @@ theorem Checked.MethodPath.entry {p : Checked} (declared : q ∈ p.procs)
 
 theorem Checked.MethodPath.call {p : Checked} (reached : p.MethodPath parent)
     (body : p.findProc? parent.name = some proc)
-    (called : proc.calleesAt (proc.decl.params.zip parent.types) = .ok requested)
+    (called : proc.calleesAt parent.types = .ok requested)
     (selected : p.selectCallees requested = .ok children) (member : child ∈ children) :
     p.MethodPath child := by
   apply ProcInstance.Reach.step reached _ member

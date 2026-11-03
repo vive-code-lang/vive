@@ -14,7 +14,7 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
     throw "tabulate requires a non-generic in-place word kept live on both exits"
   discard <| (ProcInstance.mk d.name []).reachableFrom fun inst => do
     let ⟨name, types⟩ := inst
-    let some proc := p.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+    let proc ← p.procedure name
     if proc.decl.foreignSymbol.isSome then
       throw s!"tabulate cannot evaluate trusted foreign leaf '{name}'"
     let bindings := proc.decl.params.zip types
@@ -26,7 +26,7 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
       if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
         throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
     -- Later source calls have diagnostic priority when multiple helpers are impure.
-    return (← p.selectCallees (← proc.calleesAt bindings)).reverse
+    return (← p.selectCallees (← proc.calleesAt types)).reverse
 
 def checkTables (p : Checked) : Result Unit := do
   for proc in p.procs do

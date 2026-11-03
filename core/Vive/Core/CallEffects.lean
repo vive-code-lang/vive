@@ -60,8 +60,8 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
   if instances.isEmpty then return ⟨names, []⟩
   let mut concreteEdges := []
   for inst in instances do
-    let some d := p.findProc? inst.name | throw s!"unknown procedure '{inst.name}'"
-    let calls ← p.selectCallees (← d.calleesAt (d.decl.params.zip inst.types))
+    let d ← p.procedure inst.name
+    let calls ← p.selectCallees (← d.calleesAt inst.types)
     for callee in calls do concreteEdges := (inst, callee) :: concreteEdges
   let blocked := propagate instances.length concreteEdges (instances.filter fun i => direct.contains i.name)
   return ⟨names, instances.map fun i => (i, blocked.contains i)⟩

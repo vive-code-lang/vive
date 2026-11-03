@@ -31,7 +31,7 @@ private def admission (graph : Checked) (entry : String) (entryTypes : List Stri
 
 private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
     (name : String) : Result String := do
-  let some root := program.findProc? name | throw s!"unknown procedure '{name}'"
+  let root ← program.procedure name
   let outputs ← root.decl.hostEntryResults true
   if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let entryTypes ← argumentTypes root.decl

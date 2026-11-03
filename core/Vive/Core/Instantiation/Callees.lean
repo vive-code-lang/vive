@@ -46,7 +46,7 @@ def Checked.selectMethod (p : Checked) (inst : ProcInstance) := MethodTable.sele
 def Checked.selectCallees (p : Checked) (sites : List ProcInstance) : Result (List ProcInstance) :=
   if p.methods.isEmpty then .ok sites else sites.mapM p.selectMethod
 
-def CheckedProc.calleesAt (proc : CheckedProc) (bindings : List (String × Ty)) : Result (List ProcInstance) := do
-  return ProcInstance.atSites (← proc.callSites) bindings
+def CheckedProc.calleesAt (proc : CheckedProc) (types : List Ty) : Result (List ProcInstance) := do
+  return ProcInstance.atSites (← proc.callSites) (proc.decl.params.zip types)
 
 end Vive.Core

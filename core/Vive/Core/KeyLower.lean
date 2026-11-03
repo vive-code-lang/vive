@@ -6,7 +6,7 @@ import Vive.Core.KeyLower.SourceGraph
     procedure bodies with the same instruction and ownership rules as source. -/
 namespace Vive.Core
 
-open KeyLower (procedure instances keyOperand? concreteInstances sourceGraph?)
+open KeyLower (keyOperand? concreteInstances sourceGraph?)
 
 private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
@@ -31,7 +31,7 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     (keepConcrete : Bool) : Result Checked := do
   let mut requests := []
   for at_ in all do
-    let proc ← procedure p at_.name
+    let proc ← p.procedure at_.name
     -- Instance discovery already validated this body's reachable graph.
     if !proc.code.any (fun ins => (keyOperand? ins).isSome) then continue
     let bindings := proc.decl.params.zip at_.types
@@ -64,8 +64,8 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     let faulty ← checked.faultingProcs
     for op in readOps do
       if faulty.contains op then throw "borrowed key operation can fault"
-  let used ← instances checked entry
-  let procs ← used.mapM (procedure checked ·.name)
+  let used ← checked.reachableInstances entry
+  let procs ← used.mapM (checked.procedure ·.name)
   let procs := if privateNames.isEmpty then procs else procs.map fun proc =>
     if privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
   let values := p.procs.filter fun proc => !proc.decl.valueInputs.isEmpty

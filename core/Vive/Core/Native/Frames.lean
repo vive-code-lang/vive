@@ -27,7 +27,7 @@ def Frames.banked (frames : Frames) (name : String) := frames.banks.contains nam
 def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true) : Frames := Id.run do
   let graph := optimized.graph
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
-  let procedures := Std.HashMap.ofList (graph.procs.map fun p => (p.decl.name,p))
+  let procedures := graph.proceduresByName
   let mut frames : Frames := {saved := optimized.saved, silent := optimized.silent}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do

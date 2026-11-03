@@ -4,18 +4,10 @@ import Vive.Core.Keys.Kind
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
 namespace Vive.Core.KeyLower
 
-def procedure (p : Checked) (name : String) : Result CheckedProc :=
-  (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
-
-def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
-  (ProcInstance.mk entry []).reachableFrom fun at_ => do
-    let proc ← procedure p at_.name
-    p.selectCallees (← proc.calleesAt (proc.decl.params.zip at_.types))
-
 def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
-  let root ← procedure p entry
+  let root ← p.procedure entry
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  instances p entry
+  p.reachableInstances entry
 
 def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.hashRef _ key) .. => some (.hashRef, key)
@@ -29,7 +21,7 @@ def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checke
   let mut reversed := []
   for inst in all do
     if !inst.types.isEmpty then return none
-    let proc ← procedure p inst.name
+    let proc ← p.procedure inst.name
     let d := proc.decl
     if !p.methods.isEmpty && proc.code.any (fun
         | .step (.call name ..) .. => (p.methods.lookup name).isSome

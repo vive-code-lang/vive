@@ -10,10 +10,7 @@ namespace Vive.Core.Optimizer
 open Vive.Analysis
 
 private def reachable (p : Checked) (root : String) : Result Checked := do
-  let byName := Std.HashMap.ofList (p.procs.map fun q => (q.decl.name,q))
-  let instances ← (ProcInstance.mk root []).reachableFrom fun at_ => do
-    let some q := byName[at_.name]? | throw s!"unknown procedure '{at_.name}'"
-    p.selectCallees (← q.calleesAt (q.decl.params.zip at_.types))
+  let instances ← p.reachableInstances root
   let live := Std.HashSet.ofList (instances.map (·.name))
   return {p with procs := p.procs.filter fun q => live.contains q.decl.name}
 

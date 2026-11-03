@@ -51,10 +51,18 @@ end ProcInstance
 def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance → Result (List ProcInstance)) :=
   ProcInstance.reachableFromRoots [root] callees
 
+/-- Specialization and optimization visit the same concrete call instances.
+    Each traversal indexes its own checked revision once. -/
+def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
+  let byName := p.proceduresByName
+  (ProcInstance.mk entry []).reachableFrom fun inst => do
+    let some proc := byName[inst.name]? | throw s!"unknown procedure '{inst.name}'"
+    p.selectCallees (← proc.calleesAt inst.types)
+
 /-- The selected direct callees of one concrete method instance. -/
 def Checked.methodCallees (p : Checked) (inst : ProcInstance) : Result (List ProcInstance) := do
   let some d := p.findProc? inst.name | throw s!"unknown procedure '{inst.name}'"
-  let callees ← d.calleesAt (d.decl.params.zip inst.types)
+  let callees ← d.calleesAt inst.types
   (p.selectCallees callees).mapError fun msg => s!"{d.decl.location}: {msg}"
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
@@ -69,7 +77,7 @@ def finiteNativeInstantiations (p : Checked) : Result Unit := do
   let mut edges := []
   for caller in p.procs do
     for (name, types) in ← caller.callSites do
-      let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
+      let callee ← p.procedure name
       edges := TypeGrowth.add edges caller.decl.name name callee.decl.params types
   TypeGrowth.check edges
 
