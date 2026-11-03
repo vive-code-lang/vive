@@ -16,7 +16,7 @@ def Goal.parse? : String → Option Goal
 
 inductive Kind where
   | ordered | lanes | affine
-  | structured | short | counted | strip | version | identity | packed | countedMap
+  | structured | short | counted | strip | version
   | copy | fill | repeatStore | move | countShifts | byteRun | record
   | finiteFma | linearFold | counterCycle | tableScan | predicate | stridePair | equalFields
   deriving BEq, Hashable, Repr, Inhabited
@@ -39,8 +39,14 @@ structure Offer where
   index : Nat := 0
   deriving Repr, Inhabited
 
+/-- A whole-loop fast path tests its assumptions on an outside edge. Its
+    scalar tail, a replay and all subsequent scalar backedges use the original
+    header without retrying the same speculative guard. -/
+def Offer.entersFrom (o : Offer) (source : Option Nat) : Bool :=
+  (o.kind matches .ordered | .lanes | .affine) && source.all fun pc => !o.members.contains pc
+
 inductive Disposition where
-  | selected | target | unavailable | cost | overlap
+  | selected | target | unavailable | cost | budget | overlap
   deriving BEq, Repr, Inhabited
 
 structure Selection where
@@ -55,33 +61,6 @@ def Selection.offerAt? (s : Selection) (pc : Nat) := s.entries[pc]?
 def Selection.kindAt? (s : Selection) (pc : Nat) := (s.offerAt? pc).map (·.kind)
 def Selection.covered (s : Selection) (pc : Nat) := s.coverage.contains pc
 def Selection.dispositionAt (s : Selection) (index : Nat) := s.dispositions[index]!
-
-/-- Lay each natural loop in one interval, independently of the numeric order of
-    its labels. A sibling fusion reserves the interval joining its two regions. -/
-def ranks (info : Info p) : Array Nat := Id.run do
-  let mut orders : Std.HashMap Nat (Array Nat) := {}
-  let flatten := fun (members children : Array Nat) (built : Std.HashMap Nat (Array Nat)) => Id.run do
-    if children.isEmpty then return members
-    let mut childAt : Std.HashMap Nat Nat := {}
-    for child in children do
-      for pc in built[child]! do childAt := childAt.insert pc child
-    let mut seen : Std.HashSet Nat := {}
-    let mut order := #[]
-    for pc in members do
-      if let some child := childAt[pc]? then
-        unless seen.contains child do
-          order := order ++ built[child]!
-          seen := seen.insert child
-      else order := order.push pc
-    return order
-  let mut roots := #[]
-  for region in info.regions do
-    orders := orders.insert region.header (flatten region.members region.children orders)
-    if region.parent.isNone then roots := roots.push region.header
-  let order := flatten (Array.range p.code.size) roots orders
-  let mut result := Array.replicate order.size 0
-  for h : i in [:order.size] do result := result.set! order[i] i
-  return result
 
 private structure Score where
   primary : Int := 0
@@ -133,7 +112,12 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
       let (first,last) := o.members.foldl (fun (a,b) pc =>
         let pos := rank[pc]!
         (min a pos, max b pos)) (atEntry,atEntry)
-      rows := rows.push (⟨i,first,last+1,score⟩ : Interval)
+      -- The selected intervals are disjoint. Charging at most four added
+      -- operations per covered site bounds growth across the entire body,
+      -- including sibling and nested versions, without a knapsack search.
+      if o.cost.growth > (4 * (last + 1 - first) : Nat) then
+        reasons := reasons.set! i .budget
+      else rows := rows.push (⟨i,first,last+1,score⟩ : Interval)
   rows := rows.qsort fun a b => a.stop < b.stop || (a.stop == b.stop && a.offer < b.offer)
   let mut best : Array Score := #[{}]
   let mut takeFrom : Array (Option Nat) := #[]

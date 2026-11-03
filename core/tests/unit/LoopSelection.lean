@@ -22,3 +22,8 @@ private def fused := children.push (offer 0 .affine [0,1,2,3] 10 5 [.c])
 #guard (choose (Array.range 4) .rust .speed fused).dispositionAt 3 == .target
 #guard (choose (Array.range 4) .c .size fused).kindAt? 0 == some .ordered
 #guard (choose (Array.range 4) .c .speed fused (fun o => o.kind != .affine)).dispositionAt 3 == .unavailable
+
+-- An oversized clone cannot displace a legal compact alternative at the same entry.
+private def expensive := #[offer 0 .affine [0,1] 100 9, offer 0 .ordered [0,1] 5 1]
+#guard (choose (Array.range 2) .c .speed expensive).dispositionAt 0 == .budget
+#guard (choose (Array.range 2) .c .speed expensive).kindAt? 0 == some .ordered
