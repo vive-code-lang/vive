@@ -22,6 +22,15 @@ structure Trip where
   kind : TripKind
   deriving Inhabited
 
+/-- The exact lap count of a strict, pre-tested unit traversal is the
+    saturating difference of these unsigned bounds. Its last update reaches
+    the limit, including when the limit is an endpoint of the word range. -/
+def Trip.distance? (t : Trip) : Option (IR.Arg × IR.Arg) :=
+  if t.postTest || t.phase != 0 then none
+  else if t.step == 1 && t.relation == .less then some (t.limit,.reg t.counter)
+  else if t.step == -1 && t.relation == .greater then some (.reg t.counter,t.limit)
+  else none
+
 private def inWord (x : Int) : Bool := 0 ≤ x && x < (UInt64.size : Int)
 
 private def active : IR.WordRelation → Int → Int → Prop

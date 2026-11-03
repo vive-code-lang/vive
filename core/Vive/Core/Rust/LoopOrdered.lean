@@ -52,14 +52,9 @@ def supports : Ordered.Plan p → Bool
   | .motion .. => true
   | .elements .. => false
 
-private def simpleTrip? (t : Trip) : Option String :=
-  let start := s!"v{t.counter}"
-  let stop := arg t.limit
-  if !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less then
-    some s!"Some(({stop}).saturating_sub({start}))"
-  else if !t.postTest && t.phase == 0 && t.step == -1 && t.relation == .greater then
-    some s!"Some({start}.saturating_sub({stop}))"
-  else none
+private def simpleTrip? (t : Trip) : Option String := do
+  let (hi,lo) ← t.distance?
+  return s!"Some(({arg hi}).saturating_sub({arg lo}))"
 
 private def tripCount (t : Trip) : String :=
   (simpleTrip? t).getD <| Id.run do

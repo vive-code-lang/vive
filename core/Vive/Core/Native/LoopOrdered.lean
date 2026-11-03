@@ -76,8 +76,12 @@ private def relation : IR.WordRelation → String
   | .less => "VV_LOOP_LT" | .atMost => "VV_LOOP_LE" | .greater => "VV_LOOP_GT"
   | .atLeast => "VV_LOOP_GE" | .equal => "VV_LOOP_EQ" | .different => "VV_LOOP_NE"
 
-private def countGuard (e : Emitter) (t : Trip) :=
-  s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {bool (t.step < 0)}, {word t.step.natAbs}, " ++
+private def countGuard (e : Emitter) (t : Trip) := Id.run do
+  if let some (hi,lo) := t.distance? then
+    let a := e.arg hi
+    let b := e.arg lo
+    return s!"(laps = ({a} > {b} ? {a} - {b} : 0), true)"
+  return s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {bool (t.step < 0)}, {word t.step.natAbs}, " ++
   s!"{bool (t.phase < 0)}, {word t.phase.natAbs}, {relation t.relation}, {bool t.postTest}, &laps)"
 
 private def spanGuard (e : Emitter) (s : Span) :=

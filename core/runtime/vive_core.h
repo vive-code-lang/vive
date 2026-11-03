@@ -379,7 +379,7 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-/* The first fitted word settles early mismatches without a library call.
+/* Compare a nonempty fitted span. The first word settles early mismatches.
    Big-endian integer order is unsigned lexicographic byte order. */
 static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
 #ifdef VV_BIG_WORD
@@ -393,7 +393,7 @@ static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
         n -= sizeof x;
     }
 #endif
-    return n ? (memcmp)(a, b, n) : 0;
+    return (memcmp)(a, b, n);
 }
 
 /* The first unequal byte or the fitted end. Never load across the view.
