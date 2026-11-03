@@ -1,5 +1,9 @@
 # Specification changes
 
+## Checked loop planning
+
+Core selects loop schedules on the checked procedure graph. The VC-016 reference describes guarded bounds evidence, the original checked continuation after a group refusal, and observable exits from a reordered region. Surface emits the same checked calls, windows and outcome bindings. Both layers continue to use edition `0.1-draft.76` and contract revision 87. The Core source appendix links retired implementation files at the recorded review revision.
+
 ## Checked word SSA
 
 Core represents words, Booleans, octets and floating-point scalars by definition and uses block arguments at control-flow joins. The public source, VC-002 and VC-005 call bindings, success and refusal results, custody, and host ABI retain the same semantics. Surface continues to emit the same Core source. The paired edition and contract revision therefore stay at 0.1-draft.76 and 87.

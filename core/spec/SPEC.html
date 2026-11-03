@@ -1130,7 +1130,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <p>The reference machine now resides in <code>Vive.Core.Reference.Machine</code>; <code>Vive.Core.Run</code> imports it and retains the host driver. This module split preserves the machine definitions and host entry contracts.</p>
 <p>The privileged <code>runOpaqueObserved</code> reference entry accepts logical opaque identities and custody tokens, checks entry occupancy and records logical drops. It does not interpret Rust object bytes, authenticate host grants or prove that a native allocator/destructor implements those receipts. The owning-host component checks in VC-013 remain finite integration evidence, not a C/Rust refinement or terminal-protocol theorem.</p>
 <p>Fixed-offset byte reads and writes can use a compile-time extent instead of runtime offset arithmetic. A bounded initial chain of fixed-field reads and literal comparisons can share one entry length guard only when a short view must reach the same ordinary refusal without observable partial effects. <code>BytePrefix.Chain.short</code> relates that refusal to actual reference execution, and <code>Entry.called_refuses</code> preserves restored parent views and formal slots. Original body labels retain their checks for other incoming branches. Variable offsets, unsupported prefixes and stores retain their ordinary checks. The <a href="../bench/optimizer/literal-bytes/README.md">fixed-field fixture</a> records the precise selection and native trust boundaries.</p>
-<p>Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. Optional optimizations do not change those outcomes.</p>
+<p>Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. A version's bounds evidence applies after its guard succeeds. Grouped validation may resume at the first uncommitted iteration. Reordering a region requires preserving its observable exits, live values, ownership and effects. Inspect the chosen schedule and its guards under the actual export root with <code>vive loops FILE ROOT --proc INSTANCE --target c</code> or <code>--target rust</code>. <a href="../bench/optimizer/README.md">Loop diagnostics</a></p>
 <p>The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. <code>span.open</code>, <code>move</code> or <code>drop</code> clears all analysis facts. The covered search implementation keeps its final probe checked. <code>Window.Plan.reference_load</code> relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.</p>
 <p>The typed-storage Range pass can separately prove word loads and owner stores within bounds, including across calls that leave the relevant slots unpassed. It considers at most eight storage/index/limit candidates in a procedure with at most 96 instructions and 32 slots. Unconditional certificates need no new entry test. Guarded specialization requires at least two distinct live owner/span and word-limit pairs and a useful loop check to remove; all selected limits must be within their storage extents before the specialized body runs. When all selected bounds use the same limit word, a failed gate continues in the original checked body. With distinct limit words, failure calls an outlined checked helper. The earlier Window pass remains active for word loads; byte accesses retain their existing checks.</p>
 <p><code>Range.Plan.reference_load</code> and <code>Range.Plan.reference_store</code> relate admitted operations to the original value interpreter along a reachable prefix, assuming the operation's readable operands and storage and, for a specialized path, the selected entry bounds. Calls may return arbitrary values into passed slots on success or refusal; the model uses the interpreter's ordered move/restore operations and preserves facts only where justified. A fault has no continuation in the caller. These theorems do not prove C rendering, compiler behavior or host-pointer validity.</p>
@@ -2212,7 +2212,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/C/Statement.lean">core/Vive/C/Statement.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/Optimize/IndexedFill.lean">core/Vive/Core/Optimize/IndexedFill.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/IndexedFill.lean">core/Vive/Core/Optimize/IndexedFill.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Core/Reference/Host.lean">core/Vive/Core/Reference/Host.lean</a></td>
@@ -2692,7 +2692,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/KeyLower/Clone.lean">core/Vive/Core/KeyLower/Clone.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/Native/CountedMap.lean">core/Vive/Core/Native/CountedMap.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Native/CountedMap.lean">core/Vive/Core/Native/CountedMap.lean</a></td>
 </tr>
 <tr>
 <td><a href="../bench/word-division/divide.vive">core/bench/word-division/divide.vive</a></td>
@@ -2929,7 +2929,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../bench/utf8-mutate/ShortPattern.lean">core/bench/utf8-mutate/ShortPattern.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/IdentityMap/Plan.lean">core/Vive/Core/IdentityMap/Plan.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/IdentityMap/Plan.lean">core/Vive/Core/IdentityMap/Plan.lean</a></td>
 </tr>
 <tr>
 <td><a href="../bench/byte-map/Continuation.lean">core/bench/byte-map/Continuation.lean</a></td>
@@ -3586,7 +3586,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/Optimize/Patterns.lean">core/Vive/Core/Optimize/Patterns.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/Optimize/CountedMap.lean">core/Vive/Core/Optimize/CountedMap.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/CountedMap.lean">core/Vive/Core/Optimize/CountedMap.lean</a></td>
 </tr>
 <tr>
 <td><a href="../tests/integration/source_forms/check.py">core/tests/integration/source_forms/check.py</a></td>

@@ -1416,7 +1416,7 @@ The privileged `runOpaqueObserved` reference entry accepts logical opaque identi
 
 Fixed-offset byte reads and writes can use a compile-time extent instead of runtime offset arithmetic. A bounded initial chain of fixed-field reads and literal comparisons can share one entry length guard only when a short view must reach the same ordinary refusal without observable partial effects. `BytePrefix.Chain.short` relates that refusal to actual reference execution, and `Entry.called_refuses` preserves restored parent views and formal slots. Original body labels retain their checks for other incoming branches. Variable offsets, unsupported prefixes and stores retain their ordinary checks. The [fixed-field fixture](../bench/optimizer/literal-bytes/README.md) records the precise selection and native trust boundaries.
 
-Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. Optional optimizations do not change those outcomes.
+Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. A version's bounds evidence applies after its guard succeeds. Grouped validation may resume at the first uncommitted iteration. Reordering a region requires preserving its observable exits, live values, ownership and effects. Inspect the chosen schedule and its guards under the actual export root with `vive loops FILE ROOT --proc INSTANCE --target c` or `--target rust`. [Loop diagnostics](../bench/optimizer/README.md)
 
 The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
 
@@ -1850,7 +1850,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/System/SlotKind.lean](../Vive/System/SlotKind.lean) |
 | [core/Vive/Core/IndexedFillBounds.lean](../Vive/Core/IndexedFillBounds.lean) |
 | [core/Vive/C/Statement.lean](../Vive/C/Statement.lean) |
-| [core/Vive/Core/Optimize/IndexedFill.lean](../Vive/Core/Optimize/IndexedFill.lean) |
+| [core/Vive/Core/Optimize/IndexedFill.lean](https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/IndexedFill.lean) |
 | [core/Vive/Core/Reference/Host.lean](../Vive/Core/Reference/Host.lean) |
 | [core/Vive/Core/SlotUseReference.lean](../Vive/Core/SlotUseReference.lean) |
 | [core/Vive/Core/Tabulate.lean](../Vive/Core/Tabulate.lean) |
@@ -2010,7 +2010,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-edit/check_sibling_views.py](../bench/slice-edit/check_sibling_views.py) |
 | [core/bench/slice-edit/ChildClaims.lean](../bench/slice-edit/ChildClaims.lean) |
 | [core/Vive/Core/KeyLower/Clone.lean](../Vive/Core/KeyLower/Clone.lean) |
-| [core/Vive/Core/Native/CountedMap.lean](../Vive/Core/Native/CountedMap.lean) |
+| [core/Vive/Core/Native/CountedMap.lean](https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Native/CountedMap.lean) |
 | [core/bench/word-division/divide.vive](../bench/word-division/divide.vive) |
 | [core/bench/word-division/check.py](../bench/word-division/check.py) |
 | [core/std/deque_iter_mut.vive](../std/deque_iter_mut.vive) |
@@ -2089,7 +2089,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/mobile-buffer/admission.py](../bench/concurrency/mobile-buffer/admission.py) |
 | [core/bench/concurrency/mobile-buffer/Axioms.lean](../bench/concurrency/mobile-buffer/Axioms.lean) |
 | [core/bench/utf8-mutate/ShortPattern.lean](../bench/utf8-mutate/ShortPattern.lean) |
-| [core/Vive/Core/IdentityMap/Plan.lean](../Vive/Core/IdentityMap/Plan.lean) |
+| [core/Vive/Core/IdentityMap/Plan.lean](https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/IdentityMap/Plan.lean) |
 | [core/bench/byte-map/Continuation.lean](../bench/byte-map/Continuation.lean) |
 | [core/bench/byte-map/SwapPair.lean](../bench/byte-map/SwapPair.lean) |
 | [core/bench/byte-map/continuation.vive](../bench/byte-map/continuation.vive) |
@@ -2308,7 +2308,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Analysis/SavedSlots.lean](../Vive/Analysis/SavedSlots.lean) |
 | [core/Vive/Analysis/SilentReturns.lean](../Vive/Analysis/SilentReturns.lean) |
 | [core/Vive/Core/Optimize/Patterns.lean](../Vive/Core/Optimize/Patterns.lean) |
-| [core/Vive/Core/Optimize/CountedMap.lean](../Vive/Core/Optimize/CountedMap.lean) |
+| [core/Vive/Core/Optimize/CountedMap.lean](https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/CountedMap.lean) |
 | [core/tests/integration/source_forms/check.py](../tests/integration/source_forms/check.py) |
 | [core/tests/integration/source_forms/hex.py](../tests/integration/source_forms/hex.py) |
 | [core/tests/integration/source_forms/propagate.py](../tests/integration/source_forms/propagate.py) |
