@@ -1,0 +1,29 @@
+# Partition setup and a few adjacent repairs cost less than another traversal
+# on short ranges. One scale controls both small leaves and the initial probe.
+private proc order_leaf_scale in scale?:word ok = scale err =
+  set scale 4
+  return ok
+end
+
+proc order_small_partition in val width:word ok = err =
+  locals scale:word leaf:word
+  call order_leaf_scale scale ?
+  shl leaf 1 scale
+  le width leaf -> small large
+small:
+  return ok
+large:
+  return err
+end
+
+# An unsuccessful adaptive probe spends at most half a leaf up front plus
+# one exchange per leaf scanned. Completed insertion has no exchange limit.
+proc order_repair_credit in val progress:word credit?:word ok = credit err =
+  locals scale:word leaf:word initial:word earned:word
+  call order_leaf_scale scale ?
+  shl leaf 1 scale
+  shr initial leaf 1
+  shr earned progress scale
+  add credit initial earned
+  return ok
+end

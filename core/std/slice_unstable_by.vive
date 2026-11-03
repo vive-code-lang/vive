@@ -1,3 +1,4 @@
+import order_policy.vive
 import slice_child_order.vive
 
 private proc child_sift<P,T> in child:mutslice<T> policy:ref<P> val base:word val start:word val stop:word ok = err =
@@ -57,29 +58,32 @@ done:
   return ok
 end
 
-# Allow a few exchanges initially and one more per sixteen positions.
-# A small final partition has enough initial credit to finish in all cases.
-private proc child_insertion<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val credit:word complete?:word ok = complete err =
-  locals i:word j:word before:word order:word moved:word available:word
+# Full insertion finishes the range. The adaptive probe stops when observed
+# exchanges exceed the allowance earned by scanning the range.
+private proc child_insertion<P,T> in child:mutslice<T> policy:ref<P> val base:word val end:word val probing:word complete?:word ok = complete err =
+  locals i:word j:word before:word order:word moved:word progress:word available:word
   set i base
   set moved 0
 next:
   add i i 1
   lt i end else done
-  sub available i base
-  shr available available 4
-  add available available credit
   set j i
 insert:
   lt base j else next
   sub before j 1
   call slice_order_code_at<P,T> child policy j before order ?
-  eq order 0 -> swap placed
-swap:
+  eq order 0 -> inversion placed
+inversion:
   drop order
+  eq probing 0 -> swap charge
+charge:
+  sub progress i base
+  call order_repair_credit progress available ?
   lt moved available else stopped
-  slice.swap child j before ?
+  drop available
   add moved moved 1
+swap:
+  slice.swap child j before ?
   set j before
   jump insert
 placed:
@@ -188,7 +192,7 @@ private proc child_quick<P,T> in child:mutslice<T> policy:ref<P> val base:word v
   set depth limit
 next:
   sub width hi lo
-  le width 16 -> small budget
+  call order_small_partition width -> small budget
 budget:
   eq depth 0 -> heap partition
 partition:
@@ -215,7 +219,7 @@ release:
   drop right
   jump next
 small:
-  call child_insertion<P,T> child policy lo hi 128 complete ?
+  call child_insertion<P,T> child policy lo hi 0 complete ?
   return ok
 heap:
   call child_heap<P,T> child policy lo hi ?
@@ -320,7 +324,7 @@ turn:
   slice.reverse child ?
 repair:
   set zero 0
-  call child_insertion<P,T> child policy zero n 8 complete ?
+  call child_insertion<P,T> child policy zero n 1 complete ?
   eq complete 1 -> done budget
 budget:
   set width n
@@ -351,7 +355,7 @@ next:
   sub width end pos
   select.lt width width 5 width 5
   add stop pos width
-  call child_insertion<P,T> child policy pos stop 16 complete ?
+  call child_insertion<P,T> child policy pos stop 0 complete ?
   drop complete
   shr offset width 1
   add middle pos offset
@@ -374,7 +378,7 @@ private proc child_select_range<P,T> in child:mutslice<T> policy:ref<P> val base
   set zero 0
 next:
   sub width hi lo
-  le width 16 -> small choose
+  call order_small_partition width -> small choose
 choose:
   le width budget -> fast grouped
 fast:
@@ -404,7 +408,7 @@ advance:
   drop right
   jump next
 small:
-  call child_insertion<P,T> child policy lo hi 128 complete ?
+  call child_insertion<P,T> child policy lo hi 0 complete ?
 done:
   return ok
 end

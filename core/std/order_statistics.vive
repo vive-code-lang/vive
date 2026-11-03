@@ -1,3 +1,4 @@
+import order_policy.vive
 import rearrange.vive
 import binary_heap.vive
 
@@ -141,7 +142,7 @@ private proc order_deterministic<T:ord> in vec:Vector<T> first:word end:word nth
   set right 0
 again:
   sub width hi lo
-  le width 16 -> small partition
+  call order_small_partition width -> small partition
 partition:
   call order_median<T> vec lo hi pivot else invalid
   call order_partition<T> vec lo hi pivot left right else invalid
@@ -176,7 +177,7 @@ proc vector_select_nth<T:ord> in vec:Vector<T> nth:word ok = err =
   set right 0
 again:
   sub width hi lo
-  le width 16 -> small choose
+  call order_small_partition width -> small choose
 choose:
   le width budget -> sample fallback
 sample:
@@ -214,7 +215,7 @@ private proc order_sort_range<T:ord> in vec:Vector<T> first:word end:word depth:
   set right 0
 again:
   sub width hi lo
-  le width 16 -> small check_depth
+  call order_small_partition width -> small check_depth
 check_depth:
   eq budget 0 -> heap partition
 partition:
