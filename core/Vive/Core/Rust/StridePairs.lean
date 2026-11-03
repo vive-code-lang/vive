@@ -1,6 +1,6 @@
 import Vive.Core.Optimize.GuardedStrides
 
-namespace Vive.Core.RustStridePairs
+namespace Vive.Core.Rust.StridePairs
 
 /-- The exporter returns the last complete scalar prefix, including the
     endpoint values visible when control returns to the original header. -/
@@ -102,4 +102,4 @@ def enter (p : GuardedStrides.Pair) (arg : Arg → String) (terminal : Option St
         ends, "}", "}"]
   String.intercalate "\n" ["{", s!"let left = {run l arg};", s!"let right = {run r arg};", advance, "}", ""]
 
-end Vive.Core.RustStridePairs
+end Vive.Core.Rust.StridePairs
