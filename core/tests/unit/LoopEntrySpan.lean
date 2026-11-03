@@ -4,13 +4,15 @@ open Vive.Core Vive.Core.Loops
 
 private def step (pc : Nat) (op : Op) : Instr := .step op (pc+1) (pc+1)
 
+private def frame (owner : Bool) : Proc :=
+  let args := (List.range 10).map fun i =>
+    ({name := toString i,ty := if i == 0 then (if owner then .owner else .mutbytes) else .word,
+      live := true} : Slot)
+  {(default : Proc) with name := "window",args,yes := args.map (·.name)}
+
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
 private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedProc := Id.run do
-  let args := (List.range 10).map fun i =>
-    ({name := toString i,ty := if i == 0 then (if shrink then .owner else .mutbytes) else .word,
-      live := true} : Slot)
-  let decl := {(default : Proc) with name := "window",args,yes := args.map (·.name)}
   let arm (pc start : Nat) (order capacity : Bool) : Array Instr := #[
     if order then .step (.cmp .le (.reg start) (.reg 5)) (pc+1) 22 else .jump (pc+1),
     step (pc+1) (.bin .sub 5 (.reg 5) (.reg start)),
@@ -25,7 +27,7 @@ private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedPro
     #[.step (.cmp .eq (.reg 7) (.lit 0)) 21 17, .step store 18 22,
       step 18 (.bin .add 6 (.reg 6) (.lit scale.toUInt64)),step 19 (.bin .sub 7 (.reg 7) (.lit 1)),
       .jump 16,.ret true,.ret false]
-  return CheckedProc.ofCode decl code
+  return CheckedProc.ofCode (frame shrink) code
 
 private def proved (p : CheckedProc) : Array Nat :=
   let graph : Checked := {records := [],procs := [p]}
@@ -42,7 +44,7 @@ private def proved (p : CheckedProc) : Array Nat :=
 -- The tested index need not start at zero or visit every element. Its
 -- successful comparison bounds a field at i*2 on each individual lap.
 private def indexedField (wide : Bool) : CheckedProc :=
-  CheckedProc.ofCode (windowLoop 1 true true false).decl #[
+  CheckedProc.ofCode (frame false) #[
     step 0 (.len 5 0),step 1 (.divmod 8 9 (.reg 5) (.lit 2)),
     .step (.cmp .le (.reg 2) (.reg 8)) 3 10,step 3 (.set 6 (.reg 1)),
     .step (.cmp .lt (.reg 6) (.reg 2)) 5 9,step 5 (.bin .mul 7 (.reg 6) (.lit 2)),
