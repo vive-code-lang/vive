@@ -182,6 +182,8 @@ Unsigned comparisons establish order or a positive gap. A length read bounds the
 
 The projection follows connected scalar definitions and comparisons from the demanded endpoints, compiles the selected read and write effects once, and coalesces identical continuations. Incoming edges retain only common bounds. When a gap shrinks on a backward edge, widening rounds it down through the requested widths. The worklist has a finite visit budget and the slice has a finite operand budget. A failed or exhausted solve supplies no evidence for removing a check. The reference theorem validates every accepted gap on reachable executions, including both call exits. [Reference proof](Vive/Core/Difference/Reference.lean) · [Compile-time study](../benchmarks/studies/core/range_planning/README.md#unsigned-distance-analysis)
 
+The [unified loop optimizer implementation scope](design/loop-optimizer.md) describes the proposed loop facts, schedule selection, backend cutover and performance comparisons.
+
 ## Research precedents
 
 Linear Haskell attaches usage information to function arrows. Cogent relates pure values to destructive updates, and reachability types track which aliases can cross abstraction boundaries. Actris combines asynchronous message protocols and shared-memory reasoning. These are competing tools for explaining a guarantee. Our criterion is the program a rule admits, the failure it excludes, and what remains in the emitted code. [Linear Haskell](https://arxiv.org/abs/1710.09756) · [Cogent](https://www.pure.ed.ac.uk/ws/portalfiles/portal/237868824/Cogent_O_CONNOR_DOA01092021_VOR_CC_BY.pdf) · [Reachability types](https://www.cs.purdue.edu/homes/aref/CGR/oopsla2021-pdfa.pdf) · [Actris](https://arxiv.org/abs/2010.15030)
