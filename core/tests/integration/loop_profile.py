@@ -24,17 +24,15 @@ def plans(target, env):
 
 def main(directory):
     plain = {k:v for k,v in os.environ.items() if k!='VIVE_LOOP_PROFILE'}
-    path = directory/'profile.json'
+    path = directory/'profile.tsv'
     measured = {**plain,'VIVE_LOOP_PROFILE':str(path)}
     rows = []
     for target in ('c','rust'):
         picked = next(o for o in plans(target,plain) if o['disposition']=='selected')
-        counts = dict(entries=64, attempts=64, committedGroups=0, rejectedGroups=0, replaySteps=0, scalarSteps=64)
-        rows.append(dict(procedure='sum_range',target=target,sites=[{
-            **{k:picked[k] for k in ('entry','kind','index')}, 'counts':counts}]))
-    path.write_text(json.dumps(rows))
-    for row in rows:
-        priced = next(o for o in plans(row['target'],measured) if o['cost']['observedWork'] is not None)
+        rows.append(["history","sum_range",target,picked["entry"],picked["kind"],picked["index"],"*",64,64,0,0,0,64])
+    path.write_text("".join("\t".join(map(str,row))+"\n" for row in rows))
+    for target in ('c','rust'):
+        priced = next(o for o in plans(target,measured) if o['cost']['observedWork'] is not None)
         assert priced['disposition']=='cost' and priced['cost']['score']<0
 
     rust = emit([BIN/'nativeRust','export',SOURCE,'sum_range'],measured)
