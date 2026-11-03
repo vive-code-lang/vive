@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Opposite unit-stride dimensions make the strided copy a tile candidate.
+proc transpose_band in src:bytes dst:mutbytes rows:word cols:word ok = err =
+  locals row:word col:word from:word to:word value:word
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  mul from row 16
+  add from from col
+  mul to col 16
+  add to to row
+  bytes.load value src from ?
+  bytes.store dst to value ?
+  add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# The store becomes contiguous when rows are the inner dimension.
+proc fill_columns in dst:mutbytes rows:word cols:word ok = err =
+  locals row:word col:word to:word value:word
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  mul to col 16
+  add to to row
+  and value row 255
+  bytes.store dst to value ?
+  add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# Each consumer reads only the byte just produced at the same index.
+proc pointwise_pair in data:mutbytes count:word ok = err =
+  locals i:word j:word first:word second:word
+  set i 0
+produce: lt i count else between
+  and first i 255
+  bytes.store data i first ?
+  add i i 1
+  jump produce
+between: set j 0
+consume: lt j count else done
+  bytes.load second data j ?
+  ctz second second
+  bytes.store data j second ?
+  add j j 1
+  jump consume
+done: return ok
+end
+
+# Two independent borrowed reads exercise the same ordered strip in safe Rust.
+proc read_pairs in a:bytes b:bytes count:word sum?:word ok = sum err = sum
+  locals i:word x:word y:word
+  set sum 0
+  set i 0
+scan: lt i count else done
+  bytes.load x a i ?
+  bytes.load y b i ?
+  xor x x y
+  add sum sum x
+  add i i 1
+  jump scan
+done: return ok
+end
+
+# A fallible column-major lookup publishes the last successfully read sample.
+proc last_column_sample in src:bytes rows:word cols:word value?:word ok = value err = value
+  locals row:word col:word at:word
+  set value 0
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  mul at col 16
+  add at at row
+  bytes.load value src at ?
+  add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
+
+# The consumer reads a future producer byte. Pointwise fusion is illegal.
+proc shifted_pair in data:mutbytes count:word ok = err =
+  locals i:word j:word first:word second:word next:word
+  set i 0
+produce: lt i count else between
+  and first i 255
+  bytes.store data i first ?
+  add i i 1
+  jump produce
+between: set j 0
+consume: lt j count else done
+  add next j 1
+  bytes.load second data next ?
+  bytes.store data j second ?
+  add j j 1
+  jump consume
+done: return ok
+end
+
+# Each stage visits a complete four-byte row. Their private column homes
+# differ, while both use the same address and sample scratch words.
+proc row_pair in data:mutbytes rows:word ok = err =
+  locals r:word c:word y:word x:word at:word value:word
+  set r 0
+produce: lt r rows else between
+  set c 0
+fill: lt c 4 else next_r
+  mul at r 4
+  add at at c
+  and value at 255
+  bytes.store data at value ?
+  add c c 1
+  jump fill
+next_r: add r r 1
+  jump produce
+between: set y 0
+consume: lt y rows else done
+  set x 0
+scan: lt x 4 else next_y
+  mul at y 4
+  add at at x
+  bytes.load value data at ?
+  ctz value value
+  bytes.store data at value ?
+  add x x 1
+  jump scan
+next_y: add y y 1
+  jump consume
+done: return ok
+end
+
+# Keep the four-tap Horner reduction ordered when interchanging two axes
+# over a read-only host slice. Refusal publishes its exact partial value.
+proc read_volume in src:bytes rows:word cols:word sum?:word ok = sum err = sum
+  locals row:word col:word tap:word at:word sample:word
+  set sum 0
+  set row 0
+rows: lt row rows else done
+  set col 0
+columns: lt col cols else next_row
+  set tap 0
+  set sum 0
+taps: lt tap 4 else next_col
+  mul at col 16
+  add at at row
+  mul at at 4
+  add at at tap
+  bytes.load sample src at ?
+  mul sum sum 257
+  add sum sum sample
+  add tap tap 1
+  jump taps
+next_col: add col col 1
+  jump columns
+next_row: add row row 1
+  jump rows
+done: return ok
+end
