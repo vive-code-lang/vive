@@ -57,7 +57,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   match k with
   | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
   | .mobile => s!"'{name}' is not mobile"
-  | .sharedElement => s!"'{name}' is not scalar"
+  | .sharedElement => s!"'{name}' is not a shared scalar element (expected word, f32 or f64)"
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"
 

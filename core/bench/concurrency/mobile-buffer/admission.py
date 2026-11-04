@@ -86,7 +86,7 @@ end
 """
     check('forwarded-scalar-views', joined_views.replace('ELT', 'word'))
     check('mobile-owner-is-not-a-scalar-view', joined_views.replace('ELT', 'owner'),
-          "call 'relay': 'owner' is not scalar")
+          "call 'relay': 'owner' is not a shared scalar element")
     check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
     check('nongeneric-affine-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
     check('unmarked-generic-foreign', types + transport.replace('trusted transfer', 'trusted threadsafe'), 'non-generic declarations')
