@@ -76,7 +76,7 @@ private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   | .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
   | 9:
   target x86_64 __SHA__.7.ebx.29 __SSSE3__.1.ecx.9 __SSE4_1__.1.ecx.19
-  clobber rax rcx rdx xmm0 xmm1 xmm2 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm12
+  clobber rax rcx xmm0 xmm1 xmm2 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm12
   | mov %[data], %%rax
   | mov %[data_len], %%rcx
   | test %%rcx, %%rcx
@@ -105,32 +105,38 @@ private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   | pshufb %%xmm12, %%xmm6
   | movdqu 48(%%rax), %%xmm7
   | pshufb %%xmm12, %%xmm7
-  | lea 8f(%%rip), %%rdx
-  | .macro vv_s256x a,b,c,d,expand
-  | .if \expand
+  | .macro vv_s256x a,b,c,d,offset
+  | movdqa %%xmm\a, %%xmm0
+  | paddd 8f+\offset(%%rip), %%xmm0
+  | sha256rnds2 %%xmm0, %%xmm1, %%xmm2
+  | .if \offset < 192
   | sha256msg1 %%xmm\b, %%xmm\a
   | movdqa %%xmm\d, %%xmm10
   | palignr $4, %%xmm\c, %%xmm10
+  | .endif
+  | pshufd $0x0e, %%xmm0, %%xmm0
+  | sha256rnds2 %%xmm0, %%xmm2, %%xmm1
+  | .if \offset < 192
   | paddd %%xmm10, %%xmm\a
   | sha256msg2 %%xmm\d, %%xmm\a
   | .endif
-  | movdqu (%%rdx), %%xmm0
-  | paddd %%xmm\a, %%xmm0
-  | sha256rnds2 %%xmm0, %%xmm1, %%xmm2
-  | pshufd $0x0e, %%xmm0, %%xmm0
-  | sha256rnds2 %%xmm0, %%xmm2, %%xmm1
-  | add $16, %%rdx
   | .endm
   | vv_s256x 4,5,6,7,0
-  | vv_s256x 5,6,7,4,0
-  | vv_s256x 6,7,4,5,0
-  | vv_s256x 7,4,5,6,0
-  | .rept 3
-  | vv_s256x 4,5,6,7,1
-  | vv_s256x 5,6,7,4,1
-  | vv_s256x 6,7,4,5,1
-  | vv_s256x 7,4,5,6,1
-  | .endr
+  | vv_s256x 5,6,7,4,16
+  | vv_s256x 6,7,4,5,32
+  | vv_s256x 7,4,5,6,48
+  | vv_s256x 4,5,6,7,64
+  | vv_s256x 5,6,7,4,80
+  | vv_s256x 6,7,4,5,96
+  | vv_s256x 7,4,5,6,112
+  | vv_s256x 4,5,6,7,128
+  | vv_s256x 5,6,7,4,144
+  | vv_s256x 6,7,4,5,160
+  | vv_s256x 7,4,5,6,176
+  | vv_s256x 4,5,6,7,192
+  | vv_s256x 5,6,7,4,208
+  | vv_s256x 6,7,4,5,224
+  | vv_s256x 7,4,5,6,240
   | .purgem vv_s256x
   | paddd %%xmm8, %%xmm1
   | paddd %%xmm9, %%xmm2
@@ -155,6 +161,7 @@ private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   | pshufb %%xmm12, %%xmm7
   | movdqu %%xmm7, 88(%[context])
   | jmp 9f
+  | .p2align 4
   | 7: .byte 3,2,1,0,7,6,5,4,11,10,9,8,15,14,13,12
   | 8:
   | .long 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5
@@ -176,8 +183,23 @@ private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   | 9:
 end
 
+# A caller built with AVX may have live upper vector lanes. Finish wide
+# vector work before entering the legacy-encoded SHA instructions.
+private asm proc finish_wide_vectors in - ok - err -
+  target x86_64 __AVX__
+  clobber xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+  | vzeroupper
+end
+
+private proc sha256_instruction_blocks in context:mutbytes data:bytes ok = err =
+  call finish_wide_vectors -> rounds rounds
+rounds:
+  call sha256_rounds_isa context data ?
+  return ok
+end
+
 proc sha256_resident in context:mutbytes ok = err =
-  call sha256_rounds_isa context[0,104] context[104,0] ?
+  call sha256_instruction_blocks context[0,104] context[104,0] ?
   return ok
 end
 
@@ -187,6 +209,6 @@ proc sha256_blocks in context:mutbytes data:bytes ok = err =
   lt 0 n ?
   and rem n 63
   eq rem 0 ?
-  call sha256_rounds_isa context[0,104] data ?
+  call sha256_instruction_blocks context[0,104] data ?
   return ok
 end

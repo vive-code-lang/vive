@@ -76,24 +76,25 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | sub $16, %%rcx
   | jmp 4b
   | 5:
+  | pcmpeqd %%xmm3, %%xmm3
+  | psrldq $12, %%xmm3
   | .purgem vv_crc_fold
   | movdqa %%xmm0, %%xmm1
   | psrldq $8, %%xmm0
   | movq 10f(%%rip), %%xmm2
   | pclmulqdq $0, %%xmm2, %%xmm1
   | pxor %%xmm1, %%xmm0
-  | movd %%xmm0, %k[value]
-  | movd %k[value], %%xmm1
+  | movdqa %%xmm0, %%xmm1
+  | pand %%xmm3, %%xmm1
   | psrldq $4, %%xmm0
   | movq 11f(%%rip), %%xmm2
   | pclmulqdq $0, %%xmm2, %%xmm1
   | pxor %%xmm1, %%xmm0
-  | movd %%xmm0, %k[value]
-  | movd %k[value], %%xmm1
+  | movdqa %%xmm0, %%xmm1
+  | pand %%xmm3, %%xmm1
   | movdqu 8f(%%rip), %%xmm2
   | pclmulqdq $16, %%xmm2, %%xmm1
-  | movd %%xmm1, %k[value]
-  | movd %k[value], %%xmm1
+  | pand %%xmm3, %%xmm1
   | pclmulqdq $0, %%xmm2, %%xmm1
   | pxor %%xmm1, %%xmm0
   | psrldq $4, %%xmm0
