@@ -1,0 +1,97 @@
+host	seed	treatment	case	ratio
+m5	20261102	ordinary inlining for all workers	surface-av1-header	1.3357679959433462
+m5	20261102	ordinary inlining for all workers	wavpack-sign	1.218699387431259
+m5	20261102	ordinary inlining for all workers	wrap-words-head-quarter	1.7686722413609188
+m5	20261102	ordinary inlining for all workers	wrap-words-phase-fill	2.6939049021019206
+m5	20261102	ordinary inlining for all workers	wrap-words-phase-rotate	2.301025987089819
+m5	20261102	ordinary inlining for all workers	ffmpeg-transpose-rgba-padded	0.9984817033717268
+m5	20261102	ordinary inlining for all workers	defradb-docid-early	0.9968668782906983
+m5	20261102	ordinary inlining for all workers	defradb-docid-late	0.9866732791310326
+m5	7112026	ordinary inlining for all workers	surface-av1-header	1.3142764041212662
+m5	7112026	ordinary inlining for all workers	wavpack-sign	1.1993294227404174
+m5	7112026	ordinary inlining for all workers	wrap-words-head-quarter	1.7782048871289975
+m5	7112026	ordinary inlining for all workers	wrap-words-phase-fill	2.6377660766113427
+m5	7112026	ordinary inlining for all workers	wrap-words-phase-rotate	2.370737882398081
+m5	7112026	ordinary inlining for all workers	ffmpeg-transpose-rgba-padded	0.9788471507554988
+m5	7112026	ordinary inlining for all workers	defradb-docid-early	0.9974219271705875
+m5	7112026	ordinary inlining for all workers	defradb-docid-late	1.0043544294065225
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	surface-av1-header	0.9641849237523938
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	wavpack-sign	1.0235144015296989
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-head-quarter	0.9919794513787502
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-fill	0.9691442315510321
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-rotate	0.9772754377491698
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	ffmpeg-transpose-rgba-padded	0.7952530108028968
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	defradb-docid-early	0.996883237347896
+m5	20261102	cold relocation marker and symmetric bit-swap permutation	defradb-docid-late	0.9780682339715467
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	surface-av1-header	1.0014467408973415
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	wavpack-sign	0.9722745025568884
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-head-quarter	1.0163932425709512
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-fill	0.8305172847289426
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-rotate	1.0468624463004645
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	ffmpeg-transpose-rgba-padded	0.8149944425776707
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	defradb-docid-early	1.0069033554102136
+m5	7112026	cold relocation marker and symmetric bit-swap permutation	defradb-docid-late	0.9946325025484772
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	surface-av1-header	1.0071536957925504
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	wavpack-sign	1.0049972119157307
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-head-quarter	0.9907466567770227
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-fill	1.003537082599151
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-rotate	1.0035106542914929
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	ffmpeg-transpose-rgba-padded	0.8626732782684767
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	defradb-docid-early	1.0032801881585778
+m5	20261102	retained ABI and relocation boundaries with interleave permutation	defradb-docid-late	0.9786621686077368
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	surface-av1-header	1.0058032316043408
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	wavpack-sign	0.9954316931360532
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-head-quarter	0.9851462056591338
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-fill	0.9908950259997433
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-rotate	0.9918605324351226
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	ffmpeg-transpose-rgba-padded	0.8691688788018629
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	defradb-docid-early	1.010612051661865
+m5	7112026	retained ABI and relocation boundaries with interleave permutation	defradb-docid-late	0.9947857105080478
+xeon	20261102	ordinary inlining for all workers	surface-av1-header	0.9976413733672473
+xeon	20261102	ordinary inlining for all workers	wavpack-sign	1.0005947688061863
+xeon	20261102	ordinary inlining for all workers	wrap-words-head-quarter	1.5770520602246836
+xeon	20261102	ordinary inlining for all workers	wrap-words-phase-fill	1.8903326912051899
+xeon	20261102	ordinary inlining for all workers	wrap-words-phase-rotate	1.6980360290106757
+xeon	20261102	ordinary inlining for all workers	ffmpeg-transpose-rgba-padded	1.0162857095776379
+xeon	20261102	ordinary inlining for all workers	defradb-docid-early	0.9987052965357144
+xeon	20261102	ordinary inlining for all workers	defradb-docid-late	0.9493188575806853
+xeon	7112026	ordinary inlining for all workers	surface-av1-header	1.005083065642603
+xeon	7112026	ordinary inlining for all workers	wavpack-sign	0.9969142279604679
+xeon	7112026	ordinary inlining for all workers	wrap-words-head-quarter	1.5827195478025236
+xeon	7112026	ordinary inlining for all workers	wrap-words-phase-fill	1.8913032969567298
+xeon	7112026	ordinary inlining for all workers	wrap-words-phase-rotate	1.714866285679241
+xeon	7112026	ordinary inlining for all workers	ffmpeg-transpose-rgba-padded	1.0017912559885787
+xeon	7112026	ordinary inlining for all workers	defradb-docid-early	1.0122344446019023
+xeon	7112026	ordinary inlining for all workers	defradb-docid-late	1.0173433137762915
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	surface-av1-header	0.9859430232682785
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	wavpack-sign	0.999021431472968
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-head-quarter	1.092695690441588
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-fill	0.9997511396478982
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-rotate	1.0032211979959642
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	ffmpeg-transpose-rgba-padded	1.306680295021812
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	defradb-docid-early	1.1353119722125928
+xeon	20261102	cold relocation marker and symmetric bit-swap permutation	defradb-docid-late	0.9017613444000632
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	surface-av1-header	0.9951938093128293
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	wavpack-sign	1.00403714498356
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-head-quarter	1.0932639208528372
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-fill	0.9991984953026524
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	wrap-words-phase-rotate	0.9914462757467122
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	ffmpeg-transpose-rgba-padded	1.2908717341317781
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	defradb-docid-early	1.2182901215921695
+xeon	7112026	cold relocation marker and symmetric bit-swap permutation	defradb-docid-late	0.8932533927039135
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	surface-av1-header	1.020245441184873
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	wavpack-sign	0.9961341143644804
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-head-quarter	0.9777510493591995
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-fill	1.0046059379252739
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-rotate	0.9978879430382472
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	ffmpeg-transpose-rgba-padded	1.0084202848971182
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	defradb-docid-early	0.99130203965929
+xeon	20261102	retained ABI and relocation boundaries with interleave permutation	defradb-docid-late	0.9900448947644045
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	surface-av1-header	0.9838325714582863
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	wavpack-sign	0.9960207613460195
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-head-quarter	1.0054061058509327
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-fill	0.99932952970921
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	wrap-words-phase-rotate	1.000161975831967
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	ffmpeg-transpose-rgba-padded	1.009593998971629
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	defradb-docid-early	0.9743206791736636
+xeon	7112026	retained ABI and relocation boundaries with interleave permutation	defradb-docid-late	1.0193668888404792
