@@ -86,9 +86,40 @@ done:
   return ok
 end
 
+# The fitted clock uses the average only to correct a high-rate estimate.
+# Find the closest standard rate within one percent when that decision needs it.
+private proc probe_average in n:word sum:word num?:word den?:word ok = num den err =
+  locals an:word ad:word avg?:f64 j:word qn?:word qd?:word rate?:f64 one:f64 err:f64 near:word bits:word
+  sub an n 1
+  mul an an 100000
+  set ad sum
+  call rate_value an ad avg ?
+  fp.of_word one 1
+  set near 0x3f847ae147ae147b
+  set j 0
+candidate: call standard_rate j qn qd ?
+  call rate_value qn qd rate ?
+  fp.div err avg rate
+  fp.sub err err one
+  fp.bits bits err
+  and bits bits 0x7fffffffffffffff
+  lt bits near -> closer next
+closer: set near bits
+  set an qn
+  set ad qd
+next: drop qn
+  drop qd
+  drop rate
+  add j j 1
+  lt j 399 -> candidate done
+done: set num an
+  set den ad
+  return ok
+end
+
 # At most twenty packet intervals or half a second participate in the probe.
 proc apng_probe_rate in pts:span duration:span num?:word den?:word ok = num den err =
-  locals size:word ds:word n:word i:word sum:word g:word divisor?:word last:word t:word known:word a:word an:word ad:word bn:word bd:word best:word near:word j:word qn?:word qd?:word avg?:f64 rate?:f64 err:f64 one:f64 tmp:f64 target:f64 bits:word phase:word v?:word cmp?:word ar?:f64 br?:f64
+  locals size:word ds:word n:word i:word sum:word g:word divisor?:word last:word t:word bn:word bd:word best:word j:word qn?:word qd?:word rate?:f64 tmp:f64 window:word extent:word total:f64 clock:f64 bits:word phase:word v?:word cmp?:word an?:word ad?:word ar?:f64 br?:f64
   span.len size pts
   span.len ds duration
   eq size ds ?
@@ -121,65 +152,40 @@ advance:
 sampled:
   eq sum 0 -> default search
 search:
-  sub a n 1
-  mul a a 100000
-  set an a
-  set ad sum
-  call rate_value an ad avg ?
-  span.load last pts n ?
-  fp.of_word one 1
   set bn 100000
   set bd 1
-  set known 0
   lt 15 n -> stable candidates
 stable:
   lt 200 g -> regular candidates
 regular:
   set bd g
-  set known 1
+  jump choose
 candidates:
-  set near 0x3f847ae147ae147b
+  span.load last pts n ?
+  fp.of_word clock last
+  fp.of_word total sum
+  fp.of_word tmp 1150000
+  fp.of_word ar 12
+  fp.div tmp tmp ar
+  fp.bits window tmp
+  mul t n 100000
+  fp.of_word tmp t
+  fp.from_bits ar 0x3fe999999999999a
+  fp.mul tmp tmp ar
+  fp.bits extent tmp
+  drop ar
   set best 0x3f847ae147ae147b
   set j 0
 candidate:
   call standard_rate j qn qd ?
   call rate_value qn qd rate ?
-  fp.div err avg rate
-  fp.sub err err one
-  fp.bits bits err
-  and bits bits 0x7fffffffffffffff
-  lt bits near -> closer fit
-closer:
-  set near bits
-  set an qn
-  set ad qd
-fit:
-  eq known 1 -> next accurate
-accurate:
-  # A tiny signed variance from cancellation also ends the search.
-  shr t best 63
-  eq t 1 -> next tolerance
-tolerance:
-  le best 0x3e112e0be826d695 -> next window
-window:
-  fp.of_word tmp sum
-  fp.mul tmp tmp rate
+  fp.mul tmp total rate
   fp.bits bits tmp
-  fp.of_word target 1150000
-  fp.of_word err 12
-  fp.div target target err
-  fp.bits t target
-  lt bits t -> next extent
-extent:
-  fp.of_word tmp last
-  fp.mul tmp tmp rate
+  lt bits window -> next position
+position:
+  fp.mul tmp clock rate
   fp.bits bits tmp
-  mul t n 100000
-  fp.of_word target t
-  fp.from_bits err 0x3fe999999999999a
-  fp.mul target target err
-  fp.bits t target
-  lt bits t -> next phases
+  lt bits extent -> next phases
 phases:
   set phase 0
 try:
@@ -194,9 +200,9 @@ another:
   drop cmp
   drop v
   shr t best 63
-  eq t 1 -> next precise
+  eq t 1 -> choose precise
 precise:
-  le best 0x3e112e0be826d695 -> next second
+  le best 0x3e112e0be826d695 -> choose second
 second:
   add phase phase 1
   lt phase 2 -> try next
@@ -207,18 +213,19 @@ next:
   add j j 1
   lt j 399 -> candidate choose
 choose:
-  call rate_value an ad ar ?
-  fp.bits bits ar
-  fp.of_word tmp 70
-  fp.bits t tmp
-  lt bits t -> rapid reduce
-rapid:
   call rate_value bn bd br ?
   fp.bits bits br
   fp.of_word tmp 210
   fp.bits t tmp
   lt t bits -> average reduce
 average:
+  call probe_average n sum an ad ?
+  call rate_value an ad ar ?
+  fp.bits bits ar
+  fp.of_word tmp 70
+  fp.bits t tmp
+  lt bits t -> correct reduce
+correct:
   set bn an
   set bd ad
 reduce:
