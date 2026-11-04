@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9dbefbed0c45cd942b65196552c7b795589418f3",
+  "reviewed_commit": "9d45eef0709a2c78a67d60d2c8d435ccca307fbd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -559,13 +559,7 @@
       "path": "core/Vive/Core/FieldSlice.lean"
     },
     {
-      "path": "core/Vive/Core/SignedProductPlan.lean"
-    },
-    {
       "path": "core/Vive/Core/SignedProductArithmetic.lean"
-    },
-    {
-      "path": "core/Vive/Core/SignedProductBounds.lean"
     },
     {
       "path": "core/bench/scoped-records/projected.vive"
@@ -878,9 +872,6 @@
     },
     {
       "path": "core/Vive/C/Statement.lean"
-    },
-    {
-      "path": "core/Vive/Core/Optimize/IndexedFill.lean"
     },
     {
       "path": "core/Vive/Core/Reference/Host.lean"
@@ -1372,9 +1363,6 @@
       "path": "core/Vive/Core/KeyLower/Clone.lean"
     },
     {
-      "path": "core/Vive/Core/Native/CountedMap.lean"
-    },
-    {
       "path": "core/bench/word-division/divide.vive"
     },
     {
@@ -1618,9 +1606,6 @@
       "path": "core/bench/utf8-mutate/ShortPattern.lean"
     },
     {
-      "path": "core/Vive/Core/IdentityMap/Plan.lean"
-    },
-    {
       "path": "core/bench/byte-map/Continuation.lean"
     },
     {
@@ -1643,24 +1628,6 @@
     },
     {
       "path": "core/Vive/Core/Native/Module.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/BlockPlan.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/WordBlocks.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/Sha256.lean"
-    },
-    {
-      "path": "core/Vive/Std/Compression.lean"
-    },
-    {
-      "path": "core/Vive/Std/Sha1.lean"
-    },
-    {
-      "path": "core/Vive/Std/Sha256.lean"
     },
     {
       "path": "core/bench/byte-map/host.c"
@@ -2275,9 +2242,6 @@
       "path": "core/Vive/Core/Optimize/Patterns.lean"
     },
     {
-      "path": "core/Vive/Core/Optimize/CountedMap.lean"
-    },
-    {
       "path": "core/tests/integration/source_forms/check.py"
     },
     {
@@ -2321,7 +2285,16 @@
     },
     {
       "path": "core/spec/storage/replay.py"
+    },
+    {
+      "path": "core/Vive/Core/Native/LoopMemory.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LoopFma.lean"
+    },
+    {
+      "path": "core/std/word_byte_lanes.vive"
     }
   ],
-  "review_reason": "Reviewed typed ambient floating instructions and host grants at 9dbefbed0. Surface scalar and outcome connectors use their ordinary checked operations."
+  "review_reason": "Reviewed behavior-preserving cleanup of checked Surface program/provider interfaces, Core loop emitters and shared byte lane matching. Core and Surface admission, signatures and host authority stay compatible."
 }
