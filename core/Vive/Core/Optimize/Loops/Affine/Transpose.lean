@@ -36,8 +36,7 @@ def Plan.transposeCopy? (p : Plan proc) : Option Transpose := do
   let copy ← p.toRegion.transpose?
   guard ([1,2,4,8].contains copy.input.width && copy.input.view != copy.output.view)
   let cols ← p.caps.columns
-  guard (copy.output.address.row ≥ cols * copy.input.width &&
-    cols ≥ 8 && p.caps.rows.all (· ≥ 8))
+  guard (copy.output.address.row ≥ cols * copy.input.width)
   let stage := p.stages[0]!
   let mut scratch := []
   for pc in stage.beforeColumn ++ stage.body do

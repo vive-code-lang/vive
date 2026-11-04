@@ -134,6 +134,22 @@ private def affineOffer (plan : Affine.Plan p) (index : Nat) (t : Affine.TileTar
                       trips := known, addedInstructions := plan.members.size}
   ⟨plan.entry,.affine,plan.members,targets,cost,index⟩
 
+/-- Price the checked layout operation we actually hand to the backend.
+    Every eight-lane tile has eight reads, three stages of eight interleaves
+    and eight writes. The two edge strips copy their remaining points. -/
+private def transposeOffer? (a : Affine.Plan p) (o : Offer) : Option Offer := do
+  let .lit rows := a.rows | none
+  let .lit cols := a.columns | none
+  let _ ← a.transposeCopy?
+  let n := rows.toNat
+  let m := cols.toNat
+  let area := n*m
+  let blocks := (n/8) * (m/8)
+  let tile : Work := {loads := 8, stores := 8, arithmetic := 24, branches := 1}
+  let edge : Work := {loads := 1, stores := 1, arithmetic := 2, branches := 1}
+  let work := tile.times blocks + edge.times (area - 64*blocks)
+  return {o with cost := {o.cost with grouped := work, scalarGroup := {}, lanes := max 1 area}}
+
 structure Analysis (p : CheckedProc) where
   info : Info p
   definitions : Definitions p
@@ -218,13 +234,15 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
   let policy := if target == .c then plans.policies.c else plans.policies.rust
   if offers.isEmpty then {} else
   let tileTarget := policy.tileTarget
-  let priced := if tileTarget.isNone && policy.laneWidths.isEmpty then offers else Id.run do
+  let priced := if tileTarget.isNone && policy.laneWidths.isEmpty && (target != .c || plans.affine.isEmpty) then offers else Id.run do
     let geometry := tileTarget.getD {}
     let mut out := #[]
     for o in offers do
       if o.kind == .affine then
         if let some a := plans.affine[o.index]? then
-          out := out.push (affineOffer (a.forTarget geometry) o.index geometry)
+          let offer := if tileTarget.isSome then affineOffer (a.forTarget geometry) o.index geometry
+            else if target == .c then (transposeOffer? a o).getD o else o
+          out := out.push offer
           continue
       if o.kind == .lanes && (geometry.vectorBytes != (default : Affine.TileTarget).vectorBytes || !policy.laneWidths.isEmpty) then
         if let some a := plans.lanes[o.index]? then
