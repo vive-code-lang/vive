@@ -52,7 +52,8 @@ def main():
     def unchanged():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed')
         require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools',
-                        str(HERE.relative_to(ROOT))), 'guarded sources dirty')
+                        str(HERE.relative_to(ROOT)), str((HERE/'Observe.lean').relative_to(ROOT)),
+                        str((SYNTAX/'position_observer.c').relative_to(ROOT))), 'guarded sources dirty')
 
     def run(label, argv, code=0, cwd=ROOT):
         result = subprocess.run(list(map(str, argv)), cwd=cwd, text=True, capture_output=True,
