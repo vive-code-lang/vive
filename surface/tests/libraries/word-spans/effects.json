@@ -1,0 +1,287 @@
+{
+  "format": "word-span-effect-contract-1",
+  "status": "frozen-before-source-implementation",
+  "provenance": "The raw stamp ABI/reference model is reused from the prior byte-ordering fixture. Span operations,Source programs and15expected effect histories are new authored controls;none executed.",
+  "native_provider": "private foreign trusted nounwind proc raw_stamp c vive_position_stamp in value:word result?:word ok value result err value result\n\nproc stamp in value:word result?:word ok result err result\n  call raw_stamp value result -> selected refused\nselected:\n  drop value\n  return ok\nrefused:\n  drop value\n  return err\nend\n\nproc probe in last:word words:span first:word value?:word ok = value err = value\n  locals event:word reply?:word\n  set event 9\n  call raw_stamp event reply -> entered entered\nentered:\n  drop reply\n  drop event\n  eq first 2 -> interrupted ordinary\ninterrupted:\n  fault\nordinary:\n  set value 0\n  span.load value words 0 -> loaded empty\nempty:\n  drop first\n  drop last\n  return err\nloaded:\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "reference_provider": "private proc raw_stamp in value:word result?:word ok value result err value result\n  eq value 8 -> invalid ordinary\ninvalid:\n  set result 10\n  return ok\nordinary:\n  set result value\n  eq value 7 -> refused selected\nselected:\n  return ok\nrefused:\n  return err\nend\n\nproc stamp in value:word result?:word ok result err result\n  call raw_stamp value result -> selected refused\nselected:\n  drop value\n  return ok\nrefused:\n  drop value\n  return err\nend\n\nproc probe in last:word words:span first:word value?:word ok = value err = value\n  locals event:word reply?:word\n  set event 9\n  call raw_stamp event reply -> entered entered\nentered:\n  drop reply\n  drop event\n  eq first 2 -> interrupted ordinary\ninterrupted:\n  fault\nordinary:\n  set value 0\n  span.load value words 0 -> loaded empty\nempty:\n  drop first\n  drop last\n  return err\nloaded:\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "cases": [
+    {
+      "id": "ordered-root",
+      "source": "module span_effects;\npub domain N=0..9;\npub sum Reply { Err(N),Ok(N) }\nstamp(value:N)->Reply;\nprobe(last:N,view words:Words,first:N)->Reply;\nstep(value:N)->N{match stamp(value){Ok(x)=>{return x;}Err(e)=>{return e;}}}\npub run(view words:Words,mode:N)->Reply{\n  before:=step(1);result:=probe(step(3),words,step(mode));after:=step(4);return result;\n}\n",
+      "observations": [
+        {
+          "id": "success",
+          "backing": [
+            7,
+            256
+          ],
+          "inputs": [
+            1
+          ],
+          "outcome": "ok",
+          "payload": [
+            7
+          ],
+          "trace": [
+            1,
+            3,
+            1,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "ordinary-error-zero",
+          "backing": [
+            0
+          ],
+          "inputs": [
+            0
+          ],
+          "outcome": "err",
+          "payload": [
+            0
+          ],
+          "trace": [
+            1,
+            3,
+            0,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "ordinary-error-seven",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            0
+          ],
+          "outcome": "err",
+          "payload": [
+            7
+          ],
+          "trace": [
+            1,
+            3,
+            0,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "empty-provider-error",
+          "backing": [],
+          "inputs": [
+            1
+          ],
+          "outcome": "err",
+          "payload": [
+            0
+          ],
+          "trace": [
+            1,
+            3,
+            1,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "wide-success-guard",
+          "backing": [
+            256
+          ],
+          "inputs": [
+            1
+          ],
+          "outcome": "result-domain-trap",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            1,
+            9
+          ]
+        },
+        {
+          "id": "wide-error-guard",
+          "backing": [
+            256
+          ],
+          "inputs": [
+            0
+          ],
+          "outcome": "result-domain-trap",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            0,
+            9
+          ]
+        },
+        {
+          "id": "argument-return-guard",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            8
+          ],
+          "outcome": "argument-domain-trap",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            8
+          ]
+        },
+        {
+          "id": "ordinary-argument-error",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            7
+          ],
+          "outcome": "ok",
+          "payload": [
+            7
+          ],
+          "trace": [
+            1,
+            3,
+            7,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "entry-domain-guard",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            10
+          ],
+          "outcome": "entry-domain-trap",
+          "payload": [],
+          "trace": []
+        },
+        {
+          "id": "provider-fault",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            2
+          ],
+          "outcome": "fault",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            2,
+            9
+          ]
+        },
+        {
+          "id": "empty-provider-fault",
+          "backing": [],
+          "inputs": [
+            2
+          ],
+          "outcome": "fault",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            2,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ignored-root",
+      "source": "module span_effects;\npub domain N=0..9;\npub sum Reply { Err(N),Ok(N) }\nstamp(value:N)->Reply;\nprobe(last:N,view words:Words,first:N)->Reply;\nstep(value:N)->N{match stamp(value){Ok(x)=>{return x;}Err(e)=>{return e;}}}\npub run(view words:Words,mode:N)->Bool{\n  before:=step(1);ignored:=probe(step(3),words,step(mode));after:=step(4);return true;\n}\n",
+      "observations": [
+        {
+          "id": "ignore-valid",
+          "backing": [
+            7,
+            256
+          ],
+          "inputs": [
+            1
+          ],
+          "outcome": "ok",
+          "payload": [
+            true
+          ],
+          "trace": [
+            1,
+            3,
+            1,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "ignore-wide-success",
+          "backing": [
+            256
+          ],
+          "inputs": [
+            1
+          ],
+          "outcome": "result-domain-trap",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            1,
+            9
+          ]
+        },
+        {
+          "id": "ignore-wide-error",
+          "backing": [
+            256
+          ],
+          "inputs": [
+            0
+          ],
+          "outcome": "result-domain-trap",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            0,
+            9
+          ]
+        },
+        {
+          "id": "ignore-fault",
+          "backing": [
+            7
+          ],
+          "inputs": [
+            2
+          ],
+          "outcome": "fault",
+          "payload": [],
+          "trace": [
+            1,
+            3,
+            2,
+            9
+          ]
+        }
+      ]
+    }
+  ],
+  "limits": "Prospective Source/effect contract. Reference cannot execute the foreign observer;pure values and physical native traces are separate. Fault location must be tied to the frozen provider source before execution. No host-preflight or native diagnostic equivalence is implied."
+}
