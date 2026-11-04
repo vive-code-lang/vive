@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S1-read-contract-model-qualified-pinning-and-duty-next",
-    "summary": "Joint Core/Surface transport plan is published;the first bounded S1 read/identity/capture model passes45baseline+6post-model comparisons and13targeted faults in normal/optimized Python. Current defaults and compiler admission are unchanged. Extend pinning/duty histories and real full-flow qualification next.",
+    "status": "S1-pin-place-qualified-resource-duty-next",
+    "summary": "Independent read and pin/place models are qualified;97pin checkpoints and14targeted faults pass with explicit object/place/handle boundaries. Freeze exact resource-duty histories next;no new compiler admission or default.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_value_contracts.py",
@@ -307,7 +307,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze independent pinning and duty cases after the qualified finite read/identity/capture controls;preserve policy alternatives and require real Surface/Core/native qualification before any admission change.",
+      "Freeze terminal success,retained/consumed error,error-zero,exact-instance and represented-exit duty histories before their model;preserve SSH and every RP profile and keep actual Source/Core/native qualification separate.",
       "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
       "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
     ],
@@ -2348,6 +2348,28 @@
         "atlas_pages": 463,
         "atlas_local_links": 82114,
         "limits": "Selected real Chromium layout/assets/font/download and paired-reader checks;not full accessibility/Safari or native qualification."
+      }
+    },
+    "pinning_controls": {
+      "guide": "docs/research/pinning-and-duty-controls.md",
+      "summary": "docs/research/results/value-contracts/pinning/summary.json",
+      "source_revision": "c724fe8f0",
+      "baseline_freeze": "7cbbb0caf",
+      "baseline_histories": 12,
+      "baseline_checkpoints": 78,
+      "post_model_freeze": "b25405cec",
+      "post_model_histories": 3,
+      "post_model_checkpoints": 19,
+      "targeted_faults": 14,
+      "python_regression_groups": 4,
+      "normal_optimized_observations_equal": true,
+      "limits": "Prospective logical object/place/handle profile,not Core/Surface admission,inference,native safety,no-copy,performance or a selected pinning default.",
+      "reader_validation": {
+        "chromium_layouts": 16,
+        "receipt_downloads": 3,
+        "atlas_pages": 465,
+        "atlas_local_links": 82466,
+        "status": "passed-selected-checks"
       }
     }
   },

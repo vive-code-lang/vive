@@ -1,0 +1,39 @@
+{
+  "status": "passed-model-only",
+  "source_revision": "c724fe8f00f970f07a7f7a3233631c5d003f157e",
+  "freeze_commit": "7cbbb0caf",
+  "histories": 12,
+  "checkpoints": 78,
+  "admitted": 65,
+  "refused": 13,
+  "total_histories": 15,
+  "total_checkpoints": 97,
+  "total_targeted_faults": 14,
+  "limits": [
+    "Prospective finite logical model,not current Vive syntax,admission or a chosen default.",
+    "No Core/native/OS execution,inference,soundness,no-copy,performance or token-efficiency proof.",
+    "Mutants are targeted faults,not complete alternative semantics;exceptions are tool failures."
+  ],
+  "post_model": {
+    "freeze_commit": "b25405cec",
+    "histories": 3,
+    "checkpoints": 19,
+    "admitted": 16,
+    "refused": 3
+  },
+  "normal_optimized_observations_equal": true,
+  "sources_committed_and_clean": true,
+  "python": [
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 0
+    },
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 1
+    }
+  ],
+  "static_review": "Astra accepted original78literal outcomes and identified three missing coverage families. Root froze them separately and executed19additional checkpoints. Static review is not execution."
+}

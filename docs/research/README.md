@@ -8,6 +8,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | --- | --- |
 | [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
 | [Read, identity and capture controls](read-contract-controls.md) | First bounded S1 comparison of explicit snapshot/place/stable-shallow policies; finite model only, no new language default |
+| [Pinning, places and duties](pinning-and-duty-controls.md) | Explicit handle/place/loan histories with separately frozen coverage additions; finite pinning model only, duty histories next |
 | [Object-model controls](object-model-controls.md) | Source, tool pins, failed predictions, fresh replay and finite actual-Core summary checks; no native theorem or performance claim |
 | [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |

@@ -53,7 +53,12 @@ layer plans preserve current defaults. The first S1
 fault witnesses under ordinary and optimized Python. Nine regression groups
 include the optimized-interpreter false-pass correction. Receipts retain source
 `1aeba4b39`; no Surface/Core/native execution or new default follows. Next freeze
-pinning and duty histories and continue bounded Surface authoring work. Core first inventories
+further duty histories and continue bounded Surface authoring work. The
+[pinning/place controls](../docs/research/pinning-and-duty-controls.md) now pass
+78 original and nineteen separately frozen post-model checkpoints, with fourteen
+targeted faults under ordinary/optimized Python at `c724fe8f0`. These prospective
+object-based controls do not broaden Core's owner-slot or Surface admission.
+Core first inventories
 existing semantic admission/native facts before choosing a useful pilot; #205
 is only a historical candidate. Whole-agent minimum 2x and improvement beyond
 it remain open. The held-out cohort is not registered or running.
