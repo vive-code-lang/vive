@@ -8,14 +8,8 @@ from .model import (Binding, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
 from .core_calls import OwnerCall
 from .parser import Parser
 from .profiles import SourceProfile
-
-
-def is_byte_type(checked, kind):
-    if kind != 'Bytes':
-        return False
-    if checked.source_profile is SourceProfile.READONLY_BYTES:
-        return not any(kind in table for table in (checked.domains, checked.sums, checked.resources))
-    return checked.library is not None and checked.library.experimental_byte_views
+from .readonly_views import (is_byte_type, is_word_span_type, is_readonly_type,
+                             prepare_word_spans, word_span_argument)
 
 
 class Checked:
@@ -73,6 +67,7 @@ class Checked:
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
         self.core_instances, self.resource_core_types = {}, {}
+        prepare_word_spans(self, parser)
         from .byte_calls import prepare as prepare_bytes
         prepare_bytes(self,parser)
         from .operation_units import prepare
@@ -115,10 +110,10 @@ class Checked:
             for param, kind in fn.params:
                 mode = fn.modes.get(param.text)
                 annotation = fn.annotations.get(param.text)
-                if is_byte_type(self, annotation):
+                if is_readonly_type(self, annotation):
                     if mode != 'view':
-                        fail('S_VIEW','byte roots require explicit view access',param)
-                    fn.parameter_types.append(Type('Bytes'))
+                        fail('S_VIEW','read-only roots require explicit view access',param)
+                    fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
@@ -135,6 +130,8 @@ class Checked:
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))
                 else:
+                    if mode == 'view' and kind is None and self.has_word_spans:
+                        fail('S_VIEW', 'Words roots require an explicit Words/view signature', param)
                     if mode:
                         fail('S_RESOURCE', 'access modes require an opaque owner input', param)
                     fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
@@ -161,8 +158,11 @@ class Checked:
                             fail('S_LIBRARY', 'structured word calls require scalar inputs and exactly Ok/Err alternatives', fn.token)
                         byte_inputs=[token.text for (token,_),kind in zip(fn.params,fn.parameter_types)
                                      if is_byte_type(self,kind.root().name)]
+                        span_inputs=[token.text for (token,_),kind in zip(fn.params,fn.parameter_types)
+                                     if is_word_span_type(self,kind.root().name)]
                         counts=(len(fn.result.payloads('Ok')),len(fn.result.payloads('Err')))
-                        self.externals[fn.name] = (library.bind_byte_outcome(fn.name,parameters,byte_inputs[0],*counts)
+                        self.externals[fn.name] = (library.bind_word_span_outcome(fn.name,parameters,span_inputs[0],*counts)
+                            if span_inputs else library.bind_byte_outcome(fn.name,parameters,byte_inputs[0],*counts)
                             if byte_inputs else library.bind_outcome(fn.name,parameters,*counts))
                         continue
                     if transition:
@@ -253,6 +253,8 @@ class Checked:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
                 if is_byte_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Bytes' or fn.modes.get(token.text)!='view'):
                     fail('S_VIEW','byte roots require an explicit Bytes/view signature',token)
+                if is_word_span_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Words' or fn.modes.get(token.text)!='view'):
+                    fail('S_VIEW','word spans require an explicit Words/view signature',token)
                 if (kind.root().name in self.resources and
                         fn.annotations.get(token.text) != kind.root().name):
                     fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
@@ -318,8 +320,8 @@ class Checked:
         self.nodes.append(node)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
-            if is_byte_type(self,node.binding.type.root().name):
-                fail('S_VIEW','a byte root is available only as a view call argument',node.token)
+            if is_readonly_type(self,node.binding.type.root().name):
+                fail('S_VIEW','a read-only root is available only as a view call argument',node.token)
             if node.binding.type.root().name in self.resources:
                 fail('S_RESOURCE', 'owner use requires an edit/take argument', node.token)
             if isinstance(node.binding.type.root().name, OutcomeType):
@@ -383,6 +385,8 @@ class Checked:
             elif is_byte_type(self,expected):
                 from .byte_calls import argument
                 argument(self,arg,fn,scopes)
+            elif is_word_span_type(self,expected):
+                word_span_argument(self, arg, scopes)
             elif expected in self.resources:
                 if arg.kind != 'name':
                     fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
@@ -463,13 +467,15 @@ class Checked:
                 if node.kind == 'bind':
                     if node.token.text in scopes[-1]:
                         fail('S_DUPLICATE', 'duplicate local binding', node.token)
+                    if is_word_span_type(self, node.value):
+                        fail('S_VIEW', 'an incoming word span cannot be stored as a local', node.token)
                     kind = self.named_type(node.value, node.token) if node.value else Type()
                     node.binding = Binding(node.token.text, node.token, kind)
                 else:
                     node.binding = self.lookup(scopes, node)
                 expected = node.binding.type.root().name
-                if is_byte_type(self,expected):
-                    fail('S_VIEW','an incoming byte root cannot be rebound or assigned',node.token)
+                if is_readonly_type(self,expected):
+                    fail('S_VIEW','an incoming read-only root cannot be rebound or assigned',node.token)
                 if expected in self.resources:
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
@@ -590,6 +596,9 @@ class Checked:
         return fn
 
     def interface_profile(self, functions):
+        functions = tuple(functions)
+        if any(is_word_span_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
+            return 'scalar-0-readonly-words'
         if any(is_byte_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
             return ('scalar-0-readonly-bytes' if self.source_profile is SourceProfile.READONLY_BYTES
                     else 'scalar-0-internal-byte-views')
@@ -632,7 +641,7 @@ class Checked:
                 contract['functions'][name]['surface_only'] = True
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)
-            if any(is_byte_type(self,kind.root().name) for kind in fn.parameter_types):
+            if any(is_readonly_type(self,kind.root().name) for kind in fn.parameter_types):
                 contract['functions'][name]['access']=dict(fn.modes)
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]

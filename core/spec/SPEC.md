@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.80 / contract 91.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.81 / contract 92.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -15,6 +15,16 @@ Core represents programs as procedure graphs with explicit input and result cont
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
+
+Surface's local S-LIBRARY-004 connector selects existing read-only Core spans
+through explicit `Words` parameters. The carrier's full unsigned-64 contents do
+not widen Surface scalar domains or certify narrower element validity. Existing
+span calls, `HostInput.span`, pointer/element-count C transport and publication
+rules remain unchanged. In particular, direct host refusal hides internal error
+fields; a checked caller must capture them before publishing a Source outcome.
+Its [Core-only controls](../../surface/tests/libraries/word-spans/README.md) do not
+qualify the new Source/native path. No Core operation, ABI or theorem changes
+are implied, and the companion's release gates remain separate.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

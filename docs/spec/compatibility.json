@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.80",
+  "edition": "0.1-draft.81",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 91,
+  "contract_revision": 92,
   "core_reviewed_commit": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -324,6 +324,17 @@
         "core_interface_change": false,
         "guide": "surface/tests/libraries/borrowed-bytes/helpers/README.md",
         "evidence": "docs/research/results/surface-helper-windows/summary.json"
+      },
+      "source_word_spans": {
+        "status": "implemented-locally-pending-source-Core-runtime-qualification",
+        "rule": "S-LIBRARY-004",
+        "guide": "surface/tests/libraries/word-spans/README.md",
+        "source_contract": "surface/tests/libraries/word-spans/source-cases.json",
+        "behavior_contract": "surface/tests/libraries/word-spans/behavior.json",
+        "effect_contract": "surface/tests/libraries/word-spans/effects.json",
+        "core_only_evidence": "docs/research/results/readonly-word-spans/summary.json",
+        "scope": "One synchronous whole-root raw unsigned64 Core span;Source scalars remain capped32;no Source graph mixedbuiltinBytes/Words,resource/generic/stored/returned/mutableviews;nominalshadowing preserved.",
+        "core_interface_change": false
       }
     },
     {

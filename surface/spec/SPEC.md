@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.80 / contract 91.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.81 / contract 92.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1910,6 +1910,72 @@ pass at their recorded normal-profile revisions; the earlier private evidence
 remains finite and separate. No
 Core implementation, ABI, grant or theorem change is required.
 
+
+<a id="s-library-004"></a>
+**S-LIBRARY-004 - Synchronous read-only word carriers.** The normal development
+profile MAY declare an explicit `view input:Words` parameter without selecting
+a Core provider. An unshadowed `Words` denotes an incoming whole-root Core span
+of unsigned 64-bit carrier words, counted in elements. It is not a general
+collection, semantic-domain span, numeric default or alias for `Bytes`.
+Declared domains, sums, resources and qualified imported types resolve before
+builtin recognition; `Words` MUST NOT become a reserved identifier.
+
+```vive
+module word_bridge;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub sum Reply { Err, Ok(Value) }
+read_at(view words:Words,index:Index)->Reply;
+pub run(view words:Words,index:Index)->Reply{return read_at(words,index);}
+```
+
+Each function MUST have at most one incoming root, an explicit `Words` type and
+`view` access. An acyclic helper MAY forward the same whole root. Storing,
+returning, rebinding, mutating or converting the view to a scalar is forbidden.
+Words windows, contextual byte-position rules, resource mixtures, inferred view
+parameters and generic Source admission are excluded. The first profile rejects
+both builtin Bytes and Words anywhere in the checked Source module graph,
+including imported/unreachable functions and prototypes. Nominal names and
+unselected neighboring Core declarations MUST NOT count as builtin mixtures.
+
+A selected API containing a word carrier uses `scalar-0-readonly-words` and
+records `view` access. An unrelated scalar selection retains `scalar-0` even
+when the complete check includes an unused Words declaration. Existing scalar
+and Bytes API contracts, fingerprints and raw/internal byte gates are unchanged.
+Standalone and pure grouped-export targets reject these span entries.
+
+Private named-outcome prototypes MUST bind one exact nongeneric Core `span`
+input, retained on entry and both ordinary exits, with no returned loan origin.
+All other inputs are ordinary words; selected vacant outputs match the declared
+zero-to-three scalar fields of each `Ok`/`Err` alternative. Binding MUST preserve
+the physical span kind, formal names and exit occupancies. Byte or scalar
+metadata cannot supply span authority.
+
+Input elements have no narrower application-domain promise. Source scalar
+domains retain their current `2**32-1` cap. Scalar entry guards run before body
+effects; every selected returned payload runs its declared guard after provider
+effects, including ignored success/error fields. For raw `[7,256]`, selecting
+seven under a `0..255` result contract may succeed while selecting 256 traps.
+Inspecting the second word and returning seven is valid. No whole-input scan or
+host domain certification is implied. Internal error fields must be captured
+inside the checked caller before host publication; direct Core host refusal
+publishes no words and is not a Source ordinary error encoding.
+
+The existing callable C boundary passes `const uint64_t *` and a `size_t`
+element count, followed by staged word outputs. Core's count/range, nonempty
+input-alignment and overlap checks apply. The host supplies initialized, live
+readable words and aligned writable outputs; numerical guards do not prove
+liveness, writability or output alignment. The proposed adapter additionally
+requires host/provider aliases not to mutate the input during the synchronous
+call. Const/occupancy metadata alone does not establish that temporal duty.
+Empty input may use a null pointer. Native false publishes no result fields;
+Reference Fault diagnostics have no equivalent in that Boolean ABI.
+
+This connector is implemented locally with
+[frozen Source/behavior contracts](../tests/libraries/word-spans/SOURCE.md).
+Component checking is separate from actual emitted-Core, Reference/native,
+normal-tool/editor, freshness and host qualification, which remain release
+gates. Core's existing span interfaces, ABI and proof boundaries are unchanged.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

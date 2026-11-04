@@ -36,6 +36,10 @@ class ModuleLibrary:
         return self.library.bind_byte_outcome(self.bindings[name], parameters, readonly_input,
                                                success_count, error_count)
 
+    def bind_word_span_outcome(self, name, parameters, readonly_input, success_count, error_count):
+        return self.library.bind_word_span_outcome(self.bindings[name], parameters, readonly_input,
+                                                  success_count, error_count)
+
     def bind_owner(self, name, parameters, nominal, mode, owner, singletons):
         plan = self.library.bind_owner(self.bindings[name], parameters,
                                        self.resources[nominal], mode, owner, singletons)
@@ -290,7 +294,7 @@ class Graph:
         def kind(module, value, token):
             if value is None or value == 'Bool':
                 return value
-            if (value == 'Bytes' and self.source_profile is SourceProfile.READONLY_BYTES and
+            if (value in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES and
                     value not in module.domains and value not in module.parser.sums and
                     value not in module.parser.resources):
                 return value
@@ -324,7 +328,7 @@ class Graph:
             for field in fields:
                 if field in resources and field not in visible:
                     fail('S_VISIBILITY', f'public module signature exposes private resource {field}', token)
-            if any(field != 'Bool' and not (field == 'Bytes' and self.source_profile is SourceProfile.READONLY_BYTES)
+            if any(field != 'Bool' and not (field in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES)
                    and field not in visible for field in fields):
                 fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
 

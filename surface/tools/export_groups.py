@@ -12,7 +12,7 @@ sys.path.insert(0,str(ROOT))
 from surface.compiler.frontend import Diagnostic,Emitter,PROFILE,Token
 from surface.compiler.modules import Graph
 from surface.compiler.shared import emit_shared
-from surface.compiler.checking import is_byte_type
+from surface.compiler.readonly_views import is_readonly_type
 from surface.tools.edit import source_revision,revision_scope
 
 MAX_ENTRIES=8
@@ -40,7 +40,7 @@ def prepare(source,entries,*,calls='inline',bundle=False):
     logical=Path(source).absolute();graph=Graph(logical)
     root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root)
     if (checked.library or checked.resources or checked.externals or hasattr(checked,'operation_profile') or
-            any(is_byte_type(checked, kind.root().name) for fn in checked.functions.values() for kind in fn.parameter_types)):
+            any(is_readonly_type(checked, kind.root().name) for fn in checked.functions.values() for kind in fn.parameter_types)):
         raise ExportGroupError('S_EXPORT_GROUP','export groups currently require pure closed scalar/copyable values')
     # Validate every selection before emitting a prefix. Use the normal host
     # entry gate, including public visibility and closed callable values.

@@ -1,6 +1,7 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
 from .model import PROFILE, OutcomeType, fail
 from .checking import is_byte_type
+from .readonly_views import is_word_span_type, readonly_core_kind
 from .lowering import Emitter, export_target
 from .byte_adapters import ByteAdapters
 
@@ -20,6 +21,8 @@ class ProcedureEmitter(Emitter):
             if is_byte_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 actuals.append(actual(self,child,env));continue
+            if is_word_span_type(self.checked, child.type.root().name):
+                actuals.append(env[child.binding]); continue
             if child.type.root().name in self.checked.resources:
                 actuals.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
@@ -44,8 +47,8 @@ class ProcedureEmitter(Emitter):
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
                      if isinstance(kind.root().name, OutcomeType) else
-                     self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else
-                               kind.root().name if kind.root().name in self.checked.resources else 'word')
+                     self.slot(readonly_core_kind(self.checked,kind.root().name) or
+                               (kind.root().name if kind.root().name in self.checked.resources else 'word'))
                      for kind in fn.parameter_types]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
         if entry:

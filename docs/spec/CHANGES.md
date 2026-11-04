@@ -1,5 +1,20 @@
 # Specification changes
 
+## 0.1-draft.81 - read-only word-span development connector
+
+S-LIBRARY-004 adds explicit unshadowed `view input:Words` to the local normal
+checker/lowerer. The first profile forwards one whole raw Core span per function,
+excludes builtin Bytes/Words mixtures across the checked Source graph and keeps
+all nominal identities and old API fingerprints. Source scalar domains still
+stop at `2**32-1`; raw unsigned-64 input contents imply no narrower element
+promise or scan. Active output guards, including ignored error fields, remain.
+
+Both references advance to contract92. Existing Core span admission, host ABI,
+word limits, publication and proof boundaries are unchanged. Core-only controls
+precede the Source candidate; the explicit error-host observation correction
+preserves original tapes. Component tests do not complete Source→Core/native,
+host, editor or freshness qualification. Broader syntax remains a candidate.
+
 ## 0.1-draft.80 - call-local windows in Source helpers
 
 S-LIBRARY-003 extends normal Source's existing half-open window arguments to

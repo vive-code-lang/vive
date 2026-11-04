@@ -2,6 +2,7 @@
 import re
 
 from .checking import is_byte_type
+from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind
 from .core_calls import OutcomeCall, OwnerCall
 from .byte_adapters import ByteAdapters
 from .model import OutcomeType, PROFILE, Token, fail
@@ -165,6 +166,8 @@ class Emitter:
             if is_byte_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 args.append(actual(self,child,env));continue
+            if is_word_span_type(self.checked, child.type.root().name):
+                args.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
@@ -219,7 +222,7 @@ class Emitter:
     def outcome_library_call(self, fn, plan, args, result, token, *, windowed=False):
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
-            if not is_byte_type(self.checked,kind.root().name):
+            if not is_readonly_type(self.checked,kind.root().name):
                 self.guard(value, kind.root().name, token)
         if windowed and plan.readonly_inputs and plan.error:
             return self.window_outcome_call(fn, plan, args, result, token)
@@ -494,11 +497,11 @@ class Emitter:
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
         parameters = dict(zip(fn.bindings, args))
-        env = {binding: parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name))
+        env = {binding: parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
-            if binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name):
+            if binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name):
                 continue
             elif isinstance(binding.type.root().name, OutcomeType):
                 self.copy_result(env[binding], value, binding.token)
@@ -538,7 +541,7 @@ class Emitter:
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.host_entry(entry)
-        if any(is_byte_type(self.checked,kind.root().name) for kind in fn.parameter_types):
+        if any(is_readonly_type(self.checked,kind.root().name) for kind in fn.parameter_types):
             fail('S_VIEW','byte roots require a checked typed export',fn.token)
         if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
             fail('S_UNSUPPORTED', 'outcome boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
@@ -591,7 +594,7 @@ class Emitter:
         self.byte_adapters.reserved.add(target)
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
-                     if isinstance(kind.root().name, OutcomeType) else self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else 'word')
+                     if isinstance(kind.root().name, OutcomeType) else self.slot(readonly_core_kind(self.checked,kind.root().name) or 'word')
                      for kind in fn.parameter_types]
         values = [slot for argument in arguments for slot in (argument if isinstance(argument, tuple) else (argument,))]
         self.guard_outcome_inputs(fn, arguments)
