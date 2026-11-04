@@ -150,7 +150,11 @@ def main():
         formats += export("extract", ["apng_static"], apng)
         formats += export("compose", ["apng_compose", "apng_reset", "apng_mode"], apng)
         formats += export("encode", ["apng_prefix", "apng_encode_control", "apng_encode_data"], apng)
+        formats += export("probe_rate", ["apng_probe_rate"], apng)
+        formats += export("options", ["apng_ratio", "apng_dimensions"], apng)
+        formats += export("ascii", ["ascii_decimal"], CORE / "std")
         formats += export("cli", ["apng_pipe_count", "apng_pipe_fix", "apng_fraction", "apng_schedule",
+                                 "apng_raw_clock", "apng_packet_clock", "apng_frame_bytes",
                                  "apng_mux_header", "apng_mux_control", "apng_probe"], apng)
         host += [apng / "decode.c", apng / "encode.c", apng / "command.c"]
         libraries.append("-lz")

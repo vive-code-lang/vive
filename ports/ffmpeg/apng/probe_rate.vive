@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/rational.vive
+import ../../../core/std/ieee_bits.vive
+
+# The standard rates tried by the APNG stream probe, in tie-break order.
+table high_rates u8
+  80 120 240
+end
+table ntsc_rates u8
+  24 30 60 12 15 48
+end
+
+private proc standard_rate in j:word n?:word d?:word ok = n d err =
+  locals k:word v:word
+  lt j 360 -> twelfths integer
+twelfths: add n j 1
+  set d 12
+  return ok
+integer: lt j 390 -> whole high
+whole: sub n j 329
+  set d 1
+  return ok
+high: lt j 393 -> fast ntsc
+fast: sub k j 390
+  set v k
+  call high_rates v ?
+  set n v
+  set d 1
+  return ok
+ntsc: sub k j 393
+  set v k
+  call ntsc_rates v ?
+  mul n v 1000
+  set d 1001
+  return ok
+end
+
+private proc rate_value in n:word d:word rate?:f64 ok = rate err =
+  locals a:f64 b:f64
+  fp.of_word a n
+  fp.of_word b d
+  fp.div rate a b
+  return ok
+end
+
+# Above 2^52 every binary64 value is already integral. Below it, adding
+# and subtracting 2^52 rounds a nonnegative tick to nearest, ties to even.
+private proc phase_variance in pts:span n:word rate:f64 phase:word value?:word ok = value err =
+  locals i:word p:word bits:word large:f64 clock:f64 half:f64 offset:f64 x:f64 nearest:f64 e:f64 sum:f64 squares:f64 tmp:f64 count:f64
+  fp.from_bits large 0x4330000000000000
+  fp.of_word clock 100000
+  fp.from_bits half 0x3fe0000000000000
+  fp.of_word offset phase
+  fp.mul offset offset half
+  fp.of_word sum 0
+  fp.of_word squares 0
+  set i 1
+sample:
+  span.load p pts i ?
+  fp.of_word x p
+  fp.mul x x rate
+  fp.div x x clock
+  fp.add x x offset
+  fp.bits bits x
+  lt bits 0x4330000000000000 -> round exact
+round:
+  fp.add nearest x large
+  fp.sub nearest nearest large
+  fp.sub e x nearest
+  jump accumulate
+exact:
+  fp.of_word e 0
+accumulate:
+  fp.add sum sum e
+  fp.mul tmp e e
+  fp.add squares squares tmp
+  add i i 1
+  le i n -> sample done
+done:
+  fp.of_word count n
+  fp.div sum sum count
+  fp.div squares squares count
+  fp.mul tmp sum sum
+  fp.sub squares squares tmp
+  fp.bits value squares
+  return ok
+end
+
+# At most twenty packet intervals or half a second participate in the probe.
+proc apng_probe_rate in pts:span duration:span num?:word den?:word ok = num den err =
+  locals size:word ds:word n:word i:word sum:word g:word divisor?:word last:word t:word known:word a:word an:word ad:word bn:word bd:word best:word near:word j:word qn?:word qd?:word avg?:f64 rate?:f64 err:f64 one:f64 tmp:f64 target:f64 bits:word phase:word v?:word cmp?:word ar?:f64 br?:f64
+  span.len size pts
+  span.len ds duration
+  eq size ds ?
+  le size 2 -> default begin
+begin:
+  set i 2
+  set n 1
+  set sum 0
+  set g 0
+sample:
+  eq i size -> sampled duration_limit
+duration_limit:
+  le 500000 sum -> sampled count_limit
+count_limit:
+  eq n 20 -> sampled take
+take:
+  span.load t duration i ?
+  add sum sum t
+  add n n 1
+  lt i 4 -> advance gcd
+gcd:
+  sub last i 1
+  span.load t duration last ?
+  call word_gcd g t divisor ?
+  set g divisor
+  drop divisor
+advance:
+  add i i 1
+  jump sample
+sampled:
+  eq sum 0 -> default search
+search:
+  sub a n 1
+  mul a a 100000
+  set an a
+  set ad sum
+  call rate_value an ad avg ?
+  span.load last pts n ?
+  fp.of_word one 1
+  set bn 100000
+  set bd 1
+  set known 0
+  lt 15 n -> stable candidates
+stable:
+  lt 200 g -> regular candidates
+regular:
+  set bd g
+  set known 1
+candidates:
+  set near 0x3f847ae147ae147b
+  set best 0x3f847ae147ae147b
+  set j 0
+candidate:
+  call standard_rate j qn qd ?
+  call rate_value qn qd rate ?
+  fp.div err avg rate
+  fp.sub err err one
+  fp.bits bits err
+  and bits bits 0x7fffffffffffffff
+  lt bits near -> closer fit
+closer:
+  set near bits
+  set an qn
+  set ad qd
+fit:
+  eq known 1 -> next accurate
+accurate:
+  # A tiny signed variance from cancellation also ends the search.
+  shr t best 63
+  eq t 1 -> next tolerance
+tolerance:
+  le best 0x3e112e0be826d695 -> next window
+window:
+  fp.of_word tmp sum
+  fp.mul tmp tmp rate
+  fp.bits bits tmp
+  fp.of_word target 1150000
+  fp.of_word err 12
+  fp.div target target err
+  fp.bits t target
+  lt bits t -> next extent
+extent:
+  fp.of_word tmp last
+  fp.mul tmp tmp rate
+  fp.bits bits tmp
+  mul t n 100000
+  fp.of_word target t
+  fp.from_bits err 0x3fe999999999999a
+  fp.mul target target err
+  fp.bits t target
+  lt bits t -> next phases
+phases:
+  set phase 0
+try:
+  call phase_variance pts n rate phase v ?
+  call f64_bits_ge v best cmp ?
+  eq cmp 0 -> better another
+better:
+  set best v
+  set bn qn
+  set bd qd
+another:
+  drop cmp
+  drop v
+  shr t best 63
+  eq t 1 -> next precise
+precise:
+  le best 0x3e112e0be826d695 -> next second
+second:
+  add phase phase 1
+  lt phase 2 -> try next
+next:
+  drop qn
+  drop qd
+  drop rate
+  add j j 1
+  lt j 399 -> candidate choose
+choose:
+  call rate_value an ad ar ?
+  fp.bits bits ar
+  fp.of_word tmp 70
+  fp.bits t tmp
+  lt bits t -> rapid reduce
+rapid:
+  call rate_value bn bd br ?
+  fp.bits bits br
+  fp.of_word tmp 210
+  fp.bits t tmp
+  lt t bits -> average reduce
+average:
+  set bn an
+  set bd ad
+reduce:
+  call word_fraction bn bd num den ?
+  return ok
+default:
+  set num 100000
+  set den 1
+  return ok
+end

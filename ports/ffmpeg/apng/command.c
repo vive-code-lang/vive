@@ -6,9 +6,8 @@
 #include "../png_output.h"
 #include "../png_file.h"
 #include "../swscale/image_buffer.h"
-#include <errno.h>
-#include <math.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/mman.h>
@@ -22,6 +21,13 @@ bool vive_apng_pipe_fix(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_apng_mux_header(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *);
 bool vive_apng_mux_control(const uint8_t *,size_t,uint64_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
 bool vive_apng_frame(const uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+bool vive_ascii_decimal(const uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_apng_ratio(const uint8_t *, size_t, uint64_t *, uint64_t *);
+bool vive_apng_dimensions(const uint8_t *, size_t, uint64_t *, uint64_t *);
+bool vive_apng_frame_bytes(uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_apng_raw_clock(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_apng_packet_clock(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_apng_probe_rate(const uint64_t *, size_t, const uint64_t *, size_t, uint64_t *, uint64_t *);
 bool vive_apng_fraction(uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_apng_schedule(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                         uint64_t *, uint64_t *, uint64_t *);
@@ -73,38 +79,6 @@ bool apng_command_requested(int argc, char **argv) {
     return !from && equal(to,"rawvideo") && (extension(src) || probe_file(src));
 }
 
-static bool integer(const char *s, char **end, uint64_t *result) {
-    if (*s<'0' || *s>'9') return false;
-    errno=0;
-    *result=strtoull(s,end,10);
-    return !errno;
-}
-
-static bool natural(const char *s, uint64_t limit, uint64_t *v) {
-    char *end;
-    return integer(s,&end,v) && !*end && *v<=limit;
-}
-
-static uint64_t gcd64(uint64_t a,uint64_t b);
-
-static bool ratio(const char *s, struct Ratio *r) {
-    char *end;
-    if (!integer(s,&end,&r->num)) return false;
-    r->den=1;
-    if (*end=='/' || *end==':') {
-        if (!integer(end+1,&end,&r->den)) return false;
-    } else if (*end=='.') {
-        for (++end; *end>='0' && *end<='9'; ++end) {
-            if (r->num > (INT32_MAX-9)/10 || r->den > INT32_MAX/10) return false;
-            r->num=r->num*10+(unsigned)(*end-'0'); r->den*=10;
-        }
-    }
-    if(*end || !r->den || r->den>INT32_MAX || r->num>INT32_MAX) return false;
-    uint64_t divisor=gcd64(r->num,r->den);
-    r->num/=divisor; r->den/=divisor;
-    return true;
-}
-
 static bool parse(struct Options *o, int argc, char **argv) {
     for (int i=1; i<argc; ++i) {
         const char *a=argv[i], *v=i+1<argc ? argv[i+1] : NULL;
@@ -121,12 +95,11 @@ static bool parse(struct Options *o, int argc, char **argv) {
             if (equal(v,"gray8")) v="gray";
             if(o->src) o->output_fmt=v; else o->input_fmt=v; ++i;
         } else if (v && !o->src && (equal(a,"-video_size") || equal(a,"-s"))) {
-            char *end;
-            if (!integer(v,&end,&o->w) || *end!='x' || !integer(end+1,&end,&o->h) || *end || !o->w || !o->h) return false;
+            if (!vive_apng_dimensions((const uint8_t *)v,strlen(v),&o->w,&o->h)) return false;
             ++i;
         } else if (v && ((!o->src && equal(a,"-framerate")) || equal(a,"-r"))) {
             struct Ratio *rate=o->src ? &o->output_rate : &o->rate;
-            if (!ratio(v,rate) || !rate->num) return false;
+            if (!vive_apng_ratio((const uint8_t *)v,strlen(v),&rate->num,&rate->den) || !rate->num) return false;
             ++i;
         } else if (v && !o->src && equal(a,"-ignore_loop")) {
             if (equal(v,"0") || equal(v,"false")) o->ignore_loop=false;
@@ -134,13 +107,13 @@ static bool parse(struct Options *o, int argc, char **argv) {
             else return false;
             ++i;
         } else if (v && !o->src && (equal(a,"-default_fps") || equal(a,"-max_fps"))) {
-            if (!natural(v,INT32_MAX,equal(a,"-default_fps") ? &o->default_fps : &o->max_fps)) return false;
+            if (!vive_ascii_decimal((const uint8_t *)v,strlen(v),INT32_MAX,equal(a,"-default_fps") ? &o->default_fps : &o->max_fps)) return false;
             ++i;
-        } else if (v && o->src && equal(a,"-plays")) { if(!natural(v,65535,&o->plays)) return false; ++i; }
+        } else if (v && o->src && equal(a,"-plays")) { if(!vive_ascii_decimal((const uint8_t *)v,strlen(v),65535,&o->plays)) return false; ++i; }
         else if (v && o->src && equal(a,"-final_delay")) {
-            if(!ratio(v,&o->final_delay) || o->final_delay.num > 65535*o->final_delay.den) return false;
+            if(!vive_apng_ratio((const uint8_t *)v,strlen(v),&o->final_delay.num,&o->final_delay.den) || o->final_delay.num > 65535*o->final_delay.den) return false;
             ++i;
-        } else if (v && o->src && (equal(a,"-frames:v") || equal(a,"-vframes"))) { if(!natural(v,INT64_MAX,&o->limit)) return false; ++i; }
+        } else if (v && o->src && (equal(a,"-frames:v") || equal(a,"-vframes"))) { if(!vive_ascii_decimal((const uint8_t *)v,strlen(v),INT64_MAX,&o->limit)) return false; ++i; }
         else if (v && o->src && equal(a,"-pred")) {
             static const char *const names[]={"none","sub","up","avg","paeth","mixed"};
             for(o->pred=0;o->pred<6;++o->pred) if(equal(v,names[o->pred]) || (v[0]=='0'+o->pred && !v[1])) break;
@@ -184,9 +157,8 @@ static bool frame_size(const char *fmt,uint64_t w,uint64_t h,uint64_t *size) {
         {"monob",1},{"monow",1},{"gray",8},{"gray16be",16},{"ya8",16},
         {"ya16be",32},{"rgb24",24},{"rgb48be",48},{"rgba",32},
     };
-    if(!w || !h || w>0x4000000 || h>0x4000000 || w*h>0x4000000) return false;
     for(size_t i=0;i<sizeof formats/sizeof *formats;++i)
-        if(equal(fmt,formats[i].name)) { *size=((w*formats[i].bits+7)/8)*h; return true; }
+        if(equal(fmt,formats[i].name)) return vive_apng_frame_bytes(w,h,formats[i].bits,size);
     return false;
 }
 
@@ -211,8 +183,6 @@ static bool convert(struct Movie *m,const char *src,const char *dst) {
     return true;
 }
 
-static uint64_t ticks(uint64_t num,uint64_t den) { return (num*100000+den/2)/den; }
-
 static bool read_raw(const struct Input *in,const struct Options *o,struct Movie *m) {
     const char *fmt=o->input_fmt;
     if(!fmt || !frame_size(fmt,o->w,o->h,&m->stride)) return false;
@@ -225,9 +195,9 @@ static bool read_raw(const struct Input *in,const struct Options *o,struct Movie
     if(!m->pixels || !m->frames) return false;
     memcpy(m->pixels,in->base,m->count*m->stride);
     for(uint64_t i=0;i<m->count;++i) {
-        if((i+1)>UINT64_MAX/100000/o->rate.den) return false;
-        uint64_t pts=ticks(i*o->rate.den,o->rate.num), end=ticks((i+1)*o->rate.den,o->rate.num);
-        m->frames[i]=(struct ApngFrame){.width=m->w,.height=m->h,.pts=pts,.duration=end-pts};
+        struct ApngFrame *f=m->frames+i;
+        f->width=m->w; f->height=m->h;
+        if(!vive_apng_raw_clock(i,o->rate.num,o->rate.den,&f->pts,&f->duration)) return false;
     }
     return convert(m,fmt,"rgba");
 }
@@ -249,8 +219,8 @@ static bool read_static(const struct Input *in,const struct Options *o,struct Mo
     m->native=native_format(layout&255,layout>>8,key!=0);
     m->pixels=malloc(m->stride); m->frames=calloc(1,sizeof *m->frames);
     if(!m->pixels || !m->frames) return false;
-    m->frames[0]=(struct ApngFrame){.width=m->w,.height=m->h,
-                                    .duration=ticks(o->rate.den,o->rate.num)};
+    m->frames[0]=(struct ApngFrame){.width=m->w,.height=m->h};
+    if(!vive_apng_raw_clock(0,o->rate.num,o->rate.den,&m->frames[0].pts,&m->frames[0].duration)) return false;
     return vive_png_file_decode_ffmpeg(in->base,in->size,m->pixels,m->stride,&used);
 }
 
@@ -301,79 +271,23 @@ static bool read_animation(const struct Input *in,const struct Options *o,struct
         uint64_t pts=0;
         for(uint64_t i=0;ok && i<m->count;++i) {
             struct ApngFrame *f=m->frames+i;
-            uint64_t num=f->delay_num,den=f->delay_den ? f->delay_den : 100;
-            if(!num || (o->max_fps && den/num>o->max_fps)) {num=1; den=o->default_fps;}
-            /* apngdec stores the rounded duration in a signed 32-bit field.
-             * A nonpositive duration carries no timestamp advance in the
-             * stock CLI's demux/decoder path. The direct API retains the
-             * unsigned PNG duration, including intervals longer than six hours. */
-            uint32_t packet=den ? (uint32_t)ticks(num,den) : 0;
-            f->pts=pts; f->duration=packet<=INT32_MAX ? packet : 0;
-            ok=f->duration<=UINT64_MAX-pts;
-            pts+=f->duration;
+            f->pts=pts;
+            ok=vive_apng_packet_clock(f->delay_num,f->delay_den,o->max_fps,o->default_fps,
+                                      f->pts,&f->duration,&pts);
         }
     }
     free(fixed);
     return ok;
 }
 
-static uint64_t gcd64(uint64_t a,uint64_t b) {
-    while(b) {uint64_t r=a%b; a=b; b=r;}
-    return a;
-}
-
-static struct Ratio standard_rate(unsigned j) {
-    static const unsigned high[]={80,120,240}, ntsc[]={24,30,60,12,15,48};
-    if(j<360) return (struct Ratio){j+1,12};
-    if(j<390) return (struct Ratio){j-329,1};
-    if(j<393) return (struct Ratio){high[j-390],1};
-    return (struct Ratio){ntsc[j-393]*1000,1001};
-}
-
-static double nearest_even(double x) {
-    uint64_t i=(uint64_t)x;
-    double fraction=x-i;
-    return (double)(i+(fraction>0.5 || (fraction==0.5 && (i&1))));
-}
-
-/* FFmpeg probes a short prefix to choose the output encoding time base.
- * Measure how each standard rate fits packet positions at both half-tick
- * phases. A long, regular sequence can identify its rate directly by GCD. */
-static struct Ratio common_rate(const struct Movie *m) {
-    struct Ratio best={100000,1}, average=best;
-    if(m->count<=2) return best;
-    uint64_t n=0,sum=0,gcd=0;
-    for(uint64_t i=0;i<m->count && n<20;++i) {
-        if(i>=2 && sum>=500000) break;
-        if(i>=2) sum+=m->frames[i].duration;
-        if(i) ++n;
-        if(i>=4) gcd=gcd64(gcd,m->frames[i-1].duration);
+static bool probe_rate(const struct Movie *m, struct Ratio *rate) {
+    uint64_t pts[21], durations[21];
+    size_t n = m->count < 21 ? m->count : 21;
+    for (size_t i = 0; i < n; ++i) {
+        pts[i] = m->frames[i].pts;
+        durations[i] = m->frames[i].duration;
     }
-    if(!sum || n<2) return best;
-    double avg=(double)((n-1)*100000)/sum, avg_error=0.01, best_error=0.01;
-    average=(struct Ratio){(n-1)*100000,sum};
-    bool known=n>15 && gcd>200;
-    if(known) best=(struct Ratio){100000,gcd};
-    for(unsigned j=0;j<399;++j) {
-        struct Ratio q=standard_rate(j);
-        double rate=(double)q.num/q.den, err=fabs(avg/rate-1);
-        if(err<avg_error) {avg_error=err; average=q;}
-        if(known || best_error<=1e-9 || sum*rate<100000.0*11.5/12 ||
-           m->frames[n].pts*rate<100000.0*n*0.8) continue;
-        for(unsigned phase=0;phase<2;++phase) {
-            double e_sum=0, e_squares=0;
-            for(uint64_t i=1;i<=n;++i) {
-                double pos=m->frames[i].pts*rate/100000.0+phase*0.5;
-                double e=pos-nearest_even(pos);
-                e_sum+=e; e_squares+=e*e;
-            }
-            double variance=e_squares/n-(e_sum/n)*(e_sum/n);
-            if(variance<best_error && best_error>1e-9) {best_error=variance; best=q;}
-        }
-    }
-    if((double)average.num/average.den<70 && (double)best.num/best.den>210) best=average;
-    uint64_t div=gcd64(best.num,best.den); best.num/=div; best.den/=div;
-    return best;
+    return vive_apng_probe_rate(pts,n,durations,n,&rate->num,&rate->den);
 }
 
 struct Sink {
@@ -529,10 +443,14 @@ int apng_command(int argc,char **argv) {
     if(incompatible_copy) ok=false;
     struct Sink sink={.movie=&movie,.raw=raw_output};
     if(ok) {
-        sink.rate=o.demux_time ? (struct Ratio){100000,1} : o.output_rate.num ? o.output_rate :
-                  raw_input || movie.static_png ? o.rate : o.no_probe ? (struct Ratio){100000,1} : common_rate(&movie);
-        if(raw_output) ok=convert(&movie,"rgba",o.output_fmt?o.output_fmt:movie.native);
-        else ok=!o.output_fmt || equal(o.output_fmt,"rgba");
+        sink.rate=(struct Ratio){100000,1};
+        if(!o.demux_time) {
+            if(o.output_rate.num) sink.rate=o.output_rate;
+            else if(raw_input || movie.static_png) sink.rate=o.rate;
+            else if(!o.no_probe) ok=probe_rate(&movie,&sink.rate);
+        }
+        if(ok && raw_output) ok=convert(&movie,"rgba",o.output_fmt?o.output_fmt:movie.native);
+        else if(ok) ok=!o.output_fmt || equal(o.output_fmt,"rgba");
     }
     if(ok) {
         sink.file=open_output(in.file,equal(o.dst,"pipe:1") ? "-" : o.dst,o.overwrite);

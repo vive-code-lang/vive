@@ -1,4 +1,5 @@
 import extract.vive
+import ../../../core/std/rational.vive
 
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
@@ -60,18 +61,7 @@ end
 # Convergents of the continued fraction bound both fields simultaneously.
 proc apng_fraction in num:word den:word out_num?:word out_den?:word ok = out_num out_den err =
   locals n:word d:word q:word rem:word a:word b:word c:word e:word x:word y:word k:word z:word lhs:word rhs:word
-  lt 0 den ?
-  set n num
-  set d den
-gcd:
-  divmod q rem n d ?
-  set n d
-  set d rem
-  lt 0 d -> gcd reduced
-reduced:
-  set z n
-  divmod n rem num z ?
-  divmod d rem den z ?
+  call word_fraction num den n d ?
   le n 0x7fffffff ?
   le d 0x7fffffff ?
   set a 0
@@ -288,4 +278,66 @@ matched:
   return ok
 invalid:
   return err
+end
+
+private proc packet_ticks in num:word den:word ticks?:word ok = ticks err =
+  locals scaled:word half:word remainder:word
+  mul scaled num 100000
+  shr half den 1
+  add scaled scaled half
+  divmod ticks remainder scaled den ?
+  return ok
+end
+
+proc apng_raw_clock in index:word rate:word scale:word pts?:word duration?:word ok = pts duration err =
+  locals bound:word r:word start:word stop:word a?:word b?:word
+  divmod bound r 184467440737095 scale ?
+  lt index bound ?
+  mul start index scale
+  add stop start scale
+  call packet_ticks start rate a ?
+  call packet_ticks stop rate b ?
+  set pts a
+  sub duration b a
+  return ok
+end
+
+# FFmpeg's demux path narrows the packet duration to signed 32 bits. A
+# nonpositive packet duration leaves the stream clock at the current PTS.
+proc apng_packet_clock in num:word den:word max_fps:word default_fps:word pts:word duration?:word next?:word ok = duration next err =
+  locals n:word d:word fps:word rem:word ticks?:word packet:word available:word
+  set n num
+  select.eq d den 0 100 den
+  eq n 0 -> fallback cap
+cap: eq max_fps 0 -> convert threshold
+threshold: divmod fps rem d n ?
+  lt max_fps fps -> fallback convert
+fallback: set n 1
+  set d default_fps
+  eq d 0 -> zero convert
+convert: call packet_ticks n d ticks ?
+  and packet ticks 0xffffffff
+  le packet 0x7fffffff -> advance zero
+zero: set packet 0
+advance: sub available 0xffffffffffffffff pts
+  le packet available ?
+  set duration packet
+  add next pts packet
+  return ok
+end
+
+proc apng_frame_bytes in width:word height:word bits:word size?:word ok = size err =
+  locals pixels:word row:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x4000000 ?
+  le height 0x4000000 ?
+  mul pixels width height
+  le pixels 0x4000000 ?
+  le bits 48 ?
+  mul row width bits
+  add row row 7
+  shr row row 3
+  mul size row height
+  return ok
 end
