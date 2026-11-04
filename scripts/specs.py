@@ -108,7 +108,7 @@ def render(layer, *, atlas=False):
                 target = ROOT / 'docs/surface' / target.relative_to(ROOT / 'surface').with_suffix('.html')
             else:
                 return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
-        elif atlas and rel.parts[0] == 'core' and not target.is_relative_to(ROOT / 'core/spec'):
+        elif atlas and rel.parts[0] in ('core', 'surface') and not target.is_relative_to(ROOT / rel.parts[0] / 'spec'):
             return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
         return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
 
