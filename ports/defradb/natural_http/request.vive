@@ -1,3 +1,4 @@
+import ../docid/text.vive
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../natural_schema/sdl.vive
 import ../../../core/std/ascii.vive
@@ -109,37 +110,6 @@ check:
 end
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
-private proc http_docid in id:bytes ok = err =
-  locals prefix:word i:word ch:word digit:word hex:word
-  bytes.read prefix id 0 u32be ?
-  eq prefix 0x6261652d ?
-  set i 4
-scan:
-  lt i 40 else done
-  bytes.load ch id i ?
-  eq i 12 -> dash dash2
-dash2:
-  eq i 17 -> dash dash3
-dash3:
-  eq i 22 -> dash dash4
-dash4:
-  eq i 27 -> dash numeral
-dash:
-  eq ch 45 ?
-  jump advance
-numeral:
-  sub digit ch 48
-  lt digit 10 -> advance letter
-letter:
-  sub hex ch 97
-  lt hex 6 ?
-advance:
-  add i i 1
-  jump scan
-done:
-  return ok
-end
-
 private proc http_route in line:bytes collection:bytes stock:word method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method action id_at id_len show_deleted selector_at selector_len err =
   locals size:word stop:word path:word pos:word width:word end:word same:word op:word id:word tail:word version:word name:word match:word metadata:word v1:word visible:word code:word selector:word selector_size:word
   bytes.len size line
@@ -219,7 +189,7 @@ with_id:
   eq same 1 ?
   add id end 10
   set width 40
-  call http_docid line[id,40] ?
+  call docid_text_valid line[id,40] ?
   add end id 40
   eq end tail -> suffix query
 query:

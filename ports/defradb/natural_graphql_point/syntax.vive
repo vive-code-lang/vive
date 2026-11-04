@@ -1,3 +1,4 @@
+import ../docid/text.vive
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../natural_json/value_span.vive
 import ../natural_schema/sdl.vive
@@ -91,39 +92,6 @@ done:
   return ok
 end
 
-private proc graphql_valid_docid in id:bytes ok = err =
-  locals size:word prefix:word i:word ch:word digit:word
-  bytes.len size id
-  eq size 40 ?
-  bytes.read prefix id 0 u32be ?
-  eq prefix 0x6261652d ?
-  set i 4
-next:
-  lt i size else done
-  bytes.load ch id i ?
-  eq i 12 -> dash dash2
-dash2:
-  eq i 17 -> dash dash3
-dash3:
-  eq i 22 -> dash dash4
-dash4:
-  eq i 27 -> dash hex
-dash:
-  eq ch 45 ?
-  jump advance
-hex:
-  sub digit ch 48
-  lt digit 10 -> advance letter
-letter:
-  sub digit ch 97
-  lt digit 6 ?
-advance:
-  add i i 1
-  jump next
-done:
-  return ok
-end
-
 proc graphql_put_name in name:bytes out:mutbytes at:word next?:word ok = next err =
   locals size:word pos:word copied:word
   bytes.len size name
@@ -198,7 +166,7 @@ proc graphql_document_id in src:bytes at:word out:mutbytes next?:word empty?:wor
   eq ch 34 -> quoted number
 quoted:
   call json_string src start out end size ?
-  call graphql_valid_docid out[0,size] -> found missing
+  call docid_text_valid out[0,size] -> found missing
 number:
   call span_number src start end integer_end ?
   eq integer_end end ?

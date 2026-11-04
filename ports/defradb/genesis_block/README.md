@@ -5,13 +5,10 @@
 From the repository root, use the Core compiler and a C11 compiler.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/genesis_block/create.vive \
-  document_genesis vive_document_genesis > /tmp/document_genesis.c
-cc -std=c11 -O2 -Icore/runtime /tmp/document_genesis.c \
-  ports/defradb/genesis_block/main.c -o /tmp/genesis-create
-/tmp/genesis-create bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq \
+ports/defradb/genesis_block/build.sh "$PWD/core" /tmp/genesis-tools
+/tmp/genesis-tools/create bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq \
   name string John age int 27
-python3 ports/defradb/genesis_block/test_create.py /tmp/genesis-create
+python3 ports/defradb/genesis_block/test_create.py /tmp/genesis-tools/create
 ```
 
 Each field and parent line contains the binary CID and the exact block bytes in hex. The example produces `bae-03f1335f-0558-5c3d-8f5f-c688330cccc9`. Field lines follow the caller's input order. The parent uses canonical CID-text order regardless of the input order.
@@ -25,11 +22,7 @@ Library callers supply disjoint scratch and output spans. The builder uses the f
 The input CIDs must each occupy one complete binary frame. The writer canonicalizes their numeric representation before wrapping each frame in DAG-CBOR tag 42. The original DocID is absent from both serialized blocks. The command checks the supplied ID's spelling and returns that same ID independently of the new parent CID.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/genesis_block/update.vive \
-  document_update vive_document_update > /tmp/document_update.c
-cc -std=c11 -O2 -Icore/runtime /tmp/document_update.c \
-  ports/defradb/genesis_block/update_main.c -o /tmp/document-update
-python3 ports/defradb/genesis_block/test_update.py /tmp/genesis-create /tmp/document-update
+python3 ports/defradb/genesis_block/test_update.py /tmp/genesis-tools/create /tmp/genesis-tools/update
 ```
 
 Pass the command `VERSION DOCID NAME string|int VALUE FIELD_CID_HEX FIELD_PRIORITY COMPOSITE_CID_HEX DOCUMENT_PRIORITY`. The first scratch result frame at bytes 136–171 is the new field CID. The second at bytes 172–207 is the new composite CID. The two returned lengths give the field and parent body sizes. As with genesis, the caller supplies disjoint scratch and output spans and publishes the result only on success.
@@ -48,11 +41,7 @@ The prior field CID is optional. An empty field head and zero prior field clock 
 Build the increment command alongside the genesis command above and replay a captured two-step Rust history.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/genesis_block/increment.vive \
-  document_counter_increment vive_document_counter_increment > /tmp/counter_increment.c
-cc -std=c11 -O2 -Icore/runtime /tmp/counter_increment.c \
-  ports/defradb/genesis_block/increment_main.c -o /tmp/counter-increment
-python3 ports/defradb/genesis_block/test_increment.py /tmp/genesis-create /tmp/counter-increment
+python3 ports/defradb/genesis_block/test_increment.py /tmp/genesis-tools/create /tmp/genesis-tools/increment
 ```
 
 Pass `VERSION DOCID NAME DELTA NONCE FIELD_CID_HEX|- FIELD_PRIORITY COMPOSITE_CID_HEX DOCUMENT_PRIORITY`. Use `- 0` for a previously unset field. The caller supplies the update nonce, including an explicit zero when appropriate. These constructors emit unsigned, unencrypted blocks for a single head and one changed field. [Checked counter update](increment.vive) · [C interface](genesis_block.h)
@@ -62,11 +51,7 @@ Pass `VERSION DOCID NAME DELTA NONCE FIELD_CID_HEX|- FIELD_PRIORITY COMPOSITE_CI
 `document_delete` emits one unsigned composite with deleted status 2 and echoes the existing document ID. Its priority is one greater than the supplied snapshot maximum. Its only links are the previous composite heads. The constructor leaves the existing field blocks intact.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/genesis_block/delete.vive \
-  document_delete vive_document_delete > /tmp/document_delete.c
-cc -std=c11 -O2 -Icore/runtime /tmp/document_delete.c \
-  ports/defradb/genesis_block/delete_main.c -o /tmp/document-delete
-python3 ports/defradb/genesis_block/test_delete.py /tmp/document-delete
+python3 ports/defradb/genesis_block/test_delete.py /tmp/genesis-tools/delete
 ```
 
 Pass `VERSION DOCID MAX_PRIORITY [COMPOSITE_CID_HEX ...]`. The command accepts up to two standard DAG-CBOR/SHA-256 CIDv1 heads. With two heads it sorts their lowercase base32 spellings before writing the `heads` array. An empty head list represents an empty builder snapshot. The original Rust caller takes the maximum over all document heads. The Go caller takes it over the composite heads. These clocks agree in the ordinary create and update fixtures. The caller determines whether a document exists, applies the block, and handles signatures and inherited encryption. [Checked constructor](delete.vive)

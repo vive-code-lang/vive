@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# The request producer writes nonempty length-prefixed names. A window-error
+# event uses the same encoding for its literal, which may be empty.
+private proc plan_string in wire:bytes at:word start?:word size?:word ok = start size err =
+  locals n:word pos:word len:word available:word
+  bytes.len n wire
+  bytes.read len wire at u16le ?
+  add pos at 2
+  sub available n pos
+  le len available ?
+  set start pos
+  set size len
+  return ok
+end
+
+private proc plan_names in wire:bytes at:word response?:word rsize?:word source?:word ssize?:word ok = response rsize source ssize err =
+  locals a?:word b?:word c?:word d?:word pos:word
+  call plan_string wire at a b ?
+  lt 0 b ?
+  add pos a b
+  call plan_string wire pos c d ?
+  lt 0 d ?
+  set response a
+  set rsize b
+  set source c
+  set ssize d
+  return ok
+end
+
+proc point_plan_header in wire:bytes flags?:word response?:word rsize?:word source?:word ssize?:word offset?:word limit?:word errors?:word esize?:word fields?:word ok = flags response rsize source ssize offset limit errors esize fields err =
+  locals f:word a?:word b?:word c?:word d?:word at:word bit:word o:word l:word e:word z:word n:word room:word
+  bytes.read f wire 0 u8 ?
+  call plan_names wire 41 a b c d ?
+  add at c d
+  set o 0
+  set l 0
+  set e 0
+  set z 0
+  and bit f 128
+  eq bit 0 -> done window
+window:
+  bytes.read z wire at u16le ?
+  add at at 2
+  bytes.read o wire at u64le ?
+  add at at 8
+  bytes.read l wire at u64le ?
+  add e at 8
+  bytes.len n wire
+  sub room n e
+  le z room ?
+  add at e z
+done:
+  set flags f
+  set response a
+  set rsize b
+  set source c
+  set ssize d
+  set offset o
+  set limit l
+  set errors e
+  set esize z
+  set fields at
+  return ok
+end
+
+proc point_plan_field in wire:bytes at:word ordinal?:word response?:word rsize?:word source?:word ssize?:word ok = ordinal response rsize source ssize err =
+  locals id:word pos:word
+  bytes.read id wire at u16le ?
+  add pos at 2
+  call plan_names wire pos response rsize source ssize ?
+  set ordinal id
+  return ok
+end
+
+proc point_plan_event in wire:bytes at:word first:word argument?:word kind?:word duplicate?:word next_ordinal?:word literal?:word length?:word ok = argument kind duplicate next_ordinal literal length err =
+  locals id:word flags:word ty:word seq:word pos:word
+  bytes.read id wire at u8 ?
+  le 1 id ?
+  le id 2 ?
+  add pos at 1
+  bytes.read flags wire pos u8 ?
+  and ty flags 127
+  le ty 3 ?
+  add pos at 2
+  bytes.read seq wire pos u16le ?
+  le first seq ?
+  add pos at 4
+  call plan_string wire pos literal length ?
+  set argument id
+  set kind ty
+  shr duplicate flags 7
+  add next_ordinal seq 1
+  return ok
+end

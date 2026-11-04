@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #define _POSIX_C_SOURCE 200809L
 #include "point_plan.h"
+#include "plan_wire.inc"
 #include "registry.h"
 #include "../natural_graphql_point/errors.h"
 #include "../natural_graphql_point/point.h"
@@ -40,64 +41,28 @@ static bool generated_field(struct point_name name) {
     return aggregate(name) || contains(collection_fields, COUNT(collection_fields), name);
 }
 
-struct cursor {
-    const uint8_t *at;
-    size_t left;
-};
-
-static const uint8_t *take(struct cursor *cursor, size_t n) {
-    if (n > cursor->left) return NULL;
-    const uint8_t *start = cursor->at;
-    cursor->at += n;
-    cursor->left -= n;
-    return start;
-}
-
-static size_t u16le(const uint8_t *p) { return p[0] | ((size_t)p[1] << 8); }
-
-static uint64_t u64le(const uint8_t *p) {
-    uint64_t value = 0;
-    for (unsigned i = 0; i < 8; ++i) value |= (uint64_t)p[i] << (8 * i);
-    return value;
-}
-
-static bool take_name(struct cursor *cursor, struct point_name *name) {
-    const uint8_t *length = take(cursor, 2);
-    if (!length) return false;
-    name->size = u16le(length);
-    if (!name->size) return false;
-    name->data = take(cursor, name->size);
-    return name->data != NULL;
-}
-
 bool point_plan_open(struct point_plan *plan, const uint8_t *bytes, size_t size) {
-    struct cursor payload = {bytes, size};
-    const uint8_t *flags = take(&payload, 1);
-    if (!flags || !(plan->doc = take(&payload, 40)) ||
-        !take_name(&payload, &plan->response) || !take_name(&payload, &plan->source)) return false;
-    plan->flags = *flags;
-    if (plan->flags & VIVE_POINT_ROOT_WINDOW) {
-        const uint8_t *window = take(&payload, 18);
-        if (!window) return false;
-        plan->offset = u64le(window + 2);
-        plan->limit = u64le(window + 10);
-        plan->window_errors.size = u16le(window);
-        plan->window_errors.data = take(&payload, plan->window_errors.size);
-        if (!plan->window_errors.data) return false;
-    }
-    // Each selection has an ordinal and two length-prefixed, nonempty names.
-    size_t capacity = payload.left / 8;
+    uint64_t flags, response, rsize, source, ssize, errors, esize, at;
+    if (!vive_point_plan_header(bytes, size, &flags, &response, &rsize, &source, &ssize,
+                                &plan->offset, &plan->limit, &errors, &esize, &at)) return false;
+    plan->flags = flags;
+    plan->doc = bytes + 1;
+    plan->response = (struct point_name){bytes + response, rsize};
+    plan->source = (struct point_name){bytes + source, ssize};
+    plan->window_errors = (struct point_name){bytes + errors, esize};
+    size_t capacity = (size - at) / 8; /* minimum encoded field size */
     if (!capacity || !(plan->fields = calloc(capacity, sizeof(*plan->fields)))) return false;
-    while (payload.left) {
-        const uint8_t *ordinal = take(&payload, 2);
-        if (!ordinal || plan->field_count == capacity) break;
-        struct point_field *field = &plan->fields[plan->field_count++];
-        field->ordinal = u16le(ordinal);
-        if (!take_name(&payload, &field->response) || !take_name(&payload, &field->source)) break;
-        if (!payload.left) return true;
+    while (at < size) {
+        uint64_t ordinal;
+        if (!vive_point_plan_field(bytes, size, at, &ordinal, &response, &rsize, &source, &ssize)) {
+            free(plan->fields);
+            return false;
+        }
+        plan->fields[plan->field_count++] = (struct point_field){
+            .ordinal=ordinal, .response={bytes + response, rsize}, .source={bytes + source, ssize}};
+        at = source + ssize;
     }
-    free(plan->fields);
-    return false;
+    return true;
 }
 
 static struct point_name collection_name(const struct collection *collection) {
@@ -228,24 +193,22 @@ static enum point_plan_status int_argument_error(struct validation *v, unsigned 
 }
 
 static enum point_plan_status validate_window(struct validation *v, const struct point_plan *root) {
-    struct cursor errors = {root->window_errors.data, root->window_errors.size};
-    size_t next_ordinal = 0;
-    while (errors.left) {
-        const uint8_t *event = take(&errors, 6);
-        if (!event || event[0] < 1 || event[0] > 2 || u16le(event + 2) < next_ordinal) return POINT_PLAN_INTERNAL;
-        next_ordinal = u16le(event + 2) + 1;
-        unsigned type = event[1] & 127;
-        size_t width = u16le(event + 4);
-        const uint8_t *data = take(&errors, width);
-        if (!data || type > 3) return POINT_PLAN_INTERNAL;
-        struct point_name literal = {data, width};
+    const struct point_name errors = root->window_errors;
+    uint64_t at = 0, next_ordinal = 0;
+    while (at < errors.size) {
+        uint64_t argument, type, duplicate, ordinal, start, length;
+        if (!vive_point_plan_event(errors.data, errors.size, at, next_ordinal, &argument, &type,
+                                   &duplicate, &ordinal, &start, &length)) return POINT_PLAN_INTERNAL;
+        struct point_name literal = {errors.data + start, length};
+        next_ordinal = ordinal;
+        at = start + length;
         if (type && root->collection) {
             unsigned kind = type == 3 ? 3 : type - 1;
-            enum point_plan_status status = int_argument_error(v, event[0], kind, literal);
+            enum point_plan_status status = int_argument_error(v, argument, kind, literal);
             if (status != POINT_PLAN_VALID) return status;
         }
-        if (event[1] & 128) {
-            enum point_plan_status status = int_argument_error(v, event[0], 2, (struct point_name){0});
+        if (duplicate) {
+            enum point_plan_status status = int_argument_error(v, argument, 2, (struct point_name){0});
             if (status != POINT_PLAN_VALID) return status;
         }
     }

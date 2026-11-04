@@ -5,18 +5,79 @@ import ../../../core/std/crc32.vive
 
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
-proc block_slot in row:bytes slot:word cid?:word start?:word width?:word ok = cid start width err =
-  locals offset:word cap:word n:word c:word
+private proc slot_layout in slot:word cid?:word start?:word cap?:word ok = cid start cap err =
   le slot 2 ?
-  mul offset slot 358
-  add c offset 334
-  add offset c 36
-  bytes.read n row offset u16be ?
+  mul cid slot 358
+  add cid cid 334
+  add start cid 38
   select.eq cap slot 2 384 320
+  return ok
+end
+
+proc block_slot in row:bytes slot:word cid?:word start?:word width?:word ok = cid start width err =
+  locals c?:word body?:word cap?:word at:word n:word
+  call slot_layout slot c body cap ?
+  sub at body 2
+  bytes.read n row at u16be ?
   le n cap ?
   set cid c
-  add start offset 2
+  set start body
   set width n
+  return ok
+end
+
+# The host supplies a zeroed row. Optional fields use empty views.
+proc store_block in row:mutbytes slot:word key:bytes body:bytes ok = err =
+  locals cid?:word start?:word cap?:word size:word keys:word at:word
+  call slot_layout slot cid start cap ?
+  bytes.len keys key
+  bytes.len size body
+  eq size 0 -> empty filled
+empty:
+  eq keys 0 ?
+  return ok
+filled:
+  eq keys 36 ?
+  le size cap ?
+  call byte_copy_into key row[cid,36] ?
+  sub at start 2
+  bytes.write row at u16be size ?
+  call byte_copy_into body row[start,size] ?
+  return ok
+end
+
+proc store_header in row:mutbytes command:bytes docid:bytes previous:bytes ok = err =
+  locals n:word
+  bytes.len n command
+  le n 255 ?
+  bytes.write row 2 u8 n ?
+  call byte_copy_into command row[3,255] ?
+  call byte_copy_into docid row[258,40] ?
+  call byte_copy_into previous row[298,36] ?
+  return ok
+end
+
+proc store_pn_header in row:mutbytes kind:word docid:bytes version:bytes name:bytes ok = err =
+  locals n:word
+  eq kind 1 -> seed receive
+seed:
+  bytes.len n version
+  eq n 59 ?
+  bytes.len n name
+  le n 31 ?
+  bytes.write row 5 u8 n ?
+  call byte_copy_into version row[6,59] ?
+  call byte_copy_into name row[65,31] ?
+  jump common
+receive:
+  eq kind 2 ?
+  bytes.len n docid
+  eq n 40 ?
+common:
+  bytes.write row 2 u8 246 ?
+  bytes.write row 3 u8 2 ?
+  bytes.write row 4 u8 kind ?
+  call byte_copy_into docid row[258,40] ?
   return ok
 end
 
@@ -226,5 +287,36 @@ advance:
 done:
   set first a
   set last b
+  return ok
+end
+
+# Offsets borrow storage in an admitted record. Zero marks an absent identity.
+proc store_record_header in row:bytes command?:word width?:word doc?:word previous?:word ok = command width doc previous err =
+  locals family:word opcode:word n:word
+  bytes.read family row 3 u8 ?
+  eq family 1 ?
+  bytes.read opcode row 4 u8 ?
+  bytes.read n row 2 u8 ?
+  set command 3
+  set width n
+  select.eq doc opcode 17 0 258
+  eq opcode 17 -> absent reference
+reference: select.eq previous opcode 18 0 298
+  return ok
+absent: set previous 0
+  return ok
+end
+
+proc store_counter_fields in row:bytes kind?:word doc?:word version?:word name?:word width?:word ok = kind doc version name width err =
+  locals family:word k:word n:word
+  bytes.read family row 3 u8 ?
+  eq family 2 ?
+  bytes.read k row 4 u8 ?
+  bytes.read n row 5 u8 ?
+  set kind k
+  set doc 258
+  set version 6
+  set name 65
+  set width n
   return ok
 end

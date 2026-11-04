@@ -9,6 +9,9 @@ mkdir "$out"
 "$port/natural_http/build.sh" "$core" "$out/http"
 export VIVE_STDLIB="$port/../../core/std"
 exporter="$core/.lake/build/bin/nativeC"
+"$exporter" export-local "$port/natural_graphql_point/plan_wire.vive" \
+    point_plan_header vive_point_plan_header point_plan_field vive_point_plan_field \
+    point_plan_event vive_point_plan_event > "$out/plan_wire.inc"
 "$exporter" export "$port/natural_schema/sdl.vive" natural_sdl_declaration vive_natural_sdl_declaration > "$out/declaration.c"
 "$exporter" export-many "$src/schema.vive" "$out" rest_schema vive_rest_schema \
     natural_schema_version_order vive_natural_schema_version_order
@@ -26,7 +29,7 @@ exporter="$core/.lake/build/bin/nativeC"
 "$exporter" export "$port/natural_graphql_window/window.vive" collection_window vive_graphql_collection_window > "$out/collection_window.c"
 "$port/natural_rest/build.sh" "$core" "$out/policy"
 "$port/natural_collection_metadata/build.sh" "$core" "$out/collection"
-"${CC:-clang}" -std=c11 -O2 -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" "$src/graphql.c" "$src/point_plan.c" \
+"${CC:-clang}" -std=c11 -O2 -I"$out" -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" "$src/graphql.c" "$src/point_plan.c" \
     "$out/point_request.c" "$out/vive_graphql_point_field.c" "$out/vive_graphql_point_value.c" \
     "$out/vive_graphql_point_scan_stream.c" "$out/vive_point_unknown.c" "$out/vive_point_conflict.c" \
     "$out/vive_point_int_error.c" "$out/point_window_list.c" "$out/collection_window.c" \
