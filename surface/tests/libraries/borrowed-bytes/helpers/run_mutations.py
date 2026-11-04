@@ -69,7 +69,13 @@ def main():
     try:
         unchanged()
         evidence.validate_runtime(original)
-        require(not subprocess.check_output(['git','diff',original['source_revision'],'HEAD','--','core','surface/compiler'],cwd=ROOT,text=True),'runtime/compiler sources differ')
+        changes=subprocess.check_output(['git','diff','--name-only',original['source_revision'],'HEAD','--',
+                                         'core','surface/compiler'],cwd=ROOT,text=True).splitlines()
+        # Paired publication edits these two references after qualification. Keep
+        # every actual compiler/Core input pinned while recording that exact delta.
+        documentation={'core/spec/SPEC.md','core/spec/SPEC.html'}
+        require(set(changes)<=documentation,'runtime/compiler sources differ')
+        report['core_documentation_delta']=changes
         # Baseline products are ignored mutable files. Bind them to the passing receipt.
         for artifact in original['artifacts']:
             for receiver in ('native','reference'):
