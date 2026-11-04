@@ -126,6 +126,11 @@ then execute Source histories; manual Core controls retain separate counts.
 Foreign ordering leaves require the exact declaring-module grant. Reference
 uses an explicitly separate pure provider and checks exact modeled Faults;
 it does not simulate a native foreign effect trace.
+The initial runtime attempt at `8c68ae654` remains failed: its observer compared
+the semantic Fault object directly with Core’s current source-located string.
+The repaired observer resolves specialized names through exact original source
+anchors, using the existing word-Fault validator. It checks the complete source
+procedure/location set and exact diagnostic; the frozen Fault answers are unchanged.
 
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan

@@ -1,5 +1,6 @@
 """Replay frozen position histories through real Source/Core/reference/native tools."""
 import argparse
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT))
 from surface.tests.cross_layer.processes import run_process
+faults = import_module('surface.tests.libraries.multi-output.admission.fault_controls')
 
 CORE = ROOT / 'core/.lake/build/bin'
 MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
@@ -67,7 +69,7 @@ def main():
 
     def save():
         temp = out / 'report.tmp'
-        temp.write_text(json.dumps(report, indent=2) + '\n')
+        temp.write_text(norm(json.dumps(report, indent=2)) + '\n')
         temp.replace(out / 'report.json')
 
     def run(label, argv, code=0, cwd=ROOT):
@@ -105,14 +107,21 @@ def main():
             mapping=json.loads(mapping.read_text())))
         return program
 
-    def reference(label, program, entry, rows, kind):
+    def reference(label, program, entry, rows, kind, provider):
         cases = program.parent / (label + '-cases.json')
         cases.write_text(json.dumps([dict(id=r['id'], bytes=list(bytes.fromhex(r['hex'])),
             inputs=r['inputs'], ok=r['ok'], words=r['words'], fault=r.get('fault')) for r in rows]) + '\n')
         actual = json.loads(run(label + '-reference', [lake, 'env', 'lean', '--run',
             HERE / 'PositionReference.lean', program, entry, cases], cwd=ROOT / 'core'))
-        expected = dict(cases=len(rows), observations=[dict(id=r['id'], ok=r['ok'], words=r['words'],
-            fault=r.get('fault'), unchanged_memory=True, allocations=0) for r in rows])
+        sites = actual['fault_sites']
+        faults.validate_fault_sites(dict(provider=provider.read_text()), sites, str(provider))
+        observed = []
+        for row in rows:
+            answer = faults.reference_answer(dict(fault=row.get('fault'), **{
+                k: row[k] for k in ('inputs', 'ok', 'words')}), str(provider), sites)
+            observed.append(dict(id=row['id'], ok=row['ok'], words=row['words'],
+                fault=answer['fault'], unchanged_memory=True, allocations=0))
+        expected = dict(cases=len(rows), fault_sites=sites, observations=observed)
         assert actual == expected, (label, actual, expected)
         report['observations'].append(dict(subject=label, kind=kind, receiver='reference', observed=actual))
         report[kind + '_reference_observations'] += len(rows)
@@ -220,7 +229,8 @@ bool vive_position(const uint8_t *input,size_t length,uint64_t first,uint64_t la
                         program = emit(label, place / (entry + '-' + strategy), source, provider, entry, strategy)
                         ref_program = (emit(label + '-model', place / (entry + '-' + strategy + '-model'),
                             source, model, entry, strategy) if ordering else program)
-                        reference(label, ref_program, 'surface_export', rows, 'source')
+                        reference(label, ref_program, 'surface_export', rows, 'source',
+                                  model if ordering else provider)
                         native(label, program, 'surface_export', rows, 1 if entry == 'ignore' else 2,
                                'source', provider if ordering else None)
         control = json.loads((HERE / 'position-controls.json').read_text())
@@ -232,7 +242,7 @@ bool vive_position(const uint8_t *input,size_t length,uint64_t first,uint64_t la
         report['artifacts'].append(dict(subject='manual', kind='manual', core=program.read_text()))
         for entry in dict.fromkeys(r['entry'] for r in control['cases']):
             rows = [dict(inputs=control['inputs'], **r) for r in control['cases'] if r['entry'] == entry]
-            reference('manual-' + entry, program, entry, rows, 'manual')
+            reference('manual-' + entry, program, entry, rows, 'manual', program)
             native('manual-' + entry, program, entry, rows, 1, 'manual')
         unchanged()
         report['status'] = 'passed'
