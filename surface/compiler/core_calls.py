@@ -41,6 +41,9 @@ class OutcomeCall(CallPlan):
     error: tuple
     occupancy: tuple
     readonly_inputs: tuple = ()
+    # Exact Core kinds for new view plans. Older byte plans keep their existing
+    # empty default and are interpreted as bytes by the byte adapter.
+    readonly_types: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -75,14 +78,15 @@ class CoreLibrary:
         """Select the bounded Source word profile consistently across tools.
 
         The raw constructor keeps the older control for pinned experiments.
-        Read-only bytes use their separate checked binding plan. Instances and
-        owner transitions retain their own gates; this grants no host authority.
+        Read-only bytes and word spans use separate checked binding plans.
+        Instances and owner transitions retain their own gates; this grants no
+        Source type admission or host authority.
         """
         return cls(path, interface, output_directory, experimental_word_outcomes=True,
-                   source_byte_bindings=True)
+                   source_byte_bindings=True, source_span_bindings=True)
 
     def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
-                 experimental_byte_views=False, source_byte_bindings=False):
+                 experimental_byte_views=False, source_byte_bindings=False, source_span_bindings=False):
         self.path = Path(path).resolve(strict=True)
         # Core source import paths are single tokens ending in .vive.
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
@@ -94,8 +98,11 @@ class CoreLibrary:
             raise ValueError('internal byte views require structured word outcomes')
         if source_byte_bindings and not experimental_word_outcomes:
             raise ValueError('Source byte bindings require structured word outcomes')
+        if source_span_bindings and not experimental_word_outcomes:
+            raise ValueError('Source span bindings require structured word outcomes')
         self.experimental_byte_views = experimental_byte_views
         self.source_byte_bindings = source_byte_bindings
+        self.source_span_bindings = source_span_bindings
         self.names = {p['name'] for p in interface['procedures']}
         self.import_path = os.path.relpath(self.path, output_directory or Path.cwd())
         if any(c.isspace() or c in '#"' for c in self.import_path):
@@ -186,6 +193,27 @@ class CoreLibrary:
         if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
             raise ValueError('structured word payloads require zero to three fields per exit')
         return self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
+
+    def bind_word_span_outcome(self, name, parameters, readonly_input, success_count, error_count):
+        """Bind one exact retained span; byte flags confer no span authority.
+
+        These are checked declaration shapes, not element-domain or provider
+        effect promises. Ordinary word inputs retain their snapshot semantics.
+        """
+        if not self.source_span_bindings:
+            raise ValueError('word spans require the Source span binding option')
+        proc = self.procedure(name)
+        views = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
+        if len(views) != 1:
+            raise ValueError(f'{name}: requires one read-only span input')
+        view, = views
+        if (view['name'] != readonly_input or view['ty'] != {'kind': 'span'} or borrowed(view) or
+                any(view[k] is not True for k in ('entry', 'ok', 'err'))):
+            raise ValueError(f'{name}: span input must retain its unborrowed read-only root on both exits')
+        if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
+            raise ValueError('structured word payloads require zero to three fields per exit')
+        plan = self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
+        return replace(plan, readonly_types=((view['name'], 'span'),))
 
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""

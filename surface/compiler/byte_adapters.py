@@ -19,9 +19,11 @@ class ByteAdapters:
         slots = len(plan.inputs) + width + len(plan.formals) - len(plan.readonly_inputs)
         if slots > 256:
             fail('S_LIMIT', 'byte outcome adapter slot budget exceeds 256', token)
+        prefix = ('surface_span_outcome' if any(kind == 'span' for _, kind in plan.readonly_types)
+                  else 'surface_byte_outcome')
         while True:
             self.serial += 1
-            name = f'surface_byte_outcome_{self.serial}'
+            name = f'{prefix}_{self.serial}'
             if name not in self.reserved:
                 break
         self.reserved.add(name)
@@ -42,6 +44,8 @@ class ByteAdapters:
     @staticmethod
     def render(name, plan, tags):
         inputs = {field: f'p{index}' for index, field in enumerate(plan.inputs)}
+        explicit_types = dict(plan.readonly_types)
+        readonly_types = {field: explicit_types.get(field, 'bytes') for field in plan.readonly_inputs}
         actuals = dict(inputs)
         locals_ = []
         copies = []
@@ -54,7 +58,7 @@ class ByteAdapters:
             if occupancy[0]:
                 copies.append(f'  set {local} {inputs[field]}')
         carriers = [f'r{index}' for index in range(1 + max(len(plan.success), len(plan.error)))]
-        formal = [f'{slot}:{"bytes" if field in plan.readonly_inputs else "word"}'
+        formal = [f'{slot}:{readonly_types.get(field, "word")}'
                   for field, slot in inputs.items()]
         formal.extend(f'{slot}:word' for slot in carriers)
         retained = ' '.join([*inputs.values(), *carriers])
