@@ -73,7 +73,8 @@ static VV_FOLD_TARGET uint32_t fold_blocks(uint32_t state, const uint8_t *src, s
 #elif defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
 #include <arm_acle.h>
 static uint32_t fold_blocks(uint32_t state, const uint8_t *src, size_t len) {
-    for (size_t i = 0; i < len; i += 8) {
+    size_t i = 0;
+    for (; len - i >= 8; i += 8) {
         uint64_t word;
         memcpy(&word, src + i, sizeof word);
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
@@ -81,19 +82,24 @@ static uint32_t fold_blocks(uint32_t state, const uint8_t *src, size_t len) {
 #endif
         state = __crc32d(state, word);
     }
+    for (; i < len; ++i) state = __crc32b(state, src[i]);
     return state;
 }
 #endif
 
-bool vive_crc32_ieee_blocks(const uint8_t *data, size_t len, uint64_t seed, uint64_t *out) {
+/* Report the exact prefix consumed. The checked caller handles any suffix. */
+bool vive_crc32_ieee_prefix(const uint8_t *data, size_t len, uint64_t seed,
+                            uint64_t *consumed, uint64_t *out) {
 #if defined(__x86_64__)
     if (len < 16 || !__builtin_cpu_supports("pclmul")) return false;
-#elif !(defined(__aarch64__) && defined(__ARM_FEATURE_CRC32))
-    (void)data; (void)len; (void)seed; (void)out;
-    return false;
+    len -= len % 16;
 #endif
 #if defined(__x86_64__) || (defined(__aarch64__) && defined(__ARM_FEATURE_CRC32))
     *out = fold_blocks((uint32_t)seed, data, len);
+    *consumed = len;
     return true;
+#else
+    (void)data; (void)len; (void)seed; (void)consumed; (void)out;
+    return false;
 #endif
 }

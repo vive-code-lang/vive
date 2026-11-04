@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-extern "C" bool vive_crc32_ieee_blocks(const uint8_t *, size_t, uint64_t, uint64_t *);
+extern "C" bool vive_crc32_ieee_prefix(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
 
 constexpr auto crc_table() {
     std::array<uint32_t,256> table{};
@@ -22,9 +22,8 @@ extern "C" bool cpp_std_crc32(const uint8_t *data, size_t n, uint64_t seed, uint
     uint32_t state=static_cast<uint32_t>(seed);
     size_t i=0;
 #ifdef VIVE_NATIVE_PROVIDERS
-    size_t prefix=n-n%16;
-    uint64_t folded;
-    if (prefix && vive_crc32_ieee_blocks(data,prefix,seed,&folded)) {
+    uint64_t prefix, folded;
+    if (vive_crc32_ieee_prefix(data,n,seed,&prefix,&folded)) {
         state=static_cast<uint32_t>(folded);
         i=prefix;
     }

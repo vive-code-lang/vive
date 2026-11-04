@@ -19,7 +19,7 @@ const fn crc_table() -> [u32;256] {
 const TABLE: [u32;256]=crc_table();
 
 #[cfg(vive_native_providers)]
-extern "C" { fn vive_crc32_ieee_blocks(p: *const u8, n: usize, seed: u64, out: *mut u64) -> bool; }
+extern "C" { fn vive_crc32_ieee_prefix(p: *const u8, n: usize, seed: u64, used: *mut u64, out: *mut u64) -> bool; }
 
 #[no_mangle]
 pub unsafe extern "C" fn rust_std_crc32(p: *const u8,n: usize,seed:u64,out:*mut u64)->bool {
@@ -28,12 +28,12 @@ pub unsafe extern "C" fn rust_std_crc32(p: *const u8,n: usize,seed:u64,out:*mut 
     let mut state=seed as u32;
     #[cfg(vive_native_providers)]
     let data={
-        let prefix=n-n%16;
+        let mut used=0;
         let mut folded=0;
-        if prefix!=0 && vive_crc32_ieee_blocks(p,prefix,seed,&mut folded) {
+        if vive_crc32_ieee_prefix(p,n,seed,&mut used,&mut folded) {
             state=folded as u32;
-            &data[prefix..]
-        } else {data}
+            &data[used as usize..]
+        } else { data }
     };
     for &b in data { state=(state>>8)^TABLE[((state as u8)^b) as usize]; }
     *out=state as u64;
