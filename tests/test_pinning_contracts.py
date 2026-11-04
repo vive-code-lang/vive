@@ -16,6 +16,8 @@ class PinningContracts(unittest.TestCase):
         report = qualify()
         self.assertEqual(report['checkpoints'], 78)
         self.assertEqual(len(report['controls']), 11)
+        self.assertEqual(report['post_model_holdouts']['checkpoints'], 19)
+        self.assertEqual(len(report['post_model_holdouts']['controls']), 3)
 
     def test_faulty_model_crash_is_not_a_semantic_witness(self):
         with patch.object(Places, 'apply', side_effect=RuntimeError('broken model')):

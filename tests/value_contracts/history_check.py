@@ -83,13 +83,19 @@ def qualify(corpus, factory, mutations, *, histories, checkpoints):
                         'Mutants are targeted faults,not complete alternative semantics;exceptions are tool failures.'])
 
 
-def retain(report, *, corpus_path, freeze, sources, destination):
+def retain(report, *, corpus_path, freeze, sources, destination, extra_fixtures=()):
     relative = corpus_path.relative_to(ROOT).as_posix()
     frozen = subprocess.check_output(['git', 'show', freeze+':'+relative], cwd=ROOT)
     require(frozen == corpus_path.read_bytes(), 'corpus differs from frozen Git source')
+    extra = []
+    for path, revision in extra_fixtures:
+        name = path.relative_to(ROOT).as_posix()
+        data = subprocess.check_output(['git', 'show', revision+':'+name], cwd=ROOT)
+        require(data == path.read_bytes(), 'additional corpus differs from frozen Git source')
+        extra.append(dict(path=name, freeze_commit=revision, matches_frozen_git=True))
     committed = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', 'HEAD', '--', *sources],
                                         cwd=ROOT, text=True).splitlines()
-    report = report | dict(freeze_commit=freeze, corpus_matches_frozen_git=True,
+    report = report | dict(freeze_commit=freeze, corpus_matches_frozen_git=True, additional_frozen_corpora=extra,
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_paths=sources, sources_committed_and_clean=set(committed) == set(sources) and
         subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', *sources], cwd=ROOT).returncode == 0,

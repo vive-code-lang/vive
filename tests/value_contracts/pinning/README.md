@@ -64,3 +64,8 @@ Explicit unpinning before destruction is this fixture's chosen protocol.
 A loan with no named pin dependency permits unpinning while the loan itself
 continues to prevent relocation, writes and destruction. Multiple simultaneous
 pin tokens for one object remain outside the reported coverage.
+
+The three informed post-model additions were frozen at `b25405cec` after the
+baseline model `e1a46765e`. Their nineteen checkpoints now pass and distinguish
+three additional targeted faults. The report keeps the original 78 and later
+19 separate. These are not blinded or preimplementation baseline observations.

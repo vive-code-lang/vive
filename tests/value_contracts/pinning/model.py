@@ -5,6 +5,7 @@ MUTATIONS = {
     'pin-freezes-word', 'ignore-read-loan-write', 'unpin-with-dependent-loan',
     'loan-uses-other-pin', 'drop-with-live-access', 'drop-loan-drops-owner',
     'reuse-live-destination', 'nominally-immovable-handle',
+    'reject-borrowed-handle-transfer', 'destroy-checks-pins-only', 'unpin-checks-all-loans',
 }
 ARITY = {'pin': 2, 'unpin': 1, 'move-handle': 2, 'borrow': 3, 'drop-loan': 1,
          'relocate': 2, 'observe': 1, 'write': 2, 'drop': 1}
@@ -41,7 +42,10 @@ class Places:
         if op == 'unpin':
             token, = args
             if token not in self.pins: return result('missing-pin')
-            if any(loan[2] == token for loan in self.loans.values()) and self.mutation != 'unpin-with-dependent-loan':
+            dependent = any(loan[2] == token for loan in self.loans.values())
+            if self.mutation == 'unpin-checks-all-loans':
+                dependent = any(loan[0] == self.pins[token][0] for loan in self.loans.values())
+            if dependent and self.mutation != 'unpin-with-dependent-loan':
                 return result('dependent-loan')
             del self.pins[token]
         elif op in ('drop-loan', 'observe'):
@@ -72,6 +76,7 @@ class Places:
                 if destination in self.handles and self.mutation != 'reuse-live-destination':
                     return result('occupied-handle')
                 if self.mutation == 'nominally-immovable-handle': return result('immovable-handle')
+                if borrowed and self.mutation == 'reject-borrowed-handle-transfer': return result('live-loan')
                 del self.handles[handle]; self.handles[destination] = obj
                 if self.mutation == 'move-handle-relocates-pointee':
                     self.storage[obj] = ('moved-'+destination, word)
@@ -92,6 +97,8 @@ class Places:
                 if pinned and self.mutation == 'pin-freezes-word': return result('live-pin')
                 self.storage[obj] = (place, args[1])
             elif op == 'drop':
-                if (pinned or borrowed) and self.mutation != 'drop-with-live-access': return result('live-access')
+                live = pinned or borrowed
+                if self.mutation == 'destroy-checks-pins-only': live = pinned
+                if live and self.mutation != 'drop-with-live-access': return result('live-access')
                 del self.handles[handle]; del self.storage[obj]
         return result()
