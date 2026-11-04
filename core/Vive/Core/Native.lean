@@ -36,7 +36,7 @@ private def checkForeignSymbols (l : Lowering) (exported : String) : Result (Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if l.fpEnvironment && fpRuntimeSymbol symbol then
+      if (l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))) && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
@@ -103,7 +103,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) : Result C.Export := do
   checkForeignOrigins p trustedModules
-  checkAssemblyOrigins p trustedModules
+  checkNativeOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)

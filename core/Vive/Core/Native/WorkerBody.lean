@@ -606,6 +606,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
     Result String := do
   let e := w.toEmitter
+  if let some (.ambient op) := e.proc.decl.nativeLeaf then
+    return ambientBody op prototype (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
   if let some (.assembly variants) := e.proc.decl.nativeLeaf then
     return e.assemblyBody prototype variants
   if let some symbol := e.proc.decl.foreignSymbol then
@@ -645,7 +647,8 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
         if plan.order?.isNone && w.uses .equalFields pc then scans := .equal :: scans
   let kernels := scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
-  return String.intercalate "\n" (kernels ++ declarations ++ helpers) :: definitions
+  let headers := if workers.any (fun w => w.proc.decl.nativeLeaf matches some (.ambient _)) then ["#include \"ieee.h\""] else []
+  return String.intercalate "\n" (headers ++ kernels ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Core

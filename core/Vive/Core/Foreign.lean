@@ -135,11 +135,14 @@ theorem writeIndices_nodup (d : Proc) (ok : Bool) :
 
 end Foreign
 
-def checkAssemblyOrigins (p : Checked) (trusted : List String) : Result Unit := do
+def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
   for leaf in p.procs do
     if leaf.decl.nativeLeaf matches some (.assembly _) then
       unless trusted.contains ("asm:" ++ leaf.decl.origin) do
         throw s!"assembly leaf '{leaf.decl.name}' requires --trust-asm-module for '{leaf.decl.origin}'"
+    if leaf.decl.nativeLeaf matches some (.ambient _) then
+      unless trusted.contains leaf.decl.origin do
+        throw s!"ambient floating instruction '{leaf.decl.name}' requires --trust-foreign-module for '{leaf.decl.origin}'"
 
 private def untrustedBinding (trusted : List String) (leaf : CheckedProc) : Option (String × String) :=
   leaf.decl.foreignSymbol.bind fun symbol =>

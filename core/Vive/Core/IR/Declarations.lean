@@ -325,9 +325,36 @@ structure ChildWindow where
   count : Nat
   deriving Repr, Inhabited
 
+/-- Native IEEE operations that observe the caller's floating controls and flags. -/
+inductive AmbientF32 where
+  | fromU32 | binary (op : IEEE.Binary) | truncI32
+  deriving Repr, Inhabited
+
+def AmbientF32.operation? : String → Option AmbientF32
+  | "f32.from_u32" => some .fromU32
+  | "f32.add" => some (.binary .add)
+  | "f32.sub" => some (.binary .sub)
+  | "f32.mul" => some (.binary .mul)
+  | "f32.div" => some (.binary .div)
+  | "f32.trunc_i32" => some .truncI32
+  | _ => none
+
+def AmbientF32.inputs : AmbientF32 → List Ty
+  | .fromU32 => [.word]
+  | .binary _ => [.fp .binary32, .fp .binary32]
+  | .truncI32 => [.fp .binary32]
+
+def AmbientF32.result : AmbientF32 → Ty
+  | .truncI32 => .word
+  | _ => .fp .binary32
+
+def AmbientF32.signature (op : AmbientF32) : List String :=
+  (op.inputs.zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
+
 inductive NativeLeaf where
   | external (symbol : String)
   | assembly (variants : List Assembly.Variant)
+  | ambient (op : AmbientF32)
   deriving Repr, Inhabited
 
 structure Proc where
@@ -366,6 +393,8 @@ def Proc.foreignSymbol (p : Proc) : Option String :=
   match p.nativeLeaf with
   | some (.external name) => some name
   | _ => none
+
+def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.ambient _)
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
 

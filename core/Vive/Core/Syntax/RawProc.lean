@@ -65,6 +65,11 @@ where
   make (name symbol : String) (sig : List String) (mode : ForeignMode) : RawProc :=
     { header, name, sig, isPrivate := true, nativeLeaf := some (.external symbol), foreignMode := mode }
 
+def RawProc.ambient (header : Line) (name spelling : String) : Result RawProc := do
+  let some op := AmbientF32.operation? spelling | throw s!"unknown ambient instruction '{spelling}'"
+  let sig := ["in"] ++ op.signature ++ ["ok", "=", "result", "err", "="]
+  return { header, name := ← identifier name, sig, isPrivate := true, nativeLeaf := some (.ambient op) }
+
 /-- Instructions following a pipe keep assembler punctuation and comments. -/
 def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : Result RawProc := do
   let "proc" :: name :: sig := args | throw "expected private asm proc NAME in ..."

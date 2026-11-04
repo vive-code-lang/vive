@@ -17,7 +17,7 @@ private def admission (graph : Checked) (entry : String) (entryTypes : List Stri
       | _ => true
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for q in ready do
-      if q.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
+      if q.decl.needsHost then throw "borrowed Rust export cannot call a foreign procedure"
       let types ← if q.decl.name == entry then pure entryTypes else argumentTypes q.decl
       for ins in q.code do
         match ins with
@@ -45,7 +45,7 @@ private def planModule (program : Checked) (lower : String → Result Checked)
     (name : String) (goal : Loops.Goal) (policy : Loops.PolicyFile) : Result Module := do
   let root ← program.procedure name
   let outputs ← root.decl.hostEntryResults true
-  if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
+  if root.decl.needsHost then throw "borrowed Rust export cannot call a foreign procedure"
   let entryTypes ← argumentTypes root.decl
   let concrete := (← lower name).declineAssembly
   let results ← EntryResults.make root.decl outputs
