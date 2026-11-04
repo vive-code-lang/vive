@@ -8,7 +8,7 @@ import random
 import shutil
 import subprocess
 
-from benchmarks.studies.core.range_planning.tiles import load_batch, sample_tiles, source
+from benchmarks.studies.core.range_planning.tiles import load_batch, sample_tiles, scalar_tile, source
 
 # Rows, columns and padding in the input pitch. Keep diagnostics separate
 # from the new dimensions, pitches and low-work controls used for validation.
@@ -42,21 +42,18 @@ def prepare(folder, before, after, manifest=None):
         case.mkdir(parents=True, exist_ok=True)
         src = case / "permute.vive"
         src.write_text(source(rows, cols, pad, size))
-        for arm in ("before", "after", "2", "4", "8", "16"):
-            sdk = before if arm == "before" else after
-            env = dict(os.environ)
-            env.pop("VIVE_LOOP_PROFILE", None)
-            if arm.isdigit():
-                profile = case / "price.tsv"
-                profile.write_text(f"transpose\tpermute\tc\t{size}\t{arm}\t1024\n")
-                env["VIVE_LOOP_PROFILE"] = str(profile.resolve())
+        env = {k: v for k, v in os.environ.items() if k != "VIVE_LOOP_PROFILE"}
+        for arm, sdk in (("before", before), ("after", after)):
             unit = subprocess.check_output([sdk / ".lake/build/bin/nativeC", "export", src,
                                             "permute", "vive_permute"], env=env, text=True)
-            path = case / f"{arm}.c"
-            if arm.isdigit() and f"aff_row_start + {arm};" not in unit:
+            (case / f"{arm}.c").write_text(unit)
+        for width in (2, 4, 8, 16):
+            control = scalar_tile(unit, size, width)
+            path = case / f"{width}.c"
+            if control is None:
                 path.unlink(missing_ok=True)
             else:
-                path.write_text(unit)
+                path.write_text(control)
 
 
 def measure(folder, cc, flags, jobs, cpu, seed, blocks, report, manifest=None):

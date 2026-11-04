@@ -105,7 +105,7 @@ private proc sha256_accumulate in context:mutbytes offset:word value:word ok = e
   return ok
 end
 
-private proc sha256_compress in context:mutbytes ok = err =
+proc sha256_compress in context:mutbytes ok = err =
   locals a:word b:word c:word d:word e:word f:word g:word h:word round:word w:word k:word t1:word t2:word part:word
   bytes.read a context 0 u32be ?
   bytes.read b context 4 u32be ?
@@ -203,12 +203,10 @@ done:
   return ok
 end
 
-proc sha256_final in context:mutbytes digest:mutbytes ok = err =
-  locals capacity:word count:word pos:word bits:word value:word
+proc sha256_pad in context:mutbytes ok = err =
+  locals capacity:word count:word pos:word bits:word
   bytes.len capacity context
   le 104 capacity ?
-  bytes.len capacity digest
-  le 32 capacity ?
   bytes.read count context 32 u64be ?
   le count 0x1fffffffffffffff ?
   and pos count 63
@@ -224,7 +222,11 @@ last:
   call sha256_zero context pos 96 ?
   shl bits count 3
   bytes.write context 96 u64be bits ?
-  call sha256_compress context ?
+  return ok
+end
+
+proc sha256_copy_digest in context:bytes digest:mutbytes ok = err =
+  locals pos:word value:word
   set pos 0
 copy:
   lt pos 32 else done
@@ -233,5 +235,16 @@ copy:
   add pos pos 4
   jump copy
 done:
+  return ok
+end
+
+
+proc sha256_final in context:mutbytes digest:mutbytes ok = err =
+  locals capacity:word
+  bytes.len capacity digest
+  le 32 capacity ?
+  call sha256_pad context ?
+  call sha256_compress context ?
+  call sha256_copy_digest context digest ?
   return ok
 end

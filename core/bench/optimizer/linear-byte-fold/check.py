@@ -67,7 +67,7 @@ def main():
     source = (HERE / "fold.vive").read_text()
     linear = lambda x: x ^ (x << 13)
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp)
+        work = Path(tmp).resolve()
         def run(source, transform, post_test=False):
             build = work / source.stem
             build.mkdir()

@@ -13,7 +13,6 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
   let direct := CallBounds.directCalls (workers.map (·.toWorker))
   let helper := module.helperSymbols
   let copySymbol := helper "copy_bounded"
-  let foldSymbols := Thunk.mk fun _ => FoldSymbols.mk (helper "fold_products") (helper "fold_lane")
   let finite := Loops.Worker.finite module.graph workers module.inputs
     (module.fpEnvironment && module.admittedByteLoans) fun name => workers.any fun w =>
       w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone &&
@@ -24,7 +23,7 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
        finiteRow := finite.rows.find? (·.name == w.proc.decl.name),
        valueInputs := module.inputs.getD w.proc.decl.name [], direct := direct.getD w.proc.decl.name [],
        recordFields := if Parallel.hasGate w.proc || module.frames.banked w.proc.decl.name then [] else RecordFields.plans module.graph w.proc w.lowCandidates,
-       copySymbol, foldSymbols, wordBlock := WordBlocks.find? module w.proc helper } : Emitter)
+       copySymbol, wordBlock := WordBlocks.find? module w.proc helper } : Emitter)
   let blocks := emitters.filterMap fun e => (e.wordBlock.bind (·.stream?)).map (e.proc.decl.name, ·)
   if blocks.isEmpty then emitters else emitters.map fun e =>
     if e.loops.boundedCopies.isEmpty then e else

@@ -151,8 +151,8 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
   let guards := plan.cSeparationTests dst "lane_count" place arg admittedByteLoans
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {",
-    "      const uint64_t status = vv_ieee_lane_status();", "      vv_ieee_lane_u32 replay = 0;"] ++ body
-  lines := lines ++ #["      if (__builtin_reduce_or(replay)) { vv_ieee_lane_restore(status); break; }",
+    "      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;", "      vv_ieee_lane_u32 replay = 0;"] ++ body
+  lines := lines ++ #["      if (__builtin_reduce_or(replay)) { vv_ieee_status_restore(status); errno = saved_errno; break; }",
     s!"      const vv_ieee_lane_bytes bytes = __builtin_convertvector({inWidth plan arg .unsigned32 result}, vv_ieee_lane_bytes);",
     s!"      (memcpy)({address dst}, &bytes, sizeof bytes);"]
   for (i,v) in plan.writebacks do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"

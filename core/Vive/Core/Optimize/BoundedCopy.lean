@@ -113,12 +113,6 @@ theorem complete_block_scratch (step : σ → β → σ × τ) (initial : σ × 
   rw [List.foldl_append]
   exact congrArg (fun state => step state last) (states earlier initial)
 
-/-- Large handlers with a backward edge can carry a second loop's live
-    registers into the byte-copy loop when the backend inlines them. -/
-def outlineBoundary (p : CheckedProc) : Bool :=
-  p.code.size ≥ 32 && p.code.toList.zipIdx.any fun (ins,pc) =>
-    (ins.mapEdges () (fun _ _ => ())).any (fun e => e.1 ≤ pc)
-
 /-- Use the smaller of each view size and loop limit as the corresponding
     stop. Every earlier pair of indices takes the original load and store.
     At the endpoint a limit is reached or the next scalar access can refuse. -/

@@ -136,12 +136,11 @@ private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
   | .affine =>
     let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
-    let v := view.selection.tileTarget.elim v v.forTarget
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
     let tiling := if v.kind == .tile || v.kind == .strip then
-      some (v.blockSize,v.toRegion.tilePrices v.kind (view.selection.tileTarget.getD {})) else none
-    let shuffleTile := target == .c && w.loops.policies.c.tileTarget.isNone && v.transposeCopy?.isSome
+      some v.blockSize else none
+    let shuffleTile := target == .c && v.transposeCopy?.isSome
     return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, shuffleTile}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none

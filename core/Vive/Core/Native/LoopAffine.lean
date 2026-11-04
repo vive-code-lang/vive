@@ -71,13 +71,13 @@ def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : State
   let point := if (plan.dimensions[1]?).any (·.dependent.isSome) then
     Statement.text s!"if (aff_column < {plan.columnLimit spelling "aff_row"}) " ++ "{\n" ++ point ++ "\n}" else point
   let body := plan.iterators.foldr (affineFor (toString plan.blockSize)) point
-  let body := match if e.loops.policies.c.tileTarget.isNone then plan.transposeCopy? else none with
+  let body := match plan.transposeCopy? with
     | some copy => Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" (transposeCall e copy) body
     | none => body
   let guards := plan.guards spelling
   let fast : Statement := "{\n" ++ s!"const uint64_t aff_rows = {e.arg plan.rows}, aff_columns = {e.arg plan.columns};\n" ++
     "if (" ++ String.intercalate " && " guards ++ ") {\n" ++ body ++ "\n" ++
     Statement.join "\n" finish ++ "\n" ++ C.go plan.exit ++ "\n}\n}"
-  return Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++ original
+  return Statement.whenTarget Target.speed fast ++ "\n" ++ original
 
 end Vive.Core.Native

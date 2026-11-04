@@ -8,10 +8,8 @@ namespace {
 using Byte = std::uint8_t;
 using U32 = std::uint32_t;
 using U64 = std::uint64_t;
-extern "C" const U32 db_sha256_k[64];
-#if defined(__x86_64__)
-extern "C" bool db_sha256_blocks(Byte *, const Byte *, std::size_t);
-#endif
+extern "C" const U32 vive_sha256_k[64];
+extern "C" bool vive_sha256_native_blocks(Byte *, std::size_t, const Byte *, std::size_t);
 constexpr U32 iv[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
                        0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
 U32 load(const Byte *p) {
@@ -23,9 +21,7 @@ void store(Byte *p, U64 x, unsigned width) {
 U32 rotate(U32 x, unsigned n) { return (x >> n) | (x << (32 - n)); }
 void blocks(Byte *ctx, const Byte *input, std::size_t n) {
     if (!n) return;
-#if defined(__x86_64__)
-    if (db_sha256_blocks(ctx, input, n)) return;
-#endif
+    if (vive_sha256_native_blocks(ctx, 104, input, n*64)) return;
     for (; n; --n, input += 64) {
         std::array<U32,64> w;
         std::array<U32,8> h;
@@ -39,7 +35,7 @@ void blocks(Byte *ctx, const Byte *input, std::size_t n) {
         const auto initial = h;
         for (unsigned i = 0; i < 64; ++i) {
             const auto [a,b,c,d,e,f,g,last] = h;
-            const U32 t1 = last + (rotate(e,6)^rotate(e,11)^rotate(e,25)) + ((e&f)^(~e&g)) + db_sha256_k[i] + w[i];
+            const U32 t1 = last + (rotate(e,6)^rotate(e,11)^rotate(e,25)) + ((e&f)^(~e&g)) + vive_sha256_k[i] + w[i];
             const U32 t2 = (rotate(a,2)^rotate(a,13)^rotate(a,22)) + ((a&b)^(a&c)^(b&c));
             h = {t1+t2,a,b,c,d+t1,e,f,g};
         }

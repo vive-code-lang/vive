@@ -1,3 +1,5 @@
+-- The polynomial certificate is also audited independently of native lowering.
+import Vive.Core.Optimize.LinearByteFold.Product
 import Lean
 import Vive
 import Vive.Core.IndexedBuffer

@@ -3,17 +3,15 @@ mod byte_abi;
 use std::{ptr, slice};
 
 extern "C" {
-    static db_sha256_k: [u32; 64];
-    #[cfg(target_arch = "x86_64")]
-    fn db_sha256_blocks(ctx: *mut u8, input: *const u8, count: usize) -> bool;
+    static vive_sha256_k: [u32; 64];
+    fn vive_sha256_native_blocks(ctx: *mut u8, ctx_len: usize, input: *const u8, count: usize) -> bool;
 }
 const IV: [u32; 8] = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
                       0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
 
 unsafe fn blocks(ctx: *mut u8, input: *const u8, count: usize) {
     if count == 0 { return }
-    #[cfg(target_arch = "x86_64")]
-    if db_sha256_blocks(ctx, input, count) { return }
+    if vive_sha256_native_blocks(ctx, 104, input, count * 64) { return }
     for block in 0..count {
         let mut w = [0u32;64];
         // Finish reading the block before publishing its schedule into the caller's scratch.
@@ -34,7 +32,7 @@ unsafe fn blocks(ctx: *mut u8, input: *const u8, count: usize) {
         for i in 0..64 {
             let [a,b,c,d,e,f,g,last] = h;
             let t1 = last.wrapping_add(e.rotate_right(6)^e.rotate_right(11)^e.rotate_right(25))
-                         .wrapping_add((e&f)^(!e&g)).wrapping_add(db_sha256_k[i]).wrapping_add(w[i]);
+                         .wrapping_add((e&f)^(!e&g)).wrapping_add(vive_sha256_k[i]).wrapping_add(w[i]);
             let t2 = (a.rotate_right(2)^a.rotate_right(13)^a.rotate_right(22)).wrapping_add((a&b)^(a&c)^(b&c));
             h = [t1.wrapping_add(t2),a,b,c,d.wrapping_add(t1),e,f,g];
         }

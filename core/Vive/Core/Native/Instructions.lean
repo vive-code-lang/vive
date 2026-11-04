@@ -22,7 +22,7 @@ open Vive.C (Statement)
 namespace Vive.Core
 namespace Native
 
-open Target (clangX86Speed)
+
 
 /-- A C string has static storage duration. Three octal digits per byte
     keep arbitrary data independent of source encoding and adjacent digits. -/
@@ -43,7 +43,7 @@ open Instructions
 
 private abbrev cond := C.branch
 
-def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
+def Instructions.finiteFmaTarget := Target.speed ++ " && VV_HAS_BUILTIN(__builtin_elementwise_fma) && VV_HAS_BUILTIN(__builtin_reduce_or)"
 
 def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
 
@@ -157,7 +157,7 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     "const unsigned incoming = (unsigned)count & 63;", s!"const unsigned shift = {rightShift};",
     s!"const uint64_t high = value >> {width};",
     s!"if (__builtin_constant_p(shift > {width}) && (shift > {width} || (__builtin_constant_p(high) &&",
-    s!"    (({available} && VV_DIRECT_ROTATE({width})) || high == 0 || __builtin_constant_p(shift))))) " ++ "{",
+    s!"    ({available} || high == 0 || __builtin_constant_p(shift))))) " ++ "{",
     s!"{r first} = value {firstOp} incoming;", s!"{r run.complement} = UINT64_C({width}) - count;",
     s!"{r run.second} = value {secondOp} ({r run.complement} & 63);",
     s!"{r run.merged} = {r first} | {r run.second};",
@@ -438,7 +438,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let cell := e.layout.typedCell t (r i)
     let exchange ← e.layout.exchange e.graph t (cell "lo + k") (cell "lo + n - 1 - k")
     let blockStart := match t with
-      | .word | .owner => "n < 2 ? 0 : vv_reverse_blocks(&" ++ cell "lo" ++ ", n, sizeof(" ++ e.layout.ctype t ++ "))"
+      | .word => "n < 2 ? 0 : vv_reverse_words(&" ++ cell "lo" ++ ", n)"
       | _ => "0"
     let length := r i ++ ".len"
     return guarded (a first ++ " <= " ++ length ++ " && " ++ a count ++ " <= " ++ length ++ " - " ++ a first)

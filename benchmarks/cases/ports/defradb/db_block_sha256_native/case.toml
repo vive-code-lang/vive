@@ -1,0 +1,20 @@
+source = "ports/defradb/block_sha256/native.vive"
+procedure = "block_sha256_native"
+description = "Hash the same DAG-CBOR parent with an explicitly trusted native compression provider."
+evidence = "ports/defradb/block_sha256/digest.rs"
+cpp = "benchmarks/cases/ports/defradb/db_block_sha256/baseline.cpp"
+rust = "benchmarks/cases/ports/defradb/db_block_sha256/baseline.rs"
+cpp_symbol = "cpp_db_block_sha256"
+rust_symbol = "rust_db_block_sha256"
+files = { "workload.cpp" = "benchmarks/cases/ports/defradb/db_block_sha256/workload.cpp" }
+trusted_modules = ["ports/defradb/sha256/native.vive"]
+providers = ["ports/defradb/sha256/native.c"]
+support = ["benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs",
+           "benchmarks/cases/ports/defradb/db_cbor_head/parent_block.hpp", "ports/defradb/sha256/native.c"]
+
+[[cases]]
+name = "defradb-sha256-parent-native"
+shape = "canonical-parent"
+unit = "hashed byte"
+units_per_call = 334
+probe_calls = 1024

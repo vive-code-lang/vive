@@ -9,7 +9,6 @@ namespace Vive.Core.Native.WordBlocks
 structure Symbols where
   family : String
   includeFile : String
-  attempt : String
   block : String
   deriving BEq
 
@@ -34,10 +33,10 @@ def find? (module : Module) (proc : CheckedProc)
     (helper : String → String) : Option Plan := do
   let loads := WordCircuit.initialWordLoads proc
   if Vive.Std.Sha1.isCompression module.graph proc loads then
-    return .resident ⟨"SHA1", "vive_sha1_block.h", helper "sha1_try", helper "sha1_block"⟩ Vive.Std.Sha1.layout.byteCount
+    return .resident ⟨"SHA1", "vive_sha1_block.h", helper "sha1_block"⟩ Vive.Std.Sha1.layout.byteCount
   let constants ← Vive.Std.Sha256.find? module.graph proc loads
   let (start, stop) := Vive.Std.Sha256.layout.scheduleBytes
-  let symbols := Symbols.mk "SHA256" "vive_sha256_block.h" (helper "sha256_try") (helper "sha256_block")
+  let symbols := Symbols.mk "SHA256" "vive_sha256_block.h" (helper "sha256_block")
   let table := helper ("sha256_k_" ++ toString (module.names.idxOf proc.decl.name))
   return .stream ⟨symbols, constants, table, start, stop⟩
 

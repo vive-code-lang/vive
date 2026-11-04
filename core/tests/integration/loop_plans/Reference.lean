@@ -229,7 +229,7 @@ def main (args : List String) : IO Unit := do
   let some plan := planAt program p r |
     throw (IO.userError "checked sum has no grouped plan")
   for width in [4,16,32] do
-    let batch := plan.withBatch 16 (some width)
+    let batch := plan.withBatch width
     let w := batch.groupWidth
     for n in [0,1,w-1,w,w+1,2*w+1] do
       for bad in [0,n/2,n-1,n] do

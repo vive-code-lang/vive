@@ -26,23 +26,20 @@ structure Plan (p : CheckedProc) where
   expandedInstructions : Nat
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
-  vectorBytes : Nat := 16
   commitLanes : Option Nat := none
 
-/-- One physical group of the widest accessed element. A checked transaction
-    may commit a smaller prefix or several vectors before its scalar replay.
-    Fixed-width native lowering supports registers through 512 bits. -/
-def Plan.vectorWidth (plan : Plan p) : Nat :=
+/-- A transaction covers at most sixteen source bytes per stream by default.
+    A profile can vary the commit boundary to trade guard work against replay. -/
+def Plan.naturalBatch (plan : Plan p) : Nat :=
   let written := plan.body.store.elim 1 (fun out => out.1.layout.bytes)
   let elem := plan.body.reads.foldl (fun n span => max n span.layout.bytes) written
-  max 1 (min 64 plan.vectorBytes / elem)
+  max 1 (16 / elem)
 
 def Plan.groupWidth (plan : Plan p) : Nat :=
-  plan.commitLanes.getD plan.vectorWidth
+  plan.commitLanes.getD plan.naturalBatch
 
-def Plan.withBatch (plan : Plan p) (vectorBytes : Nat) (requested : Option Nat) : Plan p :=
-  let p := {plan with vectorBytes}
-  {p with commitLanes := requested.map fun n => max 1 (min n (2*p.vectorWidth))}
+def Plan.withBatch (plan : Plan p) (requested : Nat) : Plan p :=
+  {plan with commitLanes := some (max 1 (min requested (2*plan.naturalBatch)))}
 
 /-- A read-only lap with total scalar terms and modular reductions can run
     over the entire fitted prefix. The checked header resumes at the first
@@ -161,7 +158,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     lap.body.store.all (fun (_,v) => ok v))
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
-  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,16,none⟩
+  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=

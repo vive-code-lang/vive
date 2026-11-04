@@ -87,10 +87,10 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
   let scalar := source + {arithmetic := if source.calls == 0 then 0 else group.arithmetic - source.arithmetic,
                           conversions := group.conversions}
   -- Grouped guards reduce independent lane predicates to a single decision
-  -- before any writes commit. A register-wide boolean reduction is part of
+  -- before any writes commit. A boolean reduction across the group is part of
   -- the success path as well as the price of replaying a failing group.
   let width := plan.groupWidth
-  group := group.times ((width + plan.vectorWidth - 1) / plan.vectorWidth)
+  group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
   if !plan.body.tests.isEmpty then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
@@ -99,29 +99,19 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
                       addedInstructions := group.units + plan.spans.length}
   return ⟨r.header,.lanes,r.members,targets,cost,index⟩
 
-private def affineOffer (plan : Affine.Plan p) (index : Nat) (t : Affine.TileTarget := {}) : Offer :=
+private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
   let targets := if plan.supportsRust then [.c,.rust] else [.c]
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
     w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
   let r := plan.toRegion
-  let width := if plan.kind == .interchange then t.lineBytes else plan.blockSize
+  let width := if plan.kind == .interchange then 8 else plan.blockSize
   let group := if plan.kind == .tile then width * width else width
   let (rows,cols) := match plan.kind with
     | .interchange => (width,1)
     | .tile => (width,width)
     | _ => (1,width)
-  let transfer := max 1 ((t.lineBytes + t.vectorBytes - 1) / t.vectorBytes)
-  -- Adjacent column tiles continue the same output streams. Count lines
-  -- over a band spanning at least one line, then amortize them over one
-  -- group. Charging every small tile for cold output lines hides reuse.
-  let (before,after) := match plan.kind,r.transposeElement? with
-    | .tile,some bytes =>
-      let line := (t.lineBytes+bytes-1) / bytes
-      let band := max width (((line+width-1) / width) * width)
-      let rounded := fun n => (n+band-1) / band
-      (rounded (transfer * r.lineTransfers 1 band t * group),
-       rounded (transfer * r.lineTransfers rows band t * width))
-    | _,_ => (transfer * r.lineTransfers 1 group t, transfer * r.lineTransfers rows cols t)
+  let before := r.accessSpans 1 group
+  let after := r.accessSpans rows cols
   let source := plan.stages.foldl (fun w s => w + Work.region p s.body) {}
   let groupWork := {source with branches := source.branches - traffic.loads - traffic.stores}
   let known := do
@@ -233,32 +223,26 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
   let offers := plans.offers ++ extras
   let policy := if target == .c then plans.policies.c else plans.policies.rust
   if offers.isEmpty then {} else
-  let tileTarget := policy.tileTarget
-  let priced := if tileTarget.isNone && policy.laneWidths.isEmpty && (target != .c || plans.affine.isEmpty) then offers else Id.run do
-    let geometry := tileTarget.getD {}
+  let priced := if policy.laneWidths.isEmpty && (target != .c || plans.affine.isEmpty) then offers else Id.run do
     let mut out := #[]
     for o in offers do
-      if o.kind == .affine then
+      if o.kind == .affine && target == .c then
         if let some a := plans.affine[o.index]? then
-          let offer := if tileTarget.isSome then affineOffer (a.forTarget geometry) o.index geometry
-            else if target == .c then (transposeOffer? a o).getD o else o
-          out := out.push offer
+          out := out.push ((transposeOffer? a o).getD o)
           continue
-      if o.kind == .lanes && (geometry.vectorBytes != (default : Affine.TileTarget).vectorBytes || !policy.laneWidths.isEmpty) then
+      if o.kind == .lanes && !policy.laneWidths.isEmpty then
         if let some a := plans.lanes[o.index]? then
           if let some r := plans.info.regions.find? (·.header == o.entry) then
-            let natural := a.withBatch geometry.vectorBytes none
-            let widths := if a.fittedMap || a.fittedReduction then [natural.vectorWidth] else
-              (natural.vectorWidth :: policy.laneWidths.map (fun n => (natural.withBatch geometry.vectorBytes (some n)).groupWidth)).eraseDups
+            let widths := if a.fittedMap || a.fittedReduction then [a.naturalBatch] else
+              (a.naturalBatch :: policy.laneWidths.map (fun n => (a.withBatch n).groupWidth)).eraseDups
             for width in widths do
-              let batch := natural.withBatch geometry.vectorBytes (some width)
+              let batch := a.withBatch width
               out := out.push (lanesOffer batch r o.index o.cost.trips)
             continue
       out := out.push o
     return out
-  let chosen := choose plans.info.ranks target goal priced available policy.prices
+  choose plans.info.ranks target goal priced available policy.prices
     policy.growthBytes (some plans.sourceInstructions) policy.histories
-  {chosen with tileTarget}
 
 private def payloadAt? (s : Selection) (pc : Nat) (kind : Kind) (payloads : Array α) : Option α := do
   let o ← s.offerAt? pc
@@ -274,10 +258,10 @@ def Plans.sharedSpanAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
 def Plans.lanesAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
   (payloadAt? s pc .lanes plans.lanes).bind fun a => do
     let o ← s.offerAt? pc
-    return a.withBatch (s.tileTarget.getD {}).vectorBytes (some o.cost.lanes)
+    return a.withBatch o.cost.lanes
 
 def Plans.affineAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
-  (payloadAt? s pc .affine plans.affine).map fun a => s.tileTarget.elim a a.forTarget
+  payloadAt? s pc .affine plans.affine
 
 def Plans.channelsAt? (plans : Plans p stored) (s : Selection) (pc : Nat) :=
   payloadAt? s pc .channels plans.channels
