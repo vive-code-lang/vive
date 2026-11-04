@@ -1,64 +1,21 @@
-"""Reject incomplete or altered receipts for the admitted word counterexamples."""
-from copy import deepcopy
-from importlib import import_module
+"""Retained edge mutation receipts and corruption controls."""
 import json
-from pathlib import Path
 import unittest
 
-evidence = import_module('surface.tests.libraries.multi-output.edge-values.mutation_evidence')
-REPORT = Path(__file__).resolve().parents[3] / 'docs/research/results/structured-word-calls/edge-values/admitted-mutations.json'
+from surface.tests.retained_evidence.word_reports import MutationReportCase
 
 
-def read():
-    return json.loads(REPORT.read_text())
+class WordEdgeMutationEvidence(MutationReportCase, unittest.TestCase):
+    validator_module = "surface.tests.libraries.multi-output.edge-values.mutation_evidence"
+    report = "docs/research/results/structured-word-calls/edge-values/admitted-mutations.json"
+
+    def test_wrong_emission_arity(self):
+        with self.corrupted('arity') as data:
+            command = next(c for c in data['commands'] if c['label'] == 'ignored-zero-call-elision-ordinary-inline-emit')
+            receipt = json.loads(command['stdout'])
+            receipt['inputs'] = 3
+            command['stdout'] = json.dumps(receipt)
 
 
-class WordEdgeMutationEvidence(unittest.TestCase):
-    def test_all_frozen_counterexamples_are_admitted_and_detected_in_every_mode(self):
-        evidence.validate(read())
-
-    def test_missing_admission_or_observation_is_rejected(self):
-        for section in ('programs', 'commands', 'runs'):
-            data = read()
-            data[section].pop()
-            with self.subTest(section=section), self.assertRaises((AssertionError, KeyError)):
-                evidence.validate(data)
-
-    def test_changing_intended_or_mutated_answers_cannot_report_a_detection(self):
-        for defect in ('intended', 'observed', 'detected'):
-            data = read()
-            row = data['runs'][0]
-            if defect == 'intended':
-                row['intended'] = deepcopy(row['observed'])
-            elif defect == 'observed':
-                row['observed'] = deepcopy(row['intended'])
-                command = next(c for c in data['commands'] if c['label'] == row['subject'] + '-reference')
-                command['stdout'] = json.dumps(row['observed']) + '\n'
-            else:
-                row['detected'] = False
-            with self.subTest(defect=defect), self.assertRaises((AssertionError, KeyError)):
-                evidence.validate(data)
-
-    def test_weakened_builds_changed_programs_and_false_authority_are_rejected(self):
-        for defect in ('sanitizer', 'program', 'map-authority', 'admission', 'arity'):
-            data = read()
-            if defect == 'sanitizer':
-                command = next(c for c in data['commands'] if c['label'].endswith('-sanitized-build'))
-                command['argv'].remove('-fno-sanitize-recover=all')
-            elif defect == 'program':
-                data['programs'][0]['mutated_core'] = data['programs'][0]['ordinary_core']
-            elif defect == 'map-authority':
-                data['programs'][0]['mappings'] = data['programs'][0]['ordinary_mappings']
-            elif defect == 'arity':
-                command = next(c for c in data['commands'] if c['label'] == 'ignored-zero-call-elision-ordinary-inline-emit')
-                receipt = json.loads(command['stdout'])
-                receipt['inputs'] = 3
-                command['stdout'] = json.dumps(receipt)
-            else:
-                data['normal_admission'] = True
-            with self.subTest(defect=defect), self.assertRaises((AssertionError, KeyError)):
-                evidence.validate(data)
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
