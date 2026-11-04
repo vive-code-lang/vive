@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.78 / contract 89.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9d45eef0709a2c78a67d60d2c8d435ccca307fbd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.78 / contract 89.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `460ef0c327f0155e24c9d2eb1840755384836c36`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2353,4 +2353,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Native/LoopMemory.lean](../Vive/Core/Native/LoopMemory.lean) |
 | [core/Vive/Core/Native/LoopFma.lean](../Vive/Core/Native/LoopFma.lean) |
 | [core/std/word_byte_lanes.vive](../std/word_byte_lanes.vive) |
+| [core/Vive/Analysis/FactRules.lean](../Vive/Analysis/FactRules.lean) |
 <!-- sources:end -->

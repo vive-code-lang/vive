@@ -1887,3 +1887,5 @@ Interface review at `129dfc3d5861d93250c23387cac63a4d62cec6d9`: Reviewed VC-013 
 Interface review at `9dbefbed0c45cd942b65196552c7b795589418f3`: Reviewed typed ambient floating instructions and host grants at 9dbefbed0. Surface scalar and outcome connectors use their ordinary checked operations.
 
 Interface review at `9d45eef0709a2c78a67d60d2c8d435ccca307fbd`: Reviewed behavior-preserving cleanup of checked Surface program/provider interfaces, Core loop emitters and shared byte lane matching. Core and Surface admission, signatures and host authority stay compatible.
+
+Interface review at `460ef0c327f0155e24c9d2eb1840755384836c36`: Reviewed shared certified fact transfer, direct formal projection, literal-mode wrappers and native build declarations. Existing Core and Surface signatures, refusal behavior and generated code are preserved.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9d45eef0709a2c78a67d60d2c8d435ccca307fbd",
+  "reviewed_commit": "460ef0c327f0155e24c9d2eb1840755384836c36",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2294,7 +2294,10 @@
     },
     {
       "path": "core/std/word_byte_lanes.vive"
+    },
+    {
+      "path": "core/Vive/Analysis/FactRules.lean"
     }
   ],
-  "review_reason": "Reviewed behavior-preserving cleanup of checked Surface program/provider interfaces, Core loop emitters and shared byte lane matching. Core and Surface admission, signatures and host authority stay compatible."
+  "review_reason": "Reviewed shared certified fact transfer, direct formal projection, literal-mode wrappers and native build declarations. Existing Core and Surface signatures, refusal behavior and generated code are preserved."
 }
