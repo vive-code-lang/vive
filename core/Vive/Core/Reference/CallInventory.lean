@@ -50,7 +50,7 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (stack : List Machine.Continuation) (mem : Memory) (select : Inventory → Prop) (empty : ¬select {})
     (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
     (prepared : prepareCall f.slots args windows = .ok (some (actual, parents)))
-    (resolved : Machine.findProc program name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false) :
+    (resolved : Machine.findProc program name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false) :
     ∃ next saved, Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem) ∧
       Partition select f.slots next.slots saved.caller.slots args := by
   refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩, ?_, ?_⟩

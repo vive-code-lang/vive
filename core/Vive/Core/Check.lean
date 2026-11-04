@@ -58,7 +58,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
   -- Resolve each body once. Retain errors in declaration order while making
   -- the actual exits of a later callee available to an earlier caller.
   let resolved := p.procs.map fun d => show Result (Proc × Array Instr × Proc) from do
-    if d.foreignSymbol.isSome || d.isMethod then
+    if d.nativeLeaf.isSome || d.isMethod then
       return (d, #[], d)
     let d ← Check.dispatch bodyCalls d
     let d ← ScalarInputs.expandLiterals d
@@ -79,7 +79,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
   let signatures := SSA.signatures p.procs
   let procs ← resolved.mapM fun result => do
     let (decl, code, body) ← result
-    if decl.foreignSymbol.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
+    if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
     let (unwind, occupied) ← Check.flow p body code withoutErr
     return CheckedProc.ofCode decl code unwind occupied signatures
   let checked := ByteLiterals.intern { records, procs, methods, residentEdits }

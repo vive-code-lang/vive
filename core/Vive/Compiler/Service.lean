@@ -26,6 +26,7 @@ def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Run
   return (p,grants)
 
 def run (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) : Frontend.Result String := do
+  let graph := graph.declineAssembly
   let (root,grants) ← entry graph
   let count := root.decl.args.length
   let policy : Core.RunPolicy := {maxElements := if cfg.allocation then ({} : Core.RunPolicy).maxElements else 0}

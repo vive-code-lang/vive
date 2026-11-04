@@ -71,7 +71,7 @@ private structure Context where
 
 private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
   let p ← c.effects.procedure? name
-  guard (p.decl.foreignSymbol.isNone && p.decl.slots.all fun slot => c.accepts slot.ty)
+  guard (p.decl.nativeLeaf.isNone && p.decl.slots.all fun slot => c.accepts slot.ty)
   return p
 
 mutual

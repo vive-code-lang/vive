@@ -17,6 +17,7 @@ import Vive.Core.Native.ChannelLoop
 import Vive.Core.Native.Target
 import Vive.C.Statement
 import Vive.Core.Native.ForeignWorker
+import Vive.Core.Native.Assembly
 import Vive.Core.BytePrefix
 import Vive.Core.Check.CallAccess
 import Vive.Core.StoredWordPlan
@@ -598,6 +599,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
     Result String := do
   let e := w.toEmitter
+  if let some (.assembly variants) := e.proc.decl.nativeLeaf then
+    return e.assemblyBody prototype variants
   if let some symbol := e.proc.decl.foreignSymbol then
     return e.foreignBody prototype symbol e.graph.records
   if let some body ← e.residentBody? prototype then return body

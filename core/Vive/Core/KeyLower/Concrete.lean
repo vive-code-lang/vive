@@ -36,9 +36,9 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   -- symbol must link even when its private implementation came from another
   -- module. Keep lexical origins for field access and private foreign grants.
   let privateNames : _root_.Std.HashSet String := procs.foldl (fun names d =>
-    if d.isPrivate && d.foreignSymbol.isNone then names.insert d.name else names) {}
+    if d.isPrivate && d.nativeLeaf.isNone then names.insert d.name else names) {}
   let linked := procs.map fun d =>
-    if d.isPrivate && d.foreignSymbol.isNone then {d with isPrivate := false} else d
+    if d.isPrivate && d.nativeLeaf.isNone then {d with isPrivate := false} else d
   return ⟨{records := p.records, procs := linked ++ derived}, named, privateNames, keyName⟩
 
 end Vive.Core.KeyLower

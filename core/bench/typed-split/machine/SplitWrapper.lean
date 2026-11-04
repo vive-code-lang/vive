@@ -102,7 +102,7 @@ theorem refuses (p : Checked) (policy : RunPolicy) (d : CheckedProc)
     of the admitted cut. The saved caller holds the actual move/restore map. -/
 theorem enters (p : Checked) (policy : RunPolicy) (d callee : CheckedProc)
     (binding : Binding wrapperCode d.code.toList) (locals : VacantLocals d 3)
-    (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false)
+    (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
     (cap : Nat) (cells : Array Value) (cut size : UInt64) (a : Extras) (mem : Memory)
     (extent : size.toNat = cells.size) (valid : cut ≤ size) (stack : List Continuation) (fuel : Nat) :
     let s := staged cap cells cut a (some (.word size)) (some (.word (size-cut))) (some (.word 0))
@@ -119,7 +119,7 @@ theorem enters (p : Checked) (policy : RunPolicy) (d callee : CheckedProc)
     together, in the source-selected order. Both continuations keep their edges. -/
 theorem forwards (p : Checked) (policy : RunPolicy) (d callee : CheckedProc) (reversed : Bool)
     (binding : Binding (forwardCode reversed) d.code.toList) (locals : VacantLocals d 0)
-    (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false)
+    (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
     (cap : Nat) (cells : Array Value) (first count second length : UInt64) (a : Extras) (mem : Memory)
     (stack : List Continuation) (fuel : Nat) :
     let original := children cap cells first count second length a

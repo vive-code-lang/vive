@@ -15,7 +15,7 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
   discard <| (ProcInstance.mk d.name []).reachableFrom fun inst => do
     let ⟨name, types⟩ := inst
     let proc ← p.procedure name
-    if proc.decl.foreignSymbol.isSome then
+    if proc.decl.nativeLeaf.isSome then
       throw s!"tabulate cannot evaluate trusted foreign leaf '{name}'"
     let bindings := proc.decl.params.zip types
     for slot in proc.decl.slots do

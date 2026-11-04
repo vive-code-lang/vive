@@ -123,7 +123,7 @@ private theorem advance_valid (current : Current p policy root initial f stack)
             cases resolved : p.procs.find? (·.decl.name == name) with
             | none => simp [advance,found,prepared,findProc,resolved,bind,Except.bind,throw] at stepped
             | some callee =>
-              by_cases foreign : callee.decl.foreignSymbol.isSome
+              by_cases foreign : callee.decl.nativeLeaf.isSome
               · simp [advance,found,prepared,findProc,resolved,foreign,bind,Except.bind,throw] at stepped
               · simp [advance,found,prepared,findProc,resolved,foreign,bind,Except.bind,pure,Except.pure] at stepped
                 subst next

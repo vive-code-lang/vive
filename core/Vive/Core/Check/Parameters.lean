@@ -18,7 +18,7 @@ def floatImplementations (scope : ProcedureScope) (d : Proc) : Result (List Proc
   let parameter ← problemAt d.location do
     checkParams d.params
     unless d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
-        d.foreignSymbol.isNone && d.byteMap.isNone && d.tabulate.isNone do
+        d.nativeLeaf.isNone && d.byteMap.isNone && d.tabulate.isNone do
       throw "a float parameter requires an ordinary private, single-parameter procedure"
     let [parameter] := d.params | throw "a float parameter must be the only type parameter"
     for precision in floatFamilyDomain do

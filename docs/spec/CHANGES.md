@@ -1852,3 +1852,5 @@ Interface review at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`: Reviewed checked
 Interface review at `5e5d93664e5a0271e271516efb8622554797c4ca`: Reviewed canonical module selection in native C exports, selected-module origins, and independent declaring-module grants. The portable Surface connector uses the existing graph.
 
 Interface review at `50ce808d75525305c83dcb8a81d6a78e2ad64e2f`: Reviewed optional module resolution and explicit declaring-file grants through native executables and exports. The portable Surface connector retains its checked graph.
+
+Core VC-013 adds private, module-authorized inline assembly over words and call-scoped byte views. Supported native targets execute the selected ISA instructions. Unsupported targets and Reference take the declared refusal exit. Surface emits its existing portable Core procedures and grants no assembly authority.

@@ -293,6 +293,9 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
     | "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln false args)) with body }] }
     | "private" :: "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln true args)) with body }] }
+    | "private" :: "asm" :: args =>
+      let decl ← problemAt loc (RawProc.assembly ln args body)
+      doc := {doc with procs := doc.procs ++ [decl]}
     | "private" :: "foreign" :: args =>
       let decl ← problemAt loc (RawProc.foreign ln args)
       doc := { doc with procs := doc.procs ++ [decl] }
@@ -318,8 +321,8 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
   p := {p with cold := raw.cold}
   if raw.isMethod then return { p with isMethod := true }
-  if let some symbol := raw.foreignSymbol then
-    return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
+  if let some leaf := raw.nativeLeaf then
+    return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }
   if fields.isEmpty then
     for ln in raw.body do p ← problemAt ln.location (appendLine resolve records p ln)
   else

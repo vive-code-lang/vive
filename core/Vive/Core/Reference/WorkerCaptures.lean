@@ -24,7 +24,7 @@ theorem push {program : Checked} {policy : RunPolicy} {yes no fuel : Nat}
     {caller : Machine.Frame} {arm : Parallel.Arm} {callee : CheckedProc}
     (worker : ParallelReturn.WorkerFrame program policy caller arm yes no)
     (resolved : Machine.findProc program arm.name = .ok callee)
-    (ordinary : callee.decl.foreignSymbol.isSome = false)
+    (ordinary : callee.decl.nativeLeaf.isSome = false)
     (formals : callee.decl.args = tx :: rx :: extra)
     (accepted : twoPorts sender receiver children fuel callee.decl.args = true)
     (occupancy : ∀ (j i : Nat) (f : Slot), arm.slots[j]? = some i → callee.decl.args[j]? = some f →

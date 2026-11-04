@@ -71,7 +71,7 @@ private theorem advance_agrees (p : Checked) (provider : CheckedProc → Option 
           cases resolved : p.findProc? name with
           | none => simp [head, Cursor.ofMachine, site, call, -Checked.findProc?_eq, resolved, agrees]
           | some q =>
-            cases foreign : q.decl.foreignSymbol.isSome with
+            cases foreign : q.decl.nativeLeaf.isSome with
             | true =>
               simp [Machine.advance, site, prepare_empty, Machine.findProc, -Checked.findProc?_eq,
                 resolved, foreign, bind, Except.bind, pure, Except.pure] at actual

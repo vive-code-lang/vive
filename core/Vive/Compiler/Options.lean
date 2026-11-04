@@ -10,6 +10,10 @@ structure ExportOptions where
 /-- Module selection and foreign-code trust are independent and local to an export group. -/
 def exportOptions (symbols : List String) : List String → IO ExportOptions
   | [] => pure {}
+  | "--trust-asm-module" :: path :: rest => do
+    let canonical ← IO.FS.realPath path
+    let options ← exportOptions symbols rest
+    return {options with trusted := ("asm:" ++ canonical.toString) :: options.trusted}
   | "--trust-foreign-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
     let options ← exportOptions symbols rest
@@ -24,6 +28,6 @@ def exportOptions (symbols : List String) : List String → IO ExportOptions
     unless symbols.contains symbol do throw <| IO.userError s!"unknown value export symbol '{symbol}'"
     let options ← exportOptions symbols rest
     return {options with valueRoots := symbol :: options.valueRoots}
-  | _ => throw <| IO.userError "expected --use-module FROM TO, --trust-foreign-module FILE or --value-root C_SYMBOL"
+  | _ => throw <| IO.userError "expected --use-module FROM TO, --trust-asm-module FILE, --trust-foreign-module FILE or --value-root C_SYMBOL"
 
 end Vive.Compiler

@@ -65,7 +65,7 @@ structure Worker where
   callers : List (String × Nat) := []
 
 private def planWorker (p : Checked) (calls : List Call) (proc : CheckedProc) : Worker := Id.run do
-  if proc.decl.foreignSymbol.isSome then return ⟨proc,{},none,[]⟩
+  if proc.decl.nativeLeaf.isSome then return ⟨proc,{},none,[]⟩
   let ranges := Range.select proc
   let base : Worker := ⟨proc,ranges,none,[]⟩
   if calls.isEmpty then return base

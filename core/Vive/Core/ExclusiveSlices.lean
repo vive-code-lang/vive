@@ -50,7 +50,7 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
 -- next unread position and the retained prefix coincide again on either exit.
 private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Result (Proc × ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
-  unless d.foreignSymbol.isNone && !d.isMethod && (children d).isEmpty do
+  unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
   unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
     throw "edit.call requires its resident and state to stay live on both exits"
@@ -164,7 +164,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
-  if d.foreignSymbol.isSome then throw "an exclusive child requires a checked callee"
+  if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
   let spans : List Child ← match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]

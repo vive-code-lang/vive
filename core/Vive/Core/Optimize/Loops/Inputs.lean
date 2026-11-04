@@ -170,7 +170,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     pending := rest
     queued := queued.erase name
     let some proc := procs[name]? | return {}
-    if proc.decl.foreignSymbol.isSome then continue
+    if proc.decl.nativeLeaf.isSome then continue
     if proc.decl.isMethod || !proc.decl.params.isEmpty then return {}
     let words := rows.get! name
     if words.isEmpty && proc.graph.flow.get.toOption.any (·.calls.isEmpty) then continue

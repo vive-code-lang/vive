@@ -15,7 +15,7 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
   let d := ValueInputs.bodyScope proc.decl
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
-  if d.foreignSymbol.isSome then
+  if d.nativeLeaf.isSome then
     return { d with name := ownName, params := [], args := d.args.map concrete }
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then

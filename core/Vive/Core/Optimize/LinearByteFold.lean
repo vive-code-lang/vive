@@ -68,7 +68,7 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
       | some known => known.forWords words
       | none => Kernel.ofWords? words
     | none =>
-      guard (proc.decl.foreignSymbol.isNone && proc.decl.args.length == 1)
+      guard (proc.decl.nativeLeaf.isNone && proc.decl.args.length == 1)
       let .step (.lookup 0 table) yes _ ← proc.code[0]? | none
       let .ret true ← proc.code[yes]? | none
       Kernel.ofWords? table.words

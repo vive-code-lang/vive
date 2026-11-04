@@ -61,7 +61,7 @@ inductive Next where
   | .step (.call name _ args windows) yes no =>
     let some (values, parents) ← prepareCall f.slots args windows | return .next { f with pc := no } stack mem
     let callee ← findProc p name
-    if callee.decl.foreignSymbol.isSome then
+    if callee.decl.nativeLeaf.isSome then
       throw s!"reference execution does not support trusted foreign leaf '{name}'"
     let saved := moveArgs f.slots args
     let k := Continuation.mk { f with slots := saved } args parents yes no

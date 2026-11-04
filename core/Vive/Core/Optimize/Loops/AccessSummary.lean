@@ -128,7 +128,7 @@ private def permitted (ty : Ty) :=
     Keep the real invocation in the generated body and use its real outputs. -/
 private partial def interpret (effects : EffectPlan) (p : CheckedProc) (inputs : Array Word)
     (supplied : Array (Option View)) (stack : List String) (fuel : Nat) : Option (Invocation p × Nat) := do
-  guard (p.decl.foreignSymbol.isNone && !p.code.isEmpty && !stack.contains p.decl.name &&
+  guard (p.decl.nativeLeaf.isNone && !p.code.isEmpty && !stack.contains p.decl.name &&
     p.code.size ≤ fuel && p.decl.args.all (permitted ·.ty))
   let mut remaining := fuel - p.code.size
   let order ← ControlFlow.reversePostorder? (p.code.map Instr.successors)

@@ -94,7 +94,7 @@ theorem open_single (record : liveAt s root = .ok (.record [v])) :
     window and execution enters the callee with the same memory. -/
 theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front later : List Nat}
     (edge : caller.code[pc]? = some (.step (.call name types (front ++ field :: later) []) yes no))
-    (target : Machine.findProc program name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false)
+    (target : Machine.findProc program name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
     (resident : slots[field]? = some (some v)) :
     ∃ child k, Machine.advance program policy ⟨caller,pc,slots⟩ stack mem = .ok (.next child (k :: stack) mem) ∧
       child.slots[front.length]? = some (some v) ∧ k.parents = [] ∧ k.yes = yes ∧ k.no = no := by

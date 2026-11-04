@@ -92,7 +92,7 @@ proc copy_pixel in src:bytes dst:mutbytes off:word ok = err =
   bytes.store dst off pixel ?
   return ok
 end")
-  let foreignDecl := {(default : Proc) with name := "opaque", foreignSymbol := some "opaque"}
+  let foreignDecl := {(default : Proc) with name := "opaque", nativeLeaf := some (.external "opaque")}
   let branch := {(default : Proc) with name := "conditional_loop", args := [{name := "mode",ty := .word,live := true}]}
   let cycle := CheckedProc.ofCode branch #[.step (.cmp .eq (.reg 0) (.lit 0)) 1 2,.ret true,.jump 2]
   let g := {g with procs := cycle :: CheckedProc.ofCode foreignDecl #[.ret true] :: g.procs}

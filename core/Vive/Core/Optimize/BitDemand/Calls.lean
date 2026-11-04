@@ -14,7 +14,7 @@ private structure Outputs where
 private def merge (a b : Masks) : Masks := a.mapIdx fun i n => n ||| b[i]!
 
 private def eligible (p : CheckedProc) : Bool :=
-  p.decl.foreignSymbol.isNone && p.decl.slots.all fun s =>
+  p.decl.nativeLeaf.isNone && p.decl.slots.all fun s =>
     s.ty == .word || s.ty.isByteView || s.ty == .slice .octet
 
 private structure Edges where

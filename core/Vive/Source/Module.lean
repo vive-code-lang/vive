@@ -83,7 +83,9 @@ def parse (source : String) (file : Option String := none) : Except String Modul
   let mut result : Module := { file }
   let mut current : Option Declaration := none
   for (text, number) in (source.splitOn "\n").zipIdx 1 do
-    let words := tokens text
+    let words := if current.any (fun d => d.words.head? == some "asm") && text.trimLeft.startsWith "|" then
+      ["|", (text.trimLeft.drop 1).trimLeft]
+    else tokens text
     if words.isEmpty then continue
     let line := { number, words, file : Line }
     if let some d := current then
@@ -99,7 +101,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
         let signature := if cold then raw.drop 1 else raw
         let frame ← (Signature.parse signature).mapError fun e => s!"{line.location}: {name}: {e}"
         current := some {d with procedure := some ⟨name, frame, cold⟩}
-      | "frame" :: _ | "table" :: _ => current := some d
+      | "frame" :: _ | "table" :: _ | "asm" :: _ => current := some d
       | _ => result := { result with declarations := result.declarations.push d }
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!

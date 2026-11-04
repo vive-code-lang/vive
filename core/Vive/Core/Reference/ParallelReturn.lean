@@ -92,7 +92,7 @@ theorem worker_machine_return (program : Checked) (policy : RunPolicy) (caller w
 def WorkerFrame (program : Checked) (policy : RunPolicy) (caller : Machine.Frame)
     (arm : Parallel.Arm) (yes no : Nat) : Prop :=
   ∀ (callee : CheckedProc), Machine.findProc program arm.name = .ok callee →
-    callee.decl.foreignSymbol.isSome = false →
+    callee.decl.nativeLeaf.isSome = false →
     ∀ (stack : List Machine.Continuation) (mem : Memory), ∃ saved,
       Machine.advance program policy caller stack mem =
         .ok (.next (Machine.frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) (saved :: stack) mem) ∧

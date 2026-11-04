@@ -54,7 +54,7 @@ private def groups (g : Checked) (root : String) : Std.HashMap String (List Grou
       let .step (.call name types args windows) .. := p.code[pc] | continue
       if name == root then continue
       let some q := byName[name]? | continue
-      unless q.decl.isPrivate && q.decl.foreignSymbol.isNone && !q.decl.cold do continue
+      unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold do continue
       let args := if types.isEmpty && windows.isEmpty then formals p q pc args else []
       let site := Site.mk p.decl.name pc
       let entries := index.getD name []

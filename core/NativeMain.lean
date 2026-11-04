@@ -51,7 +51,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       writeCompanion (file.withExtension "h") [Core.Native.HostABI.resultHeaderStart unit.symbol, Core.Native.HostABI.hostHeaderStart unit.symbol] unit.header
       writeCompanion (file.withExtension "providers.h") [Core.Native.providerHeaderStart unit.symbol]
         (Core.Native.providerHeader? unit.symbol unit.providers)
-      let binding := if rust then unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
+      let binding := if rust then unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol unit.requiresUnsafe) else none
       writeCompanion (file.withExtension "rs") [Core.Native.RustBindings.opening unit.symbol] binding
 
 private def executable (path : String) (flags : List String) (observe := false) : IO UInt32 := do
@@ -73,4 +73,4 @@ def main : List String → IO UInt32
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true
   | "export-many" :: path :: out :: args => exportMany path out args
   | path :: flags => executable path flags
-  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --use-module FROM TO | --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2

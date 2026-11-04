@@ -11,6 +11,7 @@ structure Export where
   unit : TranslationUnit
   providers : List (String × List Core.Foreign.Param)
   fpEnvironment : Bool
+  requiresUnsafe : Bool := false
   header : Option String := none
   valueSignature : Option Core.Native.HostABI.ValueSignature := none
 
