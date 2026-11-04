@@ -4,9 +4,9 @@ import Vive.Core.Native
 
 namespace Vive.Compiler.Service
 
-def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
+def executable (graph : Core.Checked) (trusted : List String := []) : Frontend.Result C.TranslationUnit := do
   let (root,grants) ← entry graph
-  Core.checkForeignOrigins graph []
+  Core.checkForeignOrigins graph trusted
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true
   let unit ← l.render
   let libs := Std.Native.link grants l.protocolOps
