@@ -626,7 +626,7 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
   let headers := if workers.any (fun w => w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
     "#include \"transpose.h\"" :: headers else headers
-  let headers := headers ++ wordBlockHeaders (workers.filterMap (·.wordBlock))
+  let headers := headers ++ wordBlockHeaders l.helperSymbols (workers.filterMap (·.wordBlock))
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
 
 end Native

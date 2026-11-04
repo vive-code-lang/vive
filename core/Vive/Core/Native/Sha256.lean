@@ -12,7 +12,7 @@ open Vive.Core.Native.WordBlocks (StreamPlan)
 
 def streamTableDefinition (plan : StreamPlan) : String :=
   let words := String.intercalate "," (plan.constants.toList.map (toString ·.toNat))
-  "#if " ++ speed ++ "\nstatic const uint32_t " ++ plan.table ++ "[" ++ toString plan.constants.size ++ "] = {" ++ words ++ "};\n#endif"
+  "static const uint32_t " ++ plan.table ++ "[" ++ toString plan.constants.size ++ "] = {" ++ words ++ "};"
 
 def streamEntry (plan : StreamPlan) (view : String) : Statement :=
   .whenTarget speed <| Statement.text <| "  if (" ++ view ++ ".len >= " ++ toString plan.stop ++ ") {\n" ++
