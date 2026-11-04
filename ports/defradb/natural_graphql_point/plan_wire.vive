@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_order.vive
 
 # The request producer writes nonempty length-prefixed names. A window-error
 # event uses the same encoding for its literal, which may be empty.
@@ -91,5 +92,74 @@ proc point_plan_event in wire:bytes at:word first:word argument?:word kind?:word
   set kind ty
   shr duplicate flags 7
   add next_ordinal seq 1
+  return ok
+end
+
+# Field records are grouped by response name in the emitted request.
+private proc field_name in wire:bytes positions:span index:word source:word at?:word size?:word ok = at size err =
+  locals record:word pos:word start?:word n?:word
+  span.load record positions index ?
+  add pos record 2
+  call plan_string wire pos start n ?
+  eq source 0 -> response original
+response: set at start
+  set size n
+  return ok
+original: add pos start n
+  call plan_string wire pos at size ?
+  return ok
+end
+
+private proc same_field_name in wire:bytes positions:span i:word j:word source:word yes?:word ok = yes err =
+  locals a?:word b?:word n?:word m?:word
+  call field_name wire positions i source a n ?
+  call field_name wire positions j source b m ?
+  call byte_equal wire[a,n] wire[b,m] yes ?
+  return ok
+end
+
+# Only the first member visits a group. Its stop is exclusive.
+proc point_alias_group in wire:bytes positions:span index:word stop?:word ok = stop err =
+  locals n:word j:word same?:word
+  span.len n positions
+  lt index n ?
+  eq index 0 -> first previous
+previous: sub j index 1
+  call same_field_name wire positions j index 0 same ?
+  eq same 1 -> skipped release
+skipped: set stop index
+  return ok
+release: drop same
+first: add j index 1
+next: lt j n -> compare done
+compare: call same_field_name wire positions index j 0 same ?
+  eq same 0 -> done advance
+advance: drop same
+  add j j 1
+  jump next
+done: set stop j
+  return ok
+end
+
+# Resume after a reported pair. A pair at stop marks the end of the group.
+proc point_conflict_pair in wire:bytes positions:span first:word second:word stop:word left?:word right?:word ok = left right err =
+  locals i:word j:word same?:word
+  set i first
+  set j second
+outer: lt i stop -> inner done
+inner: lt j stop -> compare advance
+compare: call same_field_name wire positions i j 1 same ?
+  eq same 0 -> conflict next
+next: drop same
+  add j j 1
+  jump inner
+advance: add i i 1
+  add j i 1
+  jump outer
+conflict: set left i
+  set right j
+  return ok
+done: set left stop
+  set right stop
   return ok
 end

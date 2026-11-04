@@ -1,5 +1,6 @@
 """Create a document over loopback, then reopen the same store and read it."""
 import http.client
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -40,6 +41,12 @@ with tempfile.TemporaryDirectory() as directory:
                 assert request(port, 'PATCH', missing, invalid)[0] == 404
                 status, _, syntax = request(port, 'POST', collection, b'{"age":')
                 assert status == 400 and b'cannot parse object value' in syntax
+                query = 'query Lookup{Users(docID:' + json.dumps(doc) + '){z:name z:age z:_docID}}'
+                status, _, body = request(port, 'POST', '/api/v1/graphql', json.dumps({'query': query}))
+                errors = json.loads(body)['errors']
+                pairs = ['name and age', 'name and _docID', 'age and _docID']
+                assert status == 200 and len(errors) == len(pairs)
+                assert all(pair + ' are different fields' in err['message'] for pair, err in zip(pairs, errors))
             got = request(port, 'GET', collection+'/document/'+doc)
             assert got == (200, 'application/json', ('{"_docID":"'+doc+'","age":-25,"name":"John"}\n').encode())
             print(got[2].decode().strip())

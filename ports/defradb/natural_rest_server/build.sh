@@ -11,7 +11,8 @@ export VIVE_STDLIB="$port/../../core/std"
 exporter="$core/.lake/build/bin/nativeC"
 "$exporter" export-local "$port/natural_graphql_point/plan_wire.vive" \
     point_plan_header vive_point_plan_header point_plan_field vive_point_plan_field \
-    point_plan_event vive_point_plan_event > "$out/plan_wire.inc"
+    point_plan_event vive_point_plan_event point_alias_group vive_point_alias_group \
+    point_conflict_pair vive_point_conflict_pair > "$out/plan_wire.inc"
 "$exporter" export "$port/natural_schema/sdl.vive" natural_sdl_declaration vive_natural_sdl_declaration > "$out/declaration.c"
 "$exporter" export-many "$src/schema.vive" "$out" rest_schema vive_rest_schema \
     natural_schema_version_order vive_natural_schema_version_order
