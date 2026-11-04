@@ -166,8 +166,6 @@ refused:
 end
 
 proc slice_to_vec_word in data:slice<word> vec?:Vector<word> ok = vec err =
-  locals copies:word
-  set copies 1
-  call slice_repeat_word data copies vec ?
+  call slice_repeat_word data 1 vec ?
   return ok
 end

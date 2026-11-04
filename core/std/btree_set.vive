@@ -663,9 +663,7 @@ bad:
 end
 
 proc btree_set_is_subset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
-  locals want:word
-  set want 1
-  call set_relation<K> set other want yes ?
+  call set_relation<K> set other 1 yes ?
   return ok
 end
 
@@ -675,9 +673,7 @@ proc btree_set_is_superset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>>
 end
 
 proc btree_set_is_disjoint<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
-  locals want:word
-  set want 0
-  call set_relation<K> set other want yes ?
+  call set_relation<K> set other 0 yes ?
   return ok
 end
 
@@ -945,30 +941,22 @@ bad_left:
 end
 
 proc btree_set_union<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-  locals request:word
-  set request 0
-  call set_algebra_open<K> a b request cursor ?
+  call set_algebra_open<K> a b 0 cursor ?
   return ok
 end
 
 proc btree_set_intersection<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-  locals request:word
-  set request 1
-  call set_algebra_open<K> a b request cursor ?
+  call set_algebra_open<K> a b 1 cursor ?
   return ok
 end
 
 proc btree_set_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-  locals request:word
-  set request 2
-  call set_algebra_open<K> a b request cursor ?
+  call set_algebra_open<K> a b 2 cursor ?
   return ok
 end
 
 proc btree_set_symmetric_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-  locals request:word
-  set request 3
-  call set_algebra_open<K> a b request cursor ?
+  call set_algebra_open<K> a b 3 cursor ?
   return ok
 end
 

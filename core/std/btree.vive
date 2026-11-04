@@ -1625,16 +1625,12 @@ empty:
 end
 
 proc btree_first_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals last:word
-  set last 0
-  call tree_edge_ref<K,V> tree last pair ?
+  call tree_edge_ref<K,V> tree 0 pair ?
   return ok
 end
 
 proc btree_last_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals last:word
-  set last 1
-  call tree_edge_ref<K,V> tree last pair ?
+  call tree_edge_ref<K,V> tree 1 pair ?
   return ok
 end
 
@@ -1678,16 +1674,12 @@ absent:
 end
 
 proc btree_range_next<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals reverse:word
-  set reverse 0
-  call tree_range_step<K,V> tree range reverse pair ?
+  call tree_range_step<K,V> tree range 0 pair ?
   return ok
 end
 
 proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals reverse:word
-  set reverse 1
-  call tree_range_step<K,V> tree range reverse pair ?
+  call tree_range_step<K,V> tree range 1 pair ?
   return ok
 end
 
@@ -1983,16 +1975,12 @@ empty:
 end
 
 proc btree_iter_mut_next<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
-  locals reverse:word
-  set reverse 0
-  call tree_mut_step<K,V,M,S> iter reverse entry value ?
+  call tree_mut_step<K,V,M,S> iter 0 entry value ?
   return ok
 end
 
 proc btree_iter_mut_next_back<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
-  locals reverse:word
-  set reverse 1
-  call tree_mut_step<K,V,M,S> iter reverse entry value ?
+  call tree_mut_step<K,V,M,S> iter 1 entry value ?
   return ok
 end
 
@@ -2159,16 +2147,12 @@ empty:
 end
 
 proc btree_into_next<K,V> in iter:BTreeIntoIter<K,V> pair?:KeyValue<K,V> ok = pair err =
-  locals reverse:word
-  set reverse 0
-  call tree_into_step<K,V> iter reverse pair ?
+  call tree_into_step<K,V> iter 0 pair ?
   return ok
 end
 
 proc btree_into_next_back<K,V> in iter:BTreeIntoIter<K,V> pair?:KeyValue<K,V> ok = pair err =
-  locals reverse:word
-  set reverse 1
-  call tree_into_step<K,V> iter reverse pair ?
+  call tree_into_step<K,V> iter 1 pair ?
   return ok
 end
 

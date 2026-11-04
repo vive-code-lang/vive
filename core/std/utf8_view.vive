@@ -552,16 +552,12 @@ empty:
 end
 
 proc utf8_bytes_next in text:ref<Utf8String> iter:Utf8ByteIter@text value?:word ok = value err =
-  locals reverse:word
-  set reverse 0
-  call utf8_byte_step text iter reverse value ?
+  call utf8_byte_step text iter 0 value ?
   return ok
 end
 
 proc utf8_bytes_next_back in text:ref<Utf8String> iter:Utf8ByteIter@text value?:word ok = value err =
-  locals reverse:word
-  set reverse 1
-  call utf8_byte_step text iter reverse value ?
+  call utf8_byte_step text iter 1 value ?
   return ok
 end
 

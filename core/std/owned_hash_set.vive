@@ -197,9 +197,7 @@ refused:
 end
 
 proc set_shrink_to_fit<K:key> in set:HashSet<K> ok = err =
-  locals zero:word
-  set zero 0
-  call set_shrink_to<K> set zero ?
+  call set_shrink_to<K> set 0 ?
   return ok
 end
 

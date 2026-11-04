@@ -71,16 +71,12 @@ exhausted:
 end
 
 proc slice_split_next<T,D> in data:slice<T> it:SliceSplit<T,D>@data scan?:SplitScan<T,D>@data ok data scan err =
-  locals other:word
-  set other 0
-  call split_scan<T,D> data it other scan ?
+  call split_scan<T,D> data it 0 scan ?
   return ok
 end
 
 proc slice_split_next_back<T> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data scan?:SplitScan<T,SplitBothEnds>@data ok data scan err =
-  locals other:word
-  set other 1
-  call split_scan<T,SplitBothEnds> data it other scan ?
+  call split_scan<T,SplitBothEnds> data it 1 scan ?
   return ok
 end
 
@@ -210,15 +206,11 @@ refused:
 end
 
 proc slice_split_next_equal<T:key,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> part?:slice<T>@data ok = part err =
-  locals other:word
-  set other 0
-  call split_equal_part<T,D> data it needle other part ?
+  call split_equal_part<T,D> data it needle 0 part ?
   return ok
 end
 
 proc slice_split_next_back_equal<T:key> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data needle:ref<T> part?:slice<T>@data ok = part err =
-  locals other:word
-  set other 1
-  call split_equal_part<T,SplitBothEnds> data it needle other part ?
+  call split_equal_part<T,SplitBothEnds> data it needle 1 part ?
   return ok
 end

@@ -81,16 +81,12 @@ restore:
 end
 
 proc slice_chunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
-  locals reverse:word
-  set reverse 0
-  call chunks_new<T> data width reverse iter ?
+  call chunks_new<T> data width 0 iter ?
   return ok
 end
 
 proc slice_rchunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
-  locals reverse:word
-  set reverse 1
-  call chunks_new<T> data width reverse iter ?
+  call chunks_new<T> data width 1 iter ?
   return ok
 end
 
@@ -115,30 +111,22 @@ empty:
 end
 
 proc slice_chunks_next<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
-  locals back:word
-  set back 0
-  call chunks_step<T> data iter back view ?
+  call chunks_step<T> data iter 0 view ?
   return ok
 end
 
 proc slice_chunks_next_back<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
-  locals back:word
-  set back 1
-  call chunks_step<T> data iter back view ?
+  call chunks_step<T> data iter 1 view ?
   return ok
 end
 
 proc slice_chunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
-  locals reverse:word
-  set reverse 0
-  call chunks_exact_new<T> data width reverse iter ?
+  call chunks_exact_new<T> data width 0 iter ?
   return ok
 end
 
 proc slice_rchunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
-  locals reverse:word
-  set reverse 1
-  call chunks_exact_new<T> data width reverse iter ?
+  call chunks_exact_new<T> data width 1 iter ?
   return ok
 end
 
@@ -164,15 +152,11 @@ empty:
 end
 
 proc slice_chunks_exact_next<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
-  locals back:word
-  set back 0
-  call chunks_exact_step<T> data iter back view ?
+  call chunks_exact_step<T> data iter 0 view ?
   return ok
 end
 
 proc slice_chunks_exact_next_back<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
-  locals back:word
-  set back 1
-  call chunks_exact_step<T> data iter back view ?
+  call chunks_exact_step<T> data iter 1 view ?
   return ok
 end
