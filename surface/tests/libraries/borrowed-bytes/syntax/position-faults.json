@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "status": "frozen-before-literal-position-implementation",
+  "source": "module position_fault;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..last],mode);return true;}\n",
+  "provider": "proc probe in last:word input:bytes first:word value?:word ok input value err input value\n  eq first 2 -> interrupted ordinary\ninterrupted:\n  fault\nordinary:\n  bytes.len value input\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "baseline": {
+    "status": "checked"
+  },
+  "candidate": {
+    "status": "checked"
+  },
+  "observations": [
+    {
+      "id": "provider-fault",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": {
+        "procedure": "probe",
+        "line": 4
+      }
+    },
+    {
+      "id": "preflight-not-fault",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        5,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": null
+    },
+    {
+      "id": "ordinary-err",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        1
+      ],
+      "fault": null
+    },
+    {
+      "id": "ordinary-success",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "ok": true,
+      "words": [
+        1,
+        1
+      ],
+      "fault": null
+    },
+    {
+      "id": "ignored-fault",
+      "entry": "ignore",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": {
+        "procedure": "probe",
+        "line": 4
+      }
+    },
+    {
+      "id": "empty-window-success",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        0,
+        1
+      ],
+      "ok": true,
+      "words": [
+        1,
+        0
+      ],
+      "fault": null
+    }
+  ],
+  "limits": "Reference must preserve the explicit Fault diagnostic;native false exposes no fault diagnostic and must preserve output sentinels. This is a later independent holdout,not part of the original41-case current-admission report."
+}

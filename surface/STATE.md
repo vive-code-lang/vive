@@ -37,9 +37,16 @@ are separate from application-domain expressions; runtime range checks preserve
 their evaluation point. Neither corpus changes admission. Clean current receiver
 `ef9eb8992` passes all 41 Source cases, 144 commands and eighteen actual emitted
 Core admissions; four retained-evidence groups pass. A unary diagnostic correction
-is explicit and the first failed run remains failed. Reference/native histories
-are not yet qualified. Next qualify those independent baselines and review paired
-compatibility before implementing. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
+is explicit and the first failed run remains failed. Runtime receiver `a6252b9dc`
+now passes 54 generated-Source Reference / 324 native observations, ten / sixty
+manual Core histories and 24 observer controls. Its complete 649-process bundle
+retains 29 Reference tapes; four corruption-test groups pass. A prior obsolete
+Fault-format assumption stays a failed setup run. Next review paired compatibility
+and implement the contextual literal candidate, then qualify its new forms.
+The fresh merged-Core replay at `fcd371bfd`, with tools rebuilt at that revision,
+repeats all 54/324 Source and 10/60 manual histories after incoming `18f3eb4ae`.
+Its separate complete bundle preserves the earlier baseline’s provenance.
+[Issue #72](https://github.com/vive-code-lang/vive/issues/72)
 tracks this work. Continue from `active_work` in `PROGRESS.json` and the
 [GitHub handoff](#issue-intake-and-recovery).
 

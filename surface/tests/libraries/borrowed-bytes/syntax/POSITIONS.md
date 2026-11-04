@@ -7,6 +7,14 @@ admission separate from intended candidate admission and independent runtime
 answers. Existing normal-byte receipts retain their original pins.
 The [ordering corpus](literal-ordering.json) separately freezes complete Source
 programs, native and pure-model providers, and literal effect traces.
+The later [Fault holdout](position-faults.json) freezes six additional histories
+before literal implementation: ordinary outcomes, window preflight refusal,
+exact Reference Fault and ignored-result Fault. It is separate from the
+41-program current-admission report.
+Seven [manually authored Core entries](position-controls.vive) and ten
+[literal histories](position-controls.json) independently exercise existing
+offset/count admission, guard edges and word-width boundaries. These are Core
+controls, not additional generated Surface cases.
 
 ## The narrow rule
 
@@ -100,6 +108,56 @@ Core admissions because of the unary diagnostic mismatch. The correction
 supersedes that expectation explicitly; it does not relabel the failed run.
 No candidate Source form, Reference history or native history is qualified by
 this current-admission result.
+
+The separate `run_positions.py` receiver executes the selected frozen histories:
+
+```sh
+.venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/run_positions.py \
+  --phase baseline --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --freeze fcee7257d --fault-freeze 34c687c02 --control-freeze 37870a83f \
+  --artifacts .local/positions-baseline-runtime
+```
+
+`baseline` requires the currently admitted forms; `candidate` requires the frozen
+candidate forms and fails while they are unsupported. Neither option changes
+the compiler. The native observer checks its own untouched-output, deliberate
+false-publication, trace-capture and invalid-input controls first. Both emitters
+then execute Source histories; manual Core controls retain separate counts.
+Foreign ordering leaves require the exact declaring-module grant. Reference
+uses an explicitly separate pure provider and checks exact modeled Faults;
+it does not simulate a native foreign effect trace.
+The initial runtime attempt at `8c68ae654` remains failed: its observer compared
+the semantic Fault object directly with Core’s current source-located string.
+The repaired observer resolves specialized names through exact original source
+anchors, using the existing word-Fault validator. It checks the complete source
+procedure/location set and exact diagnostic; the frozen Fault answers are unchanged.
+
+### Qualified preimplementation runtime baseline
+
+Clean receiver `a6252b9dc` passes 54 generated-Source Reference observations and
+324 native observations, plus ten Reference / sixty native histories from the
+manual Core controls. Twenty-four observer controls pass first. Both emitters,
+O0/O2/fatal ASan/UBSan, both guard-page edges, native traces, unchanged input
+bytes, false-output sentinels and exact source-anchored Faults are covered.
+All 29 generated/manual programs admit through current Core.
+
+The [lossless retained bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz)
+contains 649 process receipts and all 29 actual Reference input tapes, with
+Source, provider, emitted Core/map and C export evidence. It occupies 43,589
+bytes compressed. Four corruption-test groups reject missing histories or
+inputs, altered answers/traces, weakened sanitizers, erased/mislocated Faults
+and false candidate-phase claims. The first runtime attempt stays failed.
+
+This qualifies the currently admitted forms only. New literal-only windows,
+mixed-domain literals and wide constants still need candidate implementation
+and fresh qualification. The manual wide controls establish existing Core
+behavior, not generated Surface support or a new performance result.
+
+After merging target-neutral Core `18f3eb4ae`, fresh tools and receiver
+`fcd371bfd` repeat the complete 54/324 Source and 10/60 manual histories,
+24 observer controls and 29 admissions. The [separate merged-Core bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz)
+retains all 649 commands and 29 Reference tapes. The original receipts keep
+their earlier source/tool pins; no result is relabeled by the merge.
 
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
