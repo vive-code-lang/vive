@@ -10,5 +10,6 @@
     }
   ],
   "language_defaults_changed": false,
-  "joint_verdict_claimed": false
+  "curation_did_not_assert_joint_verdict": true,
+  "later_review": "docs/research/results/object-model/review.json"
 }

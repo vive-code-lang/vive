@@ -97,8 +97,21 @@
       "before_sha256": "c682bbb1164a7edc92252d28fa13a1be15a0c96f206955e9634a5eb705e8c39c",
       "after_sha256": "08a62eb4b7f617a48a39d62d36df0a3a07b8879a9d3c8cc6adea861561287b4d",
       "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "README.md",
+      "before_sha256": "3162607138d2fe8f143cda3454176b859e014a3750086e758aaff088aa304100",
+      "after_sha256": "73d5415f5472f3cab5e72e9a0da8910a0356daa0241b35f5e6a38acb0a5fc9c9",
+      "reason": "Update review status after completed cross-agent agreement;no experiment rerun"
+    },
+    {
+      "path": "CORRECTIONS.md",
+      "before_sha256": "307d3835855b7f7d6c744098e74590769bd8046344b108bc260ad7e5341f52eb",
+      "after_sha256": "4350673d03eb1ed0ab30c046a265d65609a714b2c63eca236d8ae9ae1443a278",
+      "reason": "Update review status after completed cross-agent agreement;no experiment rerun"
     }
   ],
   "language_defaults_changed": false,
-  "joint_verdict_claimed": false
+  "curation_did_not_assert_joint_verdict": true,
+  "later_review": "docs/research/results/object-model/review.json"
 }
