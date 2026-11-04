@@ -140,7 +140,7 @@ with `--trust-foreign-module` at export and link the provider into the
 application. The [DefraDB SHA-256 port](../ports/defradb/sha256/README.md)
 uses this boundary for complete compression blocks.
 
-Choose an implementation for a whole export graph with `--use-module FROM TO`.
+Choose an implementation for a whole executable or export graph with `--use-module FROM TO`.
 The loader applies the choice to matching file imports, including transitive
 imports, and resolves sibling dependencies relative to the selected file.
 Supply the foreign grant for the file that actually declares each provider.
