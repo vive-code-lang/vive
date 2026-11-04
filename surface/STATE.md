@@ -58,6 +58,14 @@ further duty histories and continue bounded Surface authoring work. The
 78 original and nineteen separately frozen post-model checkpoints, with fourteen
 targeted faults under ordinary/optimized Python at `c724fe8f0`. These prospective
 object-based controls do not broaden Core's owner-slot or Surface admission.
+The same guide now records 56 original plus thirteen additive exact-duty
+checkpoints and eighteen targeted faults at `c93f138fc`. Retained/consumed errors,
+error zero, exact instance, caller outputs and observer release remain distinct.
+Fresh Core tools and the separate retained-owner Source replay now pass at
+`c93f138fc`: 48 Reference/144 native observations, seven Source/four authority
+refusals and the cause-discard control. Clang O0/O2/sanitizers use the unchanged
+24-case oracle. This is existing-profile integration, not lowering of the
+prospective pin/duty instructions or a general native proof.
 Core first inventories
 existing semantic admission/native facts before choosing a useful pilot; #205
 is only a historical candidate. Whole-agent minimum 2x and improvement beyond

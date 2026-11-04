@@ -296,18 +296,18 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S1-pin-place-qualified-resource-duty-next",
-    "summary": "Independent read and pin/place models are qualified;97pin checkpoints and14targeted faults pass with explicit object/place/handle boundaries. Freeze exact resource-duty histories next;no new compiler admission or default.",
+    "status": "S1-models-and-current-retained-owner-integration-qualified",
+    "summary": "Read,pin/place andexact-duty models are qualified;fresh matching Core tools andthe existing retained-owner Source gate pass48Reference/144native observations. Prospective model vocabulary is not new compiler admission. Continue mapping next supported Source capability against independently frozen contracts.",
     "paths": [
       "tests/value_contracts/",
-      "tests/test_value_contracts.py",
-      "tests/test_value_contracts_cli.py",
-      "docs/research/read-contract-controls.md",
+      "tests/test_pinning_contracts.py",
+      "tests/test_duty_contracts.py",
+      "docs/research/pinning-and-duty-controls.md",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze terminal success,retained/consumed error,error-zero,exact-instance and represented-exit duty histories before their model;preserve SSH and every RP profile and keep actual Source/Core/native qualification separate.",
+      "Map prospective pin/duty controls to implemented Source/Core admission,then freeze a useful unsupported Source capability with independent full-flow outcomes before changing either language.",
       "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
       "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
     ],
@@ -2371,6 +2371,46 @@
         "atlas_local_links": 82466,
         "status": "passed-selected-checks"
       }
+    },
+    "duty_controls": {
+      "guide": "docs/research/pinning-and-duty-controls.md",
+      "summary": "docs/research/results/value-contracts/duties/summary.json",
+      "source_revision": "c93f138fc262bb7899cae6755c5a46c99936fbf4",
+      "baseline_freeze": "d3f7c7b60",
+      "baseline_histories": 13,
+      "baseline_checkpoints": 56,
+      "post_model_freeze": "3df74314c",
+      "post_model_histories": 3,
+      "post_model_checkpoints": 13,
+      "targeted_faults": 18,
+      "python_regression_groups": 4,
+      "normal_optimized_observations_equal": true,
+      "limits": "Prospective exact-instance protocol,not all-value linearity,Core/Surface admission,native/OS guarantee,liveness or token-efficiency result.",
+      "reader_validation": {
+        "chromium_layouts": 16,
+        "paired_reader_layouts": 16,
+        "receipt_downloads": 5,
+        "atlas_pages": 466,
+        "atlas_local_links": 82644,
+        "limits": "Selected Chromium layouts/assets/fonts/downloads and paired readers;not full accessibility/native qualification."
+      }
+    },
+    "retained_owner_current_replay": {
+      "status": "passed-existing-implemented-profile",
+      "source_revision": "c93f138fc262bb7899cae6755c5a46c99936fbf4",
+      "fresh_core_tools": "vive/nativeC/declarations build passed with Lean4.19.0",
+      "profile": "existing retained-owner Surface fixture;24literal cases,not the prospective pin/duty vocabulary",
+      "python_optimization": 0,
+      "scope": "Source\u2192Core admission\u2192Reference andnativeO0/O2/sanitizers;await complete report before result claims",
+      "context": "docs/research/results/value-contracts/retained-native-context.json",
+      "receipt": "docs/research/results/value-contracts/retained-native.json.gz",
+      "reference_observations": 48,
+      "native_observations": 144,
+      "source_refusals": 7,
+      "authority_refusals": 4,
+      "source_edit_control": "discard-zero-close-cause-detected",
+      "compiler": "Clang18.1.8",
+      "limits": "Existing24-case retained-owner profile with synchronous instrumented provider;not prospective pin/duty lowering,native theorem,OS/cancellation or performance proof."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

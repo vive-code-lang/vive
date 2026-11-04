@@ -34,8 +34,13 @@ controlled alternatives. No new default or production grammar is selected.
 The first [read/identity/capture controls](../docs/research/read-contract-controls.md)
 now pass 45 frozen baseline and six separately frozen post-model comparisons,
 with thirteen targeted fault witnesses. This is an independent finite model,
-not Surface admission or a native connector. Next extend pinning and duty
-histories and qualify actual source/backend observations before adopting rules.
+not Surface admission or a native connector. The subsequent
+[pin/place and exact-duty models](../docs/research/pinning-and-duty-controls.md)
+pass 97 and 69 checkpoints respectively, preserving original and post-model
+groups. Their object-based handle/loan rules do not loosen current Core
+owner-slot checks or select all-scalar linearity. Next map these obligations to
+existing supported Source/Core contracts and qualify actual backend observations
+before adopting any missing rules.
 Preserve Core `val`/marked copies, Surface scalar/copyable-outcome snapshots and
 read-only/view permissions. Ordinary unmarked Core word formals retain their
 declared per-exit write-back/occupancy; they are not universally snapshots.
