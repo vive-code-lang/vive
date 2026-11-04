@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "profile": "read-contract-comparison-1",
+  "status": "frozen-before-finite-model",
+  "provenance": "Literal expectations authored from the completed research, not compiler output or blinded holdouts. No Vive grammar, admission or default is changed.",
+  "policies": ["snapshot", "place", "stable-shallow"],
+  "initial": {"word": 7, "link": "cell-A", "cell-A": 100, "cell-B": 200, "unrelated": 19},
+  "states": {
+    "initial": {"word": 7, "link": "cell-A", "cell-A": 100, "cell-B": 200, "unrelated": 19},
+    "word9": {"word": 9, "link": "cell-A", "cell-A": 100, "cell-B": 200, "unrelated": 19},
+    "cell101": {"word": 7, "link": "cell-A", "cell-A": 101, "cell-B": 200, "unrelated": 19},
+    "relinked": {"word": 7, "link": "cell-B", "cell-A": 100, "cell-B": 200, "unrelated": 19},
+    "unrelated23": {"word": 7, "link": "cell-A", "cell-A": 100, "cell-B": 200, "unrelated": 23}
+  },
+  "answers": {
+    "baseline": {"accepted": true, "reason": null, "observations": [["read:inline", 7], ["read:pointee", 100]], "writes": [], "state": "initial"},
+    "inline-snapshot": {"accepted": true, "reason": null, "observations": [["read:inline", 7], ["read:inline", 7]], "writes": [["word", 9]], "state": "word9"},
+    "inline-place": {"accepted": true, "reason": null, "observations": [["read:inline", 7], ["read:inline", 9]], "writes": [["word", 9]], "state": "word9"},
+    "later-snapshot": {"accepted": true, "reason": null, "observations": [["read:inline", 7]], "writes": [["word", 9]], "state": "word9"},
+    "later-place": {"accepted": true, "reason": null, "observations": [["read:inline", 9]], "writes": [["word", 9]], "state": "word9"},
+    "pointee": {"accepted": true, "reason": null, "observations": [["read:pointee", 100], ["read:pointee", 101]], "writes": [["cell-A", 101]], "state": "cell101"},
+    "relink-snapshot": {"accepted": true, "reason": null, "observations": [["read:pointee", 100], ["read:pointee", 100]], "writes": [["link", "cell-B"]], "state": "relinked"},
+    "relink-place": {"accepted": true, "reason": null, "observations": [["read:pointee", 100], ["read:pointee", 200]], "writes": [["link", "cell-B"]], "state": "relinked"},
+    "different-identity": {"accepted": true, "reason": null, "observations": [["same-place", false]], "writes": [], "state": "initial"},
+    "same-identity": {"accepted": true, "reason": null, "observations": [["same-place", true]], "writes": [], "state": "initial"},
+    "unrelated": {"accepted": true, "reason": null, "observations": [["read:inline", 7]], "writes": [["unrelated", 23]], "state": "unrelated23"},
+    "before": {"accepted": true, "reason": null, "observations": [["read:inline", 9]], "writes": [["word", 9]], "state": "word9"},
+    "after": {"accepted": true, "reason": null, "observations": [["read:inline", 7]], "writes": [["word", 9]], "state": "word9"},
+    "scratch": {"accepted": true, "reason": null, "observations": [["scratch", 7]], "writes": [], "state": "initial"},
+    "result-place": {"accepted": true, "reason": null, "observations": [["read-loan", 9]], "writes": [["word", 9]], "state": "word9"},
+    "result-pointee": {"accepted": true, "reason": null, "observations": [["read-loan", 101]], "writes": [["cell-A", 101]], "state": "cell101"},
+    "unstable": {"accepted": false, "reason": "write-during-stability", "observations": [], "writes": [], "state": "initial"},
+    "expired": {"accepted": false, "reason": "loan-outlives-origin", "observations": [], "writes": [], "state": "initial"}
+  },
+  "cases": [
+    {
+      "id": "VCREAD-001-baseline",
+      "program": [["bind"], ["call"], ["read", "inline"], ["read", "pointee"], ["return"]],
+      "expected": {"snapshot": "baseline", "place": "baseline", "stable-shallow": "baseline"}
+    },
+    {
+      "id": "VCREAD-002-callback-inline",
+      "program": [["bind"], ["call"], ["read", "inline"], ["write", "callback", "word", 9], ["read", "inline"], ["return"]],
+      "expected": {"snapshot": "inline-snapshot", "place": "inline-place", "stable-shallow": "unstable"}
+    },
+    {
+      "id": "VCREAD-003-later-argument",
+      "program": [["bind"], ["write", "later-argument", "word", 9], ["call"], ["read", "inline"], ["return"]],
+      "expected": {"snapshot": "later-snapshot", "place": "later-place", "stable-shallow": "unstable"}
+    },
+    {
+      "id": "VCREAD-004-shared-pointee",
+      "program": [["bind"], ["call"], ["read", "pointee"], ["write", "callback", "cell-A", 101], ["read", "pointee"], ["return"]],
+      "expected": {"snapshot": "pointee", "place": "pointee", "stable-shallow": "pointee"}
+    },
+    {
+      "id": "VCREAD-005-rebind-link",
+      "program": [["bind"], ["call"], ["read", "pointee"], ["write", "callback", "link", "cell-B"], ["read", "pointee"], ["return"]],
+      "expected": {"snapshot": "relink-snapshot", "place": "relink-place", "stable-shallow": "unstable"}
+    },
+    {
+      "id": "VCREAD-006-identity",
+      "program": [["bind"], ["call"], ["same-place"], ["return"]],
+      "expected": {"snapshot": "different-identity", "place": "same-identity", "stable-shallow": "same-identity"}
+    },
+    {
+      "id": "VCREAD-007-unrelated-write",
+      "program": [["bind"], ["call"], ["write", "callback", "unrelated", 23], ["read", "inline"], ["return"]],
+      "expected": {"snapshot": "unrelated", "place": "unrelated", "stable-shallow": "unrelated"}
+    },
+    {
+      "id": "VCREAD-008-write-before-bind",
+      "program": [["write", "before", "word", 9], ["bind"], ["call"], ["read", "inline"], ["return"]],
+      "expected": {"snapshot": "before", "place": "before", "stable-shallow": "before"}
+    },
+    {
+      "id": "VCREAD-009-write-after-return",
+      "program": [["bind"], ["call"], ["read", "inline"], ["return"], ["write", "after", "word", 9]],
+      "expected": {"snapshot": "after", "place": "after", "stable-shallow": "after"}
+    },
+    {
+      "id": "VCREAD-010-local-address",
+      "program": [["bind"], ["call"], ["scratch"], ["return"]],
+      "expected": {"snapshot": "scratch", "place": "scratch", "stable-shallow": "scratch"}
+    },
+    {
+      "id": "VCREAD-011-return-parameter-loan",
+      "program": [["bind"], ["call"], ["escape", "param", "result"], ["return"], ["write", "after", "word", 9], ["read-loan"]],
+      "expected": {"snapshot": "expired", "place": "result-place", "stable-shallow": "result-place"}
+    },
+    {
+      "id": "VCREAD-012-global-parameter-loan",
+      "program": [["bind"], ["call"], ["escape", "param", "global"], ["return"]],
+      "expected": {"snapshot": "expired", "place": "expired", "stable-shallow": "expired"}
+    },
+    {
+      "id": "VCREAD-013-return-pointee-loan",
+      "program": [["bind"], ["call"], ["escape", "pointee", "result"], ["return"], ["write", "after", "cell-A", 101], ["read-loan"]],
+      "expected": {"snapshot": "result-pointee", "place": "result-pointee", "stable-shallow": "result-pointee"}
+    },
+    {
+      "id": "VCREAD-014-return-scratch-loan",
+      "program": [["bind"], ["call"], ["scratch"], ["escape", "scratch", "result"], ["return"]],
+      "expected": {"snapshot": "expired", "place": "expired", "stable-shallow": "expired"}
+    },
+    {
+      "id": "VCREAD-015-global-pointee-loan",
+      "program": [["bind"], ["call"], ["escape", "pointee", "global"], ["return"]],
+      "expected": {"snapshot": "expired", "place": "expired", "stable-shallow": "expired"}
+    }
+  ],
+  "required_mutations": [
+    "snapshot-tracks-place", "snapshot-deep-clones", "stable-starts-at-call",
+    "stable-freezes-pointees", "stable-freezes-unrelated", "stable-ends-too-late",
+    "allow-expired-loan", "reject-all-result-loans", "forget-identity",
+    "ignore-link-field-freeze", "allow-global-retention"
+  ]
+}
