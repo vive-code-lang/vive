@@ -54,6 +54,18 @@ Fresh-process M5 export latency includes launching the compiler, checking a proc
 - APNG passed 28 frame-mode comparisons, 21 transcodes, 21 byte-exact packet copies, six raw rates, pipe and refusal cases. A separate differential probe matched all 2,200 rate choices.
 - The Linux DefraDB examples exercised journal records, transactions, batch and registry reopening, and the ordering of all three conflicts between duplicate aliases. The natural-history check matched 23 Go frontiers, 12 Rust frontiers, 35 original blocks and three tombstones.
 
+## APNG stream copying
+
+The [subsequent port change](https://github.com/vive-code-lang/vive/commit/b6732564909d30adcb663b9b21d24f3af3d8168e) moved independent-frame selection, repeated-play limits, scheduler flush and packet delay selection into Vive. The stock APNG suite passed again, including all 21 byte-exact packet copies. An independent oracle matched 1,200 packet selections on each host. The Linux CLI also matched pinned stock output byte for byte for the three files below.
+
+Both the original and final M5 executables were built with Clang 22.1.8. The [raw packet-copy samples](apng-packets.json.gz) time the entire CLI, including process launch and I/O, for 40 randomized pairs per command after five warm-ups. The original and new outputs were byte-identical on all three inputs.
+
+| Input | Output bytes | M5 after/before |
+| --- | ---: | ---: |
+| clock.png | 23,680 | 0.979 |
+| alogo.png | 16,740 | 1.026 |
+| o_sample.png | 38,750 | 0.991 |
+
 ## Reproduction
 
 Use the [benchmark CLI](../../README.md) to prepare both revisions, check all four arms, then run the built products with the flags above. The [compressed sample file](samples.json.gz) contains per-block samples, seeds, host and compiler metadata, intervals, held-out placements, raw port timings and cold export timings. The two port arrays store sample number, before nanoseconds, after nanoseconds and checksum.
