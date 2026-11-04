@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "profile": "place-stability-post-model-1",
+  "status": "frozen-after-baseline-model-before-new-execution",
+  "provenance": "Three informed post-model additions from independent static review,not blinded holdouts;original78checkpoints are unchanged.",
+  "snapshot_fields": ["handles", "storage", "pins", "loans"],
+  "shapes": {
+    "c-loan": [[["c", "A"]], [["A", "p0", 7]], [], [["L", "A", "p0", null]]],
+    "pin-independent-loan": [[["a", "A"]], [["A", "p0", 7]], [["P", "A", "p0"]], [["L", "A", "p0", null]]]
+  },
+  "histories": [
+    {"id": "VCPIN-013-borrowed-handle-transfer", "objects": 1, "initial": "one", "steps": [
+      [["borrow", "a", "L", null], true, null, null, "loan"],
+      [["move-handle", "a", "c"], true, null, null, "c-loan"],
+      [["observe", "L"], true, null, ["A", "p0", 7], "c-loan"],
+      [["drop-loan", "L"], true, null, null, "c"],
+      [["drop", "c"], true, null, null, "empty"]]},
+    {"id": "VCPIN-014-loan-only-destruction", "objects": 1, "initial": "one", "steps": [
+      [["borrow", "a", "L", null], true, null, null, "loan"],
+      [["drop", "a"], false, "live-access", null, "loan"],
+      [["observe", "L"], true, null, ["A", "p0", 7], "loan"],
+      [["drop-loan", "L"], true, null, null, "one"],
+      [["drop", "a"], true, null, null, "empty"]]},
+    {"id": "VCPIN-015-independent-loan-unpin", "objects": 1, "initial": "one", "steps": [
+      [["pin", "a", "P"], true, null, null, "pin"],
+      [["borrow", "a", "L", null], true, null, null, "pin-independent-loan"],
+      [["unpin", "P"], true, null, null, "loan"],
+      [["relocate", "a", "p2"], false, "live-loan", null, "loan"],
+      [["drop", "a"], false, "live-access", null, "loan"],
+      [["observe", "L"], true, null, ["A", "p0", 7], "loan"],
+      [["drop-loan", "L"], true, null, null, "one"],
+      [["relocate", "a", "p2"], true, null, null, "relocated"],
+      [["drop", "a"], true, null, null, "empty"]]}
+  ],
+  "required_mutations": ["reject-borrowed-handle-transfer", "destroy-checks-pins-only", "unpin-checks-all-loans"]
+}
