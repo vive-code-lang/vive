@@ -50,7 +50,7 @@ def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
       s!"size_t n = count; if ({key} <= UINT8_MAX) " ++ "{ " ++
         s!"if (*data == (uint8_t){key}) n=0; else " ++ "{ " ++
         s!"const uint8_t *hit = (const uint8_t *)(memchr)(data+1,(int){key},count-1); " ++
-        "if (hit) n = (size_t)(hit-data); } }"
+        "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
     | _ => if s.predicate.isAscii && e.libraryScans then
       s!"uint64_t n = 0; {Kernel.ascii.symbol e.toModule}({subview "data" "count"}, &n);" else
       "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++

@@ -621,7 +621,7 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
 
 def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels)
-    (scanDefinitions : List Scan.Kernel → List String) : Result (List String) := do
+    (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
   let read := LinearByteFold.reader l.graph tableWords
   let workers := l.selectWorkers read prepared
   let signatures := workerPrototypes workers inlineRoot
@@ -645,7 +645,7 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
         if plan.predicate.isAscii && w.uses .predicate pc then scans := .ascii :: scans
       for ⟨pc, plan⟩ in w.loops.patterns.equalFields.toList do
         if plan.order?.isNone && w.uses .equalFields pc then scans := .equal :: scans
-  let kernels := scanDefinitions scans.eraseDups
+  let kernels ← scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if workers.any (fun w => w.proc.decl.nativeLeaf matches some (.ambient _)) then ["#include \"ieee.h\""] else []
   return String.intercalate "\n" (headers ++ kernels ++ declarations ++ helpers) :: definitions
