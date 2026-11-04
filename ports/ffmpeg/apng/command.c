@@ -15,11 +15,16 @@
 
 bool vive_apng_plan(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *,
                     uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_apng_copy_range(const uint8_t *, size_t, const uint64_t *, size_t, uint64_t, uint64_t,
+                          uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_apng_probe(const uint8_t *, size_t, uint64_t *);
 bool vive_apng_pipe_count(const uint8_t *, size_t, uint64_t *, uint64_t *);
 bool vive_apng_pipe_fix(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_apng_mux_header(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *);
-bool vive_apng_mux_control(const uint8_t *,size_t,uint64_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
+bool vive_apng_mux_control(const uint8_t *, size_t, uint64_t, uint8_t *, size_t, uint64_t, uint64_t,
+                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_apng_mux_interval(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_apng_schedule_tail(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_apng_frame(const uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
 bool vive_ascii_decimal(const uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_apng_ratio(const uint8_t *, size_t, uint64_t *, uint64_t *);
@@ -299,10 +304,6 @@ struct Sink {
     bool raw;
 };
 
-static bool set_delay(struct ApngFrame *f,uint64_t num,uint64_t den) {
-    return vive_apng_fraction(num,den,&f->delay_num,&f->delay_den);
-}
-
 static bool emit(struct Sink *s,uint64_t i,uint64_t pts) {
     const struct Movie *m=s->movie;
     const uint8_t *pixels=m->pixels+i*m->stride;
@@ -319,9 +320,9 @@ static bool emit(struct Sink *s,uint64_t i,uint64_t pts) {
         s->patches=more; s->capacity=room;
     }
     if(s->count) {
-        if(pts<=s->last_pts) pts=s->last_pts+1;
-        uint64_t delta=pts-s->last_pts;
-        if(delta>UINT64_MAX/s->rate.den || !set_delay(&s->patches[s->count-1].frame,delta*s->rate.den,s->rate.num)) return false;
+        struct ApngFrame *prior=&s->patches[s->count-1].frame;
+        if(!vive_apng_mux_interval(s->last_pts,pts,s->rate.num,s->rate.den,
+                                   &pts,&prior->delay_num,&prior->delay_den)) return false;
     }
     s->last_pts=pts;
     struct ApngFrame frame={.width=m->w,.height=m->h};
@@ -350,9 +351,10 @@ static bool playback(const struct Options *o,struct Sink *sink) {
         if(span>UINT64_MAX-elapsed) return false;
         elapsed+=span;
     }
-    uint64_t a=prior_history[0],b=prior_history[1],c=prior_history[2];
-    uint64_t tail=a<b ? (b<c?b:a<c?c:a) : (a<c?a:b<c?c:b);
-    for(uint64_t j=0;j<tail && sink->count<o->limit;++j) if(!emit(sink,previous,next+j)) return false;
+    uint64_t tail;
+    if(!vive_apng_schedule_tail(prior_history[0],prior_history[1],prior_history[2],
+                                o->limit-sink->count,&tail)) return false;
+    for(uint64_t j=0;j<tail;++j) if(!emit(sink,previous,next+j)) return false;
     return true;
 }
 
@@ -368,20 +370,10 @@ static bool empty_apng(FILE *file) {
 }
 
 static bool remux(const struct Input *in,const struct Options *o,const struct Movie *m,FILE *out) {
-    uint64_t skip=0;
-    if(!o->copy_inkf) {
-        for(;skip<m->count;++skip) {
-            const struct ApngFrame *f=&m->frames[skip];
-            if(f->width==m->w && f->height==m->h && (!f->blend || f->dispose==1 || (!skip && f->dispose==2))) break;
-        }
-    }
-    uint64_t plays=o->ignore_loop ? 1 : m->plays;
-    if(!o->limit || skip==m->count) return empty_apng(out);
-    uint64_t wanted=o->limit;
-    if(plays && plays<=(UINT64_MAX-skip)/m->count) {
-        uint64_t available=plays*m->count-skip;
-        if(available<wanted) wanted=available;
-    }
+    uint64_t skip,wanted,plays=o->ignore_loop ? 1 : m->plays;
+    if(!vive_apng_copy_range(in->base,in->size,m->offsets,m->count,m->w,m->h,
+                             plays,o->limit,o->copy_inkf,&skip,&wanted)) return false;
+    if(!wanted) return empty_apng(out);
     uint8_t *header=malloc(in->size);
     if(!header) return false;
     uint64_t first,header_len;
@@ -396,13 +388,10 @@ static bool remux(const struct Input *in,const struct Options *o,const struct Mo
             const struct ApngFrame *f=&m->frames[i];
             struct Ratio delay={f->delay_num,f->delay_den};
             if(wanted>1 && !delay.num && !delay.den) {
-                if(emitted+1<wanted) {
-                    ok=vive_apng_fraction(m->frames[i].duration,100000,&delay.num,&delay.den);
-                } else if(o->final_delay.num) {
-                    ok=vive_apng_fraction(o->final_delay.num,o->final_delay.den,&delay.num,&delay.den);
-                } else delay=previous;
                 uint8_t control[38]; uint64_t bytes;
-                ok=ok && vive_apng_mux_control(in->base,in->size,at,control,sizeof control,delay.num,delay.den,&bytes) &&
+                ok=vive_apng_mux_control(in->base,in->size,at,control,sizeof control,f->duration,emitted+1==wanted,
+                                         o->final_delay.num,o->final_delay.den,previous.num,previous.den,
+                                         &delay.num,&delay.den,&bytes) &&
                    write_bytes(out,control,bytes);
             } else if(wanted>1) ok=write_bytes(out,in->base+at,38);
             previous=delay;
@@ -419,7 +408,7 @@ static bool finish(const struct Options *o,struct Sink *s) {
     if(s->count==1) return png_output(s->file,s->patches[0].rgba,s->movie->stride,s->movie->w,s->movie->h,0x0806,o->pred,o->adam);
     struct ApngFrame *last=&s->patches[s->count-1].frame;
     if(o->final_delay.num) {
-        if(!set_delay(last,o->final_delay.num,o->final_delay.den)) return false;
+        if(!vive_apng_fraction(o->final_delay.num,o->final_delay.den,&last->delay_num,&last->delay_den)) return false;
     } else {
         last->delay_num=s->patches[s->count-2].frame.delay_num;
         last->delay_den=s->patches[s->count-2].frame.delay_den;

@@ -204,6 +204,33 @@ publish:
   return ok
 end
 
+# The encoder flushes the median of the last three repeat counts.
+proc apng_schedule_tail in a:word b:word c:word available:word count?:word ok = count err =
+  locals lo:word hi:word mid:word
+  select.lt lo a b a b
+  select.lt hi a b b a
+  select.lt mid c lo lo c
+  select.lt mid hi mid hi mid
+  select.lt count available mid available mid
+  return ok
+end
+
+# Advance repeated timestamps by one tick before recording the previous delay.
+proc apng_mux_interval in last:word next:word rate:word scale:word stamp?:word num?:word den?:word ok = stamp num den err =
+  locals at:word tick:word limit:word rem:word n?:word d?:word
+  add at last 1
+  select.lt at last next next at
+  sub tick at last
+  divmod limit rem 0xffffffffffffffff scale ?
+  le tick limit ?
+  mul tick tick scale
+  call apng_fraction tick rate n d ?
+  set stamp at
+  set num n
+  set den d
+  return ok
+end
+
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
 proc apng_mux_header in src:bytes dst:mutbytes single:word first?:word written?:word ok = first written err =
@@ -236,16 +263,30 @@ done:
   return ok
 end
 
-proc apng_mux_control in src:bytes at:word dst:mutbytes num:word den:word written?:word ok = written err =
-  locals n:word pos:word kind:word size:word
+# Repair an unspecified packet delay. The last packet inherits its predecessor
+# unless the command supplied an explicit final delay.
+proc apng_mux_control in src:bytes at:word dst:mutbytes duration:word last:word fn:word fd:word pn:word pd:word num?:word den?:word written?:word ok = num den written err =
+  locals n:word pos:word kind:word size:word a?:word b?:word freq:word
+  eq last 0 -> packet final
+packet: set freq 100000
+  call apng_fraction duration freq a b ?
+  jump encode
+final: eq fn 0 -> previous override
+override: call apng_fraction fn fd a b ?
+  jump encode
+previous: set a pn
+  set b pd
+encode:
   set n 38
   set pos 0
   call apng_copy src at dst pos n ?
-  bytes.write dst 28 u16be num ?
-  bytes.write dst 30 u16be den ?
+  bytes.write dst 28 u16be a ?
+  bytes.write dst 30 u16be b ?
   set n 26
   set kind 0x6663544c
   call png_encode_chunk dst kind n size ?
+  set num a
+  set den b
   set written size
   return ok
 end
