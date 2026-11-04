@@ -1,0 +1,102 @@
+{
+  "format": "helper-window-fault-controls-1",
+  "provenance": "Informed post-prototype port of the six frozen contextual-position Fault histories through a Source helper. Provider and all expected outcomes are unchanged;not new blinded evidence.",
+  "source": "module position_fault;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(1,input[0..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=via(1,input[0..last],mode);return true;}\n",
+  "provider": "proc probe in last:word input:bytes first:word value?:word ok input value err input value\n  eq first 2 -> interrupted ordinary\ninterrupted:\n  fault\nordinary:\n  bytes.len value input\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "observations": [
+    {
+      "id": "provider-fault",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": {
+        "procedure": "probe",
+        "line": 4
+      }
+    },
+    {
+      "id": "preflight-not-fault",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        5,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": null
+    },
+    {
+      "id": "ordinary-err",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        1
+      ],
+      "fault": null
+    },
+    {
+      "id": "ordinary-success",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "ok": true,
+      "words": [
+        1,
+        1
+      ],
+      "fault": null
+    },
+    {
+      "id": "ignored-fault",
+      "entry": "ignore",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "ok": false,
+      "words": [],
+      "fault": {
+        "procedure": "probe",
+        "line": 4
+      }
+    },
+    {
+      "id": "empty-window-success",
+      "entry": "run",
+      "hex": "10203040",
+      "inputs": [
+        0,
+        0,
+        1
+      ],
+      "ok": true,
+      "words": [
+        1,
+        0
+      ],
+      "fault": null
+    }
+  ],
+  "limits": "Reference retains exact provider Fault source anchors;the native Boolean ABI distinguishes publication/refusal only and cannot attest Fault diagnostics. No fault recovery or general cleanup claim."
+}
