@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "source_revision": "593af7288c9c9e97c25b219069ae8b99a1f023a1",
+  "core_tools_built_from": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
+  "argv": [
+    "$LAKE",
+    "env",
+    "lean",
+    "--run",
+    "$PROBE/Probe.lean",
+    "$PROBE/cases.json"
+  ],
+  "cwd": "$VIVE_ROOT/core",
+  "exit_code": 0,
+  "stdout": "{\"scope\":\"finite abstract summary solver only; no source/native proof\",\"retain_all_disagreements\":26007,\"empty_plan_disagreements\":6343,\"cases\":33042,\"actual_solver_queries\":99126}\n",
+  "stderr": "",
+  "limits": "33032exhaustive configurations on<=3baseprocedures plus10repeatedliteralcontrols;three variants include selected four-procedure graphs,not exhaustive four-procedure coverage. Only the imported Core FormalPlan dependency fragment is exercised;no source/native or general theorem claim."
+}

@@ -1,0 +1,38 @@
+from pathlib import Path
+import json,os,shutil,signal,subprocess,sys,time
+root=Path.cwd();packet=root/'.local/object-model-research/astra/public-candidate';area=root/'.local/object-model-research/root/replay-failure-controls'
+area.mkdir(exist_ok=False);receipts=[]
+
+def invoke(name,script,extra,interrupt=None):
+ parent=area/name;parent.mkdir()
+ argv=[sys.executable,'-B',str(script),'--output-parent',str(parent),'--cc','clang-18',*extra]
+ p=subprocess.Popen(argv,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+ try:
+  if interrupt:
+   deadline=time.monotonic()+10
+   while not interrupt.exists() and p.poll() is None and time.monotonic()<deadline:time.sleep(.05)
+   assert interrupt.exists(),'controlled compiler failed to signal readiness'
+   os.kill(p.pid,signal.SIGINT)
+  out,err=p.communicate(timeout=20)
+ except BaseException:
+  if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)
+  p.communicate();raise
+ paths=list(parent.glob('vive-object-model-*/STATUS.json'));assert len(paths)==1
+ status=json.loads(paths[0].read_text());assert p.returncode==1 and status['status']=='failed'
+ receipt=dict(control=name,argv=argv,exit_code=p.returncode,stdout=out,stderr=err,status=status)
+ receipts.append(receipt)
+ return paths[0].parent
+
+missing=invoke('missing-tool',packet/'replay.py',['--rustc',str(area/'nonexistent-rustc')]);assert 'Missing installed tools' in receipts[-1]['status']['error']
+copy=area/'corrupt-packet';copy.mkdir();shutil.copy2(packet/'replay.py',copy/'replay.py');shutil.copytree(packet/'src',copy/'src');shutil.copytree(packet/'expected',copy/'expected');(copy/'expected/replay.json').write_text('{ invalid JSON\n')
+bad=invoke('invalid-expectation',copy/'replay.py',[]);assert 'JSONDecodeError' in receipts[-1]['status']['error']
+ready=area/'fake-ready.json';fake=area/'fake-rustc.py'
+fake.write_text('#!/usr/bin/python3\nimport os,json,time,sys\nfrom pathlib import Path\nprint("CONTROL stdout before SIGINT",flush=True)\nprint("CONTROL stderr before SIGINT",file=sys.stderr,flush=True)\nPath('+repr(str(ready))+').write_text(json.dumps({"pid":os.getpid()}))\ntime.sleep(15)\n');fake.chmod(0o755)
+interrupted=invoke('interrupted-tool',packet/'replay.py',['--rustc',str(fake)],ready)
+command=json.loads((interrupted/'receipts/rustc-version.json').read_text());assert command['interrupted'] and command['passed'] is False
+assert command['stdout']=='CONTROL stdout before SIGINT\n' and command['stderr']=='CONTROL stderr before SIGINT\n'
+try:os.kill(json.loads(ready.read_text())['pid'],0)
+except ProcessLookupError:pass
+else:raise AssertionError('controlled child still alive')
+report=dict(scope='Runner failure handling only;fake compiler is not a language control',status='passed',controls=receipts,interrupted_command=command)
+(area/'report.json').write_text(json.dumps(report,indent=2)+'\n');print('Three failure controls pass; interrupted stdout/stderr retained and child reaped')
