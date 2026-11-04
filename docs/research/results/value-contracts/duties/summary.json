@@ -1,0 +1,39 @@
+{
+  "status": "passed-model-only",
+  "source_revision": "c93f138fc262bb7899cae6755c5a46c99936fbf4",
+  "freeze_commit": "d3f7c7b60",
+  "histories": 13,
+  "checkpoints": 56,
+  "admitted": 42,
+  "refused": 14,
+  "total_histories": 16,
+  "total_checkpoints": 69,
+  "total_targeted_faults": 18,
+  "limits": [
+    "Prospective finite logical model,not current Vive syntax,admission or a chosen default.",
+    "No Core/native/OS execution,inference,soundness,no-copy,performance or token-efficiency proof.",
+    "Mutants are targeted faults,not complete alternative semantics;exceptions are tool failures."
+  ],
+  "post_model": {
+    "freeze_commit": "3df74314c",
+    "histories": 3,
+    "checkpoints": 13,
+    "admitted": 10,
+    "refused": 3
+  },
+  "normal_optimized_observations_equal": true,
+  "sources_committed_and_clean": true,
+  "python": [
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 0
+    },
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 1
+    }
+  ],
+  "static_review": "Astra accepted original56literal outcomes,clarified namespaces/naming/custody,and identified missing transfer/error-exit coverage. Three separately frozen additions supply13more observations. Static review is not execution."
+}
