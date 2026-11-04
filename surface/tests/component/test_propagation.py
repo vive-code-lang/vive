@@ -1,12 +1,10 @@
 """Static propagation contracts; execution expectations live independently."""
 import json
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.frontend import Checked, Diagnostic, Emitter
-from compiler.shared import emit_shared
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.shared import emit_shared
 
 HERE = Path(__file__).parents[1] / 'propagation'
 

@@ -1,13 +1,10 @@
 """Literal binding cannot hide a pending duty, a receipt or a branch result."""
 from dataclasses import replace
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from component.test_operation_calls import actuals, plan
-from compiler.operation_calls import Slot
-from compiler.operation_literals import specialize
+from surface.tests.component.test_operation_calls import actuals, plan
+from surface.compiler.operation_calls import Slot
+from surface.compiler.operation_literals import specialize
 
 
 class OperationLiterals(unittest.TestCase):

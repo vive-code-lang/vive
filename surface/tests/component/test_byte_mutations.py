@@ -7,7 +7,7 @@ import unittest
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked,Emitter
 from surface.compiler.shared import emit_shared
-from surface.tests.component.test_byte_library_calls import interface,PROVIDER
+from surface.tests.fixtures.providers import byte_interface as interface, BYTE_PROVIDER as PROVIDER
 
 mutations=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.mutations')
 HERE=Path(__file__).parents[1]/'libraries/borrowed-bytes/av1'

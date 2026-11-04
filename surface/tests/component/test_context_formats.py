@@ -13,7 +13,7 @@ from surface.compiler.modules import load
 from surface.compiler.shared import emit_shared
 from surface.compiler.core_calls import CoreLibrary
 from surface.tools import context, edit
-from component.test_owned import interface
+from surface.tests.fixtures.providers import owner_interface as interface
 
 FORMATS = ('structured', 'source', 'auto')
 FILES = {

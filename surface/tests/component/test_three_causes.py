@@ -1,13 +1,11 @@
 """Frozen copyable third-field contracts; owned outcomes keep their old limit."""
 import json
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.frontend import Checked, Diagnostic, Emitter
-from compiler.shared import emit_shared
-from component.test_outcome_inference import reverse_functions
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.shared import emit_shared
+from surface.tests.fixtures.sources import reverse_functions
 
 HERE = Path(__file__).parents[1] / 'structured/three-causes'
 

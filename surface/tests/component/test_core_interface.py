@@ -9,8 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.core_interface import query, read_projection
+from surface.compiler.core_interface import query, read_projection
 
 
 class CheckedQueryBoundary(unittest.TestCase):
@@ -22,7 +21,7 @@ class CheckedQueryBoundary(unittest.TestCase):
                 for shape in ('snapshot', 'sources'):
                     reply = subprocess.CompletedProcess([], 0, json.dumps(envelope), '')
                     with self.subTest(engine=engine, shape=shape), \
-                         patch('compiler.core_interface.subprocess.run', side_effect=[reply, reply]) as run:
+                         patch('surface.compiler.core_interface.subprocess.run', side_effect=[reply, reply]) as run:
                         self.assertEqual(read_projection(source, lake=sys.executable, engine=engine, projection=shape), envelope)
                         refresh, execute = [c.args[0] for c in run.call_args_list]
                         self.assertEqual(refresh[1:], ['build', 'declarations' if engine == 'compiled' else 'Vive.Core.Declarations'])
@@ -35,7 +34,7 @@ class CheckedQueryBoundary(unittest.TestCase):
                         dict(engine='compiled', script='custom.lean')):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
                 source = Path(directory)/'provider.vive'; source.write_text('')
-                with patch('compiler.core_interface.subprocess.run') as run:
+                with patch('surface.compiler.core_interface.subprocess.run') as run:
                     with self.assertRaises(ValueError): read_projection(source, lake=sys.executable, **options)
                     run.assert_not_called()
 
@@ -65,7 +64,7 @@ else:
             def invoke(engine):
                 barrier.wait(timeout=5)
                 return query(source, lake=lake, engine=engine)
-            with patch('compiler.core_interface.CORE',root), ThreadPoolExecutor(2) as pool:
+            with patch('surface.compiler.core_interface.CORE',root), ThreadPoolExecutor(2) as pool:
                 jobs = [pool.submit(invoke, engine) for engine in ('interpreted', 'compiled')]
                 self.assertEqual([job.result(timeout=10) for job in jobs],
                                  [{'procedures':[], 'nominals':[]}]*2)
@@ -76,7 +75,7 @@ else:
             source = Path(directory)/'input.vive'; source.write_text('')
             failed = subprocess.CompletedProcess([],1,'first refresh failed','')
             passed = subprocess.CompletedProcess([],0,'{"procedures":[],"nominals":[]}','')
-            with patch('compiler.core_interface.subprocess.run',side_effect=[failed,passed,passed]):
+            with patch('surface.compiler.core_interface.subprocess.run',side_effect=[failed,passed,passed]):
                 with self.assertRaisesRegex(RuntimeError,'dependency build failed'):
                     query(source,lake=sys.executable)
                 self.assertEqual(query(source,lake=sys.executable),{'procedures':[], 'nominals':[]})
@@ -86,7 +85,7 @@ else:
             source = Path(directory) / 'input.vive'
             source.write_text('unused by transport fixture')
             result = subprocess.CompletedProcess([], code, stdout, stderr)
-            with patch('compiler.core_interface.subprocess.run', side_effect=[
+            with patch('surface.compiler.core_interface.subprocess.run', side_effect=[
                     subprocess.CompletedProcess([], 0, 'dependency current', ''), result]):
                 return query(source, lake=sys.executable)
 
@@ -117,7 +116,7 @@ else:
             shim.symlink_to(sys.executable)
             source = Path(directory) / 'input.vive'; source.write_text('')
             result = subprocess.CompletedProcess([], 0, '{"procedures":[],"nominals":[]}', '')
-            with patch('compiler.core_interface.subprocess.run', return_value=result) as run:
+            with patch('surface.compiler.core_interface.subprocess.run', return_value=result) as run:
                 query(source, lake=shim)
                 self.assertEqual(run.call_args.args[0][0], str(shim))
 
@@ -125,7 +124,7 @@ else:
         with tempfile.TemporaryDirectory() as directory:
             source=Path(directory)/'input.vive';source.write_text('')
             failed=subprocess.CompletedProcess([], 1, 'dependency source error', 'build failed')
-            with patch('compiler.core_interface.subprocess.run', return_value=failed) as run:
+            with patch('surface.compiler.core_interface.subprocess.run', return_value=failed) as run:
                 with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
                     query(source,lake=sys.executable)
                 self.assertEqual(run.call_count,1)
@@ -135,7 +134,7 @@ else:
         with tempfile.TemporaryDirectory() as directory:
             source=Path(directory)/'input.vive';source.write_text('')
             result=subprocess.CompletedProcess([],0,'{"procedures":[],"nominals":[]}', '')
-            with patch('compiler.core_interface.subprocess.run',return_value=result) as run:
+            with patch('surface.compiler.core_interface.subprocess.run',return_value=result) as run:
                 query(source,lake=sys.executable)
                 commands=[call.args[0] for call in run.call_args_list]
                 self.assertEqual(len(commands),2)
@@ -163,7 +162,7 @@ else:
             source = Path(directory) / 'input.vive'; source.write_text('')
             result = subprocess.CompletedProcess([], 0, '{"procedures":[],"nominals":[]}', '')
             for within in (False, True):
-                with patch('compiler.core_interface.subprocess.run', return_value=result) as run:
+                with patch('surface.compiler.core_interface.subprocess.run', return_value=result) as run:
                     query(source, lake=sys.executable, within=within, engine='compiled')
                     commands = [call.args[0] for call in run.call_args_list]
                     self.assertEqual(commands[0][1:], ['build', 'declarations'])
@@ -174,13 +173,13 @@ else:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input.vive'; source.write_text('')
             failed = subprocess.CompletedProcess([], 1, 'compile failed', 'old binary remains')
-            with patch('compiler.core_interface.subprocess.run', return_value=failed) as run:
+            with patch('surface.compiler.core_interface.subprocess.run', return_value=failed) as run:
                 with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
                     query(source, lake=sys.executable, engine='compiled')
                 self.assertEqual(run.call_count, 1)
 
     def test_unknown_engine_is_rejected_before_querying(self):
-        with patch('compiler.core_interface.subprocess.run') as run:
+        with patch('surface.compiler.core_interface.subprocess.run') as run:
             with self.assertRaisesRegex(ValueError, 'engine'):
                 query('does-not-exist', engine='cached')
             run.assert_not_called()

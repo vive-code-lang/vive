@@ -9,7 +9,7 @@ from unittest.mock import patch
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked,Diagnostic,Emitter
 from surface.compiler.shared import emit_shared
-from surface.tests.component.test_byte_library_calls import interface,source,PROVIDER
+from surface.tests.fixtures.providers import byte_interface as interface, byte_source as source, BYTE_PROVIDER as PROVIDER
 
 batch=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.batch.emit')
 ENTRIES=['header','via','window','ignore','repeated']

@@ -1,9 +1,7 @@
 """Independent owner-call shapes; metadata never substitutes for Core admission."""
 from pathlib import Path
-import sys
 import unittest
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
+from surface.compiler.core_calls import CoreLibrary
 
 LIBRARY=Path(__file__).parents[1]/'resources/owned/library.vive'
 

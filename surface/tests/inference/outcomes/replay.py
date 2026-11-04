@@ -11,10 +11,10 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3];CORE=ROOT/'core';TESTS=ROOT/'surface/tests'
-sys.path.insert(0,str(TESTS))
+sys.path[:0] = [str(ROOT), str(TESTS)]
 from parameters.replay import DIMENSIONS, wanted
 from propagation.transport import caller
-from component.test_outcome_inference import reverse_functions
+from surface.tests.fixtures.sources import reverse_functions
 
 
 def main():

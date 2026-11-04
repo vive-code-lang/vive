@@ -1,13 +1,11 @@
 """Profile rejection and binding stability independent of native execution."""
 from copy import deepcopy
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
-from compiler.frontend import Checked, Diagnostic, Emitter
-from compiler.shared import emit_shared
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.shared import emit_shared
 
 LIBRARY = Path(__file__).parents[1] / 'libraries/library.vive'
 SOURCE = 'module x; domain N=0..7; read(n:N)->Result[N,N]; pub main(n:N)->Result[N,N]{return read(n);}'

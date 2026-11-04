@@ -1,10 +1,7 @@
 """Source-visible contracts for the bounded forwarding extension."""
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.frontend import Checked, Diagnostic
+from surface.compiler.frontend import Checked, Diagnostic
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 

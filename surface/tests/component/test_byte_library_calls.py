@@ -1,29 +1,16 @@
 """Opt-in byte calls cannot acquire write, storage, escape or word authority."""
-from pathlib import Path
 import unittest
+
+from surface.tests.fixtures.providers import byte_interface as interface, BYTE_HERE as HERE, BYTE_PROVIDER as PROVIDER, byte_source as source
 
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked, Diagnostic, Emitter, Parser
 from surface.compiler.shared import emit_shared
 
-HERE=Path(__file__).parents[1]/'libraries/borrowed-bytes/av1'
-PROVIDER=HERE.parents[4]/'ports/ffmpeg/av1_obu/header.vive'
-
-
-def interface():
-    def formal(name,ty,entry,ok,err):
-        return dict(name=name,ty={'kind':ty},entry=entry,ok=ok,err=err,loanFrom=None)
-    return dict(nominals=[],procedures=[dict(name='av1_sized_obu_header',params=[],keyParams=[],orderParams=[],
-        formals=[formal('input','bytes',True,True,True),
-                 *(formal(n,'word',False,True,False) for n in ('span','payload','kind'))])])
-
 
 def library(data=None,enabled=True):
     return CoreLibrary(PROVIDER,interface() if data is None else data,
         experimental_word_outcomes=True,experimental_byte_views=enabled)
-
-
-def source():return (HERE/'program.vive').read_text()
 
 
 class ByteLibraryCalls(unittest.TestCase):
