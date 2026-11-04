@@ -19,6 +19,8 @@ The [optimization policy comparison](results/2026-11-03-optimization-policy/READ
 
 The [DocID, B-tree and transpose comparison](results/2026-11-03-runtime-regressions/README.md) includes both release baselines, held-out key and tree histories, and the measurements used to price affine transpose tiles.
 
+The [word-layout comparison](results/2026-11-03-word-layout-costs/README.md) measures short byte comparisons and eight-byte transposes across fresh lengths, pitches, alignments and partial tiles.
+
 The first run builds the checked-out Core compiler and native products as needed. The last command reuses the build on the same host. The runner needs Python 3.11 or later, Lake, Clang, clang++ and rustc. It can use the matching Lean toolchain in `.research-cache/toolchains/` or one selected with `--lake`. Use a full checkout so the original workload sources and fixtures are available.
 
 | Area | Native cases | Operations |
