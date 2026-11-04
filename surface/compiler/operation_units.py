@@ -1,5 +1,5 @@
 """Private one-view/one-duty bring-up; no automatic pending finalization."""
-from .core_calls import OwnerCall
+from .core_calls import CoreLibrary, OwnerCall
 from .operation_calls import Slot, project
 from .model import ResultType, fail
 
@@ -16,7 +16,7 @@ def prepare(checked, parser):
         fail('S_OPERATION', 'view and pending duty declarations are private to this source module', parser.token)
     if checked.library is None:
         fail('S_LIBRARY', 'a duty without a finalizer requires a checked Core operation provider', parser.token)
-    if hasattr(checked.library, 'library'):
+    if not isinstance(checked.library, CoreLibrary):
         fail('S_OPERATION', 'pending duties currently require a single private source module', parser.token)
 
     def associate(kind, spelling, token):

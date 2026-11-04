@@ -15,10 +15,16 @@ MAX_FORWARD_WORK = 8192
 
 class ModuleLibrary:
     """Keep lexical Surface names separate from checked provider identities."""
+    experimental_byte_views = False
+
+    @property
+    def provider(self):
+        return self.library.provider
+
     def __init__(self, library, bindings, resources):
         self.library, self.bindings, self.resources = library, bindings, resources
         self.names, self.import_path = library.names, library.import_path
-        self.experimental_word_outcomes = getattr(library, 'experimental_word_outcomes', False)
+        self.experimental_word_outcomes = library.experimental_word_outcomes
 
     def bind(self, name, parameters, singletons):
         return self.library.bind(self.bindings[name], parameters, singletons)

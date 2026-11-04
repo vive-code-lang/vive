@@ -4222,5 +4222,21 @@
     "bundle_c81_tools": "896e924d",
     "bundle_call_hint": "docs/research/results/export-groups/bundle-call-hint.json",
     "bundle_call_hint_tools": "820a9dc8"
+  },
+  "implementation_cleanup": {
+    "baseline": "a8dfe024b",
+    "changes": [
+      "Explicit provider and call-plan interfaces replace optional-field probes.",
+      "Scalar and private-operation programs share initialized metadata and explicit validation state."
+    ],
+    "validation": {
+      "unit_tests": 31,
+      "component_tests": 624,
+      "component_skips": 1,
+      "unchanged_products_and_diagnostics": 25,
+      "cross_layer_exports": 26,
+      "reference_calls": 393,
+      "rust_host_calls": 393
+    }
   }
 }

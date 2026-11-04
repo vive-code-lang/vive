@@ -8,7 +8,7 @@ MAX_POSITION = 2**64 - 1
 
 def prepare(checked, parser):
     normal = checked.source_profile is SourceProfile.READONLY_BYTES
-    if not normal and not getattr(checked.library,'experimental_byte_views',False):
+    if not normal and (checked.library is None or not checked.library.experimental_byte_views):
         return
     from .checking import is_byte_type
     functions=checked.functions.values()

@@ -31,16 +31,15 @@ class OperationBodies(Checked):
         else:
             body = elaborate(module.name, fn.token, declaration.target,
                              literals, declaration.branches, library)
-        self.source, self.module = module.text, module.name
-        self.library, self.functions = library, module.functions
-        self.domains, self.sums, self.resources, self.externals = {}, {}, {}, {}
-        self.api_resource_names = set()
+        self._initialize_module(module.text, library, module.name, {}, module.functions, {}, {})
         self.calls = {fn.name: set()}
         self.operation_body_units = {fn.name: body}
         self.operation_unit_names = (fn.name,)
         self.operation_profile = ('experimental-private-nested-continuation' if self.operation_experimental
                                   else 'private-nested-operation-continuation' if nested
                                   else 'private-operation-continuation')
+
+        self._ownership_validated = True
 
     def operation_contract(self, name):
         contract = self.operation_body_units[name].contract()

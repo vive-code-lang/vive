@@ -19,10 +19,7 @@ class OperationForwardings(Checked):
             fail('S_LIBRARY', 'private Core forwarding requires a checked --core-library provider', token)
         if module.imports or module.domains or module.parser.sums or module.parser.resources:
             fail('S_OPERATION', 'private operation forwarding requires a standalone module without local types', token)
-        self.source, self.module = module.text, module.name
-        self.library, self.functions = library, module.functions
-        self.domains, self.sums, self.resources, self.externals = {}, {}, {}, {}
-        self.api_resource_names = set()
+        self._initialize_module(module.text, library, module.name, {}, module.functions, {}, {})
         self.calls = {name: set() for name in self.functions}
         self.operation_literal_units = {}
         work = 0
@@ -55,6 +52,8 @@ class OperationForwardings(Checked):
                 fail('S_LIMIT', 'operation forwarding exceeds the generated instruction budget', fn.token)
             self.operation_literal_units[name] = plan
         self.operation_unit_names = tuple(self.operation_literal_units)
+
+        self._ownership_validated = True
 
     def operation_contract(self, name):
         plan = self.operation_literal_units[name]
