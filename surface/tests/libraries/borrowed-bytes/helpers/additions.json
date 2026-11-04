@@ -1,0 +1,195 @@
+{
+  "format": "surface-helper-window-review-additions-1",
+  "status": "frozen-after-baseline-before-implementation",
+  "provenance": "Independent Astra static review found restoration/domain/Err-guard gaps. Literal answers authored before new lowering,not blinded holdouts.",
+  "cases": [
+    {
+      "id": "restore-extent-after-err",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\nchild(view input:Bytes)->Reply{ignored:=first(input[1..1]);return size(input);}\npub run(view input:Bytes)->Reply{return child(input[1..4]);}\n",
+      "provider": "values",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "parent-extent",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "restore-entry-root",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{ignored:=first(input[1..2]);return size(input);}\n",
+      "provider": "values",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "root-extent",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "intermediate-domain",
+      "source": "module helper_intermediate;\npub domain N=0..9;\npub sum Reply { Err,Ok(N) }\nread_first(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\npub run(view input:Bytes,begin:N)->Reply{return first(input[(begin+9)-9..1]);}\n",
+      "provider": "values",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "valid-intermediate",
+          "hex": "010203",
+          "inputs": [
+            0
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "intermediate-refuses-final-fits",
+          "hex": "010203",
+          "inputs": [
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "unresolved-expression",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input[0+1..1]);}\n",
+      "provider": "values",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "inferred-from-other-expression",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes,last:V)->Reply{return first(input[0+1..last]);}\n",
+      "provider": "values",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "determined-domain",
+          "hex": "10203040",
+          "inputs": [
+            3
+          ],
+          "ok": true,
+          "words": [
+            1,
+            32
+          ]
+        },
+        {
+          "id": "descending",
+          "hex": "10203040",
+          "inputs": [
+            0
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "ignored-error-payload",
+      "source": "module helper_error_guard;\npub domain N=0..9;\ndomain Small=0..1;\npub sum Reply { Err(Small),Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,mode:N)->Bool{ignored:=via(1,input[0..3],mode);return true;}\n",
+      "provider": "ordering",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "error-domain-trap",
+          "hex": "10203040",
+          "inputs": [
+            0
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            9
+          ]
+        },
+        {
+          "id": "success-domain",
+          "hex": "10203040",
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1
+          ],
+          "trace": [
+            9
+          ]
+        }
+      ]
+    }
+  ],
+  "preservation": {
+    "raw_internal_helper_windows": "remain rejected with S_VIEW",
+    "normal_only_historical_refusals": [
+      "admission/candidate.json:window-to-source-helper",
+      "syntax/literal-positions.json:helper-window"
+    ],
+    "declared_Bytes": {
+      "source": "module ordinary_bytes; domain Bytes=0..10; pub run(n:Bytes)->Bytes{return n;}\n",
+      "expected": "checked",
+      "api_profile": "scalar-0",
+      "profiles": [
+        "normal Source",
+        "raw word control without byte authority"
+      ]
+    }
+  }
+}
