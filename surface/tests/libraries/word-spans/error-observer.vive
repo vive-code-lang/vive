@@ -1,0 +1,12 @@
+import ./provider.vive
+
+# Observe the internal error field through an ordinary successful host exit.
+proc observe_error in words:span tag?:word value?:word ok = tag value err =
+  call report_error words value -> unexpected refused
+unexpected:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end

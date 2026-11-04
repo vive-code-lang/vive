@@ -1,0 +1,18 @@
+{
+  "format": "word-span-observation-projection-1",
+  "status": "correction-by-source-review-before-first-observation",
+  "original_freeze": "2d46327e5",
+  "finding": "The original report_error core.words describes the internal ordinary-error field. runHostObserved publishes no host outputs on returned false,regardless of internal exit occupancy. Do not fabricate that field in the host observer.",
+  "source": "core/Vive/Core/Reference/Host.lean:HostEntry.runObserved returned-false branch",
+  "corrections": [
+    {"case":"error-zero","original_core":{"ok":false,"words":[0],"fault":null},"host_core":{"ok":false,"words":[],"fault":null},"adapter_core":{"ok":true,"words":[0,0],"fault":null}},
+    {"case":"error-seven","original_core":{"ok":false,"words":[7],"fault":null},"host_core":{"ok":false,"words":[],"fault":null},"adapter_core":{"ok":true,"words":[0,7],"fault":null}},
+    {"case":"error-wide","original_core":{"ok":false,"words":[256],"fault":null},"host_core":{"ok":false,"words":[],"fault":null},"adapter_core":{"ok":true,"words":[0,256],"fault":null}},
+    {"case":"error-empty","original_core":{"ok":false,"words":[0],"fault":null},"host_core":{"ok":false,"words":[],"fault":null},"adapter_core":{"ok":true,"words":[0,0],"fault":null}},
+    {"case":"ignore-wide-error","original_core":{"ok":false,"words":[256],"fault":null},"host_core":{"ok":false,"words":[],"fault":null},"adapter_core":{"ok":true,"words":[0,256],"fault":null}}
+  ],
+  "prospective_source_expectations_changed": false,
+  "provider_semantics_changed": false,
+  "adapter": "surface/tests/libraries/word-spans/error-observer.vive",
+  "limits": "Both original and corrected host observations remain explicit. The adapter transports tag0 plus the actual internal error word on a successful Core host exit. It does not qualify Source error guards or execute the proposed Surface language."
+}
