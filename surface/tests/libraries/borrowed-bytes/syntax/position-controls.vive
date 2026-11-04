@@ -1,0 +1,39 @@
+private proc length in input:bytes value?:word ok input value err input
+  bytes.len value input
+  return ok
+end
+
+proc unit in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[0,1] result ?
+  return ok
+end
+
+proc span in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[2,1] result ?
+  return ok
+end
+
+proc empty_end in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[4,0] result ?
+  return ok
+end
+
+proc u32_next in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[4294967296,0] result ?
+  return ok
+end
+
+proc word_last in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[18446744073709551615,0] result ?
+  return ok
+end
+
+proc max_count in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[0,18446744073709551615] result ?
+  return ok
+end
+
+proc max_start_count in input:bytes first:word last:word mode:word result?:word ok input first last mode result err input first last mode
+  call length input[18446744073709551615,1] result ?
+  return ok
+end

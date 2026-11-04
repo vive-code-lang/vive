@@ -11,6 +11,10 @@ The later [Fault holdout](position-faults.json) freezes six additional histories
 before literal implementation: ordinary outcomes, window preflight refusal,
 exact Reference Fault and ignored-result Fault. It is separate from the
 41-program current-admission report.
+Seven [manually authored Core entries](position-controls.vive) and ten
+[literal histories](position-controls.json) independently exercise existing
+offset/count admission, guard edges and word-width boundaries. These are Core
+controls, not additional generated Surface cases.
 
 ## The narrow rule
 

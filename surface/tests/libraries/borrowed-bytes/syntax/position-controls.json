@@ -1,0 +1,18 @@
+{
+  "status": "hand-authored-core-controls-before-literal-implementation",
+  "source": "position-controls.vive",
+  "inputs": [0, 0, 0],
+  "cases": [
+    {"id":"unit", "entry":"unit", "hex":"10203040", "ok":true, "words":[1]},
+    {"id":"short-unit", "entry":"unit", "hex":"", "ok":false, "words":[]},
+    {"id":"nonzero-span", "entry":"span", "hex":"10203040", "ok":true, "words":[1]},
+    {"id":"short-span", "entry":"span", "hex":"1020", "ok":false, "words":[]},
+    {"id":"empty-end", "entry":"empty_end", "hex":"10203040", "ok":true, "words":[0]},
+    {"id":"empty-beyond-end", "entry":"empty_end", "hex":"102030", "ok":false, "words":[]},
+    {"id":"no-u32-truncation", "entry":"u32_next", "hex":"10203040", "ok":false, "words":[]},
+    {"id":"no-max-start-truncation", "entry":"word_last", "hex":"10203040", "ok":false, "words":[]},
+    {"id":"no-max-count-wrap", "entry":"max_count", "hex":"10203040", "ok":false, "words":[]},
+    {"id":"no-max-start-plus-count-wrap", "entry":"max_start_count", "hex":"10203040", "ok":false, "words":[]}
+  ],
+  "limits": "These test existing Core offset/count windows on tiny live buffers. They are independent manual controls, not generated Surface or a forged maximum-sized host view. No Source token/performance comparison is made."
+}
