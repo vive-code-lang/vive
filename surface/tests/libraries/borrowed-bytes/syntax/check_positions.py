@@ -18,7 +18,11 @@ def main():
     parser.add_argument('--freeze', required=True)
     parser.add_argument('--diagnostic-freeze', required=True)
     parser.add_argument('--phase', choices=('baseline', 'candidate'), default='baseline')
+    parser.add_argument('--adopt-helper-windows', action='store_true',
+                        help='candidate only: apply the explicit later normal-helper supersession')
     args = parser.parse_args()
+    if args.adopt_helper_windows and args.phase != 'candidate':
+        parser.error('--adopt-helper-windows requires --phase candidate')
     out, lake = args.artifacts.resolve(), args.lake.resolve()
     out.mkdir(parents=True, exist_ok=False)
 
@@ -46,11 +50,15 @@ def main():
     assert subprocess.check_output(['git', 'show', diagnostic_freeze + ':' +
         str(correction_path.relative_to(ROOT))], cwd=ROOT) == correction_path.read_bytes()
     corrections = json.loads(correction_path.read_text())['corrections']
+    adoption_path = HERE.parent / 'helpers/adoption.json'
+    adoptions = (json.loads(adoption_path.read_text())['superseded_refusals']
+                 if args.adopt_helper_windows else [])
     phase_label = 'current' if args.phase == 'baseline' else 'candidate'
     report = dict(status='running', route=f'literal-position-{phase_label}-admission-v1',
                   phase=args.phase,
                   source_revision=revision, core_tools_built_from=build,
                   contract_freeze=freeze, diagnostic_freeze=diagnostic_freeze,
+                  later_helper_adoption=args.adopt_helper_windows,
                   runtime_execution=False,
                   commands=[], cases=[], core_admissions=0,
                   limits='Selected-phase public check/emission and actual Core admission only; '
@@ -110,6 +118,11 @@ def main():
                         assert args.phase in correction['phases']
                         assert expected == dict(status='rejected', code=correction['old_code'])
                         expected['code'] = correction['new_code']
+                for adoption in adoptions:
+                    if adoption['corpus'] == str((HERE/name).relative_to(ROOT)) and adoption['case'] == case['id']:
+                        if expected != adoption['historical']:
+                            raise RuntimeError('helper adoption does not match the frozen refusal')
+                        expected = dict(adoption['normal'])
                 code = 0 if expected['status'] == 'checked' else 2
                 prefix = group + '-' + case['id']
                 reply = json.loads(run(prefix + '-check',
