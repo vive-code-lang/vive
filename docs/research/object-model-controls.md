@@ -2,8 +2,8 @@
 
 This cross-layer study tests the proposed separation of data types, semantic
 use and physical calling conventions. It retains two independently authored
-experiment sets and a separate Root qualification. The final joint direction
-is still under review; these controls select no new language default or ABI.
+experiment sets and a separate Root qualification. The [joint direction](value-use-and-call-transport.md) is now reviewed; these
+controls select no new language default or ABI.
 
 | Evidence | What was actually checked | Important limit |
 | --- | --- | --- |

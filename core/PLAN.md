@@ -32,7 +32,34 @@ addresses. These are finite native observations; [DESIGN.md](DESIGN.md) retains
 the renderer, compiler and host trust boundaries. Surface's failure-scope work
 proceeds independently.
 
-## Coordinate the current Surface slice
+## Value use and call transport
+
+The [joint review](../docs/research/value-use-and-call-transport.md) adds the
+[Core qualification plan](design/value-transport-plan.md). Reuse current
+SSA/places, semantic admission checks and native input plans. Inventory
+`ScalarInputs.checkCalls`/`preserves` separately from optional optimization facts;
+closed-graph body dependencies need published promises or mandatory rechecks
+before separately checked callers rely on them. Preserve Core marked/`val`
+copies, ordinary formal write-back/occupancy and Surface's distinct snapshots.
+
+S1 freezes read/identity/capture/pinning/duty counterexamples; S2 selects a useful
+pilot after current-code inspection; S3/G2 measures complete agent tasks; S4/G3
+qualifies interfaces, invalidation and budgets; S5 qualifies scripted then real
+adapters; S6 compares representations within delivered profiles. Full application
+parity/deployment remains S7/G6. These obligations supplement existing priorities;
+they do not mandate #205 or another pass before its present cost is established.
+
+Keep snapshot/place/stable-read, strict/capability/current linearity, pinning and
+sharing alternatives open. Declared target variants follow their frame/profile
+contracts; ordinary optimizer facts cannot change source meaning. Actual default,
+semantic or ABI adoption still requires independent evidence, an explicit owner
+policy choice and paired-spec review. No compiler/native proof or performance
+gain is established by the research-plan update.
+
+## Retained failure-scope coordination
+
+The following retains the original bounded handoff. Current implemented Surface
+status and later qualification are recorded in the [Surface plan](../surface/PLAN.md).
 
 Surface first implements a bounded failure-scope experiment using the present ABI, explicit keep/replace error policy and explicit success consumption. Support the reviewed declaration query and both call exits; do not conflate a call consuming on both exits with one returning an owner on refusal. Core's independent review identified malformed finalizer Err(5) and explicit return Err while two owners are live as necessary named cases. [Surface plan](../surface/PLAN.md) · [frozen proposal](../surface/tests/resources/failure-scope/PROPOSAL.md).
 

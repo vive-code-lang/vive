@@ -6,6 +6,8 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
+| [Object-model controls](object-model-controls.md) | Source, tool pins, failed predictions, fresh replay and finite actual-Core summary checks; no native theorem or performance claim |
 | [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
 | [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |

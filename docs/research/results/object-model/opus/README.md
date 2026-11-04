@@ -1,6 +1,6 @@
 # Independent transport counterexamples
 
-**Retained historical evidence; not a rerun or a joint verdict.** This packet curates the supplied independently authored Opus experiments E1–E9 and R1–R4. The final Opus review remains pending. No timing, new Vive performance, native proof, whole-agent improvement or deployment-size claim follows.
+**Retained historical evidence; not a rerun or a joint verdict.** This packet curates the supplied independently authored Opus experiments E1–E9 and R1–R4. The later [joint review](../../../value-use-and-call-transport.md) is complete; it remains separate from these experiment records. No timing, new Vive performance, native proof, whole-agent improvement or deployment-size claim follows.
 
 Read [corrections and evidence limits](CORRECTIONS.md) before using the historical interpretations. Original observations and failed predictions remain intact. Files named `RESULTS.historical.md` and `README.historical.md` are historical reports, **not the current design recommendation**. Some statements in them are explicitly superseded below.
 

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-04",
+  "scope": "Jointly reviewed staged investigation plan;documentation integration only",
+  "models": [
+    {
+      "name": "gpt-6-astra",
+      "effort": "xhigh",
+      "verdict": "agree-with-agreed-repairs",
+      "completed": true,
+      "basis": "Independent first pass,adversarial source/experiment reviews,and explicit final review of completed Opus round3"
+    },
+    {
+      "name": "claude-opus-5-5",
+      "effort": "xhigh",
+      "verdict": "agree_with_edits",
+      "completed": true,
+      "rounds": [
+        2,
+        3
+      ],
+      "cli_exit_codes": [
+        0,
+        0
+      ],
+      "required_edits_incorporated": true,
+      "prior_quota_cutoff_counted_as_agreement": false
+    }
+  ],
+  "source_pins": {
+    "initial_core_context": "82a4227dbeec994115dcca1e4a918fd4a9c12cd4",
+    "native_supplement": "18f3eb4ae",
+    "native_assembly_review": "e8e686e10281bc1e1afd73dd0c33d32d15003f5c",
+    "final_source_review": "ebbdd6eb93c357f7726bf0c774f4225169a90070"
+  },
+  "agreed_decisions": [
+    "Separate data-type,semantic-use and transport judgments;they communicate and required capabilities can constrain typing.",
+    "Track per-use origins,capture destinations,identity,validity,stability and obligations instead of one escapable-T Boolean.",
+    "Keep local address materialization,caller identity,returned loans and exact pinned places/intervals distinct;handles may move.",
+    "Preserve Core val/marked copies,Surface scalar/copyable-outcome snapshots and separate view permissions;ordinary unmarked Core formals retain write-back/occupancy.",
+    "Inventory ScalarInputs.checkCalls/preserves body-derived semantic admission separately from optional native promotion;separate callers need published promises or mandatory rechecks.",
+    "Publish required semantic contracts separately from optional optimization evidence and any adopted named compiler/target ABI;foreign entries retain their contract.",
+    "A contract-justified word entry may be guaranteed lowering within its named profile;this does not promise zero physical copies or duplicate an owner.",
+    "Take transfers an existing obligation without duplicating it;specified transfer,lifecycle and cleanup effects remain.",
+    "Preserve outcome/preflight/Fault/payload/alias/publication/partial-effect obligations;declared target variants obey their own frame/profile contracts and native trust boundaries.",
+    "Reuse current Core and choose a pilot only after current-code inspection and useful cost/legality evidence;#205 is a historical candidate,not consensus priority.",
+    "Required finite semantic summaries need structural completion for their abstraction;optional stale facts are dropped/revalidated with checked fallback;tool limits are not typing verdicts.",
+    "Use S1/S2 contracts/inventory,S3/G2 complete agent studies,S4/G3 interfaces/budgets,S5 adapters,S6 subset representation trials,S7/G6 full application parity/deployment."
+  ],
+  "withdrawn_or_corrected_claims": [
+    "Rust has no cross-crate optimization.",
+    "Register-passable types necessarily cannot be linear.",
+    "One architecture is the unique optimum.",
+    "Readonly/no-retention or pointer fallback automatically preserves a snapshot/freeze.",
+    "Stable read proves no physical copying.",
+    "Take never has lifecycle effects or universally avoids bit motion.",
+    "Output staging can legalize forbidden aliases or ignore post-worker validation.",
+    "All ordinary Core word formals are snapshots.",
+    "Reference/native equality is proved for every graph without asm.",
+    "The old #205 cost is established for current Core."
+  ],
+  "open_policy_choices": [
+    "new non-word read default",
+    "nominal versus state/place pinning",
+    "strict all-value versus capability/current linearity",
+    "sharing versus monomorphization/selective specialization",
+    "source-package versus stable binary-package commitments",
+    "first useful Core pilot",
+    "scope of any named physical no-copy convention"
+  ],
+  "critical_blockers": [],
+  "research_integration_changes_source_semantics": false,
+  "specification_disposition": "No grammar,admission,ABI or shared contract change from the research. Final peer review used paired draft.77/contract88; integration preserves incoming draft.78/contract89 and its separate native-code audit. Surface literal admission is a separately qualified release.",
+  "evidence_index": "docs/research/object-model-controls.md",
+  "limits": "This record paraphrases completed technical verdicts,not private CLI streams. No default freeze,unique optimum,native theorem,performance victory,whole-agent2x or complete deployment win. Named models do not attest immutable weights.",
+  "integration_after_final_peer_review": {
+    "preserved_upstream": "a8dfe024bb39b8397515fe1864e0052c9985dbe4",
+    "paired_edition": "0.1-draft.78",
+    "contract_revision": 89,
+    "limits": "Incoming native-code audit preserved;earlier probe and runtime receipts retain their own pins and are not reruns against this audit."
+  }
+}

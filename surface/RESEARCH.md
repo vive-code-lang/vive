@@ -84,6 +84,18 @@ preserves all 30 original clients and lowers summed five-export command time
 [public-tool corpus](tests/export-groups/PLAN.md) now precedes a pure scalar/module
 proposal; provider snapshots and normal byte admission stay separate gates.
 
+## Value use and call transport
+
+The [joint study](../docs/research/value-use-and-call-transport.md) and its
+[retained controls](../docs/research/object-model-controls.md) resolve the
+owner/Jeff brainstorm through independent Astra/Opus research and adversarial
+reviews. The [review record](../docs/research/results/object-model/review.json)
+preserves the agreed corrections and open choices. Surface's [phase additions](PLAN.md#value-use-contracts-and-call-transport)
+reuse Core's semantic/native machinery, preserve current snapshots and ordinary
+formal contracts, and require independent policy/behavior/cost evidence before
+new defaults. No inferred register/memory class, production grammar, native
+theorem or whole-agent gain is adopted by this research.
+
 ## Nuclei: operation contracts and optional execution
 
 The owner-requested [source study](../docs/research/async-operation-contracts.md) inspects Nuclei's unreleased

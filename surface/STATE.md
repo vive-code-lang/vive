@@ -31,16 +31,27 @@ effects/values). Direct/imported normal tools and zero-scalar-input exports pass
 32 Reference / 192 native observations, six stale and two invalid-edit refusals.
 See the [complete qualification](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension).
 
-All 1,090 Python tests, 226 Core conformance fixtures and thirteen retained
+At that qualification pin, all 1,090 Python tests, 226 Core conformance fixtures and thirteen retained
 position-evidence groups pass. Paired draft.77/contract88 preserves Jeff's
 native-module/assembly capabilities and reviewed source pin `129dfc3d`.
 Core admission/ABI and nonliteral inference are unchanged by the Surface rule;
 the explicit old-refusal supersession retains the raw/internal control.
 
-Publish this focused checkpoint and its acceptance handoff, then continue the
-scheduled object-model review and held-out task preparation. Whole-agent minimum
-2x and improvement beyond it remain open. The private deferred Opus process is
-not a completed review; inspect its actual result before adjusting either plan.
+The subsequent research integration preserves Jeff's native-code audit at
+`a8dfe024b` and paired draft.78/contract89, including typed ambient floating
+instructions. Those instructions add no Surface admission. Earlier byte-runtime
+receipts keep their actual source/tool pins; they are not fresh runs of the audit.
+
+The literal checkpoint and acceptance handoff are published. The subsequent
+[joint object-model review](../docs/research/value-use-and-call-transport.md) is
+complete: actual resumed Opus rounds 2/3 and Astra's final independent check
+explicitly agree on the staged plan, with no remaining substantive conflict.
+The [review record](../docs/research/results/object-model/review.json) and both
+layer plans preserve current defaults. Next freeze concrete S1 policy/capture/
+pinning controls and continue bounded Surface authoring work. Core first inventories
+existing semantic admission/native facts before choosing a useful pilot; #205
+is only a historical candidate. Whole-agent minimum 2x and improvement beyond
+it remain open. The held-out cohort is not registered or running.
 
 ### Historical S4 syntax-cost controls
 

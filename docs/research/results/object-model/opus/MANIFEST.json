@@ -3,8 +3,8 @@
   "files_excluding_manifest": [
     {
       "path": "CORRECTIONS.md",
-      "bytes": 8250,
-      "sha256": "307d3835855b7f7d6c744098e74590769bd8046344b108bc260ad7e5341f52eb"
+      "bytes": 8287,
+      "sha256": "4350673d03eb1ed0ab30c046a265d65609a714b2c63eca236d8ae9ae1443a278"
     },
     {
       "path": "CURATION.json",
@@ -28,13 +28,13 @@
     },
     {
       "path": "PUBLICATION.json",
-      "bytes": 5996,
-      "sha256": "390e1ae0ac0407829522850c7de709ef1949d62725a15f68b63a4adaf517af9d"
+      "bytes": 6720,
+      "sha256": "3159e48fed2c18aafc8f1f0f8d207f12b4b67ce5bb9f7a040cfbb884236b1b1b"
     },
     {
       "path": "README.md",
-      "bytes": 6705,
-      "sha256": "3162607138d2fe8f143cda3454176b859e014a3750086e758aaff088aa304100"
+      "bytes": 6797,
+      "sha256": "73d5415f5472f3cab5e72e9a0da8910a0356daa0241b35f5e6a38acb0a5fc9c9"
     },
     {
       "path": "VALIDATION.json",

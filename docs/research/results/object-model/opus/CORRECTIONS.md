@@ -1,6 +1,6 @@
 # Corrections, failures and limits
 
-This note qualifies the unchanged historical reports. It is curation against the current staged convergence candidate E, **not evidence that Opus has given its pending final agreement**. It adds no compiler runs or new language defaults.
+This note qualifies the unchanged historical reports. It records curation against candidate E before the final review. Later agreement with precise repairs is [recorded separately](../../../value-use-and-call-transport.md). It adds no compiler runs or new language defaults.
 
 1. **All callers known is not a universal precondition.** E1's “only with whole-program visibility” and E2's universal all-callers formulation overgeneralize their observed transformations. Rewriting an existing callable entry requires coordinating its callers or preserving compatible adapters. A pre-agreed direct convention or a private specialized clone can require only the relevant calling closure. Opaque foreign pointer entries still obey their declared ABI. Function values need compatible callable entries; they need not prohibit private variants. Inlining, promotion and body sharing remain distinct mechanisms.
 
