@@ -76,17 +76,53 @@ def prepare(folder, compiler):
     (folder/"products.json").write_text(json.dumps(products)+"\n")
 
 
+def load_batch(src, runtime, cc, flags):
+    lib = src.with_suffix(".so")
+    subprocess.run([cc, "-std=c11", "-O3", *flags, "-fPIC", "-shared", "-I", runtime,
+                    src, Path(__file__).with_name("tile_batch.c"), "-o", lib], check=True)
+    batch = ct.CDLL(str(lib.resolve())).tile_batch
+    batch.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_uint]
+    batch.restype = ct.c_uint64
+    return batch
+
+
+def sample_tiles(rows, cols, pad, size, functions, blocks, rng):
+    data = rng.randbytes((rows + pad) * cols * size)
+    expected = b"".join(data[(c*(rows+pad)+r)*size:(c*(rows+pad)+r+1)*size]
+                        for r in range(rows) for c in range(cols))
+    # Share each cache placement across treatments, then draw a new pair.
+    page = 4096
+    buffers = [ct.create_string_buffer(n + 2*page) for n in (len(data), len(expected))]
+    bases = [(ct.addressof(buf) + page-1) // page * page for buf in buffers]
+    calls = max(8, 2**21 // len(expected))
+    checksum = sum(expected[i % len(expected)] for i in range(calls))
+    samples = {name: [] for name in functions}
+    placements = []
+    for _ in range(blocks):
+        offsets = [rng.randrange(page), rng.randrange(page)]
+        src, dst = (base + offset for base, offset in zip(bases, offsets))
+        ct.memmove(src, data, len(data))
+        names = list(functions)
+        rng.shuffle(names)
+        for name in names:
+            batch = functions[name]
+            ct.memset(dst, 0, len(expected))
+            batch(src, len(data), dst, len(expected), 1)
+            assert ct.string_at(dst, len(expected)) == expected, (rows, cols, name)
+            start = time.perf_counter_ns()
+            digest = batch(src, len(data), dst, len(expected), calls)
+            elapsed = time.perf_counter_ns() - start
+            assert digest == checksum
+            samples[name].append(elapsed / (calls * rows * cols))
+        placements.append(offsets)
+    return dict(rows=rows, cols=cols, pad=pad, element=size, ns_per_point=samples, placements=placements)
+
+
 def measure(folder, cc, report, flags, blocks, jobs, cpu):
     def compile_one(src):
         group, rows, cols, pad, size, width = src.stem.split("-")
         key = (group, int(rows), int(cols), int(pad), int(size))
-        lib = src.with_suffix(".so")
-        subprocess.run([cc, "-std=c11", "-O3", *flags, "-fPIC", "-shared", "-I", CORE / "runtime",
-                        src, Path(__file__).with_name("tile_batch.c"), "-o", lib], check=True)
-        batch = ct.CDLL(str(lib.resolve())).tile_batch
-        batch.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_uint]
-        batch.restype = ct.c_uint64
-        return key, int(width), batch
+        return key, int(width), load_batch(src, CORE / "runtime", cc, flags)
 
     objects = {}
     products = json.loads((folder / "products.json").read_text())
@@ -97,27 +133,8 @@ def measure(folder, cc, report, flags, blocks, jobs, cpu):
         os.sched_setaffinity(0, {cpu})
     rng = random.Random(719)
     results = []
-    for (group, rows, cols, pad, size), functions in objects.items():
-        data = rng.randbytes((rows + pad) * cols * size)
-        expect = b"".join(data[(c*(rows+pad)+r)*size:(c*(rows+pad)+r+1)*size]
-                          for r in range(rows) for c in range(cols))
-        dst = ct.create_string_buffer(len(expect))
-        samples = {w: [] for w in functions}
-        calls = max(8, 2**22 // len(expect))
-        for width, batch in functions.items():
-            ct.memset(dst, 0, len(dst))
-            batch(data, len(data), dst, len(dst), 1)
-            assert dst.raw == expect, (rows, cols, width)
-        for _ in range(blocks):
-            widths = list(functions)
-            rng.shuffle(widths)
-            for width in widths:
-                start = time.perf_counter_ns()
-                checksum = functions[width](data, len(data), dst, len(dst), calls)
-                elapsed = time.perf_counter_ns() - start
-                assert checksum == sum(expect[i % len(expect)] for i in range(calls))
-                samples[width].append(elapsed / (calls * rows * cols))
-        results.append(dict(group=group,rows=rows,cols=cols,pad=pad,element=size,ns_per_point=samples))
+    for (group, *shape), functions in objects.items():
+        results.append(dict(group=group, **sample_tiles(*shape, functions, blocks, rng)))
     report.write_text(json.dumps(results, separators=(",",":"))+"\n")
     for (size, width, edge), price in sorted(prices(results).items()):
         print(f"transpose\t*\tc\t{size}\t{width}\t{edge}\t{price}")

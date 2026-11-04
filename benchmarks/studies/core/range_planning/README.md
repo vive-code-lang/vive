@@ -177,3 +177,14 @@ PYTHON
 
 
 The stage clock also isolates fresh-owner default analysis and channel-recurrence discovery for the requested worker, and call specialization and demanded bits for its reachable graph. A stage's witness counts selected allocation sites, carried values plus projected terms, priced sites plus residual instructions, or narrowed loads plus folded branches respectively. Record a zero witness when the analysis runs and safely finds no transformation. These stage samples are distinct from the complete optimizer, loaded native export, downstream compilation and execution clocks.
+
+### Word transpose comparisons
+
+The paired comparison exports both SDKs normally and asks the candidate SDK for each legal scalar width. It times all treatments on the same input and output addresses within a block, then draws new page offsets. The byte oracle checks the entire output, including both odd edges. The full release run used Linux Clang 18 on a Xeon 8573C.
+
+```sh
+python3 -m benchmarks.studies.core.range_planning.word_transpose prepare /tmp/words /path/to/before/core /path/to/after/core
+python3 -m benchmarks.studies.core.range_planning.word_transpose measure /tmp/words /tmp/words.json --cc clang --flag=-march=native --cpu 6
+```
+
+The C loop report gives the panel width in `wordPairPanelColumns` when the checked loop admits the packed word copy. Explicit tile prices select the ordinary scalar-point lowering.
