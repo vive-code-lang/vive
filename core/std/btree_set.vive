@@ -41,7 +41,7 @@ proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
   return ok
 end
 
-proc btree_set_try_insert<K:ord> in set:BTreeSet<K> key:K ok set err set key
+proc btree_set_try_insert<K> in set:BTreeSet<K> key:K ok set err set key
   locals map:BTreeMap<K,word> unit:word
   unpack set map
   set unit 0
@@ -57,7 +57,7 @@ end
 # after allocation refusal. A successful new insertion returns no key.
 private record BTreeSetReturned<K> replaced:word key:K
 
-proc btree_set_replace<K:ord> in set:BTreeSet<K> key:K returned?:BTreeSetReturned<K> ok set err set returned
+proc btree_set_replace<K> in set:BTreeSet<K> key:K returned?:BTreeSetReturned<K> ok set err set returned
   locals map:BTreeMap<K,word> vacant:BTreeVacant<K,word> old:K unit:word replaced:word
   unpack set map
   call btree_replace_or_vacant<K,word> map key old vacant else insert
@@ -91,7 +91,7 @@ refused:
   return err
 end
 
-proc btree_set_contains<K:ord> in set:BTreeSet<K> query:K found?:word ok set query found err set query
+proc btree_set_contains<K> in set:BTreeSet<K> query:K found?:word ok set query found err set query
   locals map:BTreeMap<K,word>
   unpack set map
   call btree_contains<K,word> map query found else unavailable
@@ -102,7 +102,7 @@ unavailable:
   return err
 end
 
-proc btree_set_take<K:ord> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
+proc btree_set_take<K> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
   locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
   unpack set map
   call btree_take<K,word> map query pair else absent
@@ -164,7 +164,7 @@ refused:
   return err
 end
 
-proc btree_set_cursor_bound<K:ord> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err =
+proc btree_set_cursor_bound<K> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err =
   locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
   unpack set tree
   eq reverse 0 -> lower upper
@@ -214,7 +214,7 @@ retained:
   return err
 end
 
-proc btree_set_get<K:ord> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
+proc btree_set_get<K> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
   locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
   ref.field map set map
   call btree_get_key_value<K,word> map query pair else missing
@@ -265,7 +265,7 @@ empty:
   return err
 end
 
-proc btree_set_bound<K:ord> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
+proc btree_set_bound<K> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
   locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
   ref.field map set map
   call btree_bound<K,word> map query exclusive reverse pair else missing
@@ -293,7 +293,7 @@ refused:
   return err
 end
 
-proc btree_set_range_from<K:ord> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_from<K> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_from<K,word> map lower strict inner else refused
@@ -305,7 +305,7 @@ refused:
   return err
 end
 
-proc btree_set_range_to<K:ord> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_to<K> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_to<K,word> map upper strict inner else refused
@@ -317,7 +317,7 @@ refused:
   return err
 end
 
-proc btree_set_range<K:ord> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range<K> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range<K,word> map lower lower_strict upper upper_strict inner else refused
@@ -459,7 +459,7 @@ private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor
 end
 
 # For unequal sizes, visit only the smaller set and search the other tree.
-private proc set_relation_probe<K:ord> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
+private proc set_relation_probe<K> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
   locals cursor:BTreeReadCursor<K,word>@small key:ref<K> pair:ref<KeyValue<K,word>> found:word direction:word
   set direction 0
   call btree_read_start<K,word> small direction cursor ?
@@ -494,7 +494,7 @@ bad:
 end
 
 # For comparable sizes, advance each sorted stream at most once.
-private proc set_relation_merge<K:ord> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+private proc set_relation_merge<K> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
   locals a:BTreeReadCursor<K,word>@left b:BTreeReadCursor<K,word>@right x:ref<K> y:ref<K> direction:word order:word
   set direction 0
   call btree_read_start<K,word> left direction a ?
@@ -560,7 +560,7 @@ bad_a:
   return err
 end
 
-private proc set_edge_order<K:ord> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
+private proc set_edge_order<K> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
   locals x:ref<K> y:ref<K>
   call set_map_edge<K> a a_last x ?
   call set_map_edge<K> b b_last y else bad
@@ -574,7 +574,7 @@ bad:
 end
 
 # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
-private proc set_relation_bounds<K:ord> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
+private proc set_relation_bounds<K> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
   locals order:word
   eq want 1 -> contained apart
 contained:
@@ -606,7 +606,7 @@ overlap:
   return ok
 end
 
-private proc set_relation_scan<K:ord> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+private proc set_relation_scan<K> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
   locals threshold:word
   shr threshold m 4
   lt threshold n -> merge probe
@@ -618,7 +618,7 @@ merge:
   return ok
 end
 
-private proc set_relation<K:ord> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
+private proc set_relation<K> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
   locals a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> n:word m:word decision:word
   ref.field a left map
   ref.field b right map
@@ -662,17 +662,17 @@ bad:
   return err
 end
 
-proc btree_set_is_subset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_subset<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   call set_relation<K> set other 1 yes ?
   return ok
 end
 
-proc btree_set_is_superset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_superset<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   call btree_set_is_subset<K> other set yes ?
   return ok
 end
 
-proc btree_set_is_disjoint<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_disjoint<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   call set_relation<K> set other 0 yes ?
   return ok
 end
@@ -840,7 +840,7 @@ end
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
 # 7 is exhausted, 8/9 emit one left endpoint, and 10 drains the left.
 # 11/12 drain the left except its first/last key, shared with the other set.
-private proc set_algebra_mode<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
+private proc set_algebra_mode<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
   locals n:word m:word lo:word hi:word cutoff:word left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>>
   eq request 0 -> ordinary not_union
 not_union:
@@ -914,7 +914,7 @@ bad:
   return err
 end
 
-private proc set_algebra_open<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+private proc set_algebra_open<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
   locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word left_active:word right_active:word n:word m:word
   call btree_set_read_len<K> a n ?
   call btree_set_read_len<K> b m ?
@@ -940,22 +940,22 @@ bad_left:
   return err
 end
 
-proc btree_set_union<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+proc btree_set_union<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
   call set_algebra_open<K> a b 0 cursor ?
   return ok
 end
 
-proc btree_set_intersection<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+proc btree_set_intersection<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
   call set_algebra_open<K> a b 1 cursor ?
   return ok
 end
 
-proc btree_set_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+proc btree_set_difference<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
   call set_algebra_open<K> a b 2 cursor ?
   return ok
 end
 
-proc btree_set_symmetric_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+proc btree_set_symmetric_difference<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
   call set_algebra_open<K> a b 3 cursor ?
   return ok
 end
@@ -1056,7 +1056,7 @@ end
 
 # Compare the pending residents without consuming either. 0/1/2 are the
 # ordinary order results; 3 and 4 mean only left or only right remains.
-private proc set_head_order<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b order:word ok = err =
+private proc set_head_order<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b order:word ok = err =
   locals x:ref<K> y:ref<K> peek:word
   set peek 0
   call set_side_key<K> a left peek x else right_only
@@ -1091,7 +1091,7 @@ private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set rema
   return ok
 end
 
-private proc set_merge_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word item?:ref<K>@a|b ok = item err =
+private proc set_merge_next<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word item?:ref<K>@a|b ok = item err =
   locals order:word
   set order 0
 compare:
@@ -1136,7 +1136,7 @@ end
 
 # Scan one ordered stream and look its residents up in the larger set. A hit
 # returns the small stream's original key, including a right-side intersection.
-private proc set_probe_next<K:ord> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word remaining:word item?:ref<K>@small ok = item err =
+private proc set_probe_next<K> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word remaining:word item?:ref<K>@small ok = item err =
   locals x:ref<K> resident:ref<K> found:word peek:word
   set peek 0
 scan:
@@ -1159,7 +1159,7 @@ skip:
   jump scan
 end
 
-proc btree_set_algebra_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
+proc btree_set_algebra_next<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
   locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word n:word m:word
   unpack cursor left right mode n m
   lt mode 4 -> merge search_left
@@ -1285,7 +1285,7 @@ refused:
   return err
 end
 
-proc btree_set_split_off<K:ord> in set:BTreeSet<K> query:ref<K> upper?:BTreeSet<K> ok = upper err =
+proc btree_set_split_off<K> in set:BTreeSet<K> query:ref<K> upper?:BTreeSet<K> ok = upper err =
   locals map:BTreeMap<K,word> high:BTreeMap<K,word>
   unpack set map
   call btree_split_off<K,word> map query high else refused
@@ -1298,7 +1298,7 @@ refused:
 end
 
 # On a duplicate, keep the original representative from other.
-proc btree_set_append<K:ord> in set:BTreeSet<K> other:BTreeSet<K> ok = err =
+proc btree_set_append<K> in set:BTreeSet<K> other:BTreeSet<K> ok = err =
   locals tree:BTreeMap<K,word> source:BTreeMap<K,word>
   unpack set tree
   unpack other source

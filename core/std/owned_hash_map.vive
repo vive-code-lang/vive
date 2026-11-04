@@ -121,7 +121,7 @@ missing:
   return err
 end
 
-private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok = pos bucket err = pos
+private proc hm_find<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok = pos bucket err = pos
   locals key:ref<K> equal:word
   and pos hash mask
 probe:
@@ -141,7 +141,7 @@ missing:
   return err
 end
 
-private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok = hash pos err = hash pos
+private proc hm_probe<K,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok = hash pos err = hash pos
   locals view:ref<slots<HmBucket<K,V>>> needle:ref<K> bucket:ref<HmBucket<K,V>>
   ref.local view cells
   ref.local needle key
@@ -251,7 +251,7 @@ proc map_shrink_to_fit<K,V> in map:HashMap<K,V> ok = err =
   return ok
 end
 
-proc map_contains<K:key,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
+proc map_contains<K,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word
   unpack map cells mask
   call hm_probe<K,V> cells mask key hash pos -> yes no
@@ -293,7 +293,7 @@ end
 
 # Replacement keeps the resident key. A duplicate insertion keeps the whole
 # resident pair. Only a refused growth returns the incoming pair to the caller.
-private proc hm_write<K:key,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err =
+private proc hm_write<K,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err =
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word bucket:HmBucket<K,V> resident:K old:V tag:word
   unpack map cells mask
   call hm_probe<K,V> cells mask key hash pos -> existing absent
@@ -327,7 +327,7 @@ broken_update:
   fault
 end
 
-proc map_put<K:key,V> in map:HashMap<K,V> key:K value:V ok map err =
+proc map_put<K,V> in map:HashMap<K,V> key:K value:V ok map err =
   locals mode:word inserted:word
   set mode 1
   call hm_write<K,V> map key value mode inserted else refused
@@ -336,7 +336,7 @@ refused:
   return err
 end
 
-proc map_insert<K:key,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err =
+proc map_insert<K,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err =
   locals mode:word
   set mode 0
   call hm_write<K,V> map key value mode inserted else refused
@@ -372,7 +372,7 @@ done:
 end
 
 # Return the original resident key, keeping the caller's equal query distinct.
-proc map_take_entry<K:key,V> in map:HashMap<K,V> key:K stored?:K out?:V ok map key stored out err map key
+proc map_take_entry<K,V> in map:HashMap<K,V> key:K stored?:K out?:V ok map key stored out err map key
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word b:HmBucket<K,V> tag:word
   unpack map cells mask
   call hm_probe<K,V> cells mask key hash pos else missing
@@ -387,7 +387,7 @@ missing:
   return err
 end
 
-proc map_remove<K:key,V> in map:HashMap<K,V> key:K out?:V ok map key out err map key
+proc map_remove<K,V> in map:HashMap<K,V> key:K out?:V ok map key out err map key
   locals stored:K
   call map_take_entry<K,V> map key stored out else missing
   drop stored
@@ -399,7 +399,7 @@ end
 # The ticket keeps the map, its temporary hole, and the original key and hash.
 # The caller exclusively owns the value until close; abandoning the ticket
 # drops the resident key and the rest of the map.
-private proc hm_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V hash?:word pos?:word ok query entry value err map query hash pos
+private proc hm_open<K,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V hash?:word pos?:word ok query entry value err map query hash pos
   locals cells:slots<HmBucket<K,V>> mask:word b:HmBucket<K,V> resident:K tag:word
   unpack map cells mask
   call hm_probe<K,V> cells mask query hash pos else missing
@@ -414,7 +414,7 @@ missing:
   return err
 end
 
-proc map_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
+proc map_open<K,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
   locals hash:word pos:word
   call hm_open<K,V> map query entry value hash pos ?
   return ok
@@ -422,7 +422,7 @@ end
 
 # A hit returns the original value and occupied ticket. A miss keeps the
 # candidate and first vacancy together, without growing or allocating.
-proc map_entry<K:key,V> in map:HashMap<K,V> candidate:K occupied?:MapEntry<K,V> value?:V vacant?:MapVacant<K,V> ok occupied value err vacant
+proc map_entry<K,V> in map:HashMap<K,V> candidate:K occupied?:MapEntry<K,V> value?:V vacant?:MapVacant<K,V> ok occupied value err vacant
   locals hash:word pos:word
   call hm_open<K,V> map candidate occupied value hash pos else missing
   drop candidate
@@ -491,7 +491,7 @@ end
 
 # Shared probes leave the bucket in place. Both results borrow the map, so the
 # caller can drop an independent equal query immediately after a successful read.
-proc map_get_key_value<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
+proc map_get_key_value<K,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
   locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> mask:word hash:word pos:word
   ref.field cells map cells
   ref.field mask_view map mask
@@ -509,7 +509,7 @@ missing:
   return err
 end
 
-proc map_get<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok map query value err map query
+proc map_get<K,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok map query value err map query
   locals key:ref<K>
   call map_get_key_value<K,V> map query key value else missing
   drop key
@@ -936,7 +936,7 @@ end
 private record HmDisjointKey<K> bucket:word hash:word key:K
 resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:word
 
-private proc hm_disjoint_plan<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word queries:slice<K> positions:owner ok = err =
+private proc hm_disjoint_plan<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word queries:slice<K> positions:owner ok = err =
   locals query:ref<K> bucket:ref<HmBucket<K,V>> hash:word pos:word n:word i:word j:word marker:word earlier:word
   slice.len n queries
   set i 0
@@ -975,7 +975,7 @@ invalid:
 end
 
 # Resolve every query and reserve both result stores before vacating a bucket.
-proc map_get_disjoint_mut<K:key,V> in map:HashMap<K,V> queries:slice<K> held?:MapDisjoint<K,V> values?:slots<V> ok queries held values err map queries
+proc map_get_disjoint_mut<K,V> in map:HashMap<K,V> queries:slice<K> held?:MapDisjoint<K,V> values?:slots<V> ok queries held values err map queries
   locals cells:slots<HmBucket<K,V>> view:ref<slots<HmBucket<K,V>>> keys:slots<HmDisjointKey<K>> positions:owner original:HmBucket<K,V> ticket:HmDisjointKey<K> key:K value:V mask:word n:word i:word pos:word tag:word
   slice.len n queries
   owner.new positions n else refused

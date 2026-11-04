@@ -87,7 +87,7 @@ end
 
 # On a hit, return its index and the exact link that led to its slot.
 # On a miss, pred names the zero link where a new entry can be appended.
-private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
+private proc set_find<K> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
   locals link:word i:word dirs:word query:ref<K> resident:ref<K> matches:word
   ref.local query item
   add dirs mask 1
@@ -117,7 +117,7 @@ end
 
 # Allocate both replacements before taking any key. A walk in physical order
 # preserves the relative visit order while compacting holes left by removals.
-private proc set_rehash<K:key> in cells:slots<K> meta:owner mask:word top:word free:word next_cap:word ok = err =
+private proc set_rehash<K> in cells:slots<K> meta:owner mask:word top:word free:word next_cap:word ok = err =
   locals fresh:slots<K> nextmeta:owner cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:K
   slots.capacity cap cells
   eq next_cap cap -> done allocate
@@ -160,7 +160,7 @@ broken_key:
   fault
 end
 
-proc set_reserve<K:key> in set:HashSet<K> additional:word ok = err =
+proc set_reserve<K> in set:HashSet<K> additional:word ok = err =
   locals cells:slots<K> meta:owner mask:word top:word free:word live:word need:word cap:word
   unpack set cells meta mask top free
   slots.len live cells
@@ -177,7 +177,7 @@ refused:
   return err
 end
 
-proc set_shrink_to<K:key> in set:HashSet<K> minimum:word ok = err =
+proc set_shrink_to<K> in set:HashSet<K> minimum:word ok = err =
   locals cells:slots<K> meta:owner mask:word top:word free:word live:word need:word cap:word
   unpack set cells meta mask top free
   slots.capacity cap cells
@@ -196,12 +196,12 @@ refused:
   return err
 end
 
-proc set_shrink_to_fit<K:key> in set:HashSet<K> ok = err =
+proc set_shrink_to_fit<K> in set:HashSet<K> ok = err =
   call set_shrink_to<K> set 0 ?
   return ok
 end
 
-proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
+proc set_contains<K> in set:HashSet<K> query:K found?:word ok set query found err set query
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word
   unpack set cells meta mask top free
   value.hash hash query
@@ -216,7 +216,7 @@ done:
   return ok
 end
 
-proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
+proc set_insert<K> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word dirs:word cap:word link:word at:word follow:word growth:word
   unpack set cells meta mask top free
   value.hash hash item
@@ -269,7 +269,7 @@ end
 # resident on a hit or its own candidate if an insertion cannot grow.
 private record HashSetReturned<K> replaced:word key:K
 
-proc set_replace<K:key> in set:HashSet<K> key:K returned?:HashSetReturned<K> ok set err set returned
+proc set_replace<K> in set:HashSet<K> key:K returned?:HashSetReturned<K> ok set err set returned
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K replaced:word inserted:word cap:word at:word link:word
   unpack set cells meta mask top free
   value.hash hash key
@@ -333,7 +333,7 @@ broken:
   fault
 end
 
-proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err set query
+proc set_take<K> in set:HashSet<K> query:K stored?:K ok set query stored err set query
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word
   unpack set cells meta mask top free
   value.hash hash query
@@ -350,7 +350,7 @@ broken:
   fault
 end
 
-proc set_erase<K:key> in set:HashSet<K> query:K ok set query err set query
+proc set_erase<K> in set:HashSet<K> query:K ok set query err set query
   locals stored:K
   call set_take<K> set query stored else absent
   drop stored
@@ -517,7 +517,7 @@ refused:
   return err
 end
 
-private proc set_visit_in<K:key> in item:HashSetVisit<K> other:HashSet<K> found?:word ok = found err =
+private proc set_visit_in<K> in item:HashSetVisit<K> other:HashSet<K> found?:word ok = found err =
   locals cur:HashSetCursor<K> pos:word key:K
   unpack item cur pos key
   call set_contains<K> other key found else retained
@@ -528,7 +528,7 @@ retained:
   return err
 end
 
-proc set_algebra_next<K:key> in iter:HashSetAlgebra<K> visit?:HashSetAlgebraVisit<K> ok visit err iter
+proc set_algebra_next<K> in iter:HashSetAlgebra<K> visit?:HashSetAlgebraVisit<K> ok visit err iter
   locals cur:HashSetCursor<K> other:HashSet<K> first:HashSet<K> mode:word phase:word item:HashSetVisit<K> found:word
   unpack iter cur other mode phase
 scan:
@@ -637,7 +637,7 @@ retained:
 end
 
 # Difference is empty for a subset, and intersection is empty for disjoint sets.
-private proc set_empty_relation<K:key> in left:HashSet<K> right:HashSet<K> mode:word result?:word ok = result err =
+private proc set_empty_relation<K> in left:HashSet<K> right:HashSet<K> mode:word result?:word ok = result err =
   locals iter:HashSetAlgebra<K> item:HashSetAlgebraVisit<K>
   call set_algebra_open<K> left right mode iter else refused
   call set_algebra_next<K> iter item else empty
@@ -657,7 +657,7 @@ broken_cursor:
   fault
 end
 
-proc set_is_subset<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+proc set_is_subset<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
   locals a:word b:word mode:word
   call set_len<K> left a else refused
   call set_len<K> right b else refused
@@ -672,14 +672,14 @@ refused:
   return err
 end
 
-proc set_is_superset<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+proc set_is_superset<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
   call set_is_subset<K> right left result else refused
   return ok
 refused:
   return err
 end
 
-proc set_is_disjoint<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+proc set_is_disjoint<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
   locals a:word b:word mode:word
   call set_len<K> left a else refused
   call set_len<K> right b else refused
@@ -721,7 +721,7 @@ missing:
   return err
 end
 
-proc set_get<K:key> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
+proc set_get<K> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
   locals cells:ref<slots<K>> meta:ref<owner> hash:word dirs:word at:word equal:word
   ref.hash hash query
   call set_read_chain<K> set hash cells meta dirs at else absent

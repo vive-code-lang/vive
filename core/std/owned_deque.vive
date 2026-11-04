@@ -577,7 +577,7 @@ end
 
 # Select a physical run once. The binary-search loop holds a shared view of
 # the indexed storage and probes physical indices directly.
-private proc deque_bound<T:ord> in data:ref<Deque<T>> key:ref<T> limit:word pos?:word ok = pos err =
+private proc deque_bound<T> in data:ref<Deque<T>> key:ref<T> limit:word pos?:word ok = pos err =
   locals cells:ref<slots<T>> front:ref<word> head:word cap:word len:word first:word size:word base:word offset:word half:word mid:word order:word zero:word item:ref<T>
   ref.field cells data cells
   slots.len len cells
@@ -634,7 +634,7 @@ invalid:
   return err
 end
 
-proc deque_lower_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+proc deque_lower_bound<T> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
   locals limit:word
   set limit 1
   call deque_bound<T> data key limit pos else invalid
@@ -643,7 +643,7 @@ invalid:
   return err
 end
 
-proc deque_upper_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+proc deque_upper_bound<T> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
   locals limit:word
   set limit 2
   call deque_bound<T> data key limit pos else invalid

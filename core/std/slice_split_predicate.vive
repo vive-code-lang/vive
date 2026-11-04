@@ -156,7 +156,7 @@ end
 
 # A fixed borrowed key can be compared directly through the inner loop. The
 # common finish operation still creates the borrowed subslice and updates bounds.
-private proc split_equal_part<T:key,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> other:word part?:slice<T>@data ok = part err =
+private proc split_equal_part<T,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> other:word part?:slice<T>@data ok = part err =
   locals bounds:SplitBounds scan:SplitScan<T,D>@data first:word end:word left:word reverse:word capped:word pos:word back:word matched:word last:word resident:ref<T> window:slice<T>
   unpack it bounds
   unpack bounds first end left reverse capped
@@ -205,12 +205,12 @@ refused:
   return err
 end
 
-proc slice_split_next_equal<T:key,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> part?:slice<T>@data ok = part err =
+proc slice_split_next_equal<T,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> part?:slice<T>@data ok = part err =
   call split_equal_part<T,D> data it needle 0 part ?
   return ok
 end
 
-proc slice_split_next_back_equal<T:key> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data needle:ref<T> part?:slice<T>@data ok = part err =
+proc slice_split_next_back_equal<T> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data needle:ref<T> part?:slice<T>@data ok = part err =
   call split_equal_part<T,SplitBothEnds> data it needle 1 part ?
   return ok
 end

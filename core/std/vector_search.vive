@@ -1,7 +1,7 @@
 import slice_search.vive
 
 # Vector results are absolute; slice results are relative to the borrowed window.
-proc vector_lower_bound<T:ord> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
+proc vector_lower_bound<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
   locals view:slice<T>
   call vector_slice<T> data first end view else invalid
   call slice_lower_bound<T> view key pos else release
@@ -14,7 +14,7 @@ invalid:
   return err
 end
 
-proc vector_upper_bound<T:ord> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
+proc vector_upper_bound<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
   locals view:slice<T>
   call vector_slice<T> data first end view else invalid
   call slice_upper_bound<T> view key pos else release
@@ -27,7 +27,7 @@ invalid:
   return err
 end
 
-proc vector_binary_search<T:ord> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word found?:word ok = pos found err =
+proc vector_binary_search<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word found?:word ok = pos found err =
   locals view:slice<T>
   call vector_slice<T> data first end view else invalid
   call slice_binary_search<T> view key pos found else release

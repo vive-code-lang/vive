@@ -9,7 +9,7 @@ proc order_words in val left:word val right:word result?:Ordering ok result err 
   return ok
 end
 
-proc order_refs<T:ord> in left:ref<T> right:ref<T> result?:Ordering ok = result err =
+proc order_refs<T> in left:ref<T> right:ref<T> result?:Ordering ok = result err =
   locals tag:word
   ref.cmp tag left right
   pack result tag

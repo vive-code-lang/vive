@@ -69,7 +69,7 @@ proc btree_drop<K,V> in tree:BTreeMap<K,V> ok - err -
   return ok
 end
 
-private proc tree_key_order<K:ord,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> at:word hit:word order:word ok = err =
+private proc tree_key_order<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> at:word hit:word order:word ok = err =
   locals pair:ref<KeyValue<K,V>> key:ref<K>
   owner.load hit nodes at else invalid
   slots.borrow pair entries hit else invalid
@@ -85,7 +85,7 @@ end
 # Check the rightmost key first. Ascending insertions and queries beyond a
 # subtree can select its last child after one comparison. On a miss, pos is
 # the child to descend into or the insertion point in a leaf.
-private proc tree_scan<K:ord,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
+private proc tree_scan<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
   locals count:word at:word order:word
   set pos 0
   owner.load count nodes node else absent
@@ -121,7 +121,7 @@ absent:
   return err
 end
 
-private proc tree_find<K:ord,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word node:word pos:word hit:word ok = err =
+private proc tree_find<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word node:word pos:word hit:word ok = err =
   locals at:word child:word
   set node root
 again:
@@ -143,7 +143,7 @@ absent:
   return err
 end
 
-proc btree_contains<K:ord,V> in tree:BTreeMap<K,V> query:K found?:word ok tree query found err tree query
+proc btree_contains<K,V> in tree:BTreeMap<K,V> query:K found?:word ok tree query found err tree query
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word
   unpack tree nodes entries links root top_node free_node top free
   set node 0
@@ -245,7 +245,7 @@ end
 
 # Descend through non-full nodes, splitting a full child before entry.
 # On success node/pos identify a leaf with room for this absent key.
-private proc tree_leaf<K:ord,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word top_node:word free_node:word node:word pos:word ok = err =
+private proc tree_leaf<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word top_node:word free_node:word node:word pos:word ok = err =
   locals count:word child:word at:word hit:word parent:word zero:word order:word
   set hit 0
   owner.load count nodes root else invalid
@@ -327,7 +327,7 @@ refused:
 end
 
 # On duplicate or refused growth, the caller retains both incoming values.
-proc btree_try_insert<K:ord,V> in tree:BTreeMap<K,V> key:K value:V ok tree err =
+proc btree_try_insert<K,V> in tree:BTreeMap<K,V> key:K value:V ok tree err =
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word cap:word
   unpack tree nodes entries links root top_node free_node top free
   set node 0
@@ -364,7 +364,7 @@ refused:
 end
 
 # Fast read of a word-valued mapping. The resident key never leaves its slot.
-proc btree_get_word<K:ord> in tree:BTreeMap<K,word> query:K value?:word ok tree query value err tree query
+proc btree_get_word<K> in tree:BTreeMap<K,word> query:K value?:word ok tree query value err tree query
   locals nodes:owner entries:slots<KeyValue<K,word>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:ref<KeyValue<K,word>> v:ref<word>
   unpack tree nodes entries links root top_node free_node top free
   set node 0
@@ -578,7 +578,7 @@ invalid:
   return err
 end
 
-private proc tree_delete<K:ord,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word free_node:word removed:word ok = err =
+private proc tree_delete<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word free_node:word removed:word ok = err =
   locals node:word pos:word left:word right:word at:word count:word replacement:word direction:word
   set node root
   set pos 0
@@ -651,7 +651,7 @@ invalid:
   return err
 end
 
-proc btree_take<K:ord,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
+proc btree_take<K,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> slot:word found:word
   unpack tree nodes entries links root top_node free_node top free
   set slot 0
@@ -829,7 +829,7 @@ refused:
   return err
 end
 
-private proc tree_cursor_bound<K:ord,V> in tree:BTreeMap<K,V> query:K exclusive:word reverse:word cur?:BTreeCursor<K,V> ok query exclusive reverse cur err =
+private proc tree_cursor_bound<K,V> in tree:BTreeMap<K,V> query:K exclusive:word reverse:word cur?:BTreeCursor<K,V> ok query exclusive reverse cur err =
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word candidate_pos:word direction:word view:ref<owner>
   unpack tree nodes entries links root top_node free_node top free
   ref.local view nodes
@@ -891,7 +891,7 @@ refused:
 end
 
 # First key >= query, or > query for an exclusive bound.
-proc btree_cursor_seek<K:ord,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
+proc btree_cursor_seek<K,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
   locals reverse:word
   set reverse 0
   call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
@@ -901,7 +901,7 @@ refused:
 end
 
 # Last key <= query, or < query for an exclusive bound.
-proc btree_cursor_seek_back<K:ord,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
+proc btree_cursor_seek_back<K,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
   locals reverse:word
   set reverse 1
   call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
@@ -978,7 +978,7 @@ proc btree_visit_key_word<V> in visit:BTreeVisit<word,V> result?:word ok visit r
   return ok
 end
 
-proc btree_visit_cmp<K:ord,V> in visit:BTreeVisit<K,V> query:K order?:word ok visit query order err visit query
+proc btree_visit_cmp<K,V> in visit:BTreeVisit<K,V> query:K order?:word ok visit query order err visit query
   locals cur:BTreeCursor<K,V> slot:word key:K a:ref<K> b:ref<K>
   unpack visit cur slot key
   ref.local a key
@@ -1030,7 +1030,7 @@ private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
 
 # On a hit the caller keeps its incoming key; the occupied ticket owns the
 # distinct resident. On a miss the vacant ticket owns the incoming key.
-proc btree_entry_recover_key<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok candidate occupied value err vacant
+proc btree_entry_recover_key<K,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok candidate occupied value err vacant
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:KeyValue<K,V> stored:K
   unpack tree nodes entries links root top_node free_node top free
   set node 0
@@ -1053,7 +1053,7 @@ end
 
 # Replace only a key that compares equal. The occupied entry owns the precise
 # vacant slot left by its take; restoring this slot needs no allocation.
-proc btree_replace_or_vacant<K:ord,V> in tree:BTreeMap<K,V> candidate:K displaced?:K vacant?:BTreeVacant<K,V> ok tree displaced err vacant
+proc btree_replace_or_vacant<K,V> in tree:BTreeMap<K,V> candidate:K displaced?:K vacant?:BTreeVacant<K,V> ok tree displaced err vacant
   locals occupied:BTreeOccupied<K,V> value:V slot:word
   call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
   unpack occupied tree slot displaced
@@ -1065,7 +1065,7 @@ missing:
   return err
 end
 
-proc btree_entry<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
+proc btree_entry<K,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
   call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
   drop candidate
   return ok
@@ -1089,7 +1089,7 @@ proc btree_vacant_close<K,V> in entry:BTreeVacant<K,V> tree?:BTreeMap<K,V> key?:
   return ok
 end
 
-proc btree_vacant_insert<K:ord,V> in entry:BTreeVacant<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
+proc btree_vacant_insert<K,V> in entry:BTreeVacant<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word node:word pos:word key:K count:word cap:word
   unpack entry tree node pos key
   unpack tree nodes entries links root top_node free_node top free
@@ -1119,7 +1119,7 @@ end
 
 # Probe a resident pair without moving or reconstructing it. Both the value and
 # its comparison are available so an equal binding can be returned in place.
-private proc tree_probe_ref<K:ord,V> in nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> query:ref<K> at:word pair?:ref<KeyValue<K,V>>@entries order:word ok nodes entries query at pair order err =
+private proc tree_probe_ref<K,V> in nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> query:ref<K> at:word pair?:ref<KeyValue<K,V>>@entries order:word ok nodes entries query at pair order err =
   locals slot:word key:ref<K>
   ref.load slot nodes at else missing
   slots.borrow pair entries slot else missing
@@ -1133,7 +1133,7 @@ end
 
 # Read-only lookup can return the probed slot directly. Check the right edge
 # first for ordered queries, then scan the preceding entries before following a child.
-proc btree_get_key_value<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> pair?:ref<KeyValue<K,V>>@tree ok tree query pair err tree query
+proc btree_get_key_value<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> pair?:ref<KeyValue<K,V>>@tree ok tree query pair err tree query
   locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word count:word lo:word last_pos:word base:word at:word order:word
   ref.field nodes tree nodes
   ref.field entries tree entries
@@ -1191,7 +1191,7 @@ end
 # Return the closest resident at or beyond the query in the chosen direction.
 # The saved candidate is an entry address in an ancestor node. A later child
 # can improve it; a leaf with no closer candidate leaves it intact.
-proc btree_bound<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+proc btree_bound<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
   locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word base:word at:word order:word slot:word
   ref.field nodes tree nodes
   ref.field entries tree entries
@@ -1256,7 +1256,7 @@ missing:
   return err
 end
 
-proc btree_get<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
+proc btree_get<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
   locals pair:ref<KeyValue<K,V>>
   call btree_get_key_value<K,V> tree query pair else missing
   ref.field value pair value
@@ -1365,7 +1365,7 @@ bad_nodes:
   return err
 end
 
-private proc tree_side_bound<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word side?:TreeSide handle?:word ok = side handle err =
+private proc tree_side_bound<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word side?:TreeSide handle?:word ok = side handle err =
   locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> pair:ref<KeyValue<K,V>> node:word path:owner depth:word count:word pos:word at:word base:word order:word previous:word
   call tree_nodes<K,V> tree nodes node ?
   call tree_path nodes node path else bad_nodes
@@ -1438,7 +1438,7 @@ end
 
 # Compare the two initial residents once. After that, equality of stable slot
 # handles identifies the final member regardless of which end advances.
-private proc tree_range_join<K:ord,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word range?:BTreeRange<K,V>@tree ok tree first last range err tree first last
+private proc tree_range_join<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word range?:BTreeRange<K,V>@tree ok tree first last range err tree first last
   locals entries:ref<slots<KeyValue<K,V>>> a:ref<KeyValue<K,V>> b:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> slot:word order:word f:word l:word
   eq first 0 -> empty test_last
 test_last:
@@ -1479,7 +1479,7 @@ bad_entries:
   return err
 end
 
-private proc tree_range_end<K:ord,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word range?:BTreeRange<K,V>@tree ok tree first range err tree first
+private proc tree_range_end<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word range?:BTreeRange<K,V>@tree ok tree first range err tree first
   locals back:TreeSide last:word reverse:word
   set reverse 1
   call tree_side_end<K,V> tree reverse back last else refused
@@ -1490,7 +1490,7 @@ refused:
   return err
 end
 
-private proc tree_range_upper<K:ord,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok tree first upper strict range err tree first upper strict
+private proc tree_range_upper<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok tree first upper strict range err tree first upper strict
   locals back:TreeSide last:word reverse:word
   set reverse 1
   call tree_side_bound<K,V> tree upper strict reverse back last else refused
@@ -1539,7 +1539,7 @@ refused:
   return err
 end
 
-proc btree_range_from<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
+proc btree_range_from<K,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
   locals front:TreeSide first:word reverse:word
   set reverse 0
   call tree_side_bound<K,V> tree lower strict reverse front first ?
@@ -1547,7 +1547,7 @@ proc btree_range_from<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:wo
   return ok
 end
 
-proc btree_range_to<K:ord,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
+proc btree_range_to<K,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
   locals front:TreeSide first:word reverse:word
   set reverse 0
   call tree_side_end<K,V> tree reverse front first ?
@@ -1555,7 +1555,7 @@ proc btree_range_to<K:ord,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word
   return ok
 end
 
-proc btree_range<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
+proc btree_range<K,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
   locals front:TreeSide first:word reverse:word order:word count:word
   ref.cmp order lower upper
   eq order 2 -> invalid equal
@@ -1896,7 +1896,7 @@ private proc tree_mut_positions<K,V> in view:ref<BTreeMap<K,V>> range:BTreeRange
   return ok
 end
 
-proc btree_range_mut_from<K:ord,V> in tree:BTreeMap<K,V> lower:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower strict iter err =
+proc btree_range_mut_from<K,V> in tree:BTreeMap<K,V> lower:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower strict iter err =
   locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
   ref.local view tree
   call btree_range_from<K,V> view lower strict range else bad_view
@@ -1909,7 +1909,7 @@ bad_view:
   return err
 end
 
-proc btree_range_mut_to<K:ord,V> in tree:BTreeMap<K,V> upper:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok upper strict iter err =
+proc btree_range_mut_to<K,V> in tree:BTreeMap<K,V> upper:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok upper strict iter err =
   locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
   ref.local view tree
   call btree_range_to<K,V> view upper strict range else bad_view
@@ -1922,7 +1922,7 @@ bad_view:
   return err
 end
 
-proc btree_range_mut<K:ord,V> in tree:BTreeMap<K,V> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower lower_strict upper upper_strict iter err =
+proc btree_range_mut<K,V> in tree:BTreeMap<K,V> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower lower_strict upper upper_strict iter err =
   locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
   ref.local view tree
   call btree_range<K,V> view lower lower_strict upper upper_strict range else bad_view
@@ -2063,7 +2063,7 @@ proc btree_read_start<K,V> in tree:ref<BTreeMap<K,V>> reverse:word cursor?:BTree
   return ok
 end
 
-proc btree_read_from<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+proc btree_read_from<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
   locals side:TreeSide handle:word direction:word
   call tree_side_bound<K,V> tree query strict reverse side handle ?
   set direction reverse
@@ -2599,7 +2599,7 @@ end
 # Follow one lower-bound search. At each level, count complete sibling
 # subtrees on the chosen side of that path. The root separator selects the
 # side to count; the total number of residents gives the other side exactly.
-private proc tree_split_count<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> count?:word high_side?:word ok = count high_side err =
+private proc tree_split_count<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> count?:word high_side?:word ok = count high_side err =
   locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> pair:ref<KeyValue<K,V>> node:word root:word total:word size:word high:word len:word pos:word at:word order:word children:word child:word i:word stop:word other:word lower:word upper:word
   call tree_nodes<K,V> tree nodes root ?
   ref.field entries tree entries
@@ -2678,7 +2678,7 @@ end
 # pop_end already visits the smaller partition in key order. Its j-th
 # resident goes straight to its final slot, without an insertion search.
 # Fill the links of the new sorted arena and build its node index once.
-private proc tree_collect_split<K:ord,V> in tree:BTreeMap<K,V> small:BTreeMap<K,V> count:word high:word ok = err =
+private proc tree_collect_split<K,V> in tree:BTreeMap<K,V> small:BTreeMap<K,V> count:word high:word ok = err =
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word taken:word at:word head:word pair:KeyValue<K,V> key:K value:V
   unpack small nodes entries links root top_node free_node top free
   set taken 0
@@ -2831,7 +2831,7 @@ end
 
 # Keep keys below query in tree and transfer keys at or above query into upper.
 # Reserve for the exact number of residents that cross between the two arenas.
-proc btree_split_off<K:ord,V> in tree:BTreeMap<K,V> query:ref<K> upper?:BTreeMap<K,V> ok = upper err =
+proc btree_split_off<K,V> in tree:BTreeMap<K,V> query:ref<K> upper?:BTreeMap<K,V> ok = upper err =
   locals view:ref<BTreeMap<K,V>> small:BTreeMap<K,V> count:word high_side:word total:word threshold:word
   ref.local view tree
   call tree_split_count<K,V> view query count high_side else close_view
@@ -2893,7 +2893,7 @@ end
 # Reserve before consuming either input. Once both iterators are open, every
 # output slot and node fits the reserved destination. Equal keys keep the
 # complete pair from other, including its original key.
-proc btree_append<K:ord,V> in tree:BTreeMap<K,V> other:BTreeMap<K,V> ok = err =
+proc btree_append<K,V> in tree:BTreeMap<K,V> other:BTreeMap<K,V> ok = err =
   locals left:BTreeIntoIter<K,V> right:BTreeIntoIter<K,V> result:BTreeMap<K,V> a:KeyValue<K,V> b:KeyValue<K,V> pa:ref<KeyValue<K,V>> pb:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word m:word cap:word next:word head:word order:word left_nodes:owner left_entries:slots<KeyValue<K,V>> left_path:owner left_root:word left_split:word left_depth:word left_back:word right_nodes:owner right_entries:slots<KeyValue<K,V>> right_path:owner right_root:word right_split:word right_depth:word right_back:word left_view:ref<owner> right_view:ref<owner>
   call btree_len<K,V> other m ?
   eq m 0 -> done check_left

@@ -398,7 +398,7 @@ end
 
 # Only mixed keys need an index array. An empty owner encodes a monotone run
 # and carries no backing allocation.
-private proc cached_order_plan<K:ord> in keys:Vector<KeyValue<K,CacheUnit>> plan?:CachedPlan ok = plan err =
+private proc cached_order_plan<K> in keys:Vector<KeyValue<K,CacheUnit>> plan?:CachedPlan ok = plan err =
   locals direction:word indices:owner
   call vector_key_run_direction<K,CacheUnit> keys direction ?
   eq direction 2 -> mixed monotone

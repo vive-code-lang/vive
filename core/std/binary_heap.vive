@@ -263,7 +263,7 @@ retained:
   return err
 end
 
-private proc heap_sift_up<T:ord> in cells:buffer<T> pos:word ok = err =
+private proc heap_sift_up<T> in cells:buffer<T> pos:word ok = err =
   locals parent:word order:word
   set order 0
 again:
@@ -283,7 +283,7 @@ broken:
   return err
 end
 
-proc heap_push<T:ord> in heap:BinaryHeap<T> item:T ok heap err heap item
+proc heap_push<T> in heap:BinaryHeap<T> item:T ok heap err heap item
   locals cells:buffer<T> pos:word
   unpack heap cells
   buffer.len pos cells
@@ -299,7 +299,7 @@ refused:
   return err
 end
 
-proc heap_pop<T:ord> in heap:BinaryHeap<T> item?:T ok heap item err heap
+proc heap_pop<T> in heap:BinaryHeap<T> item?:T ok heap item err heap
   locals cells:buffer<T> n:word pos:word parents:word child:word right:word order:word
   unpack heap cells
   buffer.len n cells
@@ -340,7 +340,7 @@ empty:
 end
 
 # Sift the root of a relative max-heap, whose absolute base is first.
-private proc heap_sift_range<T:ord> in vec:Vector<T> first:word size:word start:word ok = err =
+private proc heap_sift_range<T> in vec:Vector<T> first:word size:word start:word ok = err =
   locals root:word parents:word child:word right:word a:word b:word order:word
   set root start
   shr parents size 1
@@ -370,7 +370,7 @@ invalid:
   return err
 end
 
-private proc heap_build_range<T:ord> in vec:Vector<T> first:word size:word ok = err =
+private proc heap_build_range<T> in vec:Vector<T> first:word size:word ok = err =
   locals parent:word
   shr parent size 1
 build:
@@ -461,7 +461,7 @@ end
 
 # Unvisited residents are kept when the caller closes early. Removing only
 # leaves at the end preserves heap order and needs no rebuild.
-proc heap_retain_close<T:ord> in scan:HeapRetain<T> heap?:BinaryHeap<T> ok heap err scan
+proc heap_retain_close<T> in scan:HeapRetain<T> heap?:BinaryHeap<T> ok heap err scan
   locals cells:Vector<T> left:word repair:word zero:word n:word
   unpack scan cells left repair
   eq repair 0 -> done rebuild
@@ -477,7 +477,7 @@ refused:
   return err
 end
 
-private proc heap_drain_range<T:ord> in vec:Vector<T> first:word size:word ok = err =
+private proc heap_drain_range<T> in vec:Vector<T> first:word size:word ok = err =
   locals at:word root:word
   set root 0
 extract:
@@ -495,7 +495,7 @@ invalid:
 end
 
 # Heapsort a half-open interval. Invalid bounds leave the vector unchanged.
-proc vector_heap_sort_range<T:ord> in vec:Vector<T> first:word end:word ok = err =
+proc vector_heap_sort_range<T> in vec:Vector<T> first:word end:word ok = err =
   locals n:word size:word
   buffer.len n vec
   le first end else invalid
@@ -509,7 +509,7 @@ invalid:
 end
 
 # Reserve before taking the first element so refusal preserves both heaps.
-private proc heap_extend<T:ord> in base:buffer<T> tail:buffer<T> n:word m:word total:word ok = err =
+private proc heap_extend<T> in base:buffer<T> tail:buffer<T> n:word m:word total:word ok = err =
   locals cutoff:word pos:word zero:word item:T
   buffer.reserve base total else refused
 transfer:
@@ -538,7 +538,7 @@ refused:
 end
 
 # Move every donor element into the receiver. The donor stays usable and empty.
-proc heap_append<T:ord> in heap:BinaryHeap<T> donor:BinaryHeap<T> ok = err =
+proc heap_append<T> in heap:BinaryHeap<T> donor:BinaryHeap<T> ok = err =
   locals a:buffer<T> b:buffer<T> n:word m:word total:word ca:word cb:word
   unpack heap a
   unpack donor b
@@ -578,7 +578,7 @@ refused:
 end
 
 # Bottom-up construction takes linear work and adopts the allocation.
-proc heap_from_vector<T:ord> in vec:Vector<T> heap?:BinaryHeap<T> ok heap err vec
+proc heap_from_vector<T> in vec:Vector<T> heap?:BinaryHeap<T> ok heap err vec
   locals n:word first:word
   set first 0
   buffer.len n vec
@@ -595,7 +595,7 @@ proc heap_into_vector<T> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
 end
 
 # The input already satisfies the max-heap invariant.
-proc heap_into_sorted_vector<T:ord> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
+proc heap_into_sorted_vector<T> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
   locals n:word first:word
   unpack heap vec
   set first 0
@@ -651,7 +651,7 @@ proc heap_peek_mut_release<T> in guard:HeapPeekMut<T> heap?:BinaryHeap<T> ok hea
   return ok
 end
 
-proc heap_peek_mut_pop<T:ord> in guard:HeapPeekMut<T> heap?:BinaryHeap<T> item?:T ok heap item err guard
+proc heap_peek_mut_pop<T> in guard:HeapPeekMut<T> heap?:BinaryHeap<T> item?:T ok heap item err guard
   unpack guard heap
   call heap_pop<T> heap item else empty
   return ok
@@ -679,7 +679,7 @@ empty:
   return err
 end
 
-private proc heap_close_root<T:ord> in cursor:compact<T> heap?:BinaryHeap<T> ok heap err cursor
+private proc heap_close_root<T> in cursor:compact<T> heap?:BinaryHeap<T> ok heap err cursor
   locals cells:buffer<T> first:word size:word root:word
   compact.close cells cursor else open
   buffer.len size cells
@@ -694,7 +694,7 @@ open:
   return err
 end
 
-proc heap_edit_close<T:ord> in edit:HeapRootEdit<T> item:T heap?:BinaryHeap<T> ok heap err edit item
+proc heap_edit_close<T> in edit:HeapRootEdit<T> item:T heap?:BinaryHeap<T> ok heap err edit item
   locals cursor:compact<T>
   unpack edit cursor
   compact.keep cursor item else refused
@@ -707,7 +707,7 @@ refused:
   return err
 end
 
-proc heap_edit_pop<T:ord> in edit:HeapRootEdit<T> heap?:BinaryHeap<T> ok heap err edit
+proc heap_edit_pop<T> in edit:HeapRootEdit<T> heap?:BinaryHeap<T> ok heap err edit
   locals cursor:compact<T> last:T
   unpack edit cursor
   compact.next_back cursor last else close

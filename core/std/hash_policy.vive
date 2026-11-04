@@ -143,7 +143,7 @@ proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap 
 end
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
-private proc policy_find<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred?:word i?:word cell?:ref<PolicyCell<K,V>>@map ok = pred i cell err = pred
+private proc policy_find<K,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred?:word i?:word cell?:ref<PolicyCell<K,V>>@map ok = pred i cell err = pred
   locals cells:ref<slots<PolicyCell<K,V>>> meta:ref<owner> m:ref<word> mask:word dirs:word link:word tag:ref<word> stored:word key:ref<K> equal:word
   ref.field m map mask
   ref.word mask m
@@ -185,7 +185,7 @@ broken:
   fault
 end
 
-proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err = duplicate
+proc policy_map_try_insert<K,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err = duplicate
   locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V> growth:word
   ref.local state map
   ref.local query key
@@ -245,7 +245,7 @@ broken_cell:
   fault
 end
 
-proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
+proc policy_map_get_key_value<K,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
   locals hash:word pred:word i:word cell:ref<PolicyCell<K,V>>
   call policy_digest<K,V,P> map query hash ?
   call policy_find<K,V,P> map query hash pred i cell ?
@@ -255,7 +255,7 @@ proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<
   return ok
 end
 
-proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
+proc policy_map_take_entry<K,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
   locals state:ref<PolicyMap<K,V,P>> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word next:word cell:PolicyCell<K,V> tag:word
   ref.local state map
   call policy_digest<K,V,P> state query hash else missing
@@ -324,7 +324,7 @@ refused:
   return err
 end
 
-proc policy_set_insert<K:key,P> in set:PolicySet<K,P> key:K inserted?:word ok set inserted err set key
+proc policy_set_insert<K,P> in set:PolicySet<K,P> key:K inserted?:word ok set inserted err set key
   locals map:PolicyMap<K,SetMember,P> member:SetMember duplicate:word
   unpack set map
   pack member
@@ -344,7 +344,7 @@ refused:
   return err
 end
 
-proc policy_set_get<K:key,P> in set:ref<PolicySet<K,P>> query:ref<K> key?:ref<K>@set ok = key err =
+proc policy_set_get<K,P> in set:ref<PolicySet<K,P>> query:ref<K> key?:ref<K>@set ok = key err =
   locals map:ref<PolicyMap<K,SetMember,P>> marker:ref<SetMember>
   ref.field map set map
   call policy_map_get_key_value<K,SetMember,P> map query key marker else absent
@@ -356,7 +356,7 @@ absent:
   return err
 end
 
-proc policy_set_take<K:key,P> in set:PolicySet<K,P> query:ref<K> key?:K ok = key err =
+proc policy_set_take<K,P> in set:PolicySet<K,P> query:ref<K> key?:K ok = key err =
   locals map:PolicyMap<K,SetMember,P> member:SetMember
   unpack set map
   call policy_map_take_entry<K,SetMember,P> map query key member else absent
