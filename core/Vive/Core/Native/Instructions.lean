@@ -1,3 +1,4 @@
+import Vive.Core.Native.Scan
 import Vive.Core.Native.Scalar
 import Vive.Core.ValueInputs
 import Vive.NativeViews
@@ -320,9 +321,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return if bounded then success read else guarded (e.storageTest pc (a idx ++ " < " ++ src ++ ".len")) read
   | .octetFind dst src needle reverse =>
     let view := r src
-    let direction := if reverse then "true" else "false"
-    return "{ size_t at = vv_octet_find(&" ++ view ++ ", " ++ r needle ++ ", " ++ direction ++ "); " ++
-      guarded ("at != " ++ view ++ ".len") (r dst ++ " = at;") ++ " }"
+    let k := if reverse then Scan.Kernel.rfind else .find
+    let args := "(vv_bytes){" ++ view ++ ".data, " ++ view ++ ".len}, " ++
+      (if reverse then "" else "0, ") ++ r needle ++ ", &at"
+    return "{ uint64_t at; " ++ guarded (k.symbol e.toModule ++ "(" ++ args ++ ") && at != " ++ view ++ ".len")
+      (r dst ++ " = at;") ++ " }"
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
@@ -437,13 +440,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
     let exchange ← e.layout.exchange e.graph t (cell "lo + k") (cell "lo + n - 1 - k")
-    let blockStart := match t with
-      | .word => "n < 2 ? 0 : vv_reverse_words(&" ++ cell "lo" ++ ", n)"
-      | _ => "0"
     let length := r i ++ ".len"
     return guarded (a first ++ " <= " ++ length ++ " && " ++ a count ++ " <= " ++ length ++ " - " ++ a first)
       ("{ size_t lo = " ++ a first ++ ", n = " ++ a count ++
-       "; for (size_t k = " ++ blockStart ++ "; k < n / 2; ++k) { " ++ exchange ++ " } }")
+       "; for (size_t k = 0; k < n / 2; ++k) { " ++ exchange ++ " } }")
   | .copyWithin i first stop dest =>
     let elem := e.layout.ctype (← elemType e i)
     return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no

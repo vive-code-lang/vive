@@ -85,23 +85,8 @@ private proc sha256_accumulate in context:mutbytes offset:word value:word ok = e
   return ok
 end
 
-proc sha256_compress_portable in context:mutbytes ok = err =
-  locals a:word b:word c:word d:word e:word f:word g:word h:word round:word w:word k:word t1:word t2:word part:word
-  bytes.read a context 0 u32be ?
-  bytes.read b context 4 u32be ?
-  bytes.read c context 8 u32be ?
-  bytes.read d context 12 u32be ?
-  bytes.read e context 16 u32be ?
-  bytes.read f context 20 u32be ?
-  bytes.read g context 24 u32be ?
-  bytes.read h context 28 u32be ?
-  set round 0
-  set w 0
-next:
-  lt round 64 else finish
-  call sha256_schedule context[40,64] round w ?
-  set k round
-  call sha256_constant k ?
+private proc sha256_round in kw:word a:word b:word c:word d:word e:word f:word g:word h:word ok = err =
+  locals w:word t1:word t2:word part:word
   set t1 e
   call sha256_sigma t1 6 11 25 0 ?
   # Ch(e,f,g) = g xor (e and (f xor g)).
@@ -110,8 +95,7 @@ next:
   xor part part g
   add t1 t1 part
   add t1 t1 h
-  add t1 t1 w
-  add t1 t1 k
+  add t1 t1 kw
   set t2 a
   call sha256_sigma t2 2 13 22 0 ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
@@ -120,17 +104,50 @@ next:
   and w a b
   xor part part w
   add t2 t2 part
-  set h g
-  set g f
-  set f e
-  add e d t1
-  and e e 0xffffffff
-  set d c
-  set c b
-  set b a
-  add a t1 t2
-  and a a 0xffffffff
+  add d d t1
+  and d d 0xffffffff
+  add h t1 t2
+  and h h 0xffffffff
+  return ok
+end
+
+proc sha256_compress_portable in context:mutbytes ok = err =
+  locals a:word b:word c:word d:word e:word f:word g:word h:word round:word w:word k:word
+  bytes.read a context 0 u32be ?
+  bytes.read b context 4 u32be ?
+  bytes.read c context 8 u32be ?
+  bytes.read d context 12 u32be ?
+  bytes.read e context 16 u32be ?
+  bytes.read f context 20 u32be ?
+  bytes.read g context 24 u32be ?
+  bytes.read h context 28 u32be ?
+  # Two rounds share the schedule cursor. Rotate the working words as two groups.
+  set round 0
+  set w 0
+next:
+  lt round 64 else finish
+  call sha256_schedule context[40,64] round w ?
+  set k round
+  call sha256_constant k ?
+  add w w k
+  call sha256_round w a b c d e f g h ?
   add round round 1
+  call sha256_schedule context[40,64] round w ?
+  set k round
+  call sha256_constant k ?
+  add w w k
+  call sha256_round w h a b c d e f g ?
+  add round round 1
+  set w g
+  set g e
+  set e c
+  set c a
+  set a w
+  set w h
+  set h f
+  set f d
+  set d b
+  set b w
   jump next
 finish:
   call sha256_accumulate context 0 a ?

@@ -4,7 +4,7 @@ import hashlib
 import os
 import sys
 import uuid
-from .common import HERE, PORT, export, select_core, load, run
+from .common import HERE, PORT, select_core, load, run
 
 NAMESPACE=uuid.UUID("c94acbfa-dd53-40d0-97f3-29ce16c333fc")
 
@@ -12,14 +12,8 @@ NAMESPACE=uuid.UUID("c94acbfa-dd53-40d0-97f3-29ce16c333fc")
 def blocks(out,args):
     core=select_core(args)
     directory=PORT/"genesis_block"
-    products={}
-    for name,proc,caller in [("create","document_genesis","main.c"),("update","document_update","update_main.c"),
-                             ("increment","document_counter_increment","increment_main.c"),
-                             ("delete","document_delete","delete_main.c")]:
-        unit=export(core,directory/(name+".vive"),proc,"vive_"+proc,out)
-        exe=out/name
-        run(os.environ.get("CC","clang"),"-std=c11","-O2","-I",core/"runtime",unit,directory/caller,"-o",exe)
-        products[name]=exe
+    run(directory/"build.sh",core,out)
+    products={name:out/name for name in ("create","update","increment","delete")}
     for name,dependencies in [("create",["create"]),("update",["create","update"]),
                               ("increment",["create","increment"]),("delete",["delete"])]:
         run(sys.executable,directory/("test_"+name+".py"),*(products[d] for d in dependencies))

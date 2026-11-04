@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "store.h"
+#include "store_frame.inc"
 #include "../bootstrap_journal/records.h"
 #include <stdlib.h>
 #include <string.h>
@@ -85,13 +86,14 @@ bool natural_store_close(void) {
 
 size_t natural_store_count(void) { return used; }
 
-static bool encode_block(uint8_t *p, size_t capacity, struct natural_block b) {
-    if (!b.size) return !b.cid && !b.body;
-    if (b.size > capacity || !b.cid || !b.body) return false;
-    memcpy(p, b.cid, 36);
-    p[36] = (uint8_t)(b.size >> 8);
-    p[37] = (uint8_t)b.size;
-    memcpy(p + 38, b.body, b.size);
+static bool encode_blocks(uint8_t row[ROW], struct natural_block first,
+                          struct natural_block second, struct natural_block root) {
+    const struct natural_block blocks[] = {first, second, root};
+    for (size_t i = 0; i < 3; ++i) {
+        struct natural_block b = blocks[i];
+        if ((b.body != NULL) != (b.size != 0)) return false;
+        if (!vive_store_block(row, ROW, i, b.cid, b.cid ? 36 : 0, b.body, b.size)) return false;
+    }
     return true;
 }
 
@@ -105,15 +107,12 @@ static bool append(const uint8_t row[ROW]) {
 }
 
 static bool encode_row(const struct natural_batch *batch, uint8_t row[ROW]) {
-    if (!batch->command || batch->command_size > 255) return false;
     memset(row, 0, ROW);
-    row[2] = (uint8_t)batch->command_size;
-    memcpy(row + 3, batch->command, batch->command_size);
-    if (batch->docid) memcpy(row + 258, batch->docid, 40);
-    if (batch->previous) memcpy(row + 298, batch->previous, 36);
-    return encode_block(row + 334, 320, batch->field[0]) &&
-           encode_block(row + 692, 320, batch->field[1]) &&
-           encode_block(row + 1050, 384, batch->root);
+    return batch->command &&
+           vive_store_header(row, ROW, batch->command, batch->command_size,
+                             batch->docid, batch->docid ? 40 : 0,
+                             batch->previous, batch->previous ? 36 : 0) &&
+           encode_blocks(row, batch->field[0], batch->field[1], batch->root);
 }
 
 enum natural_decision natural_store_commit(const struct natural_batch *batch, size_t *ordinal) {
@@ -179,21 +178,25 @@ enum natural_decision natural_store_group_commit(void) {
     return NATURAL_APPEND;
 }
 
-static struct natural_block decode_block(const uint8_t *p) {
-    size_t size = (size_t)p[36] * 256 + p[37];
-    return size ? (struct natural_block){p, p + 38, size} : (struct natural_block){0};
+static struct natural_block decode_block(const uint8_t row[ROW], size_t slot) {
+    uint64_t cid, start, size;
+    if (vive_block_slot(row, ROW, slot, &cid, &start, &size) && size)
+        return (struct natural_block){row + cid, row + start, size};
+    return (struct natural_block){0};
 }
 
 bool natural_store_record(size_t ordinal, struct natural_batch *batch) {
-    if (unusable || ordinal >= used || rows[ordinal][3] != 1) return false;
+    if (unusable || ordinal >= used) return false;
     const uint8_t *p = rows[ordinal];
-    *batch = (struct natural_batch){.command=p+3, .command_size=p[2]};
-    if (p[4] != 17) {
-        batch->docid = p + 258;
-        if (p[4] != 18) batch->previous = p + 298;
-        batch->field[0] = decode_block(p + 334);
-        batch->field[1] = decode_block(p + 692);
-        batch->root = decode_block(p + 1050);
+    uint64_t command, size, doc, previous;
+    if (!vive_store_record_header(p, ROW, &command, &size, &doc, &previous)) return false;
+    *batch = (struct natural_batch){.command=p+command, .command_size=size};
+    if (doc) {
+        batch->docid = p + doc;
+        if (previous) batch->previous = p + previous;
+        batch->field[0] = decode_block(p, 0);
+        batch->field[1] = decode_block(p, 1);
+        batch->root = decode_block(p, 2);
     }
     return true;
 }
@@ -224,18 +227,12 @@ enum natural_counter_decision natural_store_counter_commit(const struct natural_
     if (!rows || unusable) return PN_IO;
     if (group.active) return PN_CONFLICT;
     uint8_t row[ROW] = {0};
-    row[2] = 246;
-    row[3] = 2;
-    if (b->kind == NATURAL_PN_SEED) {
-        if (!b->version || !b->name || b->name_size > 31) return PN_INVALID;
-        row[5] = (uint8_t)b->name_size;
-        memcpy(row + 6, b->version, 59);
-        memcpy(row + 65, b->name, b->name_size);
-    } else if (b->kind != NATURAL_PN_RECEIVE || !b->docid) return PN_INVALID;
-    row[4] = (uint8_t)b->kind;
-    if (b->docid) memcpy(row + 258, b->docid, 40);
-    if (!encode_block(row + 334, 320, b->field) || !encode_block(row + 692, 320, b->other) ||
-        !encode_block(row + 1050, 384, b->root)) return PN_INVALID;
+    bool seed = b->kind == NATURAL_PN_SEED;
+    if (seed && (!b->version || !b->name)) return PN_INVALID;
+    if (!vive_store_pn_header(row, ROW, b->kind, b->docid, b->docid ? 40 : 0,
+                              seed ? b->version : NULL, seed ? 59 : 0,
+                              seed ? b->name : NULL, seed ? b->name_size : 0) ||
+        !encode_blocks(row, b->field, b->other, b->root)) return PN_INVALID;
     struct natural_counter_receipt next;
     enum natural_counter_decision decision = admit_counter(row, false, &next);
     if (decision == PN_APPLIED && !append(row)) return PN_IO;
@@ -254,10 +251,12 @@ bool natural_store_counter_state(const uint8_t docid[40], struct natural_counter
 }
 
 bool natural_store_counter_record(size_t ordinal, struct natural_counter_batch *out) {
-    if (!natural_store_is_counter(ordinal)) return false;
+    if (unusable || ordinal >= used) return false;
     const uint8_t *p = rows[ordinal];
-    *out = (struct natural_counter_batch){.kind=p[4], .docid=p+258, .version=p+6,
-        .name=p+65, .name_size=p[5], .field=decode_block(p+334), .other=decode_block(p+692),
-        .root=decode_block(p+1050)};
+    uint64_t kind, doc, version, name, width;
+    if (!vive_store_counter_fields(p, ROW, &kind, &doc, &version, &name, &width)) return false;
+    *out = (struct natural_counter_batch){.kind=kind, .docid=p+doc, .version=p+version,
+        .name=p+name, .name_size=width, .field=decode_block(p, 0), .other=decode_block(p, 1),
+        .root=decode_block(p, 2)};
     return true;
 }

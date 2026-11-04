@@ -1883,3 +1883,5 @@ Interface review at `50ce808d75525305c83dcb8a81d6a78e2ad64e2f`: Reviewed optiona
 Core VC-013 adds private, module-authorized inline assembly over words and call-scoped byte views. Supported native targets execute the selected ISA instructions. Unsupported targets and Reference take the declared refusal exit. Surface emits its existing portable Core procedures and grants no assembly authority.
 
 Interface review at `129dfc3d5861d93250c23387cac63a4d62cec6d9`: Reviewed VC-013 typed ISA operands, per-module assembly authority, target selection, portable refusal and direct hash/checksum implementations. Surface retains its existing portable connector.
+
+Interface review at `9dbefbed0c45cd942b65196552c7b795589418f3`: Reviewed typed ambient floating instructions and host grants at 9dbefbed0. Surface scalar and outcome connectors use their ordinary checked operations.

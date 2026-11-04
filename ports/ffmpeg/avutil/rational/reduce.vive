@@ -2,6 +2,8 @@
 # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
 # See ../../upstream/licenses/COPYING.LGPLv2.1.
 
+import ../../../../core/std/rational.vive
+
 # C's signed quotient rounds towards zero. A word retains the magnitude of
 # INT64_MIN without invoking a signed negation in the native adapter.
 private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
@@ -23,7 +25,7 @@ end
 
 # FFmpeg's zero-operand cases return the other signed operand unchanged.
 private proc rat_gcd in a:word b:word g?:word ok = g err =
-  locals x:word y:word sign:word q:word r:word
+  locals x:word y:word sign:word
   eq a 0 -> take_b has_a
 has_a:
   eq b 0 -> take_a absolute
@@ -34,15 +36,7 @@ absolute:
   sar sign b 63 64
   xor y b sign
   sub y y sign
-loop:
-  eq y 0 -> done step
-step:
-  divmod q r x y ?
-  set x y
-  set y r
-  jump loop
-done:
-  set g x
+  call word_gcd x y g ?
   return ok
 take_a:
   set g a

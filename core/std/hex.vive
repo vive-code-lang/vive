@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ascii.vive
+
+# Decode pairs into the destination prefix. On an invalid digit, previously
+# decoded bytes remain written. An odd length or a short destination writes none.
+proc hex_decode in text:bytes dst:mutbytes count?:word ok = count err =
+  locals n:word cap:word size:word odd:word i:word pos:word c:word hi:word lo:word
+  bytes.len n text
+  and odd n 1
+  eq odd 0 ?
+  shr size n 1
+  bytes.len cap dst
+  le size cap ?
+  set i 0
+  set pos 0
+  set hi 0
+  set lo 0
+next: eq pos size -> done pair
+pair: bytes.load c text i ?
+  call ascii_radix_digit c hi ?
+  lt hi 16 ?
+  add i i 1
+  bytes.load c text i ?
+  call ascii_radix_digit c lo ?
+  lt lo 16 ?
+  shl hi hi 4
+  or hi hi lo
+  bytes.write dst pos u8 hi ?
+  add i i 1
+  add pos pos 1
+  jump next
+done: set count size
+  return ok
+end

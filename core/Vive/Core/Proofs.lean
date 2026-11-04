@@ -51,7 +51,6 @@ import Vive.Core.Optimize.MaskedRotateProof
 import Vive.Core.StridePhaseBounds
 import Vive.Core.Optimize.BytePredicates
 import Vive.Core.Optimize.StructuredLoop
-import Vive.Core.Optimize.WordCircuit.Proof
 import Vive.Core.RecordReplayBounds
 import Vive.Core.RecordAddressBounds
 import Vive.Core.Disposal.Unwind

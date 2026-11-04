@@ -222,23 +222,36 @@ proc apng_info in src:bytes width?:word height?:word count?:word plays?:word ok 
   return ok
 end
 
+# Fixed fcTL fields shared by frame decoding and compressed packet selection.
+private proc apng_frame_fields in src:bytes pos:word w?:word h?:word left?:word top?:word time?:word flags?:word ok = w h left top time flags err =
+  locals at:word width:word height:word x:word y:word delay:word ops:word
+  add at pos 12
+  bytes.read width src at u32be ?
+  add at at 4
+  bytes.read height src at u32be ?
+  add at at 4
+  bytes.read x src at u32be ?
+  add at at 4
+  bytes.read y src at u32be ?
+  add at at 4
+  bytes.read delay src at u32be ?
+  add at at 4
+  bytes.read ops src at u16be ?
+  set w width
+  set h height
+  set left x
+  set top y
+  set time delay
+  set flags ops
+  return ok
+end
+
 # After plan accepts the stream, one fcTL and its data end at the next fcTL
 # or IEND. The encoded delay is preserved as two 16-bit fields; the default
 # FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
 proc apng_frame in src:bytes pos:word next?:word width?:word height?:word x?:word y?:word delay?:word ops?:word ticks?:word ok = next width height x y delay ops ticks err =
   locals at:word w:word h:word left:word top:word time:word flags:word num:word den:word round:word duration:word rem:word kind:word n:word data:word stop:word
-  add at pos 12
-  bytes.read w src at u32be ?
-  add at at 4
-  bytes.read h src at u32be ?
-  add at at 4
-  bytes.read left src at u32be ?
-  add at at 4
-  bytes.read top src at u32be ?
-  add at at 4
-  bytes.read time src at u32be ?
-  add at at 4
-  bytes.read flags src at u16be ?
+  call apng_frame_fields src pos w h left top time flags ?
   shr num time 16
   and den time 65535
   select.eq den den 0 100 den
@@ -274,4 +287,44 @@ done:
   set ops flags
   set ticks duration
   return ok
+end
+
+# Plan a stream copy over the already indexed frame controls. Zero plays
+# means unlimited repeats; skip applies only to the first play.
+proc apng_copy_range in src:bytes offsets:span width:word height:word plays:word limit:word nonkey:word skip?:word wanted?:word ok = skip wanted err =
+  locals n:word i:word pos:word w?:word h?:word x?:word y?:word delay?:word flags?:word blend:word dispose:word available:word
+  span.len n offsets
+  set i 0
+  eq n 0 -> empty start
+start: eq nonkey 0 -> scan count
+scan: eq i n -> empty read
+read: span.load pos offsets i ?
+  call apng_frame_fields src pos w h x y delay flags ?
+  eq w width -> height_check advance
+height_check: eq h height -> operations advance
+operations: and blend flags 255
+  eq blend 0 -> count disposal
+disposal: shr dispose flags 8
+  eq dispose 1 -> count first
+first: eq i 0 -> restore advance
+restore: eq dispose 2 -> count advance
+advance: add i i 1
+  drop w
+  drop h
+  drop x
+  drop y
+  drop delay
+  drop flags
+  jump scan
+empty: set skip i
+  set wanted 0
+  return ok
+count: set skip i
+  set wanted limit
+  eq plays 0 -> done finite
+  # Both frame count and play count are PNG u32 fields.
+finite: mul available plays n
+  sub available available i
+  select.lt wanted available limit available limit
+done: return ok
 end

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/ascii_signed.vive
+
+# Match the signed decimal command operand, including its optional leading
+# whitespace and sign. Require at least one digit and complete consumption.
+proc i64_decimal in text:bytes value?:word ok = value err =
+  locals n:word at?:word v?:word overflow?:word
+  bytes.len n text
+  lt 0 n ?
+  call ascii_signed text 0 10 at v overflow ?
+  eq at n ?
+  eq overflow 0 ?
+  set value v
+  return ok
+end

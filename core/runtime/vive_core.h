@@ -390,102 +390,6 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-#ifdef VV_BIG_WORD
-static inline uint64_t vv_order_load(const uint8_t *p) {
-    uint64_t word;
-    (memcpy)(&word, p, sizeof word);
-    return word;
-}
-
-static inline int vv_order_unequal(uint64_t x, uint64_t y) {
-    return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
-}
-
-#endif
-
-#ifdef VV_BIG_WORD
-static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
-    uint64_t x = vv_order_load(a), y = vv_order_load(b);
-    return x == y ? 0 : vv_order_unequal(x, y);
-}
-#endif
-
-static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
-    if (!n) return 0;
-#ifdef VV_BIG_WORD
-    const size_t w = sizeof(uint64_t);
-    if (n >= w) {
-        int first = vv_order_word(a,b);
-        if (first) return first;
-        /* Compare short keys in place. The library handles long equal prefixes. */
-        if (n - w >= 128) return (memcmp)(a+w,b+w,n-w);
-        size_t k = w;
-        for (; n-k > 2*w; k += 2*w) {
-            int order = vv_order_word(a+k,b+k);
-            if (order) return order;
-            order = vv_order_word(a+k+w,b+k+w);
-            if (order) return order;
-        }
-        if (n-k > w) {
-            int order = vv_order_word(a+k,b+k);
-            if (order) return order;
-        }
-        return vv_order_word(a+(n-w),b+(n-w));
-    }
-#endif
-    return (memcmp)(a,b,n);
-}
-
-/* The first unequal byte or the fitted end. Never load across the view.
-   Check the first pair before issuing a full word on early-exit workloads. */
-static inline size_t vv_equal_prefix(const uint8_t *a, const uint8_t *b, size_t n) {
-    if (!n || a[0] != b[0]) return 0;
-    size_t i = 0;
-    while (n-i >= sizeof(uint64_t)) {
-        uint64_t x, y;
-        (memcpy)(&x, a+i, sizeof x);
-        (memcpy)(&y, b+i, sizeof y);
-        if (x != y) break;
-        i += sizeof x;
-    }
-    while (i < n && a[i] == b[i]) ++i;
-    return i;
-}
-
-static inline size_t vv_ascii_prefix(const uint8_t *a, size_t n) {
-    size_t i = 0;
-    while (n-i >= sizeof(uint64_t)) {
-        uint64_t x;
-        (memcpy)(&x, a+i, sizeof x);
-        if (x & UINT64_C(0x8080808080808080)) break;
-        i += sizeof x;
-    }
-    while (i < n && a[i] < 128) ++i;
-    return i;
-}
-
-/* Return the view length when no octet matches. The backward search uses
-   bounded memchr blocks, then selects the last hit in the matching block. */
-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
-    const uint8_t *data = view->data;
-    size_t remaining = view->len;
-    while (remaining) {
-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
-        size_t width = remaining < maximum ? remaining : maximum;
-        size_t start = reverse ? remaining - width : view->len - remaining;
-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
-        const uint8_t *hit = memchr(data + start, needle, width);
-        if (hit) {
-            if (!reverse) return start + (size_t)(hit - (data + start));
-            size_t at = start + width;
-            do { --at; } while (data[at] != needle);
-            return at;
-        }
-        remaining -= width;
-    }
-    return view->len;
-}
-
 /* Both views contain initialized uint64_t elements and may overlap. */
 static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
     return left->len == right->len &&
@@ -612,29 +516,6 @@ static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
         buf->len += count;
     }
     return true;
-}
-
-/* Reverse complete blocks from opposite ends. The caller exchanges the
-   remaining elements with its normal typed operation. */
-static inline size_t vv_reverse_words(uint64_t *start, size_t count) {
-#if VV_HAS_BUILTIN(__builtin_shufflevector)
-    typedef uint64_t block __attribute__((vector_size(8*sizeof(uint64_t))));
-    size_t k = 0;
-    for (; count/2 - k >= 8; k += 8) {
-        uint64_t *end = start + (count - k - 8);
-        block a, b;
-        memcpy(&a, start + k, sizeof a);
-        memcpy(&b, end, sizeof b);
-        a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
-        b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
-        memcpy(start + k, &b, sizeof b);
-        memcpy(end, &a, sizeof a);
-    }
-    return k;
-#else
-    (void)start; (void)count;
-    return 0;
-#endif
 }
 
 /* Only scalar elements may be copied. Validate both extents even for a no-op. */

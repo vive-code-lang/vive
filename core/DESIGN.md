@@ -108,7 +108,7 @@ Shared mutable memory also needs an ordering rule. A publisher writes a payload,
 
 ## Source algorithms and native support
 
-The SHA-1 and SHA-256 recognizers share the [compression layout](Vive/Std/Compression.lean). It defines which chaining words and schedule words a round updates, and the byte extent a native worker must preserve. Each recognizer supplies its own schedule expansion and round function. [C block planning](Vive/Core/Native/BlockPlan.lean) selects the hardware entry point, allocates its symbols and checks whether a caller fills the complete schedule.
+SHA-1 and SHA-256 go through the ordinary checked call graph. Portable builds compile the rounds from the port. An explicitly selected native module can execute ISA instructions with the same frame interface. The compiler prepares a checked library worker on its first use for a native byte scan and shares it across exports. For a packed transpose or fused multiply-add, the backend derives vector operations from the checked loop plan and leaves machine instruction selection to LLVM. [SHA-1](../ports/defradb/sha1/rounds.vive) · [SHA-256](../ports/defradb/sha256/rounds.vive) · [Scan lowering](Vive/Core/Native/ScanKernels.lean) · [Packed tiles](Vive/Core/Native/LoopAffine.lean)
 
 Put algorithms, data structures, codecs and application policy in checked Vive
 libraries. Core provides the smallest set of operations needed to express and

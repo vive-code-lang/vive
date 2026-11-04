@@ -3,6 +3,7 @@
 #define VIVE_DEFRADB_BLOCK_CLI_H
 
 #include "genesis_block.h"
+#include "arguments.inc"
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -17,12 +18,7 @@ struct field {
 };
 
 static bool parse_i64(const char *arg, uint64_t *bits) {
-    char *end;
-    errno = 0;
-    intmax_t value = strtoimax(arg, &end, 10);
-    if (errno || end == arg || *end || value < INT64_MIN || value > INT64_MAX) return false;
-    *bits = (uint64_t)value;
-    return true;
+    return vive_i64_decimal((const uint8_t *)arg, strlen(arg), bits);
 }
 
 static bool parse_field(char **args, struct field *field) {

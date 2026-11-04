@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+proc word_gcd in a:word b:word result?:word ok = result err =
+  locals x:word y:word q:word r:word
+  set x a
+  set y b
+loop:
+  eq y 0 -> done step
+step:
+  divmod q r x y ?
+  set x y
+  set y r
+  jump loop
+done:
+  set result x
+  return ok
+end
+
+proc word_fraction in num:word den:word n?:word d?:word ok = n d err =
+  locals divisor?:word remainder:word quotient:word
+  lt 0 den ?
+  call word_gcd num den divisor ?
+  divmod quotient remainder num divisor ?
+  divmod d remainder den divisor ?
+  set n quotient
+  return ok
+end

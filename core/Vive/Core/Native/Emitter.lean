@@ -1,5 +1,4 @@
 import Vive.Core.Native.Module
-import Vive.Core.Native.BlockPlan
 import Vive.Core.Native.RecordFields.Transfer
 import Vive.Core.Optimize.FiniteFma
 
@@ -13,13 +12,13 @@ structure Emitter extends Optimizer.Procedure, Module where
     match s.byteSource with
     | some (.input src) => some (argumentCount + j, src)
     | _ => none
+  /-- Library kernels bottom out in primitive operations and the source loop. -/
+  libraryScans : Bool := true
   valueInputs : List Nat := []
   finiteCaller : Option FiniteFma.Caller := none
   finiteRow : Option FiniteFma.Row := none
   recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
-  wordBlock : Option Vive.Core.Native.WordBlocks.Plan := none
-  blockStreams : List (Nat × Vive.Core.Native.WordBlocks.StreamPlan) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
   direct : List Nat := []
 

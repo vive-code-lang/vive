@@ -45,7 +45,7 @@ structure OpaqueRunReport where
 def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result OpaqueRunReport := do
   let p := (← lowerKeys p name).declineAssembly
-  if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
+  if let some foreign := p.procs.find? (·.decl.nativeLeaf.isSome) then
     throw s!"opaque reference execution does not support foreign leaf '{foreign.decl.name}'"
   if (← p.faultingProcs).contains name then throw "opaque reference profile rejects reachable Fault"
   let proc ← findProc p name
@@ -67,7 +67,7 @@ structure HostEntry where
 
 def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   let p := (← lowerKeys p name).declineAssembly
-  if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
+  if let some foreign := p.procs.find? (·.decl.nativeLeaf.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallable p

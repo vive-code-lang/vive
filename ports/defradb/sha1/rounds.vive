@@ -51,18 +51,10 @@ private proc sha1_accumulate in context:mutbytes offset:word value:word ok = err
   return ok
 end
 
-proc sha1_compress_portable in context:mutbytes ok = err =
-  locals a:word b:word c:word d:word e:word round:word w:word f:word k:word temp:word
-  bytes.read a context 0 u32be ?
-  bytes.read b context 4 u32be ?
-  bytes.read c context 8 u32be ?
-  bytes.read d context 12 u32be ?
-  bytes.read e context 16 u32be ?
-  set round 0
+private proc sha1_round in ring:mutbytes round:word a:word b:word c:word d:word e:word ok = err =
+  locals w:word f:word k:word temp:word
   set w 0
-next:
-  lt round 80 else finish
-  call sha1_schedule context[28,64] round w ?
+  call sha1_schedule ring round w ?
   lt round 20 -> choose middle
 middle:
   lt round 40 -> parity1 late
@@ -96,12 +88,31 @@ rotate:
   add temp temp e
   add temp temp k
   add temp temp w
-  set e d
-  set d c
-  set c b
-  call sha1_rotate c 30 ?
-  set b a
-  and a temp 0xffffffff
+  call sha1_rotate b 30 ?
+  and e temp 0xffffffff
+  return ok
+end
+
+proc sha1_compress_portable in context:mutbytes ok = err =
+  locals a:word b:word c:word d:word e:word round:word
+  bytes.read a context 0 u32be ?
+  bytes.read b context 4 u32be ?
+  bytes.read c context 8 u32be ?
+  bytes.read d context 12 u32be ?
+  bytes.read e context 16 u32be ?
+  # Five rounds rotate the working words back to their original positions.
+  set round 0
+next:
+  lt round 80 else finish
+  call sha1_round context[28,64] round a b c d e ?
+  add round round 1
+  call sha1_round context[28,64] round e a b c d ?
+  add round round 1
+  call sha1_round context[28,64] round d e a b c ?
+  add round round 1
+  call sha1_round context[28,64] round c d e a b ?
+  add round round 1
+  call sha1_round context[28,64] round b c d e a ?
   add round round 1
   jump next
 finish:

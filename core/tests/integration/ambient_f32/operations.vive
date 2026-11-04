@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/ambient_f32.vive
+
+proc evaluate in op:word a:word b:word out?:word ok = out err =
+  locals x:f32 y:f32 value?:f32
+  eq op 0 -> convert decode
+convert: call ambient_f32_from_u32 a value ?
+  jump bits
+decode: fp.from_bits x a ?
+  eq op 1 -> product integer
+product: fp.from_bits y b ?
+  call ambient_f32_mul x y value ?
+bits: fp.bits out value
+  return ok
+integer: eq op 2 -> truncate round
+truncate: call ambient_f32_trunc_i32 x out ?
+  return ok
+round: call ambient_f32_round_i32 x out ?
+  return ok
+end

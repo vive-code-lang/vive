@@ -6,12 +6,6 @@ typedef struct {
     int error;
 } IrcamInput;
 
-bool ff_vive_ircam_round_rate(uint64_t bits, uint64_t *rate)
-{
-    *rate = lrintf(av_int2float(bits));
-    return true;
-}
-
 bool ff_vive_ircam_codec(uint64_t ref, uint64_t little, uint64_t tag,
                          uint64_t *id, uint64_t *width)
 {

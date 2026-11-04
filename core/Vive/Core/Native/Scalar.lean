@@ -33,4 +33,16 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
     let fn := if p == .binary32 then "fmaf(" else "fma("
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
+/-- Operands and results are IEEE bit patterns. Check integer conversions before
+    executing them; the host's rounding mode and sticky exceptions are observable. -/
+def ambientBody (op : AmbientF32) (prototype : String) (operand : Nat → String) : String := Id.run do
+  let x := operand 0
+  let (checks, result, expr) := match op with
+    | .fromU32 => ([s!"  if ({x} > UINT32_MAX) return false;"], "a1",
+        s!"vv_ieee_bits32((float)(uint32_t){x})")
+    | .binary op => ([], "a2", scalarExpression operand id (.binary .binary32 op 0 1))
+    | .truncI32 => ([s!"  if ({x} > UINT32_C(0xcf000000) || ({x} >= UINT32_C(0x4f000000) && {x} < UINT32_C(0x80000000))) return false;"], "a1",
+        s!"(uint64_t)(int64_t)(int32_t)vv_ieee_f32({x})")
+  return String.intercalate "\n" ([prototype ++ " {"] ++ checks ++ [s!"  *{result} = {expr};", "  return true;", "}"])
+
 end Vive.Core.Native

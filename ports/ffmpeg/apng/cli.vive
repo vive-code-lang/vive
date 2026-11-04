@@ -1,4 +1,5 @@
 import extract.vive
+import ../../../core/std/rational.vive
 
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
@@ -60,18 +61,7 @@ end
 # Convergents of the continued fraction bound both fields simultaneously.
 proc apng_fraction in num:word den:word out_num?:word out_den?:word ok = out_num out_den err =
   locals n:word d:word q:word rem:word a:word b:word c:word e:word x:word y:word k:word z:word lhs:word rhs:word
-  lt 0 den ?
-  set n num
-  set d den
-gcd:
-  divmod q rem n d ?
-  set n d
-  set d rem
-  lt 0 d -> gcd reduced
-reduced:
-  set z n
-  divmod n rem num z ?
-  divmod d rem den z ?
+  call word_fraction num den n d ?
   le n 0x7fffffff ?
   le d 0x7fffffff ?
   set a 0
@@ -214,6 +204,33 @@ publish:
   return ok
 end
 
+# The encoder flushes the median of the last three repeat counts.
+proc apng_schedule_tail in a:word b:word c:word available:word count?:word ok = count err =
+  locals lo:word hi:word mid:word
+  select.lt lo a b a b
+  select.lt hi a b b a
+  select.lt mid c lo lo c
+  select.lt mid hi mid hi mid
+  select.lt count available mid available mid
+  return ok
+end
+
+# Advance repeated timestamps by one tick before recording the previous delay.
+proc apng_mux_interval in last:word next:word rate:word scale:word stamp?:word num?:word den?:word ok = stamp num den err =
+  locals at:word tick:word limit:word rem:word n?:word d?:word
+  add at last 1
+  select.lt at last next next at
+  sub tick at last
+  divmod limit rem 0xffffffffffffffff scale ?
+  le tick limit ?
+  mul tick tick scale
+  call apng_fraction tick rate n d ?
+  set stamp at
+  set num n
+  set den d
+  return ok
+end
+
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
 proc apng_mux_header in src:bytes dst:mutbytes single:word first?:word written?:word ok = first written err =
@@ -246,16 +263,30 @@ done:
   return ok
 end
 
-proc apng_mux_control in src:bytes at:word dst:mutbytes num:word den:word written?:word ok = written err =
-  locals n:word pos:word kind:word size:word
+# Repair an unspecified packet delay. The last packet inherits its predecessor
+# unless the command supplied an explicit final delay.
+proc apng_mux_control in src:bytes at:word dst:mutbytes duration:word last:word fn:word fd:word pn:word pd:word num?:word den?:word written?:word ok = num den written err =
+  locals n:word pos:word kind:word size:word a?:word b?:word freq:word
+  eq last 0 -> packet final
+packet: set freq 100000
+  call apng_fraction duration freq a b ?
+  jump encode
+final: eq fn 0 -> previous override
+override: call apng_fraction fn fd a b ?
+  jump encode
+previous: set a pn
+  set b pd
+encode:
   set n 38
   set pos 0
   call apng_copy src at dst pos n ?
-  bytes.write dst 28 u16be num ?
-  bytes.write dst 30 u16be den ?
+  bytes.write dst 28 u16be a ?
+  bytes.write dst 30 u16be b ?
   set n 26
   set kind 0x6663544c
   call png_encode_chunk dst kind n size ?
+  set num a
+  set den b
   set written size
   return ok
 end
@@ -288,4 +319,66 @@ matched:
   return ok
 invalid:
   return err
+end
+
+private proc packet_ticks in num:word den:word ticks?:word ok = ticks err =
+  locals scaled:word half:word remainder:word
+  mul scaled num 100000
+  shr half den 1
+  add scaled scaled half
+  divmod ticks remainder scaled den ?
+  return ok
+end
+
+proc apng_raw_clock in index:word rate:word scale:word pts?:word duration?:word ok = pts duration err =
+  locals bound:word r:word start:word stop:word a?:word b?:word
+  divmod bound r 184467440737095 scale ?
+  lt index bound ?
+  mul start index scale
+  add stop start scale
+  call packet_ticks start rate a ?
+  call packet_ticks stop rate b ?
+  set pts a
+  sub duration b a
+  return ok
+end
+
+# FFmpeg's demux path narrows the packet duration to signed 32 bits. A
+# nonpositive packet duration leaves the stream clock at the current PTS.
+proc apng_packet_clock in num:word den:word max_fps:word default_fps:word pts:word duration?:word next?:word ok = duration next err =
+  locals n:word d:word fps:word rem:word ticks?:word packet:word available:word
+  set n num
+  select.eq d den 0 100 den
+  eq n 0 -> fallback cap
+cap: eq max_fps 0 -> convert threshold
+threshold: divmod fps rem d n ?
+  lt max_fps fps -> fallback convert
+fallback: set n 1
+  set d default_fps
+  eq d 0 -> zero convert
+convert: call packet_ticks n d ticks ?
+  and packet ticks 0xffffffff
+  le packet 0x7fffffff -> advance zero
+zero: set packet 0
+advance: sub available 0xffffffffffffffff pts
+  le packet available ?
+  set duration packet
+  add next pts packet
+  return ok
+end
+
+proc apng_frame_bytes in width:word height:word bits:word size?:word ok = size err =
+  locals pixels:word row:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x4000000 ?
+  le height 0x4000000 ?
+  mul pixels width height
+  le pixels 0x4000000 ?
+  le bits 48 ?
+  mul row width bits
+  add row row 7
+  shr row row 3
+  mul size row height
+  return ok
 end

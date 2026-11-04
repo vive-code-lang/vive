@@ -15,11 +15,12 @@ struct point_name {
 
 struct point_field {
     struct point_name response, source;
-    size_t ordinal;
+    size_t ordinal, wire_offset;
     uint64_t selection;
 };
 
 struct point_plan {
+    struct point_name wire;
     const uint8_t *doc;
     uint8_t flags;
     uint64_t offset, limit;

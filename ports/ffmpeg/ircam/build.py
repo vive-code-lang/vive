@@ -16,4 +16,4 @@ def library(out, native, cc, runtime):
     header = HERE / "header.vive"
     demux = HERE / "demux.vive"
     return archive_exports(out, native, runtime, cc, "vive_ircam.h", "libvive_ircam.a",
-                           [(header, INPUT[:2] + OUTPUT, ()), (demux, INPUT[2:], (demux,))])
+                           [(header, INPUT[:2] + OUTPUT, ()), (demux, INPUT[2:], (demux, HERE.parents[2] / "core/std/ambient_f32.vive"))])

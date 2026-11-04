@@ -293,6 +293,8 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
     | "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln false args)) with body }] }
     | "private" :: "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln true args)) with body }] }
+    | ["private", "ambient", name, spelling] =>
+      doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.ambient ln name spelling)] }
     | "private" :: "asm" :: args =>
       let decl ← problemAt loc (RawProc.assembly ln args body)
       doc := {doc with procs := doc.procs ++ [decl]}

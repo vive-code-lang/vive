@@ -8,7 +8,7 @@ int main(int argc, char **argv) {
     }
     const char *version = argv[1], *id = argv[2];
     uint64_t priority;
-    if (!docid_text(id) || !parse_priority(argv[3], &priority)) {
+    if (!docid_text(id) || !vive_ascii_decimal((const uint8_t *)argv[3], strlen(argv[3]), UINT64_MAX, &priority)) {
         fputs("invalid document ID or maximum priority\n", stderr);
         return 2;
     }
