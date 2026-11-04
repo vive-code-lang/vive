@@ -7,6 +7,10 @@ admission separate from intended candidate admission and independent runtime
 answers. Existing normal-byte receipts retain their original pins.
 The [ordering corpus](literal-ordering.json) separately freezes complete Source
 programs, native and pure-model providers, and literal effect traces.
+The later [Fault holdout](position-faults.json) freezes six additional histories
+before literal implementation: ordinary outcomes, window preflight refusal,
+exact Reference Fault and ignored-result Fault. It is separate from the
+41-program current-admission report.
 
 ## The narrow rule
 
