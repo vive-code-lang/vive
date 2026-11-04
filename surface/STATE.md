@@ -30,12 +30,15 @@ an explicit builtin type would save only twelve of 370 source tokens (3.24%)
 in both measured tokenizers. That candidate remains unimplemented; it is not a
 Core comparison or a whole-agent efficiency result.
 
-Prioritize a careful review of nominal-domain-independent literal window
-positions. Fix their representability and evaluation/refusal obligations before
-freezing implementation tests. The optional read-only Opus max request timed
-out without a response. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
-tracks the literal-position study. Continue from `active_work` in `PROGRESS.json`
-and the [GitHub handoff](#issue-intake-and-recovery).
+The [literal-position candidate](tests/libraries/borrowed-bytes/syntax/POSITIONS.md)
+now freezes 34 Source cases with 34 independent value/refusal answers and seven
+ordering programs with nineteen literal native traces. Exact endpoint literals
+are separate from application-domain expressions; runtime range checks preserve
+their evaluation point. Neither corpus changes admission. First qualify current
+CLI behavior and the independent providers; then review paired compatibility
+before implementing. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
+tracks this work. Continue from `active_work` in `PROGRESS.json` and the
+[GitHub handoff](#issue-intake-and-recovery).
 
 ## Qualified normal read-only byte connector
 

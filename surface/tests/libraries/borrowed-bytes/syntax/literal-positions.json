@@ -1,0 +1,936 @@
+{
+  "format": 1,
+  "status": "frozen-candidate-before-checker-or-lowering-change",
+  "source_base": "00f3cff2e",
+  "provider": "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+  "contract": "POSITIONS.md",
+  "normal_profile": "scalar-0-readonly-bytes",
+  "cases": [
+    {
+      "id": "literal-unit",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..1],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "success",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "ordinary-err",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "words": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "short-root",
+          "entry": "run",
+          "hex": "",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        },
+        {
+          "id": "ignored-err",
+          "entry": "ignore",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "words": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "parenthesized-hex",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[(0x0)..((0x0_1))],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[(0x0)..((0x0_1))],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "one",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nonzero-span",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[2..3],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[2..3],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "end-is-not-count",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "end-equals-extent",
+          "entry": "run",
+          "hex": "102030",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "short-root",
+          "entry": "run",
+          "hex": "1020",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "empty-origin",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..0],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..0],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "empty-root",
+          "entry": "run",
+          "hex": "",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        },
+        {
+          "id": "nonempty-root",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empty-end",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[4..4],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[4..4],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "at-end",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        },
+        {
+          "id": "beyond-end",
+          "entry": "run",
+          "hex": "102030",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "descending",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[3..2],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[3..2],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "runtime-refusal",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "u32-last",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[4294967295..4294967295],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[4294967295..4294967295],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "tiny-root",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "u32-next",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[4294967296..4294967296],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[4294967296..4294967296],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "no-u32-truncation",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "signed-word-next",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[9223372036854775808..9223372036854775808],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[9223372036854775808..9223372036854775808],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "no-signed-wrap",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "word-last-empty",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[18446744073709551615..18446744073709551615],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[18446744073709551615..18446744073709551615],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "tiny-root",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "word-last-end",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..18446744073709551615],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..18446744073709551615],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "not-negative",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "word-last-hex",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..0xffff_ffff_ffff_ffff],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..0xffff_ffff_ffff_ffff],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "same-exact-limit",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "zero-low-tail",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:Low,mode:N)->Reply{return probe(1,input[0..last],mode);}\npub ignore(view input:Bytes,first:N,last:Low,mode:N)->Bool{ignored:=probe(1,input[0..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "literal-not-Low",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            2,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "oversized-tail",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            5,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "low-head-zero",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:Low,last:N,mode:N)->Reply{return probe(1,input[first..0],mode);}\npub ignore(view input:Bytes,first:Low,last:N,mode:N)->Bool{ignored:=probe(1,input[first..0],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "not-a-domain-error",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "low-head-one",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:Low,last:N,mode:N)->Reply{return probe(1,input[first..1],mode);}\npub ignore(view input:Bytes,first:Low,last:N,mode:N)->Bool{ignored:=probe(1,input[first..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "descending",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "typed-separate-domains",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:Low,last:N,mode:N)->Reply{return probe(1,input[first..last],mode);}\npub ignore(view input:Bytes,first:Low,last:N,mode:N)->Bool{ignored:=probe(1,input[first..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "independent-domains",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            3,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "reversed",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            3,
+            2,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "typed-first-literal-tail",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[first..1],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[first..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "whole-unit",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "dynamic-descending",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            0,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "literal-head-typed-tail",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "whole-root",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            4,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "bad-entry-domain",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            10,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "arithmetic-keeps-domain",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[first - 1..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[first - 1..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "intermediate-underflow",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            2,
+            1
+          ],
+          "ok": false,
+          "words": []
+        },
+        {
+          "id": "valid-intermediate",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            3,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arithmetic-overflow",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[first + 9..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[first + 9..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "intermediate-overflow",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            2,
+            1
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "constant-expression-context",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0 + 1..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0 + 1..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "existing-context",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            3,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "constant-expression-unresolved",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0 + 1..1],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0 + 1..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "constant-expression-not-Low",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:Low,mode:N)->Reply{return probe(1,input[0 + 1..last],mode);}\npub ignore(view input:Bytes,first:N,last:Low,mode:N)->Bool{ignored:=probe(1,input[0 + 1..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "observations": []
+    },
+    {
+      "id": "explicit-conversion-still-invalid",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:Low,mode:N)->Reply{return probe(1,input[Low(0)..last],mode);}\npub ignore(view input:Bytes,first:N,last:Low,mode:N)->Bool{ignored:=probe(1,input[Low(0)..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "observations": []
+    },
+    {
+      "id": "word-overflow",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..18446744073709551616],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..18446744073709551616],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "observations": []
+    },
+    {
+      "id": "word-overflow-hex",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0..0x1_0000_0000_0000_0000],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0..0x1_0000_0000_0000_0000],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "observations": []
+    },
+    {
+      "id": "bool-position",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[false..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[false..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "negative-position",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[-1..last],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[-1..last],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "observations": []
+    },
+    {
+      "id": "literal-budget-edge",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[0000000000000000000000000000000000000000000000000000000000000001..1],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[0000000000000000000000000000000000000000000000000000000000000001..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "64-character-exact-one",
+          "entry": "run",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "literal-budget-exceeded",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return probe(1,input[00000000000000000000000000000000000000000000000000000000000000001..1],mode);}\npub ignore(view input:Bytes,first:N,last:N,mode:N)->Bool{ignored:=probe(1,input[00000000000000000000000000000000000000000000000000000000000000001..1],mode);return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_LIMIT"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_LIMIT"
+      },
+      "observations": []
+    },
+    {
+      "id": "stored-window",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Bool{saved:=input[0..1];return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "helper-window",
+      "source": "module literal_positions;\npub domain N=0..9;\npub domain Low=2..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\nhelper(view input:Bytes)->Bool{return true;}\npub run(view input:Bytes,first:N,last:N,mode:N)->Bool{return helper(input[0..1]);}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "no-global-wide-integer",
+      "source": "module no_default; domain N=0..9; pub run()->N{return 4294967296;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "observations": []
+    },
+    {
+      "id": "no-global-inference",
+      "source": "module no_default; pub run()->Bool{unused:=1;return true;}\n",
+      "entry": "run",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "observations": []
+    }
+  ],
+  "limits": "Literal answers are authored independently of compiler output. Current-admission checks do not execute candidate programs. Pure provider observations do not establish foreign effect order;the separate native ordering family is required before adoption."
+}
