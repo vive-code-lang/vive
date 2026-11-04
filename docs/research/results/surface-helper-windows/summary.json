@@ -48,7 +48,7 @@
     }
   },
   "full_python_tests": 1123,
-  "additional_receipt_regression_groups": 8,
+  "additional_receipt_regression_groups": 10,
   "source_reference_observations": 94,
   "source_native_observations": 564,
   "manual_reference_observations": 4,
@@ -84,6 +84,7 @@
     "Temporary-output/lazy-local combinations have additional Core admission,not runtime qualification for every combination.",
     "Scripted synchronous effects and finite tests;no general resource/escaping/mutable-view or concurrency admission.",
     "Reference Fault diagnostics have no equivalent output in the native Boolean ABI.",
-    "No token-efficiency,performance,binary-size or native theorem claim."
+    "No token-efficiency,performance,binary-size or native theorem claim.",
+    "Native mutation witnesses run at O2/right guard placement;the wider runtime matrices do not imply a full mutation-mode matrix."
   ]
 }

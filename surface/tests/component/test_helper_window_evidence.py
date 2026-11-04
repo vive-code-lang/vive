@@ -84,6 +84,27 @@ class HelperWindowEvidence(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 evidence.validate_mutations(data)
 
+    def test_stripped_runtime_admission_build_and_authority_receipts_are_rejected(self):
+        for suffix in ('-build', '-check', '-grant', '-emit', '-export'):
+            data = receipt('runtime')
+            data['commands'] = [row for row in data['commands'] if not row['label'].endswith(suffix)]
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                evidence.validate_runtime(data)
+
+    def test_mutation_summary_cannot_replace_execution_receipts(self):
+        for kind in ('admission-only', 'wrong-raw-reference', 'wrong-raw-native'):
+            data = receipt('mutations')
+            if kind == 'admission-only':
+                data['commands'] = [row for row in data['commands'] if row['label'].endswith('-admit')]
+            else:
+                suffix = 'reference' if kind == 'wrong-raw-reference' else 'native'
+                row = next(row for row in data['commands'] if row['label'] == 'strip-helper-window-'+suffix)
+                answer = json.loads(row['stdout'])
+                (answer[0] if suffix == 'reference' else answer)['words'] = [1,32]
+                row['stdout'] = json.dumps(answer)
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                evidence.validate_mutations(data)
+
     def test_optimized_python_cannot_erase_receipt_validation(self):
         code = '''import gzip,json,importlib
 from pathlib import Path

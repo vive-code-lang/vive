@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Require admitted,observed counterexamples;tool failures never count as detections."""
 import argparse
+from importlib import import_module
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,8 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
+sys.path.insert(0,str(ROOT))
+evidence=import_module('surface.tests.libraries.borrowed-bytes.helpers.evidence')
 CORE=ROOT/'core'
 SYNTAX=HERE.parent/'syntax'
 
@@ -65,6 +68,7 @@ def main():
     save()
     try:
         unchanged()
+        evidence.validate_runtime(original)
         require(not subprocess.check_output(['git','diff',original['source_revision'],'HEAD','--','core','surface/compiler'],cwd=ROOT,text=True),'runtime/compiler sources differ')
         # Baseline products are ignored mutable files. Bind them to the passing receipt.
         for artifact in original['artifacts']:
