@@ -1,0 +1,24 @@
+{
+  "format": "helper-window-post-prototype-controls-1",
+  "status": "frozen-after-local-prototype-before-runtime-qualification",
+  "provenance": "Literal Source outcomes and ordering were frozen before implementation. These independent manual Core and fault-injection plans are later informed controls,not blinded or preimplementation controls.",
+  "manual_cases": [
+    {"id": "parent-extent-after-error", "entry": "manual_parent", "hex": "10203040", "inputs": [0,0,0], "ok": true, "words": [1,3]},
+    {"id": "entry-root-restored", "entry": "manual_root", "hex": "10203040", "inputs": [0,0,0], "ok": true, "words": [1,4]},
+    {"id": "nested-relative-byte", "entry": "manual_nested", "hex": "10203040", "inputs": [0,0,0], "ok": true, "words": [1,48]},
+    {"id": "outer-window-refusal", "entry": "manual_nested", "hex": "102030", "inputs": [0,0,0], "ok": false, "words": []}
+  ],
+  "core_mutations": [
+    {"id": "strip-helper-window", "case": "literal-window", "observation": "offset-byte", "edit": "Replace the single Core window actual with its bare root;keep the existing preflight guards", "require_admitted": true, "reference_detection": true, "native_detection": true},
+    {"id": "relax-ignored-success-guard", "case": "ignored-payload-guard", "observation": "guard-even-when-ignored", "edit": "Raise the selected payload's Core upper-bound guard from15to65535", "require_admitted": true, "reference_detection": true, "native_detection": true}
+  ],
+  "source_mutations": [
+    {"id": "late-argument-before-window", "case": "two-literals", "observation": "valid", "edit": "Evaluate step(mode) into a local before the first argument andwindow", "require_admitted": true, "reference_detection": false, "native_detection": true}
+  ],
+  "null_empty": {
+    "source": "module helper_null;\npub domain V=0..65535;\npub sum Reply { Err,Ok(V) }\nread_size(view input:Bytes)->Reply;\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return size(input[0..0]);}\n",
+    "observations": [{"id": "empty-origin", "hex": "", "inputs": [], "ok": true, "words": [1,0]}],
+    "native_null_input": {"ok": true, "words": [1,0], "trace": []},
+    "limits": "Null input is paired only with zero length;do not forge nonempty or maximum-sized live memory."
+  }
+}

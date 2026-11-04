@@ -40,3 +40,10 @@ An invalid Core mutation does not count as a behavioral counterexample.
 
 This is an additive source capability candidate, not a token/performance win,
 production syntax freeze, general borrow system or native-refinement theorem.
+
+Execution note: the Source values/order and review additions were frozen before
+the local checker/lowering prototype. The manual Core and mutation plans in
+`runtime-controls.json` were authored afterward, before runtime qualification.
+They are informed post-prototype controls, not part of the original baseline or
+blinded evidence. This sequencing differs from the initial manual-control plan
+above; it changes no earlier literal oracle. Keep those provenance groups explicit.
