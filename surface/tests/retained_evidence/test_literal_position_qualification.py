@@ -17,6 +17,8 @@ class LiteralPositionQualification(unittest.TestCase):
     def test_all_six_mutants_and_zero_word_public_tools(self):
         evidence.validate_mutants(read('position-mutants.json.gz'))
         evidence.validate_tools(read('position-normal-tools.json.gz'))
+        evidence.validate_mutants(read('position-asm-mutants.json.gz'))
+        evidence.validate_tools(read('position-asm-tools.json.gz'))
 
     def test_changed_oracles_false_reference_detections_and_missing_admission_refuse(self):
         for defect in ('oracle','trace-only','admission'):
