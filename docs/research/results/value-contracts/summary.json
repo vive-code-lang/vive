@@ -1,0 +1,45 @@
+{
+  "status": "passed-model-only",
+  "source_revision": "1aeba4b39dea9f69d44a26cc510a67b866f4cefb",
+  "baseline": {
+    "freeze_commit": "cb4c9c6ac",
+    "programs": 15,
+    "comparisons": 45,
+    "admitted": 32,
+    "rejected": 13,
+    "targeted_faults": 11
+  },
+  "post_model": {
+    "freeze_commit": "e97a869af",
+    "programs": 2,
+    "comparisons": 6,
+    "admitted": 5,
+    "rejected": 1,
+    "targeted_faults": 2
+  },
+  "normal_and_optimized_observations_equal": true,
+  "python": [
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 0
+    },
+    {
+      "version": "3.12.7",
+      "implementation": "CPython",
+      "optimize": 1
+    }
+  ],
+  "sources_committed_and_clean": true,
+  "commands": [
+    ".venv/bin/python tests/value_contracts/check.py --report NEW_NORMAL_PATH",
+    ".venv/bin/python -O tests/value_contracts/check.py --report NEW_OPTIMIZED_PATH",
+    ".venv/bin/python -m unittest discover -s tests -p test_value_contracts*.py -v"
+  ],
+  "substantive_review": "Astra static review accepted all baseline45 under stated contracts,found assert/optimized-mode checker defect,rechecked explicit gates and identified no remaining material blocker before additive holdouts. Root reproduced and fixed that defect;review is not execution.",
+  "limits": [
+    "Independent prospective finite model, not current Vive compiler admission or a new default.",
+    "No Core/native execution, inference, pinning/duty/concurrency coverage or physical no-copy proof.",
+    "Policies intentionally differ semantically; not an equivalent-contract performance comparison."
+  ]
+}

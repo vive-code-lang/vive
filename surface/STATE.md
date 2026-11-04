@@ -47,8 +47,13 @@ The literal checkpoint and acceptance handoff are published. The subsequent
 complete: actual resumed Opus rounds 2/3 and Astra's final independent check
 explicitly agree on the staged plan, with no remaining substantive conflict.
 The [review record](../docs/research/results/object-model/review.json) and both
-layer plans preserve current defaults. Next freeze concrete S1 policy/capture/
-pinning controls and continue bounded Surface authoring work. Core first inventories
+layer plans preserve current defaults. The first S1
+[read/identity/capture model](../docs/research/read-contract-controls.md) now passes
+45 baseline plus six separate post-model comparisons and thirteen targeted
+fault witnesses under ordinary and optimized Python. Nine regression groups
+include the optimized-interpreter false-pass correction. Receipts retain source
+`1aeba4b39`; no Surface/Core/native execution or new default follows. Next freeze
+pinning and duty histories and continue bounded Surface authoring work. Core first inventories
 existing semantic admission/native facts before choosing a useful pilot; #205
 is only a historical candidate. Whole-agent minimum 2x and improvement beyond
 it remain open. The held-out cohort is not registered or running.

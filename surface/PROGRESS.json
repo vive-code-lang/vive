@@ -296,24 +296,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "joint-transport-plan-reviewed-S1-next",
-    "summary": "Contextual literal positions and evaluation accounting are qualified;independent Astra/Opus object-model review is complete and its staged Core/Surface plan is integrated. Preserve current defaults and freeze the next bounded behavior corpus before implementation.",
+    "status": "S1-read-contract-model-qualified-pinning-and-duty-next",
+    "summary": "Joint Core/Surface transport plan is published;the first bounded S1 read/identity/capture model passes45baseline+6post-model comparisons and13targeted faults in normal/optimized Python. Current defaults and compiler admission are unchanged. Extend pinning/duty histories and real full-flow qualification next.",
     "paths": [
-      "surface/compiler/",
-      "surface/tests/libraries/borrowed-bytes/",
-      "surface/tests/cross_layer/",
-      "surface/tests/retained_evidence/",
+      "tests/value_contracts/",
+      "tests/test_value_contracts.py",
+      "tests/test_value_contracts_cli.py",
+      "docs/research/read-contract-controls.md",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze concrete S1 read/identity/capture,pinning and duty/policy cases with independent expected observations;do not infer a new default from the review.",
+      "Freeze independent pinning and duty cases after the qualified finite read/identity/capture controls;preserve policy alternatives and require real Surface/Core/native qualification before any admission change.",
       "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
       "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "ebbdd6eb93c357f7726bf0c774f4225169a90070",
+    "published_checkpoint": "3ad0e5f1b0e73ad9507f66727d0e2695aef5b8de",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2317,6 +2317,37 @@
         "atlas_local_links": 81761,
         "retained_manifest_entries_verified": 290,
         "limits": "Selected browser/layout/assets/fonts/overflow and paired reader/offline/keyboard/motion checks;static links and token contrasts. No complete accessibility audit or runtime requalification."
+      }
+    },
+    "read_contract_controls": {
+      "issue": 73,
+      "status": "qualified-independent-model-only",
+      "guide": "docs/research/read-contract-controls.md",
+      "summary": "docs/research/results/value-contracts/summary.json",
+      "source_revision": "1aeba4b39dea9f69d44a26cc510a67b866f4cefb",
+      "baseline_freeze": "cb4c9c6ac",
+      "baseline_programs": 15,
+      "baseline_comparisons": 45,
+      "baseline_admitted": 32,
+      "baseline_refused": 13,
+      "post_model_freeze": "e97a869af",
+      "post_model_programs": 2,
+      "post_model_comparisons": 6,
+      "post_model_admitted": 5,
+      "post_model_refused": 1,
+      "targeted_fault_witnesses": 13,
+      "python_regression_groups": 9,
+      "normal_optimized_observations_equal": true,
+      "specifications_changed": false,
+      "limits": "Prospective comparison policies and finite logical places;no new Vive syntax/default/admission,inference,native proof,no-copy,performance,resource/concurrency or token-efficiency result.",
+      "reader_validation": {
+        "source_base": "1aeba4b39dea9f69d44a26cc510a67b866f4cefb",
+        "contract_reader_layouts": 16,
+        "paired_reader_layouts": 16,
+        "exact_receipt_downloads": 3,
+        "atlas_pages": 463,
+        "atlas_local_links": 82114,
+        "limits": "Selected real Chromium layout/assets/font/download and paired-reader checks;not full accessibility/Safari or native qualification."
       }
     }
   },

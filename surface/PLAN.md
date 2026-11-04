@@ -31,6 +31,11 @@ The [joint object-model study](../docs/research/value-use-and-call-transport.md)
 physical transport. It corrects the blanket Rust/cross-package premise and
 keeps strict linearity, capability-governed use and current copyable values as
 controlled alternatives. No new default or production grammar is selected.
+The first [read/identity/capture controls](../docs/research/read-contract-controls.md)
+now pass 45 frozen baseline and six separately frozen post-model comparisons,
+with thirteen targeted fault witnesses. This is an independent finite model,
+not Surface admission or a native connector. Next extend pinning and duty
+histories and qualify actual source/backend observations before adopting rules.
 Preserve Core `val`/marked copies, Surface scalar/copyable-outcome snapshots and
 read-only/view permissions. Ordinary unmarked Core word formals retain their
 declared per-exit write-back/occupancy; they are not universally snapshots.

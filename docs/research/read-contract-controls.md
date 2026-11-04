@@ -66,6 +66,13 @@ relinked. They add five admissions, one rejection and two targeted fault
 witnesses. The report separates these informed post-model additions from the
 original 45; they are not blinded holdouts.
 
+The [qualification summary](results/value-contracts/summary.json) links the
+tested Git source, Python versions and scope. Complete compressed receipts for
+[ordinary Python](results/value-contracts/normal.json.gz) and
+[optimized Python](results/value-contracts/optimized.json.gz) retain every
+observation and fault witness. Both runs match and their listed model/check/test
+sources were committed and clean. This does not certify unrelated working files.
+
 This slice establishes no winning default. It has no generic inference, arbitrary
 alias graphs, atomics, concurrent schedules, pinning, linear duties or resource
 adapter. It runs neither Surface nor Core nor a native compiler. Pinning and
