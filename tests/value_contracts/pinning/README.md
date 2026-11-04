@@ -41,3 +41,26 @@ The instructions and reasons are fixture vocabulary only. These informed
 controls are not blinded holdouts, compiler evidence, an inference algorithm,
 an OS adapter, a native no-copy promise or a proof of soundness. Actual Source,
 Core and native support must be qualified separately before adopting contracts.
+
+The first finite model matches all 78 checkpoints and detects eleven targeted
+implementation faults. Four regression groups cover exact observations, model
+crashes, malformed fixtures and optimized-Python qualification. Its constructor
+imports no answer data. The first source freeze is `7cbbb0caf`.
+
+```sh
+python3 -m unittest discover -s tests -p 'test_pinning_contracts.py' -v
+python3 tests/value_contracts/pinning/check.py --report /tmp/vive-pinning.json
+```
+
+Use a new report path. The CLI verifies frozen Git data, keeps report creation
+exclusive, and reports whether its listed sources are committed and clean.
+Independent static review accepted the original observations but identified
+missing loan-only destruction, already-borrowed handle transfer and independent
+loan/unpin cases. Add those separately before claiming that coverage.
+
+Post-freeze clarifications: handle transfer does not relocate the referenced
+object's storage. `live-access` means any live pin or loan on that object.
+Explicit unpinning before destruction is this fixture's chosen protocol.
+A loan with no named pin dependency permits unpinning while the loan itself
+continues to prevent relocation, writes and destruction. Multiple simultaneous
+pin tokens for one object remain outside the reported coverage.
