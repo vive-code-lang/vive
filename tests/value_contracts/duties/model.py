@@ -7,6 +7,8 @@ MUTATIONS = {
     'exit-ignores-open-duty', 'terminal-with-live-loan', 'return-with-live-loan',
     'move-keeps-old-binding', 'all-loans-block-terminal', 'retained-error-reuses-old-binding',
     'exit-settles-returned-owner',
+    'reject-borrowed-binding-move', 'clear-returned-duty-on-error',
+    'ignore-return-instance', 'resolve-output-locally',
 }
 ARITY = {'acquire': 4, 'terminal': 5, 'move': 2, 'duplicate': 2, 'dispose': 1,
          'borrow': 2, 'drop-loan': 1, 'return-owner': 3, 'exit': 1}
@@ -62,7 +64,8 @@ class Duties:
             if 'local' in self.duties.values() and self.mutation != 'exit-ignores-open-duty':
                 return result('unsettled-duty')
             self.exited = args[0]
-            if self.mutation == 'exit-settles-returned-owner':
+            if self.mutation == 'exit-settles-returned-owner' or (
+                    self.exited == 'err' and self.mutation == 'clear-returned-duty-on-error'):
                 self.duties.clear(); self.outputs.clear()
             return result(value=self.exited)
         if op == 'drop-loan':
@@ -79,12 +82,16 @@ class Duties:
             if kind == 'ok': self.bindings[binding] = instance; self.duties[instance] = 'local'
             return result(value=dict(kind=kind, code=code))
         binding = args[0]
-        if binding not in self.bindings: return result('missing-binding')
+        if binding not in self.bindings:
+            if self.mutation == 'resolve-output-locally' and binding in self.outputs:
+                self.bindings[binding] = self.outputs[binding]
+            else: return result('missing-binding')
         instance = self.bindings[binding]
         borrowed = instance in self.loans.values()
         if op in ('move', 'duplicate'):
             destination = args[1]
             if destination in self.bindings: return result('occupied-binding')
+            if op == 'move' and borrowed and self.mutation == 'reject-borrowed-binding-move': return result('live-loan')
             if op == 'duplicate' and self.mutation != 'copy-owner': return result('not-copyable')
             if op == 'move' and self.mutation != 'move-keeps-old-binding': del self.bindings[binding]
             self.bindings[destination] = instance
@@ -97,7 +104,7 @@ class Duties:
             self.loans[loan] = instance
         elif op == 'return-owner':
             expected, output = args[1:]
-            if instance != expected: return result('wrong-instance')
+            if instance != expected and self.mutation != 'ignore-return-instance': return result('wrong-instance')
             if borrowed and self.mutation != 'return-with-live-loan': return result('live-loan')
             if output in self.outputs: return result('occupied-output')
             del self.bindings[binding]

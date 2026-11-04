@@ -66,3 +66,8 @@ different. General naming/reacquisition combinations are not qualified here.
 Independent static review accepted the original outcomes but identified missing
 live-borrower moves, returned duties on error exits, exact return-instance and
 pre-exit output-namespace checks. Freeze those additions separately.
+
+Those three informed post-model histories were frozen at `3df74314c` after
+baseline model `26aa69f56`. Their thirteen checkpoints now pass and distinguish
+four additional targeted faults. Receipts retain the original 56 and later
+13 separately. These are not blinded or original preimplementation cases.

@@ -17,6 +17,8 @@ class DutyContracts(unittest.TestCase):
         report = qualify()
         self.assertEqual(report['checkpoints'], 56)
         self.assertEqual(len(report['controls']), 14)
+        self.assertEqual(report['post_model_holdouts']['checkpoints'], 13)
+        self.assertEqual(len(report['post_model_holdouts']['controls']), 4)
 
     def test_crash_and_bad_fixtures_are_tool_failures(self):
         with patch.object(Duties, 'apply', side_effect=RuntimeError('broken model')):
