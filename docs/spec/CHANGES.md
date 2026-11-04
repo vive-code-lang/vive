@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.79 - inferred Core requirements
+
+VC-007 and VC-019 admit unannotated generic operations when their concrete callers satisfy the inferred duties. Declarations expose those duties and distinguish an ordinary default from an exact binding. Existing explicit bounds still constrain all callers. VC-008 identifies a refused shared element independently of worker mobility. Surface scalar-0 supplies concrete calls through the same ABI.
+
 ## 0.1-draft.77 - contextual byte-window positions
 
 S-LIBRARY-003 admits exact literal endpoints in normal Source without assigning
@@ -1889,3 +1893,5 @@ Interface review at `9dbefbed0c45cd942b65196552c7b795589418f3`: Reviewed typed a
 Interface review at `9d45eef0709a2c78a67d60d2c8d435ccca307fbd`: Reviewed behavior-preserving cleanup of checked Surface program/provider interfaces, Core loop emitters and shared byte lane matching. Core and Surface admission, signatures and host authority stay compatible.
 
 Interface review at `460ef0c327f0155e24c9d2eb1840755384836c36`: Reviewed shared certified fact transfer, direct formal projection, literal-mode wrappers and native build declarations. Existing Core and Surface signatures, refusal behavior and generated code are preserved.
+
+Interface review at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`: Reviewed VC-007, VC-008 and VC-019 for inferred predicates, worker refusals, exact dispatch and source declaration queries. Surface retains its concrete calling convention.

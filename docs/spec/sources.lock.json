@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "460ef0c327f0155e24c9d2eb1840755384836c36",
+  "reviewed_commit": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -200,6 +200,24 @@
     },
     {
       "path": "core/Vive/Core/CLayout.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/Reachable.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/Predicate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/Graph.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/Sites.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/Closure.lean"
     },
     {
       "path": "core/Vive/Core/Disposal.lean"
@@ -2299,5 +2317,5 @@
       "path": "core/Vive/Analysis/FactRules.lean"
     }
   ],
-  "review_reason": "Reviewed shared certified fact transfer, direct formal projection, literal-mode wrappers and native build declarations. Existing Core and Surface signatures, refusal behavior and generated code are preserved."
+  "review_reason": "Reviewed VC-007, VC-008 and VC-019 for inferred predicates, worker refusals, exact dispatch and source declaration queries. Surface retains its concrete calling convention."
 }
