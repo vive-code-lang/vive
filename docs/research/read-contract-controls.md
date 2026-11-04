@@ -9,7 +9,7 @@ The [corpus and reproduction guide](../../tests/value_contracts/README.md)
 freezes 15 programs and 45 comparisons at `cb4c9c6ac`, before the separate finite
 model. It records exact admission/reasons, typed values, ordered writes and
 caller state. The model matches all 45 and detects eleven deliberately wrong
-implementations; eight regression groups include malformed fixtures, model
+implementations; nine regression groups include malformed fixtures, model
 crashes, optimized-interpreter checks and report overwrite refusal.
 These are finite model results, not new Vive syntax, compiler admission,
 inference, native safety or physical no-copy guarantees.
@@ -58,6 +58,13 @@ optimized-Python checker weakness. Root reproduced a false pass with assertions
 disabled and observations erased. Explicit checked exceptions and a real
 `python -O` regression now prevent that pass. The literal corpus is unchanged;
 the earlier ordinary-mode comparison remains a finite development observation.
+
+Two later controls were frozen at `e97a869af` after baseline model `71209276d`.
+Their six comparisons preserve a no-write interval even for a same-value write,
+and preserve the captured cell when a returned loan's original record is later
+relinked. They add five admissions, one rejection and two targeted fault
+witnesses. The report separates these informed post-model additions from the
+original 45; they are not blinded holdouts.
 
 This slice establishes no winning default. It has no generic inference, arbitrary
 alias graphs, atomics, concurrent schedules, pinning, linear duties or resource

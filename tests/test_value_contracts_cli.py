@@ -21,6 +21,7 @@ class ReadContractCLI(unittest.TestCase):
             self.assertEqual(report['status'], 'passed-model-only')
             self.assertIs(report['corpus_matches_frozen_git'], True)
             self.assertEqual(report['policy_comparisons'], 45)
+            self.assertEqual(report['python']['optimize'], 1)
             refused = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn('report already exists', refused.stderr)

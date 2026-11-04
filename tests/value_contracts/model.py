@@ -11,6 +11,7 @@ MUTATIONS = {
     'stable-freezes-pointees', 'stable-freezes-unrelated', 'stable-ends-too-late',
     'allow-expired-loan', 'reject-all-result-loans', 'forget-identity',
     'ignore-link-field-freeze', 'allow-global-retention',
+    'result-loan-follows-link', 'allow-same-value-write',
 }
 FIELDS = {'word', 'link', 'cell-A', 'cell-B', 'unrelated'}
 STAGES = {'before': 'before', 'arguments': 'later-argument',
@@ -55,14 +56,15 @@ def validate(program, initial):
     if phase != 'after': raise ValueError('missing complete call')
 
 
-def refusal(program, policy, mutation):
+def refusal(program, policy, mutation, initial):
     phase = 'before'
+    shadow = dict(initial)
     for op, *args in program:
         if op == 'bind': phase = 'arguments'
         elif op == 'call': phase = 'callee'
         elif op == 'return': phase = 'after'
-        elif op == 'write' and policy == 'stable-shallow':
-            _, target, _ = args
+        elif op == 'write':
+            _, target, value = args
             active = phase in ('arguments', 'callee')
             if mutation == 'stable-starts-at-call': active = phase == 'callee'
             if mutation == 'stable-ends-too-late': active = phase != 'before'
@@ -70,7 +72,10 @@ def refusal(program, policy, mutation):
             if mutation == 'ignore-link-field-freeze': footprint.remove('link')
             if mutation == 'stable-freezes-pointees': footprint |= {'cell-A', 'cell-B'}
             if mutation == 'stable-freezes-unrelated': footprint.add('unrelated')
-            if active and target in footprint: return 'write-during-stability'
+            if mutation == 'allow-same-value-write' and value == shadow[target]: active = False
+            if policy == 'stable-shallow' and active and target in footprint:
+                return 'write-during-stability'
+            shadow[target] = value
         elif op == 'escape':
             target, destination = args
             if destination == 'global' and mutation != 'allow-global-retention':
@@ -87,7 +92,7 @@ def execute(program, policy, initial, mutation=None):
     if mutation is not None and mutation not in MUTATIONS: raise ValueError('unknown mutation')
     validate(program, initial)
     state = dict(initial)
-    reason = refusal(program, policy, mutation)
+    reason = refusal(program, policy, mutation, initial)
     if reason:
         return dict(accepted=False, reason=reason, observations=[], writes=[], state=state)
     observations, writes = [], []
@@ -112,5 +117,9 @@ def execute(program, policy, initial, mutation=None):
         elif op == 'escape' and args[1] == 'result':
             loan = ((param, 'word') if args[0] == 'param' else
                     (scratch, 'word') if args[0] == 'scratch' else (state, param['link']))
-        elif op == 'read-loan': observations.append([op, loan[0][loan[1]]])
+            if args[0] == 'pointee' and mutation == 'result-loan-follows-link':
+                loan = (state, 'follow-link')
+        elif op == 'read-loan':
+            key = state['link'] if loan[1] == 'follow-link' else loan[1]
+            observations.append([op, loan[0][key]])
     return dict(accepted=True, reason=None, observations=observations, writes=writes, state=state)

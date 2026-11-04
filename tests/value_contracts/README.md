@@ -85,3 +85,12 @@ erasing observations. Explicit `QualificationError` checks now replace those
 assertions; the optimized-interpreter regression must reject that mutant.
 Ordinary-mode observations were unaffected. This is a checker correction, not a
 change to the corpus or a compiler result.
+
+## Additive post-model controls
+
+`holdouts.json` was frozen separately at `e97a869af`, after the baseline model
+`71209276d`. Its two programs add six comparisons: a same-value write still
+violates stability, and a captured pointee loan retains its original cell after
+the caller relinks. These are informed post-model additions, not blinded tests
+or part of the original 45. They pass five admissions and one rejection, and
+detect two additional targeted faults. The report keeps both groups separate.

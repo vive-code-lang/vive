@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from value_contracts.check import CORPUS, canonical, compare, qualify
+from value_contracts.check import CORPUS, HOLDOUT, canonical, compare, qualify
 from value_contracts.model import execute
 
 
@@ -12,6 +12,16 @@ class ReadContracts(unittest.TestCase):
         self.assertEqual(report['status'], 'passed-model-only')
         self.assertEqual(len(report['controls']), 11)
         self.assertEqual(report['admitted'], 32)
+        self.assertEqual(len(report['post_model_holdouts']['controls']), 2)
+        self.assertEqual(report['post_model_holdouts']['admitted'], 5)
+
+    def test_post_model_loan_captures_cell_before_relink(self):
+        case = next(c for c in HOLDOUT['cases'] if c['id']=='VCREAD-017-captured-pointee-origin')
+        for policy in CORPUS['policies']:
+            with self.subTest(policy=policy):
+                row = compare(case, policy, corpus=HOLDOUT)
+                self.assertEqual(row['actual']['observations'], [['read-loan', 101]])
+                self.assertEqual(row['actual']['state']['link'], 'cell-B')
 
     def test_bool_identity_is_not_an_integer(self):
         self.assertNotEqual(canonical([True]), canonical([1]))
