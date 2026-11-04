@@ -19,8 +19,9 @@ macro_rules! trace {
         let valid = if !accepted { cap == before }
             else if $mode == 0 { cap >= t.len().checked_add(bound).unwrap() }
             else if $mode == 2 { cap >= t.len() }
-            else if bound > before { cap == before }
-            else { cap >= bound.max(t.len()) };
+            // Rehashing can recover tombstones and raise reported usable
+            // capacity even when the backing allocation shrinks.
+            else { cap >= bound.min(before).max(t.len()) };
         let mut h = [accepted as u64, valid as u64, t.len() as u64].into_iter()
             .fold(7u64, |h, x| h.wrapping_mul(33).wrapping_add(x));
         for i in 0..=$n { h = h.wrapping_mul(33).wrapping_add(($has)(&t, &i) as u64); }
