@@ -40,3 +40,29 @@ The same bookkeeping needs distinct actual contracts for SSH, files, sockets,
 transactions, cursors and other RP families. Keep the SSH example and every
 profile intact; never infer that an actual close error necessarily consumed or
 retained its resource. The selected adapter must establish that outcome.
+
+The original freeze is `d3f7c7b60`. Its finite model matches all 56 checkpoints
+and detects fourteen targeted implementation faults. Four regression groups
+exercise literals, crashes/malformed fixtures, ordered events and optimized
+Python's handling of an erased error-zero observation.
+
+```sh
+python3 -m unittest discover -s tests -p 'test_duty_contracts.py' -v
+python3 tests/value_contracts/duties/check.py --report /tmp/vive-duties.json
+```
+
+Use a new report path. Source provenance and frozen bytes are checked by the
+same explicit-failure harness as pinning. Errors are not mutation witnesses.
+
+Post-freeze clarification: `return-owner` transfers custody immediately; that
+output remains the enclosing caller's duty on either represented exit. Output
+names are in a separate namespace and are never locally callable bindings.
+A retained replacement must name a currently vacant local slot, different from
+the still-occupied input slot at preflight. Names need not be globally unique
+forever. Acquisition preflight rejects occupied local slots or currently active
+instance identities before an adapter event; an admitted acquisition error is
+different. General naming/reacquisition combinations are not qualified here.
+
+Independent static review accepted the original outcomes but identified missing
+live-borrower moves, returned duties on error exits, exact return-instance and
+pre-exit output-namespace checks. Freeze those additions separately.
