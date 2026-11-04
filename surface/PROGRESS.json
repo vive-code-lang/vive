@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S4-contextual-literal-positions-qualified",
-    "summary": "Normal Source literal byte-window endpoints are qualified through actual tools,Core admission,Reference/native histories and admitted translation mutants. Continue object-model peer review and held-out task preparation.",
+    "status": "joint-transport-plan-reviewed-S1-next",
+    "summary": "Contextual literal positions and evaluation accounting are qualified;independent Astra/Opus object-model review is complete and its staged Core/Surface plan is integrated. Preserve current defaults and freeze the next bounded behavior corpus before implementation.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -307,12 +307,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish the scheduled Opus/Astra object-model review before publishing research-driven Core/Surface plan adjustments.",
-      "Prepare matched held-out whole-agent tasks with equivalent Core library access;preserve the minimum2x gate and continue beyond it."
+      "Freeze concrete S1 read/identity/capture,pinning and duty/policy cases with independent expected observations;do not infer a new default from the review.",
+      "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
+      "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1a2b5d3dc",
+    "published_checkpoint": "ebbdd6eb93c357f7726bf0c774f4225169a90070",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2281,6 +2282,22 @@
         "atlas_local_links": 76359,
         "limits": "Two new documentation pages in both themes and four widths; selected layout/assets/fonts/overflow checks only."
       }
+    },
+    "object_model_research": {
+      "issue": 301,
+      "status": "explicit-joint-agreement-on-staged-plan",
+      "research": "docs/research/value-use-and-call-transport.md",
+      "evidence": "docs/research/object-model-controls.md",
+      "core_plan": "core/design/value-transport-plan.md",
+      "review": "docs/research/results/object-model/review.json",
+      "final_core_source_review": "ebbdd6eb93c357f7726bf0c774f4225169a90070",
+      "opus_final_rounds": [
+        2,
+        3
+      ],
+      "critical_blockers": [],
+      "source_semantics_changed_by_research": false,
+      "limits": "No default,ABI adoption,native proof,performance victory,unique optimum or whole-agent2x. Required versus optional facts,declared variants,marked versus ordinary inputs,and specified lifecycle effects remain distinct."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

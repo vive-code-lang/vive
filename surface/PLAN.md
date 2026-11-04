@@ -12,9 +12,9 @@ tool/edit/zero-word export checks. All 1,090 Python tests and affected Core
 conformance pass. Paired draft.77/contract88 preserves Core's existing window
 ABI, native-module selection and separate private assembly authority.
 
-Continue the final independent object-model review before publishing its
-research-driven plan adjustments. Prepare the held-out task gate in parallel;
-the minimum whole-agent 2x target remains open. The separate implicit read-only
+The independent object-model review is complete; the staged action plan below
+incorporates both reviewers' corrections. Prepare the held-out task gate in
+parallel; the minimum whole-agent 2x target remains open. The separate implicit read-only
 access spelling remains unselected: its 3.24% source saving is a development
 diagnostic, not the main efficiency strategy.
 
@@ -24,6 +24,71 @@ regression groups cover unknown usage, failed attempts, zero successes, stale
 declared revisions, model/family/mode reporting and exact ratio gates. No model
 cohort or general three-policy object-model evaluator is delivered by that tool;
 freeze actual tasks, matched libraries and independent graders before running S3.
+
+### Value-use contracts and call transport
+
+The [joint object-model study](../docs/research/value-use-and-call-transport.md) separates data-type inference, semantic use and
+physical transport. It corrects the blanket Rust/cross-package premise and
+keeps strict linearity, capability-governed use and current copyable values as
+controlled alternatives. No new default or production grammar is selected.
+Preserve Core `val`/marked copies, Surface scalar/copyable-outcome snapshots and
+read-only/view permissions. Ordinary unmarked Core word formals retain their
+declared per-exit write-back/occupancy; they are not universally snapshots.
+Task-cost and repair evidence informs new defaults; an explicit owner policy decision
+precedes compatibility changes. Exact duty discharge concerns represented exits,
+not eventual release under nontermination or process death.
+Take transfers an existing obligation without duplicating it; specified transfer,
+lifecycle and cleanup effects remain. Stable reading is not a physical no-copy
+guarantee, and Reference/native equivalence remains a qualification obligation
+under matched declared observation/profile contracts, not a new theorem.
+Reuse current `view`/`edit`/`take` contracts where appropriate; do not add a
+register/memory annotation merely to serve backend placement.
+
+| Phase | Surface action | Exit / falsifier |
+| --- | --- | --- |
+| S1 | Freeze identity/capture, shallow/deep observation, callback mutation, pinned-place and linear-duty cases | Independent values, accepted/refused sets, lifecycle traces and ignored-result checks; preserve SSH and every resource profile |
+| S2 | Lower one justified candidate through existing Core facts | Same declared semantics and outcomes; an optimizer miss supplies checked baseline code, not a different source meaning |
+| S3/G2 | Compare strict/capability/current controls and complete Surface/Core tasks separately | Cold/reuse teaching, setup, contexts, edits, repairs and validation; both minimum ratios at most 0.50 plus registered success criteria |
+| S4/G3 | Publish required inferred boundary promises and track semantic versus optional dependencies | Recheck required promises; drop/revalidate stale optional facts and retain checked baseline code; optional fact loss cannot alter source admission |
+| S5 | Qualify opaque callbacks, loans, async operation custody and real adapters incrementally | Cancellation request, quiescence, target completion and buffer reuse remain distinct; exact authority and outcome histories |
+| S6 | Compare layouts, carriers and shared bodies within qualified profiles | Matched complete clients and useful native/compile/retained-root costs; no mandatory runtime or new source ABI class |
+
+Required promises may be explicit, or inferred locally then published/pinned
+and checked on every body change. Keep semantic copy/discard/settlement facts
+distinct from physical bit movement. Type capabilities and effects can constrain
+operation typing even though ABI/profitability never determine it. Do not promise
+one forward/backward pass solves arbitrary inference.
+Required private mode inference follows semantic body constraints; optional
+optimizer success must not decide acceptance. A caller using body-derived
+optimization facts still needs invalidation after those facts change, even when
+the public API fingerprint stays identical.
+Core's current ScalarInputs.checkCalls/preserves body-derived admission is an
+existing closed-graph mechanism. Inventory its required promises/recheck
+dependencies before introducing separately checked callers; do not mislabel it
+as optional native optimization or a current defect.
+
+A read permission is not automatically a snapshot or a temporal freeze. Compare
+the exact object/place and interval, valid origins, shallow representation and
+access through indirections. Preserve callbacks, address observations, atomic/
+volatile accesses, preflight, ordinary errors, Faults, payload guards and partial
+effects. Nominal nonmovability versus per-state/place pinning remains open.
+Keep policy-choice comparisons distinct from equivalent-contract optimization:
+rejecting an old callback or changing what a read observes changes semantics.
+
+The optional acceptance accountant is currently the fixed Surface/direct-Core
+pair, not a general three-policy evaluator; future policy and cold/reuse arms
+need separate identities. Qualify capabilities and independent graders before
+registering the held-out cohort. A finite abstract solver replay or shorter
+isolated source form closes neither S3 nor the whole-agent target.
+
+The [Core companion plan](../core/design/value-transport-plan.md) inventories existing promotion before adding passes.
+Any new flow-sensitive extension needs a useful current-Core opportunity and
+justified total cost, not more facts alone. Full application parity/deployment
+stays S7/G6; actual grammar, semantic or ABI adoption still requires both specs
+and the shared compatibility contracts to be reviewed.
+
+Declared foreign/representation and explicit target-profile contracts remain
+semantic inputs, distinct from inferred ABI classification or profitability.
 
 ### Historical normal-byte and spelling checkpoint
 

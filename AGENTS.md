@@ -82,6 +82,14 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 - `docs/README.md`: documentation map. Put new cross-layer language/compiler/runtime research in `docs/research/`, with source pins, evidence limits and links to the relevant development phases. Keep layer-specific contracts and checkpoints beside their code, and preserve historical experiment bundles with their raw evidence.
 - `docs/research/async-operation-contracts.md`: Nuclei source review and independent Opus 5.5 xhigh critique. Sequence S1 contract histories, S5 scripted then real adapter tests, and S6 optional runtime trials after current S2 collection work. No general async implementation or mandatory runtime is implied.
 
+- `docs/research/value-use-and-call-transport.md`: independent Astra/Opus review,
+  resolved corrections and retained controls; `core/design/value-transport-plan.md`
+  and `surface/PLAN.md` map the staged work. Preserve Core marked/`val` copies,
+  ordinary formal write-back/occupancy and Surface snapshots. Required semantic
+  admission facts differ from optional optimization summaries. No new default,
+  native theorem, unique optimum or whole-agent gain follows; #205 is a candidate
+  to re-inspect, not a mandatory priority.
+
 - `docs/research/future.md`: deferred owner-requested leads. Revisit FR-001 (ra-jit-style incremental compilation and live updates) after feature completion and the required performance/size gates; it is not an active backend commitment.
 - `./surface/vive`, `surface/compiler/`, `surface/TESTING.md`, `surface/STATE.md`: scalar-0 development frontend, independent tests and crash recovery. It emits checked Core for bounded nonnegative domains, Bool, local inference, control flow and acyclic calls. The bounded normal read-only byte connector adds one explicit synchronous input, whole-root helpers and checked half-open Core call windows; read `surface/tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md` for its separate tool/host/runtime/declaration qualification and limits. `surface/tests/integration.py` requires real Core/reference/native execution; `docs/spec/results/surface-scalar.json` records finite evidence. Broader S0/resources/concurrency/host/traversal and agent-token gates remain open. Root `./vive` remains the separate numeric control. Read the profile limits before running candidate examples.
 

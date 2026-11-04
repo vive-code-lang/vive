@@ -37,10 +37,16 @@ native-module/assembly capabilities and reviewed source pin `129dfc3d`.
 Core admission/ABI and nonliteral inference are unchanged by the Surface rule;
 the explicit old-refusal supersession retains the raw/internal control.
 
-Publish this focused checkpoint and its acceptance handoff, then continue the
-scheduled object-model review and held-out task preparation. Whole-agent minimum
-2x and improvement beyond it remain open. The private deferred Opus process is
-not a completed review; inspect its actual result before adjusting either plan.
+The literal checkpoint and acceptance handoff are published. The subsequent
+[joint object-model review](../docs/research/value-use-and-call-transport.md) is
+complete: actual resumed Opus rounds 2/3 and Astra's final independent check
+explicitly agree on the staged plan, with no remaining substantive conflict.
+The [review record](../docs/research/results/object-model/review.json) and both
+layer plans preserve current defaults. Next freeze concrete S1 policy/capture/
+pinning controls and continue bounded Surface authoring work. Core first inventories
+existing semantic admission/native facts before choosing a useful pilot; #205
+is only a historical candidate. Whole-agent minimum 2x and improvement beyond
+it remain open. The held-out cohort is not registered or running.
 
 ### Historical S4 syntax-cost controls
 
