@@ -132,6 +132,27 @@ The repaired observer resolves specialized names through exact original source
 anchors, using the existing word-Fault validator. It checks the complete source
 procedure/location set and exact diagnostic; the frozen Fault answers are unchanged.
 
+### Qualified preimplementation runtime baseline
+
+Clean receiver `a6252b9dc` passes 54 generated-Source Reference observations and
+324 native observations, plus ten Reference / sixty native histories from the
+manual Core controls. Twenty-four observer controls pass first. Both emitters,
+O0/O2/fatal ASan/UBSan, both guard-page edges, native traces, unchanged input
+bytes, false-output sentinels and exact source-anchored Faults are covered.
+All 29 generated/manual programs admit through current Core.
+
+The [lossless retained bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz)
+contains 649 process receipts and all 29 actual Reference input tapes, with
+Source, provider, emitted Core/map and C export evidence. It occupies 43,589
+bytes compressed. Four corruption-test groups reject missing histories or
+inputs, altered answers/traces, weakened sanitizers, erased/mislocated Faults
+and false candidate-phase claims. The first runtime attempt stays failed.
+
+This qualifies the currently admitted forms only. New literal-only windows,
+mixed-domain literals and wide constants still need candidate implementation
+and fresh qualification. The manual wide controls establish existing Core
+behavior, not generated Surface support or a new performance result.
+
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
 execution with input at both guard-page edges. Keep the independently authored

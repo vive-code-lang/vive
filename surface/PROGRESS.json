@@ -307,9 +307,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Run and retain current normal CLI successes/refusals for both frozen corpora on a recorded Core-tool build.",
-      "Qualify the independent value/refusal and native ordering baselines before checker changes;preserve any failed attempts.",
-      "Coordinate paired S-LIBRARY-003/VC-005 review before admitting literal positions;no change to raw/internal controls or numeric defaults."
+      "Review paired S-LIBRARY-003/VC-005 compatibility and implement only contextual normal-Source literal positions.",
+      "Qualify all frozen candidate values/refusals,exactFaults,ordering,normaltool/edit/freshness and wrong-translation controls before publication.",
+      "Preserve raw/internal controls,numeric-default limits and existing native/host obligations;no newruntime or ABI."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2233,7 +2233,21 @@
         "retained_evidence_groups": 4,
         "diagnostic_correction": "surface/tests/libraries/borrowed-bytes/syntax/position-corrections.json"
       },
-      "runtime_qualification": "not-run",
+      "runtime_qualification": {
+        "status": "passed-current-baseline-only",
+        "receiver": "a6252b9dc",
+        "report": "docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz",
+        "source_reference": 54,
+        "source_native": 324,
+        "manual_core_reference": 10,
+        "manual_core_native": 60,
+        "observer_controls": 24,
+        "commands": 649,
+        "actual_core_admissions": 29,
+        "complete_reference_tapes": 29,
+        "retained_evidence_groups": 4,
+        "failed_attempt": "8c68ae654 observer assumed obsolete Fault shape;expected semantic anchors unchanged"
+      },
       "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption"
     }
   },
