@@ -312,7 +312,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "928bebed4c97fe9a7f57682a05b4cbe41a7a5b1d",
+    "published_checkpoint": "1a2b5d3dc",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2262,6 +2262,17 @@
         "invalid_edit_refusals": 2,
         "retained_evidence_groups": 13
       }
+    },
+    "acceptance_preparation": {
+      "issue": 76,
+      "status": "accounting-qualified-registration-unrun",
+      "guide": "surface/authoring/acceptance/README.md",
+      "protocol": "surface/authoring/acceptance/REGISTRATION.md",
+      "implementation": "surface/authoring/acceptance/accounting.py",
+      "synthetic_tests": 16,
+      "independent_review": "Astra static inspection found no blocker after concrete record/provenance/reporting fixes;root executed all16 tests.",
+      "scope": "Fixed Surface/direct-Core pair,conditional arithmetic only. No model calls,held-out task roster,behavior attestation or language acceptance result.",
+      "paired_spec_disposition": "No grammar,semantics,ABI,admission or shared contract changes;both specs and compatibility contracts remain unchanged."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -1,0 +1,90 @@
+# Register before generating
+
+**Draft protocol; no acceptance cohort is registered here.** This extends
+[the published token target](../../TOKENS.md), preserving the previous pilots
+as development studies. Exact tasks and settings must be frozen before the
+first accepted measurement request; an accountant pass cannot supply that freeze.
+
+## Capability and oracle readiness
+
+Use 24 independent tasks, initially allocating four slots to each family below.
+The table identifies coverage obligations, not final tasks or hidden answers.
+An independent task author must select concrete inputs, expected observations,
+misuse refusals and repairs without looking for favorable language ratios.
+
+| Family | Coverage the task author must preserve | Current boundary to review |
+| --- | --- | --- |
+| Scalar/domains | Checked arithmetic, control flow, nominal distinctions and helper composition | Normal scalar/copyable-outcome profile; fixed transport limits |
+| Records/collections | Useful client composition, allocation refusal, relocation and final custody | Bounded explicit collection instances; no assumption of general Surface generics |
+| Resource protocols | Success/error cleanup, partial effects, wrong-instance duties and fallible finalization | Synchronous scoped profiles; include SSH alongside other relevant resource examples |
+| Concurrent work | Disjoint/overlapping access, child results, cancellation versus quiescence | General Surface concurrency remains an integration prerequisite |
+| Foreign/query integration | Exact grants, byte windows, malformed results, alias/publication and context discovery | Qualified word/read-only byte connectors; richer host contracts remain separate |
+| Maintenance | Imported dependency edits, invalid contracts, stale revisions and behavioral repairs | Actual context/edit tools and independent full-flow acceptance |
+
+For each selected task, qualify independently authored Surface and idiomatic
+direct-Core controls through actual admission, Reference and appropriate native
+profiles. Also qualify wrong-result/guard/order/custody mutations. Give both
+treatments equivalent libraries, setup and target capabilities. Review direct
+Core for avoidable verbosity; generated Surface lowering is not that control.
+
+Do not run the broad acceptance cohort until every registered task has a usable
+grader and required capability. If a capability is unavailable before any model
+request, record readiness as blocked and continue implementation or a separately
+named development study. If a defect emerges during the cohort, retain all
+failures and consumed usage; stop and register a separately labeled cohort after
+repair. Never remove the losing task or silently modify its oracle/primer.
+
+## Freeze the experiment
+
+Retain a reviewed Git revision and explicit paths for tasks, hidden tests,
+handwritten controls, library contracts, primers, tools and the grader. Specify
+which facts each agent may retrieve; grader answers and handwritten solutions
+must not be included in its task context. Publish them after the study when
+appropriate for reproducibility. Keep credentials and private board history out
+of prompts and retained artifacts.
+
+Register model/provider IDs, observable version/settings, effort, CLI/API
+versions, tokenizer versions, repetitions and deterministic run ordering.
+Alternate treatment order within paired tasks and disclose residual drift;
+a named provider model is not an attestation of immutable weights. Preregister
+success floors, all attempt/token/time budgets and stop rules. Retain every
+attempt and the exact model-visible material, including repeated repair context.
+
+Choose a cold-start policy and explicit finite reuse counts. Charge task-specific
+declarations, adapters, context retrieval and tool output wherever incurred.
+Separate shared library implementation costs and API exposure consistently.
+Adapters may expose a contract, not precompute one treatment's task. Do not hide
+source/setup in an unlimited prelude or multiply independent small savings.
+
+## Grade before counting a success
+
+Record first parse, semantic/admission and independent behavior successes
+separately. A zero compiler exit is not a completed task. Require the same
+values, ordinary outcomes, modeled traps/Faults, publication, resource effects
+and permitted schedule observations in both treatments. Retain relevant native
+sanitizers and real adapter evidence separately from a scripted model.
+
+Grader infrastructure failures, invalid host calls, provider errors, compiler
+defects and language refusals need distinct records. An infrastructure limit is
+not a type verdict. Failed attempts and timeouts stay in cost totals. An
+unobservable final meter leaves accounting incomplete; it never becomes zero.
+Preserve source/tool pins and actual command receipts for replay.
+
+## Report without hiding the difficult cases
+
+Run [the accountant](accounting.py) only after independently auditing the supplied
+records. Publish every task, family, model and repetition, successful-pair ratios,
+failure-inclusive totals, success sets, first successes, repairs and undefined
+values. Do not pool model configurations to conceal a regression.
+
+Preregister paired uncertainty analysis and its sampling unit. Repeated attempts
+on one task are not independent tasks; model configurations and task families
+are separate strata. Small finite samples do not establish worldwide or
+population superiority. Match compilation, runtime, safety and deployed-feature
+guards separately. A source-token win establishes neither faster native code
+nor a smaller complete deployment.
+
+S3/G2 remains open until the actual registered study meets both minimum 0.50
+ratios and its independent success/behavior criteria. Reaching that floor starts
+the next improvement cycle. Rust/C++/Python/Mojo comparisons and S7 application
+parity need their own strong controls; Core-only results do not establish them.

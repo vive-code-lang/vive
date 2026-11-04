@@ -55,6 +55,13 @@ Recovered features and guarantees in [FEATURES.md](FEATURES.md) may not silently
 
 ## Study protocol
 
+The [acceptance preparation](authoring/acceptance/README.md) separates registration,
+capability readiness and failure-inclusive arithmetic from the historical pilot.
+Its accountant has synthetic regression controls; no held-out cohort or language
+acceptance result is implied. Freeze actual tasks, models and independent graders
+using the [registration protocol](authoring/acceptance/REGISTRATION.md) before any
+acceptance requests.
+
 Start with a six-task development pilot. Before the held-out run, freeze 24 independent tasks across scalar/domain work, records/owned collections, resource protocols, concurrent work, foreign/query integration and maintenance. Include successful programs and repairs of invalid programs. Cover multiple resource profiles and both ordinary and failure/cancellation paths.
 
 Use at least two pinned model configurations and their named, versioned tokenizers. Record exact prompts, API summaries, tools, settings, dates, repetitions, run ordering and the Git revisions of independent tests. Keep task selection and budgets independent of which notation wins. Preserve the familiar/compact/structured authoring comparison over the same semantics.

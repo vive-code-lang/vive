@@ -18,6 +18,13 @@ the minimum whole-agent 2x target remains open. The separate implicit read-only
 access spelling remains unselected: its 3.24% source saving is a development
 diagnostic, not the main efficiency strategy.
 
+The [acceptance preparation](authoring/acceptance/README.md) now separates cohort
+registration/readiness from failure-inclusive arithmetic. Sixteen synthetic
+regression groups cover unknown usage, failed attempts, zero successes, stale
+declared revisions, model/family/mode reporting and exact ratio gates. No model
+cohort or general three-policy object-model evaluator is delivered by that tool;
+freeze actual tasks, matched libraries and independent graders before running S3.
+
 ### Historical normal-byte and spelling checkpoint
 
 The [bounded normal read-only byte connector](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
