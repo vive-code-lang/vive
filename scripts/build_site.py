@@ -167,6 +167,9 @@ def build():
     sources += sorted((ROOT / 'docs').glob('*.md'))
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
+    # Cross-layer research links to the canonical Core plan and its companion.
+    sources += [ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
+                ROOT / 'core/design/value-transport-plan.md']
     # Authored experiments and receivers acquire new guides as they grow.
     # Register them systematically so links cannot point at unbuilt pages.
     # Dedicated spec readers keep their separate generation path above.
@@ -178,6 +181,8 @@ def build():
     def relative_document(source):
         if source.is_relative_to(SURFACE):
             return Path('surface') / source.relative_to(SURFACE)
+        if source.is_relative_to(ROOT / 'core'):
+            return Path('core') / source.relative_to(ROOT / 'core')
         if source.is_relative_to(DOCS):
             return source.relative_to(DOCS)
         if source.is_relative_to(ROOT / 'tests'):
