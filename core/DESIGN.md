@@ -196,4 +196,11 @@ The [optimization policy](../docs/research/optimization-policy.md) describes whi
 
 ## Research precedents
 
+The [value-use and call-transport plan](design/value-transport-plan.md) turns
+the independent cross-layer review into staged Core work. It inventories
+existing admission and lowering before selecting a measured pilot, preserves
+current contracts and keeps new read/linearity/ABI defaults open. The
+[joint findings and evidence](../docs/research/value-use-and-call-transport.md)
+record the corrected claims and qualification gates.
+
 Linear Haskell attaches usage information to function arrows. Cogent relates pure values to destructive updates, and reachability types track which aliases can cross abstraction boundaries. Actris combines asynchronous message protocols and shared-memory reasoning. These are competing tools for explaining a guarantee. Our criterion is the program a rule admits, the failure it excludes, and what remains in the emitted code. [Linear Haskell](https://arxiv.org/abs/1710.09756) · [Cogent](https://www.pure.ed.ac.uk/ws/portalfiles/portal/237868824/Cogent_O_CONNOR_DOA01092021_VOR_CC_BY.pdf) · [Reachability types](https://www.cs.purdue.edu/homes/aref/CGR/oopsla2021-pdfa.pdf) · [Actris](https://arxiv.org/abs/2010.15030)
