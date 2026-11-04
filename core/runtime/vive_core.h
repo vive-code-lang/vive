@@ -215,51 +215,9 @@ static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
 
-/* Measured downstream profiles for scalar permutation loops. A target
-   outside the calibration families uses the cross-target minimax price. */
+/* The Apple lowering reuses a validated endpoint in the low-reuse host ABI. */
 #if defined(__apple_build_version__) && __clang_major__ == 21 && defined(__aarch64__) && defined(__ARM_FEATURE_SME2)
 #define VV_APPLE_CLANG_SME2 1
-#define VV_TRANSPOSE_TILE(arm, x86, portable) (arm)
-#elif defined(__linux__) && defined(__clang__) && __clang_major__ == 18 && defined(__x86_64__) && defined(__AVX512F__)
-#define VV_X86_TRANSPOSE_PAIRS 1
-#define VV_TRANSPOSE_TILE(arm, x86, portable) (x86)
-#else
-#define VV_TRANSPOSE_TILE(arm, x86, portable) (portable)
-#endif
-
-#ifdef VV_X86_TRANSPOSE_PAIRS
-/* The checked plan supplies disjoint views, byte strides and a rectangle
-   whose addresses fit. Keep two adjacent words from each input stream in
-   registers. Only the final row and column require individual copies. */
-static inline void vv_transpose_word_pairs(const uint8_t *restrict src, size_t src_stride,
-        uint8_t *restrict dst, size_t dst_stride, size_t rows, size_t cols, size_t panel) {
-    const size_t full_rows = rows - rows % 2, full_cols = cols - cols % 2;
-    for (size_t start = 0, stop; start < full_cols; start = stop) {
-        stop = full_cols - start < panel ? full_cols : start + panel;
-        #pragma clang loop unroll(disable)
-        for (size_t r = 0; r < full_rows; r += 2) {
-            #pragma clang loop unroll(disable)
-            for (size_t c = start; c < stop; c += 2) {
-                const uint8_t *in = src + r * 8 + c * src_stride;
-                uint8_t *out = dst + r * dst_stride + c * 8;
-                uint64_t a[2], b[2];
-                (memcpy)(a, in, sizeof a);
-                (memcpy)(b, in + src_stride, sizeof b);
-                const uint64_t first[] = {a[0], b[0]}, second[] = {a[1], b[1]};
-                (memcpy)(out, first, sizeof first);
-                (memcpy)(out + dst_stride, second, sizeof second);
-            }
-        }
-    }
-    if (cols != full_cols) {
-        for (size_t i = 0; i < full_rows; ++i)
-            (memcpy)(dst + i * dst_stride + full_cols * 8, src + i * 8 + full_cols * src_stride, 8);
-    }
-    if (rows != full_rows) {
-        for (size_t c = 0; c < cols; ++c)
-            (memcpy)(dst + full_rows * dst_stride + c * 8, src + full_rows * 8 + c * src_stride, 8);
-    }
-}
 #endif
 
 /* Word spans use element counts internally and byte extents for host alias checks. */

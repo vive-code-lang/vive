@@ -85,8 +85,10 @@ def check_native(out):
 def check_words(out):
     template = (HERE / "words.vive").read_text()
     source = bytes((i * 31 + 7) % 256 for i in range(2600))
-    for observed in (False, True):
-        text = template
+    for width, layout, observed in [(1, "u8", False), (2, "u16be", False), (4, "u32le", False),
+                                    (8, "u64be", False), (8, "u64be", True)]:
+        text = template.replace("u64be", layout).replace("mul t row 8", f"mul t row {width}")
+        text = text.replace("mul t col 8", f"mul t col {width}")
         if observed:
             text = text.replace("ok = err =", "last?:word ok = last err =")
             text = text.replace("done: return ok", "done: set last value\n  return ok")
@@ -94,31 +96,31 @@ def check_words(out):
         unit.write_text(text)
         src = out / "words.c"
         src.write_text(export("nativeC", "permute", "vive_permute", source=unit))
-        lib = out / f"words-{observed}.so"
+        lib = out / f"words-{width}-{observed}.so"
         arch = ["-march=native"] if platform.machine() == "x86_64" else []
         subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", *arch, "-shared", "-fPIC",
                         "-I", CORE / "runtime", src, "-o", lib], check=True)
         run = ct.CDLL(str(lib)).vive_permute
         run.argtypes = [ct.c_char_p, SIZE, ct.c_void_p, SIZE] + ([ct.POINTER(WORD)] if observed else [])
         run.restype = ct.c_bool
-        for ns, nd in [(2600, 2600), (2495, 2600), (2600, 2496)]:
+        for ns, nd in [(2600, 2600), (168*14 + 19*width, 2600), (2600, 2 + 136*18 + 15*width)]:
             dest = ct.create_string_buffer(bytes([0xCD]) * 2600, 2600)
             expected = bytearray(dest.raw)
             last = WORD()
             ok = True
             for row in range(19):
                 for col in range(15):
-                    a, b = 1 + 168*col + 8*row, 3 + 136*row + 8*col
-                    if a+8 > ns or b+8 > nd:
+                    a, b = 1 + 168*col + width*row, 3 + 136*row + width*col
+                    if a+width > ns or b+width > nd:
                         ok = False
                         break
-                    expected[b:b+8] = source[a:a+8]
+                    expected[b:b+width] = source[a:a+width]
                 if not ok:
                     break
             args = [ct.byref(last)] if observed else []
             assert run(source, ns, dest, nd, *args) == ok and dest.raw == expected
             if observed and ok:
-                assert last.value == int.from_bytes(source[a:a+8], "big")
+                assert last.value == int.from_bytes(source[a:a+width], "big")
 
 
 def check_rust(out):

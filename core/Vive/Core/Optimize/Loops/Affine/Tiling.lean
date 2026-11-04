@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Affine.Transpose
-import Vive.Core.Optimize.Loops.Affine.TileMeasurements
 
 namespace Vive.Core.Loops.Affine
 
@@ -97,32 +96,5 @@ def Region.tileWidth (r : Region) (kind : Kind) (t : TileTarget := {}) : Nat :=
 
 def Plan.forTarget (p : Plan proc) (t : TileTarget) : Plan proc :=
   p.withBlock (max 1 (p.toRegion.tileWidth p.kind t)) (by omega)
-
-private def calibratedTarget (price : Nat → Nat → Nat) : TileTarget :=
-  let edges := [(false,false),(true,false),(false,true),(true,true)]
-  let rates := tileMeasurements.flatMap fun (bytes,w,byEdge) =>
-    (edges.zip byEdge).map fun (edge,arm,x86) => ⟨bytes,w,price arm x86,some edge⟩
-  {transposeRates := rates}
-
-private def armTarget := calibratedTarget fun arm _ => arm
-private def x86Target := calibratedTarget fun _ x86 => x86
-def portableTarget := calibratedTarget max
-
-structure NativeTiles where
-  arm : Nat
-  x86 : Nat
-  wordPairs : Option WordPairs
-  deriving Inhabited
-
-/-- The deployment compiler selects among qualified physical lowerings.
-    Forced geometry and explicit width profiles use ordinary point tiles. -/
-def Plan.nativeTiles (p : Plan proc) : Option NativeTiles := do
-  guard (p.kind == .tile)
-  let copy ← p.toRegion.transpose?
-  let rows ← literalCount p.rows
-  let cols ← literalCount p.columns
-  let packed := p.wordPairs? copy rows cols
-  return ⟨p.toRegion.tileWidth p.kind armTarget,
-    if packed.isSome then 2 else p.toRegion.tileWidth p.kind x86Target, packed⟩
 
 end Vive.Core.Loops.Affine

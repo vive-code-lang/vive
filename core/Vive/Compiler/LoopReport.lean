@@ -141,8 +141,8 @@ private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
     let tiling := if v.kind == .tile || v.kind == .strip then
       some (v.blockSize,v.toRegion.tilePrices v.kind (view.selection.tileTarget.getD {})) else none
-    let nativeTiles := if target == .c && w.loops.policies.c.tileTarget.isNone then v.nativeTiles else none
-    return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, nativeTiles}
+    let shuffleTile := target == .c && w.loops.policies.c.tileTarget.isNone && v.transposeCopy?.isSome
+    return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, shuffleTile}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
     match v.guard with

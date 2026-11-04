@@ -63,7 +63,7 @@ structure Recipe where
   dimensions : Array Affine.Dimension := #[]
   preflight : Option (Nat × Array Span) := none
   tiling : Option (Nat × List (Nat × Nat)) := none
-  nativeTiles : Option Affine.NativeTiles := none
+  shuffleTile : Bool := false
 
 private def location (p : CheckedProc) (pc : Nat) :=
   (p.decl.body[pc]?.map (·.location)).getD p.decl.location
@@ -91,9 +91,7 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
   let domain := if recipe.dimensions.isEmpty then [] else
     [("rank",encode recipe.dimensions.size), ("dimensions",encode (recipe.dimensions.map dimensionJSON))]
   let tiling := recipe.tiling.toList.map fun (width,prices) => ("tiling",object [
-    ("width",encode width),("nativeWidths",encode (recipe.nativeTiles.map fun t =>
-      object ([("appleClangArm",encode t.arm),("clangLinuxX86",encode t.x86)] ++
-        t.wordPairs.toList.map (fun pair => ("wordPairPanelColumns",encode pair.panelColumns))))),
+    ("width",encode width),("shuffleTile",encode recipe.shuffleTile),
     ("candidates",encode (prices.map fun (w,cost) =>
       object [("width",encode w),("price",encode cost)]))])
   let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [

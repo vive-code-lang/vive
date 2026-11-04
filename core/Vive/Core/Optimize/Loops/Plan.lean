@@ -217,9 +217,7 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
   let offers := plans.offers ++ extras
   let policy := if target == .c then plans.policies.c else plans.policies.rust
   if offers.isEmpty then {} else
-  let tileTarget := policy.tileTarget.orElse fun _ =>
-    if target == .c && plans.affine.any (fun a => a.kind == .tile && a.toRegion.transposeElement?.isSome)
-    then some Affine.portableTarget else none
+  let tileTarget := policy.tileTarget
   let priced := if tileTarget.isNone && policy.laneWidths.isEmpty then offers else Id.run do
     let geometry := tileTarget.getD {}
     let mut out := #[]

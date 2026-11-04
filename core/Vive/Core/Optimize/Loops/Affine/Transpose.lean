@@ -28,27 +28,16 @@ def Region.transpose? (r : Region) : Option Transpose := do
 def Region.transposeElement? (r : Region) : Option Nat :=
   r.transpose?.map (·.input.width)
 
-structure WordPairs extends Transpose where
-  panelColumns : Nat
-  deriving Inhabited
-
-/-- The calibrated Xeon lowering pays for its loop over complete 2×2 groups.
-    Successive row pairs reuse input lines across a panel. The byte pitch
-    determines how many of the 64 L1 sets a column stream can visit. Reserve
-    half of each 12-way set for the input. -/
-private def wordPairPanel? (rows cols pitch : Nat) : Option Nat := do
-  guard ((rows / 2) * (cols / 2) ≥ 32)
-  let indexSpan := 64 * 64
-  let sets := min 64 (indexSpan / Nat.gcd indexSpan pitch)
-  return min (cols - cols % 2) (6 * sets)
-
 /-- A packed memory copy may omit scalar point operations only when all
     their results die at the continuation. Writing a place or executing a
     call still requires ordinary point lowering. -/
-def Plan.wordPairs? (p : Plan proc) (copy : Transpose) (rows cols : Nat) : Option WordPairs := do
-  guard (copy.input.width == 8 && copy.input.view != copy.output.view &&
-    copy.output.address.row ≥ cols * 8)
-  let panel ← wordPairPanel? rows cols copy.input.address.column
+def Plan.transposeCopy? (p : Plan proc) : Option Transpose := do
+  guard (p.kind == .tile)
+  let copy ← p.toRegion.transpose?
+  guard ([1,2,4,8].contains copy.input.width && copy.input.view != copy.output.view)
+  let cols ← p.caps.columns
+  guard (copy.output.address.row ≥ cols * copy.input.width &&
+    cols ≥ 8 && p.caps.rows.all (· ≥ 8))
   let stage := p.stages[0]!
   let mut scratch := []
   for pc in stage.beforeColumn ++ stage.body do
@@ -59,6 +48,6 @@ def Plan.wordPairs? (p : Plan proc) (copy : Transpose) (rows cols : Nat) : Optio
     | .step (.byteStore ..) .. => pure ()
     | _ => return ← none
   guard (Optimizer.hiddenAt proc p.exit scratch)
-  return ⟨copy,panel⟩
+  return copy
 
 end Vive.Core.Loops.Affine

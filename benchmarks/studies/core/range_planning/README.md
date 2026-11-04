@@ -101,7 +101,7 @@ python3 "$study" measure /tmp/vive-tiles --cc clang --flag=-march=native --repor
 
 Use `--flag=-mcpu=native` on Apple Silicon. On Linux, `--cpu N` pins timing after the parallel build. Apply the generated TSV with `VIVE_LOOP_PROFILE=/tmp/target.tsv`. A `transpose` row supplies a target-wide rate (`*`) or a procedure-specific rate for one element size, legal width and optional edge class (`full`, `row`, `column` or `both`). Procedure-specific geometry overrides target-wide rates.
 
-Each training shape is normalized to its fastest measured legal width. The fitter minimizes the worst observed relative time within each edge class. The two static tile-stop expressions determine the class independently. Held-out shapes and the FFmpeg suite case are excluded from fitting. `tiles.py table ARM.json --x86 X86.json` reproduces the measurement rows for the two built-in C profiles. `vive loops --target c --json` reports the portable choice and the widths selected by the downstream compiler profiles.
+Each training shape is normalized to its fastest measured legal width. The fitter minimizes the worst observed relative time within each edge class. The two static tile-stop expressions determine the class independently. Held-out shapes and the FFmpeg suite case are excluded from fitting. These rates can be supplied in a deployment profile for scalar point tiles. `vive loops --target c --json` reports the point tile width and whether the C backend can express the copy as a lane permutation.
 
 ## Diagnosing complete exports
 
@@ -187,4 +187,4 @@ python3 -m benchmarks.studies.core.range_planning.word_transpose prepare /tmp/wo
 python3 -m benchmarks.studies.core.range_planning.word_transpose measure /tmp/words /tmp/words.json --cc clang --flag=-march=native --cpu 6
 ```
 
-The C loop report gives the panel width in `wordPairPanelColumns` when the checked loop admits the packed word copy. Explicit tile prices select the ordinary scalar-point lowering.
+The C loop report sets `shuffleTile` when a checked rectangle admits an eight-by-eight permutation. The reported `width` is the scalar fallback. An explicit target geometry or tile price selects that scalar schedule.

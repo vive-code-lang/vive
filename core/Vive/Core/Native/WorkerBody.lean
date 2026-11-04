@@ -633,6 +633,9 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if workers.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
+  let headers := if workers.any (fun w => w.loops.policies.c.tileTarget.isNone &&
+      w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
+    "#include \"transpose.h\"" :: headers else headers
   let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
   let headers := headers ++ wordBlockHeaders (workers.filterMap (·.wordBlock))
   return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)

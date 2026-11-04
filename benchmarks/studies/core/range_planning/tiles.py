@@ -158,22 +158,10 @@ def prices(results):
     return rates
 
 
-def table(arm, x86):
-    rates = [prices(json.loads(path.read_text())) for path in (arm, x86)]
-    entries = sorted({(size, width) for size, width, _ in rates[0]})
-    lines = []
-    for size, width in entries:
-        pairs = [tuple(r[size, width, edge] for r in rates) for edge in EDGES]
-        values = ", ".join(f"({a},{x})" for a, x in pairs)
-        lines.append(f"({size}, {width}, [{values}])")
-    return ",\n   ".join(lines)
-
-
 if __name__ == "__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action",choices=("prepare","measure","table"))
-    cli.add_argument("directory",type=Path,help="working directory, or Arm results JSON for table")
-    cli.add_argument("--x86",type=Path,help="x86 results JSON for table")
+    cli.add_argument("action",choices=("prepare","measure"))
+    cli.add_argument("directory",type=Path,help="working directory for generated treatments")
     cli.add_argument("--compiler",type=Path,default=CORE/".lake/build/bin/nativeC")
     cli.add_argument("--cc",default="clang")
     cli.add_argument("--flag",action="append",default=[])
@@ -182,7 +170,5 @@ if __name__ == "__main__":
     cli.add_argument("--jobs",type=int,default=4)
     cli.add_argument("--cpu",type=int,help="Linux timing affinity after the parallel build")
     a=cli.parse_args()
-    if a.action=="table":
-        print(table(a.directory, a.x86))
-    elif a.action=="prepare": prepare(a.directory,a.compiler)
+    if a.action=="prepare": prepare(a.directory,a.compiler)
     else: measure(a.directory,a.cc,a.report,a.flag,a.blocks,a.jobs,a.cpu)
