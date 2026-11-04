@@ -16,3 +16,9 @@ printf abc | "$out/sha1-example"
 ```
 
 The result is `a9993e364706816aba3e25717850c26c9cd0d89d`. [C signatures](sha1.h)
+
+To enable the in-tree SHA provider for this example or an application that
+imports UUIDv5, pass `--use-module "$src/block.vive" "$src/native_block.vive"
+--trust-foreign-module "$src/native_block.vive"` to nativeC and add
+`"$src/sha1_native.c"` to the C link. The public procedures and context layout
+are the same. Unsupported machines run the checked compression rounds.

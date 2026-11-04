@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private table sha256_constant u32
+  0x428a2f98 0x71374491 0xb5c0fbcf 0xe9b5dba5 0x3956c25b 0x59f111f1 0x923f82a4 0xab1c5ed5
+  0xd807aa98 0x12835b01 0x243185be 0x550c7dc3 0x72be5d74 0x80deb1fe 0x9bdc06a7 0xc19bf174
+  0xe49b69c1 0xefbe4786 0x0fc19dc6 0x240ca1cc 0x2de92c6f 0x4a7484aa 0x5cb0a9dc 0x76f988da
+  0x983e5152 0xa831c66d 0xb00327c8 0xbf597fc7 0xc6e00bf3 0xd5a79147 0x06ca6351 0x14292967
+  0x27b70a85 0x2e1b2138 0x4d2c6dfc 0x53380d13 0x650a7354 0x766a0abb 0x81c2c92e 0x92722c85
+  0xa2bfe8a1 0xa81a664b 0xc24b8b70 0xc76c51a3 0xd192e819 0xd6990624 0xf40e3585 0x106aa070
+  0x19a4c116 0x1e376c08 0x2748774c 0x34b0bcb5 0x391c0cb3 0x4ed8aa4a 0x5b9cca4f 0x682e6ff3
+  0x748f82ee 0x78a5636f 0x84c87814 0x8cc70208 0x90befffa 0xa4506ceb 0xbef9a3f7 0xc67178f2
+end
+
+private proc sha256_rotate in value:word count:word ok = err =
+  locals left:word right:word shift:word
+  shr right value count
+  sub shift 32 count
+  shl left value shift
+  or value left right
+  and value value 0xffffffff
+  return ok
+end
+
+# The schedule uses a right shift for the third term. The round functions
+# rotate all three terms. All inputs and outputs are 32-bit words.
+private proc sha256_sigma in value:word first:word second:word third:word shift:word ok = err =
+  locals x:word y:word
+  set x value
+  set y value
+  call sha256_rotate x first ?
+  call sha256_rotate y second ?
+  xor x x y
+  eq shift 0 -> rotate shift_right
+rotate:
+  call sha256_rotate value third ?
+  jump combine
+shift_right:
+  shr value value third
+combine:
+  xor value value x
+  return ok
+end
+
+private proc sha256_schedule_at in ring:bytes round:word value:word ok = err =
+  locals offset:word
+  and offset round 15
+  shl offset offset 2
+  bytes.read value ring offset u32be ?
+  return ok
+end
+
+private proc sha256_schedule in ring:mutbytes round:word value:word ok = err =
+  locals index:word part:word offset:word w:word
+  set w 0
+  set part 0
+  call sha256_schedule_at ring round w ?
+  lt round 16 -> done expand
+expand:
+  # The current slot still contains W[t-16].
+  sub index round 15
+  call sha256_schedule_at ring index part ?
+  call sha256_sigma part 7 18 3 1 ?
+  add w w part
+  sub index round 7
+  call sha256_schedule_at ring index part ?
+  add w w part
+  sub index round 2
+  call sha256_schedule_at ring index part ?
+  call sha256_sigma part 17 19 10 1 ?
+  add w w part
+  and w w 0xffffffff
+  and offset round 15
+  shl offset offset 2
+  bytes.write ring offset u32be w ?
+done:
+  set value w
+  return ok
+end
+
+private proc sha256_accumulate in context:mutbytes offset:word value:word ok = err =
+  locals old:word
+  bytes.read old context offset u32be ?
+  add value value old
+  and value value 0xffffffff
+  bytes.write context offset u32be value ?
+  return ok
+end
+
+proc sha256_compress_portable in context:mutbytes ok = err =
+  locals a:word b:word c:word d:word e:word f:word g:word h:word round:word w:word k:word t1:word t2:word part:word
+  bytes.read a context 0 u32be ?
+  bytes.read b context 4 u32be ?
+  bytes.read c context 8 u32be ?
+  bytes.read d context 12 u32be ?
+  bytes.read e context 16 u32be ?
+  bytes.read f context 20 u32be ?
+  bytes.read g context 24 u32be ?
+  bytes.read h context 28 u32be ?
+  set round 0
+  set w 0
+next:
+  lt round 64 else finish
+  call sha256_schedule context[40,64] round w ?
+  set k round
+  call sha256_constant k ?
+  set t1 e
+  call sha256_sigma t1 6 11 25 0 ?
+  # Ch(e,f,g) = g xor (e and (f xor g)).
+  xor part f g
+  and part part e
+  xor part part g
+  add t1 t1 part
+  add t1 t1 h
+  add t1 t1 w
+  add t1 t1 k
+  set t2 a
+  call sha256_sigma t2 2 13 22 0 ?
+  # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
+  xor part a b
+  and part part c
+  and w a b
+  xor part part w
+  add t2 t2 part
+  set h g
+  set g f
+  set f e
+  add e d t1
+  and e e 0xffffffff
+  set d c
+  set c b
+  set b a
+  add a t1 t2
+  and a a 0xffffffff
+  add round round 1
+  jump next
+finish:
+  call sha256_accumulate context 0 a ?
+  call sha256_accumulate context 4 b ?
+  call sha256_accumulate context 8 c ?
+  call sha256_accumulate context 12 d ?
+  call sha256_accumulate context 16 e ?
+  call sha256_accumulate context 20 f ?
+  call sha256_accumulate context 24 g ?
+  call sha256_accumulate context 28 h ?
+  return ok
+end

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import rounds.vive
+
+proc sha256_compress in context:mutbytes ok = err =
+  call sha256_compress_portable context ?
+  return ok
+end
+
+# The checked streaming loop performs its ordinary copy when this offer declines.
+proc sha256_try_blocks in context:mutbytes input:bytes ok = err =
+  return err
+end

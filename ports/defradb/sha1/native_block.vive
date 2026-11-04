@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import rounds.vive
+
+private foreign trusted nounwind noescape proc sha1_resident c vive_sha1_native_resident in block:mutbytes ok = err =
+
+proc sha1_compress in context:mutbytes ok = err =
+  locals len:word
+  bytes.len len context
+  le 92 len else portable
+  call sha1_resident context[0,92] -> done portable
+portable:
+  call sha1_compress_portable context ?
+done: return ok
+end

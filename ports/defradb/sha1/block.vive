@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import rounds.vive
+
+proc sha1_compress in context:mutbytes ok = err =
+  call sha1_compress_portable context ?
+  return ok
+end

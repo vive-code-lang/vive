@@ -19,21 +19,17 @@ The result is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
 
 ### Using native compression
 
-Applications that want SHA instructions can import `native.vive` and call
-`sha256_update_native` and `sha256_final_native` after the usual start call. The checked
-update passes complete, disjoint blocks to a private `nounwind noescape` C
-provider. It handles partial blocks and count limits in Core and resumes the
-portable update if the provider declines. The final call shares the checked padding and digest copy and offers the last
-padded block to the provider. The provider uses the SHA extensions
-enabled for an AArch64 build or detected on x86-64. It links into the
-application with the system C compiler.
+Use the same streaming procedures and source imports for either build. To
+select the in-tree provider, add the following flags to the export above and
+include `"$src/native.c"` in the C link.
 
 ```sh
-src=ports/defradb/sha256
-core/.lake/build/bin/nativeC export-many "$src/native.vive" "$out" \
-  sha256_update_native vive_sha256_update_native sha256_final_native vive_sha256_final_native \
-  --trust-foreign-module "$src/native.vive"
-cc -O3 -Icore/runtime -c "$out/vive_sha256_update_native.c" -o "$out/update-native.o"
-cc -O3 -Icore/runtime -c "$out/vive_sha256_final_native.c" -o "$out/final-native.o"
-cc -O3 -c "$src/native.c" -o "$out/sha-provider.o"
+--use-module "$src/block.vive" "$src/native_block.vive" --trust-foreign-module "$src/native_block.vive"
 ```
+
+Selection reaches callers such as BlockVerify through their ordinary imports.
+Core checks the stream length and handles padding. The provider can consume
+whole input blocks and the final block in the context. It uses SHA instructions
+on supported CPUs and declines to the checked rounds elsewhere. Applications
+that explicitly call `sha256_update_native` and `sha256_final_native` can still
+import and grant `native.vive`.

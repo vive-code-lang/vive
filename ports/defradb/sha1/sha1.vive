@@ -1,3 +1,5 @@
+import block.vive
+
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
 proc sha1_start in context:mutbytes ok = err =
@@ -10,120 +12,6 @@ proc sha1_start in context:mutbytes ok = err =
   bytes.write context 12 u32be 0x10325476 ?
   bytes.write context 16 u32be 0xc3d2e1f0 ?
   bytes.write context 20 u64be 0 ?
-  return ok
-end
-
-private proc sha1_rotate in value:word count:word ok = err =
-  locals left:word right:word shift:word
-  shl left value count
-  sub shift 32 count
-  shr right value shift
-  or value left right
-  and value value 0xffffffff
-  return ok
-end
-
-private proc sha1_schedule_at in ring:bytes round:word value:word ok = err =
-  locals offset:word
-  and offset round 15
-  shl offset offset 2
-  bytes.read value ring offset u32be ?
-  return ok
-end
-
-private proc sha1_schedule in ring:mutbytes round:word value:word ok = err =
-  locals index:word part:word offset:word w:word
-  set w 0
-  set part 0
-  call sha1_schedule_at ring round w ?
-  lt round 16 -> done expand
-expand:
-  sub index round 3
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  sub index round 8
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  sub index round 14
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  call sha1_rotate w 1 ?
-  and offset round 15
-  shl offset offset 2
-  bytes.write ring offset u32be w ?
-done:
-  set value w
-  return ok
-end
-
-private proc sha1_accumulate in context:mutbytes offset:word value:word ok = err =
-  locals old:word
-  bytes.read old context offset u32be ?
-  add value value old
-  and value value 0xffffffff
-  bytes.write context offset u32be value ?
-  return ok
-end
-
-private proc sha1_compress in context:mutbytes ok = err =
-  locals a:word b:word c:word d:word e:word round:word w:word f:word k:word temp:word
-  bytes.read a context 0 u32be ?
-  bytes.read b context 4 u32be ?
-  bytes.read c context 8 u32be ?
-  bytes.read d context 12 u32be ?
-  bytes.read e context 16 u32be ?
-  set round 0
-  set w 0
-next:
-  lt round 80 else finish
-  call sha1_schedule context[28,64] round w ?
-  lt round 20 -> choose middle
-middle:
-  lt round 40 -> parity1 late
-late:
-  lt round 60 -> majority parity2
-choose:
-  xor f c d
-  and f f b
-  xor f f d
-  set k 0x5a827999
-  jump rotate
-parity1:
-  set k 0x6ed9eba1
-  jump parity
-majority:
-  or f b c
-  and f f d
-  and temp b c
-  or f f temp
-  set k 0x8f1bbcdc
-  jump rotate
-parity2:
-  set k 0xca62c1d6
-parity:
-  xor f b c
-  xor f f d
-rotate:
-  set temp a
-  call sha1_rotate temp 5 ?
-  add temp temp f
-  add temp temp e
-  add temp temp k
-  add temp temp w
-  set e d
-  set d c
-  set c b
-  call sha1_rotate c 30 ?
-  set b a
-  and a temp 0xffffffff
-  add round round 1
-  jump next
-finish:
-  call sha1_accumulate context 0 a ?
-  call sha1_accumulate context 4 b ?
-  call sha1_accumulate context 8 c ?
-  call sha1_accumulate context 12 d ?
-  call sha1_accumulate context 16 e ?
   return ok
 end
 

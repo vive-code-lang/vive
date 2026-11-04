@@ -100,3 +100,5 @@ See the [language and measurement notes](language.md) for the source, performanc
 ## Remaining coverage
 
 The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation. [Porting sequence and acceptance workloads](PORTING.md)
+
+The optional `--native-providers` build flag selects the standard library’s IEEE CRC32 provider for PNG and APNG chunk encoding and validation. The default build uses the checked implementation.

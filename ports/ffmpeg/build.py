@@ -21,6 +21,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
+    parser.add_argument("--native-providers", action="store_true",
+                        help="link the dependency-free CRC32 provider for PNG and APNG")
     parser.add_argument("--single-export", action="store_true", help="check each procedure separately for a compiler comparison")
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
     parser.add_argument("--audio-only", action="store_true")
@@ -50,6 +52,10 @@ def main():
     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
         module_path = directory / (module + ".vive")
         grants = [arg for trusted in trusted_modules for arg in ("--trust-foreign-module", trusted)]
+        if args.native_providers:
+            selected = CORE / "std/native/crc32.vive"
+            grants.extend(["--use-module", CORE / "std/crc32.vive", selected,
+                           "--trust-foreign-module", selected])
         if batch:
             export_sources(native, out, [(module_path, entries)], procedures=procedures, grants=grants, cwd=CORE)
         objects = []
@@ -139,6 +145,8 @@ def main():
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
                                         "png_encode_row", "png_encode_chunk"])
         host += [PORT / "png_file.c", PORT / "png_output.c"]
+        if args.native_providers:
+            host.append(CORE / "std/native/crc32.c")
         apng = PORT / "apng"
         formats += export("parse", ["apng_info", "apng_plan", "apng_frame"], apng)
         formats += export("extract", ["apng_static"], apng)
