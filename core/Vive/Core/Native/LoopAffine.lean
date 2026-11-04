@@ -76,14 +76,21 @@ private def packedTile (e : Emitter) (copy : Transpose) (lanes : Nat) : Statemen
   return Statement.text (String.intercalate "\n" lines.toList)
 
 private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : Statement) : Statement := Id.run do
-  let size := toString plan.blockSize
-  let some copy := plan.transposeCopy? | return plan.iterators.foldr (affineFor size) point
+  let scalar := plan.iterators.foldr (affineFor (toString plan.blockSize)) point
+  let some copy := plan.transposeCopy? | return scalar
   let lanes := 8
-  let (tiles, points) := plan.iterators.span fun | .tiles _ => true | _ => false
-  let full := s!"if (aff_row_stop - aff_row_start == {lanes} && aff_column_stop - aff_column_start == {lanes}) "
-  let packed := Statement.whenTarget "VV_HAS_BUILTIN(__builtin_shufflevector)"
-    (full ++ "{\n" ++ packedTile e copy lanes ++ "\n} else")
-  return tiles.foldr (affineFor (toString lanes)) (packed ++ "\n" ++ points.foldr (affineFor size) point)
+  let packed := packedTile e copy lanes
+  -- Full-tile induction advances by a constant. Each remaining point belongs
+  -- either to the last column strip or to a row below the full rectangle.
+  let body : Statement := "{\n" ++
+    s!"const uint64_t full_rows = aff_rows - aff_rows % {lanes}, full_columns = aff_columns - aff_columns % {lanes};\n" ++
+    s!"for (uint64_t aff_row_start = 0; aff_row_start < full_rows; aff_row_start += {lanes}) " ++ "{\n" ++
+    s!"for (uint64_t aff_column_start = 0; aff_column_start < full_columns; aff_column_start += {lanes}) " ++ "{\n" ++
+    packed ++ "\n}\n}\n" ++
+    "for (uint64_t aff_row = 0; aff_row < aff_rows; ++aff_row) {\n" ++
+    "for (uint64_t aff_column = aff_row < full_rows ? full_columns : 0; aff_column < aff_columns; ++aff_column) {\n" ++
+    point ++ "\n}\n}\n}"
+  return Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" body scalar
 
 def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
