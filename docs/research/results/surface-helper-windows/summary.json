@@ -1,0 +1,89 @@
+{
+  "status": "qualified-bounded-normal-source-extension",
+  "issue": 302,
+  "rule": "S-LIBRARY-003",
+  "compiler_implementation": "2136092549c8a3a1adecd0c9a875e070df692e69",
+  "core_interface_changed": false,
+  "sources": {
+    "admission.json.gz": {
+      "status": "passed",
+      "source_revision": "89881f50302211c8492b43dadffe85e7f74a8e40",
+      "commands": 168,
+      "core_tools_built_from": "2136092549c8a3a1adecd0c9a875e070df692e69"
+    },
+    "baseline.json.gz": {
+      "status": "passed",
+      "source_revision": "b411466907634026eb83e366fc8da84da5ac99df",
+      "commands": 86,
+      "core_tools_built_from": "c93f138fc262bb7899cae6755c5a46c99936fbf4"
+    },
+    "faults.json.gz": {
+      "status": "passed",
+      "source_revision": "a9e4a25ba443b433fe01956d4cdd5dc5696bb4a7",
+      "commands": 102,
+      "core_tools_built_from": "2136092549c8a3a1adecd0c9a875e070df692e69"
+    },
+    "mutations.json.gz": {
+      "status": "passed",
+      "source_revision": "a9e4a25ba443b433fe01956d4cdd5dc5696bb4a7",
+      "commands": 18
+    },
+    "positions.json.gz": {
+      "status": "passed-candidate-admission-only",
+      "source_revision": "a9e4a25ba443b433fe01956d4cdd5dc5696bb4a7",
+      "commands": 186,
+      "core_tools_built_from": "2136092549c8a3a1adecd0c9a875e070df692e69"
+    },
+    "runtime.json.gz": {
+      "status": "passed",
+      "source_revision": "18826bea34daff499b44ed4eb338ebc16b898bac",
+      "commands": 1059,
+      "core_tools_built_from": "2136092549c8a3a1adecd0c9a875e070df692e69"
+    },
+    "tools.json.gz": {
+      "status": "passed",
+      "source_revision": "a9e4a25ba443b433fe01956d4cdd5dc5696bb4a7",
+      "commands": 446,
+      "core_tools_built_from": "2136092549c8a3a1adecd0c9a875e070df692e69"
+    }
+  },
+  "full_python_tests": 1123,
+  "additional_receipt_regression_groups": 8,
+  "source_reference_observations": 94,
+  "source_native_observations": 564,
+  "manual_reference_observations": 4,
+  "manual_native_observations": 24,
+  "null_observations": 6,
+  "tool_reference_observations": 48,
+  "tool_native_observations": 288,
+  "fault_reference_observations": 12,
+  "fault_native_publication_observations": 72,
+  "core_mutation_counterexamples": 2,
+  "source_trace_only_counterexamples": 1,
+  "normalization": "Local repository and artifact prefixes become $VIVE_ROOT/$RUN_ROOT in retained reports;no outcomes relabeled or new execution implied.",
+  "provenance_groups": {
+    "preimplementation": [
+      "77a1a8cae:cases.json,ordering.json,provider.vive",
+      "ff302f42d:additions.json"
+    ],
+    "post_prototype": [
+      "71cc55a83:runtime-controls.json",
+      "73b918546:manual.vive,manual-corrections.json",
+      "517470055:tool-cases.json",
+      "2525ddf73:fault-cases.json"
+    ]
+  },
+  "cleanup": {
+    "completed_C_executables_removed": 387,
+    "allocated_bytes_recovered": 266928128,
+    "rust_builds": 0,
+    "retained_cache": "Active Core Lean tools,about1.2GiB;source/Core/C/maps/reports/oracles preserved"
+  },
+  "limits": [
+    "Both requested call strategies reuse the same checked Core procedure fallback for helper windows.",
+    "Temporary-output/lazy-local combinations have additional Core admission,not runtime qualification for every combination.",
+    "Scripted synchronous effects and finite tests;no general resource/escaping/mutable-view or concurrency admission.",
+    "Reference Fault diagnostics have no equivalent output in the native Boolean ABI.",
+    "No token-efficiency,performance,binary-size or native theorem claim."
+  ]
+}
