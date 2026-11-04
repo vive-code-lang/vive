@@ -1,4 +1,4 @@
-"""Record current literal-position admission without enabling the candidate."""
+"""Record a frozen literal-position admission phase without changing the compiler."""
 import argparse
 import json
 from pathlib import Path
@@ -17,6 +17,7 @@ def main():
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--freeze', required=True)
     parser.add_argument('--diagnostic-freeze', required=True)
+    parser.add_argument('--phase', choices=('baseline', 'candidate'), default='baseline')
     args = parser.parse_args()
     out, lake = args.artifacts.resolve(), args.lake.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -45,13 +46,15 @@ def main():
     assert subprocess.check_output(['git', 'show', diagnostic_freeze + ':' +
         str(correction_path.relative_to(ROOT))], cwd=ROOT) == correction_path.read_bytes()
     corrections = json.loads(correction_path.read_text())['corrections']
-    report = dict(status='running', route='literal-position-current-admission-v1',
+    phase_label = 'current' if args.phase == 'baseline' else 'candidate'
+    report = dict(status='running', route=f'literal-position-{phase_label}-admission-v1',
+                  phase=args.phase,
                   source_revision=revision, core_tools_built_from=build,
                   contract_freeze=freeze, diagnostic_freeze=diagnostic_freeze,
                   runtime_execution=False,
                   commands=[], cases=[], core_admissions=0,
-                  limits='Current public check/emission and actual Core admission only; '
-                         'no Reference/native execution or candidate qualification.')
+                  limits='Selected-phase public check/emission and actual Core admission only; '
+                         'no Reference/native execution or normal-tool/edit/freshness qualification.')
 
     def norm(value):
         return str(value).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
@@ -101,10 +104,10 @@ def main():
                 source = folder / 'source.vive'
                 source.write_text(case['source'])
                 original = source.read_bytes(), source.stat().st_mode
-                expected = dict(case['baseline'])
+                expected = dict(case[args.phase])
                 for correction in corrections:
                     if correction['corpus'] == name and correction['case'] == case['id']:
-                        assert 'baseline' in correction['phases']
+                        assert args.phase in correction['phases']
                         assert expected == dict(status='rejected', code=correction['old_code'])
                         expected['code'] = correction['new_code']
                 code = 0 if expected['status'] == 'checked' else 2
@@ -135,18 +138,18 @@ def main():
                 assert (source.read_bytes(), source.stat().st_mode) == original
                 assert not list(folder.glob('.*.tmp'))
                 report['cases'].append(dict(corpus=name, id=case['id'], source=case['source'],
-                                            frozen_expected=case['baseline'], expected=expected,
+                                            frozen_expected=case[args.phase], expected=expected,
                                             products=products))
                 save()
         unchanged()
-        report['status'] = 'passed-current-admission-only'
+        report['status'] = f'passed-{phase_label}-admission-only'
     except BaseException:
         report['status'] = 'failed'
         raise
     finally:
         save()
-    print(f"Passed {len(report['cases'])} current Source cases and "
-          f"{report['core_admissions']} actual Core admissions; no candidate execution.")
+    print(f"Passed {len(report['cases'])} {args.phase} Source cases and "
+          f"{report['core_admissions']} actual Core admissions; no runtime execution.")
 
 
 if __name__ == '__main__':
