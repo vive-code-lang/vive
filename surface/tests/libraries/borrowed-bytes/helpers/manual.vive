@@ -42,9 +42,9 @@ end
 
 proc manual_root in input:bytes first:word last:word mode:word tag?:word value?:word ok input first last mode tag value err input first last mode
   locals size:word temporary:word
+  set temporary 0
   bytes.len size input
   le 4 size else refused
-  set temporary 0
   call empty_then_size input[1,3] temporary -> after after
 after:
   bytes.len value input

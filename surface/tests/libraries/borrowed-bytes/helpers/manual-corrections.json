@@ -1,0 +1,10 @@
+{
+  "status": "manual-control-setup-correction",
+  "original_source_freeze": "71cc55a83",
+  "procedure": "manual_root",
+  "observed": "Core rejected drop temporary on the outer preflight refusal because that word had not yet been initialized.",
+  "correction": "Initialize the test-only temporary before the outer guard so cleanup is valid on either path.",
+  "runtime_oracles_changed": false,
+  "production_compiler_changed": false,
+  "limits": "The initial manual source remains invalid at its original revision. Its failed admission is not a passing runtime or behavioral mutation control."
+}
