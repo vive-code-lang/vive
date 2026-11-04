@@ -11,4 +11,8 @@ bool vive_sha256_start(uint8_t *context, size_t context_len);
 bool vive_sha256_update(uint8_t *context, size_t context_len, const uint8_t *input, size_t input_len);
 bool vive_sha256_final(uint8_t *context, size_t context_len, uint8_t *digest, size_t digest_len);
 
+/* Link the optional native Core exports and compression provider to use these entries. */
+bool vive_sha256_update_native(uint8_t *context, size_t context_len, const uint8_t *input, size_t input_len);
+bool vive_sha256_final_native(uint8_t *context, size_t context_len, uint8_t *digest, size_t digest_len);
+
 #endif
