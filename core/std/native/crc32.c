@@ -31,23 +31,29 @@ static VV_FOLD_TARGET uint32_t fold_blocks(uint32_t state, const uint8_t *src, s
     const uint64_t reciprocal = UINT64_C(0x1f7011641);
     const __m128i stripe = _mm_set_epi64x(stripe_hi, stripe_lo);
     const __m128i next = _mm_set_epi64x(next_hi, next_lo);
-    __m128i lanes[4];
-    for (unsigned j = 0; j < 4; ++j)
-        lanes[j] = _mm_loadu_si128((const __m128i *)(src + 16*j));
-    lanes[0] = _mm_xor_si128(lanes[0], _mm_cvtsi32_si128((int32_t)state));
-    src += 64;
-    n -= 64;
-    while (n >= 64) {
-        for (unsigned j = 0; j < 4; ++j) {
-            __m128i block = _mm_loadu_si128((const __m128i *)(src + 16*j));
-            lanes[j] = fold_lane(lanes[j], block, stripe);
+    __m128i v = _mm_xor_si128(_mm_loadu_si128((const __m128i *)src),
+                              _mm_cvtsi32_si128((int32_t)state));
+    src += 16;
+    n -= 16;
+    if (n >= 48) {
+        __m128i lanes[4];
+        lanes[0] = v;
+        for (unsigned j = 1; j < 4; ++j)
+            lanes[j] = _mm_loadu_si128((const __m128i *)(src + 16*(j-1)));
+        src += 48;
+        n -= 48;
+        while (n >= 64) {
+            for (unsigned j = 0; j < 4; ++j) {
+                __m128i block = _mm_loadu_si128((const __m128i *)(src + 16*j));
+                lanes[j] = fold_lane(lanes[j], block, stripe);
+            }
+            src += 64;
+            n -= 64;
         }
-        src += 64;
-        n -= 64;
+        v = lanes[0];
+        for (unsigned j = 1; j < 4; ++j)
+            v = fold_lane(v, lanes[j], next);
     }
-    __m128i v = lanes[0];
-    for (unsigned j = 1; j < 4; ++j)
-        v = fold_lane(v, lanes[j], next);
     while (n >= 16) {
         v = fold_lane(v, _mm_loadu_si128((const __m128i *)src), next);
         src += 16;
@@ -81,7 +87,7 @@ static uint32_t fold_blocks(uint32_t state, const uint8_t *src, size_t len) {
 
 bool vive_crc32_ieee_blocks(const uint8_t *data, size_t len, uint64_t seed, uint64_t *out) {
 #if defined(__x86_64__)
-    if (len < 64 || !__builtin_cpu_supports("pclmul")) return false;
+    if (len < 16 || !__builtin_cpu_supports("pclmul")) return false;
 #elif !(defined(__aarch64__) && defined(__ARM_FEATURE_CRC32))
     (void)data; (void)len; (void)seed; (void)out;
     return false;
