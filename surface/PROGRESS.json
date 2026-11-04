@@ -2223,7 +2223,16 @@
       "ordering_programs": 7,
       "trace_observations": 19,
       "admission_changed": false,
-      "current_baseline": "not-yet-qualified",
+      "current_baseline": {
+        "status": "passed-current-admission-only",
+        "receiver": "ef9eb8992",
+        "report": "docs/research/results/borrowed-byte-calls/syntax/position-current.json.gz",
+        "source_cases": 41,
+        "commands": 144,
+        "core_admissions": 18,
+        "retained_evidence_groups": 4,
+        "diagnostic_correction": "surface/tests/libraries/borrowed-bytes/syntax/position-corrections.json"
+      },
       "runtime_qualification": "not-run",
       "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption"
     }

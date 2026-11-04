@@ -34,9 +34,12 @@ The [literal-position candidate](tests/libraries/borrowed-bytes/syntax/POSITIONS
 now freezes 34 Source cases with 34 independent value/refusal answers and seven
 ordering programs with nineteen literal native traces. Exact endpoint literals
 are separate from application-domain expressions; runtime range checks preserve
-their evaluation point. Neither corpus changes admission. First qualify current
-CLI behavior and the independent providers; then review paired compatibility
-before implementing. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
+their evaluation point. Neither corpus changes admission. Clean current receiver
+`ef9eb8992` passes all 41 Source cases, 144 commands and eighteen actual emitted
+Core admissions; four retained-evidence groups pass. A unary diagnostic correction
+is explicit and the first failed run remains failed. Reference/native histories
+are not yet qualified. Next qualify those independent baselines and review paired
+compatibility before implementing. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
 tracks this work. Continue from `active_work` in `PROGRESS.json` and the
 [GitHub handoff](#issue-intake-and-recovery).
 

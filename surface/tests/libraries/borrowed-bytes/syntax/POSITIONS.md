@@ -83,6 +83,24 @@ initial failed receiver: unary minus is recognized but unsupported (`S_UNSUPPORT
 rather than unrecognized syntax. Freeze that correction at the supplied Git
 revision. The original corpus and every literal runtime answer remain unchanged.
 
+### Current admission result
+
+Clean receiver `ef9eb8992`, with Core tools built from unchanged `250fc0eaf`
+sources at `00f3cff2e`, passes all 41 programs: nine Source successes and
+32 expected Source refusals. Its 144 process receipts retain both emitters,
+eighteen actual emitted Core admissions and both checked ordering providers.
+The [complete lossless report](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-current.json.gz)
+is 339,708 bytes before compression and 14,526 bytes in Git. Four evidence-test
+groups reject missing work, changed source/diagnostics/maps and false runtime
+or Source-check authority. [Tool versions](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-current-tools.json)
+are separate receipts collected after that receiver, not extra observations.
+
+The first `ba3ab8cc2` run remains failed after 27 completed cases and twelve
+Core admissions because of the unary diagnostic mismatch. The correction
+supersedes that expectation explicitly; it does not relabel the failed run.
+No candidate Source form, Reference history or native history is qualified by
+this current-admission result.
+
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
 execution with input at both guard-page edges. Keep the independently authored
