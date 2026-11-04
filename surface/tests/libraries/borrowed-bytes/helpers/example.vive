@@ -1,0 +1,6 @@
+module helper_window_example;
+pub domain Byte=0..255;
+pub sum Reply { Err, Ok(Byte) }
+read_first(view input:Bytes)->Reply;
+first(view input:Bytes)->Reply{return read_first(input);}
+pub run(view input:Bytes)->Reply{return first(input[1..3]);}

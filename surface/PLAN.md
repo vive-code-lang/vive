@@ -4,6 +4,18 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The [Source helper-window extension](tests/libraries/borrowed-bytes/helpers/README.md)
+now composes call-local read-only windows through ordinary helper bodies using
+existing Core procedure frames. It has independent preimplementation outcomes,
+94 Reference/564 native Source observations, admitted translation counterexamples,
+and separate import/editor/Fault checks. Both call-strategy requests reuse that
+same fallback; this is bounded integration, not two independent implementations.
+Keep expanding useful Surface composition over already implemented Core
+capabilities, with independent behavior tests before each admission change.
+General values/collections, resource/concurrency, host/traversal and held-out
+whole-agent gates remain open. The detailed receipt index preserves separate
+source/tool pins and later informed controls.
+
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
 `9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source

@@ -12,6 +12,11 @@ Nonliteral expressions keep their inference and guards; raw/internal controls
 retain their earlier rules. The table below records the original normal-byte
 release, not a fresh execution of those later forms.
 
+The subsequent [helper-window extension](../helpers/README.md) admits the same
+call-local window form through Source helper bodies using checked Core frames.
+Its runtime/import/editor/Fault receipts and explicit old-refusal adoption are
+separate from the historical release below. Raw/internal controls remain closed.
+
 | Gate | Clean receiver | Commands | Retained result |
 | --- | --- | ---: | --- |
 | [Tools and revisions](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-tools.json) | `2473887e` | 286 | 88 accepted operations, 75 refusals, 15 repair inspections, 32 Core admissions and 17 stale-token refusals across nine dependency changes |

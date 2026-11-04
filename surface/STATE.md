@@ -20,15 +20,29 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualified contextual byte-window literals
+## Current: checked windows through Source helpers
 
-The next development slice is [helper windows](tests/libraries/borrowed-bytes/helpers/CONTRACT.md),
-tracked by #302. Baseline `b41146690` passed 86 commands, 27 Source/provider
-cases and two emitted Core admissions. The local implementation and paired
-draft.80/contract91 now pass seventeen focused component groups, preserving
-raw/internal refusals and unaffected entry output. Core, runtime, mutation and
-normal-tool/edit release qualification is pending; this feature has not yet
-been published. Resume `active_work.helper_windows` before using it as a result.
+[Helper windows](tests/libraries/borrowed-bytes/helpers/README.md), tracked by
+#302, now pass bounded normal-source qualification. Implementation `213609254`
+and paired draft.80/contract91 preserve raw/internal refusals and unaffected
+entry output. Candidate admission has 34 Source/provider cases and 60 emitted
+Core admissions. Runtime `18826bea3` passes 94 Reference/564 native observations,
+four/24 manual Core comparisons, six NULL+empty checks and 32 authority refusals.
+At `a9e4a25ba`, imports/both editors pass 48/288 observations, eight stale and
+three invalid-edit refusals; the Fault port passes 12/72 checks. Two admitted
+Core mutants and one exact trace-only Source edit are detected. Twenty-four
+extra storage-option combinations have Core admission only.
+
+All 1,123 Surface Python tests passed at this compiler implementation; ten
+additional receipt-corruption groups pass, including optimized Python. Source
+and post-prototype controls retain their distinct freezes. Both requested call
+routes use the same checked Core frame fallback for reachable helper windows;
+no Core ABI, general resource admission or token/performance claim follows.
+The [public receipt index](../docs/research/results/surface-helper-windows/summary.json)
+records exact pins. Broader values/collections, general resource/concurrency
+composition, host/traversal integration and the held-out efficiency gates remain.
+
+## Earlier contextual byte-window literals
 
 Normal Source now admits exact literal endpoints without an application domain.
 Implementation `02756c430` and integrated tools/source `9a6597e58` pass all 41

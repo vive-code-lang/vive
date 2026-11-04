@@ -12,8 +12,11 @@ Both references advance to contract91. Core's existing VC-005 call-window
 admission, frame restoration, ABI and trust boundaries are unchanged; its
 companion text records that compatibility review. Raw/internal byte profiles
 remain closed. The explicit helper-window adoption record preserves both
-historical normal refusals and their original fixtures. Implementation and
-component checks are distinct from pending full-flow release qualification.
+historical normal refusals and their original fixtures. The bounded
+[full-flow qualification](../../surface/tests/libraries/borrowed-bytes/helpers/README.md)
+now records Reference/native values and effects, admitted wrong translations,
+imports, editors and freshness. Physical storage combinations have separate
+admission-only evidence; broader resource/native correctness remains open.
 
 ## 0.1-draft.79 - inferred Core requirements
 

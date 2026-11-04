@@ -314,14 +314,16 @@
         }
       },
       "source_helper_windows": {
-        "status": "implemented-pending-full-flow-qualification",
+        "status": "qualified-bounded-normal-source-extension",
         "rule": "S-LIBRARY-003",
         "corpus": "surface/tests/libraries/borrowed-bytes/helpers/cases.json",
         "ordering": "surface/tests/libraries/borrowed-bytes/helpers/ordering.json",
         "additions": "surface/tests/libraries/borrowed-bytes/helpers/additions.json",
         "adoption": "surface/tests/libraries/borrowed-bytes/helpers/adoption.json",
         "scope": "Normal readonly single-root Source calls;checked Core procedure frames even for requested inline emission when reachable helper windows require them. Raw/internal controls andunaffected entries unchanged.",
-        "core_interface_change": false
+        "core_interface_change": false,
+        "guide": "surface/tests/libraries/borrowed-bytes/helpers/README.md",
+        "evidence": "docs/research/results/surface-helper-windows/summary.json"
       }
     },
     {

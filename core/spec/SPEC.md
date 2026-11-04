@@ -23,7 +23,10 @@ then emits Core’s existing offset/count window. Source helpers may receive
 those call-local views through existing checked Core procedure frames; nested
 windows are relative to their immediate parent, whose descriptor is restored
 after the call. This is a Surface admission extension and changes no Core
-instruction, window or host rule. Core’s unsigned word limit,
+instruction, window or host rule. Its
+[finite qualification](../../surface/tests/libraries/borrowed-bytes/helpers/README.md)
+uses the existing Core interfaces and keeps native Fault diagnostics outside the
+Boolean ABI. Core’s unsigned word limit,
 VC-005 admission, preflight refusal, host ABI and theorem boundaries are
 unchanged. Nonliteral Source arithmetic retains its domain guards; raw/internal
 Source controls keep their earlier rules. [Surface endpoint contract](../../surface/spec/SPEC.md#s-library-003)

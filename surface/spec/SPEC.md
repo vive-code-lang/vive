@@ -1872,8 +1872,10 @@ historical receipts remain unchanged.
 The former normal `window-to-source-helper` and `helper-window` refusals are
 separately [superseded](../tests/libraries/borrowed-bytes/helpers/adoption.json).
 Their raw/internal refusals and original corpora remain unchanged. The
-helper-window extension is implemented in the development checker; full-flow
-release qualification is tracked separately from its required semantics.
+helper-window extension is implemented in the development checker. Its
+[bounded qualification](../tests/libraries/borrowed-bytes/helpers/README.md)
+records separate Source, Core, Reference/native and editor checks; it does not
+establish general resource or native correctness.
 Evaluate and snapshot bounds in order, check `first <= last <= input extent`,
 then derive the Core count before evaluating later arguments. Logical range
 failure remains a runtime refusal, including descending representable literals;

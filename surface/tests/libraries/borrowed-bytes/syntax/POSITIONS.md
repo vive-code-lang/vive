@@ -100,6 +100,11 @@ It executes neither Reference nor native code and does not enable the candidate.
 `baseline` names the historical preimplementation boundary and must use that
 compiler revision. Use `--phase candidate` for the new admission expectations;
 the phase flag never enables a compiler feature.
+For the later [Source helper extension](../helpers/README.md), add
+`--adopt-helper-windows` with `--phase candidate`. This applies the exact
+recorded normal-helper refusal supersession while preserving the original corpus.
+Its current replay has 60 emitted Core admissions; the historical literal-only
+qualification below retains its original 58.
 The [explicit diagnostic correction](position-corrections.json) preserves the
 initial failed receiver: unary minus is recognized but unsupported (`S_UNSUPPORTED`),
 rather than unrecognized syntax. Freeze that correction at the supplied Git

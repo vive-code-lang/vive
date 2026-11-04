@@ -209,8 +209,8 @@ borrowed bytes and general resource/concurrency remain outside this word-only br
 ## Bounded read-only byte connector
 
 [S-LIBRARY-003](spec/SPEC.md#s-library-003) separately admits one explicit
-`view input:Bytes` per function, whole-root Source helper forwarding and
-half-open windows into checked private Core prototypes. Declared types named
+`view input:Bytes` per function, whole-root and half-open-window Source helper
+forwarding, and windows into checked private Core prototypes. Declared types named
 `Bytes` retain their identities. Core bindings retain the root on both ordinary
 exits and transport only bounded named scalar outcomes. Before-entry window
 refusal cannot invent a provider error payload; invalid returned fields trap
@@ -222,6 +222,14 @@ guards; runtime bounds checks remain before later argument effects. The
 [literal-position qualification](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 uses the same existing Core word/window transport, including wide-literal
 refusal on tiny guarded buffers. Raw/internal profiles retain their old rules.
+
+The [helper-window qualification](tests/libraries/borrowed-bytes/helpers/README.md)
+uses existing checked Core call frames so nested windows stay relative to their
+immediate parent and ordinary returns restore that parent. When a selected entry
+reaches a helper-window call, both requested call strategies use shared Core
+procedures; `--calls inline` does not guarantee body inlining for this feature.
+Unrelated entries retain their existing output. This changes normal Surface
+admission, with no new Core operation, grant or ABI.
 
 The native entry uses Core's existing pointer/count ABI and disjoint result
 words. The host keeps input storage live for the complete call. Empty views,

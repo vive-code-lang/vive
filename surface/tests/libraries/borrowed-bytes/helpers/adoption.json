@@ -1,24 +1,41 @@
 {
-  "status": "implemented-pending-full-flow-qualification",
+  "status": "qualified-bounded-normal-source-extension",
   "normal_source_only": true,
   "rule": "S-LIBRARY-003",
   "superseded_refusals": [
     {
       "corpus": "surface/tests/libraries/borrowed-bytes/admission/candidate.json",
       "case": "window-to-source-helper",
-      "historical": {"status": "rejected", "code": "S_VIEW"},
-      "normal": {"status": "checked"},
-      "raw_internal": {"status": "rejected", "code": "S_VIEW"}
+      "historical": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "normal": {
+        "status": "checked"
+      },
+      "raw_internal": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      }
     },
     {
       "corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
       "case": "helper-window",
-      "historical": {"status": "rejected", "code": "S_VIEW"},
-      "normal": {"status": "checked"},
-      "raw_internal": {"status": "rejected", "code": "S_VIEW"}
+      "historical": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "normal": {
+        "status": "checked"
+      },
+      "raw_internal": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      }
     }
   ],
   "reason": "Normal Source may forward a call-local read-only window through a helper using a real checked Core call frame. Raw/internal profiles and all original source/runtime receipts retain their old rules.",
   "core_interface_changed": false,
-  "runtime_qualification": "pending;component checks and corpus freezes are not native evidence"
+  "runtime_qualification": "Source94Reference/564native;tools48/288;Fault12/72;manual4/24;NULL6;twoCore+oneSource admitted mutation witnesses;see README and public receipt index",
+  "evidence": "docs/research/results/surface-helper-windows/summary.json"
 }
