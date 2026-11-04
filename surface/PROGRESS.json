@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S4-independent-syntax-cost-research",
-    "summary": "Normal read-only byte release 04140d49 is published. The independent S4 development comparison finds only 3.24% source savings from deriving read-only access; the candidate remains unimplemented. Window-literal nominal-domain coupling is a separate research lead.",
+    "status": "S4-literal-position-contract-before-implementation",
+    "summary": "Freeze domain-independent literal positions and independent value/order observations before changing normal Source admission.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -307,8 +307,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Critique and freeze domain-independent literal position semantics, representability and effect/failure order before implementation.",
-      "Keep readonly-access derivation as a small unselected candidate;require API/edit/freshness and actual runtime parity if adopted."
+      "Run and retain current normal CLI successes/refusals for both frozen corpora on a recorded Core-tool build.",
+      "Qualify the independent value/refusal and native ordering baselines before checker changes;preserve any failed attempts.",
+      "Coordinate paired S-LIBRARY-003/VC-005 review before admitting literal positions;no change to raw/internal controls or numeric defaults."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2200,7 +2201,41 @@
         "paired_static": "passed unchanged draft.74/contract85; no language admission change"
       }
     },
-    "issue": "https://github.com/vive-code-lang/vive/issues/72"
+    "issue": "https://github.com/vive-code-lang/vive/issues/72",
+    "normal_loop_acceptance_review": {
+      "issue": 21,
+      "status": "acceptance-conditions-satisfied",
+      "accepted_release": "1a3d560d",
+      "review_base": "250fc0eaf24584eb190e6fe260c455b88e95114c",
+      "acceptance_map": "surface/tests/resources/failure-scope/loops/admission/README.md#acceptance-review",
+      "validation": "4 retained-evidence groups passed, including corruption controls",
+      "limits": "Historical release evidence validated;no fresh Core/native replay or broader admission claim"
+    },
+    "literal_position_freeze": {
+      "issue": 72,
+      "status": "frozen-before-implementation",
+      "source_base": "00f3cff2e",
+      "contract": "surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md",
+      "value_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
+      "ordering_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-ordering.json",
+      "source_cases": 34,
+      "value_observations": 34,
+      "ordering_programs": 7,
+      "trace_observations": 19,
+      "admission_changed": false,
+      "current_baseline": {
+        "status": "passed-current-admission-only",
+        "receiver": "ef9eb8992",
+        "report": "docs/research/results/borrowed-byte-calls/syntax/position-current.json.gz",
+        "source_cases": 41,
+        "commands": 144,
+        "core_admissions": 18,
+        "retained_evidence_groups": 4,
+        "diagnostic_correction": "surface/tests/libraries/borrowed-bytes/syntax/position-corrections.json"
+      },
+      "runtime_qualification": "not-run",
+      "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

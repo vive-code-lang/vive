@@ -1,0 +1,54 @@
+{
+  "scope": "Version receipts collected after the current-admission receiver;not additional Source/runtime observations",
+  "collected_at": "2026-11-04T04:02:37.804681+00:00",
+  "baseline_receiver": "ef9eb8992289ac794910f4789b7a8950dc7a5848",
+  "system": "Linux",
+  "machine": "x86_64",
+  "core_build": {
+    "status": "passed",
+    "source_base": "00f3cff2e",
+    "core_source_revision": "250fc0eaf24584eb190e6fe260c455b88e95114c",
+    "targets": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "lake": ".local/spec-tools/lean-4.19.0-linux/bin/lake",
+    "finished_at": "2026-11-04T03:54:10.006350+00:00"
+  },
+  "commands": [
+    {
+      "argv": [
+        "/usr/bin/env",
+        "python3",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "Python 3.12.7\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stdout": "Python 3.12.7\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stdout": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)\n",
+      "stderr": ""
+    }
+  ]
+}

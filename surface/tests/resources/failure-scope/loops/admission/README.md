@@ -6,6 +6,29 @@ Its frozen public-tool, Reference/native, revision and artifact gates pass.
 The [original proposal](PLAN.md), [case manifest](cases.json) and
 [admission record](SPEC_DELTA.md) retain the narrow boundary and provenance.
 
+## Acceptance review
+
+The Surface owner’s review for [issue #21](https://github.com/vive-code-lang/vive/issues/21)
+finds the bounded outcome satisfied by release `1a3d560d`. Each acceptance
+condition maps to retained evidence:
+
+| Required condition | Landed evidence |
+| --- | --- |
+| Define normal admission before changing the loader | The [proposal](PLAN.md), [public cases](cases.json) and closed-loader receiver were frozen before normal admission. |
+| One private owner acquired outside the loop | S-OWNER-012 and the positive families admit that shape; marker-inside-loop, multiple-marker, incoming-owner, public-resource and imported-loop cases refuse. |
+| Preserve continuing custody and exact errors | Both cleanup policies run the original, narrow, shadowed and nested-return histories; consumed-before-edge and successful-abandonment cases refuse. Malformed error payloads trap, including otherwise ignored errors. |
+| Exercise actual public tools and outputs | The 96-command normal receiver covers successes, refusals, both emitters and absent products after refusal. Its retained Core/map products accompany the runtime receipts. |
+| Preserve source freshness and foreign authority | The 68-command receiver checks authored edits, stale retries, changed helpers/providers, provider retargeting and exact grants. |
+| Coordinate the paired specification | Commit `095277d2` records draft.72/contract83 and its companion statement; `b94668f3` retains the bounded qualification. |
+
+Four retained-evidence test groups were rerun during this review, including
+deliberate missing-history, changed-answer, false-authority and stale-edit
+corruptions. This validates the recorded release evidence; it is **not** a fresh
+execution of those histories against today’s Core. Current Core qualification
+must record its own source/tool revision. Imported loops, public resources,
+pending duties and private-operation mixtures remain explicitly outside this
+accepted slice; acceptance does not extend their support.
+
 ## What ran
 
 | Gate | Actual evidence | Limit |

@@ -94,8 +94,10 @@ The [normal loop qualification](tests/resources/failure-scope/loops/admission/RE
 now passes the frozen runtime, public-tool, revision/grant and artifact gates.
 All 941 Python tests and the paired draft.72/contract83 checks pass. Fresh
 standalone/callable/Core and reader/site gates pass; the focused history is
-published at `1a3d560d`. Reconcile issue #21 against its actual acceptance
-conditions when GitHub access or a publisher relay is available.
+published at `1a3d560d`. The [Surface acceptance review](tests/resources/failure-scope/loops/admission/README.md#acceptance-review)
+maps every condition in issue #21 to that landed release and reruns its four
+retained-evidence test groups. This closes the bounded acceptance review without
+relabeling historical runtime receipts as current-Core execution.
 Imported marked loops, public resources, pending duties and private operation
 units stay outside this slice. Unchanged 16,336-byte ELF files establish no
 complete deployment gain. Source/compiler/runtime pins remain in the receipts.

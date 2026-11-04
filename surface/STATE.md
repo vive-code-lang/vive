@@ -30,12 +30,18 @@ an explicit builtin type would save only twelve of 370 source tokens (3.24%)
 in both measured tokenizers. That candidate remains unimplemented; it is not a
 Core comparison or a whole-agent efficiency result.
 
-Prioritize a careful review of nominal-domain-independent literal window
-positions. Fix their representability and evaluation/refusal obligations before
-freezing implementation tests. The optional read-only Opus max request timed
-out without a response. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
-tracks the literal-position study. Continue from `active_work` in `PROGRESS.json`
-and the [GitHub handoff](#issue-intake-and-recovery).
+The [literal-position candidate](tests/libraries/borrowed-bytes/syntax/POSITIONS.md)
+now freezes 34 Source cases with 34 independent value/refusal answers and seven
+ordering programs with nineteen literal native traces. Exact endpoint literals
+are separate from application-domain expressions; runtime range checks preserve
+their evaluation point. Neither corpus changes admission. Clean current receiver
+`ef9eb8992` passes all 41 Source cases, 144 commands and eighteen actual emitted
+Core admissions; four retained-evidence groups pass. A unary diagnostic correction
+is explicit and the first failed run remains failed. Reference/native histories
+are not yet qualified. Next qualify those independent baselines and review paired
+compatibility before implementing. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
+tracks this work. Continue from `active_work` in `PROGRESS.json` and the
+[GitHub handoff](#issue-intake-and-recovery).
 
 ## Qualified normal read-only byte connector
 
@@ -334,7 +340,7 @@ Both teams completed [intake #15](https://github.com/vive-code-lang/vive/issues/
 
 | Work | GitHub handoff |
 | --- | --- |
-| Bounded normal failure-cleanup loops | [#21](https://github.com/vive-code-lang/vive/issues/21) holds the Surface owner’s acceptance review. |
+| Bounded normal failure-cleanup loops | [#21](https://github.com/vive-code-lang/vive/issues/21) is satisfied by `1a3d560d`; the [acceptance map](tests/resources/failure-scope/loops/admission/README.md#acceptance-review) records the bounded scope and historical evidence. |
 | Literal byte-window positions | [#72](https://github.com/vive-code-lang/vive/issues/72) starts from the S4 spelling study at `b5df8260`. |
 | Independent contracts and checked connectors | [#73](https://github.com/vive-code-lang/vive/issues/73) covers the value, resource and concurrency corpus. [#74](https://github.com/vive-code-lang/vive/issues/74) and [#75](https://github.com/vive-code-lang/vive/issues/75) cover host ordering and mutable traversal. |
 | Agent costs and compiler budgets | [#76](https://github.com/vive-code-lang/vive/issues/76) owns the held-out 2× comparison. [#77](https://github.com/vive-code-lang/vive/issues/77) owns invalidation and compiler budgets. |

@@ -54,6 +54,11 @@ separately before adopting either rule.
 
 ## Separate positions from application domains
 
+The [literal-position contract](POSITIONS.md), [value corpus](literal-positions.json)
+and [effect-order corpus](literal-ordering.json) freeze the next experiment before
+implementation. They distinguish current admission from candidate expectations;
+their presence does not enable the new forms or establish runtime qualification.
+
 At `04140d49`, `input[0..1]` fails because neither bound has a determined numeric
 domain. `input[0..last]` also fails when `last` has domain `2..9`: zero is inferred
 as that application domain. Explicit domain-valued bounds remain accepted.
