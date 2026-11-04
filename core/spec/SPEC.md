@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.78 / contract 89.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9dbefbed0c45cd942b65196552c7b795589418f3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.78 / contract 89.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9d45eef0709a2c78a67d60d2c8d435ccca307fbd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1774,9 +1774,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/ByteFields.lean](../Vive/Core/ByteFields.lean) |
 | [core/Vive/Core/CopyBytes.lean](../Vive/Core/CopyBytes.lean) |
 | [core/Vive/Core/FieldSlice.lean](../Vive/Core/FieldSlice.lean) |
-| [core/Vive/Core/SignedProductPlan.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/SignedProductPlan.lean) |
 | [core/Vive/Core/SignedProductArithmetic.lean](../Vive/Core/SignedProductArithmetic.lean) |
-| [core/Vive/Core/SignedProductBounds.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/SignedProductBounds.lean) |
 | [core/bench/scoped-records/projected.vive](../bench/scoped-records/projected.vive) |
 | [core/bench/scoped-records/projected_check.py](../bench/scoped-records/projected_check.py) |
 | [core/bench/slot-search/mask.vive](../bench/slot-search/mask.vive) |
@@ -1881,7 +1879,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/System/SlotKind.lean](../Vive/System/SlotKind.lean) |
 | [core/Vive/Core/IndexedFillBounds.lean](../Vive/Core/IndexedFillBounds.lean) |
 | [core/Vive/C/Statement.lean](../Vive/C/Statement.lean) |
-| [core/Vive/Core/Optimize/IndexedFill.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Optimize/IndexedFill.lean) |
 | [core/Vive/Core/Reference/Host.lean](../Vive/Core/Reference/Host.lean) |
 | [core/Vive/Core/SlotUseReference.lean](../Vive/Core/SlotUseReference.lean) |
 | [core/Vive/Core/Tabulate.lean](../Vive/Core/Tabulate.lean) |
@@ -2045,7 +2042,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-edit/check_sibling_views.py](../bench/slice-edit/check_sibling_views.py) |
 | [core/bench/slice-edit/ChildClaims.lean](../bench/slice-edit/ChildClaims.lean) |
 | [core/Vive/Core/KeyLower/Clone.lean](../Vive/Core/KeyLower/Clone.lean) |
-| [core/Vive/Core/Native/CountedMap.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Native/CountedMap.lean) |
 | [core/bench/word-division/divide.vive](../bench/word-division/divide.vive) |
 | [core/bench/word-division/check.py](../bench/word-division/check.py) |
 | [core/std/deque_iter_mut.vive](../std/deque_iter_mut.vive) |
@@ -2127,7 +2123,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/mobile-buffer/admission.py](../bench/concurrency/mobile-buffer/admission.py) |
 | [core/bench/concurrency/mobile-buffer/Axioms.lean](../bench/concurrency/mobile-buffer/Axioms.lean) |
 | [core/bench/utf8-mutate/ShortPattern.lean](../bench/utf8-mutate/ShortPattern.lean) |
-| [core/Vive/Core/IdentityMap/Plan.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/IdentityMap/Plan.lean) |
 | [core/bench/byte-map/Continuation.lean](../bench/byte-map/Continuation.lean) |
 | [core/bench/byte-map/SwapPair.lean](../bench/byte-map/SwapPair.lean) |
 | [core/bench/byte-map/continuation.vive](../bench/byte-map/continuation.vive) |
@@ -2136,12 +2131,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/ScalarInputs/Plan.lean](../Vive/Core/ScalarInputs/Plan.lean) |
 | [core/Vive/Core/Native/Emitter.lean](../Vive/Core/Native/Emitter.lean) |
 | [core/Vive/Core/Native/Module.lean](../Vive/Core/Native/Module.lean) |
-| [core/Vive/Core/Native/BlockPlan.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Native/BlockPlan.lean) |
-| [core/Vive/Core/Native/WordBlocks.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Native/WordBlocks.lean) |
-| [core/Vive/Core/Native/Sha256.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Native/Sha256.lean) |
-| [core/Vive/Std/Compression.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Std/Compression.lean) |
-| [core/Vive/Std/Sha1.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Std/Sha1.lean) |
-| [core/Vive/Std/Sha256.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Std/Sha256.lean) |
 | [core/bench/byte-map/host.c](../bench/byte-map/host.c) |
 | [core/bench/byte-map/native.py](../bench/byte-map/native.py) |
 | [core/bench/utf8-mutate/ascii_region.vive](../bench/utf8-mutate/ascii_region.vive) |
@@ -2346,7 +2335,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Analysis/SavedSlots.lean](../Vive/Analysis/SavedSlots.lean) |
 | [core/Vive/Analysis/SilentReturns.lean](../Vive/Analysis/SilentReturns.lean) |
 | [core/Vive/Core/Optimize/Patterns.lean](../Vive/Core/Optimize/Patterns.lean) |
-| [core/Vive/Core/Optimize/CountedMap.lean](https://github.com/vive-code-lang/vive/blob/9dbefbed0c45cd942b65196552c7b795589418f3/core/Vive/Core/Optimize/CountedMap.lean) |
 | [core/tests/integration/source_forms/check.py](../tests/integration/source_forms/check.py) |
 | [core/tests/integration/source_forms/hex.py](../tests/integration/source_forms/hex.py) |
 | [core/tests/integration/source_forms/propagate.py](../tests/integration/source_forms/propagate.py) |
@@ -2362,4 +2350,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/spec/storage/Reference.lean](storage/Reference.lean) |
 | [core/spec/storage/native.c](storage/native.c) |
 | [core/spec/storage/replay.py](storage/replay.py) |
+| [core/Vive/Core/Native/LoopMemory.lean](../Vive/Core/Native/LoopMemory.lean) |
+| [core/Vive/Core/Native/LoopFma.lean](../Vive/Core/Native/LoopFma.lean) |
+| [core/std/word_byte_lanes.vive](../std/word_byte_lanes.vive) |
 <!-- sources:end -->

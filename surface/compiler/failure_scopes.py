@@ -5,6 +5,7 @@ the existing custody walk identify failure edges by actual Binding identity.
 Expansion returns to untyped ordinary nodes; the normal Checked constructor
 then rechecks the entire program with no planning callback before it can escape.
 """
+from .core_calls import OwnerCall
 from dataclasses import replace
 
 from .model import Node, ResultType, fail
@@ -114,7 +115,7 @@ class _Expand:
             for match in marked:
                 value = match.children[0]
                 plan = checked.externals.get(value.value)
-                if getattr(plan, 'mode', None) != 'acquire':
+                if (not isinstance(plan, OwnerCall) or plan.mode != 'acquire'):
                     fail('S_SCOPE', 'failure scope requires an owner-free acquisition refusal', match.token)
                 good = next(arm for arm in match.value if arm.token.text == 'Ok')
                 owner = good.binding[0]

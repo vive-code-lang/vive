@@ -1,3 +1,5 @@
+import Vive.Core.Native.LoopFma
+import Vive.Core.Native.LoopMemory
 import Vive.Core.Tabulate
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.Emitter
@@ -24,11 +26,9 @@ import Vive.Core.Optimize.CountedAccess
 import Vive.Core.StripLoop
 import Vive.Core.Optimize.ShiftRuns
 import Vive.Core.Optimize.ByteMoveRuns
-import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.BytePredicateRun
 import Vive.Core.SlotUse.DiscardedDivResults
 import Vive.Core.Optimize.CounterCycles
-import Vive.Core.Optimize.LoadRunPlan
 import Vive.Core.CallBounds.Plan
 import Vive.Core.CursorBounds
 import Vive.Core.Optimize.Compaction.Close
@@ -48,94 +48,6 @@ private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result
   let slot := e.place 0
   return ["  " ++ tableDeclaration words spec.width,
     "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
-
-private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
-    (fallback : Statement) : Result Statement := do
-  let words ← e.contents source
-  if let r :: _ := group.reads then
-    let first := r.index.toNat
-    if LoadRuns.consecutive r.dst first group.reads then
-      let dst := e.place r.dst
-      let last := "UINT64_C(" ++ toString (first + group.reads.length - 1) ++ ")"
-      let begin := e.arg (.lit r.index)
-      return "if (!(" ++ begin ++ " < " ++ words ++ ".len)) " ++ go failure ++
-        " if (" ++ last ++ " < " ++ words ++ ".len) { " ++ dst ++ " = " ++ words ++
-        ".data[" ++ last ++ "]; " ++ go group.finish ++ " } " ++ dst ++ " = " ++ words ++
-        ".data[" ++ words ++ ".len - 1]; " ++ go failure
-  let assignments := group.reads.map fun read =>
-    e.place read.dst ++ " = " ++ words ++ ".data[" ++ e.arg (.lit read.index) ++ "];"
-  let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
-  return "if (" ++ test ++ ") { " ++ Statement.join " " (assignments.map Statement.text ++ [go group.finish]) ++ " } " ++ fallback
-
-private def fillBytes (dest value count : String) : String :=
-  "(memset)(" ++ dest ++ ", (uint8_t)(" ++ value ++ "), (size_t)(" ++ count ++ "));"
-
-/-- Lower the admitted stores together, retaining the scalar instructions for partial runs. -/
-private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : Statement) : Statement :=
-  let view := e.place loop.view
-  let index := e.place loop.index
-  let count := e.place loop.count
-  let width := toString loop.layout.bytes
-  let packed := loop.layout.bytes == 3
-  let address := view ++ ".data + start + " ++ width ++ "*i"
-  let bounds := ["count != 0", "start <= " ++ view ++ ".len",
-    "count <= (" ++ view ++ ".len - start) / " ++ width]
-  let fits := if e.storedWords.admits head loop.value loop.layout then [] else
-    (oversizedElement loop.layout).toList.map fun test => "!(" ++ test ++ ")"
-  let header := "for (uint64_t i = 0; i < count; ++i) {"
-  let scalarStores := [header] ++ writeElement loop.layout address ++ ["}"]
-  let stores := if loop.layout == .u8 then
-      [fillBytes (view ++ ".data + start") "value" "count"]
-    else if packed then
-      ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
-        [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);", "}"]
-    else scalarStores
-  let fast := Statement.join "\n" <| (["{",
-    "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
-    "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores).map Statement.text ++
-    ([index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
-  fast ++ "\n" ++ scalar
-
-/-- Emit one private helper per specialized unit. The caller has at least
-    eight input bytes before its limit. -/
-private def boundedCopyHelper (name : String) := String.intercalate "\n" [
-  "#if " ++ Target.speed,
-  "static size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
-  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
-  "  uint64_t src_end = read_stop < size ? read_stop : size;",
-  "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
-  "  if (i >= src_end || j >= dst_end) return 0;",
-  "  size_t n = (size_t)(src_end - i), room = (size_t)(dst_end - j);",
-  "  if (room < n) n = room;",
-  "  src += (size_t)i; dst += (size_t)j;",
-  "  if (check_overlap && vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
-  "  (memcpy)(dst, src, n);",
-  "  return n;", "}", "#endif"]
-
-private def Emitter.separateArgs (e : Emitter) (src dst : Nat) : Bool :=
-  e.admittedByteLoans && ByteRanges.separateArgs e.proc.decl src dst
-
-/-- Copy up to the first limit or view boundary. After a short view, the
-    scalar header performs the original failing read or write. -/
-private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar : Statement) : Statement :=
-  let loop := site.loop
-  let srcView := e.place loop.src
-  let dstView := e.place loop.dst
-  let i := e.place loop.read
-  let j := e.place loop.written
-  let checkOverlap := if e.separateArgs loop.src loop.dst then "false" else "true"
-  let fast := Statement.join "\n" [
-    "{", s!"const uint64_t read_stop = {e.arg loop.readStop}, write_stop = {e.arg loop.writeStop};",
-    s!"if ({i} < read_stop && read_stop - {i} >= 8) " ++ "{",
-    s!"  const size_t n = {e.copySymbol}({srcView}.data, {srcView}.len, {i}, read_stop,",
-    s!"      {dstView}.data, {dstView}.len, {j}, write_stop, {checkOverlap});",
-    "  if (n) {",
-    s!"    {i} += n; {j} += n;",
-    s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
-    "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
-    "  }", "}", "}"]
-  Statement.whenTarget Target.speed fast ++ "\n" ++
-    Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
@@ -232,44 +144,6 @@ private def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
       | _ => throw "unexpected terminal in a counted byte loop"
     return Statement.mark (fast pc) ++ " " ++ redirect pc stmt
   return Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) :: steps)
-
-private def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id.run do
-  let n := e.place c.bound
-  let views := [e.place c.left, e.place c.right]
-  let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
-  let scans := views.map fun v => Scan.Kernel.finite.symbol e.toModule ++ "((vv_bytes){" ++ v ++ ".data, " ++ v ++ ".len})"
-  let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
-  return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
-
-private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement) : Statement := Id.run do
-  let left := e.place row.left
-  let right := e.place row.right
-  let first := e.place row.first
-  let second := e.place row.second
-  let n := e.place row.count
-  let variables := row.accumulators.map e.place
-  let lanes := variables.length
-  let stride := 4 * lanes
-  let interval := fun (i v : String) =>
-    s!"{i} <= {v}.len && {n} <= ({v}.len - {i}) / {stride}"
-  let test := String.intercalate " && " [n ++ " != 0", "((" ++ first ++ " | " ++ second ++ ") & 3) == 0",
-    interval first left, interval second right]
-  let pack := fun fields => "(pack_words){" ++ String.intercalate ", " fields ++ "}"
-  let load := fun view pos => pack <| (List.range lanes).map fun lane =>
-    readValue .u32le (s!"{view}.data + {pos} + group * {stride} + {4*lane}")
-  let stores := variables.zipIdx.map fun (v,k) => s!"{v} = bits[{k}];"
-  let advance := [s!"{first} += {stride} * {n};", s!"{second} += {stride} * {n};", n ++ " = 0;"]
-  let fast := Statement.text (String.intercalate "\n" ([
-    "if (" ++ test ++ ") {",
-    s!"typedef uint32_t pack_words __attribute__((ext_vector_type({lanes})));",
-    s!"typedef float pack_f32 __attribute__((ext_vector_type({lanes})));",
-    "pack_words bits = " ++ pack variables ++ ";",
-    "if (!__builtin_reduce_or((bits & 0x7f800000u) == 0x7f800000u)) {",
-    "pack_f32 acc = (pack_f32)bits;",
-    s!"for (uint64_t group = 0; group < {n}; ++group) " ++ "{",
-    s!"  acc = __builtin_elementwise_fma((pack_f32){load left first}, (pack_f32){load right second}, acc);",
-    "}", "bits = (pack_words)acc;"] ++ stores ++ advance)) ++ "\n" ++ go row.finish ++ "\n}\n}"
-  return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
 private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
   let index := e.place p.index
@@ -475,15 +349,8 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
 
 /-- Conditional code shares ordinary blocks, fallbacks and cleanup labels
     across target profiles. Label use is tracked through the alternatives. -/
-private def sameStatement : Statement → Statement → Bool
-  | .text x, .text y | .jump x, .jump y | .mark x, .mark y => x == y
-  | .append a b, .append c d => sameStatement a c && sameStatement b d
-  | .whenTarget t a, .whenTarget u b => t == u && sameStatement a b
-  | .target t a b, .target u c d => t == u && sameStatement a c && sameStatement b d
-  | _, _ => false
-
 private def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
-  let branch := fun x y => if sameStatement x y then x else Statement.target test x y
+  let branch := fun x y => if x == y then x else Statement.target test x y
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 

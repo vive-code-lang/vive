@@ -5,6 +5,7 @@ import json
 
 from .model import (Binding, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
                     SumType, Token, Type, fail, unify)
+from .core_calls import OwnerCall
 from .parser import Parser
 from .profiles import SourceProfile
 
@@ -12,16 +13,16 @@ from .profiles import SourceProfile
 def is_byte_type(checked, kind):
     if kind != 'Bytes':
         return False
-    if getattr(checked, 'source_profile', SourceProfile.CONTROL) is SourceProfile.READONLY_BYTES:
-        return not any(kind in getattr(checked, table, {}) for table in ('domains', 'sums', 'resources'))
-    return getattr(getattr(checked, 'library', None), 'experimental_byte_views', False)
+    if checked.source_profile is SourceProfile.READONLY_BYTES:
+        return not any(kind in table for table in (checked.domains, checked.sums, checked.resources))
+    return checked.library is not None and checked.library.experimental_byte_views
 
 
 class Checked:
     def prepare_core_instances(self):
         from .core_instances import select
         # ModuleLibrary wraps the same checked provider with lexical names.
-        provider = getattr(self.library, 'library', self.library)
+        provider = self.library.provider if self.library is not None else None
         for fn in self.functions.values():
             if fn.core_target is None:
                 continue
@@ -51,23 +52,27 @@ class Checked:
         self._prepare(source, library, parsed=parsed, source_profile=source_profile)
         self._validate_ownership()
 
+    def _initialize_module(self, source, library, module, domains, functions, sums, resources,
+                           source_profile=SourceProfile.CONTROL):
+        self._ownership_validated = False
+        self.source, self.library, self.module = source, library, module
+        self.domains, self.functions = domains, functions
+        self.sums, self.resources = sums, resources
+        self.source_profile = source_profile
+        self.externals, self.api_resource_names = {}, set()
+        self.resource_core_names = dict(library.resources) if library is not None else {}
+
     def _prepare(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL):
         """Private typed phase; only a fully validated Checked may be emitted."""
-        self._ownership_validated = False
-        self.source = source
         if not isinstance(source_profile, SourceProfile):
             raise ValueError('source_profile requires a SourceProfile selection')
-        self.source_profile = source_profile
-        self.library, self.externals = library, {}
         parser = parsed if parsed is not None else Parser(source,
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
-                                    getattr(library,'experimental_byte_views',False))
-        self.module, self.domains, self.functions = parser.parse()
-        self.sums = parser.sums
-        self.resources = parser.resources
-        self.api_resource_names = set()
+                                    (library is not None and library.experimental_byte_views))
+        module, domains, functions = parser.parse()
+        self._initialize_module(source, library, module, domains, functions, parser.sums,
+                                parser.resources, source_profile)
         self.core_instances, self.resource_core_types = {}, {}
-        self.resource_core_names = dict(getattr(library, 'resources', {}))
         from .byte_calls import prepare as prepare_bytes
         prepare_bytes(self,parser)
         from .operation_units import prepare
@@ -143,7 +148,7 @@ class Checked:
                     continue
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
-                structured = (getattr(library, 'experimental_word_outcomes', False) and
+                structured = (library is not None and library.experimental_word_outcomes and
                               isinstance(fn.result, SumType) and not transition)
                 if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition or structured):
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
@@ -211,7 +216,7 @@ class Checked:
             if token is None:
                 continue
             plan = self.externals.get(token.text)
-            if (getattr(plan, 'mode', None) != 'take' or plan.nominal != nominal or
+            if (not isinstance(plan, OwnerCall) or plan.mode != 'take' or plan.nominal != nominal or
                     plan.inputs != (plan.owner,)):
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
         from .inference import infer_outcome_inputs

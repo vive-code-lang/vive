@@ -1,4 +1,5 @@
 """Bounded source custody checks; complete generated programs still need Core admission."""
+from .core_calls import OwnerCall, TransitionCall
 from .model import ResultType, fail
 
 
@@ -11,7 +12,8 @@ def check_ownership(checked, *, failure_site=None):
     """
     # Live obligations are ordered by acquisition. Consuming only the last
     # entry preserves the existing nested trap-cleanup continuations.
-    acquiring = {name for name, plan in checked.externals.items() if getattr(plan, 'mode', None) == 'acquire'}
+    acquiring = {name for name, plan in checked.externals.items()
+                 if isinstance(plan, OwnerCall) and plan.mode == 'acquire'}
     owning = set(acquiring)
     for _ in checked.functions:
         owning |= {name for name, callees in checked.calls.items() if callees & owning}
@@ -34,7 +36,7 @@ def check_ownership(checked, *, failure_site=None):
             error('a modeled trap cannot abandon a pending duty; consume it before this operation', node)
         if node.kind == 'call':
             plan = checked.externals.get(node.value)
-            mode = getattr(plan, 'mode', None)
+            mode = plan.mode if isinstance(plan, OwnerCall) else None
             if pending and node.value not in checked.operation_sinks:
                 error('only the checked terminal may be called while this duty is pending', node)
             if mode == 'acquire':
@@ -90,7 +92,7 @@ def check_ownership(checked, *, failure_site=None):
                 live = expression(value, live)
                 kind = value.type.root().name
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
-                transition = getattr(checked.externals.get(value.value), 'mode', None) == 'transition'
+                transition = isinstance(checked.externals.get(value.value), TransitionCall)
                 if acquire or transition:
                     if loop_entry is not None:
                         error('acquisition inside a loop requires a separate profile', node)

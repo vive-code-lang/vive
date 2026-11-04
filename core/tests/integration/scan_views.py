@@ -11,8 +11,10 @@ BIN = CORE / ".lake/build/bin"
 DRIVER = r'''
 mod order { include!("order.rs"); }
 mod find { include!("find.rs"); }
+mod rfind { include!("rfind.rs"); }
 extern "C" {
     fn vive_order(a: *const u8, n: usize, b: *const u8, m: usize, out: &mut u64) -> bool;
+    fn vive_rfind(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
     fn vive_find(a: *const u8, n: usize, start: u64, key: u64, out: &mut u64) -> bool;
 }
 fn main() {
@@ -34,6 +36,12 @@ fn main() {
                 if offset < n && offset < m { b[offset] = a[offset]; }
             }
         }
+        for key in 0..=256u64 {
+            let wanted = a.iter().rposition(|&x| u64::from(x)==key).unwrap_or(n) as u64;
+            assert_eq!(rfind::evaluate(&a,key),Some(wanted));
+            let mut got = 99;
+            assert!(unsafe { vive_rfind(a.as_ptr(),n,key,&mut got) } && got==wanted);
+        }
         for start in [0,1,7,n as u64,u64::MAX] {
             for key in [0u64,51,255,256,u64::MAX] {
                 let wanted = a.iter().enumerate().find(|(i,x)| *i as u64>=start && u64::from(**x)==key)
@@ -52,7 +60,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         objects = []
-        for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find")):
+        for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find"),
+                                        ("byte_search", "byte_rfind", "rfind")):
             path = CORE / "std" / (source + ".vive")
             for backend, suffix, extra in (("nativeRust", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
                 with (out / (name + suffix)).open("w") as file:

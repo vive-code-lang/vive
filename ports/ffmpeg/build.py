@@ -47,7 +47,7 @@ def main():
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
     native = args.native_c.resolve()
-    batch = not args.single_export and b"export-many" in subprocess.run([native], capture_output=True).stderr
+    batch = not args.single_export
 
     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
         module_path = directory / (module + ".vive")
@@ -56,16 +56,11 @@ def main():
             selected = CORE / "std/native/crc32.vive"
             grants.extend(["--use-module", CORE / "std/crc32.vive", selected,
                            "--trust-asm-module", selected])
-        if batch:
-            export_sources(native, out, [(module_path, entries)], procedures=procedures, grants=grants, cwd=CORE)
+        sources = export_sources(native, out, [(module_path, entries)], procedures=procedures,
+                                 grants=grants, cwd=CORE, batch=batch)
         objects = []
-        for name in entries:
-            source, obj = out / (name + ".c"), out / (name + ".o")
-            if not batch:
-                with source.open("w") as stream:
-                    procedure = (procedures or {}).get(name, name)
-                    subprocess.run([native, "export", module_path, procedure, "vive_" + name, *grants],
-                                   cwd=CORE, stdout=stream, check=True)
+        for source in sources:
+            obj = source.with_suffix(".o")
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
         return objects

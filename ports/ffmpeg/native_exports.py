@@ -15,7 +15,7 @@ def export_arguments(names, procedures, value_roots):
     return arguments + values
 
 
-def export_sources(native, out, groups, *, procedures=None, value_roots=(), grants=(), cwd=None):
+def export_sources(native, out, groups, *, procedures=None, value_roots=(), grants=(), cwd=None, batch=True):
     procedures = procedures or {}
     out.mkdir(parents=True, exist_ok=True)
     generated = []
@@ -23,9 +23,11 @@ def export_sources(native, out, groups, *, procedures=None, value_roots=(), gran
         staging = Path(temp)
         for source, names in groups:
             names = tuple(names)
-            entries = export_arguments(names, procedures, value_roots)
-            subprocess.run([native, "export-many", source, staging, *entries, *grants],
-                           cwd=cwd, check=True)
+            batches = [names] if batch else [(name,) for name in names]
+            for selection in batches:
+                entries = export_arguments(selection, procedures, value_roots)
+                subprocess.run([native, "export-many", source, staging, *entries, *grants],
+                               cwd=cwd, check=True)
             for name in names:
                 symbol = "vive_" + name
                 path = out / (name + ".c")

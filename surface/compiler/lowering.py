@@ -2,6 +2,7 @@
 import re
 
 from .checking import is_byte_type
+from .core_calls import OutcomeCall, OwnerCall
 from .byte_adapters import ByteAdapters
 from .model import OutcomeType, PROFILE, Token, fail
 
@@ -21,7 +22,7 @@ def export_target(checked, requested):
 
 class Emitter:
     def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False, byte_adapters=None):
-        if getattr(checked, '_ownership_validated', True) is False:
+        if not checked._ownership_validated:
             raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
         self.byte_adapters = byte_adapters if byte_adapters is not None else ByteAdapters(
@@ -42,7 +43,7 @@ class Emitter:
         if len(self.slots) >= 256:
             fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
         name = f'v{len(self.slots)}'; self.slots.append(name)
-        self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
+        self.slot_types[name] = self.checked.resource_core_names.get(kind, kind)
         return name
 
     def output_word(self, token, *, call_local=True):
@@ -73,8 +74,7 @@ class Emitter:
             if slot in self.temporary_words:
                 if occupancy[edge]:
                     self.emit(f'drop {slot}', token)
-            elif not occupancy[edge] and name not in (
-                    getattr(plan, 'owner', None), getattr(plan, 'output_owner', None)):
+            elif not occupancy[edge] and name not in plan.owned_formals:
                 self.emit(f'set {slot} 0', token)
         return value
 
@@ -183,7 +183,7 @@ class Emitter:
 
     def library_call(self, fn, args, result, token, *, windowed=False):
         plan = self.checked.externals[fn.name]
-        if getattr(plan, 'structured', False):
+        if isinstance(plan, OutcomeCall):
             return self.outcome_library_call(fn, plan, args, result, token, windowed=windowed)
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
@@ -194,7 +194,7 @@ class Emitter:
                 actuals[name] = self.output_word(token)
         good, bad, done = self.label(), self.label(), self.label()
         self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
-        if getattr(plan, 'mode', None) == 'take':
+        if isinstance(plan, OwnerCall) and plan.mode == 'take':
             # Consumption precedes returned-payload guards on either exit.
             self.trap = self.owner_traps[actuals[plan.owner]][1]
         for tag, label, field, kind in ((0, good, plan.success, fn.result.ok),

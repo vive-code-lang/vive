@@ -17,16 +17,15 @@ class LexicalBodies(Checked):
         if library is None:
             fail('S_LIBRARY', 'private lexical bodies require a checked --core-library provider', fn.token)
         body = elaborate(fn.lexical, library)
-        self.source, self.module = module.text, module.name
-        self.library, self.functions = library, module.functions
-        self.domains, self.sums, self.resources, self.externals = {}, {}, {}, {}
-        self.api_resource_names = set()
+        self._initialize_module(module.text, library, module.name, {}, module.functions, {}, {})
         self.calls = {fn.name: set()}
         self.operation_body_units = {fn.name: body}
         self.operation_unit_names = (fn.name,)
         self.operation_experimental = experimental
         self.operation_profile = ('experimental-private-lexical-continuation' if experimental
                                   else 'private-lexical-operation-continuation')
+
+        self._ownership_validated = True
 
     def operation_contract(self, name):
         contract = self.operation_body_units[name].contract()

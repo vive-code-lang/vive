@@ -14,8 +14,15 @@ def scoped(nominal):
                for field in ('anchor', 'pairedRoots'))
 
 
+class CallPlan:
+    """Storage effects shared by scalar, outcome and owner bindings."""
+    @property
+    def owned_formals(self):
+        return ()
+
+
 @dataclass(frozen=True)
-class WordCall:
+class WordCall(CallPlan):
     procedure: str
     inputs: tuple
     formals: tuple
@@ -26,14 +33,13 @@ class WordCall:
 
 
 @dataclass(frozen=True)
-class OutcomeCall:
+class OutcomeCall(CallPlan):
     procedure: str
     inputs: tuple
     formals: tuple
     success: tuple
     error: tuple
     occupancy: tuple
-    structured: bool = True
     readonly_inputs: tuple = ()
 
 
@@ -43,6 +49,10 @@ class OwnerCall(WordCall):
     nominal: str
     mode: str
 
+    @property
+    def owned_formals(self):
+        return (self.owner,)
+
 
 @dataclass(frozen=True)
 class TransitionCall(OwnerCall):
@@ -50,8 +60,16 @@ class TransitionCall(OwnerCall):
     output_nominal: str
     retained_error: bool = False
 
+    @property
+    def owned_formals(self):
+        return (self.owner, self.output_owner)
+
 
 class CoreLibrary:
+    @property
+    def provider(self):
+        return self
+
     @classmethod
     def for_source(cls, path, interface, output_directory=None):
         """Select the bounded Source word profile consistently across tools.
@@ -70,6 +88,7 @@ class CoreLibrary:
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
             raise ValueError('Core library path must be a single unquoted .vive import token')
         self.interface = interface
+        self.resources = {}
         self.experimental_word_outcomes = experimental_word_outcomes
         if experimental_byte_views and not experimental_word_outcomes:
             raise ValueError('internal byte views require structured word outcomes')

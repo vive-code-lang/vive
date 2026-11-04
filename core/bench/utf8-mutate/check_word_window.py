@@ -98,7 +98,7 @@ def qualify(issuer,out,mode='read'):
         for n,(row,line) in enumerate(zip(rows,gold.splitlines(),strict=True)):
             if n%353==0:
                 print(*row[:-1],line,*row[-1],file=file);ref_count+=1
-    ref=run(['lean','--run',HERE/'WordWindow.lean',src,out/'reference.tsv',entry]).stdout.strip()
+    ref=run(['lean','--run',HERE/'WordWindow.lean',src,out/'reference.tsv',entry]).stdout.splitlines()[-1]
     assert ref==f'{ref_count} checked packed byte windows',ref
     diagnostics={}
     for name,entry,expected in [('window-wrong-view','wrong_view','different view'),
