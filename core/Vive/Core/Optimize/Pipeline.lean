@@ -38,7 +38,6 @@ structure Procedure extends CallBounds.Worker where
   bitDemand : BitDemand.Plan := {}
   callContext : Option ContextCalls.Choice := none
   freshOwners : Initialization.Plan := {}
-  inlineCalls : List Nat := []
   bounds : Array BoundsAt
   checkedInputs : Option (List Nat)
   bytePrefix : Option (BytePrefix.Entry proc)
@@ -135,7 +134,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let procedures := workers.map fun ⟨w,info⟩ =>
     plan called.graph byName inputs effects storage wordInputs demands w info (bounds.get! w.proc.decl.name)
   let procedures := procedures.map fun w =>
-    {w with inlineCalls := ContextCalls.hints specialized.choices w.proc, callContext := specialized.choices[w.proc.decl.name]?}
+    {w with callContext := specialized.choices[w.proc.decl.name]?}
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
     let localPrices := policy.getD w.proc.decl.name {}
     let defaults := policy.getD "*" {}

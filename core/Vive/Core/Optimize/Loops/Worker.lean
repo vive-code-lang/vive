@@ -29,34 +29,6 @@ def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : Inpu
     if calls.isEmpty then none else some {caller with calls}
   return ⟨rows, callers⟩
 
-/-- Supplying the small loop bound at the call site lets the native compiler
-    specialize the worker. All checked operations and outcomes still run. -/
-def fixedTripCalls (workers : List Optimizer.Procedure) : Std.HashMap String (List Nat) := Id.run do
-  let mut limits : Std.HashMap String (List Nat) := {}
-  for w in workers do
-    if w.proc.decl.isPrivate && w.proc.decl.foreignSymbol.isNone then
-      let params := w.loops.facts.toList.filterMap fun f => do
-        let t ← f.trip
-        let .reg i := t.limit | none
-        guard (t.step == 1 && t.relation == .less && i < w.proc.decl.args.length)
-        return i
-      unless params.isEmpty do limits := limits.insert w.proc.decl.name params
-  let mut calls := {}
-  if limits.isEmpty then return calls
-  for w in workers do
-    let p := w.proc
-    let mut sites := []
-    for pc in [:p.code.size] do
-      let .step (.call name _ actuals _) .. := p.code[pc]! | continue
-      if name == p.decl.name then continue
-      let some params := limits[name]? | continue
-      let small := fun home => (p.graph.valueAt? pc home).any fun
-        | .literal n => 4 ≤ n && n ≤ 8
-        | _ => false
-      if params.any (fun i => actuals[i]?.any small) then sites := pc :: sites
-    unless sites.isEmpty do calls := calls.insert p.decl.name sites
-  return calls
-
 /-- These alternatives depend on a worker's visible outputs or its specialized
     call context. All other alternatives come directly from the checked body. -/
 structure Context (p : CheckedProc) where

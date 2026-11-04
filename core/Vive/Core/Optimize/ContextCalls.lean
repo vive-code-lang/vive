@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
-import Vive.Core.Optimize.CallPlacement
+import Vive.Core.Optimize.Loops.Pricing
 import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.ContextCalls
@@ -14,7 +14,6 @@ structure Choice where
   sites : Nat
   originalWork : Nat
   residualWork : Nat
-  inlineSite : Bool
   deriving Inhabited, Repr
 
 structure Plan where
@@ -106,8 +105,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     for v in ranked do
       let count := v.group.sites.length
       let shared := entries.length == 1
-      -- Outlining an additional body consumes its full residual. Inlining at
-      -- a single use also saves that site's call and return instructions.
+      -- An additional specialized body consumes its full residual.
       let charge := if shared then 0 else v.residual
       if charge > budget then continue
       let mut target := name
@@ -119,9 +117,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         newWorkers := newWorkers.push worker
         for site in v.group.sites do redirect := redirect.insert (site.caller,site.pc) target
       else replace := replace.insert name v.worker
-      let leaf := !v.worker.code.any fun i => i matches .step (.call ..) ..
-      let inlineSite := leaf && count == 1 && v.residual ≤ original-v.residual+2
-      chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual,inlineSite⟩
+      chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
   if chosen.isEmpty then return ⟨g,{}⟩
   let all := (g.procs.map fun p => replace.getD p.decl.name p) ++ newWorkers.toList
@@ -134,11 +130,5 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       | _,_ => ins
     return {p with graph := SSA.build p.decl changed signatures (inputs.getD · [])}
   return ⟨{g with procs},chosen⟩
-
-def hints (choices : Std.HashMap String Choice) (p : CheckedProc) : List Nat :=
-  p.code.toList.zipIdx.filterMap fun (ins,pc) => do
-    let .step (.call name ..) .. := ins | none
-    guard ((choices[name]?).any (·.inlineSite))
-    return pc
 
 end Vive.Core.ContextCalls

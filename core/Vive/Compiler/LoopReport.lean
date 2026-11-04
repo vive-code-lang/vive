@@ -245,7 +245,7 @@ def run (path : String) (r : Request) : IO UInt32 := do
           object [("pc",encode pc),("zeroRanges",encode (ranges.map fun (r : Nat × Nat) => [r.1,r.2]))])),
         ("callSpecialization", object ((v.worker.callContext.map fun c => [
           ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
-          ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork),("inlineSite",encode c.inlineSite)]).getD [])),
+          ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork)]).getD [])),
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info

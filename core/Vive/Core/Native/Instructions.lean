@@ -516,10 +516,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return check ++ "{ struct vive_channel_observation saved = vive_channel_local; int status = " ++
         invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
     unless e.faulty.contains name do
-      let call := cond invocation yes no
-      if !e.direct.contains pc && e.inlineCalls.contains pc then
-        return check ++ Statement.target clangX86Speed ("[[clang::always_inline]] " ++ call) call
-      return check ++ call
+      return check ++ cond invocation yes no
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 

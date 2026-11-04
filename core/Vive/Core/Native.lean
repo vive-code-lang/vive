@@ -74,6 +74,7 @@ structure Native.Callable where
   wrapper : Native.HostABI.Wrapper
   providers : List (String × List Foreign.Param)
   includes : List String
+  fuseResultAdapter : Bool
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
 def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
@@ -92,7 +93,10 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  return ⟨l,wrapper,providers,header⟩
+  let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&
+    (decl.decl.liveOnExit true s || decl.decl.liveOnExit false s)
+  let fuse := results > 1 && !l.frames.banked proc
+  return ⟨l,wrapper,providers,header,fuse⟩
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
@@ -103,6 +107,9 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
   let entry ← Native.prepareCallable p proc symbol embedded byValue policy
+  -- Scalar results are committed by the public wrapper. Keep that ABI
+  -- adapter and its worker together so the temporaries can become SSA.
+  let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
   let workers ← entry.lowering.render inlineRoot tables prepared
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,

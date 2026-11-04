@@ -620,7 +620,7 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
   let read := LinearByteFold.reader l.graph tableWords
   let workers := l.selectWorkers read prepared
-  let signatures := workerPrototypes l.graph workers inlineRoot
+  let signatures := workerPrototypes workers inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])

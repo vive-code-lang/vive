@@ -2,13 +2,12 @@ import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Operands
 import Vive.Core.Native.Target
 import Vive.Core.Native.WorkerSelection
-import Vive.Core.Optimize.CallPlacement
 
 /-! C worker prototypes and the target-specific inlining conditions used in them. -/
 namespace Vive.Core.Native
 
 open HostABI (cParameters)
-open Target (clangRelocationSpeed gccX86Speed)
+open Target (gccX86Speed)
 
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
@@ -31,15 +30,7 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
     cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
-private def WorkerPlan.callQuote (w : WorkerPlan) (calls : Nat) : CallPlacement.Quote :=
-  let results := (w.proc.decl.args.filter fun s => s.ty.isScalar && !s.live &&
-    (w.proc.decl.liveOnExit true s || w.proc.decl.liveOnExit false s)).length
-  let carried := w.loops.info.regions.foldl (fun m r =>
-    max m (w.proc.graph.parameters.filter fun v => match v.value with
-      | .param pc _ => pc == r.header | _ => false).size) 0
-  CallPlacement.quote w.proc calls results carried w.bitDemand.branches.size
-
-def workerPrototypes (graph : Checked) (workers : List WorkerPlan) (inlineRoot : Option String) :
+def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option String) :
     List (WorkerPlan × String) :=
   -- A large block handler runs only after the destination fills. Keeping it
   -- separate avoids carrying its register pressure into a GCC x86 copy loop.
@@ -48,17 +39,14 @@ def workerPrototypes (graph : Checked) (workers : List WorkerPlan) (inlineRoot :
     match (e.proc.code[site.loop.writeExit]? : Option Instr) with
     | some (.step (.call name _ _ _) _ _) => some name
     | _ => none
-  let incoming := CallPlacement.uses graph
+  let inlineRoot := inlineRoot.filter fun root => !workers.any fun w =>
+    w.proc.code.any fun | .step (.call name ..) .. => name == root | _ => false
   workers.map fun e =>
     let name := e.proc.decl.name
-    let calls := incoming.getD name 0
-    let price := e.callQuote calls
-    let inlineEntry := calls == 0 && e.proc.decl.foreignSymbol.isNone &&
-      (inlineRoot == some name || price.derivesBenefit)
+    let inlineEntry := inlineRoot == some name && e.proc.decl.foreignSymbol.isNone
     let copyBoundary := boundaries.contains e.proc.decl.name && BoundedCopy.outlineBoundary e.proc
-    let targets := (if CallPlacement.relocation e.proc then [clangRelocationSpeed] else []) ++
-      (if copyBoundary then [gccX86Speed] else [])
-    (e, e.prototype (inlineRoot := inlineEntry)
+    let targets := if copyBoundary then [gccX86Speed] else []
+    (e, e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry)
       (outlineTargets := targets))
 
 end Vive.Core.Native

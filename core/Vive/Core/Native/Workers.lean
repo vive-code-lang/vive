@@ -18,9 +18,7 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
     (module.fpEnvironment && module.admittedByteLoans) fun name => workers.any fun w =>
       w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone &&
       !module.faulty.contains name && !module.frames.banked name
-  let fixedTrips := Loops.Worker.fixedTripCalls workers
   let emitters := workers.map fun w =>
-    let w := {w with inlineCalls := w.inlineCalls ++ fixedTrips[w.proc.decl.name]?.getD []}
     ({ toProcedure := w, toModule := module,
        finiteCaller := finite.callers.find? (·.name == w.proc.decl.name),
        finiteRow := finite.rows.find? (·.name == w.proc.decl.name),
