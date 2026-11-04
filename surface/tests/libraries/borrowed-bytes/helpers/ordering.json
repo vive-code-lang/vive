@@ -1,0 +1,419 @@
+{
+  "native_provider": "private foreign trusted nounwind proc raw_stamp c vive_position_stamp in value:word result?:word ok value result err value result\n\nproc stamp in value:word result?:word ok result err result\n  call raw_stamp value result -> selected refused\nselected:\n  drop value\n  return ok\nrefused:\n  drop value\n  return err\nend\n\nproc probe in last:word input:bytes first:word value?:word ok input value err input value\n  locals event:word reply?:word\n  set event 9\n  call raw_stamp event reply -> entered entered\nentered:\n  drop reply\n  drop event\n  bytes.len value input\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "reference_provider": "private proc raw_stamp in value:word result?:word ok value result err value result\n  eq value 8 -> invalid ordinary\ninvalid:\n  set result 10\n  return ok\nordinary:\n  set result value\n  eq value 7 -> refused selected\nselected:\n  return ok\nrefused:\n  return err\nend\n\nproc stamp in value:word result?:word ok result err result\n  call raw_stamp value result -> selected refused\nselected:\n  drop value\n  return ok\nrefused:\n  drop value\n  return err\nend\n\nproc probe in last:word input:bytes first:word value?:word ok input value err input value\n  locals event:word reply?:word\n  set event 9\n  call raw_stamp event reply -> entered entered\nentered:\n  drop reply\n  drop event\n  bytes.len value input\n  eq first 0 -> refused selected\nselected:\n  drop first\n  drop last\n  return ok\nrefused:\n  drop first\n  drop last\n  return err\nend\n",
+  "native_leaf_contract": "Append value exactly once to the observed trace. Return result=10 for value8,otherwise result=value. Refuse ordinarily for value7,otherwise succeed. No retained pointers or input mutation.",
+  "reference_limits": "Pure checked provider substitutes the same value/outcome rule for the foreign leaf. It does not observe native effect traces;the native receiver checks those separately.",
+  "format": "surface-helper-window-ordering-1",
+  "status": "ported-literal-orderings-frozen-before-new-lowering",
+  "provenance": "Ported literal answers/traces from ../syntax/literal-ordering.json through a new Source helper;no simulation or compiler output used,no blinded claim.",
+  "cases": [
+    {
+      "id": "literal-head",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(1),input[0..step(last)],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "valid",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            3,
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            3
+          ],
+          "trace": [
+            1,
+            3,
+            2,
+            9
+          ]
+        },
+        {
+          "id": "extent-failure",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            5,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            5
+          ]
+        },
+        {
+          "id": "last-domain-failure",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            8,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            8
+          ]
+        },
+        {
+          "id": "provider-ordinary-err",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            3,
+            0
+          ],
+          "ok": true,
+          "words": [
+            0,
+            3
+          ],
+          "trace": [
+            1,
+            3,
+            0,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "id": "literal-tail",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(1),input[step(first)..1],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "valid",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "trace": [
+            1,
+            0,
+            2,
+            9
+          ]
+        },
+        {
+          "id": "descending",
+          "hex": "10203040",
+          "inputs": [
+            2,
+            0,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-literals",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(1),input[0..1],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "valid",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "trace": [
+            1,
+            2,
+            9
+          ]
+        },
+        {
+          "id": "unused-entry-domain",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            10,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": []
+        },
+        {
+          "id": "prior-domain-failure",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            8
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            8
+          ]
+        },
+        {
+          "id": "short-root",
+          "hex": "",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "descending-literals",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(1),input[3..2],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "no-hoist-before-prior",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "both-dynamic",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(1),input[step(first)..step(last)],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "valid",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            3,
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            2
+          ],
+          "trace": [
+            1,
+            1,
+            3,
+            2,
+            9
+          ]
+        },
+        {
+          "id": "first-domain-failure",
+          "hex": "10203040",
+          "inputs": [
+            8,
+            3,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            8
+          ]
+        },
+        {
+          "id": "last-domain-failure",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            8,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            1,
+            8
+          ]
+        },
+        {
+          "id": "later-domain-failure",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            3,
+            8
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            1,
+            1,
+            3,
+            8
+          ]
+        },
+        {
+          "id": "ordinary-step-refusal",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            3,
+            7
+          ],
+          "ok": true,
+          "words": [
+            1,
+            2
+          ],
+          "trace": [
+            1,
+            1,
+            3,
+            7,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preceding-trap",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{return via(step(8),input[0..1],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "window-not-evaluated",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": false,
+          "words": [],
+          "trace": [
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nonexecuted-branch",
+      "source": "module position_order;\npub domain N=0..9;\nsum Stamp { Err(N), Ok(N) }\npub sum Reply { Err(N), Ok(N) }\nstamp(value:N)->Stamp;\nprobe(last:N,view input:Bytes,first:N)->Reply;\nstep(value:N)->N {\n  match stamp(value) { Err(out)=>{return out;} Ok(out)=>{return out;} }\n}\nvia(last:N,view input:Bytes,first:N)->Reply{return probe(last,input,first);}\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply{if mode == 0 {return Err(0);}return via(step(1),input[0..1],step(mode));}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "no-speculative-effects",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "trace": []
+        },
+        {
+          "id": "taken-call",
+          "hex": "10203040",
+          "inputs": [
+            0,
+            0,
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "trace": [
+            1,
+            2,
+            9
+          ]
+        }
+      ]
+    }
+  ]
+}

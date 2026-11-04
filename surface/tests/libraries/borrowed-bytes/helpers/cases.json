@@ -1,0 +1,356 @@
+{
+  "format": "surface-helper-window-candidate-1",
+  "status": "frozen-before-checker-or-lowering-change",
+  "source_base": "9542ff862fa7cd437dfc87c4746740084fc450ac",
+  "provider": "provider.vive",
+  "profile": "normal-readonly-bytes-only",
+  "cases": [
+    {
+      "id": "whole-root-control",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input);}\n",
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "first-byte",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            16
+          ]
+        },
+        {
+          "id": "empty-ordinary-error",
+          "hex": "",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "literal-window",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input[1..3]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "offset-byte",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            32
+          ]
+        },
+        {
+          "id": "short-root",
+          "hex": "10",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "empty-sample",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input[1..1]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "empty-is-ordinary-error",
+          "hex": "1020",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": "empty-at-end",
+          "hex": "10",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": "empty-beyond-end",
+          "hex": "",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "empty-size",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return size(input[2..2]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "zero-length-success",
+          "hex": "1020",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dynamic-window",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes,begin:V,end:V)->Reply{return first(input[begin..end]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "offset-byte",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            3
+          ],
+          "ok": true,
+          "words": [
+            1,
+            32
+          ]
+        },
+        {
+          "id": "descending",
+          "hex": "10203040",
+          "inputs": [
+            3,
+            1
+          ],
+          "ok": false,
+          "words": []
+        },
+        {
+          "id": "beyond-parent",
+          "hex": "10203040",
+          "inputs": [
+            1,
+            5
+          ],
+          "ok": false,
+          "words": []
+        },
+        {
+          "id": "entry-domain",
+          "hex": "10203040",
+          "inputs": [
+            65536,
+            2
+          ],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "nested-relative",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\nchild(view input:Bytes)->Reply{return first(input[1..2]);}\npub run(view input:Bytes)->Reply{return child(input[1..4]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "relative-to-parent",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            48
+          ]
+        },
+        {
+          "id": "outer-refusal",
+          "hex": "102030",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "nested-child-refusal",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\nchild(view input:Bytes)->Reply{return first(input[1..2]);}\npub run(view input:Bytes)->Reply{return child(input[1..2]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "child-beyond-parent",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "restore-parent",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\nchild(view input:Bytes)->Reply{ignored:=first(input[1..2]);return first(input[0..1]);}\npub run(view input:Bytes)->Reply{return child(input[1..4]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "parent-restored",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1,
+            32
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wide-representable",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input[18446744073709551615..18446744073709551615]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "tiny-root-refusal",
+          "hex": "10203040",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "too-wide",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes)->Reply{return first(input[18446744073709551616..18446744073709551616]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "observations": []
+    },
+    {
+      "id": "multiple-roots",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\npub run(view input:Bytes,view other:Bytes)->Reply{return first(input[0..1]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "writable-helper",
+      "source": "module helper_windows;\npub domain V=0..65535;\npub sum Reply { Err, Ok(V) }\nread_first(view input:Bytes)->Reply;\nread_size(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\nsize(view input:Bytes)->Reply{return read_size(input);}\nchild(edit input:Bytes)->Reply{return read_first(input);}\npub run(view input:Bytes)->Reply{return child(input[0..1]);}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observations": []
+    },
+    {
+      "id": "ignored-payload-guard",
+      "source": "module helper_window_guard;\npub domain Small=0..15;\nsum Narrow { Err, Ok(Small) }\nread_first(view input:Bytes)->Narrow;\nfirst(view input:Bytes)->Narrow{return read_first(input);}\npub run(view input:Bytes)->Bool{ignored:=first(input[1..2]);return true;}\n",
+      "baseline": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "observations": [
+        {
+          "id": "guard-even-when-ignored",
+          "hex": "1020",
+          "inputs": [],
+          "ok": false,
+          "words": []
+        },
+        {
+          "id": "valid-payload",
+          "hex": "1008",
+          "inputs": [],
+          "ok": true,
+          "words": [
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Prospective candidate admission;current refusals remain authoritative until deliberate paired-spec adoption.",
+    "No mutable/stored/returned view,resource,generic or extra-root admission.",
+    "No compiler/native/host/token-efficiency claim from the freeze."
+  ]
+}

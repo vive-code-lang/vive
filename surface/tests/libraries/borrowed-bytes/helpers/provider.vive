@@ -1,0 +1,9 @@
+proc read_first in input:bytes value?:word ok input value err input
+  bytes.load value input 0 ?
+  return ok
+end
+
+proc read_size in input:bytes value?:word ok input value err input
+  bytes.len value input
+  return ok
+end
