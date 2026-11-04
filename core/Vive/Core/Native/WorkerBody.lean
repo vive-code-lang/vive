@@ -647,8 +647,12 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
         if plan.order?.isNone && w.uses .equalFields pc then scans := .equal :: scans
   let kernels ← scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
+  let packed := workers.flatMap fun w => w.loops.affine.toList.filterMap fun p => do
+    guard (w.uses .affine p.entry)
+    return w.toEmitter.packedTranspose p.entry (← p.transposeCopy?)
+  let packed := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed ++ ["#endif"]
   let headers := if workers.any (fun w => w.proc.decl.nativeLeaf matches some (.ambient _)) then ["#include \"ieee.h\""] else []
-  return String.intercalate "\n" (headers ++ kernels ++ declarations ++ helpers) :: definitions
+  return String.intercalate "\n" (headers ++ kernels ++ packed ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Core

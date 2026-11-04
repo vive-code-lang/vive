@@ -45,15 +45,22 @@ private partial def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc
       pieces := loop :: pieces
   return Statement.join "\n" pieces.reverse
 
+private def arrayBase (e : Emitter) (a : Access) : String :=
+  e.place a.view ++ ".data" ++ (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
+    (if a.address.offset == 0 then "" else s!" + UINT64_C({a.address.offset})")
+
+private def pointAddress (base : String) (a : Access) (row column : String) : String :=
+  s!"{base} + {row} * UINT64_C({a.address.row}) + {column} * UINT64_C({a.address.column})"
+
+private def packedSymbol (e : Emitter) (entry : Nat) : String :=
+  e.helperSymbols (s!"transpose_{e.names.idxOf e.proc.decl.name}_{entry}")
+
 /-- Zip groups of 1, 2, 4, … lanes across pairs of rows. Each stage moves one
     axis bit into the lane index. The final registers are in bit-reversed column order. -/
-private def packedTile (e : Emitter) (copy : Transpose) (lanes : Nat) : Statement := Id.run do
-  let pointer := fun (a : Access) => e.place a.view ++ ".data" ++
-    (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
-    (if a.address.offset == 0 then "" else s!" + UINT64_C({a.address.offset})")
+private def packedTile (copy : Transpose) (lanes : Nat) : String := Id.run do
   let width := copy.input.width
-  let input := s!"{pointer copy.input} + aff_column_start * UINT64_C({copy.input.address.column}) + aff_row_start * {width}"
-  let output := s!"{pointer copy.output} + aff_row_start * UINT64_C({copy.output.address.row}) + aff_column_start * {width}"
+  let input := pointAddress "src" copy.input "aff_row_start" "aff_column_start"
+  let output := pointAddress "dst" copy.output "aff_row_start" "aff_column_start"
   let reg := fun (stage row : Nat) => s!"pack_{stage}_{row}"
   let mut lines := #[s!"typedef uint{8*width}_t pack __attribute__((vector_size({width*lanes})));"]
   for row in [:lanes] do
@@ -73,24 +80,33 @@ private def packedTile (e : Emitter) (copy : Transpose) (lanes : Nat) : Statemen
   for row in [:lanes] do
     let column := (List.range levels).foldl (fun index b => 2*index + ((row >>> b) &&& 1)) 0
     lines := lines.push s!"(memcpy)({output} + UINT64_C({row * copy.output.address.row}), &{reg levels column}, sizeof(pack));"
-  return Statement.text (String.intercalate "\n" lines.toList)
+  return String.intercalate "\n" lines.toList
 
-private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : Statement) : Statement := Id.run do
-  let scalar := plan.iterators.foldr (affineFor (toString plan.blockSize)) point
-  let some copy := plan.transposeCopy? | return scalar
+/-- The plan's disjointness guard grants independent source and destination
+    loans for the entire rectangle, including each scalar fringe. -/
+def Emitter.packedTranspose (e : Emitter) (entry : Nat) (copy : Transpose) : String := Id.run do
   let lanes := 8
-  let packed := packedTile e copy lanes
+  let packed := packedTile copy lanes
   -- Full-tile induction advances by a constant. Each remaining point belongs
   -- either to the last column strip or to a row below the full rectangle.
-  let body : Statement := "{\n" ++
+  let edge := "(memcpy)(" ++ pointAddress "dst" copy.output "aff_row" "aff_column" ++ ", " ++
+    pointAddress "src" copy.input "aff_row" "aff_column" ++ s!", {copy.input.width});"
+  let fringe := fun (r0 r1 c0 c1 : String) =>
+    (s!"for (uint64_t aff_row = {r0}; aff_row < {r1}; ++aff_row) " ++ "{\n" ++
+      s!"for (uint64_t aff_column = {c0}; aff_column < {c1}; ++aff_column) " ++ "{\n") ++ edge ++ "\n}\n}\n"
+  return s!"static inline void {packedSymbol e entry}(const uint8_t *restrict src, uint8_t *restrict dst, uint64_t aff_rows, uint64_t aff_columns) " ++ "{\n" ++
     s!"const uint64_t full_rows = aff_rows - aff_rows % {lanes}, full_columns = aff_columns - aff_columns % {lanes};\n" ++
     s!"for (uint64_t aff_row_start = 0; aff_row_start < full_rows; aff_row_start += {lanes}) " ++ "{\n" ++
     s!"for (uint64_t aff_column_start = 0; aff_column_start < full_columns; aff_column_start += {lanes}) " ++ "{\n" ++
     packed ++ "\n}\n}\n" ++
-    "for (uint64_t aff_row = 0; aff_row < aff_rows; ++aff_row) {\n" ++
-    "for (uint64_t aff_column = aff_row < full_rows ? full_columns : 0; aff_column < aff_columns; ++aff_column) {\n" ++
-    point ++ "\n}\n}\n}"
-  return Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" body scalar
+    fringe "0" "full_rows" "full_columns" "aff_columns" ++
+    fringe "full_rows" "aff_rows" "0" "aff_columns" ++ "}"
+
+private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : Statement) : Statement := Id.run do
+  let scalar := plan.iterators.foldr (affineFor (toString plan.blockSize)) point
+  let some copy := plan.transposeCopy? | return scalar
+  let call := Statement.text <| s!"{packedSymbol e plan.entry}({arrayBase e copy.input}, {arrayBase e copy.output}, aff_rows, aff_columns);"
+  return Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" call scalar
 
 def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
