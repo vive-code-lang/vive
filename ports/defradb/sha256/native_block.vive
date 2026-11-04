@@ -1,25 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import instructions.vive
 import rounds.vive
 
-private foreign trusted nounwind noescape proc sha256_resident c vive_sha256_native_resident in block:mutbytes ok = err =
-
-private foreign trusted nounwind noescape proc bulk c vive_sha256_native_blocks in context:mutbytes data:bytes ok = err =
 
 proc sha256_try_blocks in context:mutbytes input:bytes ok = err =
-  locals size:word rem:word
-  bytes.len size input
-  lt 0 size ?
-  and rem size 63
-  eq rem 0 ?
-  call bulk context[0,104] input ?
+  call sha256_blocks context input ?
   return ok
 end
 
 proc sha256_compress in context:mutbytes ok = err =
-  locals len:word
-  bytes.len len context
-  le 104 len else portable
-  call sha256_resident context[0,104] -> done portable
+  call sha256_resident context -> done portable
 portable:
   call sha256_compress_portable context ?
 done: return ok

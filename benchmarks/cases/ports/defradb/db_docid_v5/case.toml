@@ -20,5 +20,6 @@ probe_calls = 2
 max_calls = 64
 
 [native]
+assembly = ["ports/defradb/sha1/native_block.vive"]
 modules = { "ports/defradb/sha1/block.vive" = "ports/defradb/sha1/native_block.vive" }
-sources = ["ports/defradb/sha1/sha1_native.c"]
+control_sources = ["benchmarks/cases/ports/defradb/db_docid_v5/native.c"]

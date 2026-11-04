@@ -92,9 +92,9 @@ Use the [microbenchmark policy](POLICY.md) to decide when to reuse, add or retir
 Use the [historical index](HISTORY.md) to recover earlier experiments and the original broad comparison.
 
 A case manifest may declare a `[native]` table of Core module substitutions
-(`modules`) and in-tree C translation units (`sources`). The catalog generates
+(`modules`), instruction grants (`assembly`) and C++/Rust comparison sources (`control_sources`). The catalog generates
 a `-native` variant of each shape. It uses the same inputs, result checks and
-units as the portable case. Each language's control can call the same provider
-through its ordinary ABI. Reports record both Clang versions and rustc's LLVM
+units as the portable case. Vive compiles its instruction implementations directly. The comparison arms
+can use independently compiled hardware implementations. Reports record both Clang versions and rustc's LLVM
 version so runs can match backend generations explicitly. See the
 [CRC32 case](cases/stdlib/bytes/std_crc32/case.toml).

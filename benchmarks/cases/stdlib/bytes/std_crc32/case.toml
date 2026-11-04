@@ -7,8 +7,9 @@ evidence = "benchmarks/results/2026-11-03-target-neutral/README.md"
 "view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
 
 [native]
+assembly = ["core/std/native/crc32.vive"]
 modules = { "core/std/crc32.vive" = "core/std/native/crc32.vive" }
-sources = ["core/std/native/crc32.c"]
+control_sources = ["benchmarks/cases/stdlib/bytes/std_crc32/native.c"]
 
 [[cases]]
 name = "crc32-short"

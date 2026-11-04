@@ -39,6 +39,7 @@ class Kernel:
     trusted_modules: tuple[str, ...]
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
+    assembly: tuple[str, ...] = ()
     module_choices: tuple[tuple[str, str], ...] = ()
 
 
@@ -69,11 +70,10 @@ def load_catalog():
         variants = [(kernels[key], "")]
         if native := data.get("native"):
             choices = tuple(native["modules"].items())
-            sources = tuple(ROOT / p for p in native["sources"])
+            sources = tuple(ROOT / p for p in native["control_sources"])
             base = kernels[key]
             selected = replace(base, key=key+"_native", module_choices=choices,
-                               trusted_modules=base.trusted_modules + tuple(dst for _, dst in choices),
-                               providers=base.providers + sources,
+                               assembly=tuple(native["assembly"]),
                                support=tuple(dict.fromkeys((*base.support, *sources))),
                                rust_cfg=(*base.rust_cfg, "vive_native_providers"))
             if selected.key in kernels:

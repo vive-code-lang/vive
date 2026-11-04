@@ -19,17 +19,14 @@ The result is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
 
 ### Using native compression
 
-Use the same streaming procedures and source imports for either build. To
-select the in-tree provider, add the following flags to the export above and
-include `"$src/native.c"` in the C link.
+Use the same streaming procedures and imports for either build. Add these export
+flags to select the [Vive SHA instructions](instructions.vive) for complete
+input blocks and final padding. The resulting C translation unit compiles on its own.
 
 ```sh
---use-module "$src/block.vive" "$src/native_block.vive" --trust-foreign-module "$src/native_block.vive"
+--use-module "$src/block.vive" "$src/native_block.vive" --trust-asm-module "$src/instructions.vive"
 ```
 
-Selection reaches callers such as BlockVerify through their ordinary imports.
-Core checks the stream length and handles padding. The provider can consume
-whole input blocks and the final block in the context. It uses SHA instructions
-on supported CPUs and declines to the checked rounds elsewhere. Applications
-that explicitly call `sha256_update_native` and `sha256_final_native` can still
-import and grant `native.vive`.
+On a machine without the requested instructions the checked rounds handle the
+same input. Explicit `sha256_update_native` and `sha256_final_native` clients
+import `native.vive` and grant the same `instructions.vive` module.

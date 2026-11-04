@@ -12,37 +12,33 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 
 
-def check_stream(compiler, cc, directory, algorithm, digest_size, frame_size, native_source):
+def check_stream(compiler, cc, directory, algorithm, digest_size, frame_size):
     folder = HERE.parent / algorithm
     root = folder / (algorithm + ".vive")
     selected = folder / "native_block.vive"
+    assembly = folder / "instructions.vive" if algorithm == "sha256" else selected
     operations = ["start", "update", "final"]
     sources = []
     for profile, flags in (("vive_checked", []), ("vive_selected", ["--use-module", folder / "block.vive", selected,
-                                                          "--trust-foreign-module", selected])):
+                                                          "--trust-asm-module", assembly])):
         entries = [v for op in operations for v in (f"{algorithm}_{op}", f"{profile}_{op}")]
         subprocess.run([compiler, "export-many", root, directory, *entries, *flags], check=True)
         sources.extend(directory / f"{profile}_{op}.c" for op in operations)
 
-    decline = directory / "decline.c"
-    decline.write_text("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
-                       f"bool vive_{algorithm}_native_resident(uint8_t *p, size_t n) {{ return false; }}\n"
-                       f"bool vive_{algorithm}_native_blocks(uint8_t *c,size_t n,const uint8_t *p,size_t s) "
-                       "{ return false; }\n")
     profiles = ["vive_checked", "vive_selected"]
     if algorithm == "sha256":
         # The explicit streaming API is also consumed by existing port clients.
         names = ["update", "final"]
         entries = [v for op in names for v in (f"sha256_{op}_native", f"vive_explicit_{op}")]
         subprocess.run([compiler, "export-many", folder / "native.vive", directory, *entries,
-                        "--trust-foreign-module", folder / "native.vive"], check=True)
+                        "--trust-asm-module", assembly], check=True)
         sources.extend(directory / f"vive_explicit_{op}.c" for op in names)
         profiles.append("vive_explicit")
 
-    for provider in (native_source, decline):
-        so = directory / f"{provider.stem}.so"
+    for name, flags in (("native", []), ("fallback", ["-DVIVE_DISABLE_ASM"])):
+        so = directory / f"{name}.so"
         subprocess.run([cc, "-O3", "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime",
-                        *sources, provider, "-o", so], check=True)
+                        *flags, *sources, "-o", so], check=True)
         lib = ct.CDLL(str(so))
         rng = random.Random(739)
         for profile in profiles:
@@ -78,10 +74,10 @@ def check_stream(compiler, cc, directory, algorithm, digest_size, frame_size, na
 
 
 def check(compiler, cc, directory):
-    for name, size, frame, provider in (("sha1", 20, 92, "sha1_native.c"), ("sha256", 32, 104, "native.c")):
+    for name, size, frame in (("sha1", 20, 92), ("sha256", 32, 104)):
         out = directory / name
         out.mkdir()
-        check_stream(compiler, cc, out, name, size, frame, HERE.parent / name / provider)
+        check_stream(compiler, cc, out, name, size, frame)
     # A native provider may have the same C name as a private compression helper.
     collision = directory / "names.vive"
     collision.write_text(f"""import {os.path.relpath(HERE / "sha256.vive", directory.resolve())}
@@ -107,4 +103,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         check(args.compiler, args.cc, Path(tmp))
-    print("Native and declining providers matched the complete streaming state, digest and refusal frames.")
+    print("Native instructions and portable fallbacks matched the complete streaming state, digest and refusal frames.")

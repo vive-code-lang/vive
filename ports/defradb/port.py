@@ -9,34 +9,31 @@ import sys
 
 
 HERE = Path(__file__).resolve().parent
-SHA1 = HERE / "sha1/sha1_native.c"
-SHA256 = HERE / "sha256/native.c"
+SHA1 = HERE / "sha1/native_block.vive"
+SHA256 = HERE / "sha256/instructions.vive"
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
 def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: str, symbol: str,
-                            *, value_result: bool = False, provider: Path | None = None) -> None:
+                            *, value_result: bool = False, assembly: Path | None = None) -> None:
     native = crate / "vive-native"
     native.mkdir(exist_ok=True)
     source = native / f"{symbol}.c"
     compiler = core / ".lake/build/bin/nativeC"
     flags = []
-    if provider:
-        selected = provider.with_name("native_block.vive")
-        flags = ["--use-module", provider.with_name("block.vive"), selected, "--trust-foreign-module", selected]
+    if assembly:
+        flags = ["--use-module", assembly.with_name("block.vive"), assembly.with_name("native_block.vive"),
+                 "--trust-asm-module", assembly]
     if value_result:
         subprocess.run([compiler, "export-many", "--rust-bindings", module, native,
                         procedure, symbol, "--value-root", symbol, *flags], check=True)
     else:
         with source.open("w") as output:
             subprocess.run([compiler, "export", module, procedure, symbol, *flags], stdout=output, check=True)
-    objects = []
-    for unit in ([source, provider] if provider else [source]):
-        obj = native / f"{unit.stem}.o"
-        subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
-                        "-c", unit, "-o", obj], check=True)
-        objects.append(obj)
-    subprocess.run(["ar", "rcs", native / f"lib{symbol}.a", *objects], check=True)
+    obj = source.with_suffix(".o")
+    subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+                    "-c", source, "-o", obj], check=True)
+    subprocess.run(["ar", "rcs", native / f"lib{symbol}.a", obj], check=True)
 
 
 def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
@@ -49,7 +46,7 @@ def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
         archives.append("vive_cid_text")
     if args.block_sha256_core:
         compile_checked_archive(crate, args.block_sha256_core.resolve(), HERE / "block_sha256/digest.vive",
-                                "block_sha256", "vive_block_sha256", provider=SHA256 if args.native_providers else None)
+                                "block_sha256", "vive_block_sha256", assembly=SHA256 if args.native_providers else None)
         subprocess.run(["git", "apply", HERE / "block_sha256/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "block_sha256/digest.rs", crate / "tests/vive_block_sha256.rs")
         data = crate / "tests/data"
@@ -87,7 +84,7 @@ def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
     if args.delete_block_core:
         module = HERE / "genesis_block"
         compile_checked_archive(crate, args.delete_block_core.resolve(), module / "delete.vive",
-                                "document_delete", "vive_document_delete", provider=SHA256 if args.native_providers else None)
+                                "document_delete", "vive_document_delete", assembly=SHA256 if args.native_providers else None)
         shutil.copyfile(module / "native_delete.rs", crate / "src/document_delete.rs")
         subprocess.run(["git", "apply", module / "native_delete.patch"], cwd=checkout, check=True)
         archives.append("vive_document_delete")
@@ -105,7 +102,7 @@ def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
 def install_block_verify(checkout: Path, core: Path, inbound: bool, native_providers: bool) -> None:
     crate = checkout / "crates/blockstore"
     compile_checked_archive(crate, core, HERE / "block_verify/verify.vive",
-                            "block_verify", "vive_block_verify", provider=SHA256 if native_providers else None)
+                            "block_verify", "vive_block_verify", assembly=SHA256 if native_providers else None)
     shutil.copyfile(HERE / "block_verify/build.rs", crate / "build.rs")
     subprocess.run(["git", "apply", HERE / "block_verify/upstream.patch"], cwd=checkout, check=True)
     if inbound:
@@ -115,7 +112,7 @@ def install_block_verify(checkout: Path, core: Path, inbound: bool, native_provi
 def install_docid_v5(checkout: Path, core: Path, native_providers: bool) -> None:
     crate = checkout / "crates/document"
     compile_checked_archive(crate, core, HERE / "docid_v5/uuid.vive", "docid_v5", "vive_docid_v5",
-                            provider=SHA1 if native_providers else None)
+                            assembly=SHA1 if native_providers else None)
     shutil.copyfile(HERE / "docid_v5/build.rs", crate / "build.rs")
     subprocess.run(["git", "apply", HERE / "docid_v5/upstream.patch"], cwd=checkout, check=True)
 
@@ -343,7 +340,7 @@ def main() -> None:
     parser.add_argument("--native-rust", type=Path,
                         default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
     parser.add_argument("--native-providers", action="store_true",
-                        help="use in-tree SHA providers in the selected checked hash archives")
+                        help="use Vive SHA instructions in the selected checked hash archives")
     parser.add_argument("--docid-v5-core", type=Path,
                         help="derive content and seeded document UUIDs with checked Vive SHA-1")
     parser.add_argument("--block-verify-core", type=Path,

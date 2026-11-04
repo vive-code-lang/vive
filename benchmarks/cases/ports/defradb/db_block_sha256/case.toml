@@ -3,7 +3,7 @@ procedure = "block_sha256"
 description = "Hash the exact canonical DAG-CBOR parent block used in the DefraDB CID regression."
 evidence = "ports/defradb/block_sha256/digest.rs"
 support = ["benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs",
-           "benchmarks/cases/ports/defradb/db_cbor_head/parent_block.hpp", "ports/defradb/sha256/native.c"]
+           "benchmarks/cases/ports/defradb/db_cbor_head/parent_block.hpp", "benchmarks/cases/ports/defradb/db_block_sha256/native.c"]
 
 [[cases]]
 name = "defradb-sha256-parent"
@@ -13,5 +13,6 @@ units_per_call = 334
 probe_calls = 1024
 
 [native]
+assembly = ["ports/defradb/sha256/instructions.vive"]
 modules = { "ports/defradb/sha256/block.vive" = "ports/defradb/sha256/native_block.vive" }
-sources = ["ports/defradb/sha256/native.c"]
+control_sources = ["benchmarks/cases/ports/defradb/db_block_sha256/native.c"]

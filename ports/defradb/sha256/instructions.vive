@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SHA-256, FIPS 180-4. An empty source selects the pending context block.
+# Otherwise consume full disjoint blocks, retaining the final schedule.
+private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
+  target aarch64 __ARM_FEATURE_SHA2 __AARCH64EL__
+  clobber x9 x10 x11 v0 v1 v2 v3 v4 v5 v6 v7 v16 v17
+  | mov x9, %[data]
+  | mov x10, %[data_len]
+  | cbnz x10, 1f
+  | add x9, %[context], #40
+  | mov x10, #64
+  | 1:
+  | ldp q0, q1, [%[context]]
+  | rev32 v0.16b, v0.16b
+  | rev32 v1.16b, v1.16b
+  | 2:
+  | mov v2.16b, v0.16b
+  | mov v3.16b, v1.16b
+  | ld1 {v4.16b,v5.16b,v6.16b,v7.16b}, [x9], #64
+  | .irp r,4,5,6,7
+  | rev32 v\r\().16b, v\r\().16b
+  | .endr
+  | adr x11, 8f
+  | .macro vv_s256a a,b,c,d,expand
+  | .if \expand
+  | sha256su0 v\a\().4s, v\b\().4s
+  | sha256su1 v\a\().4s, v\c\().4s, v\d\().4s
+  | .endif
+  | ldr q16, [x11], #16
+  | add v16.4s, v16.4s, v\a\().4s
+  | mov v17.16b, v0.16b
+  | sha256h q0, q1, v16.4s
+  | sha256h2 q1, q17, v16.4s
+  | .endm
+  | vv_s256a 4,5,6,7,0
+  | vv_s256a 5,6,7,4,0
+  | vv_s256a 6,7,4,5,0
+  | vv_s256a 7,4,5,6,0
+  | .rept 3
+  | vv_s256a 4,5,6,7,1
+  | vv_s256a 5,6,7,4,1
+  | vv_s256a 6,7,4,5,1
+  | vv_s256a 7,4,5,6,1
+  | .endr
+  | .purgem vv_s256a
+  | add v0.4s, v0.4s, v2.4s
+  | add v1.4s, v1.4s, v3.4s
+  | subs x10, x10, #64
+  | b.ne 2b
+  | rev32 v0.16b, v0.16b
+  | rev32 v1.16b, v1.16b
+  | stp q0, q1, [%[context]]
+  | .irp r,4,5,6,7
+  | rev32 v\r\().16b, v\r\().16b
+  | .endr
+  | add x9, %[context], #40
+  | st1 {v4.16b,v5.16b,v6.16b,v7.16b}, [x9]
+  | b 9f
+  | .p2align 2
+  | 8:
+  | .long 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5
+  | .long 0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5
+  | .long 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3
+  | .long 0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174
+  | .long 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc
+  | .long 0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da
+  | .long 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7
+  | .long 0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967
+  | .long 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13
+  | .long 0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85
+  | .long 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3
+  | .long 0xd192e819,0xd6990624,0xf40e3585,0x106aa070
+  | .long 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5
+  | .long 0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3
+  | .long 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208
+  | .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  | 9:
+  target x86_64 __SHA__.7.ebx.29 __SSSE3__.1.ecx.9 __SSE4_1__.1.ecx.19
+  clobber rax rcx rdx xmm0 xmm1 xmm2 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm12
+  | mov %[data], %%rax
+  | mov %[data_len], %%rcx
+  | test %%rcx, %%rcx
+  | jnz 1f
+  | lea 40(%[context]), %%rax
+  | mov $64, %%ecx
+  | 1:
+  | movdqu 7f(%%rip), %%xmm12
+  | movdqu (%[context]), %%xmm8
+  | movdqu 16(%[context]), %%xmm9
+  | pshufb %%xmm12, %%xmm8
+  | pshufb %%xmm12, %%xmm9
+  | pshufd $0xb1, %%xmm8, %%xmm10
+  | pshufd $0x1b, %%xmm9, %%xmm2
+  | movdqa %%xmm10, %%xmm1
+  | palignr $8, %%xmm2, %%xmm1
+  | pblendw $0xf0, %%xmm10, %%xmm2
+  | 2:
+  | movdqa %%xmm1, %%xmm8
+  | movdqa %%xmm2, %%xmm9
+  | movdqu 0(%%rax), %%xmm4
+  | pshufb %%xmm12, %%xmm4
+  | movdqu 16(%%rax), %%xmm5
+  | pshufb %%xmm12, %%xmm5
+  | movdqu 32(%%rax), %%xmm6
+  | pshufb %%xmm12, %%xmm6
+  | movdqu 48(%%rax), %%xmm7
+  | pshufb %%xmm12, %%xmm7
+  | lea 8f(%%rip), %%rdx
+  | .macro vv_s256x a,b,c,d,expand
+  | .if \expand
+  | sha256msg1 %%xmm\b, %%xmm\a
+  | movdqa %%xmm\d, %%xmm10
+  | palignr $4, %%xmm\c, %%xmm10
+  | paddd %%xmm10, %%xmm\a
+  | sha256msg2 %%xmm\d, %%xmm\a
+  | .endif
+  | movdqu (%%rdx), %%xmm0
+  | paddd %%xmm\a, %%xmm0
+  | sha256rnds2 %%xmm0, %%xmm1, %%xmm2
+  | pshufd $0x0e, %%xmm0, %%xmm0
+  | sha256rnds2 %%xmm0, %%xmm2, %%xmm1
+  | add $16, %%rdx
+  | .endm
+  | vv_s256x 4,5,6,7,0
+  | vv_s256x 5,6,7,4,0
+  | vv_s256x 6,7,4,5,0
+  | vv_s256x 7,4,5,6,0
+  | .rept 3
+  | vv_s256x 4,5,6,7,1
+  | vv_s256x 5,6,7,4,1
+  | vv_s256x 6,7,4,5,1
+  | vv_s256x 7,4,5,6,1
+  | .endr
+  | .purgem vv_s256x
+  | paddd %%xmm8, %%xmm1
+  | paddd %%xmm9, %%xmm2
+  | add $64, %%rax
+  | sub $64, %%rcx
+  | jnz 2b
+  | pshufd $0x1b, %%xmm1, %%xmm8
+  | pshufd $0xb1, %%xmm2, %%xmm9
+  | movdqa %%xmm8, %%xmm1
+  | pblendw $0xf0, %%xmm9, %%xmm1
+  | palignr $8, %%xmm8, %%xmm9
+  | pshufb %%xmm12, %%xmm1
+  | pshufb %%xmm12, %%xmm9
+  | movdqu %%xmm1, (%[context])
+  | movdqu %%xmm9, 16(%[context])
+  | pshufb %%xmm12, %%xmm4
+  | movdqu %%xmm4, 40(%[context])
+  | pshufb %%xmm12, %%xmm5
+  | movdqu %%xmm5, 56(%[context])
+  | pshufb %%xmm12, %%xmm6
+  | movdqu %%xmm6, 72(%[context])
+  | pshufb %%xmm12, %%xmm7
+  | movdqu %%xmm7, 88(%[context])
+  | jmp 9f
+  | 7: .byte 3,2,1,0,7,6,5,4,11,10,9,8,15,14,13,12
+  | 8:
+  | .long 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5
+  | .long 0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5
+  | .long 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3
+  | .long 0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174
+  | .long 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc
+  | .long 0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da
+  | .long 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7
+  | .long 0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967
+  | .long 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13
+  | .long 0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85
+  | .long 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3
+  | .long 0xd192e819,0xd6990624,0xf40e3585,0x106aa070
+  | .long 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5
+  | .long 0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3
+  | .long 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208
+  | .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  | 9:
+end
+
+proc sha256_resident in context:mutbytes ok = err =
+  call sha256_rounds_isa context[0,104] context[104,0] ?
+  return ok
+end
+
+proc sha256_blocks in context:mutbytes data:bytes ok = err =
+  locals n:word rem:word
+  bytes.len n data
+  lt 0 n ?
+  and rem n 63
+  eq rem 0 ?
+  call sha256_rounds_isa context[0,104] data ?
+  return ok
+end

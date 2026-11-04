@@ -140,6 +140,7 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
             entry = freeze_kernel(k, dest, directory, lake=lakes["after"])
             trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
+            trusted += [arg for p in k.assembly for arg in ("--trust-asm-module", ROOT / p)]
             choices = [arg for src, dst in k.module_choices for arg in ("--use-module", ROOT / src, ROOT / dst)]
             for arm, (compiler, directive) in compilers.items():
                 unit = entry

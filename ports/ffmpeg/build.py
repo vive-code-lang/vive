@@ -55,7 +55,7 @@ def main():
         if args.native_providers:
             selected = CORE / "std/native/crc32.vive"
             grants.extend(["--use-module", CORE / "std/crc32.vive", selected,
-                           "--trust-foreign-module", selected])
+                           "--trust-asm-module", selected])
         if batch:
             export_sources(native, out, [(module_path, entries)], procedures=procedures, grants=grants, cwd=CORE)
         objects = []
@@ -145,8 +145,6 @@ def main():
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
                                         "png_encode_row", "png_encode_chunk"])
         host += [PORT / "png_file.c", PORT / "png_output.c"]
-        if args.native_providers:
-            host.append(CORE / "std/native/crc32.c")
         apng = PORT / "apng"
         formats += export("parse", ["apng_info", "apng_plan", "apng_frame"], apng)
         formats += export("extract", ["apng_static"], apng)
