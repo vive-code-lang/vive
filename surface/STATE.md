@@ -334,7 +334,7 @@ Both teams completed [intake #15](https://github.com/vive-code-lang/vive/issues/
 
 | Work | GitHub handoff |
 | --- | --- |
-| Bounded normal failure-cleanup loops | [#21](https://github.com/vive-code-lang/vive/issues/21) holds the Surface owner’s acceptance review. |
+| Bounded normal failure-cleanup loops | [#21](https://github.com/vive-code-lang/vive/issues/21) is satisfied by `1a3d560d`; the [acceptance map](tests/resources/failure-scope/loops/admission/README.md#acceptance-review) records the bounded scope and historical evidence. |
 | Literal byte-window positions | [#72](https://github.com/vive-code-lang/vive/issues/72) starts from the S4 spelling study at `b5df8260`. |
 | Independent contracts and checked connectors | [#73](https://github.com/vive-code-lang/vive/issues/73) covers the value, resource and concurrency corpus. [#74](https://github.com/vive-code-lang/vive/issues/74) and [#75](https://github.com/vive-code-lang/vive/issues/75) cover host ordering and mutable traversal. |
 | Agent costs and compiler budgets | [#76](https://github.com/vive-code-lang/vive/issues/76) owns the held-out 2× comparison. [#77](https://github.com/vive-code-lang/vive/issues/77) owns invalidation and compiler budgets. |

@@ -2200,7 +2200,16 @@
         "paired_static": "passed unchanged draft.74/contract85; no language admission change"
       }
     },
-    "issue": "https://github.com/vive-code-lang/vive/issues/72"
+    "issue": "https://github.com/vive-code-lang/vive/issues/72",
+    "normal_loop_acceptance_review": {
+      "issue": 21,
+      "status": "acceptance-conditions-satisfied",
+      "accepted_release": "1a3d560d",
+      "review_base": "250fc0eaf24584eb190e6fe260c455b88e95114c",
+      "acceptance_map": "surface/tests/resources/failure-scope/loops/admission/README.md#acceptance-review",
+      "validation": "4 retained-evidence groups passed, including corruption controls",
+      "limits": "Historical release evidence validated;no fresh Core/native replay or broader admission claim"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
