@@ -28,6 +28,8 @@ Use `ambient_f32_unit_scale` to multiply a factor up to 2,147,483,520 by a fract
 
 `byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. `byte_trim_end` returns the prefix length after removing a suffix of equal bytes. It checks the final byte first and scans longer runs eight bytes at a time. Both operate on borrowed byte views. [Source](byte_search.vive) · [Reference cases](../bench/byte-search/Reference.lean) · [Guarded find comparison](../bench/byte-search/host.c)
 
+The word-level matching mask and first/last matching lane live in [word_byte_lanes.vive](word_byte_lanes.vive), shared by byte-view and typed word-window searches.
+
 [Borrowed byte comparison](byte_order.vive) returns 0, 1 or 2 for less, equal or greater in unsigned lexicographic order. It compares complete eight-byte groups as big-endian words, then reads the tail one byte at a time. A proper prefix sorts before the longer input. The procedure allocates no storage. [Proofs and executable checks](../bench/byte-order/README.md)
 
 `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)

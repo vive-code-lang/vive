@@ -7,11 +7,16 @@ import Vive.Core.Tabulate
 namespace Vive.Core.Native.Scan
 
 private def compileKernel (k : Kernel) : Result String := do
-  let source := match k with
-    | .find | .rfind => include_str "../../../std/byte_search.vive"
-    | .finite => include_str "../../../std/ieee_bits.vive"
-    | _ => include_str "../../../std/byte_scans.vive"
-  let graph ← Compiler.fromSource source
+  let files : Source.Files := match k with
+    | .find | .rfind => {
+        texts := [("byte_search.vive", include_str "../../../std/byte_search.vive"),
+          ("word_byte_lanes.vive", include_str "../../../std/word_byte_lanes.vive")]
+        dependencies := ({} : Std.HashMap String (List String)).insert
+          "byte_search.vive" ["word_byte_lanes.vive"]
+      }
+    | .finite => {texts := [("ieee_bits.vive", include_str "../../../std/ieee_bits.vive")]}
+    | _ => {texts := [("byte_scans.vive", include_str "../../../std/byte_scans.vive")]}
+  let graph ← Compiler.fromFiles files
   let root := k.root
   let some proc := graph.procs.find? (·.decl.name == root) | throw s!"missing scan kernel '{root}'"
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none

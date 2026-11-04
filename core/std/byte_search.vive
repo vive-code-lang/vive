@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import word_byte_lanes.vive
 
 # Return the first equal byte at or after start, or the view length.
 proc byte_find in src:bytes start:word value:word at?:word ok = at err =
@@ -53,7 +54,7 @@ end
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
 proc byte_rfind in src:bytes value:word at?:word ok = at err =
-  locals n:word end:word pos:word lanes:word repeated:word hits:word count:word
+  locals n:word end:word pos:word lanes:word repeated:word hits?:word count:word
   bytes.len n src
   lt value 256 else absent
   set end n
@@ -65,14 +66,10 @@ scan: mul repeated value 0x0101010101010101
 word: lt end 8 -> tail load
 load: sub pos end 8
   bytes.read lanes src pos u64le ?
-  xor lanes lanes repeated
-  and hits lanes 0x7f7f7f7f7f7f7f7f
-  add hits hits 0x7f7f7f7f7f7f7f7f
-  or hits hits lanes
-  xor hits hits 0xffffffffffffffff
-  and hits hits 0x8080808080808080
+  call word_byte_equal_lanes lanes repeated hits ?
   eq hits 0 -> previous match
-previous: set end pos
+previous: drop hits
+advance: set end pos
   jump word
 match: clz count hits
   shr count count 3
@@ -82,7 +79,7 @@ match: clz count hits
 tail: eq end 0 -> absent one
 one: sub pos end 1
   bytes.load lanes src pos ?
-  eq lanes value -> found previous
+  eq lanes value -> found advance
 found: set at pos
   return ok
 absent: set at n
