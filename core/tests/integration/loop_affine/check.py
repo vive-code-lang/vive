@@ -1,6 +1,7 @@
 """Compare scheduled Core loops with scalar prefix-preserving oracles."""
 import ctypes as ct
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -15,9 +16,9 @@ WORD = ct.c_uint64
 SIZE = ct.c_size_t
 
 
-def export(tool, root, *args):
+def export(tool, root, *args, source=SOURCE):
     return subprocess.check_output(
-        [CORE / ".lake/build/bin" / tool, "export", SOURCE, root, *args], text=True
+        [CORE / ".lake/build/bin" / tool, "export", source, root, *args], text=True
     )
 
 
@@ -81,6 +82,45 @@ def check_native(out):
     assert bytes(source) == before
 
 
+def check_words(out):
+    template = (HERE / "words.vive").read_text()
+    source = bytes((i * 31 + 7) % 256 for i in range(2600))
+    for observed in (False, True):
+        text = template
+        if observed:
+            text = text.replace("ok = err =", "last?:word ok = last err =")
+            text = text.replace("done: return ok", "done: set last value\n  return ok")
+        unit = out / "words.vive"
+        unit.write_text(text)
+        src = out / "words.c"
+        src.write_text(export("nativeC", "permute", "vive_permute", source=unit))
+        lib = out / f"words-{observed}.so"
+        arch = ["-march=native"] if platform.machine() == "x86_64" else []
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", *arch, "-shared", "-fPIC",
+                        "-I", CORE / "runtime", src, "-o", lib], check=True)
+        run = ct.CDLL(str(lib)).vive_permute
+        run.argtypes = [ct.c_char_p, SIZE, ct.c_void_p, SIZE] + ([ct.POINTER(WORD)] if observed else [])
+        run.restype = ct.c_bool
+        for ns, nd in [(2600, 2600), (2495, 2600), (2600, 2496)]:
+            dest = ct.create_string_buffer(bytes([0xCD]) * 2600, 2600)
+            expected = bytearray(dest.raw)
+            last = WORD()
+            ok = True
+            for row in range(19):
+                for col in range(15):
+                    a, b = 1 + 168*col + 8*row, 3 + 136*row + 8*col
+                    if a+8 > ns or b+8 > nd:
+                        ok = False
+                        break
+                    expected[b:b+8] = source[a:a+8]
+                if not ok:
+                    break
+            args = [ct.byref(last)] if observed else []
+            assert run(source, ns, dest, nd, *args) == ok and dest.raw == expected
+            if observed and ok:
+                assert last.value == int.from_bytes(source[a:a+8], "big")
+
+
 def check_rust(out):
     (out / "pairs.rs").write_text(export("nativeRust", "read_pairs"))
     (out / "columns.rs").write_text(export("nativeRust", "last_column_sample"))
@@ -138,5 +178,6 @@ fn main() {
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-affine-") as directory:
         check_native(Path(directory))
+        check_words(Path(directory))
         check_rust(Path(directory))
     print("Scheduled C and safe Rust matched scalar outputs, refusal prefixes and alias handling.")

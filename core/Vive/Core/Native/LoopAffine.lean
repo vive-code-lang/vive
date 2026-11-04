@@ -45,6 +45,14 @@ private partial def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc
       pieces := loop :: pieces
   return Statement.join "\n" pieces.reverse
 
+private def wordPairs (e : Emitter) (copy : WordPairs) : Statement := Id.run do
+  let pointer := fun (a : Access) => e.place a.view ++ ".data" ++
+    (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
+    (if a.address.offset == 0 then "" else s!" + UINT64_C({a.address.offset})")
+  return Statement.text <| "vv_transpose_word_pairs(" ++ pointer copy.input ++
+    s!", UINT64_C({copy.input.address.column}), " ++ pointer copy.output ++
+    s!", UINT64_C({copy.output.address.row}), aff_rows, aff_columns, {copy.panelColumns});"
+
 def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
   let spelling : Spelling := ⟨e.place,(fun n => s!"UINT64_C({n})"),(fun v => s!"{e.place v}.len"),
@@ -62,12 +70,15 @@ def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : State
   let point := Statement.join "\n" pieces
   let point := if (plan.dimensions[1]?).any (·.dependent.isSome) then
     Statement.text s!"if (aff_column < {plan.columnLimit spelling "aff_row"}) " ++ "{\n" ++ point ++ "\n}" else point
-  let widths := if e.loops.policies.c.tileTarget.isNone then plan.nativeWidths else none
-  let (size, declaration) := match widths with
-    | some (arm,x86) =>
-      ("aff_tile", "enum { aff_tile = " ++ s!"VV_TRANSPOSE_TILE({arm}, {x86}, {plan.blockSize})" ++ " };\n")
+  let native := if e.loops.policies.c.tileTarget.isNone then plan.nativeTiles else none
+  let (size, declaration) := match native with
+    | some tiles =>
+      ("aff_tile", "enum { aff_tile = " ++ s!"VV_TRANSPOSE_TILE({tiles.arm}, {tiles.x86}, {plan.blockSize})" ++ " };\n")
     | none => (toString plan.blockSize, "")
   let body := Statement.text declaration ++ plan.iterators.foldr (affineFor size) point
+  let body := match native.bind (·.wordPairs) with
+    | some copy => Statement.target "defined(VV_X86_TRANSPOSE_PAIRS)" (wordPairs e copy) body
+    | none => body
   let guards := plan.guards spelling
   let fast : Statement := "{\n" ++ s!"const uint64_t aff_rows = {e.arg plan.rows}, aff_columns = {e.arg plan.columns};\n" ++
     "if (" ++ String.intercalate " && " guards ++ ") {\n" ++ body ++ "\n" ++

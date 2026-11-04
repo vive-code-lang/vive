@@ -1,0 +1,24 @@
+# Two odd dimensions, independent byte origins and padded rows.
+proc permute in src:bytes dst:mutbytes ok = err =
+  locals row:word col:word a:word b:word t:word value:word
+  set value 0
+  set row 0
+rows: lt row 19 else done
+  set col 0
+cols: lt col 15 else next
+  mul a col 168
+  mul t row 8
+  add a a t
+  add a a 1
+  bytes.read value src a u64be ?
+  mul b row 136
+  mul t col 8
+  add b b t
+  add b b 3
+  bytes.write dst b u64be value ?
+  add col col 1
+  jump cols
+next: add row row 1
+  jump rows
+done: return ok
+end

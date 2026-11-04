@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Affine.Schedule
+import Vive.Core.Optimize.Loops.Affine.Transpose
 import Vive.Core.Optimize.Loops.Affine.TileMeasurements
 
 namespace Vive.Core.Loops.Affine
@@ -39,22 +39,6 @@ def Region.lineTransfers (r : Region) (rows cols : Nat) (t : TileTarget := {}) :
 private def literalCount : Arg → Option Nat
   | .lit n => some n.toNat
   | _ => none
-
-/-- A direct copy-like permutation streams one axis on input and the other
-    on output. Arithmetic pipelines and broadcast/quotient accesses keep the
-    general footprint model. -/
-def Region.transposeElement? (r : Region) : Option Nat := do
-  let #[stage] := r.stages | none
-  guard (stage.copiesElement && stage.dimensions.all (·.dependent.isNone))
-  let [a,b] := stage.accesses.toList | none
-  let (src,dst) := if a.write then (b,a) else (a,b)
-  guard (!src.write && dst.write && src.width == dst.width && src.width > 0)
-  let simple := fun (a : Access) => a.address.rowDivisor == 1 && a.address.columnDivisor == 1
-  guard (simple src && simple dst)
-  let unit := src.width
-  guard (src.address.row == unit && dst.address.column == unit &&
-    src.address.column > unit && dst.address.row > unit)
-  return unit
 
 /-- The downstream compiler can simplify each tile stop independently when
     the dimension is an exact multiple. Dynamic bounds retain the analytic
@@ -124,12 +108,21 @@ private def armTarget := calibratedTarget fun arm _ => arm
 private def x86Target := calibratedTarget fun _ x86 => x86
 def portableTarget := calibratedTarget max
 
-/-- The C preprocessor selects a downstream lowering profile when it knows
-    the compiler and ISA. All choices reuse the same order certificate. -/
-def Plan.nativeWidths (p : Plan proc) : Option (Nat × Nat) := do
-  guard (p.kind == .tile && p.toRegion.transposeElement?.isSome &&
-    (literalCount p.rows).isSome && (literalCount p.columns).isSome)
-  return (p.toRegion.tileWidth p.kind armTarget,
-    p.toRegion.tileWidth p.kind x86Target)
+structure NativeTiles where
+  arm : Nat
+  x86 : Nat
+  wordPairs : Option WordPairs
+  deriving Inhabited
+
+/-- The deployment compiler selects among qualified physical lowerings.
+    Forced geometry and explicit width profiles use ordinary point tiles. -/
+def Plan.nativeTiles (p : Plan proc) : Option NativeTiles := do
+  guard (p.kind == .tile)
+  let copy ← p.toRegion.transpose?
+  let rows ← literalCount p.rows
+  let cols ← literalCount p.columns
+  let packed := p.wordPairs? copy rows cols
+  return ⟨p.toRegion.tileWidth p.kind armTarget,
+    if packed.isSome then 2 else p.toRegion.tileWidth p.kind x86Target, packed⟩
 
 end Vive.Core.Loops.Affine
