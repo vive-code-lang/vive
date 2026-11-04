@@ -25,7 +25,7 @@
     },
     "mutations.json.gz": {
       "status": "passed",
-      "source_revision": "a9e4a25ba443b433fe01956d4cdd5dc5696bb4a7",
+      "source_revision": "33fcc4f1564ee6c5b085c25726c3e7a06be8d51e",
       "commands": 18
     },
     "positions.json.gz": {
@@ -74,8 +74,8 @@
     ]
   },
   "cleanup": {
-    "completed_C_executables_removed": 387,
-    "allocated_bytes_recovered": 266928128,
+    "completed_C_executables_removed": 390,
+    "allocated_bytes_recovered": 266977280,
     "rust_builds": 0,
     "retained_cache": "Active Core Lean tools,about1.2GiB;source/Core/C/maps/reports/oracles preserved"
   },
@@ -86,5 +86,10 @@
     "Reference Fault diagnostics have no equivalent output in the native Boolean ABI.",
     "No token-efficiency,performance,binary-size or native theorem claim.",
     "Native mutation witnesses run at O2/right guard placement;the wider runtime matrices do not imply a full mutation-mode matrix."
+  ],
+  "qualification_notes": [
+    "Final mutation receiver validates the complete prerequisite runtime receipt and binds all46 actual Core artifacts.",
+    "An initial final replay at1e69ee5b7 refused before executing because paired Core SPEC.md/SPEC.html had changed after runtime qualification. Correction33fcc4f15 permits only those exact reference files and records their delta;all compiler/Core implementation inputs remain unchanged.",
+    "Independent Astra review accepted the tightened command/observation receipt validation;static review only."
   ]
 }

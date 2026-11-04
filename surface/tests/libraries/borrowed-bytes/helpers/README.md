@@ -55,8 +55,8 @@ their original behavior.
 | Source runtime | 94 Reference and 564 native observations; 32 authority refusals | `18826bea3` |
 | Independent manual Core controls | Four Reference and 24 native observations | `18826bea3` |
 | Null pointer with empty input | Six native checks | `18826bea3` |
-| Admitted wrong translations | Two Core counterexamples detected by Reference and native execution | `a9e4a25ba` |
-| Ordering-only Source edit | Same return values; exact changed native effect trace detected | `a9e4a25ba` |
+| Admitted wrong translations | Two Core counterexamples detected by Reference and native execution | `33fcc4f15` |
+| Ordering-only Source edit | Same return values; exact changed native effect trace detected | `33fcc4f15` |
 | Normal tools, imports and body edits | 48 Reference and 288 native observations; eight stale, three invalid edits, two export collisions refused | `a9e4a25ba` |
 | Physical output-storage options | 24 additional Core admissions; admission-only evidence | `a9e4a25ba` |
 | Fault/refusal port | 12 Reference observations and 72 native publication checks | `a9e4a25ba` |
