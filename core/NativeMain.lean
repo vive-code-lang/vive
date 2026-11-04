@@ -16,8 +16,8 @@ private def process (path : String) (action : Vive.Core.Checked → Frontend.Res
 private def withExports (path : String) (symbols flags : List String)
     (write : (String → String → Frontend.Result C.Export) → IO Unit) : IO UInt32 := do
   try
-    let (trusted, valueRoots) ← Compiler.exportOptions symbols flags
-    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path) symbols trusted valueRoots (← Compiler.loopPolicy))
+    let options ← Compiler.exportOptions symbols flags
+    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path (choices := options.modules)) symbols options.trusted options.valueRoots (← Compiler.loopPolicy))
     write fun proc symbol => emit proc symbol .external
     return (0 : UInt32)
   catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
@@ -51,19 +51,26 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       writeCompanion (file.withExtension "h") [Core.Native.HostABI.resultHeaderStart unit.symbol, Core.Native.HostABI.hostHeaderStart unit.symbol] unit.header
       writeCompanion (file.withExtension "providers.h") [Core.Native.providerHeaderStart unit.symbol]
         (Core.Native.providerHeader? unit.symbol unit.providers)
-      let binding := if rust then unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
+      let binding := if rust then unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol unit.requiresUnsafe) else none
       writeCompanion (file.withExtension "rs") [Core.Native.RustBindings.opening unit.symbol] binding
+
+private def executable (path : String) (flags : List String) (observe := false) : IO UInt32 := do
+  try
+    let options ← Compiler.exportOptions [] flags
+    let graph ← Compiler.load path (choices := options.modules)
+    let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted)
+    IO.println unit.render
+    return 0
+  catch e => IO.eprintln s!"{path}: {e}"; return 1
 
 def main : List String → IO UInt32
   | "export-local" :: args => Compiler.exportLocal args
-  | ["--observe", path] => process path fun p => C.TranslationUnit.render <$> Compiler.executable p true
-  | [path] => do
-    let policy ← Compiler.loopPolicy
-    process path fun p => C.TranslationUnit.render <$> Compiler.executable p (policy := policy)
+  | "--observe" :: path :: flags => executable path flags true
   | ["tables", path] => process path Vive.Core.tableRows
   | "reference" :: path :: flags => process path fun p => Compiler.reference p flags
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC [--observe] FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
+  | path :: flags => executable path flags
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2

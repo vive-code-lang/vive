@@ -1,18 +1,33 @@
-import Std
+import Vive.Source.Module
 
 namespace Vive.Compiler
 
-/-- Resolve the foreign grants and result conventions requested for this source group. -/
-def exportOptions (symbols : List String) : List String → IO (List String × List String)
-  | [] => pure ([], [])
+structure ExportOptions where
+  trusted : List String := []
+  valueRoots : List String := []
+  modules : Source.Implementations := {}
+
+/-- Module selection and foreign-code trust are independent and local to an export group. -/
+def exportOptions (symbols : List String) : List String → IO ExportOptions
+  | [] => pure {}
+  | "--trust-asm-module" :: path :: rest => do
+    let canonical ← IO.FS.realPath path
+    let options ← exportOptions symbols rest
+    return {options with trusted := ("asm:" ++ canonical.toString) :: options.trusted}
   | "--trust-foreign-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
-    let (trusted, values) ← exportOptions symbols rest
-    return (canonical.toString :: trusted, values)
+    let options ← exportOptions symbols rest
+    return {options with trusted := canonical.toString :: options.trusted}
+  | "--use-module" :: source :: selected :: rest => do
+    let src := (← IO.FS.realPath source).toString
+    let dst := (← IO.FS.realPath selected).toString
+    let options ← exportOptions symbols rest
+    if options.modules.contains src then throw <| IO.userError s!"duplicate implementation for {src}"
+    return {options with modules := options.modules.insert src dst}
   | "--value-root" :: symbol :: rest => do
     unless symbols.contains symbol do throw <| IO.userError s!"unknown value export symbol '{symbol}'"
-    let (trusted, values) ← exportOptions symbols rest
-    return (trusted, symbol :: values)
-  | _ => throw <| IO.userError "expected --trust-foreign-module FILE or --value-root C_SYMBOL after the export entries"
+    let options ← exportOptions symbols rest
+    return {options with valueRoots := symbol :: options.valueRoots}
+  | _ => throw <| IO.userError "expected --use-module FROM TO, --trust-asm-module FILE, --trust-foreign-module FILE or --value-root C_SYMBOL"
 
 end Vive.Compiler

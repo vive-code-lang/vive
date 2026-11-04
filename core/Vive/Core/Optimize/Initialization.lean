@@ -64,7 +64,7 @@ private def advances (program : Procedures) (words : Nat) (point : Point) : Opti
         guard (args.count point.owner == 1 && name != p.decl.name &&
           !(point.stack.any fun (caller,_) => caller == name))
         let callee ← program.get[name]?
-        guard (callee.decl.foreignSymbol.isNone && (callee.decl.args[formal]?).any fun a => a.live && a.ty == .owner)
+        guard (callee.decl.nativeLeaf.isNone && (callee.decl.args[formal]?).any fun a => a.live && a.ty == .owner)
         let stack := (p.decl.name,point.pc) :: point.stack
         let entered := {point with proc := callee, pc := 0, owner := formal, stack}
         return if windows.isEmpty then [entered] else [entered,next no]

@@ -8,7 +8,7 @@ def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
 
 /-- Foreign and abstract declarations expose no executable call sites. -/
 private def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
-  if p.decl.foreignSymbol.isSome || p.decl.isMethod then .ok ⟨#[], [], p.code.isEmpty⟩
+  if p.decl.nativeLeaf.isSome || p.decl.isMethod then .ok ⟨#[], [], p.code.isEmpty⟩
   else p.graph.flow.get
 
 @[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :

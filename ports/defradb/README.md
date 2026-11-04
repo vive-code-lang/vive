@@ -43,6 +43,12 @@ Every generated port checks unfiltered updates and deletes against the current t
 
 ## Run
 
+Pass `--native-providers` to `port.py` to enable in-tree SHA compression in
+the selected DocID, block hash, block verification and document-delete
+archives. The same flag on `natural_blockstore/build.sh CORE OUT` enables both
+hash providers and IEEE CRC32 in journal framing. Omit it for a portable build.
+
+
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root. Use an empty Cargo target directory for each checkout when comparing builds. A shared target can retain Rust artifacts from another checkout even when Cargo picks up the new native archive.
 
 ```sh

@@ -22,7 +22,7 @@ def keeps (i : Nat) : Instr → Bool
   | _ => true
 
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
-  if callee.decl.foreignSymbol.isSome then Foreign.retainedInput callee.decl i
+  if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
   else if callee.decl.isMethod then
     (callee.decl.args[i]?).any (fun s => callee.decl.valueInputs.contains s.name)
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)

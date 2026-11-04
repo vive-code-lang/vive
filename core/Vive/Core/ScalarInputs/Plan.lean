@@ -135,7 +135,7 @@ theorem buildPlan_closed (p : Checked) :
     Only vacant formals can receive a provider writeback. -/
 theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : CheckedProc}
     (selected : (name,i) ∈ planFormals (buildPlan p)) (found : p.findProc? name = some leaf)
-    (foreign : leaf.decl.foreignSymbol.isSome) :
+    (foreign : leaf.decl.nativeLeaf.isSome) :
     Foreign.retainedInput leaf.decl i = true ∧
       ∀ s ok, (s,i) ∉ Foreign.exitWrites leaf.decl (vacantParams leaf.decl.args.zipIdx) ok := by
   have valid := List.all_eq_true.mp (buildPlan_closed p) (name,i) selected

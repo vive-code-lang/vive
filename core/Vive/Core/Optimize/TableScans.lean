@@ -15,7 +15,7 @@ structure Accessor (p : CheckedProc) where
 def accessor? (p : CheckedProc) : Option (Accessor p) := do
   let [slot] := p.decl.args | none
   guard (slot.live && slot.ty == .word && p.code.size == 3 &&
-    p.decl.foreignSymbol.isNone && p.decl.tabulate.isNone)
+    p.decl.nativeLeaf.isNone && p.decl.tabulate.isNone)
   match load : (p.code[0]? : Option Instr) with
   | some (IR.Instruction.step (Op.lookup 0 table) yes no) =>
     match w : table.width with

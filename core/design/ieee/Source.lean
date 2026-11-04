@@ -92,7 +92,7 @@ private def entries (slots : List Slot) : Result Scope :=
     return (s.name, ← kind s.ty)
 
 private def check (p : Proc) : Result Procedure := do
-  unless !p.isPrivate && p.params.isEmpty && p.labels.isEmpty && p.foreignSymbol.isNone &&
+  unless !p.isPrivate && p.params.isEmpty && p.labels.isEmpty && p.nativeLeaf.isNone &&
       p.byteMap.isNone && p.tabulate.isNone do throw "expected a straight-line scalar procedure"
   let live := p.args.filter (·.live)
   let [out] := p.args.filter (!·.live) | throw "expected one initially vacant output"

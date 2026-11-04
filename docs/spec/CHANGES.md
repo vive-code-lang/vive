@@ -18,6 +18,12 @@ recorded pins. Candidate full-flow, tool/edit and mutation qualification remains
 pending at this implementation checkpoint; source-only brevity establishes no
 whole-agent token, speed or deployment result.
 
+Integration preserves Core's native loader/trust paragraph, typed assembly
+capability and source review at `129dfc3d5861d93250c23387cac63a4d62cec6d9`.
+VC-013's companion statement distinguishes that optional Core capability from
+the existing Surface connector. The assembly and module-selection evidence
+retains its own issuer; no Source instruction or trust-grant syntax is added.
+
 ## Checked loop planning
 
 Core selects loop schedules on the checked procedure graph. The VC-016 reference describes guarded bounds evidence, the original checked continuation after a group refusal, and observable exits from a reordered region. Surface emits the same checked calls, windows and outcome bindings. Both layers continue to use edition `0.1-draft.76` and contract revision 87. The Core source appendix links retired implementation files at the recorded review revision.
@@ -1866,3 +1872,11 @@ Interface review at `4c581374737dd17629de99ebca02b7e779fdaf0d`: Reviewed scalar 
 Interface review at `4f27667227d11d740ce7235755a1de161657a5ce`: Reviewed native module and worker ABI ownership, Rust function and table rendering, certified loop selection, shared call discovery and reference frame and operand proofs. Surface syntax, observable execution and host interfaces retain their existing contracts.
 
 Interface review at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`: Reviewed checked bounds edges, stdlib compression layout and exit contexts, native hardware plan selection and Surface operation emission. Public declaration and host contracts retain their previous meaning.
+
+Interface review at `5e5d93664e5a0271e271516efb8622554797c4ca`: Reviewed canonical module selection in native C exports, selected-module origins, and independent declaring-module grants. The portable Surface connector uses the existing graph.
+
+Interface review at `50ce808d75525305c83dcb8a81d6a78e2ad64e2f`: Reviewed optional module resolution and explicit declaring-file grants through native executables and exports. The portable Surface connector retains its checked graph.
+
+Core VC-013 adds private, module-authorized inline assembly over words and call-scoped byte views. Supported native targets execute the selected ISA instructions. Unsupported targets and Reference take the declared refusal exit. Surface emits its existing portable Core procedures and grants no assembly authority.
+
+Interface review at `129dfc3d5861d93250c23387cac63a4d62cec6d9`: Reviewed VC-013 typed ISA operands, per-module assembly authority, target selection, portable refusal and direct hash/checksum implementations. Surface retains its existing portable connector.

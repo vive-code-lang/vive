@@ -27,7 +27,7 @@ private def Retained.continuation (site : Retained caller name) (before : Slots)
     This is the real reference-machine transition. -/
 theorem Retained.enter (site : Retained caller name) (before values : Slots)
     (prepared : prepareCall before site.args [] = .ok (some (values,parents)))
-    (found : findProc p name = .ok callee) (localBody : callee.decl.foreignSymbol.isSome = false) :
+    (found : findProc p name = .ok callee) (localBody : callee.decl.nativeLeaf.isSome = false) :
     advance p policy ⟨caller,site.pc,before⟩ stack mem =
       .ok (.next (frame callee values) (site.continuation before parents :: stack) mem) := by
   simp [advance,site.call,prepared,found,localBody,Retained.continuation,bind,Except.bind,pure,Except.pure]

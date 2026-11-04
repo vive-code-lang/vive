@@ -55,7 +55,7 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | _ => return false
 
 /-- Check the declaration and transfer rules for a foreign leaf. -/
-def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
+def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   let declaration := d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.foreignMode == .transport then
@@ -75,6 +75,9 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
     throw s!"a {kind} must transfer on success and keep its entry occupancy on refusal"
+
+def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
+  checkShape d records
   unless isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"
 
@@ -131,6 +134,12 @@ theorem writeIndices_nodup (d : Proc) (ok : Bool) :
   (writeIndices_sublist d ok).nodup List.nodup_range
 
 end Foreign
+
+def checkAssemblyOrigins (p : Checked) (trusted : List String) : Result Unit := do
+  for leaf in p.procs do
+    if leaf.decl.nativeLeaf matches some (.assembly _) then
+      unless trusted.contains ("asm:" ++ leaf.decl.origin) do
+        throw s!"assembly leaf '{leaf.decl.name}' requires --trust-asm-module for '{leaf.decl.origin}'"
 
 private def untrustedBinding (trusted : List String) (leaf : CheckedProc) : Option (String × String) :=
   leaf.decl.foreignSymbol.bind fun symbol =>

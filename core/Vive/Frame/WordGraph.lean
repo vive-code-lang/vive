@@ -67,7 +67,7 @@ private def instruction (p : CheckedProc) (lookup : String → Option (Nat × Pr
   | .fault => none
 
 partial def view (p : CheckedProc) (lookup : String → Option (Nat × Proc)) : Option View := do
-  guard (p.decl.locals.isEmpty && p.decl.foreignSymbol.isNone && !p.decl.isMethod)
+  guard (p.decl.locals.isEmpty && p.decl.nativeLeaf.isNone && !p.decl.isMethod)
   let c := p.decl.capabilities
   let entry ← boundary p.decl (·.live) c.entry
   let yes ← boundary p.decl (p.decl.liveOnExit true) c.yes

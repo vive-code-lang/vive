@@ -76,6 +76,19 @@ int main(void) {
         assert 'vv_local_6_vive_a_p_0' not in symbols
         assert 'vv_local_10_vive_a_p_0_p_0' in symbols
         refused(generate('--inline-root', 'vive_unknown', *first), 'unknown local export symbol')
+        # A transitive replacement resolves imports from its own directory.
+        package = work / "native"
+        package.mkdir()
+        public = work / "public.vive"
+        public.write_text("import left.vive\n")
+        alternate = package / "implementation.vive"
+        alternate.write_text("import provider.vive\n")
+        leaf = package / "provider.vive"
+        leaf.write_text(source(True))
+        args = [public, "work", "vive_selected", "--use-module", left, alternate]
+        refused(generate(*args, "--trust-foreign-module", left), "trust")
+        chosen = generate(*args, "--trust-foreign-module", leaf, "--from", *first)
+        assert chosen.returncode == 0, chosen.stderr
         selected = ['--inline-root', 'vive_a', '--inline-root', 'vive_a_p_0']
         leading = generate('--host-prototypes', *selected, *first, '--from', *second)
         mixed = generate(*selected[:2], '--host-prototypes', *selected[2:], *first, '--from', *second)

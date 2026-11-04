@@ -42,13 +42,13 @@ def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
         let owner ← Check.findRecord p name
         unless owner.origin == b.origin do throw s!"only the defining module of '{name}' may bind this policy"
       else
-        unless !m.params.isEmpty && !m.floatFamily && m.foreignSymbol.isNone && m.byteMap.isNone && m.tabulate.isNone do
+        unless !m.params.isEmpty && !m.floatFamily && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
           throw s!"'{b.method}' is not an ordinary generic procedure"
         unless m.origin == b.origin do throw s!"only the defining module of '{b.method}' may specialize it"
       let dest ← scope.resolve b.origin b.target
       unless m.isMethod || dest.origin == b.origin do
         throw s!"the specialization of '{b.method}' must be defined in its module"
-      unless dest.params.isEmpty && !dest.isMethod && dest.foreignSymbol.isNone do
+      unless dest.params.isEmpty && !dest.isMethod && dest.nativeLeaf.isNone do
         throw "a binding must select an ordinary concrete procedure"
       let bindings := m.params.zip b.types
       for (param,ty) in bindings do

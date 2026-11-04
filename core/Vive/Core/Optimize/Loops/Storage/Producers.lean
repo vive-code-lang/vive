@@ -61,7 +61,7 @@ private partial def holds (g : Program) (s : Schema) (p : Procedure) (pc : Nat) 
     | .call name _ args _ =>
       if !args.contains prior.cells && !args.contains prior.words then return before
       let some q := g[name]? | return .unknown
-      if calls.contains name || q.body.decl.foreignSymbol.isSome then return .unknown
+      if calls.contains name || q.body.decl.nativeLeaf.isSome then return .unknown
       let .step (.call _ _ bindings []) .. := p.body.graph.sites[src]!.instruction | return .unknown
       let ok := exit == .success
       let some formal := formals? prior bindings ok | return .unknown
@@ -124,7 +124,7 @@ def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuan
   if let some a := entry.body.decl.args.find? (fun a => a.live && !closedInput graph.records s.record (graph.records.length+8) a.ty) then
     return .input root a.name
   if let some p := graph.procs.find? (fun p =>
-      (p.decl.foreignSymbol.isSome && !p.decl.args.all (·.ty.isScalar)) ||
+      (p.decl.nativeLeaf.isSome && !p.decl.args.all (·.ty.isScalar)) ||
       p.code.any (fun i => i matches .step (.bank ..) .. | .step (.protocol ..) ..)) then
     return .opaque p.decl.name
   let witnesses := publications g s

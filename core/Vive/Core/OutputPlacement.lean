@@ -122,7 +122,7 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
     if stack.any cached.summary.dependencies.contains then failure
     return cached.summary
   let proc ← ofOption <| p.procs.find? (·.decl.name == name)
-  if proc.decl.foreignSymbol.isSome || !proc.decl.params.isEmpty then failure
+  if proc.decl.nativeLeaf.isSome || !proc.decl.params.isEmpty then failure
   if let some i := selected then
     let slot ← ofOption proc.decl.args[i]?
     if initial || slot.live || slot.loanFrom.isSome then failure

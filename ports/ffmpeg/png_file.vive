@@ -1,22 +1,13 @@
 import png_file_raster.vive
-import ../../core/std/crc32_step.vive
+import ../../core/std/crc32.vive
 
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
 proc png_file_crc in src:bytes start:word end:word ok = err =
-  locals pos:word crc:word ch:word table:word stored:word
-  set pos start
+  locals crc:word size:word stored:word
   set crc 0xffffffff
-next:
-  lt pos end -> byte done
-byte:
-  bytes.load ch src pos ?
-  xor table ch crc
-  and table table 255
-  call crc32_ieee_step8 table ?
-  shr crc crc 8
-  xor crc crc table
-  add pos pos 1
-  jump next
+  lt start end else done
+  sub size end start
+  call crc32_ieee_update src[start,size] crc ?
 done:
   xor crc crc 0xffffffff
   bytes.read stored src end u32be ?

@@ -67,7 +67,7 @@ private def inspectFile (path : String) (reversed : Bool) : IO Unit := do
   unless wrapper.decl.args.length == 8 && decide (Vive.Core.Reference.VacantLocals wrapper 3) &&
       forwarder.decl.args.length == 11 && forwarder.decl.locals.isEmpty &&
       wrapper.decl.isPrivate && forwarder.decl.isPrivate && callback.decl.isPrivate &&
-      forwarder.decl.foreignSymbol.isNone && callback.decl.foreignSymbol.isNone do
+      forwarder.decl.nativeLeaf.isNone && callback.decl.nativeLeaf.isNone do
     throw (IO.userError "callback or frame layout differs")
   unless ScalarInputs.preserves p forwarder 2 && ScalarInputs.preserves p forwarder 3 do
     throw (IO.userError "the generated repeated cut did not receive both scalar certificates")

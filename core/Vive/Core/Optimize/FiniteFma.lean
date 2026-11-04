@@ -64,7 +64,7 @@ private def registers? (call : Call) (first : FmaGroups.Lane) (lanes : List FmaG
 private def groupRegisters? (p : Checked) (call : Call) : Option Registers := do
   guard (call.windows.length == 2 && call.args.length == 10 && call.args.Nodup)
   let helper ← p.procs.find? (·.decl.name == call.name)
-  guard (helper.decl.foreignSymbol.isNone && helper.decl.args.length == 10 && helper.decl.args.all (·.live))
+  guard (helper.decl.nativeLeaf.isNone && helper.decl.args.length == 10 && helper.decl.args.all (·.live))
   let g ← FmaGroups.find? p helper 0
   let some (.ret true) := helper.code[g.last]? | none
   guard (g.first.offset == 0 && g.first.index ≥ call.args.length)
@@ -131,7 +131,7 @@ def build (p : Checked) (inputs : InputPlan) (headers : String → Array Nat)
     (enclosing? : String → Nat → Option Nat) : Plan := Id.run do
   if !p.procs.any (fun f => f.code.any fun
       | .step (.scalar _ (.fma .binary32 ..)) .. => true | _ => false) then return {}
-  if p.procs.any (fun f => f.decl.foreignSymbol.isSome || f.code.any fun
+  if p.procs.any (fun f => f.decl.nativeLeaf.isSome || f.code.any fun
       | .step .joinStart .. => true | _ => false) then return {}
   let rows := p.procs.filterMap fun f => do
     let row ← (headers f.decl.name).findSome? (row? p f)

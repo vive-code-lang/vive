@@ -21,7 +21,9 @@ void store(Byte *p, U64 x, unsigned width) {
 U32 rotate(U32 x, unsigned n) { return (x >> n) | (x << (32 - n)); }
 void blocks(Byte *ctx, const Byte *input, std::size_t n) {
     if (!n) return;
+#ifdef VIVE_NATIVE_PROVIDERS
     if (vive_sha256_native_blocks(ctx, 104, input, n*64)) return;
+#endif
     for (; n; --n, input += 64) {
         std::array<U32,64> w;
         std::array<U32,8> h;

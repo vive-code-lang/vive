@@ -56,7 +56,7 @@ theorem caller_input (args : List Nat) (caller : Slots)
 /-- A certified ordinary caller may forward a slot to a foreign word leaf.
     Every occurrence must satisfy the same two-exit rule as a direct call. -/
 theorem forwarded_input (found : p.procs.find? (·.decl.name == name) = some proc)
-    (host : proc.decl.foreignSymbol.isSome = true)
+    (host : proc.decl.nativeLeaf.isSome = true)
     (closed : formals.all (ScalarInputs.validates p formals) = true)
     (permitted : ScalarInputs.permits formals i (.step (.call name types args []) yes no) = true) :
     (restoreArgs (moveArgs caller args) args

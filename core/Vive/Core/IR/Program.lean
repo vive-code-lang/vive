@@ -39,6 +39,17 @@ structure Checked where
 @[inline] def findDecl? (decls : List α) (nameOf : α → String) (name : String) : Option α :=
   decls.findM? (m := Id) fun decl => nameOf decl == name
 
+/-- Targets that do not execute ISA instructions take the unchanged refusal
+    exit. Native optimization keeps the original opaque effect boundary. -/
+def Checked.declineAssembly (p : Checked) : Checked :=
+  {p with procs := p.procs.map fun proc =>
+    match proc.decl.nativeLeaf with
+    | some (.assembly _) =>
+      let decl := {proc.decl with nativeLeaf := none}
+      let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
+      CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
+    | _ => proc}
+
 /-- The first procedure with this name in declaration order. -/
 def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
   findDecl? p.procs (·.decl.name) name

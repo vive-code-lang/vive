@@ -105,7 +105,7 @@ def plans (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Pla
       let outputs := p.decl.args.zipIdx.filter fun (s,_) => !s.live && (s.ty matches .named ..)
       if (opens.isEmpty && outputs.isEmpty) || p.decl.args.any OutputCommit.carriesLoan then return []
       let some callee := program.findProc? name | return []
-      if callee.decl.foreignSymbol.isSome || callee.decl.args.any OutputCommit.carriesLoan then return []
+      if callee.decl.nativeLeaf.isSome || callee.decl.args.any OutputCommit.carriesLoan then return []
       let inputs := opens.filterMap (forwarded? program p callee opens args lowWords yes no)
       let results := outputs.filterMap fun (s,i) => result? program p callee opens args yes no i s
       return inputs ++ results

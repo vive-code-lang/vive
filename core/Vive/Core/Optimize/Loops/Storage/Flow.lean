@@ -48,7 +48,7 @@ private partial def zeroAt (program : Program) (p : Procedure) (pc slot : Nat) (
         if !args.contains i then return earlier
         if args.count i != 1 || calls.contains name then return .unknown
         let some q := program[name]? | return .unknown
-        if q.body.decl.foreignSymbol.isSome then return .unknown
+        if q.body.decl.nativeLeaf.isSome then return .unknown
         let formal := args.idxOf i
         let ends := q.returns.filter (fun (_,ok) => ok == (exit == .success))
         return if !ends.isEmpty && ends.all (fun (ret,_) => zeroAt program q ret formal zeroCapacity (name :: calls))

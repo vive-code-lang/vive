@@ -1,0 +1,493 @@
+host	run	seed	case	unit	vive_ns	cpp_ns	rust_ns
+m5	published	9211	btree-append-equal	lifecycle	2879.703812	7699.169355	5366.752199
+m5	published	9211	btree-append-interleaved	lifecycle	3189.532800	8036.966400	5630.100000
+m5	published	9211	btree-retain-region-map-half	input resident	2.829269	7.408173	7.501007
+m5	published	9211	btree-retain-region-map-keep	input resident	2.103851	1.645340	0.699997
+m5	published	9211	btree-retain-region-map-remove	input resident	1.856537	14.552460	10.566742
+m5	published	9211	btree-retain-region-set-half	input resident	3.456757	7.233978	6.296692
+m5	published	9211	btree-retain-region-set-keep	input resident	1.491562	1.612946	1.115204
+m5	published	9211	btree-retain-region-set-remove	input resident	1.668243	14.983490	8.423508
+m5	published	9211	btree-split-midpoint	lifecycle	1709.594140	3892.311239	1971.021614
+m5	published	9211	compact-long	payload word	0.520144	0.617405	0.635757
+m5	published	9211	compact-mixed	payload word	0.707059	0.853045	0.897209
+m5	published	9211	core-activation-frames-0	complete recursive call	1.479521	0.935489	1.405333
+m5	published	9211	core-activation-frames-1	complete recursive call	15.665154	15.301792	15.283717
+m5	published	9211	core-activation-frames-1024	complete recursive call	18436.740909	18276.704545	18178.409091
+m5	published	9211	core-activation-frames-255	complete recursive call	4613.153595	4642.157952	4553.738562
+m5	published	9211	core-activation-frames-32	complete recursive call	437.500106	445.117765	440.871039
+m5	published	9211	core-activation-frames-33	complete recursive call	454.750332	452.072252	460.766733
+m5	published	9211	core-record-root-partial-1-early	record scan	2.298548	1.933631	1.989810
+m5	published	9211	core-record-root-partial-1-fit	record scan	2.008883	1.667998	1.703009
+m5	published	9211	core-record-root-partial-1-short-first	record scan	2.285163	1.940864	1.930248
+m5	published	9211	core-record-root-partial-1-short-second	record scan	2.253966	1.942958	2.020289
+m5	published	9211	core-record-root-partial-16-early	record scan	2.342013	1.940949	2.055183
+m5	published	9211	core-record-root-partial-16-fit	record scan	1.998938	1.676948	1.694340
+m5	published	9211	core-record-root-partial-16-short-first	record scan	2.258857	1.944687	1.915555
+m5	published	9211	core-record-root-partial-16-short-second	record scan	2.468280	1.981987	1.988098
+m5	published	9211	core-record-root-partial-256-early	record scan	2.301972	1.921854	1.990060
+m5	published	9211	core-record-root-partial-256-fit	record scan	1.924151	1.665445	1.738019
+m5	published	9211	core-record-root-partial-256-short-first	record scan	2.237480	1.920225	1.898193
+m5	published	9211	core-record-root-partial-256-short-second	record scan	2.423791	1.924652	2.003952
+m5	published	9211	core-record-root-partial-4096-early	record scan	2.334709	1.934335	2.039383
+m5	published	9211	core-record-root-partial-4096-fit	record scan	1.979721	1.662637	1.695713
+m5	published	9211	core-record-root-partial-4096-short-first	record scan	2.251785	1.938927	1.916381
+m5	published	9211	core-record-root-partial-4096-short-second	record scan	2.430546	1.931769	2.007208
+m5	published	9211	crc32-blockstore-frame	byte	0.357714	1.824154	1.824692
+m5	published	9211	crc32-blockstore-frame-native	byte	0.091508	0.091862	0.090357
+m5	published	9211	crc32-short	byte	0.266247	0.937138	0.923826
+m5	published	9211	crc32-short-native	byte	0.088879	0.091606	0.091278
+m5	published	9211	crc32-stream	byte	0.365761	1.837020	1.892317
+m5	published	9211	crc32-stream-native	byte	0.097291	0.099228	0.100228
+m5	published	9211	db-docid-v5-stored-journal	stored seed	179.875132	268.085805	189.381356
+m5	published	9211	db-docid-v5-stored-journal-native	stored seed	80.828522	84.326404	83.140228
+m5	published	9211	defradb-docid-early	DocID comparison	2.103264	2.440129	2.437918
+m5	published	9211	defradb-docid-equal	DocID comparison	2.908975	2.795340	2.664989
+m5	published	9211	defradb-docid-late	DocID comparison	3.178312	2.779976	2.782033
+m5	published	9211	defradb-lww-genesis-fields	field block	26.581446	29.508883	24.782842
+m5	published	9211	defradb-ordering-pack-sixteen	packed index decision	888.717235	887.502020	861.591113
+m5	published	9211	defradb-ordering-sixteen	index decision	42.713450	36.835236	32.604541
+m5	published	9211	defradb-ordering-two	index decision	25.931160	19.448686	19.690136
+m5	published	9211	defradb-regolith-overlap	copied byte	0.120531	0.425751	0.408349
+m5	published	9211	defradb-sha256-parent	hashed byte	2.639951	3.042878	2.904085
+m5	published	9211	defradb-sha256-parent-native	hashed byte	0.366268	0.357370	0.357813
+m5	published	9211	ffmpeg-sobel-fused-row	pixel	0.844884	0.563614	0.578304
+m5	published	9211	ffmpeg-transpose-rgba-padded	pixel	0.095225	0.149113	0.148372
+m5	published	9211	h264-nal-plan-clean	NAL	146.227625	144.270380	2603.622734
+m5	published	9211	h264-nal-plan-escaped	NAL	222.501821	743.326283	2592.157974
+m5	published	9211	h264-nal-plan-short	NAL	3.435513	2.929971	10.755018
+m5	published	9211	hash-map-iter-owners-consume-dense	lifecycle	2209.070833	5012.130729	2126.171875
+m5	published	9211	hash-map-iter-owners-consume-sparse	lifecycle	2494.272173	4429.785477	2203.759978
+m5	published	9211	hash-map-iter-owners-shared-dense	lifecycle	2332.409659	4667.542045	2267.282386
+m5	published	9211	hash-map-iter-owners-shared-sparse	lifecycle	2686.897569	4273.340278	2315.755787
+m5	published	9211	hash-map-owned-grow	lifecycle	11200.221053	14237.610526	10685.747368
+m5	published	9211	hash-map-owned-reserved	lifecycle	10322.169856	13711.923445	9558.911483
+m5	published	9211	hash-map-owned-reserved-4096	lifecycle	347062.500000	456486.166667	303961.750000
+m5	published	9211	hash-policy-growing-collisions	lifecycle	40605.468750	84885.864583	61909.729167
+m5	published	9211	hash-policy-reserved-collisions	lifecycle	38269.444444	87030.100000	58770.833333
+m5	published	9211	hash-policy-reserved-dispersed	lifecycle	5824.746341	11122.459756	4898.628049
+m5	published	9211	hash-set-owned-grow	lifecycle	7931.063008	12252.626016	8423.357724
+m5	published	9211	hash-set-owned-grow-4096	lifecycle	249492.187500	400671.875000	269096.375000
+m5	published	9211	hash-set-owned-grow-after-power-of-two	lifecycle	8062.673640	11934.361925	8640.864017
+m5	published	9211	hash-set-owned-reserved	lifecycle	8431.728041	12130.207770	6835.305743
+m5	published	9211	hash-set-owned-reserved-4096	lifecycle	255666.687500	377013.000000	228695.312500
+m5	published	9211	heap-owner-borrowed-scan	input resident	31.676321	46.481357	29.207786
+m5	published	9211	heap-owner-build-pop	input resident	31.368188	45.676727	28.011180
+m5	published	9211	heap-owner-clear	input resident	17.576732	25.393243	17.854156
+m5	published	9211	heap-owner-clear-refill	input resident	49.043802	71.701664	48.585692
+m5	published	9211	heap-owner-empty-scan-refill	input resident	31.708154	49.549659	28.663770
+m5	published	9211	heap-owner-reserve	input resident	32.119467	46.722526	29.186150
+m5	published	9211	heap-owner-reserve-exact	input resident	31.877074	48.059013	29.669155
+m5	published	9211	heap-owner-reserve-zero	input resident	31.421305	46.239155	27.672757
+m5	published	9211	mkv-packet-fifo	packet	21.022662	21.804173	21.470475
+m5	published	9211	opt-byte-range-sum	byte	0.018251	0.020031	0.019982
+m5	published	9211	opt-checked-byte-add-first	refusal	3.492605	2.671307	3.117783
+m5	published	9211	opt-checked-byte-add-full	row	389.476445	2435.822377	2389.345522
+m5	published	9211	opt-checked-byte-add-middle	row	207.467526	1229.114493	1041.251175
+m5	published	9211	pcm-daud-decode	sample	0.142276	0.142209	0.172445
+m5	published	9211	pcm-daud-encode	sample	0.047767	0.047699	0.047597
+m5	published	9211	pcm-s16be-swap	sample	0.016943	0.016479	0.016564
+m5	published	9211	pcm-s16le-copy	sample	0.018479	0.017362	0.017483
+m5	published	9211	pcm-s8-bias	sample	0.009589	0.008759	0.008745
+m5	published	9211	pcm-u16be-bias	sample	0.017054	0.016448	0.016600
+m5	published	9211	pcm-u32be-bias	sample	0.032359	0.031915	0.031701
+m5	published	9211	png-paeth	byte	0.911240	1.066649	1.061243
+m5	published	9211	png-up	byte	0.037702	0.028737	0.028812
+m5	published	9211	std-slice-ranges-word-overlap-left	transferred element	0.088168	0.089129	0.088262
+m5	published	9211	std-slice-ranges-word-overlap-right	transferred element	0.089747	0.091095	0.093246
+m5	published	9211	std-slice-ranges-word-separate	transferred element	0.234322	0.231743	0.229218
+m5	published	9211	std-slice-ranges-word-siblings	transferred element	0.299774	0.291677	0.287384
+m5	published	9211	stdlib-utf8-owned-ascii	input byte	0.157585	0.363074	0.122630
+m5	published	9211	stdlib-utf8-owned-mixed	input byte	0.329093	0.593505	0.404075
+m5	published	9211	surface-av1-header	header	2.425434	3.162195	3.154700
+m5	published	9211	swscale-planar-bgr24-yuv420	output pixel	0.739275	0.534865	0.803122
+m5	published	9211	swscale-planar-yuv420-rgb0	output pixel	0.982032	1.797527	1.192359
+m5	published	9211	vector-owned-grow	input element	12.820270	14.885703	13.586373
+m5	published	9211	vector-owned-reserved	input element	12.620895	14.164972	13.489171
+m5	published	9211	wavpack-sign	bit read	0.712994	0.624856	0.626267
+m5	published	9211	wrap-words-head-half	input resident	2.165577	2.096513	1.565200
+m5	published	9211	wrap-words-head-quarter	input resident	1.951747	1.948151	1.402902
+m5	published	9211	wrap-words-head-three-quarters	input resident	2.402286	2.262765	1.673187
+m5	published	9211	wrap-words-head-zero	input resident	1.807389	1.856794	1.350763
+m5	published	9211	wrap-words-phase-drain	resident removed	0.820318	1.271520	0.774697
+m5	published	9211	wrap-words-phase-fill	resident inserted	0.697681	0.627106	0.351191
+m5	published	9211	wrap-words-phase-grow	full push	68.067383	13.182617	50.024902
+m5	published	9211	wrap-words-phase-rotate	pop/push pair	1.035583	0.822578	0.531670
+m5	published	1103	btree-append-equal	lifecycle	2905.774669	7679.000736	5405.497791
+m5	published	1103	btree-append-interleaved	lifecycle	3246.468322	7650.435788	5453.517979
+m5	published	1103	btree-retain-region-map-half	input resident	2.824112	7.527130	7.722229
+m5	published	1103	btree-retain-region-map-keep	input resident	2.118408	1.644119	0.699402
+m5	published	1103	btree-retain-region-map-remove	input resident	1.847565	14.420898	10.707230
+m5	published	1103	btree-retain-region-set-half	input resident	3.397049	7.328659	6.227509
+m5	published	1103	btree-retain-region-set-keep	input resident	1.475647	1.618042	1.189621
+m5	published	1103	btree-retain-region-set-remove	input resident	1.682831	14.260590	8.181259
+m5	published	1103	btree-split-midpoint	lifecycle	1574.923567	3819.532643	1864.732882
+m5	published	1103	compact-long	payload word	0.512895	0.615433	0.632522
+m5	published	1103	compact-mixed	payload word	0.708010	0.850173	0.864418
+m5	published	1103	core-activation-frames-0	complete recursive call	1.476125	0.738614	1.411812
+m5	published	1103	core-activation-frames-1	complete recursive call	15.736449	16.628811	15.583056
+m5	published	1103	core-activation-frames-1024	complete recursive call	17872.554054	18109.612613	17840.090090
+m5	published	1103	core-activation-frames-255	complete recursive call	4440.603837	4601.439052	4544.346501
+m5	published	1103	core-activation-frames-32	complete recursive call	421.506662	425.563185	427.058779
+m5	published	1103	core-activation-frames-33	complete recursive call	449.134571	455.649129	449.836657
+m5	published	1103	core-record-root-partial-1-early	record scan	2.306812	1.959642	2.016251
+m5	published	1103	core-record-root-partial-1-fit	record scan	1.945028	1.669569	1.708855
+m5	published	1103	core-record-root-partial-1-short-first	record scan	2.282306	1.917727	1.920698
+m5	published	1103	core-record-root-partial-1-short-second	record scan	2.119233	1.954713	1.990150
+m5	published	1103	core-record-root-partial-16-early	record scan	2.397922	1.979350	2.051700
+m5	published	1103	core-record-root-partial-16-fit	record scan	1.914121	1.650035	1.676909
+m5	published	1103	core-record-root-partial-16-short-first	record scan	2.263880	1.923781	1.900830
+m5	published	1103	core-record-root-partial-16-short-second	record scan	2.453875	1.955377	1.999276
+m5	published	1103	core-record-root-partial-256-early	record scan	2.343274	1.940141	2.008603
+m5	published	1103	core-record-root-partial-256-fit	record scan	1.983607	1.692459	1.728670
+m5	published	1103	core-record-root-partial-256-short-first	record scan	2.261481	1.931578	1.894033
+m5	published	1103	core-record-root-partial-256-short-second	record scan	2.528727	1.919622	2.002986
+m5	published	1103	core-record-root-partial-4096-early	record scan	2.304896	1.938929	1.994751
+m5	published	1103	core-record-root-partial-4096-fit	record scan	1.919938	1.652749	1.681468
+m5	published	1103	core-record-root-partial-4096-short-first	record scan	2.254842	1.923502	1.897192
+m5	published	1103	core-record-root-partial-4096-short-second	record scan	2.412504	1.919965	1.975470
+m5	published	1103	crc32-blockstore-frame	byte	0.322551	1.620226	1.632260
+m5	published	1103	crc32-blockstore-frame-native	byte	0.076501	0.076641	0.076726
+m5	published	1103	crc32-short	byte	0.260166	0.869322	0.885202
+m5	published	1103	crc32-short-native	byte	0.075292	0.080597	0.083164
+m5	published	1103	crc32-stream	byte	0.333005	1.653255	1.646278
+m5	published	1103	crc32-stream-native	byte	0.081678	0.081943	0.081712
+m5	published	1103	db-docid-v5-stored-journal	stored seed	182.539989	268.311838	191.102887
+m5	published	1103	db-docid-v5-stored-journal-native	stored seed	83.349841	84.111229	86.753972
+m5	published	1103	defradb-docid-early	DocID comparison	2.102637	2.434756	2.446400
+m5	published	1103	defradb-docid-equal	DocID comparison	2.907992	2.802282	2.704893
+m5	published	1103	defradb-docid-late	DocID comparison	3.058260	2.797766	2.797325
+m5	published	1103	defradb-lww-genesis-fields	field block	28.217082	30.281219	24.814280
+m5	published	1103	defradb-ordering-pack-sixteen	packed index decision	900.351552	896.161347	855.988631
+m5	published	1103	defradb-ordering-sixteen	index decision	40.936419	37.543342	34.535797
+m5	published	1103	defradb-ordering-two	index decision	26.257831	20.066307	17.906801
+m5	published	1103	defradb-regolith-overlap	copied byte	0.114641	0.382801	0.377397
+m5	published	1103	defradb-sha256-parent	hashed byte	2.853418	3.130449	2.960760
+m5	published	1103	defradb-sha256-parent-native	hashed byte	0.384259	0.381209	0.379901
+m5	published	1103	ffmpeg-sobel-fused-row	pixel	0.776506	0.517285	0.528537
+m5	published	1103	ffmpeg-transpose-rgba-padded	pixel	0.092678	0.146240	0.145454
+m5	published	1103	h264-nal-plan-clean	NAL	147.488681	147.007733	2579.754119
+m5	published	1103	h264-nal-plan-escaped	NAL	214.480648	705.220642	2593.950987
+m5	published	1103	h264-nal-plan-short	NAL	3.497707	2.961316	9.900439
+m5	published	1103	hash-map-iter-owners-consume-dense	lifecycle	2195.617740	5020.788807	2114.594509
+m5	published	1103	hash-map-iter-owners-consume-sparse	lifecycle	2532.453245	4575.632563	2173.726073
+m5	published	1103	hash-map-iter-owners-shared-dense	lifecycle	2211.637233	4569.764904	2255.811586
+m5	published	1103	hash-map-iter-owners-shared-sparse	lifecycle	2684.497426	4408.140283	2348.375161
+m5	published	1103	hash-map-owned-grow	lifecycle	11056.160326	14350.317935	10825.635870
+m5	published	1103	hash-map-owned-reserved	lifecycle	10374.320093	13827.981308	9011.876168
+m5	published	1103	hash-map-owned-reserved-4096	lifecycle	389520.857143	438202.428571	339806.571429
+m5	published	1103	hash-policy-growing-collisions	lifecycle	38016.581633	79431.551020	61685.795918
+m5	published	1103	hash-policy-reserved-collisions	lifecycle	33626.415254	77779.661017	53723.169492
+m5	published	1103	hash-policy-reserved-dispersed	lifecycle	5772.911192	11018.195864	4820.103406
+m5	published	1103	hash-set-owned-grow	lifecycle	7608.680608	11684.250951	8315.669202
+m5	published	1103	hash-set-owned-grow-4096	lifecycle	260239.562500	386406.250000	269184.875000
+m5	published	1103	hash-set-owned-grow-after-power-of-two	lifecycle	8028.152893	12323.776860	8400.053719
+m5	published	1103	hash-set-owned-reserved	lifecycle	7841.541667	11727.429924	6989.897727
+m5	published	1103	hash-set-owned-reserved-4096	lifecycle	256571.722222	368127.277778	229224.500000
+m5	published	1103	heap-owner-borrowed-scan	input resident	32.295401	49.260761	30.212003
+m5	published	1103	heap-owner-build-pop	input resident	31.783255	50.701392	28.691729
+m5	published	1103	heap-owner-clear	input resident	17.543987	26.579223	18.075446
+m5	published	1103	heap-owner-clear-refill	input resident	53.180670	73.988592	47.416675
+m5	published	1103	heap-owner-empty-scan-refill	input resident	31.134228	46.669863	29.244671
+m5	published	1103	heap-owner-reserve	input resident	32.134806	47.045798	28.846772
+m5	published	1103	heap-owner-reserve-exact	input resident	31.907605	46.560311	29.686720
+m5	published	1103	heap-owner-reserve-zero	input resident	30.963083	45.782904	29.244305
+m5	published	1103	mkv-packet-fifo	packet	20.644891	20.274289	21.012454
+m5	published	1103	opt-byte-range-sum	byte	0.018382	0.020163	0.020144
+m5	published	1103	opt-checked-byte-add-first	refusal	3.285766	2.535397	3.144380
+m5	published	1103	opt-checked-byte-add-full	row	389.255904	2543.372435	2339.241386
+m5	published	1103	opt-checked-byte-add-middle	row	206.556495	1220.459846	1099.339853
+m5	published	1103	pcm-daud-decode	sample	0.142790	0.142664	0.172495
+m5	published	1103	pcm-daud-encode	sample	0.047858	0.047918	0.047849
+m5	published	1103	pcm-s16be-swap	sample	0.016632	0.016243	0.016268
+m5	published	1103	pcm-s16le-copy	sample	0.018095	0.016973	0.017128
+m5	published	1103	pcm-s8-bias	sample	0.009354	0.008589	0.008574
+m5	published	1103	pcm-u16be-bias	sample	0.017021	0.016501	0.016440
+m5	published	1103	pcm-u32be-bias	sample	0.032303	0.031814	0.031832
+m5	published	1103	png-paeth	byte	0.832718	0.955279	0.962872
+m5	published	1103	png-up	byte	0.035381	0.026843	0.027037
+m5	published	1103	std-slice-ranges-word-overlap-left	transferred element	0.093692	0.095919	0.096634
+m5	published	1103	std-slice-ranges-word-overlap-right	transferred element	0.093473	0.093465	0.093669
+m5	published	1103	std-slice-ranges-word-separate	transferred element	0.245514	0.244431	0.244408
+m5	published	1103	std-slice-ranges-word-siblings	transferred element	0.311961	0.295024	0.302256
+m5	published	1103	stdlib-utf8-owned-ascii	input byte	0.159236	0.369933	0.119990
+m5	published	1103	stdlib-utf8-owned-mixed	input byte	0.327084	0.621901	0.437235
+m5	published	1103	surface-av1-header	header	2.482182	3.272837	3.178387
+m5	published	1103	swscale-planar-bgr24-yuv420	output pixel	0.737967	0.532048	0.798968
+m5	published	1103	swscale-planar-yuv420-rgb0	output pixel	0.970151	1.765204	1.177064
+m5	published	1103	vector-owned-grow	input element	13.194932	15.323019	13.986932
+m5	published	1103	vector-owned-reserved	input element	12.817518	14.221593	13.326143
+m5	published	1103	wavpack-sign	bit read	0.719024	0.634796	0.634268
+m5	published	1103	wrap-words-head-half	input resident	2.254448	2.116263	1.792996
+m5	published	1103	wrap-words-head-quarter	input resident	1.957569	1.923726	1.413336
+m5	published	1103	wrap-words-head-three-quarters	input resident	2.425011	2.308943	1.675715
+m5	published	1103	wrap-words-head-zero	input resident	1.693221	1.746607	1.278798
+m5	published	1103	wrap-words-phase-drain	resident removed	0.784672	1.233208	0.759483
+m5	published	1103	wrap-words-phase-fill	resident inserted	0.724934	0.651365	0.371271
+m5	published	1103	wrap-words-phase-grow	full push	67.031250	13.423340	50.358887
+m5	published	1103	wrap-words-phase-rotate	pop/push pair	1.059746	0.834656	1.094421
+m5	published-focus	81221	crc32-blockstore-frame	byte	0.335009	1.714505	1.715887
+m5	published-focus	81221	crc32-blockstore-frame-native	byte	0.081738	0.081641	0.081660
+m5	published-focus	81221	crc32-short	byte	0.267346	0.989937	0.966969
+m5	published-focus	81221	crc32-short-native	byte	0.081614	0.084984	0.087880
+m5	published-focus	81221	crc32-stream	byte	0.346050	1.708546	1.682704
+m5	published-focus	81221	crc32-stream-native	byte	0.084419	0.084342	0.084654
+m5	published-focus	81221	db-docid-v5-stored-journal	stored seed	181.850238	267.440281	188.895922
+m5	published-focus	81221	db-docid-v5-stored-journal-native	stored seed	84.701536	84.707097	84.690546
+m5	published-focus	81221	defradb-sha256-parent	hashed byte	2.577472	2.900106	2.856094
+m5	published-focus	81221	defradb-sha256-parent-native	hashed byte	0.355005	0.351195	0.349833
+m5	published-focus	91833	crc32-blockstore-frame	byte	0.321533	1.600965	1.598807
+m5	published-focus	91833	crc32-blockstore-frame-native	byte	0.079004	0.078093	0.078450
+m5	published-focus	91833	crc32-short	byte	0.257065	0.860536	0.858479
+m5	published-focus	91833	crc32-short-native	byte	0.076793	0.084443	0.084793
+m5	published-focus	91833	crc32-stream	byte	0.338544	1.651007	1.655264
+m5	published-focus	91833	crc32-stream-native	byte	0.085266	0.083770	0.084430
+m5	published-focus	91833	db-docid-v5-stored-journal	stored seed	178.914989	265.249735	186.854476
+m5	published-focus	91833	db-docid-v5-stored-journal-native	stored seed	83.625662	83.962394	83.802304
+m5	published-focus	91833	defradb-sha256-parent	hashed byte	2.570118	2.923083	2.842950
+m5	published-focus	91833	defradb-sha256-parent-native	hashed byte	0.363268	0.357048	0.354977
+xeon	published	9211	btree-append-equal	lifecycle	5595.585135	11220.031081	11738.413514
+xeon	published	9211	btree-append-interleaved	lifecycle	5977.757525	12079.030100	9864.650502
+xeon	published	9211	btree-retain-region-map-half	input resident	6.878540	9.881851	11.830521
+xeon	published	9211	btree-retain-region-map-keep	input resident	6.248077	4.655746	1.491104
+xeon	published	9211	btree-retain-region-map-remove	input resident	5.783386	18.198700	13.336411
+xeon	published	9211	btree-retain-region-set-half	input resident	4.863037	9.467499	7.703583
+xeon	published	9211	btree-retain-region-set-keep	input resident	4.251480	4.156326	1.191162
+xeon	published	9211	btree-retain-region-set-remove	input resident	4.653870	19.496933	11.261337
+xeon	published	9211	btree-split-midpoint	lifecycle	3160.984375	6666.843750	3416.634766
+xeon	published	9211	compact-long	payload word	0.738463	0.405061	0.449042
+xeon	published	9211	compact-mixed	payload word	1.804445	0.783242	0.848538
+xeon	published	9211	core-activation-frames-0	complete recursive call	3.615846	3.094574	3.400400
+xeon	published	9211	core-activation-frames-1	complete recursive call	12.085094	16.968523	14.770727
+xeon	published	9211	core-activation-frames-1024	complete recursive call	10349.628788	13286.944444	11669.871212
+xeon	published	9211	core-activation-frames-255	complete recursive call	2577.651299	3426.018831	2871.966883
+xeon	published	9211	core-activation-frames-32	complete recursive call	321.150776	465.237959	383.097551
+xeon	published	9211	core-activation-frames-33	complete recursive call	336.838857	472.154231	409.258078
+xeon	published	9211	core-record-root-partial-1-early	record scan	5.455734	4.528168	4.187574
+xeon	published	9211	core-record-root-partial-1-fit	record scan	4.585854	3.814062	3.568002
+xeon	published	9211	core-record-root-partial-1-short-first	record scan	4.189973	4.489006	4.055128
+xeon	published	9211	core-record-root-partial-1-short-second	record scan	4.235645	4.499957	4.323372
+xeon	published	9211	core-record-root-partial-16-early	record scan	6.042794	4.984528	4.606331
+xeon	published	9211	core-record-root-partial-16-fit	record scan	4.613140	3.680591	3.756220
+xeon	published	9211	core-record-root-partial-16-short-first	record scan	4.716426	4.124553	3.828191
+xeon	published	9211	core-record-root-partial-16-short-second	record scan	5.775342	4.755064	4.530492
+xeon	published	9211	core-record-root-partial-256-early	record scan	5.904373	4.883442	4.548729
+xeon	published	9211	core-record-root-partial-256-fit	record scan	4.667173	3.785601	3.723478
+xeon	published	9211	core-record-root-partial-256-short-first	record scan	4.776105	4.353711	3.848557
+xeon	published	9211	core-record-root-partial-256-short-second	record scan	5.768938	4.961990	4.562956
+xeon	published	9211	core-record-root-partial-4096-early	record scan	5.284155	4.394343	4.069166
+xeon	published	9211	core-record-root-partial-4096-fit	record scan	4.881824	4.006422	3.709121
+xeon	published	9211	core-record-root-partial-4096-short-first	record scan	4.646362	4.051031	3.809053
+xeon	published	9211	core-record-root-partial-4096-short-second	record scan	5.253323	4.521190	4.060060
+xeon	published	9211	crc32-blockstore-frame	byte	0.440567	2.348948	2.374592
+xeon	published	9211	crc32-blockstore-frame-native	byte	0.037492	0.038614	0.037317
+xeon	published	9211	crc32-short	byte	0.637003	1.702401	1.703341
+xeon	published	9211	crc32-short-native	byte	0.496699	0.314761	0.328698
+xeon	published	9211	crc32-stream	byte	0.473716	2.336927	2.430827
+xeon	published	9211	crc32-stream-native	byte	0.038611	0.036646	0.037592
+xeon	published	9211	db-docid-v5-stored-journal	stored seed	271.550053	310.214910	322.968353
+xeon	published	9211	db-docid-v5-stored-journal-native	stored seed	100.139566	94.099841	96.926642
+xeon	published	9211	defradb-docid-early	DocID comparison	3.568079	5.185766	4.330948
+xeon	published	9211	defradb-docid-equal	DocID comparison	4.544577	5.107660	4.739062
+xeon	published	9211	defradb-docid-late	DocID comparison	5.058340	5.706834	4.917016
+xeon	published	9211	defradb-lww-genesis-fields	field block	50.743493	44.878873	45.500982
+xeon	published	9211	defradb-ordering-pack-sixteen	packed index decision	948.431494	935.213103	915.742759
+xeon	published	9211	defradb-ordering-sixteen	index decision	51.027614	36.039789	28.837106
+xeon	published	9211	defradb-ordering-two	index decision	26.415873	14.855363	14.005005
+xeon	published	9211	defradb-regolith-overlap	copied byte	0.216994	0.530070	0.550724
+xeon	published	9211	defradb-sha256-parent	hashed byte	4.103260	5.390413	6.364188
+xeon	published	9211	defradb-sha256-parent-native	hashed byte	0.716451	0.708054	0.716570
+xeon	published	9211	ffmpeg-sobel-fused-row	pixel	0.949331	0.720266	2.523103
+xeon	published	9211	ffmpeg-transpose-rgba-padded	pixel	0.167272	0.295217	0.182740
+xeon	published	9211	h264-nal-plan-clean	NAL	102.574006	101.814578	5205.398418
+xeon	published	9211	h264-nal-plan-escaped	NAL	300.181789	857.309117	5254.337267
+xeon	published	9211	h264-nal-plan-short	NAL	7.183742	5.264579	17.061880
+xeon	published	9211	hash-map-iter-owners-consume-dense	lifecycle	3704.180171	8896.731343	3912.690832
+xeon	published	9211	hash-map-iter-owners-consume-sparse	lifecycle	4724.265306	7890.782313	4180.201814
+xeon	published	9211	hash-map-iter-owners-shared-dense	lifecycle	3697.943564	8249.866337	3994.798020
+xeon	published	9211	hash-map-iter-owners-shared-sparse	lifecycle	4668.722477	7681.834862	4311.698394
+xeon	published	9211	hash-map-owned-grow	lifecycle	14283.746377	17797.293478	15960.865942
+xeon	published	9211	hash-map-owned-reserved	lifecycle	12103.155488	22113.536585	12433.018293
+xeon	published	9211	hash-map-owned-reserved-4096	lifecycle	475145.200000	806167.900000	432686.000000
+xeon	published	9211	hash-policy-growing-collisions	lifecycle	57901.790323	64398.983871	117015.677419
+xeon	published	9211	hash-policy-reserved-collisions	lifecycle	54953.411765	55141.985294	102169.838235
+xeon	published	9211	hash-policy-reserved-dispersed	lifecycle	10927.896465	24561.755051	9372.863636
+xeon	published	9211	hash-set-owned-grow	lifecycle	8358.110795	13358.903409	9795.133523
+xeon	published	9211	hash-set-owned-grow-4096	lifecycle	325672.250000	708226.666667	387776.416667
+xeon	published	9211	hash-set-owned-grow-after-power-of-two	lifecycle	9323.538462	13709.164103	10082.356410
+xeon	published	9211	hash-set-owned-reserved	lifecycle	8550.415254	16497.114407	7828.637712
+xeon	published	9211	hash-set-owned-reserved-4096	lifecycle	307291.857143	629367.285714	266448.071429
+xeon	published	9211	heap-owner-borrowed-scan	input resident	60.103906	57.918628	44.509595
+xeon	published	9211	heap-owner-build-pop	input resident	60.774587	55.272455	44.716998
+xeon	published	9211	heap-owner-clear	input resident	34.222738	38.039987	29.955317
+xeon	published	9211	heap-owner-clear-refill	input resident	89.253906	87.623775	65.293696
+xeon	published	9211	heap-owner-empty-scan-refill	input resident	58.697626	53.684675	43.510858
+xeon	published	9211	heap-owner-reserve	input resident	58.730469	54.698659	43.967247
+xeon	published	9211	heap-owner-reserve-exact	input resident	59.248025	54.435603	43.889833
+xeon	published	9211	heap-owner-reserve-zero	input resident	58.491130	53.626996	43.307612
+xeon	published	9211	mkv-packet-fifo	packet	18.603373	18.982600	17.958766
+xeon	published	9211	opt-byte-range-sum	byte	0.061221	0.073918	0.074271
+xeon	published	9211	opt-checked-byte-add-first	refusal	7.201712	4.875815	5.483953
+xeon	published	9211	opt-checked-byte-add-full	row	740.338366	3656.776865	3638.805728
+xeon	published	9211	opt-checked-byte-add-middle	row	413.772566	2342.737310	1813.437784
+xeon	published	9211	pcm-daud-decode	sample	0.316083	0.315747	0.702078
+xeon	published	9211	pcm-daud-encode	sample	0.227092	0.227285	0.213329
+xeon	published	9211	pcm-s16be-swap	sample	0.027584	0.029906	0.022278
+xeon	published	9211	pcm-s16le-copy	sample	0.016405	0.015125	0.014916
+xeon	published	9211	pcm-s8-bias	sample	0.011989	0.010377	0.014164
+xeon	published	9211	pcm-u16be-bias	sample	0.031041	0.030703	0.022530
+xeon	published	9211	pcm-u32be-bias	sample	0.064775	0.064137	0.041826
+xeon	published	9211	png-paeth	byte	1.378351	1.434256	1.128654
+xeon	published	9211	png-up	byte	0.042915	0.028139	0.027666
+xeon	published	9211	std-slice-ranges-word-overlap-left	transferred element	0.155792	0.155520	0.155202
+xeon	published	9211	std-slice-ranges-word-overlap-right	transferred element	0.151138	0.155301	0.153124
+xeon	published	9211	std-slice-ranges-word-separate	transferred element	0.506226	0.477737	0.467987
+xeon	published	9211	std-slice-ranges-word-siblings	transferred element	0.708740	0.604899	0.645813
+xeon	published	9211	stdlib-utf8-owned-ascii	input byte	0.234149	0.418836	0.134806
+xeon	published	9211	stdlib-utf8-owned-mixed	input byte	0.541368	0.753573	0.726808
+xeon	published	9211	surface-av1-header	header	9.319459	11.339918	11.285630
+xeon	published	9211	swscale-planar-bgr24-yuv420	output pixel	1.626368	1.444072	1.821905
+xeon	published	9211	swscale-planar-yuv420-rgb0	output pixel	1.205852	2.805975	1.666166
+xeon	published	9211	vector-owned-grow	input element	20.976962	26.126004	21.776617
+xeon	published	9211	vector-owned-reserved	input element	20.202661	22.304429	21.242939
+xeon	published	9211	wavpack-sign	bit read	1.269906	1.334827	1.029031
+xeon	published	9211	wrap-words-head-half	input resident	3.528444	2.964350	2.517550
+xeon	published	9211	wrap-words-head-quarter	input resident	3.029999	2.457591	2.167606
+xeon	published	9211	wrap-words-head-three-quarters	input resident	4.041494	3.370335	2.623714
+xeon	published	9211	wrap-words-head-zero	input resident	2.551361	1.841689	2.012475
+xeon	published	9211	wrap-words-phase-drain	resident removed	1.401198	1.037320	1.130124
+xeon	published	9211	wrap-words-phase-fill	resident inserted	1.309256	1.115406	0.751205
+xeon	published	9211	wrap-words-phase-grow	full push	43.366699	19.934082	35.294922
+xeon	published	9211	wrap-words-phase-rotate	pop/push pair	2.001549	1.596931	0.933662
+xeon	published	1103	btree-append-equal	lifecycle	6169.602857	11631.531429	11335.134286
+xeon	published	1103	btree-append-interleaved	lifecycle	6269.049383	12377.399691	9958.558642
+xeon	published	1103	btree-retain-region-map-half	input resident	7.091187	10.480530	12.323547
+xeon	published	1103	btree-retain-region-map-keep	input resident	5.927490	4.804047	1.482666
+xeon	published	1103	btree-retain-region-map-remove	input resident	5.778229	17.847870	13.593628
+xeon	published	1103	btree-retain-region-set-half	input resident	4.922623	9.843491	8.378738
+xeon	published	1103	btree-retain-region-set-keep	input resident	3.880020	3.798203	1.044434
+xeon	published	1103	btree-retain-region-set-remove	input resident	4.071518	17.604523	10.240875
+xeon	published	1103	btree-split-midpoint	lifecycle	3155.559507	6261.416546	3409.748186
+xeon	published	1103	compact-long	payload word	0.720033	0.401380	0.446495
+xeon	published	1103	compact-mixed	payload word	1.638762	0.746725	0.816437
+xeon	published	1103	core-activation-frames-0	complete recursive call	3.957735	3.455632	3.772494
+xeon	published	1103	core-activation-frames-1	complete recursive call	13.373824	18.688164	16.833965
+xeon	published	1103	core-activation-frames-1024	complete recursive call	11533.002874	14825.080460	13016.798851
+xeon	published	1103	core-activation-frames-255	complete recursive call	2782.681884	3625.968841	3169.739130
+xeon	published	1103	core-activation-frames-32	complete recursive call	357.243734	519.531149	431.073935
+xeon	published	1103	core-activation-frames-33	complete recursive call	365.548743	513.505757	448.318845
+xeon	published	1103	core-record-root-partial-1-early	record scan	5.293613	4.401556	4.056510
+xeon	published	1103	core-record-root-partial-1-fit	record scan	4.348247	3.567205	3.429887
+xeon	published	1103	core-record-root-partial-1-short-first	record scan	4.144750	4.038191	3.740302
+xeon	published	1103	core-record-root-partial-1-short-second	record scan	4.190042	4.379581	4.057530
+xeon	published	1103	core-record-root-partial-16-early	record scan	5.909083	4.802604	4.540258
+xeon	published	1103	core-record-root-partial-16-fit	record scan	4.635929	3.594390	3.542841
+xeon	published	1103	core-record-root-partial-16-short-first	record scan	4.851461	4.225664	3.832444
+xeon	published	1103	core-record-root-partial-16-short-second	record scan	5.805183	4.938394	4.228934
+xeon	published	1103	core-record-root-partial-256-early	record scan	5.930479	4.933388	4.445373
+xeon	published	1103	core-record-root-partial-256-fit	record scan	4.678999	3.654103	3.676387
+xeon	published	1103	core-record-root-partial-256-short-first	record scan	4.739679	4.145741	3.823044
+xeon	published	1103	core-record-root-partial-256-short-second	record scan	5.943953	5.053510	4.589124
+xeon	published	1103	core-record-root-partial-4096-early	record scan	6.028168	5.001619	4.622651
+xeon	published	1103	core-record-root-partial-4096-fit	record scan	4.881757	4.038626	3.806772
+xeon	published	1103	core-record-root-partial-4096-short-first	record scan	5.201059	4.538268	4.196262
+xeon	published	1103	core-record-root-partial-4096-short-second	record scan	5.808476	5.016373	4.610122
+xeon	published	1103	crc32-blockstore-frame	byte	0.474492	2.490577	2.421729
+xeon	published	1103	crc32-blockstore-frame-native	byte	0.038814	0.037976	0.037834
+xeon	published	1103	crc32-short	byte	0.588027	1.636522	1.651396
+xeon	published	1103	crc32-short-native	byte	0.500260	0.324900	0.339936
+xeon	published	1103	crc32-stream	byte	0.474775	2.528265	2.494899
+xeon	published	1103	crc32-stream-native	byte	0.039353	0.039311	0.039188
+xeon	published	1103	db-docid-v5-stored-journal	stored seed	312.177172	371.589115	380.321769
+xeon	published	1103	db-docid-v5-stored-journal-native	stored seed	114.024232	107.017346	107.826536
+xeon	published	1103	defradb-docid-early	DocID comparison	3.584499	4.964098	4.236045
+xeon	published	1103	defradb-docid-equal	DocID comparison	4.525332	5.114190	4.691140
+xeon	published	1103	defradb-docid-late	DocID comparison	5.325424	5.895972	5.307999
+xeon	published	1103	defradb-lww-genesis-fields	field block	56.448908	52.711318	50.697373
+xeon	published	1103	defradb-ordering-pack-sixteen	packed index decision	1049.650156	1037.096992	1027.780083
+xeon	published	1103	defradb-ordering-sixteen	index decision	42.238557	38.610012	32.140986
+xeon	published	1103	defradb-ordering-two	index decision	29.829228	16.427412	15.383395
+xeon	published	1103	defradb-regolith-overlap	copied byte	0.289291	0.626271	0.603484
+xeon	published	1103	defradb-sha256-parent	hashed byte	4.571106	5.786476	6.863509
+xeon	published	1103	defradb-sha256-parent-native	hashed byte	0.803677	0.797717	0.785254
+xeon	published	1103	ffmpeg-sobel-fused-row	pixel	0.926603	0.720811	2.447408
+xeon	published	1103	ffmpeg-transpose-rgba-padded	pixel	0.158205	0.317085	0.194937
+xeon	published	1103	h264-nal-plan-clean	NAL	100.622443	100.985491	5105.904071
+xeon	published	1103	h264-nal-plan-escaped	NAL	306.233318	862.406808	5154.271771
+xeon	published	1103	h264-nal-plan-short	NAL	7.242724	5.236468	16.856112
+xeon	published	1103	hash-map-iter-owners-consume-dense	lifecycle	3690.651079	8899.505396	3882.524281
+xeon	published	1103	hash-map-iter-owners-consume-sparse	lifecycle	4340.340956	7316.996881	4023.641372
+xeon	published	1103	hash-map-iter-owners-shared-dense	lifecycle	4089.180346	8687.935205	4366.345572
+xeon	published	1103	hash-map-iter-owners-shared-sparse	lifecycle	4361.568132	7055.874725	3851.389011
+xeon	published	1103	hash-map-owned-grow	lifecycle	12877.871429	15444.103571	14840.207143
+xeon	published	1103	hash-map-owned-reserved	lifecycle	11891.619444	21750.619444	12903.000000
+xeon	published	1103	hash-map-owned-reserved-4096	lifecycle	445384.100000	729468.300000	408243.900000
+xeon	published	1103	hash-policy-growing-collisions	lifecycle	61715.200000	72615.983333	123504.516667
+xeon	published	1103	hash-policy-reserved-collisions	lifecycle	57911.642857	60239.057143	106616.971429
+xeon	published	1103	hash-policy-reserved-dispersed	lifecycle	11416.927778	26897.936111	10346.400000
+xeon	published	1103	hash-set-owned-grow	lifecycle	9633.186528	15368.683938	11270.256477
+xeon	published	1103	hash-set-owned-grow-4096	lifecycle	344826.416667	759280.750000	413555.916667
+xeon	published	1103	hash-set-owned-grow-after-power-of-two	lifecycle	9990.832487	15088.390863	11388.791878
+xeon	published	1103	hash-set-owned-reserved	lifecycle	9251.663677	17787.982063	8966.152466
+xeon	published	1103	hash-set-owned-reserved-4096	lifecycle	314469.500000	668222.214286	283800.785714
+xeon	published	1103	heap-owner-borrowed-scan	input resident	64.434216	57.440664	49.022248
+xeon	published	1103	heap-owner-build-pop	input resident	59.286335	54.560034	45.975057
+xeon	published	1103	heap-owner-clear	input resident	36.500236	38.663136	31.306573
+xeon	published	1103	heap-owner-clear-refill	input resident	90.172354	91.821519	69.928902
+xeon	published	1103	heap-owner-empty-scan-refill	input resident	64.326951	61.835057	49.320887
+xeon	published	1103	heap-owner-reserve	input resident	65.539307	60.673186	49.575876
+xeon	published	1103	heap-owner-reserve-exact	input resident	63.754294	61.861639	50.990415
+xeon	published	1103	heap-owner-reserve-zero	input resident	61.351085	59.518566	48.593439
+xeon	published	1103	mkv-packet-fifo	packet	20.929742	21.194874	20.411076
+xeon	published	1103	opt-byte-range-sum	byte	0.060415	0.072332	0.071959
+xeon	published	1103	opt-checked-byte-add-first	refusal	7.040335	4.751043	5.425438
+xeon	published	1103	opt-checked-byte-add-full	row	720.349567	3695.380087	3598.229437
+xeon	published	1103	opt-checked-byte-add-middle	row	378.200804	2318.454210	1792.757315
+xeon	published	1103	pcm-daud-decode	sample	0.354085	0.352187	0.773253
+xeon	published	1103	pcm-daud-encode	sample	0.255299	0.255614	0.238581
+xeon	published	1103	pcm-s16be-swap	sample	0.028894	0.032588	0.023970
+xeon	published	1103	pcm-s16le-copy	sample	0.018990	0.017369	0.017333
+xeon	published	1103	pcm-s8-bias	sample	0.013346	0.011999	0.015999
+xeon	published	1103	pcm-u16be-bias	sample	0.032430	0.031918	0.025462
+xeon	published	1103	pcm-u32be-bias	sample	0.068765	0.073211	0.046428
+xeon	published	1103	png-paeth	byte	1.401906	1.414840	1.143127
+xeon	published	1103	png-up	byte	0.041696	0.029334	0.029399
+xeon	published	1103	std-slice-ranges-word-overlap-left	transferred element	0.150683	0.157308	0.148061
+xeon	published	1103	std-slice-ranges-word-overlap-right	transferred element	0.177839	0.181552	0.178177
+xeon	published	1103	std-slice-ranges-word-separate	transferred element	0.450027	0.440193	0.414078
+xeon	published	1103	std-slice-ranges-word-siblings	transferred element	0.662547	0.559570	0.601695
+xeon	published	1103	stdlib-utf8-owned-ascii	input byte	0.229037	0.436132	0.144887
+xeon	published	1103	stdlib-utf8-owned-mixed	input byte	0.530522	0.732473	0.752707
+xeon	published	1103	surface-av1-header	header	10.485083	12.380512	11.898527
+xeon	published	1103	swscale-planar-bgr24-yuv420	output pixel	1.563627	1.404276	1.725953
+xeon	published	1103	swscale-planar-yuv420-rgb0	output pixel	1.349965	3.138903	1.842710
+xeon	published	1103	vector-owned-grow	input element	20.779297	26.413974	22.043890
+xeon	published	1103	vector-owned-reserved	input element	22.466717	23.893257	23.658617
+xeon	published	1103	wavpack-sign	bit read	1.276479	1.474036	1.141078
+xeon	published	1103	wrap-words-head-half	input resident	3.696866	2.749017	2.523898
+xeon	published	1103	wrap-words-head-quarter	input resident	3.330404	2.674089	2.466761
+xeon	published	1103	wrap-words-head-three-quarters	input resident	4.193963	3.951876	2.551945
+xeon	published	1103	wrap-words-head-zero	input resident	2.786397	2.077059	2.229817
+xeon	published	1103	wrap-words-phase-drain	resident removed	1.562527	1.133044	1.266081
+xeon	published	1103	wrap-words-phase-fill	resident inserted	1.445009	1.147463	0.784824
+xeon	published	1103	wrap-words-phase-grow	full push	47.894043	21.035645	39.660645
+xeon	published	1103	wrap-words-phase-rotate	pop/push pair	2.076828	1.835388	0.961342
+xeon	published-focus	81221	crc32-blockstore-frame	byte	0.434904	2.312647	2.357989
+xeon	published-focus	81221	crc32-blockstore-frame-native	byte	0.037366	0.040130	0.037911
+xeon	published-focus	81221	crc32-short	byte	0.592296	1.574109	1.610778
+xeon	published-focus	81221	crc32-short-native	byte	0.478750	0.298607	0.320594
+xeon	published-focus	81221	crc32-stream	byte	0.475817	2.501945	2.484051
+xeon	published-focus	81221	crc32-stream-native	byte	0.039196	0.035868	0.038339
+xeon	published-focus	81221	db-docid-v5-stored-journal	stored seed	313.768803	363.353681	367.229078
+xeon	published-focus	81221	db-docid-v5-stored-journal-native	stored seed	111.319518	103.941870	103.990069
+xeon	published-focus	81221	defradb-sha256-parent	hashed byte	4.273914	5.496913	6.766494
+xeon	published-focus	81221	defradb-sha256-parent-native	hashed byte	0.818896	0.779039	0.751446
+xeon	published-focus	91833	crc32-blockstore-frame	byte	0.425833	2.220087	2.219246
+xeon	published-focus	91833	crc32-blockstore-frame-native	byte	0.036512	0.036539	0.036403
+xeon	published-focus	91833	crc32-short	byte	0.570211	1.563846	1.514508
+xeon	published-focus	91833	crc32-short-native	byte	0.446582	0.291165	0.308817
+xeon	published-focus	91833	crc32-stream	byte	0.422868	2.263017	2.243313
+xeon	published-focus	91833	crc32-stream-native	byte	0.034903	0.034958	0.034887
+xeon	published-focus	91833	db-docid-v5-stored-journal	stored seed	269.584878	309.938427	320.107124
+xeon	published-focus	91833	db-docid-v5-stored-journal-native	stored seed	97.922802	92.314883	92.476298
+xeon	published-focus	91833	defradb-sha256-parent	hashed byte	4.021312	5.156008	6.147688
+xeon	published-focus	91833	defradb-sha256-parent-native	hashed byte	0.731488	0.718347	0.706961

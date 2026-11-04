@@ -97,7 +97,7 @@ def main(argv=None):
             sources.add_argument("--prepared", type=Path, help="compile a portable prepared directory")
             sources.add_argument("--built", type=Path, help="reuse a previous native build on this machine")
             p.add_argument("--cc", default=os.environ.get("CC") or ("/usr/bin/clang" if platform.system() == "Darwin" else "clang"))
-            p.add_argument("--cxx", default=os.environ.get("CXX") or ("/usr/bin/clang++" if platform.system() == "Darwin" else "clang++"))
+            p.add_argument("--cxx", default=os.environ.get("CXX"), help="C++ driver (defaults to the clang++ sibling of --cc)")
             p.add_argument("--rustc", default="rustc")
             p.add_argument("--cpu", type=int, help="pin measurement to a Linux logical CPU")
             p.add_argument("--seed", type=int, default=20261102)
@@ -203,7 +203,10 @@ def main(argv=None):
         print(f"Portable inputs: {prepared}")
         return
     if not built:
-        products, flags = compile_native(prepared, out / "native", meta, cases, args.cc, args.cxx, args.rustc, args.jobs)
+        cc = Path(args.cc)
+        cxx = args.cxx or (str(cc.with_name(cc.name.replace("clang", "clang++", 1)))
+                           if re.fullmatch(r"(?:.*-)?clang(?:-[0-9.]+)?", cc.name) else "clang++")
+        products, flags = compile_native(prepared, out / "native", meta, cases, args.cc, cxx, args.rustc, args.jobs)
         build = {"manifest": meta, "cases": case_rows(cases), "prepared": str(prepared),
                  "products": products, "toolchains": flags}
     if getattr(args, "variant", None):

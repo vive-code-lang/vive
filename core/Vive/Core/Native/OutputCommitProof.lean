@@ -69,7 +69,7 @@ private theorem scan_sound (p : CheckedProc) (slot : Nat) (code : List Instr) (a
 /-- Every instruction of an ordinary selected producer passed its own rule.
     If it delegates custody, its actual callee/formal occurs in the closure. -/
 theorem dependency_instruction {p : CheckedProc}
-    (found : program.findProc? name = some p) (ordinary : p.decl.foreignSymbol.isSome = false)
+    (found : program.findProc? name = some p) (ordinary : p.decl.nativeLeaf.isSome = false)
     (checked : dependencies program (name,slot) = some deps) (member : instr ∈ p.code.toList) :
     ∃ target, requirement p slot instr = some target ∧ ∀ k, target = some k → k ∈ deps := by
   by_cases allowed : p.decl.args[slot]?.any (eligible p) = true
@@ -271,7 +271,7 @@ theorem preservesOnRefusal_closed (cert : preservesOnRefusal program name slot =
 theorem selected_call_obligations (selected : preservesOnRefusal program name slot = true) :
     ∃ keys : List Key, (name,slot) ∈ keys ∧
       ∀ key ∈ keys, ∀ (p : CheckedProc), program.findProc? key.1 = some p →
-        p.decl.foreignSymbol.isSome = false → ∀ callee params args yes no,
+        p.decl.nativeLeaf.isSome = false → ∀ callee params args yes no,
         IR.Instruction.step (Op.call callee params args []) yes no ∈ p.code.toList → key.2 ∈ args →
         returnsOk p yes p.code.size = true ∧ args.count key.2 = 1 ∧
           ∃ pos, args.findIdx? (· == key.2) = some pos ∧ (callee,pos) ∈ keys := by

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../crc32_portable.vive
+
+# AArch64 consumes the whole view. The x86 implementation folds stripes
+# modulo the reflected IEEE polynomial and publishes the complete-block prefix.
+private asm proc checksum in data:bytes seed:word used?:word value?:word ok = used value err =
+  target aarch64 __ARM_FEATURE_CRC32 __AARCH64EL__
+  clobber x9 x10 x11
+  | mov %w[value], %w[seed]
+  | mov %[used], %[data_len]
+  | mov x9, %[data]
+  | mov x10, %[data_len]
+  | cmp x10, #8
+  | b.lo 2f
+  | 1: ldr x11, [x9], #8
+  | crc32x %w[value], %w[value], x11
+  | sub x10, x10, #8
+  | cmp x10, #8
+  | b.hs 1b
+  | 2: cbz x10, 4f
+  | 3: ldrb w11, [x9], #1
+  | crc32b %w[value], %w[value], w11
+  | subs x10, x10, #1
+  | b.ne 3b
+  | 4:
+  target x86_64 __PCLMUL__.1.ecx.1
+  clobber rax rcx xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7
+  | mov %[data_len], %[used]
+  | and $-16, %[used]
+  | mov %k[seed], %k[value]
+  | jz 9f
+  | mov %[used], %%rcx
+  | mov %[data], %%rax
+  | movd %k[seed], %%xmm0
+  | movdqu (%%rax), %%xmm4
+  | pxor %%xmm4, %%xmm0
+  | add $16, %%rax
+  | sub $16, %%rcx
+  | .macro vv_crc_fold lane,input,key
+  | movdqa %%xmm\lane, %%xmm5
+  | pclmulqdq $0, %%xmm\key, %%xmm\lane
+  | pclmulqdq $17, %%xmm\key, %%xmm5
+  | pxor %%xmm5, %%xmm\lane
+  | pxor %%xmm\input, %%xmm\lane
+  | .endm
+  | movdqu 7f(%%rip), %%xmm6
+  | cmp $48, %%rcx
+  | jb 4f
+  | movdqu 0(%%rax), %%xmm1
+  | movdqu 16(%%rax), %%xmm2
+  | movdqu 32(%%rax), %%xmm3
+  | add $48, %%rax
+  | sub $48, %%rcx
+  | movdqu 6f(%%rip), %%xmm7
+  | cmp $64, %%rcx
+  | jb 3f
+  | 2:
+  | .irp lane,0,1,2,3
+  | movdqu (16*\lane)(%%rax), %%xmm4
+  | vv_crc_fold \lane,4,7
+  | .endr
+  | add $64, %%rax
+  | sub $64, %%rcx
+  | cmp $64, %%rcx
+  | jae 2b
+  | 3:
+  | vv_crc_fold 0,1,6
+  | vv_crc_fold 0,2,6
+  | vv_crc_fold 0,3,6
+  | 4:
+  | test %%rcx, %%rcx
+  | jz 5f
+  | movdqu (%%rax), %%xmm4
+  | vv_crc_fold 0,4,6
+  | add $16, %%rax
+  | sub $16, %%rcx
+  | jmp 4b
+  | 5:
+  | pcmpeqd %%xmm3, %%xmm3
+  | psrldq $12, %%xmm3
+  | .purgem vv_crc_fold
+  | movdqa %%xmm0, %%xmm1
+  | psrldq $8, %%xmm0
+  | movq 10f(%%rip), %%xmm2
+  | pclmulqdq $0, %%xmm2, %%xmm1
+  | pxor %%xmm1, %%xmm0
+  | movdqa %%xmm0, %%xmm1
+  | pand %%xmm3, %%xmm1
+  | psrldq $4, %%xmm0
+  | movq 11f(%%rip), %%xmm2
+  | pclmulqdq $0, %%xmm2, %%xmm1
+  | pxor %%xmm1, %%xmm0
+  | movdqa %%xmm0, %%xmm1
+  | pand %%xmm3, %%xmm1
+  | movdqu 8f(%%rip), %%xmm2
+  | pclmulqdq $16, %%xmm2, %%xmm1
+  | pand %%xmm3, %%xmm1
+  | pclmulqdq $0, %%xmm2, %%xmm1
+  | pxor %%xmm1, %%xmm0
+  | psrldq $4, %%xmm0
+  | movd %%xmm0, %k[value]
+  | jmp 9f
+  | 6: .quad 0x154442bd4,0x1c6e41596
+  | 7: .quad 0x1751997d0,0xccaa009e
+  | 8: .quad 0x1db710641,0x1f7011641
+  | 10: .quad 0xccaa009e
+  | 11: .quad 0x163cd6124
+  | 9:
+end
+
+proc crc32_ieee_update in src:bytes crc:word ok = err =
+  locals size:word used?:word value?:word
+  bytes.len size src
+  call checksum src crc used value -> consumed portable
+consumed:
+  set crc value
+  eq size used -> done tail
+tail:
+  sub size size used
+  call crc32_ieee_update_portable src[used,size] crc ?
+done:
+  return ok
+portable:
+  call crc32_ieee_update_portable src crc ?
+  return ok
+end

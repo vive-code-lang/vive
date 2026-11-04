@@ -598,6 +598,7 @@ fn main() {
         run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         run([sys.executable, core / 'bench/host-results/check.py'])
         local_exports = run([sys.executable, core / 'bench/foreign/local_exports.py']).strip()
+        assembly = run([sys.executable, core / 'tests/integration/native_assembly/check.py']).strip()
         slice_positions = run([sys.executable, core / 'bench/scoped-records/slice-anchor/check.py']).strip()
         packed_reads = run([sys.executable, core / 'bench/byte-views/packed.py']).strip()
         packed_writes = run([sys.executable, core / 'bench/byte-views/packed-write.py']).strip()
@@ -649,7 +650,7 @@ fn main() {
               'borrowed_rust_reference': borrowed_frames,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
-              'local_export_packaging': local_exports,
+              'local_export_packaging': local_exports, 'native_assembly': assembly,
               'slice_positions': slice_positions,
               'packed_byte_reads': packed_reads,
               'packed_byte_writes': packed_writes,

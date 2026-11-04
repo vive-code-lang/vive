@@ -137,7 +137,7 @@ private def resultEdge (g : Program) (p : CheckedProc) (v : Binding) : Option Re
 any call or mutation can replace its fields. -/
 private partial def retains (g : Program) (name : String) (slot : Nat) (seen : List String) : Bool := Id.run do
   let some p := g[name]? | return false
-  if seen.contains name || p.body.decl.foreignSymbol.isSome then return false
+  if seen.contains name || p.body.decl.nativeLeaf.isSome then return false
   return p.body.code.all fun ins => match ins with
     | .step (.call callee _ args _) .. =>
       args.zipIdx.all fun (actual,formal) => actual != slot || retains g callee formal (name :: seen)

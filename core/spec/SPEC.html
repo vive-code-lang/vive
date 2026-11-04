@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.77 / contract 88<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f">38c09ed</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.77 / contract 88<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/129dfc3d5861d93250c23387cac63a4d62cec6d9">129dfc3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -1064,6 +1064,20 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <p>A <code>private foreign trusted threadsafe nounwind</code> declaration promises that concurrent calls are valid and preserve the calling worker’s cancellation state. A private <code>transfer nounwind</code> declaration makes the same promises and can transport arbitrary mobile elements as whole buffer descriptors. It may declare one element parameter or use a concrete common element type. At least one parameter must be a buffer. All buffer slots must have the same element type, and all remaining slots must be words. Each buffer changes occupancy on success and retains its incoming occupancy on refusal. The provider must move the descriptor as declared without inspecting, mutating or destroying its elements. Live descriptors pass by value. Vacant output descriptors are staged and published only on success. Two specializations can share one C symbol when their ordered ABI shapes agree. <a href="../Vive/Core/Foreign.lean">Declaration and staging rules</a> · <a href="../bench/concurrency/mobile-buffer/mixed.vive">Two specializations in one export</a></p>
 <p>A reachable joined procedure currently requires the scalar or borrowed native entry with its protected join. An owning-host export that reaches a join is refused pending an owning-host cancellation-custody contract. Lowering an immutable word to a private by-value parameter does not change either source exit. <a href="../bench/concurrency/owned-channel/boundaries.py">Native boundary checks</a></p>
 <p>Native emission requires a host grant for each reachable foreign leaf's own declaring module after specialization. <code>nativeC export FILE PROCEDURE C_SYMBOL --trust-foreign-module MODULE</code> accepts repeated module options and resolves their canonical paths; no modules are granted by default. Trust in an importing entry, intermediary module or C symbol does not authorize another declaring module. The pure emission API accepts host-authenticated origin identities and does not authenticate caller-supplied source-path strings. The host controls the selected files and their provenance. Shape-check acceptance alone grants no foreign execution authority.</p>
+<p>For native C executables and exports, <code>--use-module FROM TO</code> selects the implementation of the entry file or any imported file with the canonical path FROM. The loader applies one substitution per resolved file reference. It resolves the selected file's imports relative to TO and attributes its declarations to their actual source files. The ordinary checker admits the resulting graph. Each <code>export-local --from</code> group supplies its own choices and foreign grants. A grant for FROM does not authorize a foreign leaf declared in TO or in its imports. Surface's existing portable Core interface uses the default source graph.</p>
+<h4 id="native-assembly">Native assembly</h4>
+<p>A Core source module may declare a private instruction leaf with <code>private asm proc</code>, the ordinary <code>in ... ok ... err ...</code> frame, and an <code>end</code>. The frame accepts live words, call-scoped <code>bytes</code> and <code>mutbytes</code>, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.</p>
+<pre><code class="language-text">private asm proc swap_word in x:word y?:word ok = y err =
+  target x86_64
+  | movq %[x], %[y]
+  | bswapq %[y]
+  target aarch64
+  | rev %[y], %[x]
+end
+</code></pre>
+<p>Each <code>target ARCH FEATURE...</code> starts an alternative in source order. ARCH can be <code>x86_64</code>, <code>aarch64</code>, or a toolchain-defined architecture macro beginning with <code>__</code>. A feature names a required compiler macro. On x86-64, <code>MACRO.LEAF.REGISTER.BIT</code> also permits selection at runtime when the specified CPUID bit is set. The leaf and bit are decimal. The compiler caches each runtime check. The first available alternative executes. Reference execution, the portable Rust emitter for admitted frames, and native builds with <code>VIVE_DISABLE_ASM</code> take the refusal exit.</p>
+<p>A line beginning with <code>|</code> contains a GNU assembler template line. Named operands bind a word or view pointer as <code>%[name]</code> and a view's byte count as <code>%[name_len]</code>. The target may qualify the register, as in <code>%w[name]</code> on Arm. Inputs are read-only register operands. Fresh words occupy distinct early-clobber output registers. A <code>clobber REGISTER...</code> line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.</p>
+<p>Native emission requires <code>--trust-asm-module FILE</code> for each reachable assembly declaration, independently of module selection and C foreign-symbol grants. The integrated assembler checks opcode and register spelling for the selected target. Assembly stays inside its declaring Vive worker. Surface continues to lower its existing portable source and supplies no machine instructions or trust grants.</p>
 <p><code>checkForeignOrigins_iff</code> characterizes the actual grant selector over a checked program. <code>emitExport_foreign_origin</code> connects that selector to native export: given the successful <code>lowerKeys</code> result and successful export, every foreign leaf in that specialization has its declared origin in the supplied host list. This theorem neither authenticates those origin labels nor proves the generated C or provider behavior.</p>
 <p><code>nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]</code> packages typed-storage exports for inclusion in one C translation unit. Each file group is loaded and checked once; each selected public nongeneric entry then specializes under that group's own foreign-module grants. A grant in one group does not authorize a leaf in another. The wrappers use <code>static inline</code> linkage, and each export has distinct private layout, disposal, shift-helper and worker names. This changes C packaging, not the admitted word/view signature or its success, refusal, fault and visible-write rules.</p>
 <p>All roots that share the translation unit must be supplied in one invocation. Before writing any generated C, the command rejects duplicate wrapper names, foreign-provider capture of a wrapper or its private identifiers, and incompatible checked word or buffer declarations of a shared provider. In the default mode, compatible shared providers are declared once in first-use order. Shared scalar-runtime identifiers retain their collision checks. The host includes the generated file with the runtime headers and supplies the admitted provider definitions. The C compiler may inline calls across this boundary; the command makes no inlining or performance guarantee.</p>
@@ -1267,7 +1281,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-013">VC-013</a> - The selected host path must admit the values</td>
 <td>scalar-0-subset</td>
-<td>read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases.</td>
+<td>read-only Rust-host export; typed C named words/spans/byte views, module-authorized native assembly and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases.</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -1898,13 +1912,13 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/FieldSlice.lean">core/Vive/Core/FieldSlice.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/SignedProductPlan.lean">core/Vive/Core/SignedProductPlan.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/SignedProductPlan.lean">core/Vive/Core/SignedProductPlan.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Core/SignedProductArithmetic.lean">core/Vive/Core/SignedProductArithmetic.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/SignedProductBounds.lean">core/Vive/Core/SignedProductBounds.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/SignedProductBounds.lean">core/Vive/Core/SignedProductBounds.lean</a></td>
 </tr>
 <tr>
 <td><a href="../bench/scoped-records/projected.vive">core/bench/scoped-records/projected.vive</a></td>
@@ -2219,7 +2233,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/C/Statement.lean">core/Vive/C/Statement.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/IndexedFill.lean">core/Vive/Core/Optimize/IndexedFill.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/Optimize/IndexedFill.lean">core/Vive/Core/Optimize/IndexedFill.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Core/Reference/Host.lean">core/Vive/Core/Reference/Host.lean</a></td>
@@ -2256,6 +2270,12 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 </tr>
 <tr>
 <td><a href="../bench/foreign/local_exports.py">core/bench/foreign/local_exports.py</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/native_assembly/main.vive">core/tests/integration/native_assembly/main.vive</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/native_assembly/check.py">core/tests/integration/native_assembly/check.py</a></td>
 </tr>
 <tr>
 <td><a href="../bench/scoped-records/slice-anchor/file/client.vive">core/bench/scoped-records/slice-anchor/file/client.vive</a></td>
@@ -2390,6 +2410,9 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/Native/ForeignWorker.lean">core/Vive/Core/Native/ForeignWorker.lean</a></td>
 </tr>
 <tr>
+<td><a href="../Vive/Core/Native/Assembly.lean">core/Vive/Core/Native/Assembly.lean</a></td>
+</tr>
+<tr>
 <td><a href="../bench/foreign/readonly-view/views.vive">core/bench/foreign/readonly-view/views.vive</a></td>
 </tr>
 <tr>
@@ -2451,6 +2474,9 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 </tr>
 <tr>
 <td><a href="../Vive/Core/IR/Declarations.lean">core/Vive/Core/IR/Declarations.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Core/IR/Assembly.lean">core/Vive/Core/IR/Assembly.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Core/Result.lean">core/Vive/Core/Result.lean</a></td>
@@ -2699,7 +2725,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/KeyLower/Clone.lean">core/Vive/Core/KeyLower/Clone.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Native/CountedMap.lean">core/Vive/Core/Native/CountedMap.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/Native/CountedMap.lean">core/Vive/Core/Native/CountedMap.lean</a></td>
 </tr>
 <tr>
 <td><a href="../bench/word-division/divide.vive">core/bench/word-division/divide.vive</a></td>
@@ -2936,7 +2962,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../bench/utf8-mutate/ShortPattern.lean">core/bench/utf8-mutate/ShortPattern.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/IdentityMap/Plan.lean">core/Vive/Core/IdentityMap/Plan.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/IdentityMap/Plan.lean">core/Vive/Core/IdentityMap/Plan.lean</a></td>
 </tr>
 <tr>
 <td><a href="../bench/byte-map/Continuation.lean">core/bench/byte-map/Continuation.lean</a></td>
@@ -3593,7 +3619,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Core/Optimize/Patterns.lean">core/Vive/Core/Optimize/Patterns.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f/core/Vive/Core/Optimize/CountedMap.lean">core/Vive/Core/Optimize/CountedMap.lean</a></td>
+<td><a href="https://github.com/vive-code-lang/vive/blob/129dfc3d5861d93250c23387cac63a4d62cec6d9/core/Vive/Core/Optimize/CountedMap.lean">core/Vive/Core/Optimize/CountedMap.lean</a></td>
 </tr>
 <tr>
 <td><a href="../tests/integration/source_forms/check.py">core/tests/integration/source_forms/check.py</a></td>
@@ -3644,5 +3670,5 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 129dfc3d5861d93250c23387cac63a4d62cec6d9 -->
 </body></html>

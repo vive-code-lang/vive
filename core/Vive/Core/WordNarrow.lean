@@ -259,7 +259,7 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
     is deliberately outside this leaf summary. -/
 private def leaf (p : Checked) (name : String) :=
   (p.procs.find? (·.decl.name == name)).any fun proc =>
-    proc.decl.foreignSymbol.isNone && proc.decl.args.length == 1 &&
+    proc.decl.nativeLeaf.isNone && proc.decl.args.length == 1 &&
       allowed proc [0] (fun _ => false) 0
 
 private theorem singleton_holds (h : At s 0) : Holds s [0] := by

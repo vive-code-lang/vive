@@ -212,7 +212,7 @@ private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Na
   return ends
 
 private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) : CallSummary := Id.run do
-  if p.decl.foreignSymbol.isSome || p.code.isEmpty then return unknown p.decl.args.length
+  if p.decl.nativeLeaf.isSome || p.code.isEmpty then return unknown p.decl.args.length
   let slots := p.decl.slots.toArray
   let rows := p.code.map (transfer lookup inputs slots)
   let (live,cycle) := reachable rows

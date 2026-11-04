@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private asm proc reverse_bytes in x:word y?:word ok = y err =
+  target x86_64
+  | movq %[x], %[y]
+  | bswapq %[y]
+  target aarch64
+  | rev %[y], %[x]
+end
+
+proc main in result?:word ok result err -
+  locals input:word
+  set input 0x0102030405060708
+  call reverse_bytes input result -> done fallback
+fallback:
+  set result 99
+done: return ok
+end

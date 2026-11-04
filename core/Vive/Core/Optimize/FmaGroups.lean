@@ -50,7 +50,7 @@ structure Leaf (f : CheckedProc) where
   terminal : f.code[last]? = some (.ret true)
 
 private def leaf? (f : CheckedProc) : Option (Leaf f) := do
-  guard (f.decl.foreignSymbol.isNone && f.decl.args.length == 4 && f.decl.args.all (·.live))
+  guard (f.decl.nativeLeaf.isNone && f.decl.args.length == 4 && f.decl.args.all (·.live))
   let t ← trace f 0 5
   match shape : operands? t.ops with
   | some roles =>

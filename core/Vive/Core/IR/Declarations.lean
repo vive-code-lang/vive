@@ -1,4 +1,5 @@
 import Vive.Core.Result
+import Vive.Core.IR.Assembly
 import Vive.HostView.IR
 import Vive.Core.IR.Word
 import Vive.Core.IR.Grants
@@ -324,6 +325,11 @@ structure ChildWindow where
   count : Nat
   deriving Repr, Inhabited
 
+inductive NativeLeaf where
+  | external (symbol : String)
+  | assembly (variants : List Assembly.Variant)
+  deriving Repr, Inhabited
+
 structure Proc where
   name : String
   params : List String
@@ -344,9 +350,7 @@ structure Proc where
   valueInputs : List String := []
   /-- Fresh scalar formals built in private locals and committed on success. -/
   stagedResults : List String := []
-  /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
-      of foreign unwinding are trusted assumptions, not a checked body. -/
-  foreignSymbol : Option String := none
+  nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
   /-- Its sole type parameter ranges over the two IEEE precisions. -/
   floatFamily : Bool := false
@@ -357,6 +361,11 @@ structure Proc where
   capabilities : IR.CapabilityFrame := {}
   cold : Bool := false
   deriving Repr, Inhabited
+
+def Proc.foreignSymbol (p : Proc) : Option String :=
+  match p.nativeLeaf with
+  | some (.external name) => some name
+  | _ => none
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
 

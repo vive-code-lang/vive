@@ -57,7 +57,7 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   Capabilities.checkCallable p
   unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
-  if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
+  if p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
   if l.fpEnvironment then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   discard <| checkForeignSymbols l symbol
   let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
@@ -103,6 +103,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) : Result C.Export := do
   checkForeignOrigins p trustedModules
+  checkAssemblyOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
@@ -114,7 +115,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
                             definitions := workers.definitions ++ [entry.wrapper.code]}
-  return { symbol, unit, providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
+  return { symbol, unit, requiresUnsafe := p.procs.any (·.decl.nativeLeaf.isSome), providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
            header := entry.wrapper.header, valueSignature := entry.wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their

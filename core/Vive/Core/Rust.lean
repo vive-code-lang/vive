@@ -47,7 +47,7 @@ private def planModule (program : Checked) (lower : String → Result Checked)
   let outputs ← root.decl.hostEntryResults true
   if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let entryTypes ← argumentTypes root.decl
-  let concrete ← lower name
+  let concrete := (← lower name).declineAssembly
   let results ← EntryResults.make root.decl outputs
   let order ← admission concrete name entryTypes
   let optimized ← Optimizer.run concrete name (policy := policy)

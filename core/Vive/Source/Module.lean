@@ -83,7 +83,9 @@ def parse (source : String) (file : Option String := none) : Except String Modul
   let mut result : Module := { file }
   let mut current : Option Declaration := none
   for (text, number) in (source.splitOn "\n").zipIdx 1 do
-    let words := tokens text
+    let words := if current.any (fun d => d.words.head? == some "asm") && text.trimLeft.startsWith "|" then
+      ["|", (text.trimLeft.drop 1).trimLeft]
+    else tokens text
     if words.isEmpty then continue
     let line := { number, words, file : Line }
     if let some d := current then
@@ -99,7 +101,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
         let signature := if cold then raw.drop 1 else raw
         let frame ← (Signature.parse signature).mapError fun e => s!"{line.location}: {name}: {e}"
         current := some {d with procedure := some ⟨name, frame, cold⟩}
-      | "frame" :: _ | "table" :: _ => current := some d
+      | "frame" :: _ | "table" :: _ | "asm" :: _ => current := some d
       | _ => result := { result with declarations := result.declarations.push d }
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
@@ -116,7 +118,13 @@ structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
 
-private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts)
+/-- Build-selected implementations retain their own canonical origin and import directory. -/
+abbrev Implementations := Std.HashMap String String
+
+private def implementation (choices : Implementations) (path : System.FilePath) : System.FilePath :=
+  (choices[path.toString]?).elim path System.FilePath.mk
+
+private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts) (choices : Implementations)
     (site : Option String := none) : IO Files := do
   if (input.texts.lookup path.toString).isSome then return input
   let source ← match supplied.lookup path.toString with
@@ -133,19 +141,19 @@ private partial def visit (path : System.FilePath) (input : Files) (supplied : T
         if dep.endsWith ".vive" || dep.contains '/' then
           let target := (path.parent.getD ".") / dep
           let atLine := some s!"{path}:{number}"
-          let child ← readAt target atLine (IO.FS.realPath target)
+          let child := implementation choices (← readAt target atLine (IO.FS.realPath target))
           let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
           input := {input with dependencies := deps}
-          input ← visit child input supplied atLine
+          input ← visit child input supplied choices atLine
     if source.atEnd stop then break
     start := source.next stop
     number := number + 1
   return input
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
-def load (path : System.FilePath) (supplied : Texts := []) : IO Files := do
+def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) : IO Files := do
   let path ← readAt path none (IO.FS.realPath path)
-  let input ← visit path {} supplied
+  let input ← visit (implementation choices path) {} supplied choices
   return { input with texts := input.texts.reverse }
 
 def Files.modules (files : Files) : Except String (List Module) :=

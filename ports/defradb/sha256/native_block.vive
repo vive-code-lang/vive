@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import instructions.vive
+import rounds.vive
+
+
+proc sha256_try_blocks in context:mutbytes input:bytes ok = err =
+  call sha256_blocks context input ?
+  return ok
+end
+
+proc sha256_compress in context:mutbytes ok = err =
+  call sha256_resident context -> done portable
+portable:
+  call sha256_compress_portable context ?
+done: return ok
+end

@@ -55,7 +55,7 @@ def eligible (p : CheckedProc) (output : Slot) : Bool :=
 def dependencies (program : Checked) (key : Key) : Option (List Key) :=
   (program.findProc? key.1).bind fun p =>
     if p.decl.args[key.2]?.any (eligible p) then
-      if p.decl.foreignSymbol.isSome then some [] else scan p key.2 p.code.toList []
+      if p.decl.nativeLeaf.isSome then some [] else scan p key.2 p.code.toList []
     else none
 
 def pendingKeys (seen : List Key) : List Key → List Key → List Key

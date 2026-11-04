@@ -64,7 +64,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
       cases resolved : Machine.findProc program name with
       | error msg => simp [Machine.advance,site,prepared,resolved,bind,Except.bind] at stepped
       | ok callee =>
-        by_cases foreign : callee.decl.foreignSymbol.isSome
+        by_cases foreign : callee.decl.nativeLeaf.isSome
         · simp [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,throw] at stepped
         · simp only [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure] at stepped
           cases stepped
@@ -200,7 +200,7 @@ theorem call_transfers (program : Checked) (policy : RunPolicy) (f : Machine.Fra
     (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
     (prepared : prepareCall f.slots args windows = .ok (some (actual, parents)))
     (resolved : Machine.findProc program name = .ok callee)
-    (ordinary : callee.decl.foreignSymbol.isSome = false)
+    (ordinary : callee.decl.nativeLeaf.isSome = false)
     (position : (i,j) ∈ args.zipIdx) (held : f.slots[i]! = some v)
     (whole : ∀ view, v ≠ .byteView view)
     (unique : args.count i = 1) :

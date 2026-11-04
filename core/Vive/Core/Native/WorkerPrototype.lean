@@ -32,7 +32,7 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option String) :
     w.proc.code.any fun | .step (.call name ..) .. => name == root | _ => false
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := inlineRoot == some name && e.proc.decl.foreignSymbol.isNone
+    let inlineEntry := inlineRoot == some name && e.proc.decl.nativeLeaf.isNone
     (e, e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry))
 
 end Vive.Core.Native

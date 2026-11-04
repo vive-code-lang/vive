@@ -36,7 +36,7 @@ def call (p : Checked) (provider : CheckedProc → Option α) (c : Cursor)
     (name : String) (windows : List CallWindow) (yes no : Nat) : Head α :=
   match windows, p.findProc? name with
   | [], some q =>
-    if q.decl.foreignSymbol.isSome then
+    if q.decl.nativeLeaf.isSome then
       match provider q with
       | some event => .interact event (c.atPC yes)
       | none => .outside

@@ -55,7 +55,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
         if let .slots ty := slots[i]!.ty then
           if (layout.hostBinding ty).isNone && !stores.contains ty then stores := ty :: stores
   if stores.isEmpty then return []
-  let externals := entry :: graph.procs.filter (·.decl.foreignSymbol.isSome)
+  let externals := entry :: graph.procs.filter (·.decl.nativeLeaf.isSome)
   let actuals := externals.flatMap fun p => p.decl.args.map (·.ty)
   let exposed ← exposedSlotTypes graph actuals.eraseDups
   return stores.filter (!exposed.contains ·)

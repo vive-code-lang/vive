@@ -17,7 +17,8 @@ def fromSource (text : String) : Frontend.Result Core.Checked := do
   check [← Source.parse text]
 
 /-- Host bindings may grant layouts before admission. -/
-def load (file : System.FilePath) (configure : Core.Program → Frontend.Result Core.Program := pure) : IO Core.Checked := do
-  IO.ofExcept (fromFiles (← Source.load file) configure)
+def load (file : System.FilePath) (configure : Core.Program → Frontend.Result Core.Program := pure)
+    (choices : Source.Implementations := {}) : IO Core.Checked := do
+  IO.ofExcept (fromFiles (← Source.load file (choices := choices)) configure)
 
 end Vive.Compiler

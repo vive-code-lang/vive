@@ -206,7 +206,7 @@ private theorem scalarBin_agrees (a : x.agrees input v) (b : y.agrees input w) :
 private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
     Scalar × Scalar × Nat × Nat := Id.run do
   let unknown := (Scalar.other,Scalar.other,UInt64.size,UInt64.size)
-  if p.decl.foreignSymbol.isSome then return unknown
+  if p.decl.nativeLeaf.isSome then return unknown
   -- Longer or cyclic mappers still run as original checked calls. This budget
   -- limits only the optional identity, lane and range summary.
   let some path := WordPath.collect? p (min p.code.size 128) 0 | return unknown

@@ -39,7 +39,7 @@ private def authorityOp : Standard.Op → Standard.Op
 /-- Check the grant held on every reachable edge of the resolved graph. Slot
     liveness and loans are checked on those same calls by the storage rules. -/
 private partial def procedure (program : Checked) (faulty : List String) (p : CheckedProc) : Result Unit := do
-  if p.decl.foreignSymbol.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
+  if p.decl.nativeLeaf.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
   if p.code.isEmpty then return
   let mut work := [(0,p.decl.capabilities.entry.model)]
   let mut seen : Std.HashMap Nat Ctx := {}

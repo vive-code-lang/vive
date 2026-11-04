@@ -69,7 +69,7 @@ private theorem advance_with_caller {p : Checked} {policy : RunPolicy} {f : Fram
             cases resolved : findProc p name with
             | error => simp [advance,found,prepared,resolved,bind,Except.bind] at step
             | ok callee =>
-              by_cases foreign : callee.decl.foreignSymbol.isSome
+              by_cases foreign : callee.decl.nativeLeaf.isSome
               · simp [advance,found,prepared,resolved,foreign,bind,Except.bind,throw] at step
               · simp [advance,found,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure] at step
                 cases step
@@ -119,7 +119,7 @@ private theorem exec_with_caller (p : Checked) (policy : RunPolicy) (fuel : Nat)
 def WorkerExecution (program : Checked) (policy : RunPolicy) (caller : Frame)
     (arm : Parallel.Arm) (yes no : Nat) : Prop :=
   ∀ (callee : CheckedProc), findProc program arm.name = .ok callee →
-    callee.decl.foreignSymbol.isSome = false →
+    callee.decl.nativeLeaf.isSome = false →
     ∀ (fuel : Nat) (mem : Memory) (outcome : Stop) (after : Memory),
       exec program policy fuel (frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) [] mem =
         .ok (outcome, after) →

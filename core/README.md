@@ -131,11 +131,27 @@ The native loop report describes size and speed plans. Workload profiles can
 supply trip histories, replay widths and growth budgets. Host floating-point
 admission and restoration live in [the platform adapter](runtime/ieee_control.h).
 
-A port can call a C function containing inline assembly or a separately
-assembled symbol through a private `foreign trusted nounwind` procedure.
-For borrowed memory, use `noescape`. Core checks the borrow windows and the
-declared success and refusal paths. The provider implements that ABI, including
-the promised lifetimes, writes and unwind behavior. Supply its declaring module
-with `--trust-foreign-module` at export and link the provider into the
-application. The [DefraDB SHA-256 port](../ports/defradb/sha256/README.md)
-uses this boundary for complete compression blocks.
+A Core module can declare a `private asm proc` to issue instructions directly.
+The checker binds word operands and borrowed byte views, and checks both exits.
+The assembler validates the target instructions and register clobbers. Grant
+the declaring module with `--trust-asm-module FILE`. The author is responsible
+for the memory accesses and register effects inside the block. Reference and
+targets without an applicable variant take the refusal exit, which can call
+the portable Vive implementation. [Instruction syntax](spec/SPEC.md#native-assembly)
+· [One-word example](tests/integration/native_assembly/main.vive)
+
+Select an implementation for an executable or an entire export graph with
+`--use-module FROM TO`. For example, this builds the UUIDv5 port with SHA-1
+instructions and produces a self-contained object.
+
+```sh
+sha=ports/defradb/sha1
+core/.lake/build/bin/nativeC export ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
+  --use-module "$sha/block.vive" "$sha/native_block.vive" \
+  --trust-asm-module "$sha/native_block.vive" > /tmp/vive-uuid.c
+cc -O3 -Icore/runtime -c /tmp/vive-uuid.c -o /tmp/vive-uuid.o
+```
+
+The same flags work with `export-many` and apply separately to each group in
+`export-local`. Existing native libraries use `private foreign` and their own
+`--trust-foreign-module` grant.

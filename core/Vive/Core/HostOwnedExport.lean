@@ -86,7 +86,7 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
   unless !faulty.contains method.proc do
     throw s!"{method.proc}: reachable post-lowering Fault path (including callees); owning export refused"
   for f in lowered.procs do
-    if f.decl.foreignSymbol.isSome then
+    if f.decl.nativeLeaf.isSome then
       throw s!"{method.proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
   let d := (← lookupProc lowered method.proc).decl
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
@@ -235,7 +235,7 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
     | .mutReceiver | .wordInput | .wordOutput => true
     | .hostOutput => a.writeOk && !a.writeErr
     | _ => false
-  guard <| root.program.procs.all fun p => p.decl.foreignSymbol.isNone &&
+  guard <| root.program.procs.all fun p => p.decl.nativeLeaf.isNone &&
     !p.decl.slots.any (·.ty.isBorrowed) && p.code.all fun
       | .ret _ | .jump _ => true
       | .step op _ _ => match op with

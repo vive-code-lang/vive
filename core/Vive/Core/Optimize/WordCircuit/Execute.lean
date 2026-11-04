@@ -61,7 +61,7 @@ private def enter (p : CheckedProc) (args : Slots) : Frame :=
   ⟨p, 0, args ++ Array.replicate p.decl.locals.length .vacant⟩
 
 private def ordinary (p : CheckedProc) : Bool :=
-  p.decl.foreignSymbol.isNone && p.decl.tabulate.isNone && p.decl.byteMap.isNone &&
+  p.decl.nativeLeaf.isNone && p.decl.tabulate.isNone && p.decl.byteMap.isNone &&
     p.decl.locals.all (·.byteSource.isNone)
 
 private def arguments (slots : Slots) (args : List Nat) (windows : List CallWindow) :
@@ -158,7 +158,7 @@ def agrees (actual expected : Array Word) : Bool :=
     still checks every operation and compares the entire observable view. -/
 def initialWordLoads (proc : CheckedProc) : Nat := Id.run do
   let [arg] := proc.decl.args | return 0
-  unless arg.ty == .mutbytes && arg.live && proc.decl.foreignSymbol.isNone do return 0
+  unless arg.ty == .mutbytes && arg.live && proc.decl.nativeLeaf.isNone do return 0
   let first := proc.code.findIdx fun ins => match ins with
     | .step (.set _ (.lit _)) .. => false
     | _ => true

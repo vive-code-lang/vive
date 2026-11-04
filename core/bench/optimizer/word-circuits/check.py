@@ -7,7 +7,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-ORIGINAL = CORE.parent / "ports/defradb/sha256/sha256.vive"
+PORT = CORE.parent / "ports/defradb"
 
 
 def native_entries(tmp, file, worker, compiler, cc):
@@ -74,7 +74,7 @@ def main():
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default="clang")
     args = parser.parse_args()
-    original = ORIGINAL.read_text()
+    original = (PORT / "sha256/rounds.vive").read_text()
     renamed = original.replace("sha256_", "mix_").replace("round", "lap").replace("0x428a2f98", "0x0328251f")
     # This store changes observable state outside the chaining words and schedule.
     accumulate = "  call sha256_accumulate context 28 h ?\n"
@@ -94,33 +94,36 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-word-circuits-") as name:
         tmp = Path(name)
         for variant, source, worker, constant in (
-            ("sha", original, "sha256_compress", str(0x428a2f98)),
-            ("renamed", renamed, "mix_compress", str(0x0328251f)),
-            ("extra-write", changed, "sha256_compress", "scalar"),
-            ("coincident-write", coincident, "sha256_compress", "scalar"),
-            ("high-shift", high, "sha256_compress", "scalar"),
-            ("classic", classic, "sha256_compress", str(0x428a2f98)),
-            ("different-majority", near, "sha256_compress", "scalar"),
-            ("regrouped", original.replace(sums, grouped), "sha256_compress", str(0x428a2f98)),
-            ("classic-regrouped", classic.replace(sums, grouped), "sha256_compress", str(0x428a2f98)),
+            ("sha", original, "sha256_compress_portable", str(0x428a2f98)),
+            ("renamed", renamed, "mix_compress_portable", str(0x0328251f)),
+            ("extra-write", changed, "sha256_compress_portable", "scalar"),
+            ("coincident-write", coincident, "sha256_compress_portable", "scalar"),
+            ("high-shift", high, "sha256_compress_portable", "scalar"),
+            ("classic", classic, "sha256_compress_portable", str(0x428a2f98)),
+            ("different-majority", near, "sha256_compress_portable", "scalar"),
+            ("regrouped", original.replace(sums, grouped), "sha256_compress_portable", str(0x428a2f98)),
+            ("classic-regrouped", classic.replace(sums, grouped), "sha256_compress_portable", str(0x428a2f98)),
         ):
             check_variant(tmp, variant, source, worker, constant, args.native_c.resolve(), args.cc)
-        sha1 = (CORE.parent / "ports/defradb/sha1/sha1.vive").read_text()
+        sha1 = (PORT / "sha1/rounds.vive").read_text()
         finish = "  call sha1_accumulate context 16 e ?\n"
         for name, source, worker, tag in (
-            ("sha1", sha1, "sha1_compress", "sha1"),
-            ("sha1-renamed", sha1.replace("sha1_", "mix_"), "mix_compress", "sha1"),
-            ("sha1-constant", sha1.replace("0x6ed9eba1", "0x6ed9eba0"), "sha1_compress", "scalar"),
-            ("sha1-count", sha1.replace(finish, finish + "  bytes.write context 20 u32be 7 ?\n"), "sha1_compress", "scalar"),
+            ("sha1", sha1, "sha1_compress_portable", "sha1"),
+            ("sha1-renamed", sha1.replace("sha1_", "mix_"), "mix_compress_portable", "sha1"),
+            ("sha1-constant", sha1.replace("0x6ed9eba1", "0x6ed9eba0"), "sha1_compress_portable", "scalar"),
+            ("sha1-count", sha1.replace(finish, finish + "  bytes.write context 20 u32be 7 ?\n"), "sha1_compress_portable", "scalar"),
         ):
             check_variant(tmp, name, source, worker, tag, args.native_c.resolve(), args.cc, ("sha1",))
         reset = "  call sha256_compress context ?\n  set pos 40\n"
-        for name, source in (
-            ("stream", original),
-            ("stream-regrouped", classic.replace(sums, grouped)),
-            ("shifted-reset", original.replace(reset, reset.replace("pos 40", "pos 41"))),
-            ("observable-write", original.replace(reset, reset + "  bytes.write context 32 u32be 235 ?\n")),
+        stream = (PORT / "sha256/sha256.vive").read_text()
+        (tmp / "block.vive").write_text((PORT / "sha256/block.vive").read_text())
+        for name, source, rounds in (
+            ("stream", stream, original),
+            ("stream-regrouped", stream, classic.replace(sums, grouped)),
+            ("shifted-reset", stream.replace(reset, reset.replace("pos 40", "pos 41")), original),
+            ("observable-write", stream.replace(reset, reset + "  bytes.write context 32 u32be 235 ?\n"), original),
         ):
+            (tmp / "rounds.vive").write_text(rounds)
             check_stream(tmp, name, source, args.native_c.resolve(), args.cc)
     print("Thirteen circuit decisions, 312 complete reference frames and 624 native return/region/canary comparisons.")
     print("Four block-consumer variants matched the reference on 64 complete native updates.")
