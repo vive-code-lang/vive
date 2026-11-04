@@ -36,3 +36,22 @@ hit: set yes 1
 miss: set yes 0
   return ok
 end
+
+# Test the complete little-endian binary32 fields in a byte view. Ignore the
+# final one to three bytes, which cannot contribute an arithmetic operand.
+proc f32_view_finite in data:bytes ok = err =
+  locals n:word end:word i:word bits:word special:word any:word
+  bytes.len n data
+  and end n 0xfffffffffffffffc
+  set i 0
+  set any 0
+next: lt i end -> field done
+field: bytes.read bits data i u32le ?
+  and bits bits 0x7f800000
+  select.eq special bits 0x7f800000 1 0
+  or any any special
+  add i i 4
+  jump next
+done: eq any 0 ?
+  return ok
+end

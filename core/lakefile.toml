@@ -7,11 +7,26 @@ name = "structuralKeys"
 path = "std/structural_keys.vive"
 text = true
 
+[[input_file]]
+name = "byteScans"
+path = "std/byte_scans.vive"
+text = true
+
+[[input_file]]
+name = "byteSearch"
+path = "std/byte_search.vive"
+text = true
+
+[[input_file]]
+name = "ieeeBits"
+path = "std/ieee_bits.vive"
+text = true
+
 [[lean_lib]]
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
 globs = ["Vive.*"]
-needs = ["structuralKeys"]
+needs = ["structuralKeys", "byteScans", "byteSearch", "ieeeBits"]
 
 [[lean_lib]]
 name = "ScannerControl"

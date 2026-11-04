@@ -49,3 +49,42 @@ last: sub pos n 1
 done: set used n
   return ok
 end
+
+# Return the last equal byte, or the view length. Each high bit in hits
+# marks an exactly equal lane. The masked addition cannot carry between bytes.
+proc byte_rfind in src:bytes value:word at?:word ok = at err =
+  locals n:word end:word pos:word lanes:word repeated:word hits:word count:word
+  bytes.len n src
+  lt value 256 else absent
+  set end n
+  eq end 0 -> absent first
+first: sub pos end 1
+  bytes.load lanes src pos ?
+  eq lanes value -> found scan
+scan: mul repeated value 0x0101010101010101
+word: lt end 8 -> tail load
+load: sub pos end 8
+  bytes.read lanes src pos u64le ?
+  xor lanes lanes repeated
+  and hits lanes 0x7f7f7f7f7f7f7f7f
+  add hits hits 0x7f7f7f7f7f7f7f7f
+  or hits hits lanes
+  xor hits hits 0xffffffffffffffff
+  and hits hits 0x8080808080808080
+  eq hits 0 -> previous match
+previous: set end pos
+  jump word
+match: clz count hits
+  shr count count 3
+  sub pos end 1
+  sub pos pos count
+  jump found
+tail: eq end 0 -> absent one
+one: sub pos end 1
+  bytes.load lanes src pos ?
+  eq lanes value -> found previous
+found: set at pos
+  return ok
+absent: set at n
+  return ok
+end

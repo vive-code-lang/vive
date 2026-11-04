@@ -237,7 +237,7 @@ private def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Stateme
   let n := e.place c.bound
   let views := [e.place c.left, e.place c.right]
   let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
-  let scans := views.map fun v => "vv_finite_f32_view(" ++ v ++ ".data, " ++ v ++ ".len)"
+  let scans := views.map fun v => Scan.Kernel.finite.symbol e.toModule ++ "((vv_bytes){" ++ v ++ ".data, " ++ v ++ ".len})"
   let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
   return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
 
@@ -248,17 +248,27 @@ private def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : S
   let second := e.place row.second
   let n := e.place row.count
   let variables := row.accumulators.map e.place
+  let lanes := variables.length
+  let stride := 4 * lanes
   let interval := fun (i v : String) =>
-    i ++ " <= " ++ v ++ ".len && " ++ n ++ " <= (" ++ v ++ ".len - " ++ i ++ ") / 32"
+    s!"{i} <= {v}.len && {n} <= ({v}.len - {i}) / {stride}"
   let test := String.intercalate " && " [n ++ " != 0", "((" ++ first ++ " | " ++ second ++ ") & 3) == 0",
     interval first left, interval second right]
-  let gather := "uint32_t vv_acc[8] = { " ++ String.intercalate ", " variables ++ " };"
-  let run := "vv_finite_fma_row(vv_acc, " ++ left ++ ".data + " ++ first ++ ", " ++ right ++
-    ".data + " ++ second ++ ", " ++ n ++ ")"
-  let stores := variables.zipIdx.map fun (v,k) => v ++ " = vv_acc[" ++ toString k ++ "];"
-  let advance := [first ++ " += 32 * " ++ n ++ ";", second ++ " += 32 * " ++ n ++ ";", n ++ " = 0;"]
-  let fast : Statement := "if (" ++ test ++ ") { " ++ gather ++ " if (" ++ run ++ ") { " ++
-    String.intercalate " " (stores ++ advance) ++ " " ++ go row.finish ++ " } } "
+  let pack := fun fields => "(pack_words){" ++ String.intercalate ", " fields ++ "}"
+  let load := fun view pos => pack <| (List.range lanes).map fun lane =>
+    readValue .u32le (s!"{view}.data + {pos} + group * {stride} + {4*lane}")
+  let stores := variables.zipIdx.map fun (v,k) => s!"{v} = bits[{k}];"
+  let advance := [s!"{first} += {stride} * {n};", s!"{second} += {stride} * {n};", n ++ " = 0;"]
+  let fast := Statement.text (String.intercalate "\n" ([
+    "if (" ++ test ++ ") {",
+    s!"typedef uint32_t pack_words __attribute__((ext_vector_type({lanes})));",
+    s!"typedef float pack_f32 __attribute__((ext_vector_type({lanes})));",
+    "pack_words bits = " ++ pack variables ++ ";",
+    "if (!__builtin_reduce_or((bits & 0x7f800000u) == 0x7f800000u)) {",
+    "pack_f32 acc = (pack_f32)bits;",
+    s!"for (uint64_t group = 0; group < {n}; ++group) " ++ "{",
+    s!"  acc = __builtin_elementwise_fma((pack_f32){load left first}, (pack_f32){load right second}, acc);",
+    "}", "bits = (pack_words)acc;"] ++ stores ++ advance)) ++ "\n" ++ go row.finish ++ "\n}\n}"
   return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
 private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
@@ -608,7 +618,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   return privateBanks.elim body (e.activation prototype body)
 
 def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
-    (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
+    (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels)
+    (scanDefinitions : List Scan.Kernel → List String) : Result (List String) := do
   let read := LinearByteFold.reader l.graph tableWords
   let workers := l.selectWorkers read prepared
   let signatures := workerPrototypes workers inlineRoot
@@ -621,11 +632,20 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     if sites.isEmpty then return body
     let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
     return String.intercalate "\n\n" (helpers ++ [body])
+  let mut scans := []
+  for w in workers do
+    if w.libraryScans then
+      if w.finiteCaller.isSome then scans := .finite :: scans
+      for ins in w.proc.code do
+        if let .step (.octetFind _ _ _ reverse) .. := ins then
+          scans := (if reverse then .rfind else .find) :: scans
+      for (pc, plan) in w.loops.patterns.predicates.toList do
+        if plan.predicate.isAscii && w.uses .predicate pc then scans := .ascii :: scans
+      for ⟨pc, plan⟩ in w.loops.patterns.equalFields.toList do
+        if plan.order?.isNone && w.uses .equalFields pc then scans := .equal :: scans
+  let kernels := scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
-  let headers := if workers.any (·.finiteRow.isSome) then
-    ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
-  let headers := if workers.any (fun w => w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
-    "#include \"transpose.h\"" :: headers else headers
+  return String.intercalate "\n" (kernels ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Core

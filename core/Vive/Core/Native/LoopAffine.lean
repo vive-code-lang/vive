@@ -45,13 +45,45 @@ private partial def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc
       pieces := loop :: pieces
   return Statement.join "\n" pieces.reverse
 
-private def transposeCall (e : Emitter) (copy : Transpose) : Statement := Id.run do
+/-- Zip groups of 1, 2, 4, … lanes across pairs of rows. Each stage moves one
+    axis bit into the lane index. The final registers are in bit-reversed column order. -/
+private def packedTile (e : Emitter) (copy : Transpose) (lanes : Nat) : Statement := Id.run do
   let pointer := fun (a : Access) => e.place a.view ++ ".data" ++
     (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
     (if a.address.offset == 0 then "" else s!" + UINT64_C({a.address.offset})")
-  return Statement.text <| s!"vv_transpose_{8*copy.input.width}(" ++ pointer copy.input ++
-    s!", UINT64_C({copy.input.address.column}), " ++ pointer copy.output ++
-    s!", UINT64_C({copy.output.address.row}), aff_rows, aff_columns);"
+  let width := copy.input.width
+  let input := s!"{pointer copy.input} + aff_column_start * UINT64_C({copy.input.address.column}) + aff_row_start * {width}"
+  let output := s!"{pointer copy.output} + aff_row_start * UINT64_C({copy.output.address.row}) + aff_column_start * {width}"
+  let reg := fun (stage row : Nat) => s!"pack_{stage}_{row}"
+  let mut lines := #[s!"typedef uint{8*width}_t pack __attribute__((vector_size({width*lanes})));"]
+  for row in [:lanes] do
+    let dest := reg 0 row
+    lines := lines.push s!"pack {dest}; (memcpy)(&{dest}, {input} + UINT64_C({row * copy.input.address.column}), sizeof(pack));"
+  let levels := Nat.log2 lanes
+  for stage in [:levels] do
+    let bit := 2^stage
+    for row in [:lanes] do
+      let side := row &&& bit
+      let low := row - side
+      let mask := (List.range lanes).map fun lane =>
+        let group := lane / (2*bit) * bit + lane % bit
+        let half := if side == 0 then 0 else lanes / 2
+        toString (group + half + (if lane &&& bit == 0 then 0 else lanes))
+      lines := lines.push s!"pack {reg (stage+1) row} = __builtin_shufflevector({reg stage low}, {reg stage (low+bit)}, {String.intercalate ", " mask});"
+  for row in [:lanes] do
+    let column := (List.range levels).foldl (fun index b => 2*index + ((row >>> b) &&& 1)) 0
+    lines := lines.push s!"(memcpy)({output} + UINT64_C({row * copy.output.address.row}), &{reg levels column}, sizeof(pack));"
+  return Statement.text (String.intercalate "\n" lines.toList)
+
+private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : Statement) : Statement := Id.run do
+  let size := toString plan.blockSize
+  let some copy := plan.transposeCopy? | return plan.iterators.foldr (affineFor size) point
+  let lanes := 8
+  let (tiles, points) := plan.iterators.span fun | .tiles _ => true | _ => false
+  let full := s!"if (aff_row_stop - aff_row_start == {lanes} && aff_column_stop - aff_column_start == {lanes}) "
+  let packed := Statement.whenTarget "VV_HAS_BUILTIN(__builtin_shufflevector)"
+    (full ++ "{\n" ++ packedTile e copy lanes ++ "\n} else")
+  return tiles.foldr (affineFor (toString lanes)) (packed ++ "\n" ++ points.foldr (affineFor size) point)
 
 def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
@@ -70,10 +102,7 @@ def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : State
   let point := Statement.join "\n" pieces
   let point := if (plan.dimensions[1]?).any (·.dependent.isSome) then
     Statement.text s!"if (aff_column < {plan.columnLimit spelling "aff_row"}) " ++ "{\n" ++ point ++ "\n}" else point
-  let body := plan.iterators.foldr (affineFor (toString plan.blockSize)) point
-  let body := match plan.transposeCopy? with
-    | some copy => Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" (transposeCall e copy) body
-    | none => body
+  let body := affineBody e plan point
   let guards := plan.guards spelling
   let fast : Statement := "{\n" ++ s!"const uint64_t aff_rows = {e.arg plan.rows}, aff_columns = {e.arg plan.columns};\n" ++
     "if (" ++ String.intercalate " && " guards ++ ") {\n" ++ body ++ "\n" ++

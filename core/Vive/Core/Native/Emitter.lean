@@ -12,6 +12,8 @@ structure Emitter extends Optimizer.Procedure, Module where
     match s.byteSource with
     | some (.input src) => some (argumentCount + j, src)
     | _ => none
+  /-- Library kernels bottom out in primitive operations and the source loop. -/
+  libraryScans : Bool := true
   valueInputs : List Nat := []
   finiteCaller : Option FiniteFma.Caller := none
   finiteRow : Option FiniteFma.Row := none

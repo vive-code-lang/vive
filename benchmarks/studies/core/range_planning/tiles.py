@@ -45,18 +45,18 @@ end
 
 def scalar_tile(unit, size, width):
     """Swap only the permutation primitive. Keep the checked ABI and extent guards."""
-    include = '#include "transpose.h"'
-    if include not in unit:
+    packed = "#if VV_HAS_BUILTIN(__builtin_shufflevector)"
+    if packed not in unit or f"vector_size({8*size})" not in unit:
         return None
-    impl = f"""static inline void vv_transpose_{8*size}(const uint8_t *restrict src, size_t pitch,
-        uint8_t *restrict dst, size_t stride, size_t rows, size_t cols) {{
-    for (size_t y = 0; y < rows; y += {width})
-        for (size_t x = 0; x < cols; x += {width})
-            for (size_t r = y; r < rows && r-y < {width}; ++r)
-                for (size_t c = x; c < cols && c-x < {width}; ++c)
-                    memcpy(dst + r*stride + c*{size}, src + c*pitch + r*{size}, {size});
-}}"""
-    return unit.replace(include, impl)
+    unit = unit.replace(packed, "#if 0")
+    for axis in ("row", "column"):
+        start, count = f"aff_{axis}_start", f"aff_{axis}s"
+        def extent(n):
+            return f"{count} - {start} < {n} ? {count} : {start} + {n}"
+        if extent(8) not in unit:
+            raise ValueError(f"missing checked {axis} tile loop")
+        unit = unit.replace(extent(8), extent(width))
+    return unit
 
 
 def prepare(folder, compiler):

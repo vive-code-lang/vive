@@ -1,33 +1,67 @@
-# Return 0, 1 or 2 for less, equal or greater unsigned byte strings.
-proc byte_compare in left:bytes right:bytes order?:word ok left right order err left right
-  locals left_len:word right_len:word common:word i:word a:word b:word
-  bytes.len left_len left
-  bytes.len right_len right
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Compare equal-length views. The last word can overlap because all earlier bytes match.
+private proc byte_compare_prefix in a:bytes b:bytes result?:word ok = result err =
+  locals limit:word m:word last:word pair:word i:word x:word y:word
+  bytes.len limit a
+  bytes.len m b
+  eq limit m ?
   set i 0
-  select.lt common left_len right_len left_len right_len
-scan:
-  lt i common -> byte lengths
-byte:
-  bytes.load a left i ?
-  bytes.load b right i ?
-  eq a b -> advance decide
-advance:
-  add i i 1
-  jump scan
-decide:
-  lt a b -> less greater
-lengths:
-  eq left_len right_len -> equal different_lengths
-different_lengths:
-  lt left_len right_len -> less greater
-less:
-  set order 0
+  lt limit 8 -> tail first
+first: bytes.read x a 0 u64be ?
+  bytes.read y b 0 u64be ?
+  eq x y -> matched order
+matched: set i 8
+  le 136 limit -> tail short
+short: sub last limit 8
+  le last i -> final pair_limit
+pair_limit: sub pair last 8
+two: lt i pair -> first_of_two one
+first_of_two: bytes.read x a i u64be ?
+  bytes.read y b i u64be ?
+  eq x y -> second_of_two order
+second_of_two: add i i 8
+  bytes.read x a i u64be ?
+  bytes.read y b i u64be ?
+  eq x y -> advance order
+advance: add i i 8
+  jump two
+one: lt i last -> extra final
+extra: bytes.read x a i u64be ?
+  bytes.read y b i u64be ?
+  eq x y -> final order
+final: bytes.read x a last u64be ?
+  bytes.read y b last u64be ?
+  eq x y -> equal order
+tail: lt i limit -> byte equal
+byte: bytes.load x a i ?
+  bytes.load y b i ?
+  eq x y -> next order
+next: add i i 1
+  jump tail
+order: lt x y -> less greater
+less: set result 0
   return ok
-equal:
-  set order 1
+equal: set result 1
   return ok
-greater:
-  set order 2
+greater: set result 2
+  return ok
+end
+
+
+proc byte_compare in left:bytes right:bytes order?:word ok = order err =
+  locals n:word m:word common:word relation?:word
+  bytes.len n left
+  bytes.len m right
+  select.lt common n m n m
+  call byte_compare_prefix left[0,common] right[0,common] relation ?
+  eq relation 1 -> sizes different
+different: set order relation
+  return ok
+sizes: eq n m -> equal unequal
+unequal: select.lt order n m 0 2
+  return ok
+equal: set order 1
   return ok
 end
 
