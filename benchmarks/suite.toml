@@ -123,7 +123,7 @@ cases = ["defradb-lww-genesis-fields"]
 [[workload]]
 area = "defradb"
 name = "Stored document identifiers and parent hashing"
-cases = ["db-docid-v5-stored-journal", "defradb-sha256-parent"]
+cases = ["db-docid-v5-stored-journal", "defradb-sha256-parent", "defradb-sha256-parent-native"]
 
 [[workload]]
 area = "defradb"
