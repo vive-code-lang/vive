@@ -1,5 +1,20 @@
 # Specification changes
 
+## 0.1-draft.80 - call-local windows in Source helpers
+
+S-LIBRARY-003 extends normal Source's existing half-open window arguments to
+acyclic Source helpers. Immediate-parent bounds, nested restoration, argument
+order, selected payload guards and false-output publication remain mandatory.
+Reachable helper-window callers use checked Core procedures in both requested
+emission routes. Unaffected entries retain their existing lowering.
+
+Both references advance to contract91. Core's existing VC-005 call-window
+admission, frame restoration, ABI and trust boundaries are unchanged; its
+companion text records that compatibility review. Raw/internal byte profiles
+remain closed. The explicit helper-window adoption record preserves both
+historical normal refusals and their original fixtures. Implementation and
+component checks are distinct from pending full-flow release qualification.
+
 ## 0.1-draft.79 - inferred Core requirements
 
 VC-007 and VC-019 admit unannotated generic operations when their concrete callers satisfy the inferred duties. Declarations expose those duties and distinguish an ordinary default from an exact binding. Existing explicit bounds still constrain all callers. VC-008 identifies a refused shared element independently of worker mobility. Surface scalar-0 supplies concrete calls through the same ABI.

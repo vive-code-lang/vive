@@ -7,6 +7,7 @@ MAX_POSITION = 2**64 - 1
 
 
 def prepare(checked, parser):
+    checked.window_callers = set()
     normal = checked.source_profile is SourceProfile.READONLY_BYTES
     if not normal and (checked.library is None or not checked.library.experimental_byte_views):
         return
@@ -25,7 +26,7 @@ def prepare(checked, parser):
 def argument(checked, node, fn, scopes):
     """Only an explicit root or a call-local half-open window may fill Bytes."""
     if node.kind=='byte_window':
-        if fn.body is not None:
+        if fn.body is not None and checked.source_profile is not SourceProfile.READONLY_BYTES:
             fail('S_VIEW','window arguments to Surface helpers require a later profile',node.token)
         root,first,last=node.children
         if root.kind!='name':
@@ -58,6 +59,8 @@ def argument(checked, node, fn, scopes):
         fail('S_VIEW','byte input requires its exact incoming read-only root',root.token)
     root.binding=binding;root.type=binding.type
     node.binding=binding;node.type=Type('Bytes')
+    if node.kind == 'byte_window' and fn.body is not None:
+        checked.window_callers.add(checked.current.name)
 
 
 def actual(emitter, node, env):

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.79",
+  "edition": "0.1-draft.80",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 90,
+  "contract_revision": 91,
   "core_reviewed_commit": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -312,6 +312,16 @@
             "limits": "Finite histories;historical receipts retain original pins. No new ABI,Source asm,whole-agent token,performance or native-refinement claim."
           }
         }
+      },
+      "source_helper_windows": {
+        "status": "implemented-pending-full-flow-qualification",
+        "rule": "S-LIBRARY-003",
+        "corpus": "surface/tests/libraries/borrowed-bytes/helpers/cases.json",
+        "ordering": "surface/tests/libraries/borrowed-bytes/helpers/ordering.json",
+        "additions": "surface/tests/libraries/borrowed-bytes/helpers/additions.json",
+        "adoption": "surface/tests/libraries/borrowed-bytes/helpers/adoption.json",
+        "scope": "Normal readonly single-root Source calls;checked Core procedure frames even for requested inline emission when reachable helper windows require them. Raw/internal controls andunaffected entries unchanged.",
+        "core_interface_change": false
       }
     },
     {

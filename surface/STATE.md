@@ -22,6 +22,14 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: qualified contextual byte-window literals
 
+The next development slice is [helper windows](tests/libraries/borrowed-bytes/helpers/CONTRACT.md),
+tracked by #302. Baseline `b41146690` passed 86 commands, 27 Source/provider
+cases and two emitted Core admissions. The local implementation and paired
+draft.80/contract91 now pass seventeen focused component groups, preserving
+raw/internal refusals and unaffected entry output. Core, runtime, mutation and
+normal-tool/edit release qualification is pending; this feature has not yet
+been published. Resume `active_work.helper_windows` before using it as a result.
+
 Normal Source now admits exact literal endpoints without an application domain.
 Implementation `02756c430` and integrated tools/source `9a6597e58` pass all 41
 frozen Source cases, 58 emitted Core admissions, 118 Reference / 708 native

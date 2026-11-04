@@ -1,0 +1,24 @@
+{
+  "status": "implemented-pending-full-flow-qualification",
+  "normal_source_only": true,
+  "rule": "S-LIBRARY-003",
+  "superseded_refusals": [
+    {
+      "corpus": "surface/tests/libraries/borrowed-bytes/admission/candidate.json",
+      "case": "window-to-source-helper",
+      "historical": {"status": "rejected", "code": "S_VIEW"},
+      "normal": {"status": "checked"},
+      "raw_internal": {"status": "rejected", "code": "S_VIEW"}
+    },
+    {
+      "corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
+      "case": "helper-window",
+      "historical": {"status": "rejected", "code": "S_VIEW"},
+      "normal": {"status": "checked"},
+      "raw_internal": {"status": "rejected", "code": "S_VIEW"}
+    }
+  ],
+  "reason": "Normal Source may forward a call-local read-only window through a helper using a real checked Core call frame. Raw/internal profiles and all original source/runtime receipts retain their old rules.",
+  "core_interface_changed": false,
+  "runtime_qualification": "pending;component checks and corpus freezes are not native evidence"
+}

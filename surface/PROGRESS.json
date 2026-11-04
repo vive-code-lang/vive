@@ -216,8 +216,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.79",
-    "contract_revision": 90,
+    "edition": "0.1-draft.80",
+    "contract_revision": 91,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S1-models-and-current-retained-owner-integration-qualified",
-    "summary": "Read,pin/place andexact-duty models are qualified;fresh matching Core tools andthe existing retained-owner Source gate pass48Reference/144native observations. Prospective model vocabulary is not new compiler admission. Continue mapping next supported Source capability against independently frozen contracts.",
+    "status": "helper-window-implementation-pending-Core-and-runtime-qualification",
+    "summary": "S1 models andexisting retained-owner integration qualified. Normal helper windows are implemented locally using checked procedure frames;17component groups pass. Full Core/runtime/tool/edit qualification remains pending andthe feature is not yet published.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -307,7 +307,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Map prospective pin/duty controls to implemented Source/Core admission,then freeze a useful unsupported Source capability with independent full-flow outcomes before changing either language.",
+      "Rebuild matching Core tools after paired editorial update,run helper-window candidate admission,then independent Reference/native andordering/mutation/edit gates before publishing normal admission.",
       "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
       "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
     ],
@@ -2411,6 +2411,24 @@
       "source_edit_control": "discard-zero-close-cause-detected",
       "compiler": "Clang18.1.8",
       "limits": "Existing24-case retained-owner profile with synchronous instrumented provider;not prospective pin/duty lowering,native theorem,OS/cancellation or performance proof."
+    },
+    "helper_windows": {
+      "issue": 302,
+      "status": "implemented-locally-pending-full-flow",
+      "contract": "surface/tests/libraries/borrowed-bytes/helpers/CONTRACT.md",
+      "freeze": "77a1a8cae",
+      "additional_freeze": "ff302f42d",
+      "baseline_source": "b41146690",
+      "baseline_commands": 86,
+      "baseline_source_provider_cases": 27,
+      "baseline_provider_admissions": 3,
+      "baseline_emitted_core_admissions": 2,
+      "component_groups": 17,
+      "normal_only": true,
+      "core_interface_changed": false,
+      "runtime_qualification": "not run for this feature;existing retained-owner replay is separate evidence",
+      "full_python_tests": 1123,
+      "full_python_status": "passed-no-skips"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

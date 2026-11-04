@@ -65,6 +65,9 @@ class ByteSourceProfile(unittest.TestCase):
         corpus = json.loads((HERE / 'candidate.json').read_text())
         adoption = json.loads((HERE.parent / 'syntax/position-adoption.json').read_text())
         superseded = {r['case']: r for r in adoption['superseded_refusals']}
+        helper_adoption = json.loads((HERE.parent/'helpers/adoption.json').read_text())
+        superseded.update({r['case']: r for r in helper_adoption['superseded_refusals']
+                           if r['corpus'].endswith('admission/candidate.json')})
         for row in corpus['rejected']:
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)

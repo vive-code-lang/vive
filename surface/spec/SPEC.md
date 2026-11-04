@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.79 / contract 90.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.80 / contract 91.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1848,8 +1848,15 @@ Source parameter order determines evaluation; names determine Core placement.
 
 An incoming root MUST NOT be rebound, copied into a local, returned, stored in an
 outcome, converted, retained or mixed with Source resources in this profile.
-Source helpers receive the whole named root through explicit view signatures.
-A half-open `input[first..last]` MAY occur only as a Core prototype argument.
+Source helpers receive a whole named root or a call-local half-open
+`input[first..last]` through explicit view signatures. A window MAY be passed
+to a checked Core prototype or an acyclic Source helper. It MUST refer to the
+callee's immediate incoming view, with the parent descriptor restored after
+each nested call on both ordinary outcomes. The development compiler uses
+checked Core procedures for reachable helper-window callers in both requested
+emission routes, including `--calls inline`; that option does not promise body
+substitution. Unrelated entries retain their existing lowering. This adds no
+stored, returned, mutable or additional-root capability.
 In normal Source, a syntactic integer literal at either endpoint denotes an
 exact byte position in `0..18446744073709551615`; parentheses preserve this
 classification. A larger literal MUST reject with `S_CONSTANT` before emission.
@@ -1862,6 +1869,11 @@ domain from a literal endpoint. Raw/internal byte controls retain their earlier
 rules. The former normal `untyped-window-bounds` refusal is explicitly
 [superseded](../tests/libraries/borrowed-bytes/syntax/position-adoption.json);
 historical receipts remain unchanged.
+The former normal `window-to-source-helper` and `helper-window` refusals are
+separately [superseded](../tests/libraries/borrowed-bytes/helpers/adoption.json).
+Their raw/internal refusals and original corpora remain unchanged. The
+helper-window extension is implemented in the development checker; full-flow
+release qualification is tracked separately from its required semantics.
 Evaluate and snapshot bounds in order, check `first <= last <= input extent`,
 then derive the Core count before evaluating later arguments. Logical range
 failure remains a runtime refusal, including descending representable literals;

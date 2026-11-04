@@ -572,6 +572,21 @@ class Emitter:
 
     def program_export(self, entry, *, export_name=None):
         fn = self.checked.host_entry(entry)
+        # A Source helper's view needs a real Core window frame. Substituting
+        # the actual operand into its inline body would lose that scope.
+        window_callers = getattr(self.checked, 'window_callers', ())
+        pending, seen = ([entry] if window_callers else []), set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            if name in window_callers:
+                from .shared import emit_shared
+                return emit_shared(self.checked, entry, export_name=export_name,
+                                   temporary_outputs=self.temporary_outputs,
+                                   lazy_locals=self.lazy_locals)
+            pending.extend(self.checked.calls.get(name, ()))
         target = export_target(self.checked, export_name)
         self.byte_adapters.reserved.add(target)
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)

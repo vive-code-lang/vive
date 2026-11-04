@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.79 / contract 90.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.80 / contract 91.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -19,7 +19,11 @@ Surface also offers explicit shared scalar-procedure emission for callable entri
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both
 endpoints and validates their ordered extent before later argument effects,
-then emits Core’s existing offset/count window. Core’s unsigned word limit,
+then emits Core’s existing offset/count window. Source helpers may receive
+those call-local views through existing checked Core procedure frames; nested
+windows are relative to their immediate parent, whose descriptor is restored
+after the call. This is a Surface admission extension and changes no Core
+instruction, window or host rule. Core’s unsigned word limit,
 VC-005 admission, preflight refusal, host ABI and theorem boundaries are
 unchanged. Nonliteral Source arithmetic retains its domain guards; raw/internal
 Source controls keep their earlier rules. [Surface endpoint contract](../../surface/spec/SPEC.md#s-library-003)

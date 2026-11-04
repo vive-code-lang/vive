@@ -30,6 +30,12 @@ class LiteralPositions(unittest.TestCase):
                 if correction['case'] == case['id']:
                     self.assertEqual(expected['code'], correction['old_code'])
                     expected['code'] = correction['new_code']
+            if normal:
+                adoption = json.loads((HERE.parent/'helpers/adoption.json').read_text())
+                for row in adoption['superseded_refusals']:
+                    if row['corpus'].endswith('syntax/literal-positions.json') and row['case'] == case['id']:
+                        self.assertEqual(expected, row['historical'])
+                        expected = row['normal']
             with self.subTest(case=case['id'], phase=phase):
                 if expected['status'] == 'checked':
                     result = checked(case['source'], normal)
