@@ -1,0 +1,23 @@
+{
+  "status": "passed-core-only",
+  "issue": 303,
+  "source_revision": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
+  "core_tools_built_from": "2d46327e5e24e3dd85a427ed0c16c961f9832360",
+  "behavior_freeze": "2d46327e5",
+  "projection_freeze": "40fcc7069cf41f8ce2c060c9cf80951ce898ba61",
+  "core_reference_observations": 43,
+  "adapter_reference_observations": 5,
+  "byte_binding_refusals": 3,
+  "provider_admissions": 2,
+  "raw_receipt": "docs/research/results/readonly-word-spans/core.json.gz",
+  "source_execution": false,
+  "native_execution": false,
+  "host_boundary_cases_executed": false,
+  "source_spelling": null,
+  "limits": [
+    "Original internal-error expectations preserved;explicit projection applies publicHost false/empty and a checked tag/value observer.",
+    "Prospective Source guards,effects,host negatives,native execution and no-copy observations remain unrun.",
+    "No numeric default change,narrow element promise,general borrow or efficiency result."
+  ],
+  "normalization": "Local repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no outcomes relabeled or Source execution implied."
+}
