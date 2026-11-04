@@ -1,0 +1,32 @@
+source = "benchmarks/cases/stdlib/bytes/std_crc32/update.vive"
+procedure = "checksum"
+description = "Continue a reflected IEEE CRC32 on a borrowed range, including the native folding crossover."
+evidence = "benchmarks/results/2026-11-03-target-neutral/README.md"
+[files]
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[native]
+modules = { "core/std/crc32.vive" = "core/std/native/crc32.vive" }
+sources = ["core/std/native/crc32.c"]
+
+[[cases]]
+name = "crc32-short"
+shape = "63"
+unit = "byte"
+units_per_call = 63
+probe_calls = 256
+
+[[cases]]
+name = "crc32-blockstore-frame"
+shape = "1472"
+unit = "byte"
+units_per_call = 1472
+probe_calls = 32
+
+[[cases]]
+name = "crc32-stream"
+shape = "65536"
+unit = "byte"
+units_per_call = 65536
+probe_calls = 2

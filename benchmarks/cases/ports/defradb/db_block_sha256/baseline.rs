@@ -4,6 +4,7 @@ use std::{ptr, slice};
 
 extern "C" {
     static vive_sha256_k: [u32; 64];
+    #[cfg(vive_native_providers)]
     fn vive_sha256_native_blocks(ctx: *mut u8, ctx_len: usize, input: *const u8, count: usize) -> bool;
 }
 const IV: [u32; 8] = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
@@ -11,6 +12,7 @@ const IV: [u32; 8] = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
 
 unsafe fn blocks(ctx: *mut u8, input: *const u8, count: usize) {
     if count == 0 { return }
+    #[cfg(vive_native_providers)]
     if vive_sha256_native_blocks(ctx, 104, input, count * 64) { return }
     for block in 0..count {
         let mut w = [0u32;64];

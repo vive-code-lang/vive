@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/crc32.vive
+
+proc checksum in data:bytes seed:word result?:word ok = result err =
+  call crc32_ieee_update data seed ?
+  set result seed
+  return ok
+end

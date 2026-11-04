@@ -18,3 +18,7 @@ unit = "stored seed"
 units_per_call = 59
 probe_calls = 2
 max_calls = 64
+
+[native]
+modules = { "ports/defradb/sha1/block.vive" = "ports/defradb/sha1/native_block.vive" }
+sources = ["ports/defradb/sha1/sha1_native.c"]

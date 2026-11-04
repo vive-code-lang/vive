@@ -140,14 +140,15 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
             entry = freeze_kernel(k, dest, directory, lake=lakes["after"])
             trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
+            choices = [arg for src, dst in k.module_choices for arg in ("--use-module", ROOT / src, ROOT / dst)]
             for arm, (compiler, directive) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:
                     unit = directory / (arm + "-entry.vive")
                     unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
-                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *trusted])
+                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *choices, *trusted])
                 (dest / (arm + ".c")).write_text(code)
-            return key, {"source": k.source, "procedure": k.procedure, "description": k.description,
+            return key, {"source": k.source, "module_choices": dict(k.module_choices), "procedure": k.procedure, "description": k.description,
                          "evidence": k.evidence, "support": [p.name for p in k.support],
                          "providers": [p.name for p in k.providers], "runtime_sources": list(k.runtime_sources),
                          "symbols": k.symbols, "cpp_standard": k.cpp_standard, "rust_cfg": list(k.rust_cfg),
@@ -185,6 +186,8 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
     rust_flags = ["--edition=2021", "--crate-type=cdylib", "-Copt-level=3", "-Ctarget-cpu=native", "-Cpanic=abort"]
     versions = {tool: command([exe, "--version"]).splitlines()[0] for tool, exe in
                 [("clang", cc), ("clang++", cxx), ("rustc", rustc)]}
+    rust_details = command([rustc, "-vV"]).splitlines()
+    versions["rust_llvm"] = next(line.split(": ", 1)[1] for line in rust_details if line.startswith("LLVM version: "))
     if any("clang" not in versions[k].lower() for k in ("clang", "clang++")):
         raise ValueError("the Vive C and C++ controls require Clang")
     runtime_objects = {}
@@ -232,7 +235,8 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
                              "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
                              "-Clink-arg=-pthread"], log=log)
             elif arm == "cpp":
-                command([cxx, *flags, standard, "-c", inputs / "baseline.cpp", "-o", obj], log=log)
+                defines = ["-DVIVE_NATIVE_PROVIDERS"] if spec.get("module_choices") else []
+                command([cxx, *flags, standard, *defines, "-c", inputs / "baseline.cpp", "-o", obj], log=log)
                 command([cxx, libflag, "-pthread", obj, *support, "-o", lib], log=log)
             else:
                 runtime = prepared / "runtime" / arm

@@ -90,3 +90,11 @@ Pass `--original /path/to/defra` to measure the index operation with a single ex
 Use the [microbenchmark policy](POLICY.md) to decide when to reuse, add or retire a case. Run `make test-bench-unit PYTHON=python3` for the module tests and `./benchmarks/bench check CASE` for the native ABI checks.
 
 Use the [historical index](HISTORY.md) to recover earlier experiments and the original broad comparison.
+
+A case manifest may declare a `[native]` table of Core module substitutions
+(`modules`) and in-tree C translation units (`sources`). The catalog generates
+a `-native` variant of each shape. It uses the same inputs, result checks and
+units as the portable case. Each language's control can call the same provider
+through its ordinary ABI. Reports record both Clang versions and rustc's LLVM
+version so runs can match backend generations explicitly. See the
+[CRC32 case](cases/stdlib/bytes/std_crc32/case.toml).

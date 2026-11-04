@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 import tomllib
@@ -39,6 +39,7 @@ class Kernel:
     trusted_modules: tuple[str, ...]
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
+    module_choices: tuple[tuple[str, str], ...] = ()
 
 
 def load_catalog():
@@ -65,11 +66,26 @@ def load_catalog():
             runtime_sources=tuple(data.get("runtime_sources", [])),
             providers=tuple(ROOT / p for p in data.get("providers", [])),
         )
-        for row in data["cases"]:
-            case = Case(kernel=key, **row)
-            if case.name in cases:
-                raise ValueError(f"duplicate benchmark {case.name}")
-            cases[case.name] = case
+        variants = [(kernels[key], "")]
+        if native := data.get("native"):
+            choices = tuple(native["modules"].items())
+            sources = tuple(ROOT / p for p in native["sources"])
+            base = kernels[key]
+            selected = replace(base, key=key+"_native", module_choices=choices,
+                               trusted_modules=base.trusted_modules + tuple(dst for _, dst in choices),
+                               providers=base.providers + sources,
+                               support=tuple(dict.fromkeys((*base.support, *sources))),
+                               rust_cfg=(*base.rust_cfg, "vive_native_providers"))
+            if selected.key in kernels:
+                raise ValueError(f"duplicate kernel key {selected.key!r}")
+            kernels[selected.key] = selected
+            variants.append((selected, "-native"))
+        for kernel, suffix in variants:
+            for row in data["cases"]:
+                case = Case(kernel=kernel.key, **{**row, "name": row["name"] + suffix})
+                if case.name in cases:
+                    raise ValueError(f"duplicate case {case.name!r}")
+                cases[case.name] = case
     return kernels, cases
 
 

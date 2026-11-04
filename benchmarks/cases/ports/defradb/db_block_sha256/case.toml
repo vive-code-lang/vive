@@ -11,3 +11,7 @@ shape = "canonical-parent"
 unit = "hashed byte"
 units_per_call = 334
 probe_calls = 1024
+
+[native]
+modules = { "ports/defradb/sha256/block.vive" = "ports/defradb/sha256/native_block.vive" }
+sources = ["ports/defradb/sha256/native.c"]

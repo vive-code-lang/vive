@@ -123,7 +123,7 @@ cases = ["defradb-lww-genesis-fields"]
 [[workload]]
 area = "defradb"
 name = "Stored document identifiers and parent hashing"
-cases = ["db-docid-v5-stored-journal", "defradb-sha256-parent", "defradb-sha256-parent-native"]
+cases = ["db-docid-v5-stored-journal", "db-docid-v5-stored-journal-native", "defradb-sha256-parent", "defradb-sha256-parent-native"]
 
 [[workload]]
 area = "defradb"
@@ -197,3 +197,8 @@ id = "defradb-rust76-http-replication"
 purpose = "Check documents and replica state in four stock and substituted writer/replica pairings as an application smoke test."
 cwd = "."
 argv = ["python3", "benchmarks/studies/defradb/rust76_replication/run.py"]
+
+[[workload]]
+area = "stdlib"
+name = "Reflected IEEE CRC32"
+cases = ["crc32-short", "crc32-blockstore-frame", "crc32-blockstore-frame-native", "crc32-stream-native"]
