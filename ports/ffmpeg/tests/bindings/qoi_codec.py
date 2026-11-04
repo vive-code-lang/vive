@@ -22,9 +22,9 @@ def run(*args, data=None):
 
 
 class Codec:
-    def __init__(self, temp, compiler, cc):
+    def __init__(self, temp, compiler, cc, *, batch=True):
         entries = ["qoi_header", "qoi_info", "qoi_decode", "qoi_encode", "qoi_decode_frame", "qoi_encode_frame"]
-        sources = export_sources(compiler, temp, [(HERE / "qoi.vive", entries)])
+        sources = export_sources(compiler, temp, [(HERE / "qoi.vive", entries)], batch=batch)
         library = temp / "qoi.so"
         run(cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", CORE / "runtime",
             *sources, "-o", library)
@@ -84,5 +84,6 @@ if __name__ == "__main__":
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default="cc")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as directory:
-        check_refusals(Codec(Path(directory), args.native_c, args.cc))
+    for batch in (True, False):
+        with tempfile.TemporaryDirectory() as directory:
+            check_refusals(Codec(Path(directory), args.native_c, args.cc, batch=batch))
