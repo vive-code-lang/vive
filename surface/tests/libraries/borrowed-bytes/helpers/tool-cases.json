@@ -1,0 +1,93 @@
+{
+  "format": "helper-window-tool-controls-1",
+  "provenance": "Informed controls frozen after the local implementation and first runtime replay, before their tool receiver. Not preimplementation or blinded evidence.",
+  "file_mode": 416,
+  "cases": [
+    {
+      "id": "direct-provider",
+      "provider": true,
+      "files": {
+        "source.vive": "module helper_tools;\npub domain N=0..65535;\npub sum Reply { Err,Ok(N) }\nread_first(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\npub run(view input:Bytes)->Reply{return first(input[1..3]);}\n"
+      },
+      "edit_file": "source.vive",
+      "edit_entry": "run",
+      "after_body": "{return first(input[0..1]);}",
+      "invalid_body": "{return first(input[0..18446744073709551616]);}",
+      "invalid_code": "S_CONSTANT",
+      "outputs": 2,
+      "original": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"one","hex":"10","ok":false,"words":[]},
+        {"id":"three","hex":"102030","ok":true,"words":[1,32]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1,32]}
+      ],
+      "edited": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"one","hex":"10","ok":true,"words":[1,16]},
+        {"id":"three","hex":"102030","ok":true,"words":[1,16]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1,16]}
+      ]
+    },
+    {
+      "id": "imported-provider",
+      "provider": true,
+      "files": {
+        "source.vive": "module helper_client;import lib.reader as r;pub run(view input:Bytes)->r.Reply{return r.keep(input[1..4]);}\n",
+        "lib/reader.vive": "module lib.reader;\npub domain N=0..65535;\npub sum Reply { Err,Ok(N) }\nread_first(view input:Bytes)->Reply;\nfirst(view input:Bytes)->Reply{return read_first(input);}\npub keep(view input:Bytes)->Reply{return first(input[1..3]);}\n"
+      },
+      "edit_file": "lib/reader.vive",
+      "edit_entry": "keep",
+      "after_body": "{return first(input[0..1]);}",
+      "invalid_body": "{return first(input[0..18446744073709551616]);}",
+      "invalid_code": "S_CONSTANT",
+      "outputs": 2,
+      "original": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"three","hex":"102030","ok":false,"words":[]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1,48]},
+        {"id":"five","hex":"1020304050","ok":true,"words":[1,48]}
+      ],
+      "edited": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"three","hex":"102030","ok":false,"words":[]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1,32]},
+        {"id":"five","hex":"1020304050","ok":true,"words":[1,32]}
+      ]
+    },
+    {
+      "id": "provider-free",
+      "provider": false,
+      "files": {
+        "source.vive": "module helper_pure;inside(view input:Bytes)->Bool{return true;}pub run(view input:Bytes)->Bool{return inside(input[1..3]);}\n"
+      },
+      "edit_file": "source.vive",
+      "edit_entry": "run",
+      "after_body": "{return inside(input[0..1]);}",
+      "invalid_body": "{return inside(input[0..18446744073709551616]);}",
+      "invalid_code": "S_CONSTANT",
+      "outputs": 1,
+      "original": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"one","hex":"10","ok":false,"words":[]},
+        {"id":"three","hex":"102030","ok":true,"words":[1]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1]}
+      ],
+      "edited": [
+        {"id":"empty","hex":"","ok":false,"words":[]},
+        {"id":"one","hex":"10","ok":true,"words":[1]},
+        {"id":"three","hex":"102030","ok":true,"words":[1]},
+        {"id":"four","hex":"10203040","ok":true,"words":[1]}
+      ]
+    }
+  ],
+  "requirements": [
+    "Public check/API/context/inspect use the normal read-only byte profile",
+    "Provider-aware and provider-free body editors preserve mode, reject invalid bodies without publication and reject stale source revisions",
+    "Imported helper edits invalidate the root source-graph revision without changing its API fingerprint",
+    "A provider path change and provider-source change invalidate provider-bound revisions",
+    "Both call routes run through actual Core admission, Reference and guarded native O0/O2/ASan+UBSan",
+    "Temporary-output and lazy-local options also produce actually admitted Core; this extra check is admission-only",
+    "Custom export names are admitted; provider-name collisions are refused without output/map products"
+  ],
+  "limits": "Finite normal-tool/import/editor checks. No performance, token-efficiency, general concurrency or native-refinement proof. Provider-free helpers validate windows even when their bodies ignore the view."
+}
