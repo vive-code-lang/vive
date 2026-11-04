@@ -109,6 +109,24 @@ supersedes that expectation explicitly; it does not relabel the failed run.
 No candidate Source form, Reference history or native history is qualified by
 this current-admission result.
 
+The separate `run_positions.py` receiver executes the selected frozen histories:
+
+```sh
+.venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/run_positions.py \
+  --phase baseline --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --freeze fcee7257d --fault-freeze 34c687c02 --control-freeze 37870a83f \
+  --artifacts .local/positions-baseline-runtime
+```
+
+`baseline` requires the currently admitted forms; `candidate` requires the frozen
+candidate forms and fails while they are unsupported. Neither option changes
+the compiler. The native observer checks its own untouched-output, deliberate
+false-publication, trace-capture and invalid-input controls first. Both emitters
+then execute Source histories; manual Core controls retain separate counts.
+Foreign ordering leaves require the exact declaring-module grant. Reference
+uses an explicitly separate pure provider and checks exact modeled Faults;
+it does not simulate a native foreign effect trace.
+
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
 execution with input at both guard-page edges. Keep the independently authored
