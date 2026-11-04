@@ -2,7 +2,7 @@
 
 This contract for [issue #72](https://github.com/vive-code-lang/vive/issues/72)
 was frozen before the checker or lowering change. Normal Source now implements
-its contextual endpoints; full candidate qualification is pending. S-LIBRARY-003
+its contextual endpoints, with finite full-flow qualification below. S-LIBRARY-003
 is the normative reference. The [literal corpus](literal-positions.json) keeps historical
 admission separate from intended candidate admission and independent runtime
 answers. Existing normal-byte receipts retain their original pins.
@@ -197,3 +197,40 @@ compatibility disposition and generated readers. Core's word/window rules and
 host ABI need no new instruction or transport. Source-only token savings are a
 development measurement; this freeze establishes no whole-agent efficiency,
 runtime speedup, smaller deployment or native-refinement proof.
+
+### Qualified normal Source extension
+
+Implementation `02756c430` admits contextual literal endpoints through the
+normal read-only profile. The [adoption record](position-adoption.json) explicitly
+supersedes one old normal refusal; raw/internal controls retain it. Both paired
+references describe the rule at draft.77/contract88. Jeff's later native-module
+selection and private assembly capabilities retain their separate authority;
+Surface adds neither an assembly instruction nor a trust grant.
+
+Fresh tools and receivers at `9a6597e58` qualify the integrated state:
+
+| Gate | Complete retained result |
+| --- | --- |
+| [CLI admission](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-admission.json.gz) | 41 programs, 184 commands, 58 actual Core admissions |
+| [Runtime histories](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-runtime.json.gz) | 118 Source Reference / 708 native observations; ten / sixty independent manual Core histories; 24 observer controls; 79 admissions |
+| [Admitted wrong translations](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-mutants.json.gz) | Six mutants; 12 Reference / 72 native observations; four Reference and six native detections |
+| [Normal tools and zero-word exports](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-tools.json.gz) | Direct/imported check, API, context and both editors; 32 Reference / 192 native observations; six stale and two invalid-edit refusals |
+
+Native execution covers O0, O2 and fatal ASan/UBSan, both guard-page edges,
+unchanged input bytes, false-output sentinels and exact native effect traces.
+Pure Reference separately checks values and exact source-anchored Faults; it
+cannot detect the two trace-only mutants. The test-only zero-word bridge calls
+the generated declaration directly, adding no production ABI argument.
+
+The reports preserve every process receipt and actual Reference input tape.
+Thirteen retained-evidence test groups include corruption controls. All 1,090
+Python tests and 226 Core conformance fixtures pass at the integrated revision;
+the Core run also covers 23 bounded oracle inputs, 47 native storage programs
+and four Rust-host inputs. Earlier candidate reports at `02756c430`,
+`2483a5aa6` and `5e99a5c09` remain separate, as do both historical baselines.
+None is relabeled as a newer execution.
+
+This closes the bounded literal-position investigation, not the access-derivation
+spelling candidate or the broader whole-agent gate. Nonliteral domain checks,
+logical window refusal, existing host obligations and the normal connector's
+other scope limits remain unchanged.

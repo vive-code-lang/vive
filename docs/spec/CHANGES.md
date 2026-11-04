@@ -14,9 +14,12 @@ Both references advance to contract88. The Core companion records why its
 existing word/window rules, admission, ownership and host ABI remain compatible;
 no Core implementation or theorem change, or source-lock refresh, is implied.
 Independent preimplementation Source/Core baselines are qualified at their
-recorded pins. Candidate full-flow, tool/edit and mutation qualification remains
-pending at this implementation checkpoint; source-only brevity establishes no
-whole-agent token, speed or deployment result.
+recorded pins. Fresh integrated qualification at `9a6597e58` passes all 41 Source
+cases/58 emitted admissions, 118 Reference/708 native Source observations,
+independent manual Core histories, six admitted mutants and normal tool/edit
+and zero-word ABI controls. Complete receipts are linked in the
+[qualification guide](../../surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension).
+Source-only brevity establishes no whole-agent token, speed or deployment result.
 
 Integration preserves Core's native loader/trust paragraph, typed assembly
 capability and source review at `129dfc3d5861d93250c23387cac63a4d62cec6d9`.

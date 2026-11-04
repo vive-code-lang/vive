@@ -20,7 +20,29 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: S4 syntax-cost controls
+## Current: qualified contextual byte-window literals
+
+Normal Source now admits exact literal endpoints without an application domain.
+Implementation `02756c430` and integrated tools/source `9a6597e58` pass all 41
+frozen Source cases, 58 emitted Core admissions, 118 Reference / 708 native
+Source histories and ten / sixty independent Core histories. Six admitted
+translation mutants are detected (four by pure Reference, all six by native
+effects/values). Direct/imported normal tools and zero-scalar-input exports pass
+32 Reference / 192 native observations, six stale and two invalid-edit refusals.
+See the [complete qualification](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension).
+
+All 1,090 Python tests, 226 Core conformance fixtures and thirteen retained
+position-evidence groups pass. Paired draft.77/contract88 preserves Jeff's
+native-module/assembly capabilities and reviewed source pin `129dfc3d`.
+Core admission/ABI and nonliteral inference are unchanged by the Surface rule;
+the explicit old-refusal supersession retains the raw/internal control.
+
+Publish this focused checkpoint and its acceptance handoff, then continue the
+scheduled object-model review and held-out task preparation. Whole-agent minimum
+2x and improvement beyond it remain open. The private deferred Opus process is
+not a completed review; inspect its actual result before adjusting either plan.
+
+### Historical S4 syntax-cost controls
 
 The normal byte release is published on `main` at `04140d49`. The next
 [development comparison](tests/libraries/borrowed-bytes/syntax/README.md) is frozen
@@ -46,11 +68,8 @@ and implement the contextual literal candidate, then qualify its new forms.
 The fresh merged-Core replay at `fcd371bfd`, with tools rebuilt at that revision,
 repeats all 54/324 Source and 10/60 manual histories after incoming `18f3eb4ae`.
 Its separate complete bundle preserves the earlier baseline’s provenance.
-Normal-only contextual literals are now implemented in the working checkpoint;
-the old normal `untyped-window-bounds` refusal is explicitly superseded and raw
-controls retain it. Paired draft.77/contract88 static checks and twelve focused
-groups pass. Full candidate CLI/runtime/tool/edit/mutation and reader checks
-remain pending; continue them before publishing this implementation.
+The contextual candidate is now qualified above; these earlier receipts remain
+the preimplementation baseline, with their original source/tool pins.
 [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
 tracks this work. Continue from `active_work` in `PROGRESS.json` and the
 [GitHub handoff](#issue-intake-and-recovery).

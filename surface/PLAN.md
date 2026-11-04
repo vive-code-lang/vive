@@ -4,6 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
+is implemented at `02756c430` and qualified against integrated Core tools/source
+`9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source
+observations, independent manual Core controls, six admitted mutants and normal
+tool/edit/zero-word export checks. All 1,090 Python tests and affected Core
+conformance pass. Paired draft.77/contract88 preserves Core's existing window
+ABI, native-module selection and separate private assembly authority.
+
+Continue the final independent object-model review before publishing its
+research-driven plan adjustments. Prepare the held-out task gate in parallel;
+the minimum whole-agent 2x target remains open. The separate implicit read-only
+access spelling remains unselected: its 3.24% source saving is a development
+diagnostic, not the main efficiency strategy.
+
+### Historical normal-byte and spelling checkpoint
+
 The [bounded normal read-only byte connector](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
 is qualified: tools `2473887e`, host `e69add1c`, runtime `085c377b` and declaration
 neighbors `bd8e157e` retain separate clean receivers using Core tools `5508eec4`.

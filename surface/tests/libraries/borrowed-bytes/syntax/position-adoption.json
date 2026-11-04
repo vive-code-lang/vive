@@ -1,16 +1,24 @@
 {
-  "status": "implemented-pending-full-candidate-qualification",
+  "status": "qualified-normal-source",
   "normal_source_only": true,
   "rule": "S-LIBRARY-003",
   "superseded_refusals": [
     {
       "corpus": "surface/tests/libraries/borrowed-bytes/admission/candidate.json",
       "case": "untyped-window-bounds",
-      "historical": {"status":"rejected", "code":"S_VIEW"},
-      "normal": {"status":"checked"},
-      "raw_internal": {"status":"rejected", "code":"S_VIEW"},
+      "historical": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "normal": {
+        "status": "checked"
+      },
+      "raw_internal": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
       "reason": "Exact literals at normal Source window endpoints no longer require an application numeric domain. Preserve the original fixture and all historical receipts; this is an intentional admission extension."
     }
   ],
-  "limits": "Every other old normal-byte refusal remains mandatory. Raw/internal profiles and ordinary numeric inference are unchanged. Current candidate runtime/tool/edit and mutation gates remain required before publication."
+  "limits": "Every other old normal-byte refusal remains mandatory. Raw/internal profiles and ordinary numeric inference are unchanged. Finite CLI,Reference/native,edit/freshness and admitted-mutant qualification is retained separately;no performance,whole-agent token or native-proof claim."
 }

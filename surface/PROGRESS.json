@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "S4-literal-position-contract-before-implementation",
-    "summary": "Freeze domain-independent literal positions and independent value/order observations before changing normal Source admission.",
+    "status": "S4-contextual-literal-positions-qualified",
+    "summary": "Normal Source literal byte-window endpoints are qualified through actual tools,Core admission,Reference/native histories and admitted translation mutants. Continue object-model peer review and held-out task preparation.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -307,17 +307,17 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Review paired S-LIBRARY-003/VC-005 compatibility and implement only contextual normal-Source literal positions.",
-      "Qualify all frozen candidate values/refusals,exactFaults,ordering,normaltool/edit/freshness and wrong-translation controls before publication.",
-      "Preserve raw/internal controls,numeric-default limits and existing native/host obligations;no newruntime or ABI."
+      "Publish the focused contextual-literal release and its verified board/GitHub acceptance handoff.",
+      "Finish the scheduled Opus/Astra object-model review before publishing research-driven Core/Surface plan adjustments.",
+      "Prepare matched held-out whole-agent tasks with equivalent Core library access;preserve the minimum2x gate and continue beyond it."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "04140d499031faf499b4ecc84cb72f70dbe9fd14",
+    "published_checkpoint": "caa608610",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
-    "qualified_source_and_tools": "345647e97e729d1c43fb2bdb210f4b70bd150383",
+    "qualified_source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
     "reader_validation": {
       "git_base": "345647e97e729d1c43fb2bdb210f4b70bd150383",
       "chromium_layouts": 16,
@@ -734,10 +734,14 @@
       }
     },
     "current_validation": {
-      "full_unit_tests": 626,
-      "paired_static": "passed",
-      "qualification_source_and_tools": "4f507b8503a87f13acd5c6b0dfbef17a4cbdccf7",
-      "no_reader_changes": true
+      "git_base": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
+      "python_tests": 1090,
+      "core_fixtures": 226,
+      "oracle_inputs": 23,
+      "native_storage_programs": 47,
+      "rust_host_inputs": 4,
+      "paired_static": "20 contracts/42 features/24 resources/770 sources",
+      "reader_status": "pending fresh generated-reader check"
     },
     "lexical_plan": {
       "guide": "surface/tests/operations/whole_read/lexical/README.md",
@@ -2212,7 +2216,7 @@
     },
     "literal_position_freeze": {
       "issue": 72,
-      "status": "implemented-pending-full-candidate-qualification",
+      "status": "qualified-normal-source",
       "source_base": "00f3cff2e",
       "contract": "surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md",
       "value_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
@@ -2247,7 +2251,7 @@
         "retained_evidence_groups": 4,
         "failed_attempt": "8c68ae654 observer assumed obsolete Fault shape;expected semantic anchors unchanged"
       },
-      "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption",
+      "paired_contract": "draft.77/contract88;Source S-LIBRARY-003 extends contextual literals,Core VC-005 retains existing admission and ABI",
       "merged_core_replay": {
         "status": "passed",
         "receiver": "fcd371bfd",
@@ -2261,6 +2265,30 @@
         "commands": 649,
         "report": "docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz",
         "limits": "Fresh Source/Core replay after target-neutral Core merge;original a625/250fc receipts remain unchanged."
+      },
+      "candidate_qualification": {
+        "source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
+        "admission": "docs/research/results/borrowed-byte-calls/syntax/position-asm-admission.json.gz",
+        "runtime": "docs/research/results/borrowed-byte-calls/syntax/position-asm-runtime.json.gz",
+        "mutants": "docs/research/results/borrowed-byte-calls/syntax/position-asm-mutants.json.gz",
+        "tools": "docs/research/results/borrowed-byte-calls/syntax/position-asm-tools.json.gz",
+        "limits": "Finite histories;historical receipts retain original pins. No new ABI,Source asm,whole-agent token,performance or native-refinement claim.",
+        "source_cases": 41,
+        "commands": 184,
+        "core_admissions": 58,
+        "source_reference": 118,
+        "source_native": 708,
+        "manual_reference": 10,
+        "manual_native": 60,
+        "observer_controls": 24,
+        "mutation_reference_detections": 4,
+        "mutation_native_detections": 6,
+        "mutation_count": 6,
+        "zero_word_reference": 32,
+        "zero_word_native": 192,
+        "stale_refusals": 6,
+        "invalid_edit_refusals": 2,
+        "retained_evidence_groups": 13
       }
     }
   },

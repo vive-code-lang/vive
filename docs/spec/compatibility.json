@@ -296,13 +296,21 @@
           }
         },
         "literal_positions": {
-          "status": "implemented-pending-full-candidate-qualification",
+          "status": "qualified-normal-source",
           "rule": "surface/spec/SPEC.md#s-library-003",
           "contract": "surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md",
           "adoption": "surface/tests/libraries/borrowed-bytes/syntax/position-adoption.json",
           "value_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
           "ordering_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-ordering.json",
-          "scope": "Normal Source contextual literals only;nonliteral domains,raw/internal rules,Core admission/ABI and all ordinary/Fault/publication obligations remain unchanged."
+          "scope": "Normal Source contextual literals only;nonliteral domains,raw/internal rules,Core admission/ABI and all ordinary/Fault/publication obligations remain unchanged.",
+          "qualification": {
+            "source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
+            "admission": "docs/research/results/borrowed-byte-calls/syntax/position-asm-admission.json.gz",
+            "runtime": "docs/research/results/borrowed-byte-calls/syntax/position-asm-runtime.json.gz",
+            "mutants": "docs/research/results/borrowed-byte-calls/syntax/position-asm-mutants.json.gz",
+            "tools": "docs/research/results/borrowed-byte-calls/syntax/position-asm-tools.json.gz",
+            "limits": "Finite histories;historical receipts retain original pins. No new ABI,Source asm,whole-agent token,performance or native-refinement claim."
+          }
         }
       }
     },
