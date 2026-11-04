@@ -216,6 +216,13 @@ exits and transport only bounded named scalar outcomes. Before-entry window
 refusal cannot invent a provider error payload; invalid returned fields trap
 even when ignored.
 
+Normal Source window endpoints may be exact integer literals without a nominal
+numeric domain. Nonliteral endpoints keep ordinary inference and intermediate
+guards; runtime bounds checks remain before later argument effects. The
+[literal-position qualification](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
+uses the same existing Core word/window transport, including wide-literal
+refusal on tiny guarded buffers. Raw/internal profiles retain their old rules.
+
 The native entry uses Core's existing pointer/count ABI and disjoint result
 words. The host keeps input storage live for the complete call. Empty views,
 invalid extents, aliases and exact declaring-module foreign grants retain Core's admission/publication rules. Reference foreign execution remains unsupported.

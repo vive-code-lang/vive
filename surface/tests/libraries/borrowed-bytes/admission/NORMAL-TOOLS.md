@@ -5,6 +5,13 @@ The bounded read-only profile is now qualified through actual CLI/API/context,
 body editors, Core admission and Reference/native execution. Raw controls remain
 closed. The [earlier private candidate](CANDIDATE.md) keeps its original receipts.
 
+The later [literal-position extension](../syntax/POSITIONS.md#qualified-normal-source-extension),
+published at `1a2b5d3dc`, also qualifies contextual endpoint literals through
+normal tools, edits and execution without an application numeric domain.
+Nonliteral expressions keep their inference and guards; raw/internal controls
+retain their earlier rules. The table below records the original normal-byte
+release, not a fresh execution of those later forms.
+
 | Gate | Clean receiver | Commands | Retained result |
 | --- | --- | ---: | --- |
 | [Tools and revisions](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-tools.json) | `2473887e` | 286 | 88 accepted operations, 75 refusals, 15 repair inspections, 32 Core admissions and 17 stale-token refusals across nine dependency changes |

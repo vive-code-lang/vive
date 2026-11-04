@@ -73,9 +73,12 @@ multiple roots, mutable access, generic/borrowed returns and resource mixtures.
 Do not silently admit those through named sums, aliases or inferred locals.
 Define bounded length access deliberately before adding a packet loop; do not
 force an arbitrary host extent into the current numeric domain without a guard.
-Window bounds currently need a determined numeric domain from a parameter or
-explicit conversion. Two uncontextualized literals refuse; index/default-domain
-inference is a later design question rather than an implicit ABI choice.
+The historical internal profile requires a determined numeric domain from a
+parameter or explicit conversion; its two uncontextualized literals still refuse.
+Normal Source now has the separately [qualified contextual literal rule](syntax/POSITIONS.md#qualified-normal-source-extension):
+endpoint literals need no application domain, while nonliteral expressions keep
+ordinary inference and guards. This introduces no universal numeric default or
+new Core ABI. Earlier internal receipts retain their original rules and pins.
 
 ## Observable boundary
 
