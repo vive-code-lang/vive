@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.77 / contract 88.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1847,10 +1847,23 @@ An incoming root MUST NOT be rebound, copied into a local, returned, stored in a
 outcome, converted, retained or mixed with Source resources in this profile.
 Source helpers receive the whole named root through explicit view signatures.
 A half-open `input[first..last]` MAY occur only as a Core prototype argument.
-Both bounds require determined numeric domains. Literal bounds can use the
-other bound's domain; two unconstrained literals do not choose a numeric default.
+In normal Source, a syntactic integer literal at either endpoint denotes an
+exact byte position in `0..18446744073709551615`; parentheses preserve this
+classification. A larger literal MUST reject with `S_CONSTANT` before emission.
+The existing parsing budget still applies. This contextual operand creates no
+Source numeric type or default, and does not constrain the other endpoint’s
+domain. Each nonliteral endpoint requires its own determined numeric domain.
+Its inference, intermediate arithmetic/conversion guards and ordinary scalar-0
+literal budget remain unchanged. An unresolved expression does not acquire a
+domain from a literal endpoint. Raw/internal byte controls retain their earlier
+rules. The former normal `untyped-window-bounds` refusal is explicitly
+[superseded](../tests/libraries/borrowed-bytes/syntax/position-adoption.json);
+historical receipts remain unchanged.
 Evaluate and snapshot bounds in order, check `first <= last <= input extent`,
-then derive the Core count. Empty windows, including at the end, are allowed.
+then derive the Core count before evaluating later arguments. Logical range
+failure remains a runtime refusal, including descending representable literals;
+it does not move preceding effects. Constant-invalid domain expressions still
+reject during checking. Empty windows, including at the end, are allowed.
 An unused root imposes no window constraint on unrelated numeric parameters.
 
 The bridge passes a call-scoped view without copying its bytes. Selected payload

@@ -1,8 +1,9 @@
 # Literal positions without an application domain
 
-This is the frozen candidate contract for [issue #72](https://github.com/vive-code-lang/vive/issues/72),
-before a checker or lowering change. It does not amend S-LIBRARY-003 or enable
-new Source forms. The [literal corpus](literal-positions.json) keeps current
+This contract for [issue #72](https://github.com/vive-code-lang/vive/issues/72)
+was frozen before the checker or lowering change. Normal Source now implements
+its contextual endpoints; full candidate qualification is pending. S-LIBRARY-003
+is the normative reference. The [literal corpus](literal-positions.json) keeps historical
 admission separate from intended candidate admission and independent runtime
 answers. Existing normal-byte receipts retain their original pins.
 The [ordering corpus](literal-ordering.json) separately freezes complete Source
@@ -84,13 +85,16 @@ directory and a recorded build whose Core sources match:
 ```sh
 .venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/check_positions.py \
   --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
-  --freeze fcee7257d --diagnostic-freeze DIAGNOSTIC_FREEZE \
+  --freeze fcee7257d --diagnostic-freeze DIAGNOSTIC_FREEZE --phase baseline \
   --artifacts .local/positions-current
 ```
 
 It checks both provider models, all frozen current Source successes/refusals,
 inline/shared emission, refused product absence and actual emitted Core admission.
 It executes neither Reference nor native code and does not enable the candidate.
+`baseline` names the historical preimplementation boundary and must use that
+compiler revision. Use `--phase candidate` for the new admission expectations;
+the phase flag never enables a compiler feature.
 The [explicit diagnostic correction](position-corrections.json) preserves the
 initial failed receiver: unary minus is recognized but unsupported (`S_UNSUPPORTED`),
 rather than unrecognized syntax. Freeze that correction at the supplied Git
@@ -153,9 +157,9 @@ bytes compressed. Four corruption-test groups reject missing histories or
 inputs, altered answers/traces, weakened sanitizers, erased/mislocated Faults
 and false candidate-phase claims. The first runtime attempt stays failed.
 
-This qualifies the currently admitted forms only. New literal-only windows,
-mixed-domain literals and wide constants still need candidate implementation
-and fresh qualification. The manual wide controls establish existing Core
+This qualifies the preimplementation forms only. New literal-only windows,
+mixed-domain literals and wide constants still need fresh candidate
+qualification. The manual wide controls establish existing Core
 behavior, not generated Surface support or a new performance result.
 
 After merging target-neutral Core `18f3eb4ae`, fresh tools and receiver

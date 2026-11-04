@@ -46,6 +46,11 @@ and implement the contextual literal candidate, then qualify its new forms.
 The fresh merged-Core replay at `fcd371bfd`, with tools rebuilt at that revision,
 repeats all 54/324 Source and 10/60 manual histories after incoming `18f3eb4ae`.
 Its separate complete bundle preserves the earlier baseline’s provenance.
+Normal-only contextual literals are now implemented in the working checkpoint;
+the old normal `untyped-window-bounds` refusal is explicitly superseded and raw
+controls retain it. Paired draft.77/contract88 static checks and twelve focused
+groups pass. Full candidate CLI/runtime/tool/edit/mutation and reader checks
+remain pending; continue them before publishing this implementation.
 [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
 tracks this work. Continue from `active_work` in `PROGRESS.json` and the
 [GitHub handoff](#issue-intake-and-recovery).

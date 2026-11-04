@@ -61,13 +61,22 @@ class ByteSourceProfile(unittest.TestCase):
                     self.assertTrue(mapping)
                     self.assertEqual(':bytes' in core, row['profile'] == 'scalar-0-readonly-bytes')
 
-    def test_frozen_refusals_preserve_exact_diagnostics(self):
+    def test_frozen_refusals_and_explicit_literal_supersession(self):
         corpus = json.loads((HERE / 'candidate.json').read_text())
+        adoption = json.loads((HERE.parent / 'syntax/position-adoption.json').read_text())
+        superseded = {r['case']: r for r in adoption['superseded_refusals']}
         for row in corpus['rejected']:
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
                 source = self.write(directory, {'source.vive': row['source']})
                 library = self.library(directory) if row['provider'] else None
+                if row['id'] in superseded:
+                    self.assertEqual(superseded[row['id']]['historical'],
+                                     dict(status='rejected', code=row['diagnostic']))
+                    checked = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                    self.assertEqual(checked.api(row['entry'])['profile'], 'scalar-0-readonly-bytes')
+                    self.assertTrue(Emitter(checked).program_export(row['entry'])[0])
+                    continue
                 with self.assertRaises(Diagnostic) as error:
                     load(source, library, source_profile=SourceProfile.READONLY_BYTES)
                 self.assertEqual(error.exception.code, row['diagnostic'])

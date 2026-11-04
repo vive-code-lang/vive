@@ -1,5 +1,23 @@
 # Specification changes
 
+## 0.1-draft.77 - contextual byte-window positions
+
+S-LIBRARY-003 admits exact literal endpoints in normal Source without assigning
+them an application domain or default numeric type. Nonliteral expressions keep
+their ordinary inference, intermediate guards and scalar arithmetic budget.
+Representability rejects before emission; logical window checks remain at their
+evaluation point, before later argument effects. The explicit
+`untyped-window-bounds` supersession preserves its historical refusal receipts
+and the raw/internal control. Existing admitted behavior is preserved.
+
+Both references advance to contract88. The Core companion records why its
+existing word/window rules, admission, ownership and host ABI remain compatible;
+no Core implementation or theorem change, or source-lock refresh, is implied.
+Independent preimplementation Source/Core baselines are qualified at their
+recorded pins. Candidate full-flow, tool/edit and mutation qualification remains
+pending at this implementation checkpoint; source-only brevity establishes no
+whole-agent token, speed or deployment result.
+
 ## Checked loop planning
 
 Core selects loop schedules on the checked procedure graph. The VC-016 reference describes guarded bounds evidence, the original checked continuation after a group refusal, and observable exits from a reordered region. Surface emits the same checked calls, windows and outcome bindings. Both layers continue to use edition `0.1-draft.76` and contract revision 87. The Core source appendix links retired implementation files at the recorded review revision.

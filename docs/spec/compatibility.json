@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.76",
+  "edition": "0.1-draft.77",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 87,
+  "contract_revision": 88,
   "core_reviewed_commit": "38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -294,6 +294,15 @@
             "receiver": "bd8e157ed65f86762451a65d7d879a06e78193c3",
             "evidence": "docs/research/results/borrowed-byte-calls/admission/normal-declarations.json"
           }
+        },
+        "literal_positions": {
+          "status": "implemented-pending-full-candidate-qualification",
+          "rule": "surface/spec/SPEC.md#s-library-003",
+          "contract": "surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md",
+          "adoption": "surface/tests/libraries/borrowed-bytes/syntax/position-adoption.json",
+          "value_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
+          "ordering_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-ordering.json",
+          "scope": "Normal Source contextual literals only;nonliteral domains,raw/internal rules,Core admission/ABI and all ordinary/Fault/publication obligations remain unchanged."
         }
       }
     },

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.77 / contract 88.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -15,6 +15,14 @@ Core represents programs as procedure graphs with explicit input and result cont
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
+
+Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
+endpoints without inventing an application numeric domain. It evaluates both
+endpoints and validates their ordered extent before later argument effects,
+then emits Core’s existing offset/count window. Core’s unsigned word limit,
+VC-005 admission, preflight refusal, host ABI and theorem boundaries are
+unchanged. Nonliteral Source arithmetic retains its domain guards; raw/internal
+Source controls keep their earlier rules. [Surface endpoint contract](../../surface/spec/SPEC.md#s-library-003)
 
 ![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
 

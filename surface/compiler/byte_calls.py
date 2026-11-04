@@ -2,6 +2,9 @@
 from .model import Type, fail, unify
 from .profiles import SourceProfile
 
+# An endpoint-context limit, not a default Source numeric domain.
+MAX_POSITION = 2**64 - 1
+
 
 def prepare(checked, parser):
     normal = checked.source_profile is SourceProfile.READONLY_BYTES
@@ -27,10 +30,21 @@ def argument(checked, node, fn, scopes):
         root,first,last=node.children
         if root.kind!='name':
             fail('S_VIEW','a byte window must name its incoming root',node.token)
-        for bound in (first,last):checked.expression(bound,scopes)
-        if first.type.root().name is None:unify(first.type,last.type,first.token)
-        if last.type.root().name is None:unify(last.type,first.type,last.token)
+        ordinary=[]
         for bound in (first,last):
+            if checked.source_profile is SourceProfile.READONLY_BYTES and bound.kind=='int':
+                if bound.value>MAX_POSITION:
+                    fail('S_CONSTANT',f'literal byte position must be within 0..{MAX_POSITION}',bound.token)
+                # This is a contextual operand, not a stored or inferred value.
+                bound.kind='byte_position'
+            else:
+                checked.expression(bound,scopes)
+                ordinary.append(bound)
+        if len(ordinary)==2:
+            left,right=ordinary
+            if left.type.root().name is None:unify(left.type,right.type,left.token)
+            if right.type.root().name is None:unify(right.type,left.type,right.token)
+        for bound in ordinary:
             if bound.type.root().name not in checked.domains:
                 fail('S_VIEW','byte window bounds require determined numeric domains',bound.token)
             checked.stored.append(bound)
@@ -52,9 +66,11 @@ def actual(emitter, node, env):
     _,first,last=node.children
     values=[]
     for bound in (first,last):
-        value=emitter.expression(bound,env);snapshot=emitter.slot()
+        literal=bound.kind=='byte_position'
+        value=str(bound.value) if literal else emitter.expression(bound,env)
+        snapshot=emitter.slot()
         emitter.emit(f'set {snapshot} {value}',bound.token)
-        emitter.guard(snapshot,bound.type.root().name,bound.token)
+        if not literal:emitter.guard(snapshot,bound.type.root().name,bound.token)
         values.append(snapshot)
     start,end=values
     size,length=emitter.slot(),emitter.slot()

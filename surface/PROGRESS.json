@@ -216,8 +216,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.76",
-    "contract_revision": 87,
+    "edition": "0.1-draft.77",
+    "contract_revision": 88,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -849,12 +849,11 @@
       }
     },
     "shared_spec_ownership": {
-      "owner": "Shahzad/Codex",
-      "handoff_message": "1565262644649271367",
-      "ack_message": "1565266250022658079",
-      "current_edition": "D60/C59 local draft",
-      "next_edition": "D60/C59",
-      "status": "Surface retains shared paths until public qualification and reader checks"
+      "status": "active-contextual-literal-review",
+      "claim": "1567393631550046209",
+      "edition": "0.1-draft.77",
+      "contract_revision": 88,
+      "scope": "Source S-LIBRARY-003 and Core companion;no Core implementation or source-lock refresh"
     },
     "final_d60_validation": {
       "native_source_and_tools": "2444a087b96ac1ef5f4367668a60487edae24f2e",
@@ -2213,7 +2212,7 @@
     },
     "literal_position_freeze": {
       "issue": 72,
-      "status": "frozen-before-implementation",
+      "status": "implemented-pending-full-candidate-qualification",
       "source_base": "00f3cff2e",
       "contract": "surface/tests/libraries/borrowed-bytes/syntax/POSITIONS.md",
       "value_corpus": "surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json",
@@ -2222,7 +2221,7 @@
       "value_observations": 34,
       "ordering_programs": 7,
       "trace_observations": 19,
-      "admission_changed": false,
+      "admission_changed": true,
       "current_baseline": {
         "status": "passed-current-admission-only",
         "receiver": "ef9eb8992",
