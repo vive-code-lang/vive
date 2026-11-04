@@ -18,6 +18,13 @@ class LiteralPositionCurrent(unittest.TestCase):
     def test_all_frozen_current_checks_and_real_admissions_are_retained(self):
         evidence.validate(read())
 
+    def test_candidate_qualification_is_separate_from_the_historical_baseline(self):
+        with gzip.open(REPORT.with_name('position-candidate-admission.json.gz'), 'rt') as source:
+            data = json.load(source)
+        evidence.validate(data, phase='candidate')
+        with self.assertRaises(AssertionError):
+            evidence.validate(data)
+
     def test_missing_cases_commands_and_admissions_refuse(self):
         for defect in ('case', 'command', 'admission'):
             data = read()

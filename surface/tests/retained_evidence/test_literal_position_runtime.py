@@ -16,7 +16,8 @@ def read(path=REPORT):
 
 class LiteralPositionRuntime(unittest.TestCase):
     def test_complete_source_manual_and_observer_evidence(self):
-        for path in (REPORT, REPORT.with_name('position-merged-runtime.json.gz')):
+        for path in (REPORT, REPORT.with_name('position-merged-runtime.json.gz'),
+                     REPORT.with_name('position-candidate-runtime.json.gz')):
             with self.subTest(report=path.name):
                 evidence.validate(read(path))
 
