@@ -1848,3 +1848,7 @@ Interface review at `4c581374737dd17629de99ebca02b7e779fdaf0d`: Reviewed scalar 
 Interface review at `4f27667227d11d740ce7235755a1de161657a5ce`: Reviewed native module and worker ABI ownership, Rust function and table rendering, certified loop selection, shared call discovery and reference frame and operand proofs. Surface syntax, observable execution and host interfaces retain their existing contracts.
 
 Interface review at `38c09ed75dc0350f782e9ee409e4ac9c8a2aa33f`: Reviewed checked bounds edges, stdlib compression layout and exit contexts, native hardware plan selection and Surface operation emission. Public declaration and host contracts retain their previous meaning.
+
+Interface review at `5e5d93664e5a0271e271516efb8622554797c4ca`: Reviewed canonical module selection in native C exports, selected-module origins, and independent declaring-module grants. The portable Surface connector uses the existing graph.
+
+Interface review at `50ce808d75525305c83dcb8a81d6a78e2ad64e2f`: Reviewed optional module resolution and explicit declaring-file grants through native executables and exports. The portable Surface connector retains its checked graph.
