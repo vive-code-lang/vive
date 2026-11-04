@@ -1,0 +1,42 @@
+# Exact resource duties and represented exits
+
+This prospective S1 protocol model separates a linear binding, its exact
+resource instance, scoped observers, explicit terminal actions and an enclosing
+caller's returned ownership. It is not Vive grammar or a new default for all
+values. The fixture's resources are noncopyable and require protocol settlement;
+an ordinary representation destructor is not that protocol's terminal action.
+
+`cases.json` freezes thirteen histories before their model. Each step fixes
+admission, reason, exact outcome, complete state and ordered adapter events.
+The initial resources A/B have the same protocol type. Knowing that type cannot
+justify settling B when the current binding owns A.
+
+| Instruction | Declared fixture contract |
+| --- | --- |
+| `acquire binding instance outcome code` | Success creates one obligation; error creates none. Both record the adapter event. Error zero is still an error. |
+| `terminal binding expected-instance outcome code replacement` | Requires that exact instance and no live loan. Consumes the old binding on every admitted outcome. `ok` and `err-consumed` settle its duty; `err-retained` publishes a fresh replacement binding to the same unsettled instance. |
+| `move source destination` | Explicit local binding transfer, without a protocol terminal action or owner duplication. Loan origins designate the instance. |
+| `duplicate source destination` | Refused for these noncopyable protocol resources. No all-scalar linearity policy is implied. |
+| `dispose binding` | Refused while a terminal protocol duty is open. Representation disposal cannot substitute for settlement. |
+| `borrow binding loan` / `drop-loan loan` | Create/end one scoped observer. Ending it neither settles the duty nor destroys the resource. |
+| `return-owner binding expected-instance output` | Transfers the exact duty to a declared enclosing-caller result. Requires no local borrower. It does not discharge the obligation. |
+| `exit ok-or-err` | Both represented exits require no local duty and no live observer. Returned duties stay with the caller; they are not implicitly finalized. |
+
+An admitted terminal error is distinct from a rejected fixture operation. The
+former records its error code, event and declared custody effect. A rejected
+operation has no event, no outcome and preserves the complete state. The
+fixture records only the represented exit branch, not general error-composition
+payloads, native faults, cancellation or eventual cleanup under process death.
+
+Factored states list `bindings, duties, loans, outputs, events, exited` in that
+order. Bindings/loans/outputs are sorted name-instance pairs. Duties are sorted
+instance-custodian pairs (`local` or `result:NAME`). Events retain execution
+order. `exited` is null until an admitted represented exit. A later operation
+cannot reactivate an ended scope. Initial input selects zero, one or two local
+resources; acquisition histories use fresh instance labels within that history.
+
+These are informed logical controls, not blinded holdouts or an OS/SSH adapter.
+The same bookkeeping needs distinct actual contracts for SSH, files, sockets,
+transactions, cursors and other RP families. Keep the SSH example and every
+profile intact; never infer that an actual close error necessarily consumed or
+retained its resource. The selected adapter must establish that outcome.
