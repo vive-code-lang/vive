@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../crc32_portable.vive
+
+private foreign trusted nounwind noescape proc checksum c vive_crc32_ieee_blocks in data:bytes seed:word value?:word ok = value err =
+
+proc crc32_ieee_update in src:bytes crc:word ok = err =
+  locals size:word prefix:word tail:word value?:word
+  bytes.len size src
+  and prefix size 0xfffffffffffffff0
+  eq prefix 0 -> portable full
+full:
+  call checksum src[0,prefix] crc value -> consumed portable
+consumed:
+  set crc value
+  sub tail size prefix
+  call crc32_ieee_update_portable src[prefix,tail] crc ?
+  return ok
+portable:
+  call crc32_ieee_update_portable src crc ?
+  return ok
+end
