@@ -1,0 +1,1414 @@
+{
+  "format": "word-span-source-cases-1",
+  "status": "informed-source-freeze-before-compiler-change",
+  "provenance": "Authored after ef98abfe5 Core-only qualification and explicit Source-form review;not blinded. Candidate Source/native checks have not run. Existing43prospective Source outcomes are reused by ID without relabeling direct-host Core error words. New literal observations are authored from these Source bodies,not compiler results.",
+  "source_base": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
+  "trial": {
+    "spelling": "view input:Words",
+    "builtin_resolution": "unshadowed exact builtin only;declared/qualified nominal Words keeps identity",
+    "profile": "scalar-0-readonly-words",
+    "source_scalar_limit": 4294967295,
+    "carrier_bits": 64,
+    "element_domain_promise": null,
+    "root_extent": "whole incoming root only",
+    "mixture_scope": "entire checked Surface module graph,including imported/unreachable functions/prototypes;unrelated Core declarations do not count",
+    "preserve_old_profiles": [
+      "scalar-0",
+      "scalar-0-readonly-bytes",
+      "scalar-0-internal-byte-views"
+    ],
+    "raw_internal_rule": "Existing raw/internal byte flags never grant unshadowed builtin Words. Cases requiring that builtin reject there;nominal controls retain their existing ordinary behavior."
+  },
+  "observations": {
+    "path": "behavior.json",
+    "field": "source",
+    "unique_ids": 43,
+    "note": "Inputs/backing/origin come from the same row. observation_ids preserve candidate Source outcomes only;Core direct-host publication uses observation-corrections.json and separate error observer."
+  },
+  "provider_convention": "provider=true selects the frozen provider.vive;provider_src overrides it with an inline source fixture that must independently pass Core admission. provider=false means no Core provider.",
+  "baseline_policy": "Only already known simple diagnostics are fixed;otherwise record actual rejected code in the baseline receiver without calibrating candidate behavior.",
+  "targets_policy": "targets are operation refusals after successful Source checking,not source admission failures. A failed target must publish no new products/maps and preserve existing files.",
+  "cases": [
+    {
+      "id": "read-direct",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub run(view input:Words,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "read-empty",
+        "read-zero",
+        "read-first",
+        "read-last",
+        "read-missing",
+        "read-max-source-index",
+        "read-outside-source-index",
+        "read-max-core-index",
+        "read-high-bit",
+        "read-max-word",
+        "read-nonzero-origin",
+        "read-origin-first-wide",
+        "read-origin-final",
+        "read-origin-missing"
+      ]
+    },
+    {
+      "id": "read-byte-result",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..255;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub run(view input:Words,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "read-narrow-unselected-wide",
+        "read-narrow-selected-wide"
+      ]
+    },
+    {
+      "id": "count-direct",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\ncount_words(view words:Words)->Reply;\npub run(view input:Words)->Reply{return count_words(input);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "count-empty",
+        "count-empty-at-end",
+        "count-raw-wide",
+        "count-origin"
+      ]
+    },
+    {
+      "id": "count-small-result",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..1;\npub sum Reply {Err,Ok(V)}\ncount_words(view words:Words)->Reply;\npub run(view input:Words)->Reply{return count_words(input);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "count-narrow-result"
+      ]
+    },
+    {
+      "id": "retry-direct",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nretry_cap(view intervals:Words,attempt:I)->Reply;\npub run(view input:Words,attempt:I)->Reply{return retry_cap(input,attempt);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "retry-first",
+        "retry-second",
+        "retry-final",
+        "retry-reuse-final",
+        "retry-max-source-attempt",
+        "retry-max-core-attempt",
+        "retry-empty",
+        "retry-wide"
+      ]
+    },
+    {
+      "id": "inspect-raw-other",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\ninspect_other(view words:Words)->Reply;\npub run(view input:Words)->Reply{return inspect_other(input);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "inspect-unselected-wide",
+        "inspect-max-word",
+        "inspect-missing"
+      ]
+    },
+    {
+      "id": "fault-direct",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nfault_read(view words:Words,mode:I)->Reply;\npub run(view input:Words,mode:I)->Reply{return fault_read(input,mode);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "fault-ordinary-success",
+        "fault-ordinary-refusal",
+        "fault-live-span",
+        "fault-empty-span"
+      ]
+    },
+    {
+      "id": "ordinary-error-payload",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..255;\npub sum Reply {Err(V),Ok(V)}\nreport_error(view words:Words)->Reply;\npub run(view input:Words)->Reply{return report_error(input);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "error-zero",
+        "error-seven",
+        "error-wide",
+        "error-empty"
+      ],
+      "observation_note": "Reuse only prospective Source observations;direct-host error words are separately corrected in observation-corrections.json."
+    },
+    {
+      "id": "ignore-success-guard",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..255;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub run(view input:Words,index:I)->Bool{ignored:=read_at(input,index);return true;}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "ignore-wide-success",
+        "ignore-valid-success"
+      ]
+    },
+    {
+      "id": "ignore-error-guard",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..255;\npub sum Reply {Err(V),Ok(V)}\nreport_error(view words:Words)->Reply;\npub run(view input:Words)->Bool{ignored:=report_error(input);return true;}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "ignore-wide-error"
+      ]
+    },
+    {
+      "id": "whole-root-helper",
+      "files": {
+        "source.vive": "module word_helpers;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\nkeep(view words:Words,index:I)->Reply{return read_at(words,index);}\npub run(view input:Words,index:I)->Reply{return keep(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "read-empty",
+        "read-first",
+        "read-nonzero-origin",
+        "read-high-bit"
+      ]
+    },
+    {
+      "id": "nested-whole-root-helpers",
+      "files": {
+        "source.vive": "module word_helpers;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\ninner(view words:Words,index:I)->Reply{return read_at(words,index);}\nouter(view words:Words,index:I)->Reply{return inner(words,index);}\npub run(view input:Words,index:I)->Reply{return outer(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "read-last",
+        "read-origin-final",
+        "read-origin-missing"
+      ]
+    },
+    {
+      "id": "imported-whole-root-helper",
+      "files": {
+        "source.vive": "module word_client;import lib.reader as r;pub run(view input:Words,index:r.I)->r.Reply{return r.keep(input,index);}\n",
+        "lib/reader.vive": "module lib.reader;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub keep(view words:Words,index:I)->Reply{return read_at(words,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "read-nonzero-origin",
+        "read-origin-first-wide",
+        "read-missing"
+      ]
+    },
+    {
+      "id": "imported-retry-helper",
+      "files": {
+        "source.vive": "module retry_client;import lib.schedule as s;pub run(view input:Words,attempt:s.I)->s.Reply{return s.keep(input,attempt);}\n",
+        "lib/schedule.vive": "module lib.schedule;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nretry_cap(view intervals:Words,attempt:I)->Reply;\npub keep(view words:Words,attempt:I)->Reply{return retry_cap(words,attempt);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [
+        "retry-empty",
+        "retry-reuse-final",
+        "retry-wide"
+      ]
+    },
+    {
+      "id": "unused-root",
+      "files": {
+        "source.vive": "module word_unused;pub run(view input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "literal_observations": [
+        {
+          "id": "empty-unused",
+          "backing": [],
+          "begin": 0,
+          "end": 0,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "wide-unused",
+          "backing": [
+            18446744073709551615,
+            9223372036854775808
+          ],
+          "begin": 0,
+          "end": 2,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        }
+      ],
+      "targets": [
+        {
+          "operation": "emit-core",
+          "candidate": {
+            "status": "rejected",
+            "code": "S_VIEW"
+          },
+          "reason": "Standalone scalar entry cannot supply a span."
+        },
+        {
+          "operation": "run",
+          "candidate": {
+            "status": "rejected",
+            "code": "S_VIEW"
+          },
+          "reason": "Source check succeeds but the standalone scalar runtime has no span host input."
+        },
+        {
+          "operation": "build",
+          "candidate": {
+            "status": "rejected",
+            "code": "S_VIEW"
+          },
+          "reason": "Standalone target must refuse before products."
+        },
+        {
+          "operation": "emit-core-exports",
+          "candidate": {
+            "status": "rejected",
+            "code": "S_EXPORT_GROUP"
+          },
+          "reason": "Grouped pure scalar/copyable exports do not admit span inputs."
+        }
+      ]
+    },
+    {
+      "id": "provider-free-helper",
+      "files": {
+        "source.vive": "module word_pure;keep(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "literal_observations": [
+        {
+          "id": "empty-unused",
+          "backing": [],
+          "begin": 0,
+          "end": 0,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "wide-unused",
+          "backing": [
+            18446744073709551615,
+            9223372036854775808
+          ],
+          "begin": 0,
+          "end": 2,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "provider-free-import",
+      "files": {
+        "source.vive": "module pure_client;import lib.keep as k;pub run(view input:Words)->Bool{return k.keep(input);}\n",
+        "lib/keep.vive": "module lib.keep;pub keep(view words:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "literal_observations": [
+        {
+          "id": "empty-unused",
+          "backing": [],
+          "begin": 0,
+          "end": 0,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "wide-unused",
+          "backing": [
+            18446744073709551615,
+            9223372036854775808
+          ],
+          "begin": 0,
+          "end": 2,
+          "inputs": [],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "unreachable-word-helper",
+      "files": {
+        "source.vive": "module word_unreachable;pub domain N=0..9;unused(view words:Words)->Bool{return true;}pub run(value:N)->N{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "expected_check_profile": "scalar-0-readonly-words",
+      "selected_entry_note": "Selected API/emission stays scalar;whole-unit check sees the declared unused word view.",
+      "literal_observations": [
+        {
+          "id": "scalar-entry",
+          "inputs": [
+            7
+          ],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "unreachable-word-prototype",
+      "files": {
+        "source.vive": "module word_unreachable_proto;\npub domain I=0..4294967295;\npub sum Reply {Err,Ok(I)}\nread_at(view words:Words,index:I)->Reply;\npub run(value:I)->I{return value;}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "expected_check_profile": "scalar-0-readonly-words",
+      "selected_entry_note": "The unused prototype must check without making the selected scalar entry a span ABI."
+    },
+    {
+      "id": "word-root-with-nominal-Bytes",
+      "files": {
+        "source.vive": "module word_nominal_bytes;pub domain Bytes=0..9;pub run(view input:Words,value:Bytes)->Bytes{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "literal_observations": [
+        {
+          "id": "raw-wide-nominal-value",
+          "backing": [
+            18446744073709551615
+          ],
+          "begin": 0,
+          "end": 1,
+          "inputs": [
+            7
+          ],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "word-root-with-lowercase-word-domain",
+      "files": {
+        "source.vive": "module word_nominal_word;pub domain word=0..9;pub run(view input:Words,value:word)->word{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "literal_observations": [
+        {
+          "id": "lowercase-nominal-value",
+          "backing": [
+            256
+          ],
+          "begin": 0,
+          "end": 1,
+          "inputs": [
+            7
+          ],
+          "source": {
+            "outcome": "ok",
+            "payload": [
+              7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "nominal-Words-domain",
+      "files": {
+        "source.vive": "module nominal_word_domain;pub domain Words=0..9;pub run(value:Words)->Words{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "nominal-Words-sum",
+      "files": {
+        "source.vive": "module nominal_word_sum;pub domain N=0..9;pub sum Words {Err,Ok(N)}pub run(value:Words)->Words{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "imported-nominal-Words-domain",
+      "files": {
+        "source.vive": "module nominal_client;import lib.units as u;pub run(value:u.Words)->u.Words{return value;}\n",
+        "lib/units.vive": "module lib.units;pub domain Words=0..9;\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "imported-nominal-Words-sum",
+      "files": {
+        "source.vive": "module nominal_sum_client;import lib.units as u;pub run(value:u.Words)->u.Words{return value;}\n",
+        "lib/units.vive": "module lib.units;pub domain N=0..9;pub sum Words {Err,Ok(N)}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "old-Bytes-root",
+      "files": {
+        "source.vive": "module old_byte_root;pub run(view input:Bytes)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-bytes",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "old-Bytes-helper",
+      "files": {
+        "source.vive": "module old_byte_helper;keep(view input:Bytes)->Bool{return true;}pub run(view input:Bytes)->Bool{return keep(input);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-bytes",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "old-Bytes-with-nominal-Words",
+      "files": {
+        "source.vive": "module old_byte_named_word;pub domain Words=0..9;pub run(view input:Bytes,value:Words)->Words{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-bytes",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "old-Bytes-with-imported-Words",
+      "files": {
+        "source.vive": "module old_byte_import;import lib.units as u;pub run(view input:Bytes,value:u.Words)->u.Words{return value;}\n",
+        "lib/units.vive": "module lib.units;pub domain Words=0..9;\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-bytes",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "old-scalar",
+      "files": {
+        "source.vive": "module old_scalar;pub domain N=0..9;pub run(value:N)->N{return value;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "checked"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "observation_ids": [],
+      "preserve_api_from_baseline": true,
+      "preserve_emission_from_baseline": true,
+      "check_again_with_unused_provider": true
+    },
+    {
+      "id": "local-nominal-Words-with-imported-builtin",
+      "files": {
+        "source.vive": "module lexical_nominal;import lib.reader as r;pub domain Words=0..9;pub run(value:Words)->Words{return value;}\n",
+        "lib/reader.vive": "module lib.reader;pub keep(view input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "expected_check_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "reason": "The root module nominal must not suppress an imported module builtin;selected entry stays scalar."
+    },
+    {
+      "id": "builtin-Words-with-imported-nominal-Words",
+      "files": {
+        "source.vive": "module lexical_builtin;import lib.units as u;pub run(view input:Words,value:u.Words)->u.Words{return value;}\n",
+        "lib/units.vive": "module lib.units;pub domain Words=0..9;\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-words",
+      "observation_ids": [],
+      "reason": "An imported nominal must not shadow the root module builtin or lose its own nominal identity."
+    },
+    {
+      "id": "missing-view",
+      "files": {
+        "source.vive": "module no_word_view;pub run(input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "A builtin Words root requires explicit view access."
+    },
+    {
+      "id": "writable-root",
+      "files": {
+        "source.vive": "module writable_word;pub run(edit input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Words does not grant mutation."
+    },
+    {
+      "id": "consuming-root",
+      "files": {
+        "source.vive": "module consuming_word;pub run(take input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "A host-borrowed Words root cannot transfer ownership."
+    },
+    {
+      "id": "two-word-roots",
+      "files": {
+        "source.vive": "module two_words;pub run(view left:Words,view right:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "First profile admits at most one incoming span root per function."
+    },
+    {
+      "id": "mixed-root-parameters",
+      "files": {
+        "source.vive": "module mixed_words;pub run(view words:Words,view bytes:Bytes)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Both builtin view kinds occur in the checked Surface graph."
+    },
+    {
+      "id": "mixed-disjoint-public-entries",
+      "files": {
+        "source.vive": "module mixed_entries;pub run(view words:Words)->Bool{return true;}pub byte_entry(view bytes:Bytes)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Whole-graph restriction includes disjoint public entries;selection cannot bypass it."
+    },
+    {
+      "id": "mixed-disjoint-select-byte-entry",
+      "files": {
+        "source.vive": "module mixed_entries;pub run(view words:Words)->Bool{return true;}pub byte_entry(view bytes:Bytes)->Bool{return true;}\n"
+      },
+      "entry": "byte_entry",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Selecting the Byte entry still checks the mixed graph."
+    },
+    {
+      "id": "mixed-unreachable-helper",
+      "files": {
+        "source.vive": "module mixed_unreachable;unused(view bytes:Bytes)->Bool{return true;}pub run(view words:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "An unused Source helper still belongs to the checked graph."
+    },
+    {
+      "id": "mixed-imported-unreachable-helper",
+      "files": {
+        "source.vive": "module mixed_import;import lib.unused as u;pub run(view words:Words)->Bool{return true;}\n",
+        "lib/unused.vive": "module lib.unused;pub keep(view bytes:Bytes)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Imported/unreachable Source declarations are included;Core declaration neighbors alone are not."
+    },
+    {
+      "id": "mixed-unused-prototype",
+      "files": {
+        "source.vive": "module mixed_prototype;pub domain N=0..9;pub sum Reply {Err,Ok(N)}unused(view bytes:Bytes)->Reply;pub run(view words:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Whole-graph mixture preflight precedes provider binding.",
+      "secondary_binding": "Unrun:the unused prototype is intentionally not supplied by the frozen provider;clean helper/disjoint/import cases separately isolate mixture admission."
+    },
+    {
+      "id": "window-on-Words",
+      "files": {
+        "source.vive": "module word_window;keep(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input[0..1]);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "The existing window syntax remains specific to Bytes;Words is whole-root-only."
+    },
+    {
+      "id": "store-Word-root",
+      "files": {
+        "source.vive": "module word_store;pub run(view input:Words)->Bool{saved:=input;return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "A borrowed root cannot become a local value."
+    },
+    {
+      "id": "typed-store-Word-root",
+      "files": {
+        "source.vive": "module word_typed_store;pub run(view input:Words)->Bool{saved:Words:=input;return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "An explicit annotation cannot grant view storage."
+    },
+    {
+      "id": "rebind-Word-root",
+      "files": {
+        "source.vive": "module word_rebind;pub run(view input:Words)->Bool{input=input;return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "An incoming root cannot be rebound even to itself."
+    },
+    {
+      "id": "return-Word-root",
+      "files": {
+        "source.vive": "module word_return;pub run(view input:Words)->Words{return input;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "observation_ids": [],
+      "reason": "Words is not a supported result value type,matching the existing Bytes result boundary."
+    },
+    {
+      "id": "Word-outcome-field",
+      "files": {
+        "source.vive": "module word_field;pub sum Reply {Err,Ok(Words)}pub run(view input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "observation_ids": [],
+      "reason": "Words is not a scalar/copyable outcome payload."
+    },
+    {
+      "id": "convert-Word-root",
+      "files": {
+        "source.vive": "module word_convert;pub domain N=0..9;pub run(view input:Words)->N{return N(input);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "A raw span root cannot be converted to a scalar."
+    },
+    {
+      "id": "infer-private-root",
+      "files": {
+        "source.vive": "module word_infer;keep(input)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "Private inference must not invent a view parameter."
+    },
+    {
+      "id": "infer-private-view-type",
+      "files": {
+        "source.vive": "module word_infer_type;keep(view input)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "An access mode alone cannot infer the Words type."
+    },
+    {
+      "id": "infer-public-root",
+      "files": {
+        "source.vive": "module word_public_infer;pub run(view input)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_SIGNATURE"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_SIGNATURE"
+      },
+      "observation_ids": [],
+      "reason": "Public parameters keep explicit contracts."
+    },
+    {
+      "id": "infer-Core-prototype",
+      "files": {
+        "source.vive": "module word_proto_infer;\npub domain I=0..4294967295;\npub sum Reply {Err,Ok(I)}read_at(words,index:I)->Reply;pub run(view input:Words,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_SIGNATURE"
+      },
+      "observation_ids": [],
+      "reason": "Core binding prototypes keep explicit parameter contracts."
+    },
+    {
+      "id": "narrow-generic-Words",
+      "files": {
+        "source.vive": "module word_domain_span;pub domain N=0..9;pub run(view input:Words[N])->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "observation_ids": [],
+      "reason": "No semantic-domain span or generic type application is admitted."
+    },
+    {
+      "id": "bracket-word-type",
+      "files": {
+        "source.vive": "module word_bracket;pub run(view input:[word])->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "observation_ids": [],
+      "reason": "The leading bracket type grammar is not selected."
+    },
+    {
+      "id": "generic-word-function",
+      "files": {
+        "source.vive": "module word_generic;pub run[T](view input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "observation_ids": [],
+      "reason": "Source polymorphism remains outside this profile."
+    },
+    {
+      "id": "resource-mixture",
+      "files": {
+        "source.vive": "module word_resource;resource Handle;pub run(view input:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "The initial word-span profile excludes resource declarations."
+    },
+    {
+      "id": "nominal-Words-view",
+      "files": {
+        "source.vive": "module nominal_view;pub domain Words=0..9;pub run(view value:Words)->Bool{return true;}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "observation_ids": [],
+      "reason": "A declared Words domain stays a scalar;view must not force builtin recognition."
+    },
+    {
+      "id": "numeric-instead-of-root",
+      "files": {
+        "source.vive": "module numeric_root;pub domain N=0..9;keep(view input:Words)->Bool{return true;}pub run(value:N)->Bool{return keep(value);}\n"
+      },
+      "entry": "run",
+      "provider": false,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "observation_ids": [],
+      "reason": "A numeric word is not an incoming span descriptor."
+    },
+    {
+      "id": "Core-span-as-scalar",
+      "files": {
+        "source.vive": "module wrong_scalar_kind;\npub domain I=0..4294967295;\npub sum Reply {Err,Ok(I)}read_at(words:I,index:I)->Reply;pub run(value:I,index:I)->Reply{return read_at(value,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "observation_ids": [],
+      "reason": "The frozen Core read_at needs a span;scalar transport cannot erase that kind."
+    },
+    {
+      "id": "Core-span-as-Bytes",
+      "files": {
+        "source.vive": "module wrong_byte_kind;\npub domain I=0..4294967295;\npub sum Reply {Err,Ok(I)}read_at(view words:Bytes,index:I)->Reply;pub run(view input:Bytes,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "observation_ids": [],
+      "reason": "A Core span cannot bind to a Source Bytes root."
+    },
+    {
+      "id": "Core-Bytes-as-Words",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub run(view input:Words,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "observation_ids": [],
+      "reason": "The checked fixture provider has kind:bytes,not span.",
+      "provider_src": "proc read_at in words:bytes index:word value?:word ok = value err =\n  bytes.load value words index ?\n  return ok\nend\n"
+    },
+    {
+      "id": "Core-word-as-Words",
+      "files": {
+        "source.vive": "module word_source;\npub domain I=0..4294967295;\npub domain V=0..4294967295;\npub sum Reply {Err,Ok(V)}\nread_at(view words:Words,index:I)->Reply;\npub run(view input:Words,index:I)->Reply{return read_at(input,index);}\n"
+      },
+      "entry": "run",
+      "provider": true,
+      "baseline": {
+        "status": "rejected"
+      },
+      "candidate": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "observation_ids": [],
+      "reason": "The checked fixture provider has kind:word,not span.",
+      "provider_src": "proc read_at in words:word index:word value?:word ok = value err =\n  set value words\n  return ok\nend\n"
+    }
+  ],
+  "authoring_probe": {
+    "kind": "in-memory-parser-only",
+    "compiler_source": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
+    "parsed_modules": 68,
+    "intentional_parser_refusals": [
+      {
+        "case": "infer-public-root",
+        "file": "source.vive",
+        "code": "S_SIGNATURE"
+      },
+      {
+        "case": "narrow-generic-Words",
+        "file": "source.vive",
+        "code": "S_UNSUPPORTED"
+      },
+      {
+        "case": "bracket-word-type",
+        "file": "source.vive",
+        "code": "S_SYNTAX"
+      },
+      {
+        "case": "generic-word-function",
+        "file": "source.vive",
+        "code": "S_UNSUPPORTED"
+      }
+    ],
+    "semantic_checking": "unrun",
+    "Core_or_native_execution": "unrun"
+  }
+}
