@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "profile": "read-contract-post-model-holdouts-1",
+  "status": "frozen-after-baseline-model-before-holdout-execution",
+  "provenance": "Two additive controls suggested by Astra after static review of the baseline model; not blinded holdouts or preimplementation baseline cases. Original cases.json is unchanged.",
+  "baseline_freeze": "cb4c9c6ac",
+  "baseline_model": "71209276d6552749cb083d42c56c3f1335cbcf16",
+  "policies": ["snapshot", "place", "stable-shallow"],
+  "states": {
+    "relinked-cell101": {"word": 7, "link": "cell-B", "cell-A": 101, "cell-B": 200, "unrelated": 19}
+  },
+  "answers": {
+    "same-value-write": {"accepted": true, "reason": null, "observations": [["read:inline", 7], ["read:inline", 7]], "writes": [["word", 7]], "state": "initial"},
+    "captured-cell": {"accepted": true, "reason": null, "observations": [["read-loan", 101]], "writes": [["link", "cell-B"], ["cell-A", 101]], "state": "relinked-cell101"}
+  },
+  "cases": [
+    {
+      "id": "VCREAD-016-same-value-write",
+      "program": [["bind"], ["call"], ["read", "inline"], ["write", "callback", "word", 7], ["read", "inline"], ["return"]],
+      "expected": {"snapshot": "same-value-write", "place": "same-value-write", "stable-shallow": "unstable"}
+    },
+    {
+      "id": "VCREAD-017-captured-pointee-origin",
+      "program": [["bind"], ["call"], ["escape", "pointee", "result"], ["return"], ["write", "after", "link", "cell-B"], ["write", "after", "cell-A", 101], ["read-loan"]],
+      "expected": {"snapshot": "captured-cell", "place": "captured-cell", "stable-shallow": "captured-cell"}
+    }
+  ],
+  "required_mutations": ["result-loan-follows-link", "allow-same-value-write"]
+}
