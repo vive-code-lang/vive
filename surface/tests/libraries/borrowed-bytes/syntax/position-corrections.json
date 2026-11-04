@@ -1,0 +1,31 @@
+{
+  "status": "diagnostic-correction-after-current-baseline-failure",
+  "original_freeze": "fcee7257d",
+  "corrections": [
+    {
+      "corpus": "literal-positions.json",
+      "case": "negative-position",
+      "phases": ["baseline", "candidate"],
+      "old_code": "S_SYNTAX",
+      "new_code": "S_UNSUPPORTED",
+      "reason": "The existing parser recognizes unary minus and explicitly rejects signed unary operations in scalar-0. Preserve that diagnostic; the source remains refused in both phases."
+    }
+  ],
+  "observed": {
+    "receiver": "ba3ab8cc2",
+    "completed_source_cases_before_failure": 27,
+    "actual_core_admissions_before_failure": 12,
+    "failing_command": "literal-positions-negative-position-check",
+    "exit_code": 2,
+    "diagnostic": {
+      "code": "S_UNSUPPORTED",
+      "message": "signed unary operations are outside scalar-0",
+      "line": 6,
+      "column": 77,
+      "source": "source.vive"
+    }
+  },
+  "runtime_oracles_changed": false,
+  "admission_changed": false,
+  "limits": "The first receiver remains failed. This corrects a mistaken diagnostic expectation, not a value/refusal oracle or language behavior. Complete current qualification must run afresh."
+}

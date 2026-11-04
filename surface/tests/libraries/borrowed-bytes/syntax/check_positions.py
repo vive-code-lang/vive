@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--freeze', required=True)
+    parser.add_argument('--diagnostic-freeze', required=True)
     args = parser.parse_args()
     out, lake = args.artifacts.resolve(), args.lake.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -26,6 +27,7 @@ def main():
     revision = git('rev-parse', 'HEAD')
     build = git('rev-parse', args.core_tools_built_from)
     freeze = git('rev-parse', args.freeze)
+    diagnostic_freeze = git('rev-parse', args.diagnostic_freeze)
     guarded = ['core', 'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT))]
 
     def unchanged():
@@ -39,9 +41,14 @@ def main():
         frozen = subprocess.check_output(
             ['git', 'show', freeze + ':' + str(path.relative_to(ROOT))], cwd=ROOT)
         assert frozen == path.read_bytes(), 'corpus changed after freeze: ' + name
+    correction_path = HERE / 'position-corrections.json'
+    assert subprocess.check_output(['git', 'show', diagnostic_freeze + ':' +
+        str(correction_path.relative_to(ROOT))], cwd=ROOT) == correction_path.read_bytes()
+    corrections = json.loads(correction_path.read_text())['corrections']
     report = dict(status='running', route='literal-position-current-admission-v1',
                   source_revision=revision, core_tools_built_from=build,
-                  contract_freeze=freeze, runtime_execution=False,
+                  contract_freeze=freeze, diagnostic_freeze=diagnostic_freeze,
+                  runtime_execution=False,
                   commands=[], cases=[], core_admissions=0,
                   limits='Current public check/emission and actual Core admission only; '
                          'no Reference/native execution or candidate qualification.')
@@ -94,7 +101,12 @@ def main():
                 source = folder / 'source.vive'
                 source.write_text(case['source'])
                 original = source.read_bytes(), source.stat().st_mode
-                expected = case['baseline']
+                expected = dict(case['baseline'])
+                for correction in corrections:
+                    if correction['corpus'] == name and correction['case'] == case['id']:
+                        assert 'baseline' in correction['phases']
+                        assert expected == dict(status='rejected', code=correction['old_code'])
+                        expected['code'] = correction['new_code']
                 code = 0 if expected['status'] == 'checked' else 2
                 prefix = group + '-' + case['id']
                 reply = json.loads(run(prefix + '-check',
@@ -123,7 +135,8 @@ def main():
                 assert (source.read_bytes(), source.stat().st_mode) == original
                 assert not list(folder.glob('.*.tmp'))
                 report['cases'].append(dict(corpus=name, id=case['id'], source=case['source'],
-                                            expected=expected, products=products))
+                                            frozen_expected=case['baseline'], expected=expected,
+                                            products=products))
                 save()
         unchanged()
         report['status'] = 'passed-current-admission-only'

@@ -71,12 +71,17 @@ directory and a recorded build whose Core sources match:
 ```sh
 .venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/check_positions.py \
   --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
-  --freeze fcee7257d --artifacts .local/positions-current
+  --freeze fcee7257d --diagnostic-freeze DIAGNOSTIC_FREEZE \
+  --artifacts .local/positions-current
 ```
 
 It checks both provider models, all frozen current Source successes/refusals,
 inline/shared emission, refused product absence and actual emitted Core admission.
 It executes neither Reference nor native code and does not enable the candidate.
+The [explicit diagnostic correction](position-corrections.json) preserves the
+initial failed receiver: unary minus is recognized but unsupported (`S_UNSUPPORTED`),
+rather than unrecognized syntax. Freeze that correction at the supplied Git
+revision. The original corpus and every literal runtime answer remain unchanged.
 
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
