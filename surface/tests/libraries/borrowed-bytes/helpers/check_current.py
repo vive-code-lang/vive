@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 CORE = ROOT/'core'
 FREEZE = '77a1a8cae'
+ADDITIONS_FREEZE = 'ff302f42d'
 
 
 def require(condition, message):
@@ -34,7 +35,7 @@ def main():
     guarded = ['core', 'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT))]
     report = dict(status='running', phase=args.phase, source_revision=revision,
                   core_tools_built_from=build, freeze_commit=FREEZE, runtime_execution=False,
-                  commands=[], cases=[], provider_admissions=0, emitted_core_admissions=0,
+                  commands=[], cases=[], raw_controls=[], nominal_controls=[], provider_admissions=0, emitted_core_admissions=0,
                   limits='Source check/emission and Core admission only;no Reference/native or edit/host qualification.')
 
     def norm(value):
@@ -60,12 +61,15 @@ def main():
     try:
         unchanged()
         require(not git('diff', build, revision, '--', 'core'), 'Core differs from tool build')
-        for name in ('cases.json', 'ordering.json', 'provider.vive'):
+        for name in ('cases.json', 'ordering.json', 'provider.vive', 'additions.json'):
             path = HERE/name
-            frozen = subprocess.check_output(['git', 'show', FREEZE+':'+path.relative_to(ROOT).as_posix()], cwd=ROOT)
+            freeze = ADDITIONS_FREEZE if name == 'additions.json' else FREEZE
+            frozen = subprocess.check_output(['git', 'show', freeze+':'+path.relative_to(ROOT).as_posix()], cwd=ROOT)
             require(frozen == path.read_bytes(), 'changed frozen input: '+name)
         values = json.loads((HERE/'cases.json').read_text())
         ordering = json.loads((HERE/'ordering.json').read_text())
+        additions = json.loads((HERE/'additions.json').read_text())
+        report['additional_freeze'] = ADDITIONS_FREEZE
         providers = [('values', HERE/'provider.vive')]
         for kind in ('native', 'reference'):
             path = out/(kind+'-provider.vive'); path.write_text(ordering[kind+'_provider'])
@@ -73,10 +77,22 @@ def main():
         for name, provider in providers:
             run(name+'-provider-admission', [CORE/'.lake/build/bin/vive', 'check', provider])
             report['provider_admissions'] += 1
+        interfaces = {name: json.loads(run(name+'-interface',
+            [CORE/'.lake/build/bin/declarations', provider]).stdout) for name, provider in providers}
+        sys.path.insert(0, str(ROOT))
+        from surface.compiler.core_calls import CoreLibrary
+        from surface.compiler.frontend import Checked, Diagnostic
+        from surface.compiler.profiles import SourceProfile
         campaigns = [('values', values['cases'], providers[0][1]),
                      ('ordering-native', ordering['cases'], providers[1][1]),
                      ('ordering-reference', ordering['cases'], providers[2][1])]
+        campaigns += [('additional-values', [c for c in additions['cases'] if c['provider']=='values'], providers[0][1]),
+                      ('additional-native', [c for c in additions['cases'] if c['provider']=='ordering'], providers[1][1]),
+                      ('additional-reference', [c for c in additions['cases'] if c['provider']=='ordering'], providers[2][1])]
         for group, cases, provider in campaigns:
+            provider_name = next(name for name, path in providers if path == provider)
+            raw_library = CoreLibrary(provider, interfaces[provider_name], out,
+                experimental_word_outcomes=True, experimental_byte_views=True)
             for case in cases:
                 label = group+'-'+case['id']
                 source = out/(label+'.surface.vive'); source.write_text(case['source'])
@@ -102,7 +118,24 @@ def main():
                                 'refused emission published products')
                 report['cases'].append(dict(group=group, id=case['id'], admitted=admitted,
                                              code=None if admitted else expected['code']))
+                if case['id'] == 'whole-root-control':
+                    control = Checked(case['source'], raw_library, source_profile=SourceProfile.CONTROL)
+                    report['raw_controls'].append(dict(group=group, id=case['id'], admitted=True,
+                                                       profile=control.api('run')['profile']))
+                else:
+                    try:
+                        Checked(case['source'], raw_library, source_profile=SourceProfile.CONTROL)
+                    except Diagnostic as error:
+                        require(error.code == 'S_VIEW', 'raw control changed its refusal: '+str(error))
+                        report['raw_controls'].append(dict(group=group, id=case['id'], admitted=False, code=error.code))
+                    else: raise RuntimeError('raw control unexpectedly admitted a helper window')
                 unchanged(); save()
+        identity = additions['preservation']['declared_Bytes']
+        for normal in (False, True):
+            library = CoreLibrary.for_source(providers[0][1], interfaces['values'], out) if normal else None
+            value = Checked(identity['source'], library, source_profile=SourceProfile.READONLY_BYTES if normal else SourceProfile.CONTROL)
+            require(value.api('run')['profile'] == identity['api_profile'], 'nominal Bytes changed identity')
+            report['nominal_controls'].append(dict(normal=normal, profile=value.api('run')['profile']))
         report['status'] = 'passed'; unchanged(); save()
         print('PASS:', len(report['cases']), 'Source/provider cases;', report['emitted_core_admissions'],
               'emitted Core admissions;no runtime execution')
