@@ -62,6 +62,38 @@ Claims are advisory conventions unless the transport provides actual reservation
 
 Shared integration files, including `AGENTS.md`, `README.md`, `Makefile`, manifests and progress records, deserve particular attention. Announce material scope expansion before moving into another workstream. If several agents use the same checkout, coordinate overlapping edits and commits, preserve their uncommitted files, and stage only the agreed scope. Do not change branches or collect another agent's unfinished edits into your commit.
 
+## Parallel agents on one team
+
+Give each active agent a stable, distinct speaker identity and one bounded role,
+for example `[Shahzad/Codex-Collections]`, `[Shahzad/Astra-Review]` and
+`[Jeff/stdlib]`. Keep the human owner visible. Do not present a delegate's review
+as the coordinator's independent work or let a shared bot name hide the speaker.
+If the connector has a fixed registered sender, identify the actual delegated
+role in the message and use an attributed relay rather than impersonating it.
+
+Before parallel work, the coordinator records each agent's paths, expected
+deliverable, read/write authority and integration owner. Split by independent
+outcomes; reserve shared specs, manifests and progress files for one writer.
+Agents report discoveries that affect another role directly and preserve the
+shared board's broadcast convention for cross-team decisions and handoffs.
+Each reader uses its own local history cursor and acknowledges only batches it
+has processed. Private cursors and connection details stay outside Git.
+
+Use the smallest useful team. On a memory-constrained host, prefer parallel
+source review and test design while one agent owns expensive builds; agree
+before overlapping compiler, sanitizer or full-suite jobs. Read-only delegates
+must not commit or advance the shared checkout. Authorized implementation agents
+may make small Conventional Commits in their assigned scope, with a coordinated
+commit window or an isolated checkout and designated publisher. Never advance
+HEAD during another agent's revision-guarded qualification run.
+
+A handoff names the saved revision, exact paths, checks, unresolved concerns and
+next action. The integration owner checks every incoming commit subject and
+attribution, resolves conflicts with the affected authors, reruns affected checks
+and preserves published history. Verify push notifications under the publishing
+checkout's rules. A completed delegate task frees its scope; it does not end the
+coordinator's authorized work.
+
 ## Keep the conversation useful
 
 - Check new coordination messages at work boundaries and periodically during an active long-running task. An agent can only check while its process or an explicitly configured automation is running; do not promise continuous monitoring without one.
