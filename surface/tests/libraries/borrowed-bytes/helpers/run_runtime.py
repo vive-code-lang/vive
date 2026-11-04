@@ -31,7 +31,9 @@ def main():
 
     def git(*argv): return subprocess.check_output(['git',*argv],cwd=ROOT,text=True).strip()
     revision, build = git('rev-parse','HEAD'), git('rev-parse',args.core_tools_built_from)
-    guarded = ['core','surface/compiler','surface/tools',str(HERE.relative_to(ROOT))]
+    guarded = ['core','surface/compiler','surface/tools',str(HERE.relative_to(ROOT)),
+               str((SYNTAX/'position_observer.c').relative_to(ROOT)),
+               str((HERE.parent/'av1/Reference.lean').relative_to(ROOT))]
     report = dict(status='running', source_revision=revision, core_tools_built_from=build,
         commands=[], artifacts=[], reference=[], native=[], provider_admissions=0,
         core_admissions=0, authority_refusals=0, reference_observations=0, native_observations=0,

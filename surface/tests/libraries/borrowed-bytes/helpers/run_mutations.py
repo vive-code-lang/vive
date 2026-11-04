@@ -28,6 +28,14 @@ def main():
     report=dict(status='running',runtime_source=original['source_revision'],source_revision=None,commands=[],controls=[])
     report['source_revision']=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     def norm(v):return str(v).replace(str(out),'$RUN_ROOT').replace(str(baseline),'$RUNTIME_ROOT').replace(str(ROOT),'$VIVE_ROOT')
+    def unchanged():
+        require(subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==report['source_revision'],
+                'HEAD changed during mutation receiver')
+        guarded=['core','surface/compiler','surface/tools',str(HERE.relative_to(ROOT)),
+                 str((SYNTAX/'position_observer.c').relative_to(ROOT)),
+                 str((HERE.parent/'av1/Reference.lean').relative_to(ROOT))]
+        require(not subprocess.check_output(['git','status','--porcelain','--',*guarded],cwd=ROOT,text=True),
+                'guarded sources dirty')
     def save():
         p=out/'report.tmp';p.write_text(norm(json.dumps(report,indent=2))+'\n');p.replace(out/'report.json')
     def run(label,argv,cwd=ROOT):
@@ -56,10 +64,20 @@ def main():
         return json.loads(run(label+'-native',[binary,row['hex'],*scalars,'right']))
     save()
     try:
-        require(not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True),'guarded sources dirty')
+        unchanged()
         require(not subprocess.check_output(['git','diff',original['source_revision'],'HEAD','--','core','surface/compiler'],cwd=ROOT,text=True),'runtime/compiler sources differ')
+        # Baseline products are ignored mutable files. Bind them to the passing receipt.
+        for artifact in original['artifacts']:
+            for receiver in ('native','reference'):
+                path=baseline/artifact['subject']/(receiver+'.vive')
+                recorded=path.read_text().replace(str(baseline),'$RUN_ROOT').replace(str(ROOT),'$VIVE_ROOT')
+                require(recorded==artifact['core_'+receiver], 'baseline Core differs from receipt: '+str(path))
         controls=json.loads((HERE/'runtime-controls.json').read_text())
         values=json.loads((HERE/'cases.json').read_text())['cases'];ordering=json.loads((HERE/'ordering.json').read_text())['cases']
+        frozen_ordering=json.loads((HERE/'ordering.json').read_text())
+        for receiver in ('native','reference'):
+            require((baseline/(receiver+'-provider.vive')).read_text()==frozen_ordering[receiver+'_provider'],
+                    'baseline ordering provider changed')
         for control in controls['core_mutations']:
             case=next(c for c in values if c['id']==control['case']);row=next(r for r in case['observations'] if r['id']==control['observation'])
             directory=out/control['id'];directory.mkdir()
@@ -76,7 +94,7 @@ def main():
             expected=dict(ok=row['ok'],words=row['words'])
             require(reference!=expected,'reference missed admitted mutant')
             require(actual!=expected|{'trace':row.get('trace',[])},'native missed admitted mutant')
-            report['controls'].append(dict(id=control['id'],kind='admitted-Core-mutation',reference=reference,native=actual,expected=expected,detected=True));save()
+            report['controls'].append(dict(id=control['id'],kind='admitted-Core-mutation',reference=reference,native=actual,expected=expected,detected=True));unchanged();save()
         control=controls['source_mutations'][0]
         case=next(c for c in ordering if c['id']==control['case']);row=next(r for r in case['observations'] if r['id']==control['observation'])
         directory=out/control['id'];directory.mkdir()
@@ -92,9 +110,12 @@ def main():
         reference=observe(control['id'],programs['reference'],row,directory)
         actual=native(control['id'],programs['native'],row,directory,3,2,baseline/'native-provider.vive')
         expected=dict(ok=row['ok'],words=row['words']);require(reference==expected,'trace-only control unexpectedly differs in Reference values')
-        require(actual!=expected|{'trace':row['trace']},'native missed ordering-only edit')
+        require(dict(ok=actual['ok'],words=actual['words'])==expected,
+                'trace-only control unexpectedly differs in native values')
+        require(actual['trace']==[2,1,9] and actual['trace']!=row['trace'],
+                'native missed the exact ordering-only edit')
         report['controls'].append(dict(id=control['id'],kind='admitted-source-edit',reference_unchanged=True,native=actual,expected=expected|{'trace':row['trace']},detected=True))
-        report['status']='passed';save();print('PASS: two admitted Core mutants andone admitted trace-only Source edit')
+        unchanged();report['status']='passed';save();print('PASS: two admitted Core mutants and one admitted trace-only Source edit')
     except Exception as error:
         report.update(status='failed',error=str(error));save();print('FAIL:',error,file=sys.stderr);return 1
     return 0
