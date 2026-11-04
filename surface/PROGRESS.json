@@ -2297,7 +2297,27 @@
       ],
       "critical_blockers": [],
       "source_semantics_changed_by_research": false,
-      "limits": "No default,ABI adoption,native proof,performance victory,unique optimum or whole-agent2x. Required versus optional facts,declared variants,marked versus ordinary inputs,and specified lifecycle effects remain distinct."
+      "limits": "No default,ABI adoption,native proof,performance victory,unique optimum or whole-agent2x. Required versus optional facts,declared variants,marked versus ordinary inputs,and specified lifecycle effects remain distinct.",
+      "incoming_integration": {
+        "preserved_upstream": "a8dfe024bb39b8397515fe1864e0052c9985dbe4",
+        "paired_edition": "0.1-draft.78",
+        "contract_revision": 89,
+        "earlier_runtime_receipts_rerun": false
+      },
+      "reader_validation": {
+        "git_base": "4b5395ad18b1c870b01c0be4035865d7b54d968f",
+        "working_tree_changes": [
+          "scripts/build_site.py",
+          "docs/research/value-use-and-call-transport.md",
+          "surface/STATE.md"
+        ],
+        "joint_plan_chromium_layouts": 32,
+        "paired_reader_chromium_layouts": 16,
+        "atlas_pages": 461,
+        "atlas_local_links": 81761,
+        "retained_manifest_entries_verified": 290,
+        "limits": "Selected browser/layout/assets/fonts/overflow and paired reader/offline/keyboard/motion checks;static links and token contrasts. No complete accessibility audit or runtime requalification."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

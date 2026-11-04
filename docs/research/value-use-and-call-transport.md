@@ -6,6 +6,12 @@ reports, failed predictions and evidence remain preserved. The review selects no
 new language default or production ABI.
 [Review record](results/object-model/review.json) · [Controls and limits](object-model-controls.md)
 
+The reviewers' final source pin is `ebbdd6eb9`. Integration also preserves
+Jeff's later native-code audit at `a8dfe024b` and paired draft.78/contract89;
+its new ambient floating instructions do not extend Surface's scalar connector.
+The earlier experiments retain their original pins and were not rerun against
+that incoming audit. Document integration is not native requalification.
+
 Vive should investigate **separate, communicating judgments for data types,
 semantic use and physical transport**. Let agents express their algorithm and
 reusable guarantees. Let checked facts establish legal private transports, and

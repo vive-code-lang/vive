@@ -31,11 +31,16 @@ effects/values). Direct/imported normal tools and zero-scalar-input exports pass
 32 Reference / 192 native observations, six stale and two invalid-edit refusals.
 See the [complete qualification](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension).
 
-All 1,090 Python tests, 226 Core conformance fixtures and thirteen retained
+At that qualification pin, all 1,090 Python tests, 226 Core conformance fixtures and thirteen retained
 position-evidence groups pass. Paired draft.77/contract88 preserves Jeff's
 native-module/assembly capabilities and reviewed source pin `129dfc3d`.
 Core admission/ABI and nonliteral inference are unchanged by the Surface rule;
 the explicit old-refusal supersession retains the raw/internal control.
+
+The subsequent research integration preserves Jeff's native-code audit at
+`a8dfe024b` and paired draft.78/contract89, including typed ambient floating
+instructions. Those instructions add no Surface admission. Earlier byte-runtime
+receipts keep their actual source/tool pins; they are not fresh runs of the audit.
 
 The literal checkpoint and acceptance handoff are published. The subsequent
 [joint object-model review](../docs/research/value-use-and-call-transport.md) is

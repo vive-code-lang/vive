@@ -70,7 +70,13 @@
   ],
   "critical_blockers": [],
   "research_integration_changes_source_semantics": false,
-  "specification_disposition": "No grammar,admission,ABI or shared contract change;paired draft.77/contract88 remains authoritative. Surface literal admission is a separately qualified release.",
+  "specification_disposition": "No grammar,admission,ABI or shared contract change from the research. Final peer review used paired draft.77/contract88; integration preserves incoming draft.78/contract89 and its separate native-code audit. Surface literal admission is a separately qualified release.",
   "evidence_index": "docs/research/object-model-controls.md",
-  "limits": "This record paraphrases completed technical verdicts,not private CLI streams. No default freeze,unique optimum,native theorem,performance victory,whole-agent2x or complete deployment win. Named models do not attest immutable weights."
+  "limits": "This record paraphrases completed technical verdicts,not private CLI streams. No default freeze,unique optimum,native theorem,performance victory,whole-agent2x or complete deployment win. Named models do not attest immutable weights.",
+  "integration_after_final_peer_review": {
+    "preserved_upstream": "a8dfe024bb39b8397515fe1864e0052c9985dbe4",
+    "paired_edition": "0.1-draft.78",
+    "contract_revision": 89,
+    "limits": "Incoming native-code audit preserved;earlier probe and runtime receipts retain their own pins and are not reruns against this audit."
+  }
 }
