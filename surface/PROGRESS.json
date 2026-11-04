@@ -4292,6 +4292,16 @@
         "surface_reference_calls": 393,
         "surface_rust_calls": 393
       }
+    },
+    "test_cleanup": {
+      "source_revision": "11fd45ec508248cb1e0fc3ac56a379a814c674de",
+      "changes": [
+        "Shared fixtures replace dependencies on other test classes and compiler package aliases.",
+        "Word report validation shares corruption checks while retaining every corpus and mutation."
+      ],
+      "surface_python_tests": 1118,
+      "surface_python_skipped": 1,
+      "isolated_fixture_tests": 59
     }
   }
 }
