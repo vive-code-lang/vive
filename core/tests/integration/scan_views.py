@@ -1,5 +1,6 @@
 """Compare the two native scan lowerings at the same mismatch or hit."""
 import os
+import platform
 from pathlib import Path
 import subprocess
 import tempfile
@@ -60,6 +61,12 @@ def main():
             subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-I", CORE / "runtime",
                             "-c", out / (name + ".c"), "-o", obj], check=True)
             objects.extend(["-C", f"link-arg={obj}"])
+        guard_test = out / "order_bounds"
+        arch = ["-mcpu=native"] if platform.machine() in ("arm64", "aarch64") else []
+        subprocess.run([os.environ.get("CC", "cc"), "-O3", *arch, "-I", CORE / "runtime",
+                        out / "order.c", Path(__file__).with_name("order_bounds.c"), "-o", guard_test],
+                       check=True)
+        subprocess.run([guard_test], check=True)
         driver = out / "driver.rs"
         driver.write_text(DRIVER)
         subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "-Awarnings", "-O", driver,

@@ -410,46 +410,55 @@ static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
     return true;
 }
 
-#if defined(VV_BIG_WORD) && defined(VV_APPLE_CLANG_SME2)
-static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
-    uint64_t x, y;
-    (memcpy)(&x, a, sizeof x);
-    (memcpy)(&y, b, sizeof y);
-    if (x == y) return 0;
+#ifdef VV_BIG_WORD
+static inline uint64_t vv_order_load(const uint8_t *p) {
+    uint64_t word;
+    (memcpy)(&word, p, sizeof word);
+    return word;
+}
+
+static inline int vv_order_unequal(uint64_t x, uint64_t y) {
     return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
 }
+
+#ifdef VV_APPLE_CLANG_SME2
+static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
+    uint64_t x = vv_order_load(a), y = vv_order_load(b);
+    return x == y ? 0 : vv_order_unequal(x, y);
+}
+#endif
 #endif
 
-/* Resolve the first word in address order. On the calibrated Arm lowering,
-   fixed-size equality skips short common prefixes without calling libc.
-   Long matching runs amortize the host's bulk call. */
 static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
 #ifdef VV_BIG_WORD
     const size_t w = sizeof(uint64_t);
     if (n >= w) {
-        uint64_t x, y;
-        (memcpy)(&x, a, sizeof x);
-        (memcpy)(&y, b, sizeof y);
-        if (x != y) return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
+        uint64_t x = vv_order_load(a), y = vv_order_load(b);
+        if (x != y) return vv_order_unequal(x, y);
         a += w;
         b += w;
         n -= w;
+#ifdef VV_APPLE_CLANG_SME2
+        if (n >= 128) return (memcmp)(a, b, n);
+        while (n > 2*w) {
+            int first = vv_order_word(a, b);
+            if (first) return first;
+            int second = vv_order_word(a + w, b + w);
+            if (second) return second;
+            a += 2*w;
+            b += 2*w;
+            n -= 2*w;
+        }
+        if (n > w) {
+            int first = vv_order_word(a, b);
+            if (first) return first;
+        }
+        /* The last word ends exactly at the boundary. Any overlap with
+           earlier words consists entirely of bytes already known equal. */
+        return vv_order_word(a + n - w, b + n - w);
+#endif
     }
 #ifdef VV_APPLE_CLANG_SME2
-    while (n >= 2*w) {
-        if ((memcmp)(a, b, 2*w)) break;
-        a += 2*w;
-        b += 2*w;
-        n -= 2*w;
-        if (n >= 128) return (memcmp)(a, b, n);
-    }
-    while (n >= w) {
-        int cmp = vv_order_word(a, b);
-        if (cmp) return cmp;
-        a += w;
-        b += w;
-        n -= w;
-    }
     while (n) {
         if (*a != *b) return (int)*a - (int)*b;
         ++a;
