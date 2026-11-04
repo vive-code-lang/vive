@@ -1,0 +1,5 @@
+{
+  "returncode": 0,
+  "stdout": "std::move alone constructors=0; move construction=1; destructors=2\n",
+  "stderr": ""
+}

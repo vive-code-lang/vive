@@ -1,0 +1,285 @@
+0000000000008430 <semantics::consume>:
+    8430:	48 83 ec 18          	sub    $0x18,%rsp
+    8434:	48 89 7c 24 10       	mov    %rdi,0x10(%rsp)
+    8439:	48 8b 44 24 10       	mov    0x10(%rsp),%rax
+    843e:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    8443:	48 8d 7c 24 10       	lea    0x10(%rsp),%rdi
+    8448:	e8 33 fb ff ff       	call   7f80 <core::ptr::drop_in_place<semantics::Owner>>
+    844d:	48 8b 44 24 08       	mov    0x8(%rsp),%rax
+    8452:	48 83 c4 18          	add    $0x18,%rsp
+    8456:	c3                   	ret
+    8457:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000008460 <compare_borrow>:
+    8460:	48 39 f7             	cmp    %rsi,%rdi
+    8463:	0f 94 c0             	sete   %al
+    8466:	24 01                	and    $0x1,%al
+    8468:	c3                   	ret
+    8469:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+0000000000008470 <compare_local_copy>:
+    8470:	48 89 7c 24 f8       	mov    %rdi,-0x8(%rsp)
+    8475:	48 8d 44 24 f8       	lea    -0x8(%rsp),%rax
+    847a:	48 39 f0             	cmp    %rsi,%rax
+    847d:	0f 94 c0             	sete   %al
+    8480:	24 01                	and    $0x1,%al
+    8482:	c3                   	ret
+    8483:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    848d:	0f 1f 00             	nopl   (%rax)
+
+0000000000008490 <address_then_read>:
+    8490:	48 89 7c 24 f8       	mov    %rdi,-0x8(%rsp)
+    8495:	48 8b 44 24 f8       	mov    -0x8(%rsp),%rax
+    849a:	c3                   	ret
+    849b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+00000000000084a0 <address_to_observer>:
+    84a0:	50                   	push   %rax
+    84a1:	48 89 3c 24          	mov    %rdi,(%rsp)
+    84a5:	48 89 e7             	mov    %rsp,%rdi
+    84a8:	ff 15 62 17 05 00    	call   *0x51762(%rip)        # 59c10 <_GLOBAL_OFFSET_TABLE_+0x470>
+    84ae:	59                   	pop    %rcx
+    84af:	c3                   	ret
+
+00000000000084b0 <read_through_callback>:
+    84b0:	48 83 ec 18          	sub    $0x18,%rsp
+    84b4:	48 89 7c 24 08       	mov    %rdi,0x8(%rsp)
+    84b9:	48 89 34 24          	mov    %rsi,(%rsp)
+    84bd:	e8 ce fa ff ff       	call   7f90 <core::cell::Cell<T>::get>
+    84c2:	48 8b 34 24          	mov    (%rsp),%rsi
+    84c6:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+    84cb:	ff d6                	call   *%rsi
+    84cd:	48 8b 7c 24 08       	mov    0x8(%rsp),%rdi
+    84d2:	e8 b9 fa ff ff       	call   7f90 <core::cell::Cell<T>::get>
+    84d7:	48 89 c2             	mov    %rax,%rdx
+    84da:	48 8b 44 24 10       	mov    0x10(%rsp),%rax
+    84df:	48 83 c4 18          	add    $0x18,%rsp
+    84e3:	c3                   	ret
+    84e4:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    84ee:	66 90                	xchg   %ax,%ax
+
+00000000000084f0 <semantics::mutate_cell>:
+    84f0:	50                   	push   %rax
+    84f1:	48 8d 3d d0 e7 04 00 	lea    0x4e7d0(%rip),%rdi        # 56cc8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x130>
+    84f8:	e8 33 f6 ff ff       	call   7b30 <std::thread::local::LocalKey<T>::with>
+    84fd:	58                   	pop    %rax
+    84fe:	c3                   	ret
+    84ff:	90                   	nop
+
+0000000000008500 <semantics::mutate_cell::{{closure}}>:
+    8500:	50                   	push   %rax
+    8501:	be 08 00 00 00       	mov    $0x8,%esi
+    8506:	e8 95 fa ff ff       	call   7fa0 <core::cell::Cell<T>::set>
+    850b:	58                   	pop    %rax
+    850c:	c3                   	ret
+    850d:	0f 1f 00             	nopl   (%rax)
+
+0000000000008510 <semantics::returned_borrow>:
+    8510:	48 89 f8             	mov    %rdi,%rax
+    8513:	c3                   	ret
+    8514:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    851e:	66 90                	xchg   %ax,%ax
+
+0000000000008520 <semantics::main>:
+    8520:	48 81 ec 38 02 00 00 	sub    $0x238,%rsp
+    8527:	48 c7 44 24 18 11 00 00 00 	movq   $0x11,0x18(%rsp)
+    8530:	48 8b 44 24 18       	mov    0x18(%rsp),%rax
+    8535:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    853a:	48 8b 44 24 18       	mov    0x18(%rsp),%rax
+    853f:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+    8544:	c6 44 24 3e 00       	movb   $0x0,0x3e(%rsp)
+    8549:	48 8d 3d 30 24 05 00 	lea    0x52430(%rip),%rdi        # 5a980 <semantics::CLONES>
+    8550:	0f b6 74 24 3e       	movzbl 0x3e(%rsp),%esi
+    8555:	e8 66 fa ff ff       	call   7fc0 <core::sync::atomic::AtomicUsize::load>
+    855a:	48 8b 54 24 08       	mov    0x8(%rsp),%rdx
+    855f:	48 8b 4c 24 10       	mov    0x10(%rsp),%rcx
+    8564:	48 89 54 24 20       	mov    %rdx,0x20(%rsp)
+    8569:	48 89 4c 24 28       	mov    %rcx,0x28(%rsp)
+    856e:	48 89 44 24 30       	mov    %rax,0x30(%rsp)
+    8573:	48 8d 7c 24 20       	lea    0x20(%rsp),%rdi
+    8578:	48 8d 35 f1 fb 03 00 	lea    0x3fbf1(%rip),%rsi        # 48170 <_fini+0x85c>
+    857f:	e8 4c fc ff ff       	call   81d0 <core::tuple::<impl core::cmp::PartialEq for (V,U,T)>::eq>
+    8584:	a8 01                	test   $0x1,%al
+    8586:	75 30                	jne    85b8 <semantics::main+0x98>
+    8588:	c6 44 24 3f 00       	movb   $0x0,0x3f(%rsp)
+    858d:	48 c7 44 24 40 00 00 00 00 	movq   $0x0,0x40(%rsp)
+    8596:	48 8d 74 24 20       	lea    0x20(%rsp),%rsi
+    859b:	48 8d 15 ce fb 03 00 	lea    0x3fbce(%rip),%rdx        # 48170 <_fini+0x85c>
+    85a2:	48 8d 4c 24 40       	lea    0x40(%rsp),%rcx
+    85a7:	4c 8d 05 22 e7 04 00 	lea    0x4e722(%rip),%r8        # 56cd0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x138>
+    85ae:	0f b6 7c 24 3f       	movzbl 0x3f(%rsp),%edi
+    85b3:	e8 b7 fc ff ff       	call   826f <core::panicking::assert_failed>
+    85b8:	48 8d 7c 24 18       	lea    0x18(%rsp),%rdi
+    85bd:	e8 0e fe ff ff       	call   83d0 <<semantics::Bits as core::clone::Clone>::clone>
+    85c2:	48 89 44 24 70       	mov    %rax,0x70(%rsp)
+    85c7:	48 8b 44 24 70       	mov    0x70(%rsp),%rax
+    85cc:	48 3b 05 05 fc 03 00 	cmp    0x3fc05(%rip),%rax        # 481d8 <_fini+0x8c4>
+    85d3:	74 37                	je     860c <semantics::main+0xec>
+    85d5:	c6 44 24 7f 00       	movb   $0x0,0x7f(%rsp)
+    85da:	48 c7 84 24 80 00 00 00 00 00 00 00 	movq   $0x0,0x80(%rsp)
+    85e6:	48 8d 74 24 70       	lea    0x70(%rsp),%rsi
+    85eb:	48 8d 15 e6 fb 03 00 	lea    0x3fbe6(%rip),%rdx        # 481d8 <_fini+0x8c4>
+    85f2:	48 8d 8c 24 80 00 00 00 	lea    0x80(%rsp),%rcx
+    85fa:	4c 8d 05 e7 e6 04 00 	lea    0x4e6e7(%rip),%r8        # 56ce8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x150>
+    8601:	0f b6 7c 24 7f       	movzbl 0x7f(%rsp),%edi
+    8606:	ff 15 84 18 05 00    	call   *0x51884(%rip)        # 59e90 <_GLOBAL_OFFSET_TABLE_+0x6f0>
+    860c:	bf 17 00 00 00       	mov    $0x17,%edi
+    8611:	e8 1a fe ff ff       	call   8430 <semantics::consume>
+    8616:	48 89 84 24 b0 00 00 00 	mov    %rax,0xb0(%rsp)
+    861e:	48 8b 84 24 b0 00 00 00 	mov    0xb0(%rsp),%rax
+    8626:	48 3b 05 b3 fb 03 00 	cmp    0x3fbb3(%rip),%rax        # 481e0 <_fini+0x8cc>
+    862d:	74 40                	je     866f <semantics::main+0x14f>
+    862f:	c6 84 24 bf 00 00 00 00 	movb   $0x0,0xbf(%rsp)
+    8637:	48 c7 84 24 c0 00 00 00 00 00 00 00 	movq   $0x0,0xc0(%rsp)
+    8643:	48 8d b4 24 b0 00 00 00 	lea    0xb0(%rsp),%rsi
+    864b:	48 8d 15 8e fb 03 00 	lea    0x3fb8e(%rip),%rdx        # 481e0 <_fini+0x8cc>
+    8652:	48 8d 8c 24 c0 00 00 00 	lea    0xc0(%rsp),%rcx
+    865a:	4c 8d 05 9f e6 04 00 	lea    0x4e69f(%rip),%r8        # 56d00 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x168>
+    8661:	0f b6 bc 24 bf 00 00 00 	movzbl 0xbf(%rsp),%edi
+    8669:	ff 15 21 18 05 00    	call   *0x51821(%rip)        # 59e90 <_GLOBAL_OFFSET_TABLE_+0x6f0>
+    866f:	bf 1d 00 00 00       	mov    $0x1d,%edi
+    8674:	e8 97 f8 ff ff       	call   7f10 <core::mem::forget>
+    8679:	c6 84 24 5f 01 00 00 00 	movb   $0x0,0x15f(%rsp)
+    8681:	48 8d 3d f8 22 05 00 	lea    0x522f8(%rip),%rdi        # 5a980 <semantics::CLONES>
+    8688:	0f b6 b4 24 5f 01 00 00 	movzbl 0x15f(%rsp),%esi
+    8690:	e8 2b f9 ff ff       	call   7fc0 <core::sync::atomic::AtomicUsize::load>
+    8695:	48 89 84 24 50 01 00 00 	mov    %rax,0x150(%rsp)
+    869d:	48 8d bc 24 40 01 00 00 	lea    0x140(%rsp),%rdi
+    86a5:	48 8d b4 24 50 01 00 00 	lea    0x150(%rsp),%rsi
+    86ad:	e8 3e f6 ff ff       	call   7cf0 <core::fmt::rt::Argument::new_display>
+    86b2:	c6 84 24 7f 01 00 00 00 	movb   $0x0,0x17f(%rsp)
+    86ba:	48 8d 3d c7 22 05 00 	lea    0x522c7(%rip),%rdi        # 5a988 <semantics::DROPS>
+    86c1:	0f b6 b4 24 7f 01 00 00 	movzbl 0x17f(%rsp),%esi
+    86c9:	e8 f2 f8 ff ff       	call   7fc0 <core::sync::atomic::AtomicUsize::load>
+    86ce:	48 89 84 24 70 01 00 00 	mov    %rax,0x170(%rsp)
+    86d6:	48 8d bc 24 60 01 00 00 	lea    0x160(%rsp),%rdi
+    86de:	48 8d b4 24 70 01 00 00 	lea    0x170(%rsp),%rsi
+    86e6:	e8 05 f6 ff ff       	call   7cf0 <core::fmt::rt::Argument::new_display>
+    86eb:	48 8b 84 24 40 01 00 00 	mov    0x140(%rsp),%rax
+    86f3:	48 89 84 24 20 01 00 00 	mov    %rax,0x120(%rsp)
+    86fb:	48 8b 84 24 48 01 00 00 	mov    0x148(%rsp),%rax
+    8703:	48 89 84 24 28 01 00 00 	mov    %rax,0x128(%rsp)
+    870b:	48 8b 84 24 60 01 00 00 	mov    0x160(%rsp),%rax
+    8713:	48 89 84 24 30 01 00 00 	mov    %rax,0x130(%rsp)
+    871b:	48 8b 84 24 68 01 00 00 	mov    0x168(%rsp),%rax
+    8723:	48 89 84 24 38 01 00 00 	mov    %rax,0x138(%rsp)
+    872b:	48 8d bc 24 f0 00 00 00 	lea    0xf0(%rsp),%rdi
+    8733:	48 8d 35 de e5 04 00 	lea    0x4e5de(%rip),%rsi        # 56d18 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x180>
+    873a:	48 8d 94 24 20 01 00 00 	lea    0x120(%rsp),%rdx
+    8742:	e8 49 f7 ff ff       	call   7e90 <core::fmt::Arguments::new_v1>
+    8747:	48 8d bc 24 f0 00 00 00 	lea    0xf0(%rsp),%rdi
+    874f:	ff 15 bb 13 05 00    	call   *0x513bb(%rip)        # 59b10 <_GLOBAL_OFFSET_TABLE_+0x370>
+    8755:	bf 29 00 00 00       	mov    $0x29,%edi
+    875a:	e8 51 f8 ff ff       	call   7fb0 <core::hint::black_box>
+    875f:	48 89 84 24 80 01 00 00 	mov    %rax,0x180(%rsp)
+    8767:	48 8d b4 24 80 01 00 00 	lea    0x180(%rsp),%rsi
+    876f:	48 89 f7             	mov    %rsi,%rdi
+    8772:	e8 e9 fc ff ff       	call   8460 <compare_borrow>
+    8777:	a8 01                	test   $0x1,%al
+    8779:	75 19                	jne    8794 <semantics::main+0x274>
+    877b:	48 8d 3d a9 fc 03 00 	lea    0x3fca9(%rip),%rdi        # 4842b <_fini+0xb17>
+    8782:	be 28 00 00 00       	mov    $0x28,%esi
+    8787:	48 8d 15 ba e5 04 00 	lea    0x4e5ba(%rip),%rdx        # 56d48 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1b0>
+    878e:	ff 15 fc 12 05 00    	call   *0x512fc(%rip)        # 59a90 <_GLOBAL_OFFSET_TABLE_+0x2f0>
+    8794:	48 8b bc 24 80 01 00 00 	mov    0x180(%rsp),%rdi
+    879c:	48 8d b4 24 80 01 00 00 	lea    0x180(%rsp),%rsi
+    87a4:	e8 c7 fc ff ff       	call   8470 <compare_local_copy>
+    87a9:	a8 01                	test   $0x1,%al
+    87ab:	75 29                	jne    87d6 <semantics::main+0x2b6>
+    87ad:	48 8b bc 24 80 01 00 00 	mov    0x180(%rsp),%rdi
+    87b5:	e8 d6 fc ff ff       	call   8490 <address_then_read>
+    87ba:	48 89 84 24 88 01 00 00 	mov    %rax,0x188(%rsp)
+    87c2:	48 8b 84 24 88 01 00 00 	mov    0x188(%rsp),%rax
+    87ca:	48 3b 84 24 80 01 00 00 	cmp    0x180(%rsp),%rax
+    87d2:	74 5c                	je     8830 <semantics::main+0x310>
+    87d4:	eb 19                	jmp    87ef <semantics::main+0x2cf>
+    87d6:	48 8d 3d 2e fd 03 00 	lea    0x3fd2e(%rip),%rdi        # 4850b <_fini+0xbf7>
+    87dd:	be 2c 00 00 00       	mov    $0x2c,%esi
+    87e2:	48 8d 15 cf e5 04 00 	lea    0x4e5cf(%rip),%rdx        # 56db8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x220>
+    87e9:	ff 15 a1 12 05 00    	call   *0x512a1(%rip)        # 59a90 <_GLOBAL_OFFSET_TABLE_+0x2f0>
+    87ef:	c6 84 24 97 01 00 00 00 	movb   $0x0,0x197(%rsp)
+    87f7:	48 c7 84 24 98 01 00 00 00 00 00 00 	movq   $0x0,0x198(%rsp)
+    8803:	48 8d b4 24 88 01 00 00 	lea    0x188(%rsp),%rsi
+    880b:	48 8d 94 24 80 01 00 00 	lea    0x180(%rsp),%rdx
+    8813:	48 8d 8c 24 98 01 00 00 	lea    0x198(%rsp),%rcx
+    881b:	4c 8d 05 3e e5 04 00 	lea    0x4e53e(%rip),%r8        # 56d60 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1c8>
+    8822:	0f b6 bc 24 97 01 00 00 	movzbl 0x197(%rsp),%edi
+    882a:	ff 15 60 16 05 00    	call   *0x51660(%rip)        # 59e90 <_GLOBAL_OFFSET_TABLE_+0x6f0>
+    8830:	48 8b bc 24 80 01 00 00 	mov    0x180(%rsp),%rdi
+    8838:	e8 63 fc ff ff       	call   84a0 <address_to_observer>
+    883d:	48 89 84 24 c8 01 00 00 	mov    %rax,0x1c8(%rsp)
+    8845:	48 8b 84 24 c8 01 00 00 	mov    0x1c8(%rsp),%rax
+    884d:	48 3b 84 24 80 01 00 00 	cmp    0x180(%rsp),%rax
+    8855:	74 41                	je     8898 <semantics::main+0x378>
+    8857:	c6 84 24 d7 01 00 00 00 	movb   $0x0,0x1d7(%rsp)
+    885f:	48 c7 84 24 d8 01 00 00 00 00 00 00 	movq   $0x0,0x1d8(%rsp)
+    886b:	48 8d b4 24 c8 01 00 00 	lea    0x1c8(%rsp),%rsi
+    8873:	48 8d 94 24 80 01 00 00 	lea    0x180(%rsp),%rdx
+    887b:	48 8d 8c 24 d8 01 00 00 	lea    0x1d8(%rsp),%rcx
+    8883:	4c 8d 05 ee e4 04 00 	lea    0x4e4ee(%rip),%r8        # 56d78 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1e0>
+    888a:	0f b6 bc 24 d7 01 00 00 	movzbl 0x1d7(%rsp),%edi
+    8892:	ff 15 f8 15 05 00    	call   *0x515f8(%rip)        # 59e90 <_GLOBAL_OFFSET_TABLE_+0x6f0>
+    8898:	48 8d bc 24 80 01 00 00 	lea    0x180(%rsp),%rdi
+    88a0:	e8 6b fc ff ff       	call   8510 <semantics::returned_borrow>
+    88a5:	48 8d 8c 24 80 01 00 00 	lea    0x180(%rsp),%rcx
+    88ad:	48 39 c8             	cmp    %rcx,%rax
+    88b0:	74 19                	je     88cb <semantics::main+0x3ab>
+    88b2:	48 8d 3d 9a fb 03 00 	lea    0x3fb9a(%rip),%rdi        # 48453 <_fini+0xb3f>
+    88b9:	be 37 00 00 00       	mov    $0x37,%esi
+    88be:	48 8d 15 cb e4 04 00 	lea    0x4e4cb(%rip),%rdx        # 56d90 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1f8>
+    88c5:	ff 15 c5 11 05 00    	call   *0x511c5(%rip)        # 59a90 <_GLOBAL_OFFSET_TABLE_+0x2f0>
+    88cb:	48 8d bc 24 08 02 00 00 	lea    0x208(%rsp),%rdi
+    88d3:	48 8d 35 ce e4 04 00 	lea    0x4e4ce(%rip),%rsi        # 56da8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x210>
+    88da:	e8 f1 f5 ff ff       	call   7ed0 <core::fmt::Arguments::new_const>
+    88df:	48 8d bc 24 08 02 00 00 	lea    0x208(%rsp),%rdi
+    88e7:	ff 15 23 12 05 00    	call   *0x51223(%rip)        # 59b10 <_GLOBAL_OFFSET_TABLE_+0x370>
+    88ed:	48 8d 3d d4 e3 04 00 	lea    0x4e3d4(%rip),%rdi        # 56cc8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x130>
+    88f4:	e8 67 f2 ff ff       	call   7b60 <std::thread::local::LocalKey<T>::with>
+    88f9:	48 81 c4 38 02 00 00 	add    $0x238,%rsp
+    8900:	c3                   	ret
+    8901:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    890b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000008910 <semantics::main::{{closure}}>:
+    8910:	48 81 ec 98 00 00 00 	sub    $0x98,%rsp
+    8917:	48 8d 35 d2 fb ff ff 	lea    -0x42e(%rip),%rsi        # 84f0 <semantics::mutate_cell>
+    891e:	e8 8d fb ff ff       	call   84b0 <read_through_callback>
+    8923:	48 89 04 24          	mov    %rax,(%rsp)
+    8927:	48 89 54 24 08       	mov    %rdx,0x8(%rsp)
+    892c:	48 89 e7             	mov    %rsp,%rdi
+    892f:	48 8d 35 52 f7 03 00 	lea    0x3f752(%rip),%rsi        # 48088 <_fini+0x774>
+    8936:	e8 45 f8 ff ff       	call   8180 <core::tuple::<impl core::cmp::PartialEq for (U,T)>::eq>
+    893b:	a8 01                	test   $0x1,%al
+    893d:	75 2e                	jne    896d <semantics::main::{{closure}}+0x5d>
+    893f:	c6 44 24 17 00       	movb   $0x0,0x17(%rsp)
+    8944:	48 c7 44 24 18 00 00 00 00 	movq   $0x0,0x18(%rsp)
+    894d:	48 89 e6             	mov    %rsp,%rsi
+    8950:	48 8d 15 31 f7 03 00 	lea    0x3f731(%rip),%rdx        # 48088 <_fini+0x774>
+    8957:	48 8d 4c 24 18       	lea    0x18(%rsp),%rcx
+    895c:	4c 8d 05 6d e4 04 00 	lea    0x4e46d(%rip),%r8        # 56dd0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x238>
+    8963:	0f b6 7c 24 17       	movzbl 0x17(%rsp),%edi
+    8968:	e8 c7 f8 ff ff       	call   8234 <core::panicking::assert_failed>
+    896d:	48 8d bc 24 88 00 00 00 	lea    0x88(%rsp),%rdi
+    8975:	48 89 e6             	mov    %rsp,%rsi
+    8978:	e8 a3 f3 ff ff       	call   7d20 <core::fmt::rt::Argument::new_debug>
+    897d:	48 8b 84 24 88 00 00 00 	mov    0x88(%rsp),%rax
+    8985:	48 89 44 24 78       	mov    %rax,0x78(%rsp)
+    898a:	48 8b 84 24 90 00 00 00 	mov    0x90(%rsp),%rax
+    8992:	48 89 84 24 80 00 00 00 	mov    %rax,0x80(%rsp)
+    899a:	48 8d 7c 24 48       	lea    0x48(%rsp),%rdi
+    899f:	48 8d 35 42 e4 04 00 	lea    0x4e442(%rip),%rsi        # 56de8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x250>
+    89a6:	48 8d 54 24 78       	lea    0x78(%rsp),%rdx
+    89ab:	e8 a0 f4 ff ff       	call   7e50 <core::fmt::Arguments::new_v1>
+    89b0:	48 8d 7c 24 48       	lea    0x48(%rsp),%rdi
+    89b5:	ff 15 55 11 05 00    	call   *0x51155(%rip)        # 59b10 <_GLOBAL_OFFSET_TABLE_+0x370>
+    89bb:	48 81 c4 98 00 00 00 	add    $0x98,%rsp
+    89c2:	c3                   	ret
+    89c3:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    89cd:	0f 1f 00             	nopl   (%rax)
+
+00000000000089d0 <semantics::CELL::{{constant}}::{{closure}}>:
+    89d0:	64 48 8b 04 25 00 00 00 00 	mov    %fs:0x0,%rax
+    89d9:	48 8d 80 98 ff ff ff 	lea    -0x68(%rax),%rax
+    89e0:	c3                   	ret
+    89e1:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    89eb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)

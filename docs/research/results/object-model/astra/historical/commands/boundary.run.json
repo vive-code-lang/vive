@@ -1,0 +1,10 @@
+{
+  "name": "boundary.run",
+  "argv": [
+    "$EXPERIMENT_ROOT/build/boundary-client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "dynamic boundary: ref-add=42; identity=true; retained reads=25,26; indirect=43\n",
+  "stderr": ""
+}

@@ -1,0 +1,54 @@
+0000000000007f70 <loop_hinted>:
+    7f70:	48 c1 c7 05          	rol    $0x5,%rdi
+    7f74:	48 8d 04 7f          	lea    (%rdi,%rdi,2),%rax
+    7f78:	48 c1 c0 05          	rol    $0x5,%rax
+    7f7c:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7f80:	48 83 c0 03          	add    $0x3,%rax
+    7f84:	48 c1 c0 05          	rol    $0x5,%rax
+    7f88:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7f8c:	48 83 c0 06          	add    $0x6,%rax
+    7f90:	c3                   	ret
+    7f91:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    7f9b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000007fa0 <client_loop::main>:
+    7fa0:	41 56                	push   %r14
+    7fa2:	53                   	push   %rbx
+    7fa3:	48 83 ec 58          	sub    $0x58,%rsp
+    7fa7:	48 c7 44 24 18 19 00 00 00 	movq   $0x19,0x18(%rsp)
+    7fb0:	48 8d 44 24 18       	lea    0x18(%rsp),%rax
+    7fb5:	48 8b 5c 24 18       	mov    0x18(%rsp),%rbx
+    7fba:	48 89 df             	mov    %rbx,%rdi
+    7fbd:	e8 ae ff ff ff       	call   7f70 <loop_hinted>
+    7fc2:	49 89 c6             	mov    %rax,%r14
+    7fc5:	48 89 df             	mov    %rbx,%rdi
+    7fc8:	e8 a3 ff ff ff       	call   7f70 <loop_hinted>
+    7fcd:	4c 89 34 24          	mov    %r14,(%rsp)
+    7fd1:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7fd6:	66 0f 6f 04 24       	movdqa (%rsp),%xmm0
+    7fdb:	66 0f 74 05 4d e1 03 00 	pcmpeqb 0x3e14d(%rip),%xmm0        # 46130 <anon.53b8680b3015e944d2e43853eb0ffaae.4.llvm.2642681854038867184+0x95>
+    7fe3:	66 0f d7 c0          	pmovmskb %xmm0,%eax
+    7fe7:	3d ff ff 00 00       	cmp    $0xffff,%eax
+    7fec:	75 58                	jne    8046 <client_loop::main+0xa6>
+    7fee:	48 89 e0             	mov    %rsp,%rax
+    7ff1:	48 89 44 24 48       	mov    %rax,0x48(%rsp)
+    7ff6:	48 8d 05 b3 fd ff ff 	lea    -0x24d(%rip),%rax        # 7db0 <core::array::<impl core::fmt::Debug for [T; N]>::fmt>
+    7ffd:	48 89 44 24 50       	mov    %rax,0x50(%rsp)
+    8002:	48 8d 05 6f a4 04 00 	lea    0x4a46f(%rip),%rax        # 52478 <anon.5257a2a9ef6680881e0037d945fc3588.49.llvm.13219855708318585825+0x80>
+    8009:	48 89 44 24 18       	mov    %rax,0x18(%rsp)
+    800e:	48 c7 44 24 20 02 00 00 00 	movq   $0x2,0x20(%rsp)
+    8017:	48 c7 44 24 38 00 00 00 00 	movq   $0x0,0x38(%rsp)
+    8020:	48 8d 44 24 48       	lea    0x48(%rsp),%rax
+    8025:	48 89 44 24 28       	mov    %rax,0x28(%rsp)
+    802a:	48 c7 44 24 30 01 00 00 00 	movq   $0x1,0x30(%rsp)
+    8033:	48 8d 7c 24 18       	lea    0x18(%rsp),%rdi
+    8038:	ff 15 ba cb 04 00    	call   *0x4cbba(%rip)        # 54bf8 <_GLOBAL_OFFSET_TABLE_+0x2d8>
+    803e:	48 83 c4 58          	add    $0x58,%rsp
+    8042:	5b                   	pop    %rbx
+    8043:	41 5e                	pop    %r14
+    8045:	c3                   	ret
+    8046:	48 c7 44 24 18 00 00 00 00 	movq   $0x0,0x18(%rsp)
+    804f:	48 89 e7             	mov    %rsp,%rdi
+    8052:	48 8d 74 24 18       	lea    0x18(%rsp),%rsi
+    8057:	e8 60 d2 ff ff       	call   52bc <core::panicking::assert_failed>
+    805c:	0f 1f 40 00          	nopl   0x0(%rax)

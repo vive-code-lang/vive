@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "clang-18",
+    "--driver-mode=g++",
+    "-O3",
+    "-std=c++20",
+    "$EXPERIMENT_ROOT/src/move.cpp",
+    "-o",
+    "$EXPERIMENT_ROOT/build/cpp-move"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

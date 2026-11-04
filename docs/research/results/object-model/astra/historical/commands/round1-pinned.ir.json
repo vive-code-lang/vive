@@ -1,0 +1,18 @@
+{
+  "name": "round1-pinned.ir",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/round1_pinned_handles.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "panic=abort",
+    "--emit=llvm-ir",
+    "-o",
+    "$EXPERIMENT_ROOT/evidence/round1-pinned.O3.ll"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

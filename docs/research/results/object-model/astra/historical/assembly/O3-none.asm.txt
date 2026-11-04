@@ -1,0 +1,106 @@
+0000000000007ab0 <dep::plain>:
+    7ab0:	48 8b 06             	mov    (%rsi),%rax
+    7ab3:	48 03 07             	add    (%rdi),%rax
+    7ab6:	c3                   	ret
+    7ab7:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000007c80 <probe_generic>:
+    7c80:	48 8d 47 11          	lea    0x11(%rdi),%rax
+    7c84:	c3                   	ret
+    7c85:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    7c8f:	90                   	nop
+
+0000000000007c90 <probe_stable>:
+    7c90:	50                   	push   %rax
+    7c91:	48 89 3c 24          	mov    %rdi,(%rsp)
+    7c95:	48 8d 35 64 f3 03 00 	lea    0x3f364(%rip),%rsi        # 47000 <_fini+0x5d4>
+    7c9c:	48 89 e7             	mov    %rsp,%rdi
+    7c9f:	ff 15 5b fe 04 00    	call   *0x4fe5b(%rip)        # 57b00 <_GLOBAL_OFFSET_TABLE_+0x318>
+    7ca5:	59                   	pop    %rcx
+    7ca6:	c3                   	ret
+    7ca7:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000007cb0 <probe_indirect>:
+    7cb0:	50                   	push   %rax
+    7cb1:	48 89 f8             	mov    %rdi,%rax
+    7cb4:	48 89 34 24          	mov    %rsi,(%rsp)
+    7cb8:	48 8d 35 41 f3 03 00 	lea    0x3f341(%rip),%rsi        # 47000 <_fini+0x5d4>
+    7cbf:	48 89 e7             	mov    %rsp,%rdi
+    7cc2:	ff d0                	call   *%rax
+    7cc4:	59                   	pop    %rcx
+    7cc5:	c3                   	ret
+    7cc6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+
+0000000000007cd0 <client::main>:
+    7cd0:	55                   	push   %rbp
+    7cd1:	41 57                	push   %r15
+    7cd3:	41 56                	push   %r14
+    7cd5:	41 55                	push   %r13
+    7cd7:	41 54                	push   %r12
+    7cd9:	53                   	push   %rbx
+    7cda:	48 83 ec 68          	sub    $0x68,%rsp
+    7cde:	48 c7 04 24 19 00 00 00 	movq   $0x19,(%rsp)
+    7ce6:	48 89 e0             	mov    %rsp,%rax
+    7ce9:	48 8b 1c 24          	mov    (%rsp),%rbx
+    7ced:	48 8d 05 bc fd ff ff 	lea    -0x244(%rip),%rax        # 7ab0 <dep::plain>
+    7cf4:	48 89 04 24          	mov    %rax,(%rsp)
+    7cf8:	48 89 e0             	mov    %rsp,%rax
+    7cfb:	4c 8b 34 24          	mov    (%rsp),%r14
+    7cff:	48 89 df             	mov    %rbx,%rdi
+    7d02:	e8 79 ff ff ff       	call   7c80 <probe_generic>
+    7d07:	49 89 c7             	mov    %rax,%r15
+    7d0a:	48 89 df             	mov    %rbx,%rdi
+    7d0d:	e8 6e ff ff ff       	call   7c80 <probe_generic>
+    7d12:	49 89 c4             	mov    %rax,%r12
+    7d15:	48 89 df             	mov    %rbx,%rdi
+    7d18:	e8 63 ff ff ff       	call   7c80 <probe_generic>
+    7d1d:	49 89 c5             	mov    %rax,%r13
+    7d20:	48 89 df             	mov    %rbx,%rdi
+    7d23:	e8 68 ff ff ff       	call   7c90 <probe_stable>
+    7d28:	48 89 c5             	mov    %rax,%rbp
+    7d2b:	4c 89 f7             	mov    %r14,%rdi
+    7d2e:	48 89 de             	mov    %rbx,%rsi
+    7d31:	e8 7a ff ff ff       	call   7cb0 <probe_indirect>
+    7d36:	4c 89 7c 24 40       	mov    %r15,0x40(%rsp)
+    7d3b:	4c 89 64 24 48       	mov    %r12,0x48(%rsp)
+    7d40:	4c 89 6c 24 50       	mov    %r13,0x50(%rsp)
+    7d45:	48 89 6c 24 58       	mov    %rbp,0x58(%rsp)
+    7d4a:	48 89 44 24 60       	mov    %rax,0x60(%rsp)
+    7d4f:	48 8d 35 9a f4 03 00 	lea    0x3f49a(%rip),%rsi        # 471f0 <_fini+0x7c4>
+    7d56:	48 8d 5c 24 40       	lea    0x40(%rsp),%rbx
+    7d5b:	ba 28 00 00 00       	mov    $0x28,%edx
+    7d60:	48 89 df             	mov    %rbx,%rdi
+    7d63:	ff 15 df ff 04 00    	call   *0x4ffdf(%rip)        # 57d48 <bcmp@GLIBC_2.2.5>
+    7d69:	85 c0                	test   %eax,%eax
+    7d6b:	75 59                	jne    7dc6 <client::main+0xf6>
+    7d6d:	48 89 5c 24 30       	mov    %rbx,0x30(%rsp)
+    7d72:	48 8d 05 57 fe ff ff 	lea    -0x1a9(%rip),%rax        # 7bd0 <core::array::<impl core::fmt::Debug for [T; N]>::fmt>
+    7d79:	48 89 44 24 38       	mov    %rax,0x38(%rsp)
+    7d7e:	48 8d 05 bb d0 04 00 	lea    0x4d0bb(%rip),%rax        # 54e40 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0xa0>
+    7d85:	48 89 04 24          	mov    %rax,(%rsp)
+    7d89:	48 c7 44 24 08 02 00 00 00 	movq   $0x2,0x8(%rsp)
+    7d92:	48 c7 44 24 20 00 00 00 00 	movq   $0x0,0x20(%rsp)
+    7d9b:	48 8d 44 24 30       	lea    0x30(%rsp),%rax
+    7da0:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+    7da5:	48 c7 44 24 18 01 00 00 00 	movq   $0x1,0x18(%rsp)
+    7dae:	48 89 e7             	mov    %rsp,%rdi
+    7db1:	ff 15 81 fd 04 00    	call   *0x4fd81(%rip)        # 57b38 <_GLOBAL_OFFSET_TABLE_+0x350>
+    7db7:	48 83 c4 68          	add    $0x68,%rsp
+    7dbb:	5b                   	pop    %rbx
+    7dbc:	41 5c                	pop    %r12
+    7dbe:	41 5d                	pop    %r13
+    7dc0:	41 5e                	pop    %r14
+    7dc2:	41 5f                	pop    %r15
+    7dc4:	5d                   	pop    %rbp
+    7dc5:	c3                   	ret
+    7dc6:	48 c7 04 24 00 00 00 00 	movq   $0x0,(%rsp)
+    7dce:	48 8d 7c 24 40       	lea    0x40(%rsp),%rdi
+    7dd3:	48 89 e6             	mov    %rsp,%rsi
+    7dd6:	e8 75 e2 ff ff       	call   6050 <core::panicking::assert_failed>
+    7ddb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000007e60 <stable_ref>:
+    7e60:	48 8b 06             	mov    (%rsi),%rax
+    7e63:	48 03 07             	add    (%rdi),%rax
+    7e66:	c3                   	ret
+    7e67:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)

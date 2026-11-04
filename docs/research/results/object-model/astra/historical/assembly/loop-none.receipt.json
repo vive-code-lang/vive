@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/loop-none/client"
+  ],
+  "returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "loop-none.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "loop_plain",
+    "loop_hinted",
+    "client_loop::main",
+    "dep_loop::rounds"
+  ],
+  "historical_full_stdout_sha256": "a331a684a7881835c03bd18047344b643fd4d16579d677f8d599d2eb29b4eded",
+  "historical_full_stdout_bytes": 4058696,
+  "historical_record_sha256": "20d19f1a9406c6163df9a81a4cb39c11000ff4f231bf0857f3385c7b61cb7b20"
+}

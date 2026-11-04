@@ -1,0 +1,15 @@
+{
+  "name": "observer-compile",
+  "argv": [
+    "clang-18",
+    "-O3",
+    "-c",
+    "$EXPERIMENT_ROOT/src/observer.c",
+    "-o",
+    "$EXPERIMENT_ROOT/build/observer.o"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/loop-thin/client"
+  ],
+  "returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "loop-thin.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "loop_hinted",
+    "client_loop::main"
+  ],
+  "historical_full_stdout_sha256": "a063b10e278ba6952efaa425a9df6ec670c914e81c1577410384cbc9fc912b85",
+  "historical_full_stdout_bytes": 4092804,
+  "historical_record_sha256": "f117ad306bc8d2684d53391704a5d09152676b420f31b9e8c053541c3434a9f4"
+}

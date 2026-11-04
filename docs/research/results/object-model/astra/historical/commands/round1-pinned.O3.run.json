@@ -1,0 +1,9 @@
+{
+  "name": "round1-pinned.O3.run",
+  "argv": [
+    "$EXPERIMENT_ROOT/build/round1-pinned.O3"
+  ],
+  "returncode": 0,
+  "stdout": "pinned pointee unchanged=true; private read=43; handle transfer accepted\n",
+  "stderr": ""
+}

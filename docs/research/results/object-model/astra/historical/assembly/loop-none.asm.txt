@@ -1,0 +1,108 @@
+0000000000007bf0 <loop_plain>:
+    7bf0:	50                   	push   %rax
+    7bf1:	48 89 3c 24          	mov    %rdi,(%rsp)
+    7bf5:	48 8d 35 64 f8 03 00 	lea    0x3f864(%rip),%rsi        # 47460 <_fini+0xa94>
+    7bfc:	48 89 e7             	mov    %rsp,%rdi
+    7bff:	ff 15 4b 00 05 00    	call   *0x5004b(%rip)        # 57c50 <_GLOBAL_OFFSET_TABLE_+0x468>
+    7c05:	59                   	pop    %rcx
+    7c06:	c3                   	ret
+    7c07:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000007c10 <loop_hinted>:
+    7c10:	48 c1 c7 05          	rol    $0x5,%rdi
+    7c14:	48 8d 04 7f          	lea    (%rdi,%rdi,2),%rax
+    7c18:	48 c1 c0 05          	rol    $0x5,%rax
+    7c1c:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7c20:	48 83 c0 03          	add    $0x3,%rax
+    7c24:	48 c1 c0 05          	rol    $0x5,%rax
+    7c28:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7c2c:	48 83 c0 06          	add    $0x6,%rax
+    7c30:	c3                   	ret
+    7c31:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    7c3b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000007c40 <client_loop::main>:
+    7c40:	41 56                	push   %r14
+    7c42:	53                   	push   %rbx
+    7c43:	48 83 ec 58          	sub    $0x58,%rsp
+    7c47:	48 c7 44 24 18 19 00 00 00 	movq   $0x19,0x18(%rsp)
+    7c50:	48 8d 44 24 18       	lea    0x18(%rsp),%rax
+    7c55:	48 8b 5c 24 18       	mov    0x18(%rsp),%rbx
+    7c5a:	48 89 df             	mov    %rbx,%rdi
+    7c5d:	e8 8e ff ff ff       	call   7bf0 <loop_plain>
+    7c62:	49 89 c6             	mov    %rax,%r14
+    7c65:	48 89 df             	mov    %rbx,%rdi
+    7c68:	e8 a3 ff ff ff       	call   7c10 <loop_hinted>
+    7c6d:	4c 89 34 24          	mov    %r14,(%rsp)
+    7c71:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7c76:	66 0f 6f 04 24       	movdqa (%rsp),%xmm0
+    7c7b:	66 0f 74 05 7d f3 03 00 	pcmpeqb 0x3f37d(%rip),%xmm0        # 47000 <_fini+0x634>
+    7c83:	66 0f d7 c0          	pmovmskb %xmm0,%eax
+    7c87:	3d ff ff 00 00       	cmp    $0xffff,%eax
+    7c8c:	75 58                	jne    7ce6 <client_loop::main+0xa6>
+    7c8e:	48 89 e0             	mov    %rsp,%rax
+    7c91:	48 89 44 24 48       	mov    %rax,0x48(%rsp)
+    7c96:	48 8d 05 e3 fe ff ff 	lea    -0x11d(%rip),%rax        # 7b80 <core::array::<impl core::fmt::Debug for [T; N]>::fmt>
+    7c9d:	48 89 44 24 50       	mov    %rax,0x50(%rsp)
+    7ca2:	48 8d 05 97 d1 04 00 	lea    0x4d197(%rip),%rax        # 54e40 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0xa0>
+    7ca9:	48 89 44 24 18       	mov    %rax,0x18(%rsp)
+    7cae:	48 c7 44 24 20 02 00 00 00 	movq   $0x2,0x20(%rsp)
+    7cb7:	48 c7 44 24 38 00 00 00 00 	movq   $0x0,0x38(%rsp)
+    7cc0:	48 8d 44 24 48       	lea    0x48(%rsp),%rax
+    7cc5:	48 89 44 24 28       	mov    %rax,0x28(%rsp)
+    7cca:	48 c7 44 24 30 01 00 00 00 	movq   $0x1,0x30(%rsp)
+    7cd3:	48 8d 7c 24 18       	lea    0x18(%rsp),%rdi
+    7cd8:	ff 15 52 fe 04 00    	call   *0x4fe52(%rip)        # 57b30 <_GLOBAL_OFFSET_TABLE_+0x348>
+    7cde:	48 83 c4 58          	add    $0x58,%rsp
+    7ce2:	5b                   	pop    %rbx
+    7ce3:	41 5e                	pop    %r14
+    7ce5:	c3                   	ret
+    7ce6:	48 c7 44 24 18 00 00 00 00 	movq   $0x0,0x18(%rsp)
+    7cef:	48 89 e7             	mov    %rsp,%rdi
+    7cf2:	48 8d 74 24 18       	lea    0x18(%rsp),%rsi
+    7cf7:	e8 54 e3 ff ff       	call   6050 <core::panicking::assert_failed>
+    7cfc:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000007d80 <dep_loop::rounds>:
+    7d80:	48 8b 07             	mov    (%rdi),%rax
+    7d83:	48 8b 36             	mov    (%rsi),%rsi
+    7d86:	48 85 f6             	test   %rsi,%rsi
+    7d89:	74 78                	je     7e03 <dep_loop::rounds+0x83>
+    7d8b:	89 f1                	mov    %esi,%ecx
+    7d8d:	83 e1 03             	and    $0x3,%ecx
+    7d90:	48 83 fe 04          	cmp    $0x4,%rsi
+    7d94:	73 04                	jae    7d9a <dep_loop::rounds+0x1a>
+    7d96:	31 d2                	xor    %edx,%edx
+    7d98:	eb 47                	jmp    7de1 <dep_loop::rounds+0x61>
+    7d9a:	48 83 e6 fc          	and    $0xfffffffffffffffc,%rsi
+    7d9e:	31 d2                	xor    %edx,%edx
+    7da0:	48 c1 c0 05          	rol    $0x5,%rax
+    7da4:	48 01 d0             	add    %rdx,%rax
+    7da7:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7dab:	48 c1 c0 05          	rol    $0x5,%rax
+    7daf:	48 01 d0             	add    %rdx,%rax
+    7db2:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7db6:	48 83 c0 03          	add    $0x3,%rax
+    7dba:	48 c1 c0 05          	rol    $0x5,%rax
+    7dbe:	48 01 d0             	add    %rdx,%rax
+    7dc1:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7dc5:	48 83 c0 06          	add    $0x6,%rax
+    7dc9:	48 c1 c0 05          	rol    $0x5,%rax
+    7dcd:	48 01 d0             	add    %rdx,%rax
+    7dd0:	48 83 c2 04          	add    $0x4,%rdx
+    7dd4:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7dd8:	48 83 c0 09          	add    $0x9,%rax
+    7ddc:	48 39 d6             	cmp    %rdx,%rsi
+    7ddf:	75 bf                	jne    7da0 <dep_loop::rounds+0x20>
+    7de1:	48 85 c9             	test   %rcx,%rcx
+    7de4:	74 1d                	je     7e03 <dep_loop::rounds+0x83>
+    7de6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    7df0:	48 c1 c0 05          	rol    $0x5,%rax
+    7df4:	48 01 d0             	add    %rdx,%rax
+    7df7:	48 ff c2             	inc    %rdx
+    7dfa:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    7dfe:	48 ff c9             	dec    %rcx
+    7e01:	75 ed                	jne    7df0 <dep_loop::rounds+0x70>
+    7e03:	c3                   	ret
+    7e04:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    7e0e:	66 90                	xchg   %ax,%ax

@@ -1,0 +1,25 @@
+{
+  "name": "boundary.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/libboundary.so"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "boundary.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "public_ref_add",
+    "public_identity",
+    "retain_caller_address",
+    "read_retained",
+    "clear_retained",
+    "call_unknown"
+  ],
+  "historical_full_stdout_sha256": "1ef425ef82197bc03f8f1ec94eb3a7597a93b24caf2abdb24f184e6526469057",
+  "historical_full_stdout_bytes": 5105,
+  "historical_record_sha256": "6adf50c710aebfc06776d2c72900408006eab2223524723c7bc9f44da4975420"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "git-base",
+  "argv": [
+    "git",
+    "rev-parse",
+    "HEAD"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "82a4227dbeec994115dcca1e4a918fd4a9c12cd4\n",
+  "stderr": ""
+}

@@ -1,0 +1,14 @@
+{
+  "name": "invalid_move",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/invalid_move.rs",
+    "-o",
+    "$EXPERIMENT_ROOT/build/invalid_move"
+  ],
+  "returncode": 1,
+  "expected_returncode": 1,
+  "stdout": "",
+  "stderr": "error[E0382]: use of moved value: `x`\n --> $EXPERIMENT_ROOT/src/invalid_move.rs:3:69\n  |\n3 | fn main() { let x=Owner(String::from(\"owned\")); consume(x); consume(x); }\n  |                 -                                       -           ^ value used here after move\n  |                 |                                       |\n  |                 |                                       value moved here\n  |                 move occurs because `x` has type `Owner`, which does not implement the `Copy` trait\n  |\nnote: consider changing this parameter type in function `consume` to borrow instead if owning the value isn't necessary\n --> $EXPERIMENT_ROOT/src/invalid_move.rs:2:14\n  |\n2 | fn consume(_:Owner) {}\n  |    -------   ^^^^^ this parameter takes ownership of the value\n  |    |\n  |    in this function\nnote: if `Owner` implemented `Clone`, you could clone the value\n --> $EXPERIMENT_ROOT/src/invalid_move.rs:1:1\n  |\n1 | struct Owner(String);\n  | ^^^^^^^^^^^^ consider implementing `Clone` for this type\n2 | fn consume(_:Owner) {}\n3 | fn main() { let x=Owner(String::from(\"owned\")); consume(x); consume(x); }\n  |                                                         - you could clone this value\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0382`.\n"
+}

@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/loop-fat/client"
+  ],
+  "returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "loop-fat.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "loop_plain",
+    "loop_hinted",
+    "client_loop::main"
+  ],
+  "historical_full_stdout_sha256": "3061a92761153907fdd7ee503cb72e845d687950ca7fe21b76a77d092ce5eb26",
+  "historical_full_stdout_bytes": 3841133,
+  "historical_record_sha256": "09812264286e901aa1256137641936ce5efc4cabb1a0dbb95223d924bc0f9a62"
+}

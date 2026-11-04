@@ -1,0 +1,8 @@
+{
+  "argv": [
+    "$EXPERIMENT_ROOT/build/loop-none/client"
+  ],
+  "returncode": 0,
+  "stdout": "[22118694, 22118694]\n",
+  "stderr": ""
+}

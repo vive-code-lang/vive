@@ -1,0 +1,92 @@
+0000000000007cf0 <semantics::consume>:
+    7cf0:	f0 48 ff 05 90 0c 05 00 	lock incq 0x50c90(%rip)        # 58988 <semantics::DROPS>
+    7cf8:	c3                   	ret
+    7cf9:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+0000000000007d00 <semantics::main>:
+    7d00:	41 56                	push   %r14
+    7d02:	53                   	push   %rbx
+    7d03:	48 83 ec 68          	sub    $0x68,%rsp
+    7d07:	48 8b 05 72 0c 05 00 	mov    0x50c72(%rip),%rax        # 58980 <semantics::CLONES>
+    7d0e:	48 c7 44 24 38 11 00 00 00 	movq   $0x11,0x38(%rsp)
+    7d17:	48 c7 44 24 40 11 00 00 00 	movq   $0x11,0x40(%rsp)
+    7d20:	48 89 44 24 48       	mov    %rax,0x48(%rsp)
+    7d25:	48 85 c0             	test   %rax,%rax
+    7d28:	0f 85 74 01 00 00    	jne    7ea2 <semantics::main+0x1a2>
+    7d2e:	f0 48 ff 05 4a 0c 05 00 	lock incq 0x50c4a(%rip)        # 58980 <semantics::CLONES>
+    7d36:	e8 b5 ff ff ff       	call   7cf0 <semantics::consume>
+    7d3b:	48 8b 05 3e 0c 05 00 	mov    0x50c3e(%rip),%rax        # 58980 <semantics::CLONES>
+    7d42:	48 89 04 24          	mov    %rax,(%rsp)
+    7d46:	48 8b 05 3b 0c 05 00 	mov    0x50c3b(%rip),%rax        # 58988 <semantics::DROPS>
+    7d4d:	48 89 44 24 58       	mov    %rax,0x58(%rsp)
+    7d52:	48 89 e0             	mov    %rsp,%rax
+    7d55:	48 89 44 24 38       	mov    %rax,0x38(%rsp)
+    7d5a:	48 8d 05 1f eb 03 00 	lea    0x3eb1f(%rip),%rax        # 46880 <core::fmt::num::imp::<impl core::fmt::Display for u64>::fmt>
+    7d61:	48 89 44 24 40       	mov    %rax,0x40(%rsp)
+    7d66:	48 8d 5c 24 58       	lea    0x58(%rsp),%rbx
+    7d6b:	48 89 5c 24 48       	mov    %rbx,0x48(%rsp)
+    7d70:	48 89 44 24 50       	mov    %rax,0x50(%rsp)
+    7d75:	48 8d 05 2c d0 04 00 	lea    0x4d02c(%rip),%rax        # 54da8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0xe0>
+    7d7c:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7d81:	48 c7 44 24 10 03 00 00 00 	movq   $0x3,0x10(%rsp)
+    7d8a:	48 c7 44 24 28 00 00 00 00 	movq   $0x0,0x28(%rsp)
+    7d93:	4c 8d 74 24 38       	lea    0x38(%rsp),%r14
+    7d98:	4c 89 74 24 18       	mov    %r14,0x18(%rsp)
+    7d9d:	48 c7 44 24 20 02 00 00 00 	movq   $0x2,0x20(%rsp)
+    7da6:	48 8d 7c 24 08       	lea    0x8(%rsp),%rdi
+    7dab:	ff 15 67 fd 04 00    	call   *0x4fd67(%rip)        # 57b18 <_GLOBAL_OFFSET_TABLE_+0x358>
+    7db1:	48 c7 04 24 29 00 00 00 	movq   $0x29,(%rsp)
+    7db9:	48 89 e0             	mov    %rsp,%rax
+    7dbc:	48 8b 04 24          	mov    (%rsp),%rax
+    7dc0:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7dc5:	48 8d 7c 24 08       	lea    0x8(%rsp),%rdi
+    7dca:	ff 15 48 fe 04 00    	call   *0x4fe48(%rip)        # 57c18 <_GLOBAL_OFFSET_TABLE_+0x458>
+    7dd0:	48 89 44 24 38       	mov    %rax,0x38(%rsp)
+    7dd5:	48 3b 04 24          	cmp    (%rsp),%rax
+    7dd9:	0f 85 db 00 00 00    	jne    7eba <semantics::main+0x1ba>
+    7ddf:	48 8d 05 0a d0 04 00 	lea    0x4d00a(%rip),%rax        # 54df0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x128>
+    7de6:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7deb:	48 c7 44 24 10 01 00 00 00 	movq   $0x1,0x10(%rsp)
+    7df4:	48 c7 44 24 18 08 00 00 00 	movq   $0x8,0x18(%rsp)
+    7dfd:	0f 57 c0             	xorps  %xmm0,%xmm0
+    7e00:	0f 11 44 24 20       	movups %xmm0,0x20(%rsp)
+    7e05:	48 8d 7c 24 08       	lea    0x8(%rsp),%rdi
+    7e0a:	ff 15 08 fd 04 00    	call   *0x4fd08(%rip)        # 57b18 <_GLOBAL_OFFSET_TABLE_+0x358>
+    7e10:	64 0f b6 04 25 b8 ff ff ff 	movzbl %fs:0xffffffffffffffb8,%eax
+    7e19:	48 8d 48 07          	lea    0x7(%rax),%rcx
+    7e1d:	64 c6 04 25 b8 ff ff ff 01 	movb   $0x1,%fs:0xffffffffffffffb8
+    7e26:	48 89 4c 24 58       	mov    %rcx,0x58(%rsp)
+    7e2b:	48 c7 44 24 60 08 00 00 00 	movq   $0x8,0x60(%rsp)
+    7e34:	48 83 f8 01          	cmp    $0x1,%rax
+    7e38:	74 50                	je     7e8a <semantics::main+0x18a>
+    7e3a:	48 89 5c 24 38       	mov    %rbx,0x38(%rsp)
+    7e3f:	48 8d 05 3a fe ff ff 	lea    -0x1c6(%rip),%rax        # 7c80 <<(U,T) as core::fmt::Debug>::fmt>
+    7e46:	48 89 44 24 40       	mov    %rax,0x40(%rsp)
+    7e4b:	48 8d 05 c6 cf 04 00 	lea    0x4cfc6(%rip),%rax        # 54e18 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x150>
+    7e52:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    7e57:	48 c7 44 24 10 02 00 00 00 	movq   $0x2,0x10(%rsp)
+    7e60:	48 c7 44 24 28 00 00 00 00 	movq   $0x0,0x28(%rsp)
+    7e69:	4c 89 74 24 18       	mov    %r14,0x18(%rsp)
+    7e6e:	48 c7 44 24 20 01 00 00 00 	movq   $0x1,0x20(%rsp)
+    7e77:	48 8d 7c 24 08       	lea    0x8(%rsp),%rdi
+    7e7c:	ff 15 96 fc 04 00    	call   *0x4fc96(%rip)        # 57b18 <_GLOBAL_OFFSET_TABLE_+0x358>
+    7e82:	48 83 c4 68          	add    $0x68,%rsp
+    7e86:	5b                   	pop    %rbx
+    7e87:	41 5e                	pop    %r14
+    7e89:	c3                   	ret
+    7e8a:	48 c7 44 24 08 00 00 00 00 	movq   $0x0,0x8(%rsp)
+    7e93:	48 8d 7c 24 58       	lea    0x58(%rsp),%rdi
+    7e98:	48 8d 74 24 08       	lea    0x8(%rsp),%rsi
+    7e9d:	e8 ae e1 ff ff       	call   6050 <core::panicking::assert_failed>
+    7ea2:	48 c7 44 24 08 00 00 00 00 	movq   $0x0,0x8(%rsp)
+    7eab:	48 8d 7c 24 38       	lea    0x38(%rsp),%rdi
+    7eb0:	48 8d 74 24 08       	lea    0x8(%rsp),%rsi
+    7eb5:	e8 d1 e1 ff ff       	call   608b <core::panicking::assert_failed>
+    7eba:	48 c7 44 24 08 00 00 00 00 	movq   $0x0,0x8(%rsp)
+    7ec3:	4c 8d 05 0e cf 04 00 	lea    0x4cf0e(%rip),%r8        # 54dd8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x110>
+    7eca:	48 8d 74 24 38       	lea    0x38(%rsp),%rsi
+    7ecf:	48 89 e2             	mov    %rsp,%rdx
+    7ed2:	48 8d 4c 24 08       	lea    0x8(%rsp),%rcx
+    7ed7:	31 ff                	xor    %edi,%edi
+    7ed9:	ff 15 b9 ff 04 00    	call   *0x4ffb9(%rip)        # 57e98 <_GLOBAL_OFFSET_TABLE_+0x6d8>
+    7edf:	90                   	nop

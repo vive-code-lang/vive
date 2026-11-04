@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/client_loop.rs",
+    "--extern",
+    "dep_loop=$EXPERIMENT_ROOT/build/loop-fat/libdep_loop.rlib",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "codegen-units=1",
+    "-C",
+    "lto=fat",
+    "-C",
+    "panic=abort",
+    "-o",
+    "$EXPERIMENT_ROOT/build/loop-fat/client"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

@@ -1,0 +1,20 @@
+{
+  "name": "semantics.O3.compile",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/semantics.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "panic=abort",
+    "-C",
+    "link-arg=$EXPERIMENT_ROOT/build/observer.o",
+    "-o",
+    "$EXPERIMENT_ROOT/build/semantics.O3"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

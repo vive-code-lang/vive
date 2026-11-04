@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "--crate-name",
+    "dep_loop",
+    "$EXPERIMENT_ROOT/src/dep_loop.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "codegen-units=1",
+    "-C",
+    "embed-bitcode=yes",
+    "-C",
+    "panic=abort",
+    "--out-dir",
+    "$EXPERIMENT_ROOT/build/loop-fat"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

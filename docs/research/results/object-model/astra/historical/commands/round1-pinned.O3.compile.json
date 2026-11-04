@@ -1,0 +1,17 @@
+{
+  "name": "round1-pinned.O3.compile",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/round1_pinned_handles.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "panic=abort",
+    "-o",
+    "$EXPERIMENT_ROOT/build/round1-pinned.O3"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

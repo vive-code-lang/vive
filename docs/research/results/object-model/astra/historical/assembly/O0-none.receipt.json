@@ -1,0 +1,29 @@
+{
+  "name": "O0-none.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/O0-none/client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "O0-none.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "dep::hinted",
+    "dep::generic",
+    "probe_plain",
+    "probe_hinted",
+    "probe_generic",
+    "probe_stable",
+    "probe_indirect",
+    "client::main",
+    "dep::plain",
+    "stable_ref"
+  ],
+  "historical_full_stdout_sha256": "21b5fd9f1ff380b491f2a1a27aa9c230292a14885be70ab2d5f7f5c0f7ed65b5",
+  "historical_full_stdout_bytes": 4071241,
+  "historical_record_sha256": "0285631765952f24b44749a85f6b440b1b6ec38e879a6abe145005ee0f871bb0"
+}

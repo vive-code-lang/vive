@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "clang++-18",
+    "-O3",
+    "-std=c++20",
+    "src/move.cpp",
+    "-o",
+    "build/cpp-move"
+  ],
+  "exception": "FileNotFoundError: clang++-18 is not installed",
+  "stage": "after successful Rust and C runs; before environment.json/runs.json finalization"
+}

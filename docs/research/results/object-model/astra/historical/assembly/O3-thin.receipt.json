@@ -1,0 +1,25 @@
+{
+  "name": "O3-thin.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/O3-thin/client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "O3-thin.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "dep::plain",
+    "probe_generic",
+    "probe_stable",
+    "probe_indirect",
+    "client::main",
+    "stable_ref"
+  ],
+  "historical_full_stdout_sha256": "2102f0d0291ce9758d08fe8fe49bc676ebd181a6d3e397e8209687e05c6a1d38",
+  "historical_full_stdout_bytes": 4111029,
+  "historical_record_sha256": "e096d8ed5fe98e176458206911d412d146f3b5a0f72ef366848ad2cecd637d36"
+}

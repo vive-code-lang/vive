@@ -1,0 +1,31 @@
+{
+  "name": "semantics.O0.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/semantics.O0"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "semantics.O0.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "semantics::consume",
+    "compare_borrow",
+    "compare_local_copy",
+    "address_then_read",
+    "address_to_observer",
+    "read_through_callback",
+    "semantics::mutate_cell",
+    "semantics::mutate_cell::{{closure}}",
+    "semantics::returned_borrow",
+    "semantics::main",
+    "semantics::main::{{closure}}",
+    "semantics::CELL::{{constant}}::{{closure}}"
+  ],
+  "historical_full_stdout_sha256": "23aece41d8a87e0ce659ccc3b4f4faa228acbe53e5da709afe4df2425adee1ad",
+  "historical_full_stdout_bytes": 4116373,
+  "historical_record_sha256": "2441365fef2ebd7989d4fb58c8b53864eea714cb1c00cea6ecc0e0a1103d5212"
+}

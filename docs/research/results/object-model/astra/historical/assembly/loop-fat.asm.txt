@@ -1,0 +1,230 @@
+0000000000005fa0 <loop_plain>:
+    5fa0:	48 c1 c7 05          	rol    $0x5,%rdi
+    5fa4:	48 8d 04 7f          	lea    (%rdi,%rdi,2),%rax
+    5fa8:	48 c1 c0 05          	rol    $0x5,%rax
+    5fac:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    5fb0:	48 83 c0 03          	add    $0x3,%rax
+    5fb4:	48 c1 c0 05          	rol    $0x5,%rax
+    5fb8:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    5fbc:	48 83 c0 06          	add    $0x6,%rax
+    5fc0:	c3                   	ret
+    5fc1:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    5fcb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000005fd0 <loop_hinted>:
+    5fd0:	48 c1 c7 05          	rol    $0x5,%rdi
+    5fd4:	48 8d 04 7f          	lea    (%rdi,%rdi,2),%rax
+    5fd8:	48 c1 c0 05          	rol    $0x5,%rax
+    5fdc:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    5fe0:	48 83 c0 03          	add    $0x3,%rax
+    5fe4:	48 c1 c0 05          	rol    $0x5,%rax
+    5fe8:	48 8d 04 40          	lea    (%rax,%rax,2),%rax
+    5fec:	48 83 c0 06          	add    $0x6,%rax
+    5ff0:	c3                   	ret
+    5ff1:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    5ffb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000006000 <client_loop::main>:
+    6000:	55                   	push   %rbp
+    6001:	41 57                	push   %r15
+    6003:	41 56                	push   %r14
+    6005:	41 55                	push   %r13
+    6007:	41 54                	push   %r12
+    6009:	53                   	push   %rbx
+    600a:	48 81 ec c8 00 00 00 	sub    $0xc8,%rsp
+    6011:	48 c7 44 24 10 19 00 00 00 	movq   $0x19,0x10(%rsp)
+    601a:	48 8d 44 24 10       	lea    0x10(%rsp),%rax
+    601f:	48 8b 5c 24 10       	mov    0x10(%rsp),%rbx
+    6024:	48 89 df             	mov    %rbx,%rdi
+    6027:	e8 74 ff ff ff       	call   5fa0 <loop_plain>
+    602c:	49 89 c6             	mov    %rax,%r14
+    602f:	48 89 df             	mov    %rbx,%rdi
+    6032:	e8 99 ff ff ff       	call   5fd0 <loop_hinted>
+    6037:	4c 89 74 24 40       	mov    %r14,0x40(%rsp)
+    603c:	48 89 44 24 48       	mov    %rax,0x48(%rsp)
+    6041:	66 0f 6f 44 24 40    	movdqa 0x40(%rsp),%xmm0
+    6047:	66 0f 74 05 b1 bf 03 00 	pcmpeqb 0x3bfb1(%rip),%xmm0        # 42000 <_fini+0xb84>
+    604f:	66 0f d7 c0          	pmovmskb %xmm0,%eax
+    6053:	3d ff ff 00 00       	cmp    $0xffff,%eax
+    6058:	0f 85 af 00 00 00    	jne    610d <client_loop::main+0x10d>
+    605e:	48 8d 44 24 40       	lea    0x40(%rsp),%rax
+    6063:	48 89 44 24 78       	mov    %rax,0x78(%rsp)
+    6068:	48 8d 05 81 fd ff ff 	lea    -0x27f(%rip),%rax        # 5df0 <core::array::<impl core::fmt::Debug for [T; N]>::fmt>
+    606f:	48 89 84 24 80 00 00 00 	mov    %rax,0x80(%rsp)
+    6077:	48 8d 05 02 7b 04 00 	lea    0x47b02(%rip),%rax        # 4db80 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x50>
+    607e:	48 89 84 24 98 00 00 00 	mov    %rax,0x98(%rsp)
+    6086:	48 c7 84 24 a0 00 00 00 02 00 00 00 	movq   $0x2,0xa0(%rsp)
+    6092:	48 c7 84 24 b8 00 00 00 00 00 00 00 	movq   $0x0,0xb8(%rsp)
+    609e:	48 8d 44 24 78       	lea    0x78(%rsp),%rax
+    60a3:	48 89 84 24 a8 00 00 00 	mov    %rax,0xa8(%rsp)
+    60ab:	48 c7 84 24 b0 00 00 00 01 00 00 00 	movq   $0x1,0xb0(%rsp)
+    60b7:	48 8d 05 87 fa 03 00 	lea    0x3fa87(%rip),%rax        # 45b45 <core::unicode::unicode_data::white_space::WHITESPACE_MAP+0x7a4>
+    60be:	48 89 84 24 88 00 00 00 	mov    %rax,0x88(%rsp)
+    60c6:	48 c7 84 24 90 00 00 00 06 00 00 00 	movq   $0x6,0x90(%rsp)
+    60d2:	8b 05 c8 a8 04 00    	mov    0x4a8c8(%rip),%eax        # 509a0 <std::io::stdio::STDOUT+0x38>
+    60d8:	83 f8 03             	cmp    $0x3,%eax
+    60db:	75 48                	jne    6125 <client_loop::main+0x125>
+    60dd:	64 48 8b 1c 25 d8 ff ff ff 	mov    %fs:0xffffffffffffffd8,%rbx
+    60e6:	48 85 db             	test   %rbx,%rbx
+    60e9:	74 4d                	je     6138 <client_loop::main+0x138>
+    60eb:	48 8b 05 76 a8 04 00 	mov    0x4a876(%rip),%rax        # 50968 <std::io::stdio::STDOUT>
+    60f2:	48 39 c3             	cmp    %rax,%rbx
+    60f5:	75 77                	jne    616e <client_loop::main+0x16e>
+    60f7:	8b 2d 77 a8 04 00    	mov    0x4a877(%rip),%ebp        # 50974 <std::io::stdio::STDOUT+0xc>
+    60fd:	83 fd ff             	cmp    $0xffffffff,%ebp
+    6100:	0f 84 76 01 00 00    	je     627c <client_loop::main+0x27c>
+    6106:	ff c5                	inc    %ebp
+    6108:	e9 7d 00 00 00       	jmp    618a <client_loop::main+0x18a>
+    610d:	48 c7 44 24 10 00 00 00 00 	movq   $0x0,0x10(%rsp)
+    6116:	48 8d 7c 24 40       	lea    0x40(%rsp),%rdi
+    611b:	48 8d 74 24 10       	lea    0x10(%rsp),%rsi
+    6120:	e8 1b df ff ff       	call   4040 <core::panicking::assert_failed>
+    6125:	e8 70 f8 ff ff       	call   599a <std::sync::once_lock::OnceLock<T>::initialize>
+    612a:	64 48 8b 1c 25 d8 ff ff ff 	mov    %fs:0xffffffffffffffd8,%rbx
+    6133:	48 85 db             	test   %rbx,%rbx
+    6136:	75 b3                	jne    60eb <client_loop::main+0xeb>
+    6138:	48 8b 05 a1 a8 04 00 	mov    0x4a8a1(%rip),%rax        # 509e0 <std::thread::ThreadId::new::COUNTER>
+    613f:	90                   	nop
+    6140:	48 83 f8 ff          	cmp    $0xffffffffffffffff,%rax
+    6144:	0f 84 2d 01 00 00    	je     6277 <client_loop::main+0x277>
+    614a:	48 8d 58 01          	lea    0x1(%rax),%rbx
+    614e:	f0 48 0f b1 1d 89 a8 04 00 	lock cmpxchg %rbx,0x4a889(%rip)        # 509e0 <std::thread::ThreadId::new::COUNTER>
+    6157:	75 e7                	jne    6140 <client_loop::main+0x140>
+    6159:	64 48 89 1c 25 d8 ff ff ff 	mov    %rbx,%fs:0xffffffffffffffd8
+    6162:	48 8b 05 ff a7 04 00 	mov    0x4a7ff(%rip),%rax        # 50968 <std::io::stdio::STDOUT>
+    6169:	48 39 c3             	cmp    %rax,%rbx
+    616c:	74 89                	je     60f7 <client_loop::main+0xf7>
+    616e:	bd 01 00 00 00       	mov    $0x1,%ebp
+    6173:	31 c0                	xor    %eax,%eax
+    6175:	f0 0f b1 2d f3 a7 04 00 	lock cmpxchg %ebp,0x4a7f3(%rip)        # 50970 <std::io::stdio::STDOUT+0x8>
+    617d:	0f 85 fe 00 00 00    	jne    6281 <client_loop::main+0x281>
+    6183:	48 89 1d de a7 04 00 	mov    %rbx,0x4a7de(%rip)        # 50968 <std::io::stdio::STDOUT>
+    618a:	89 2d e4 a7 04 00    	mov    %ebp,0x4a7e4(%rip)        # 50974 <std::io::stdio::STDOUT+0xc>
+    6190:	48 8d 05 d1 a7 04 00 	lea    0x4a7d1(%rip),%rax        # 50968 <std::io::stdio::STDOUT>
+    6197:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    619c:	48 8b 84 24 a0 00 00 00 	mov    0xa0(%rsp),%rax
+    61a4:	48 83 f8 01          	cmp    $0x1,%rax
+    61a8:	74 03                	je     61ad <client_loop::main+0x1ad>
+    61aa:	48 85 c0             	test   %rax,%rax
+    61ad:	4c 8d 64 24 08       	lea    0x8(%rsp),%r12
+    61b2:	4c 89 64 24 58       	mov    %r12,0x58(%rsp)
+    61b7:	48 c7 44 24 60 00 00 00 00 	movq   $0x0,0x60(%rsp)
+    61c0:	48 8d 35 e1 8b 04 00 	lea    0x48be1(%rip),%rsi        # 4eda8 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1278>
+    61c7:	48 8d 5c 24 58       	lea    0x58(%rsp),%rbx
+    61cc:	48 8d 94 24 98 00 00 00 	lea    0x98(%rsp),%rdx
+    61d4:	48 89 df             	mov    %rbx,%rdi
+    61d7:	e8 04 1d 00 00       	call   7ee0 <core::fmt::write>
+    61dc:	4c 8b 6c 24 60       	mov    0x60(%rsp),%r13
+    61e1:	84 c0                	test   %al,%al
+    61e3:	74 15                	je     61fa <client_loop::main+0x1fa>
+    61e5:	4d 85 ed             	test   %r13,%r13
+    61e8:	0f 84 a4 00 00 00    	je     6292 <client_loop::main+0x292>
+    61ee:	48 8b 74 24 08       	mov    0x8(%rsp),%rsi
+    61f3:	ff 4e 0c             	decl   0xc(%rsi)
+    61f6:	75 2f                	jne    6227 <client_loop::main+0x227>
+    61f8:	eb 18                	jmp    6212 <client_loop::main+0x212>
+    61fa:	44 89 e8             	mov    %r13d,%eax
+    61fd:	83 e0 03             	and    $0x3,%eax
+    6200:	83 f8 01             	cmp    $0x1,%eax
+    6203:	74 3d                	je     6242 <client_loop::main+0x242>
+    6205:	45 31 ed             	xor    %r13d,%r13d
+    6208:	48 8b 74 24 08       	mov    0x8(%rsp),%rsi
+    620d:	ff 4e 0c             	decl   0xc(%rsi)
+    6210:	75 15                	jne    6227 <client_loop::main+0x227>
+    6212:	48 c7 06 00 00 00 00 	movq   $0x0,(%rsi)
+    6219:	31 c0                	xor    %eax,%eax
+    621b:	87 46 08             	xchg   %eax,0x8(%rsi)
+    621e:	83 f8 02             	cmp    $0x2,%eax
+    6221:	0f 84 a9 00 00 00    	je     62d0 <client_loop::main+0x2d0>
+    6227:	4d 85 ed             	test   %r13,%r13
+    622a:	0f 85 c4 00 00 00    	jne    62f4 <client_loop::main+0x2f4>
+    6230:	48 81 c4 c8 00 00 00 	add    $0xc8,%rsp
+    6237:	5b                   	pop    %rbx
+    6238:	41 5c                	pop    %r12
+    623a:	41 5d                	pop    %r13
+    623c:	41 5e                	pop    %r14
+    623e:	41 5f                	pop    %r15
+    6240:	5d                   	pop    %rbp
+    6241:	c3                   	ret
+    6242:	4d 8d 75 ff          	lea    -0x1(%r13),%r14
+    6246:	4d 8b 7d ff          	mov    -0x1(%r13),%r15
+    624a:	4d 8b 6d 07          	mov    0x7(%r13),%r13
+    624e:	49 8b 45 00          	mov    0x0(%r13),%rax
+    6252:	48 85 c0             	test   %rax,%rax
+    6255:	74 05                	je     625c <client_loop::main+0x25c>
+    6257:	4c 89 ff             	mov    %r15,%rdi
+    625a:	ff d0                	call   *%rax
+    625c:	49 83 7d 08 00       	cmpq   $0x0,0x8(%r13)
+    6261:	74 09                	je     626c <client_loop::main+0x26c>
+    6263:	4c 89 ff             	mov    %r15,%rdi
+    6266:	ff 15 e4 9b 04 00    	call   *0x49be4(%rip)        # 4fe50 <free@GLIBC_2.2.5>
+    626c:	4c 89 f7             	mov    %r14,%rdi
+    626f:	ff 15 db 9b 04 00    	call   *0x49bdb(%rip)        # 4fe50 <free@GLIBC_2.2.5>
+    6275:	eb 8e                	jmp    6205 <client_loop::main+0x205>
+    6277:	e8 24 f3 ff ff       	call   55a0 <std::thread::ThreadId::new::exhausted>
+    627c:	e8 4f e4 ff ff       	call   46d0 <core::option::expect_failed>
+    6281:	48 8d 3d e8 a6 04 00 	lea    0x4a6e8(%rip),%rdi        # 50970 <std::io::stdio::STDOUT+0x8>
+    6288:	e8 e3 e9 ff ff       	call   4c70 <std::sys::sync::mutex::futex::Mutex::lock_contended>
+    628d:	e9 f1 fe ff ff       	jmp    6183 <client_loop::main+0x183>
+    6292:	48 8d 05 47 8f 04 00 	lea    0x48f47(%rip),%rax        # 4f1e0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x16b0>
+    6299:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+    629e:	48 c7 44 24 18 01 00 00 00 	movq   $0x1,0x18(%rsp)
+    62a7:	48 c7 44 24 20 08 00 00 00 	movq   $0x8,0x20(%rsp)
+    62b0:	66 0f ef c0          	pxor   %xmm0,%xmm0
+    62b4:	f3 0f 7f 44 24 28    	movdqu %xmm0,0x28(%rsp)
+    62ba:	48 8d 35 2f 8f 04 00 	lea    0x48f2f(%rip),%rsi        # 4f1f0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x16c0>
+    62c1:	48 8d 7c 24 10       	lea    0x10(%rsp),%rdi
+    62c6:	e8 c5 df ff ff       	call   4290 <core::panicking::panic_fmt>
+    62cb:	e9 90 00 00 00       	jmp    6360 <client_loop::main+0x360>
+    62d0:	48 83 c6 08          	add    $0x8,%rsi
+    62d4:	bf ca 00 00 00       	mov    $0xca,%edi
+    62d9:	ba 81 00 00 00       	mov    $0x81,%edx
+    62de:	b9 01 00 00 00       	mov    $0x1,%ecx
+    62e3:	31 c0                	xor    %eax,%eax
+    62e5:	ff 15 25 9c 04 00    	call   *0x49c25(%rip)        # 4ff10 <syscall@GLIBC_2.2.5>
+    62eb:	4d 85 ed             	test   %r13,%r13
+    62ee:	0f 84 3c ff ff ff    	je     6230 <client_loop::main+0x230>
+    62f4:	4c 89 6c 24 08       	mov    %r13,0x8(%rsp)
+    62f9:	48 8d 84 24 88 00 00 00 	lea    0x88(%rsp),%rax
+    6301:	48 89 44 24 58       	mov    %rax,0x58(%rsp)
+    6306:	48 8d 05 73 03 01 00 	lea    0x10373(%rip),%rax        # 16680 <<&T as core::fmt::Display>::fmt>
+    630d:	48 89 44 24 60       	mov    %rax,0x60(%rsp)
+    6312:	4c 89 64 24 68       	mov    %r12,0x68(%rsp)
+    6317:	48 8d 05 62 a1 03 00 	lea    0x3a162(%rip),%rax        # 40480 <<std::io::error::Error as core::fmt::Display>::fmt>
+    631e:	48 89 44 24 70       	mov    %rax,0x70(%rsp)
+    6323:	48 8d 05 66 8e 04 00 	lea    0x48e66(%rip),%rax        # 4f190 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1660>
+    632a:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+    632f:	48 c7 44 24 18 02 00 00 00 	movq   $0x2,0x18(%rsp)
+    6338:	48 c7 44 24 30 00 00 00 00 	movq   $0x0,0x30(%rsp)
+    6341:	48 89 5c 24 20       	mov    %rbx,0x20(%rsp)
+    6346:	48 c7 44 24 28 02 00 00 00 	movq   $0x2,0x28(%rsp)
+    634f:	48 8d 35 5a 8e 04 00 	lea    0x48e5a(%rip),%rsi        # 4f1b0 <std::sys::pal::unix::args::imp::ARGV_INIT_ARRAY+0x1680>
+    6356:	48 8d 7c 24 10       	lea    0x10(%rsp),%rdi
+    635b:	e8 30 df ff ff       	call   4290 <core::panicking::panic_fmt>
+    6360:	0f 0b                	ud2
+    6362:	48 89 c3             	mov    %rax,%rbx
+    6365:	49 83 7d 08 00       	cmpq   $0x0,0x8(%r13)
+    636a:	74 09                	je     6375 <client_loop::main+0x375>
+    636c:	4c 89 ff             	mov    %r15,%rdi
+    636f:	ff 15 db 9a 04 00    	call   *0x49adb(%rip)        # 4fe50 <free@GLIBC_2.2.5>
+    6375:	4c 89 f7             	mov    %r14,%rdi
+    6378:	ff 15 d2 9a 04 00    	call   *0x49ad2(%rip)        # 4fe50 <free@GLIBC_2.2.5>
+    637e:	eb 12                	jmp    6392 <client_loop::main+0x392>
+    6380:	48 89 c3             	mov    %rax,%rbx
+    6383:	48 8b 7c 24 60       	mov    0x60(%rsp),%rdi
+    6388:	48 85 ff             	test   %rdi,%rdi
+    638b:	74 05                	je     6392 <client_loop::main+0x392>
+    638d:	e8 ce 04 01 00       	call   16860 <core::ptr::drop_in_place<std::io::error::Error>>
+    6392:	48 8b 7c 24 08       	mov    0x8(%rsp),%rdi
+    6397:	e8 b4 a5 03 00       	call   40950 <core::ptr::drop_in_place<std::io::stdio::StdoutLock>>
+    639c:	48 89 df             	mov    %rbx,%rdi
+    639f:	e8 8c dc ff ff       	call   4030 <_Unwind_Resume@plt>
+    63a4:	e8 96 e4 ff ff       	call   483f <core::panicking::panic_in_cleanup>
+    63a9:	48 89 c3             	mov    %rax,%rbx
+    63ac:	48 8b 7c 24 08       	mov    0x8(%rsp),%rdi
+    63b1:	e8 aa 04 01 00       	call   16860 <core::ptr::drop_in_place<std::io::error::Error>>
+    63b6:	48 89 df             	mov    %rbx,%rdi
+    63b9:	e8 72 dc ff ff       	call   4030 <_Unwind_Resume@plt>
+    63be:	e8 7c e4 ff ff       	call   483f <core::panicking::panic_in_cleanup>
+    63c3:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+    63cd:	0f 1f 00             	nopl   (%rax)

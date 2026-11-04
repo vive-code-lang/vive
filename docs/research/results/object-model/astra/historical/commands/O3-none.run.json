@@ -1,0 +1,10 @@
+{
+  "name": "O3-none.run",
+  "argv": [
+    "$EXPERIMENT_ROOT/build/O3-none/client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "[42, 42, 42, 42, 42]\n",
+  "stderr": ""
+}

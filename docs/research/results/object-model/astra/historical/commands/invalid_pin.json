@@ -1,0 +1,14 @@
+{
+  "name": "invalid_pin",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/invalid_pin.rs",
+    "-o",
+    "$EXPERIMENT_ROOT/build/invalid_pin"
+  ],
+  "returncode": 1,
+  "expected_returncode": 1,
+  "stdout": "",
+  "stderr": "error[E0277]: `PhantomPinned` cannot be unpinned\n --> $EXPERIMENT_ROOT/src/invalid_pin.rs:5:39\n  |\n5 |     let _:Box<Stable>=Pin::into_inner(p);\n  |                       --------------- ^ within `Stable`, the trait `Unpin` is not implemented for `PhantomPinned`\n  |                       |\n  |                       required by a bound introduced by this call\n  |\n  = note: consider using the `pin!` macro\n          consider using `Box::pin` if you need to access the pinned value outside of the current scope\nnote: required because it appears within the type `Stable`\n --> $EXPERIMENT_ROOT/src/invalid_pin.rs:2:8\n  |\n2 | struct Stable { x:u64, _p:PhantomPinned }\n  |        ^^^^^^\nnote: required by a bound in `Pin::<Ptr>::into_inner`\n --> /rustc/17067e9ac6d7ecb70e50f92c1944e545188d2359/library/core/src/pin.rs:1220:5\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0277`.\n"
+}

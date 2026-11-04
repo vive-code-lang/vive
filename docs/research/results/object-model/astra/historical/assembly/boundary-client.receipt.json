@@ -1,0 +1,20 @@
+{
+  "name": "boundary-client.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/boundary-client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "boundary-client.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "main"
+  ],
+  "historical_full_stdout_sha256": "31e9093612e4999d3da690374fa2d506c94f99f512e8cfd83f9fb63a764bb66a",
+  "historical_full_stdout_bytes": 11082,
+  "historical_record_sha256": "660613b4d84da4e1d7a8197cbcd1236dca388b3ec1e4529fbdc0c437e0902f9a"
+}

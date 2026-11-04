@@ -1,0 +1,19 @@
+{
+  "name": "semantics.ir",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/semantics.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "panic=abort",
+    "--emit=llvm-ir",
+    "-o",
+    "$EXPERIMENT_ROOT/evidence/semantics.O3.ll"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

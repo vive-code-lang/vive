@@ -1,0 +1,34 @@
+00000000000010f0 <public_ref_add>:
+    10f0:	48 8b 06             	mov    (%rsi),%rax
+    10f3:	48 03 07             	add    (%rdi),%rax
+    10f6:	c3                   	ret
+    10f7:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000001100 <public_identity>:
+    1100:	31 c0                	xor    %eax,%eax
+    1102:	48 39 f7             	cmp    %rsi,%rdi
+    1105:	0f 94 c0             	sete   %al
+    1108:	c3                   	ret
+    1109:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+0000000000001110 <retain_caller_address>:
+    1110:	48 89 3d f9 2e 00 00 	mov    %rdi,0x2ef9(%rip)        # 4010 <retained>
+    1117:	c3                   	ret
+    1118:	0f 1f 84 00 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+
+0000000000001120 <read_retained>:
+    1120:	48 8b 05 e9 2e 00 00 	mov    0x2ee9(%rip),%rax        # 4010 <retained>
+    1127:	48 8b 00             	mov    (%rax),%rax
+    112a:	c3                   	ret
+    112b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000001130 <clear_retained>:
+    1130:	48 c7 05 d5 2e 00 00 00 00 00 00 	movq   $0x0,0x2ed5(%rip)        # 4010 <retained>
+    113b:	c3                   	ret
+    113c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000001140 <call_unknown>:
+    1140:	48 89 f8             	mov    %rdi,%rax
+    1143:	48 89 f7             	mov    %rsi,%rdi
+    1146:	48 89 d6             	mov    %rdx,%rsi
+    1149:	ff e0                	jmp    *%rax

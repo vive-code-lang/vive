@@ -1,0 +1,14 @@
+{
+  "name": "invalid_return",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/invalid_return.rs",
+    "-o",
+    "$EXPERIMENT_ROOT/build/invalid_return"
+  ],
+  "returncode": 1,
+  "expected_returncode": 1,
+  "stdout": "",
+  "stderr": "error[E0515]: cannot return reference to function parameter `a`\n --> $EXPERIMENT_ROOT/src/invalid_return.rs:1:36\n  |\n1 | fn invalid(a:u64)-> &'static u64 { &a }\n  |                                    ^^ returns a reference to data owned by the current function\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0515`.\n"
+}

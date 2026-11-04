@@ -1,0 +1,16 @@
+{
+  "provenance": "Literal stdout comparisons and diagnostic-code checks assembled after the historical runs for this unexecuted replay proposal. They are not retroactive preregistration. Original source assertions are unchanged; pinned.predeclared.txt was written before that experiment.",
+  "stdout": {
+    "semantics": "Copy assignment calls Clone: 0; explicit Clone: 1; moved owner drops: 1 (forgotten owner: 0)\nborrowed identity=true; independent local-copy identity=false; local address-read=41; observer=41; returned borrow identity=true\nshared Cell across synchronous callback=(7, 8)\n",
+    "cross-crate": "[42, 42, 42, 42, 42]\n",
+    "loop": "[22118694, 22118694]\n",
+    "boundary": "dynamic boundary: ref-add=42; identity=true; retained reads=25,26; indirect=43\n",
+    "cpp": "std::move alone constructors=0; move construction=1; destructors=2\n",
+    "pinned": "pinned pointee unchanged=true; private read=43; handle transfer accepted\n"
+  },
+  "rejections": {
+    "invalid_move": "E0382",
+    "invalid_pin": "E0277",
+    "invalid_return": "E0515"
+  }
+}

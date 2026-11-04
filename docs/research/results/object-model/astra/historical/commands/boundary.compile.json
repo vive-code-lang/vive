@@ -1,0 +1,17 @@
+{
+  "name": "boundary.compile",
+  "argv": [
+    "clang-18",
+    "-O3",
+    "-std=c11",
+    "-fPIC",
+    "-shared",
+    "$EXPERIMENT_ROOT/src/boundary.c",
+    "-o",
+    "$EXPERIMENT_ROOT/build/libboundary.so"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

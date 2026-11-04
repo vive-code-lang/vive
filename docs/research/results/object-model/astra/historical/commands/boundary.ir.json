@@ -1,0 +1,18 @@
+{
+  "name": "boundary.ir",
+  "argv": [
+    "clang-18",
+    "-O3",
+    "-std=c11",
+    "-fPIC",
+    "-S",
+    "-emit-llvm",
+    "$EXPERIMENT_ROOT/src/boundary.c",
+    "-o",
+    "$EXPERIMENT_ROOT/evidence/boundary.O3.ll"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

@@ -1,0 +1,12 @@
+Declared before compilation/execution, 2026-11-04 UTC.
+
+Both O0 and O3 should compile and exit 0, printing exactly:
+pinned pointee unchanged=true; private read=43; handle transfer accepted
+
+This follows Rust's safe APIs: !Unpin can move before pinning; moving Pin<Box<T>>
+moves a handle and does not move the heap pointee. There is no unsafe code.
+
+Exploratory inspection, not a predeclared required result: carry_pin may transport
+the handle directly in a pointer register; the private read_value may receive a
+scalarized field. Any optimizer refusal is a coverage finding, not test failure.
+No runtime or deployment-size superiority will be inferred from the assembly.

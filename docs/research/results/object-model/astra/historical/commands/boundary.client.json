@@ -1,0 +1,18 @@
+{
+  "name": "boundary.client",
+  "argv": [
+    "clang-18",
+    "-O3",
+    "-std=c11",
+    "$EXPERIMENT_ROOT/src/boundary_client.c",
+    "-L$EXPERIMENT_ROOT/build",
+    "-lboundary",
+    "-Wl,-rpath,$EXPERIMENT_ROOT/build",
+    "-o",
+    "$EXPERIMENT_ROOT/build/boundary-client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

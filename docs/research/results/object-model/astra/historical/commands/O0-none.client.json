@@ -1,0 +1,24 @@
+{
+  "name": "O0-none.client",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "$EXPERIMENT_ROOT/src/client.rs",
+    "--extern",
+    "dep=$EXPERIMENT_ROOT/build/O0-none/libdep.rlib",
+    "-C",
+    "opt-level=0",
+    "-C",
+    "codegen-units=1",
+    "-C",
+    "lto=off",
+    "-C",
+    "panic=abort",
+    "-o",
+    "$EXPERIMENT_ROOT/build/O0-none/client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

@@ -1,0 +1,10 @@
+{
+  "name": "semantics.O0.run",
+  "argv": [
+    "$EXPERIMENT_ROOT/build/semantics.O0"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "Copy assignment calls Clone: 0; explicit Clone: 1; moved owner drops: 1 (forgotten owner: 0)\nborrowed identity=true; independent local-copy identity=false; local address-read=41; observer=41; returned borrow identity=true\nshared Cell across synchronous callback=(7, 8)\n",
+  "stderr": ""
+}

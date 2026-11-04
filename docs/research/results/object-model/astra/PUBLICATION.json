@@ -1,0 +1,14 @@
+{
+  "scope": "Root editorial integration of supplied independent controls;original candidates remain private and unchanged",
+  "source_manifest_sha256": "959ded49bb23be35270c3e36ab238c74aaef66669ec6b0d3162e3e6b3b7df9d8",
+  "editorial_changes": [
+    {
+      "path": "README.md",
+      "before_sha256": "a10f1e0117166cdd5693e50e8a6ea185ffee984cf096755e10336b2134b6a5d2",
+      "after_sha256": "a3a16c0a0664da4becaf56adaf2d8d48ee19fc04a040d41d6da4b877230b3953",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    }
+  ],
+  "language_defaults_changed": false,
+  "joint_verdict_claimed": false
+}

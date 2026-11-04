@@ -1,0 +1,11 @@
+{
+  "name": "clang-version",
+  "argv": [
+    "clang-18",
+    "--version"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+  "stderr": ""
+}

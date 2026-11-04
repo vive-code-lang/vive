@@ -1,0 +1,25 @@
+{
+  "name": "O3-fat.objdump",
+  "argv": [
+    "objdump",
+    "-drwC",
+    "$EXPERIMENT_ROOT/build/O3-fat/client"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stderr": "",
+  "stdout_selection_artifact": "O3-fat.asm.txt",
+  "stdout_is_complete": false,
+  "selection": "complete blocks for authored named functions; see selected_symbols; standard-library and runtime bodies omitted",
+  "selected_symbols": [
+    "dep::plain",
+    "probe_generic",
+    "probe_stable",
+    "probe_indirect",
+    "client::main",
+    "stable_ref"
+  ],
+  "historical_full_stdout_sha256": "6c8c05ba1723cb0031b083e8fb6c75dd47951b188add02d315c4998b212b6f8b",
+  "historical_full_stdout_bytes": 3857077,
+  "historical_record_sha256": "af136a7bc342103844a88e18b0d0e954ed5b27e3cfd70e864b0583f220f6c5f8"
+}

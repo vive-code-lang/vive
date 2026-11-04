@@ -1,0 +1,626 @@
+{
+  "status": "public candidate; not promoted; no new experiment execution",
+  "path_normalization": "historical absolute/relative experiment paths replaced by literal $EXPERIMENT_ROOT; no other historical stdout/stderr rewriting",
+  "records": [
+    {
+      "packet_path": "src/semantics.rs",
+      "source_record": "src/semantics.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "55623c977d35cb6d62a24f50a3ba42137a94a7bc2714934de2af1897cafabf14",
+      "packet_sha256": "55623c977d35cb6d62a24f50a3ba42137a94a7bc2714934de2af1897cafabf14"
+    },
+    {
+      "packet_path": "src/observer.c",
+      "source_record": "src/observer.c",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "c56e15cf2f838c7ed74bdb633557b55035aa15044519eca6bc6fc7e53ec21492",
+      "packet_sha256": "c56e15cf2f838c7ed74bdb633557b55035aa15044519eca6bc6fc7e53ec21492"
+    },
+    {
+      "packet_path": "src/round1_pinned_handles.rs",
+      "source_record": "src/round1_pinned_handles.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "3a9d4e67841546f9df99ed9351aa01f56a38949bd36b16d77b86f9c930236acb",
+      "packet_sha256": "3a9d4e67841546f9df99ed9351aa01f56a38949bd36b16d77b86f9c930236acb"
+    },
+    {
+      "packet_path": "src/dep.rs",
+      "source_record": "src/dep.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "e122c808ec3dc0c400fb2a18371dafdd4ff3a16f34ad42dab70b5b759df91ebe",
+      "packet_sha256": "e122c808ec3dc0c400fb2a18371dafdd4ff3a16f34ad42dab70b5b759df91ebe"
+    },
+    {
+      "packet_path": "src/client.rs",
+      "source_record": "src/client.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "0247d01ff33b30406060c24df84b6d358f69d873fcf4b9f6831b0800010ad3d5",
+      "packet_sha256": "0247d01ff33b30406060c24df84b6d358f69d873fcf4b9f6831b0800010ad3d5"
+    },
+    {
+      "packet_path": "src/dep_loop.rs",
+      "source_record": "src/dep_loop.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "190781f31bd7b05f2c046d1dd0cec0cb698d93055bb0176fe359d4ae60880ab1",
+      "packet_sha256": "190781f31bd7b05f2c046d1dd0cec0cb698d93055bb0176fe359d4ae60880ab1"
+    },
+    {
+      "packet_path": "src/client_loop.rs",
+      "source_record": "src/client_loop.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "1c58b7e3868c9c710439f0cd43eccfa78834c7ff26dc16826f34fa464a165ae9",
+      "packet_sha256": "1c58b7e3868c9c710439f0cd43eccfa78834c7ff26dc16826f34fa464a165ae9"
+    },
+    {
+      "packet_path": "src/boundary.c",
+      "source_record": "src/boundary.c",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "c7750cf2a3cfe8959ae2441c75be33f63a55863f6d5834d9e79ddeea318d70ab",
+      "packet_sha256": "c7750cf2a3cfe8959ae2441c75be33f63a55863f6d5834d9e79ddeea318d70ab"
+    },
+    {
+      "packet_path": "src/boundary_client.c",
+      "source_record": "src/boundary_client.c",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "5f841a29aecf5e1a746a932194bafd74dc6cbbd0aa3161f129079c406800bc98",
+      "packet_sha256": "5f841a29aecf5e1a746a932194bafd74dc6cbbd0aa3161f129079c406800bc98"
+    },
+    {
+      "packet_path": "src/move.cpp",
+      "source_record": "src/move.cpp",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "f391cf3f386425c68d1c2ee85eee562b3bf8d06a9f68f6fed77ec57dc7de3a47",
+      "packet_sha256": "f391cf3f386425c68d1c2ee85eee562b3bf8d06a9f68f6fed77ec57dc7de3a47"
+    },
+    {
+      "packet_path": "src/invalid_move.rs",
+      "source_record": "src/invalid_move.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "73436d605934624f643ed845640141d9767ace1b9db3bf793e1b8b5dbf86a9e0",
+      "packet_sha256": "73436d605934624f643ed845640141d9767ace1b9db3bf793e1b8b5dbf86a9e0"
+    },
+    {
+      "packet_path": "src/invalid_pin.rs",
+      "source_record": "src/invalid_pin.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "1fd39e24828469b630f55971479ea4b76125d1762c8716ed82856c8d4191c8d6",
+      "packet_sha256": "1fd39e24828469b630f55971479ea4b76125d1762c8716ed82856c8d4191c8d6"
+    },
+    {
+      "packet_path": "src/invalid_return.rs",
+      "source_record": "src/invalid_return.rs",
+      "transformation": "byte-identical authored source",
+      "source_sha256": "330c2dca699b12df42eb2fc4c8c2493d7699b16011386da097da98900f8979d9",
+      "packet_sha256": "330c2dca699b12df42eb2fc4c8c2493d7699b16011386da097da98900f8979d9"
+    },
+    {
+      "packet_path": "historical/commands/rustc-version.json",
+      "source_record": "evidence/rustc-version.json",
+      "transformation": "path normalization only",
+      "source_sha256": "595cdbdf7e67499b3349fee387841c7576eb05217c33b21c3389f8f36fa45d8e",
+      "packet_sha256": "595cdbdf7e67499b3349fee387841c7576eb05217c33b21c3389f8f36fa45d8e"
+    },
+    {
+      "packet_path": "historical/commands/clang-version.json",
+      "source_record": "evidence/clang-version.json",
+      "transformation": "path normalization only",
+      "source_sha256": "c13d1c46874836ba721fdfa8ac8100af6dabdd4383792243c482bf2bab971a00",
+      "packet_sha256": "c13d1c46874836ba721fdfa8ac8100af6dabdd4383792243c482bf2bab971a00"
+    },
+    {
+      "packet_path": "historical/commands/git-base.json",
+      "source_record": "evidence/git-base.json",
+      "transformation": "path normalization only",
+      "source_sha256": "ae4c0258f045ad4b01c28124b2b21bf639d52e61e460b2e67f0af79872168a31",
+      "packet_sha256": "ae4c0258f045ad4b01c28124b2b21bf639d52e61e460b2e67f0af79872168a31"
+    },
+    {
+      "packet_path": "historical/commands/observer-compile.json",
+      "source_record": "evidence/observer-compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "02530935a7f99dd549ec0533c3bbd509f8ccb051f22f9495420bb019785ac953",
+      "packet_sha256": "7ee64a6da78dd0fab5d676df6c33794e21742ef03c797d9d89e1de5e20b335ce"
+    },
+    {
+      "packet_path": "historical/commands/semantics.O0.compile.json",
+      "source_record": "evidence/semantics.O0.compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "44563d9552109516e568552b683a5150d58c9d19b3fb2324ee3021dc4a9e34c2",
+      "packet_sha256": "4de337eff3f2afedd30c7e89f9ef1eb62b2e595cfadfeb0a777df9ef83a0510b"
+    },
+    {
+      "packet_path": "historical/commands/semantics.O0.run.json",
+      "source_record": "evidence/semantics.O0.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "dd3dc42afcbb2deb9f2ab740c876362f716cf2fb532b8937b2b93a7f5249b39b",
+      "packet_sha256": "f96da56b3cbacfbbbc8822529615e2cdb6ef071f912c3b0017b1fac2811efd81"
+    },
+    {
+      "packet_path": "historical/commands/semantics.O3.compile.json",
+      "source_record": "evidence/semantics.O3.compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "231e07a5a0eeb28aa00759017250eb590fd083ce9dabe4d6f7b54075b13b4356",
+      "packet_sha256": "a714b2cf6888e24ed81a9ec88dbebb86599215a84ff271fabfde16cfa2459cfe"
+    },
+    {
+      "packet_path": "historical/commands/semantics.O3.run.json",
+      "source_record": "evidence/semantics.O3.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "7fcc274127d53f773fa95467127e8842191d769fcf6eac11fd51ab8a04de97f4",
+      "packet_sha256": "46eb9982bdc2132a3fe6d6ae9dfd278f3e01ba4c1fbb14de796b03852d68e0d1"
+    },
+    {
+      "packet_path": "historical/commands/semantics.ir.json",
+      "source_record": "evidence/semantics.ir.json",
+      "transformation": "path normalization only",
+      "source_sha256": "6eac49a3947000572784387394bcd6283bdda713d6e6d3a9794a4e4222872270",
+      "packet_sha256": "40023bdd182dc6853bbdddee952baf46b7fe17b854da35fddfb51eee717ebbf6"
+    },
+    {
+      "packet_path": "historical/commands/invalid_move.json",
+      "source_record": "evidence/invalid_move.json",
+      "transformation": "path normalization only",
+      "source_sha256": "0dca1411baad6f98c9a95d48fac3cc09fd4f3b2ac65d4497c0dab13abf0003c3",
+      "packet_sha256": "72fb78408b146e3d60d0153ae0ebdc6ac51949d31175eaf8d917bd77310c6962"
+    },
+    {
+      "packet_path": "historical/commands/invalid_pin.json",
+      "source_record": "evidence/invalid_pin.json",
+      "transformation": "path normalization only",
+      "source_sha256": "eab5fa45e0affc45a471616e76a8e748cbb01178bd2b4fe6b831f215e64ec894",
+      "packet_sha256": "00b0ffc50b655aac66b628ffcaed87fb2837563eaf223c525e2635d0760d8e83"
+    },
+    {
+      "packet_path": "historical/commands/invalid_return.json",
+      "source_record": "evidence/invalid_return.json",
+      "transformation": "path normalization only",
+      "source_sha256": "73073803312eca6e995a8d24dd5dae4430bf2caf24f8f31e6e7ac1fa305bdca5",
+      "packet_sha256": "b675baee3c4fb0ff5826a109d807de0a8c39ce661f13482f5f8e03a5c6257c86"
+    },
+    {
+      "packet_path": "historical/commands/boundary.compile.json",
+      "source_record": "evidence/boundary.compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "bd74b5c8d1f5b123366e14843988d7e850c3fe1bc26adefa1c4e4d72814cab36",
+      "packet_sha256": "5a6ac78ce4b61f1638877905d95497c3934e16c01c54bb6af2a9337f8c734f33"
+    },
+    {
+      "packet_path": "historical/commands/boundary.client.json",
+      "source_record": "evidence/boundary.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "2152697e961a24cd0573b9996f5a7ec499646749eb40388a4c4bd5a0f2c3c591",
+      "packet_sha256": "ec811e7e64028eb2f146c67e8b23d2ba667c482f5de902039d75922cceb50d55"
+    },
+    {
+      "packet_path": "historical/commands/boundary.run.json",
+      "source_record": "evidence/boundary.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "cbfe71392c0717a031e60ac082ffe2fde01ddd6b345b34e6ad2de71d102c5636",
+      "packet_sha256": "8bd3edcb8d4598c88c6a49d35d323f29d054d35c03a5c656da61220df538d8d3"
+    },
+    {
+      "packet_path": "historical/commands/boundary.ir.json",
+      "source_record": "evidence/boundary.ir.json",
+      "transformation": "path normalization only",
+      "source_sha256": "9110ccd4bef440ee388e5b2ff023d20be76f99139e28c90a101d07ebb585e3bc",
+      "packet_sha256": "5cba38f7eaefbc9587252e20b103e7586b0741832863f7d2cf587efd6cd23800"
+    },
+    {
+      "packet_path": "historical/commands/cpp.compile.missing-tool.json",
+      "source_record": "evidence/cpp.compile.missing-tool.json",
+      "transformation": "path normalization only",
+      "source_sha256": "bf38c7612bb14eb1d3ecdfadd92e228f012a16ddb90d866f16f218acaf548c89",
+      "packet_sha256": "bf38c7612bb14eb1d3ecdfadd92e228f012a16ddb90d866f16f218acaf548c89"
+    },
+    {
+      "packet_path": "historical/commands/cpp.compile.corrected.json",
+      "source_record": "evidence/cpp.compile.corrected.json",
+      "transformation": "path normalization only",
+      "source_sha256": "fd1f713a783c1ad942b10b8bbe0ae4d3a93ab9faf4bd699712d426533e40fa84",
+      "packet_sha256": "93b2d6b7524123dd72fd451ef5d5962bdc23793c369eb98d9b64ad8561e4b579"
+    },
+    {
+      "packet_path": "historical/commands/cpp.run.corrected.json",
+      "source_record": "evidence/cpp.run.corrected.json",
+      "transformation": "path normalization only",
+      "source_sha256": "def9a4b234bff41509576e645ac9212f515af4067081beddd3b685c3a40dc854",
+      "packet_sha256": "def9a4b234bff41509576e645ac9212f515af4067081beddd3b685c3a40dc854"
+    },
+    {
+      "packet_path": "historical/commands/round1-pinned.O0.compile.json",
+      "source_record": "evidence/round1-pinned.O0.compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "f0de141fa360737470d053484166646da0a70cc6bd91bc65d1fba42fea0e91c5",
+      "packet_sha256": "10b4f62e5f88b6ec90731cb333b5c827389e522f5b87278410aac3335ee45205"
+    },
+    {
+      "packet_path": "historical/commands/round1-pinned.O0.run.json",
+      "source_record": "evidence/round1-pinned.O0.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "2d74ebb89897480914435cf2f3c0435e19615f7b93545ebc3f529ec2bba80001",
+      "packet_sha256": "17a86c52ce3932bfdd811b55614e6777772817bab6a5cc6fee4fb2613e18663b"
+    },
+    {
+      "packet_path": "historical/commands/round1-pinned.O3.compile.json",
+      "source_record": "evidence/round1-pinned.O3.compile.json",
+      "transformation": "path normalization only",
+      "source_sha256": "af2dbc6e1a4e0917ceb0288b5f06cbd0af93afd537dc69fd30c76685d517259a",
+      "packet_sha256": "194607538a4659035f7355d7eb1427f4feecda54995530d4226a3cb284752492"
+    },
+    {
+      "packet_path": "historical/commands/round1-pinned.O3.run.json",
+      "source_record": "evidence/round1-pinned.O3.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "2edc74edd60d955fca1ec93df95911fcb49e7150da141d46df5fb3a386078d55",
+      "packet_sha256": "d14acb5eef302e44d7954df0d737d48c5771a96253c2d27da97a0dbe17ea255b"
+    },
+    {
+      "packet_path": "historical/commands/round1-pinned.ir.json",
+      "source_record": "evidence/round1-pinned.ir.json",
+      "transformation": "path normalization only",
+      "source_sha256": "efe00807cd4f23109b5b7a693e6f3c15f12920eda794265fbfcc36ec58c93282",
+      "packet_sha256": "c9a5ee54e9c42d66c6d229b5427f429411345dc83f24b2a56d26dde7d8661e7e"
+    },
+    {
+      "packet_path": "historical/commands/O0-none.dep.json",
+      "source_record": "evidence/O0-none.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "008595c069d1538d89729b1f77d97077d765463644082d8af270d17a52b26cfc",
+      "packet_sha256": "04854eb0f4d9d435b25a4ee95ece02f4f0fd810d81d9518d056d173a5756c5c8"
+    },
+    {
+      "packet_path": "historical/commands/O0-none.client.json",
+      "source_record": "evidence/O0-none.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "5f3c33e06280d0f420e7b653c74c279e713f8e0658a838b52f14bf8db687a1d1",
+      "packet_sha256": "bd1a72e198ce95f9c9c0d0a8765a333b91f3a450f800506827874e4ddad70f55"
+    },
+    {
+      "packet_path": "historical/commands/O0-none.run.json",
+      "source_record": "evidence/O0-none.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "f36d65e63e19a2ec13cdad8923a7faa7b2e3bc362cc5a0b52669fc7a56068832",
+      "packet_sha256": "3d43b7bfe7de8b7096bf5487e20733547809d5ed24402e95bd586f26ac9456e5"
+    },
+    {
+      "packet_path": "historical/commands/O3-none.dep.json",
+      "source_record": "evidence/O3-none.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "3ce2dd05e2a51cc67bfa25d1bfa8559cdd0579ec13ee158edd24247a5913db97",
+      "packet_sha256": "2665910881d9c8fcb20cdc9b338937af3509f2b7f2e1e3b4c9dafff2cf4ffda8"
+    },
+    {
+      "packet_path": "historical/commands/O3-none.client.json",
+      "source_record": "evidence/O3-none.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "29dd984a688aa92425e054ee5e12a2d11c55d58144e22472d89f74ec1e3a077f",
+      "packet_sha256": "780c3479d5e63d0646c32f4abde47789a887c4a36ef1afe5672e46958d335a3d"
+    },
+    {
+      "packet_path": "historical/commands/O3-none.run.json",
+      "source_record": "evidence/O3-none.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "ade54b66ece980d0a1c4821ddd9b65fc6cad1bd481cced7dc17d7dd23fe11d7c",
+      "packet_sha256": "677b6d34c121329a07a0a7cc11c7ea26b7a091231b13d7aeb2894a54f78cbdbd"
+    },
+    {
+      "packet_path": "historical/commands/O3-thin.dep.json",
+      "source_record": "evidence/O3-thin.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "2fa4191f8e7a251198b2b7c1fca5a2757cfc2d0bda028ad8dd2c315bbd114d4b",
+      "packet_sha256": "747d1ca70eb5a7663fc9e01bf82c599b4327f00256a3d56c5c7fe25bfad7a81c"
+    },
+    {
+      "packet_path": "historical/commands/O3-thin.client.json",
+      "source_record": "evidence/O3-thin.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "420b8dba8c7e231e622ab771538e709af58b8374dd69f7a8d7903364f2bad8d6",
+      "packet_sha256": "9734a5c2e6f6e2e9f311fbbbe99b4358bca63338e98c29a4c3f4469d8e3ed084"
+    },
+    {
+      "packet_path": "historical/commands/O3-thin.run.json",
+      "source_record": "evidence/O3-thin.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "a1d39430e70920526ab0edd5358a734ed2d2a2575a8200e5d48955434232c873",
+      "packet_sha256": "9a2d462f8a4b17cf842e9a96c470e2944331d96870ef396639d7a126420526fd"
+    },
+    {
+      "packet_path": "historical/commands/O3-fat.dep.json",
+      "source_record": "evidence/O3-fat.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "6cf8fadce253c70a60a1a94295c2093ea8daf17c88bc554ca655a7cd5e9fdc8e",
+      "packet_sha256": "e25e100f8452d8db57cf34188030090688a4acfebc81c4ff1eee5fda703e4166"
+    },
+    {
+      "packet_path": "historical/commands/O3-fat.client.json",
+      "source_record": "evidence/O3-fat.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "380882e448afacf124dd62394e7fa692a97e286d31f49095298067d21ebf3e33",
+      "packet_sha256": "7a650d0635c8b0e5f02e28b5af347304b66122c31372574fc1734ff7483070cf"
+    },
+    {
+      "packet_path": "historical/commands/O3-fat.run.json",
+      "source_record": "evidence/O3-fat.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "421379d6d46ad2454bad7ac4285d0fba4387945d9b693ea419eae212004b393e",
+      "packet_sha256": "12698049acf3668e1c905952ca4da592c2aca5ca85a258664cbfab8603fe4c57"
+    },
+    {
+      "packet_path": "historical/commands/loop-none.dep.json",
+      "source_record": "evidence/loop-none.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "a3df3abf476912c645af8b7dfe46f57f678a6e5f437c0b3d014fcdff8153eff8",
+      "packet_sha256": "5cec873e4e43dc4cfae21ff9fa7f09156e58c9a347c392f14d6230cfac5df4e6"
+    },
+    {
+      "packet_path": "historical/commands/loop-none.client.json",
+      "source_record": "evidence/loop-none.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "10c006645b480add0126d66f8d7c197598867cfc38d76ce0e4a30789c531adb6",
+      "packet_sha256": "90b99e9a03231ef6cca2f93b7d13f1d56bfb4e4a3e00ce0ffd62c4f0b2a10ce8"
+    },
+    {
+      "packet_path": "historical/commands/loop-none.run.json",
+      "source_record": "evidence/loop-none.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "6c1101ccf882f107c757e234bf6a2a6311f6b6cef820faea7f67e73a5f0dd899",
+      "packet_sha256": "d1e727a5cb19e1c23c93ded28e50be0a3e5fc6c492d1112742f02f071fae643e"
+    },
+    {
+      "packet_path": "historical/commands/loop-thin.dep.json",
+      "source_record": "evidence/loop-thin.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "8c761220302a9743d4b49d13df44df443cbed274d4f8cc3aed51c3677dfba43e",
+      "packet_sha256": "8faffc081bacad756787503ce0e234e029c2897a08c5262c3971bd1d9de423cd"
+    },
+    {
+      "packet_path": "historical/commands/loop-thin.client.json",
+      "source_record": "evidence/loop-thin.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "a861e97243fdbe7e058bbe6d2616dc3a655abac3ffdf6ea288b05545dc029d7a",
+      "packet_sha256": "2d7020b1242f9d109dcfd01d839456e7174f8591ce92bef9402f4c749f16af7a"
+    },
+    {
+      "packet_path": "historical/commands/loop-thin.run.json",
+      "source_record": "evidence/loop-thin.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "2a6a50776099d4bdbd0f8eedf071f863ce0730d25e70e6118ab7ad3591e7044d",
+      "packet_sha256": "1610bc6ff13c85ad3433fe4cc09cb133b53f66fe8c546286de676f13e352b661"
+    },
+    {
+      "packet_path": "historical/commands/loop-fat.dep.json",
+      "source_record": "evidence/loop-fat.dep.json",
+      "transformation": "path normalization only",
+      "source_sha256": "757ad412020fe2ee38dd7ce2c27c875a752a1c29aab4673cf17d9286f31b70ce",
+      "packet_sha256": "146caec4c74b1c47fa506d6dbc6cea3e2c9b92eb77309073f0fc3802151401c3"
+    },
+    {
+      "packet_path": "historical/commands/loop-fat.client.json",
+      "source_record": "evidence/loop-fat.client.json",
+      "transformation": "path normalization only",
+      "source_sha256": "dd5cf878703ddf7a56f5bc6c73c62450681bc2ab71b6455d6917d05eefd2acfa",
+      "packet_sha256": "334b8f7292a3c1085b02c266d5bc01936b6cd45fd80369c0c2aee1b4384d60e7"
+    },
+    {
+      "packet_path": "historical/commands/loop-fat.run.json",
+      "source_record": "evidence/loop-fat.run.json",
+      "transformation": "path normalization only",
+      "source_sha256": "e6abdb8bfefa64cf7229fdab8397fe87b8bc1fd90fb34d3a33a2ebbffc011667",
+      "packet_sha256": "0fac01d23b225c159b4649161922d198919ea1450dae211b69469eb127378639"
+    },
+    {
+      "packet_path": "historical/ir/semantics.O3.ll",
+      "source_record": "evidence/semantics.O3.ll",
+      "transformation": "path normalization only",
+      "source_sha256": "c95119916ba4aca1872414bd0c8902e1a3469dfa8d16b18b1df69b1dda2babfa",
+      "packet_sha256": "6942173620dd8fcb904cebd3904f470760cedafa0ddb4b0c7796859a9b0b1aa3"
+    },
+    {
+      "packet_path": "historical/ir/boundary.O3.ll",
+      "source_record": "evidence/boundary.O3.ll",
+      "transformation": "path normalization only",
+      "source_sha256": "f44569c05132d893eafb5e7c2bf4d47f2b36717811f8198d271612382fac73ad",
+      "packet_sha256": "6d128fd81dd4da6673f4786da8c47277470a33d7625a1a1136df7175d175b64b"
+    },
+    {
+      "packet_path": "historical/ir/round1-pinned.O3.ll",
+      "source_record": "evidence/round1-pinned.O3.ll",
+      "transformation": "path normalization only",
+      "source_sha256": "eed39af405865df03721c86b75443ad8e97e4ff0af40fdaaf7510782b8230f22",
+      "packet_sha256": "3f7ea49ba84b40f9d1c1d27b90fdbe0c299bf52a7500cc4b4a1aab6b694f39f7"
+    },
+    {
+      "packet_path": "expected/pinned.predeclared.txt",
+      "source_record": "evidence/round1-pinned-EXPECTED.txt",
+      "transformation": "byte-identical predeclared expectation",
+      "source_sha256": "eab6f07aefec227363d791cde550128d6f5f7127fcb6250e39e133bc7a30dc9d",
+      "packet_sha256": "eab6f07aefec227363d791cde550128d6f5f7127fcb6250e39e133bc7a30dc9d"
+    },
+    {
+      "packet_path": "historical/assembly/semantics.O0.asm.txt",
+      "source_record": "evidence/semantics.O0.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "2441365fef2ebd7989d4fb58c8b53864eea714cb1c00cea6ecc0e0a1103d5212",
+      "packet_sha256": "8eef0bf9e1c63fc6f04bf69d5bdf7266e7e6ebc2894e93577e1883d6d91b6a0a"
+    },
+    {
+      "packet_path": "historical/symbols/semantics.O0.nm.json.gz",
+      "source_record": "evidence/semantics.O0.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "2b6574291b2fa5986b6d59bb597863e06f273484399d59bbbf4db09c4ed8b34a",
+      "packet_sha256": "2f20aaa7998b333b492aa016cde72d8692c3d87e8e5f0ca207616ee97382cdab"
+    },
+    {
+      "packet_path": "historical/assembly/semantics.O3.asm.txt",
+      "source_record": "evidence/semantics.O3.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "abde7de6ff1ab88b0b7a5768d008aa6b98ac2714fc3d50c7111ecfcb0e6960ac",
+      "packet_sha256": "8e4206a571586d305eedfa013126c7842248dd0195d78b704ebf4b3c9ee37f3b"
+    },
+    {
+      "packet_path": "historical/symbols/semantics.O3.nm.json.gz",
+      "source_record": "evidence/semantics.O3.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "ebce23b782ed918da08ab53672aaf5eda1cb14541f433691e7b9586218c24219",
+      "packet_sha256": "0ae4c78be446769c1055005dd418f5dffbe925d0a93d44d93144bbcdd75d6c3e"
+    },
+    {
+      "packet_path": "historical/assembly/O0-none.asm.txt",
+      "source_record": "evidence/O0-none.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "0285631765952f24b44749a85f6b440b1b6ec38e879a6abe145005ee0f871bb0",
+      "packet_sha256": "5a861ef88708e12f47c7f1e504d7de90121890c2762fd709c9adcd55d7cfae4b"
+    },
+    {
+      "packet_path": "historical/symbols/O0-none.nm.json.gz",
+      "source_record": "evidence/O0-none.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "9ff01f3eed8c48cf98f10cef8eb9fac79955d0a325ba0b7458df1350f0c4e16a",
+      "packet_sha256": "c8821d7b4111d0f2e18bf95a1d35456a202cb8381d59ca7c72d9c103b18a5c85"
+    },
+    {
+      "packet_path": "historical/assembly/O3-none.asm.txt",
+      "source_record": "evidence/O3-none.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "63a6b6aecc3d24c8eeb20784cb7cca0b8f1e3b00f78ed5ee513d81eaea315b5f",
+      "packet_sha256": "80c7c1ba6fc9d0d6319a601251173606d1481970dced5cb3d0bf5a4b005f3b89"
+    },
+    {
+      "packet_path": "historical/symbols/O3-none.nm.json.gz",
+      "source_record": "evidence/O3-none.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "0ccf9ca9d7483d95029c537de0210478d717b621ce150ec1e28690b71221b8de",
+      "packet_sha256": "a2ba8c491d1df2c7db0ac398ed0e9fc978c9a100471fbd7c61e597c607a556d5"
+    },
+    {
+      "packet_path": "historical/assembly/O3-thin.asm.txt",
+      "source_record": "evidence/O3-thin.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "e096d8ed5fe98e176458206911d412d146f3b5a0f72ef366848ad2cecd637d36",
+      "packet_sha256": "9351b83820083d5251b7f3a912d39d04888a31dab4b81e1d53a5801e8ea0ab70"
+    },
+    {
+      "packet_path": "historical/symbols/O3-thin.nm.json.gz",
+      "source_record": "evidence/O3-thin.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "49a9b8baab71a78290ea2c55dd7f53279995563bbf873ea488f34c9de541c689",
+      "packet_sha256": "e3f2ecf21699711529e14555cbb4a7cae6ae2ed74de0cca7357b5957bb4bafa0"
+    },
+    {
+      "packet_path": "historical/assembly/O3-fat.asm.txt",
+      "source_record": "evidence/O3-fat.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "af136a7bc342103844a88e18b0d0e954ed5b27e3cfd70e864b0583f220f6c5f8",
+      "packet_sha256": "4472ca0a5342726e46a74f21ae40f3de07a4b78348778793de81729f1ff86d91"
+    },
+    {
+      "packet_path": "historical/symbols/O3-fat.nm.json.gz",
+      "source_record": "evidence/O3-fat.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "3a4b4fa2ee09ed5fa8ccca5fe335917d4991c9cc75f1645f841a099a2d903e1c",
+      "packet_sha256": "60f7a003d789c5cce411bd5a3611d85d882badeb3151a822c9213377f131ee3e"
+    },
+    {
+      "packet_path": "historical/assembly/loop-none.asm.txt",
+      "source_record": "evidence/loop-none.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "20d19f1a9406c6163df9a81a4cb39c11000ff4f231bf0857f3385c7b61cb7b20",
+      "packet_sha256": "c3f9de7c34fd44861f9465852d8ffb69ba8b6f23277d65b16a4f318ecfffb7c4"
+    },
+    {
+      "packet_path": "historical/symbols/loop-none.nm.json.gz",
+      "source_record": "evidence/loop-none.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "cc38f941a0ac4f0dd86bc8123486a57035751e10ee22179c4d3c6715bc6b66ef",
+      "packet_sha256": "26fcf45476f336784e3cc950b14ac48751d4e5122e8d74677f1eb7fcaa00610e"
+    },
+    {
+      "packet_path": "historical/assembly/loop-thin.asm.txt",
+      "source_record": "evidence/loop-thin.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "f117ad306bc8d2684d53391704a5d09152676b420f31b9e8c053541c3434a9f4",
+      "packet_sha256": "cb886de9b8858e3e86d12e324bd662053f3e8123329833b05c3e7c1297f19900"
+    },
+    {
+      "packet_path": "historical/symbols/loop-thin.nm.json.gz",
+      "source_record": "evidence/loop-thin.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "9abab452f6821de0f2e424cb1ba5a74d76498efea6369a92e7212f997e24faef",
+      "packet_sha256": "38c47d67e56727525adfe3032337dded367aa0427cda7ebfd00eb95a745825ce"
+    },
+    {
+      "packet_path": "historical/assembly/loop-fat.asm.txt",
+      "source_record": "evidence/loop-fat.objdump.json.gz",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "09812264286e901aa1256137641936ce5efc4cabb1a0dbb95223d924bc0f9a62",
+      "packet_sha256": "e75777eb5868774ff0368dfacf6a446e074489dc9c5b9bcf58865b0daad2f7ea"
+    },
+    {
+      "packet_path": "historical/symbols/loop-fat.nm.json.gz",
+      "source_record": "evidence/loop-fat.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "34417a5841a3dce41b070340d42a8403f06b1b5e117d7c7dfa4741e5c943016d",
+      "packet_sha256": "9f0cf97e94d46097ddca82d4178ef8574f6fd1da9dc14faa3a4f3574fb4e1b21"
+    },
+    {
+      "packet_path": "historical/assembly/boundary.asm.txt",
+      "source_record": "evidence/boundary.objdump.json",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "6adf50c710aebfc06776d2c72900408006eab2223524723c7bc9f44da4975420",
+      "packet_sha256": "d1c986b30f9682888ed21e73d8d86049804e8e7c8e2df61a576368d3bb7aa673"
+    },
+    {
+      "packet_path": "historical/symbols/boundary.nm.json.gz",
+      "source_record": "evidence/boundary.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "c1d7c0d925e381ccfdddafb0ba3daf984f436d3fde82147370b7467a32c166bf",
+      "packet_sha256": "e8ef993ae50cfe4396f8871573f9bac8edcb7ec4a3c5db831de16ee0ad07f92e"
+    },
+    {
+      "packet_path": "historical/assembly/boundary-client.asm.txt",
+      "source_record": "evidence/boundary-client.objdump.json",
+      "transformation": "post-run extraction: complete authored-function disassembly blocks only; no fresh disassembly",
+      "source_sha256": "660613b4d84da4e1d7a8197cbcd1236dca388b3ec1e4529fbdc0c437e0902f9a",
+      "packet_sha256": "048c6b1d84776ad6dd583f70f0cdb5f5c5886fee1db865a12f4b3f3da379fc45"
+    },
+    {
+      "packet_path": "historical/symbols/boundary-client.nm.json.gz",
+      "source_record": "evidence/boundary-client.nm.json",
+      "transformation": "path normalization then deterministic gzip; full command/stdout/stderr retained",
+      "source_sha256": "63884c0e437794a6b28af8bfacf97b4d70abc394ce36d00033a5eed52e1751f9",
+      "packet_sha256": "2943dc20f241792b0c017b89ce94d5976d95d843a9e29176c29552b88653a6da"
+    },
+    {
+      "packet_path": "LICENSE",
+      "source_record": "git:82a4227dbeec994115dcca1e4a918fd4a9c12cd4:LICENSE",
+      "transformation": "byte-identical public project license",
+      "source_sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355",
+      "packet_sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "packet_path": "CURRENT_CORE_ASM_NOTE.md",
+      "source_record": "CURRENT_CORE_ASM_NOTE.md",
+      "transformation": "public-candidate introduction/closing adaptation; substantive audit unchanged",
+      "source_sha256": "b37a381ce1230bb805331c75e0378e5eb5d53e2b40443b01b9c79317880fcb80",
+      "packet_sha256": "fe4a388b44c6c5c3788c52412dcd4e8b15c4478d96e3425685dfa77447f03ce5"
+    }
+  ],
+  "post_historical_runner_revisions": [
+    {
+      "date_utc": "2026-11-04",
+      "status": "unexecuted proposal; no compiler or replay invocation",
+      "packet_path": "replay.py",
+      "previous_proposal_sha256": "f2a58e84333b521c646dd113091de1aafe037c3945ba310fc0be193d953781f5",
+      "revised_proposal_sha256": "7903cd1b1a1576f58e5b6f268650d4644ee38b400b16f0ed677cd28f8952a94e",
+      "changes": [
+        "Archive all 13 source files, expectations and runner text in each fresh run; record SHA-256 input manifest and link every command receipt to its hash.",
+        "Compile and load expectations from archived bytes; runner text is archived for provenance, not re-executed.",
+        "Handle startup directory/input/tool failures in STATUS once a writable run directory exists.",
+        "Terminate the child process group after a caught interruption and save accumulated stdout/stderr before propagating failure.",
+        "Set child environment overrides LC_ALL=C and RUSTUP_AUTO_INSTALL=0."
+      ],
+      "validation": "Python AST parse and packet integrity only; startup/interrupt paths not executed.",
+      "historical_inputs_and_receipts": "unchanged; only the new proposal and its curation documentation revised"
+    }
+  ]
+}

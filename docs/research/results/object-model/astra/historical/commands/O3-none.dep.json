@@ -1,0 +1,24 @@
+{
+  "name": "O3-none.dep",
+  "argv": [
+    "rustc",
+    "--edition=2021",
+    "--crate-name",
+    "dep",
+    "$EXPERIMENT_ROOT/src/dep.rs",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "codegen-units=1",
+    "-C",
+    "embed-bitcode=yes",
+    "-C",
+    "panic=abort",
+    "--out-dir",
+    "$EXPERIMENT_ROOT/build/O3-none"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}
