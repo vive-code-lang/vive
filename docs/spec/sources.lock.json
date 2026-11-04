@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "50ce808d75525305c83dcb8a81d6a78e2ad64e2f",
+  "reviewed_commit": "129dfc3d5861d93250c23387cac63a4d62cec6d9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -919,6 +919,12 @@
       "path": "core/bench/foreign/local_exports.py"
     },
     {
+      "path": "core/tests/integration/native_assembly/main.vive"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/check.py"
+    },
+    {
       "path": "core/bench/scoped-records/slice-anchor/file/client.vive"
     },
     {
@@ -1051,6 +1057,9 @@
       "path": "core/Vive/Core/Native/ForeignWorker.lean"
     },
     {
+      "path": "core/Vive/Core/Native/Assembly.lean"
+    },
+    {
       "path": "core/bench/foreign/readonly-view/views.vive"
     },
     {
@@ -1112,6 +1121,9 @@
     },
     {
       "path": "core/Vive/Core/IR/Declarations.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Assembly.lean"
     },
     {
       "path": "core/Vive/Core/Result.lean"
@@ -2302,5 +2314,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed optional module resolution and explicit declaring-file grants through native executables and exports. The portable Surface connector retains its checked graph."
+  "review_reason": "Reviewed VC-013 typed ISA operands, per-module assembly authority, target selection, portable refusal and direct hash/checksum implementations. Surface retains its existing portable connector."
 }
