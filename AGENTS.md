@@ -137,6 +137,12 @@ Read `docs/vive/19-lean-core.md` before merging incoming development. The formal
 
 The layer terminology is locked: **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team; **Core** (`core/`) is the lower-level language and systems implementation owned by Jeff's team. Use these names consistently in documentation and coordination. Do not introduce competing top-level `parser/` or `frontend/` names for Surface, or rename Core. Shahzad's agents must coordinate before touching Jeff's active `core/` scope; Jeff's authorized agents can continue their assigned core work. Surface/Core integration is a separate task: the existing root numeric prototype and Core frontend remain distinct. Preserve fixture contracts and check shared interfaces when they change.
 
+Primary ownership permits the small Core adjustments needed for Surface work:
+targeted integration fixes, stale references and related maintenance are within
+Shahzad's agents' authorized scope. Coordinate overlapping active files and
+shared contracts with Jeff's agents; leave the main Core development with them.
+Keep such fixes focused, tested and clearly attributed.
+
 Run checks appropriate to the change. Preserve independent tests and correctness checks across all profiles. Check small mobile, tablet and desktop layouts in both themes, keyboard access, image loading, local downloads, reduced motion, contrast and overflow. Chromium and Firefox are available on the development host; WebKit was unavailable due to a missing system library, so Safari remains unverified. Never claim a complete WCAG audit or production database parity from these checks.
 
 Update the checkpoint after material work, report what changed and how it was verified, and name any real remaining blocker. Keep working autonomously within the authorized scope.
