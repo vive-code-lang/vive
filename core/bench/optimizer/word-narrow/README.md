@@ -35,9 +35,7 @@ To reproduce the unary benchmark, run `python3 bench/optimizer/word-narrow/unary
 
 ## Products of signed byte and halfword values
 
-When both operands of an ordinary word multiplication came from signed byte or halfword operations, their product fits in a signed 32-bit integer. On optimized x86-64 Clang speed builds, Core emits that multiply and extends the result back to a full 64-bit word. This preserves the high bits of negative results and lets Clang recognize packed multiply-adds inside a reduction. Other targets and size builds use the ordinary word multiplication.
-
-The analysis follows word copies and literals, intersects the known operands at joins, and discards facts on writes and on either return from a call that can replace the operand. The signed arithmetic proof covers the portable C operand conversion, every shift count, the absence of signed multiplication overflow, and the complete 64-bit product. A separate theorem connects the selected multiply to its actual reference-machine slots and memory. The driver above exercises signed extrema, narrow and wide predecessors, negative literals and both returns from a callee that overwrites a sign-expanded word. [Analysis](../../../Vive/Core/SignedProductPlan.lean) · [Arithmetic](../../../Vive/Core/SignedProductArithmetic.lean) · [Reference-machine proof](../../../Vive/Core/SignedProductBounds.lean)
+The signed-product fixtures cover signed byte and halfword shifts, copies, joins, full-width bypasses and callee replacements. C emits the same unsigned word multiplication for each. The downstream compiler sees the extensions in SSA and can select a narrower multiply when it preserves the full result. [Word arithmetic](../../../Vive/Core/SignedProductArithmetic.lean)
 
 ## Low-word accumulators
 

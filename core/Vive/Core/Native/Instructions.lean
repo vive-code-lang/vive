@@ -47,9 +47,6 @@ def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
 
 def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
 
-private def signedHalf (x : String) :=
-  "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
-
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
   | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
@@ -221,11 +218,6 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if let some pair := WordProducts.followedBy? e.proc f i x y yes then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
         r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
-    if let .mul := f then
-      if e.signedProducts.admits pc x y then
-        let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
-        let signed := success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
-        return .target clangX86Speed signed wide
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with

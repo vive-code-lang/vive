@@ -21,7 +21,6 @@ import Vive.Core.BytePrefix
 import Vive.Core.Check.CallAccess
 import Vive.Core.StoredWordPlan
 import Vive.Core.Optimize.CountedAccess
-import Vive.Core.SignedProductPlan
 import Vive.Core.StripLoop
 import Vive.Core.Optimize.ShiftRuns
 import Vive.Core.Optimize.ByteMoveRuns

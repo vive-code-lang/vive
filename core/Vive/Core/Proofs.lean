@@ -31,7 +31,7 @@ import Vive.Core.TableScanBounds
 import Vive.Core.CounterCycleBounds
 import Vive.Core.Optimize.Loops.ElementSemantics
 import Vive.Core.StoredWordBounds
-import Vive.Core.SignedProductBounds
+import Vive.Core.SignedProductArithmetic
 import Vive.Core.WordProductBounds
 import Vive.Core.Native.RecordFieldsProof
 import Vive.Core.ByteInputsProof

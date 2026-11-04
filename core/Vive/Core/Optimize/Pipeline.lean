@@ -17,7 +17,6 @@ import Vive.Core.WordNarrow
 import Vive.Core.WordDemand
 import Vive.Core.LowWordPlan
 import Vive.Core.WordInputs.Select
-import Vive.Core.SignedProductPlan
 
 namespace Vive.Core.Optimizer
 
@@ -48,7 +47,6 @@ structure Procedure extends CallBounds.Worker where
   lowWords : List Nat
   storedWords : StoredWord.Plan proc
   loops : Loops.Plans proc storedWords
-  signedProducts : SignedProduct.Plan proc
   cursors : CursorBounds.Plan proc
   vacancies : CursorVacancy.Plan proc
 
@@ -100,7 +98,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   return {
     toWorker := w, bitDemand := demands.getD p.decl.name {},
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
-    lowCandidates := low, lowWords := storage, storedWords, signedProducts := SignedProduct.analyze p,
+    lowCandidates := low, lowWords := storage, storedWords,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
 

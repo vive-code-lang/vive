@@ -1,11 +1,10 @@
-import Vive.Core.SignedProductPlan
+import Vive.Core.IR
 
 namespace Vive.Core.SignedProduct
 
 def Fits (x : Nat) := x < 32768 ∨ 2^64-32768 ≤ x
 
-/-- This is the native operand expression. Flipping the halfword sign bit
-    puts it in [0,65535], where conversion to int32 is always defined. -/
+/-- Recover the signed halfword represented by the low 16 bits. -/
 def operand (v : UInt64) : Int := (((v.toUInt16 ^^^ 32768).toNat : Nat) : Int) - 32768
 
 def encode (x : Int) : UInt64 := UInt64.ofBitVec (BitVec.ofInt 64 x)
