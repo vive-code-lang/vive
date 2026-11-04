@@ -48,6 +48,40 @@ program or either compiler. The corpus is informed by the completed research,
 not a blinded holdout. Its 15 programs and 45 policy comparisons do not cover
 general aliases, atomics, concurrency, pinning, duties, native code or inference.
 
-Next: implement a separate finite reference model and require each deliberately
-wrong policy to produce a concrete semantic mismatch. Preserve the frozen
-answers; expand contracts deliberately rather than refreshing them from output.
+The literal corpus was committed at `cb4c9c6ac` before `model.py`. The separate
+model passes 45 comparisons (32 admitted, 13 rejected) and distinguishes eleven
+targeted implementation faults. These faults are counterexamples, not eleven
+complete alternative semantics. It does not import answers or either compiler.
+`check.py` compares complete observations with type-sensitive JSON equality;
+model crashes are failures, not successful mutation detections.
+
+```sh
+python3 -m unittest discover -s tests -p 'test_value_contracts*.py' -v
+python3 tests/value_contracts/check.py --report /tmp/vive-read-contracts.json
+```
+
+Use a new report path. The CLI refuses overwrite, verifies unchanged corpus
+bytes against the frozen Git commit, and records whether its model/check/test
+sources are committed and clean. A development run with uncommitted sources is
+explicitly marked; a source revision alone does not certify those contents.
+
+Next: extend independent pinning and duty controls, then qualify supported
+contracts through actual Source, Core and native observations before adoption.
+Preserve these frozen answers; never refresh them from model output.
+
+## Post-freeze clarifications
+
+The frozen answers remain unchanged. In the initial-state description, “all
+objects” means the initial caller-owned objects; snapshot records and scratch
+expire earlier. `escape param` loans the inline word. `escape pointee` captures
+the cell designated when that instruction executes; later relinking cannot
+retarget the loan. `snapshot-deep-clones` deliberately changes pointee reads
+only; it is not a complete deep-clone policy for returned loans.
+
+Astra's subsequent static review accepted every frozen outcome and identified
+that optimized Python could disable decisive `assert` checks in the first
+uncommitted checker. A controlled `python -O` run confirmed the false pass after
+erasing observations. Explicit `QualificationError` checks now replace those
+assertions; the optimized-interpreter regression must reject that mutant.
+Ordinary-mode observations were unaffected. This is a checker correction, not a
+change to the corpus or a compiler result.
