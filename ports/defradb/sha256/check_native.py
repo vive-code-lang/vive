@@ -2,6 +2,7 @@
 import argparse
 import ctypes as ct
 import hashlib
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -53,6 +54,24 @@ def check(compiler, cc, directory):
             ctx = ct.create_string_buffer(bytes(frame), 104)
             assert not lib.sha256_update_native(ctx, capacity, bytes(128), 128)
             assert ctx.raw == frame
+
+
+    # A native provider may have the same C name as a private compression helper.
+    collision = directory / "names.vive"
+    collision.write_text(f"""import {os.path.relpath(HERE / "sha256.vive", directory.resolve())}
+private foreign trusted nounwind proc notify c vv_sha_read in n:word ok = err =
+proc finish in ctx:mutbytes digest:mutbytes ok = err =
+  locals n:word
+  bytes.len n ctx
+  call notify n ?
+  call sha256_final ctx digest ?
+  return ok
+end
+""")
+    unit = subprocess.check_output([compiler, "export-local", collision, "finish", "vive_first",
+                                    "finish", "vive_second", "--trust-foreign-module", collision])
+    subprocess.run([cc, "-O3", "-std=c11", "-I", CORE / "runtime", "-x", "c", "-c", "-",
+                    "-o", directory / "names.o"], input=unit, check=True)
 
 
 if __name__ == "__main__":
