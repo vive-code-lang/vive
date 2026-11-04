@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import sha256.vive
+
+private foreign trusted nounwind noescape proc blocks c vive_sha256_native_blocks in context:mutbytes data:bytes ok = err =
+
+# The provider owns only complete compression blocks. Core owns the byte
+# count, buffered prefix and suffix, refusal behavior and final padding.
+proc sha256_update_native in context:mutbytes input:bytes ok = err =
+  locals capacity:word size:word count:word room:word prefix:word body:word stop:word tail:word
+  bytes.len capacity context
+  le 104 capacity ?
+  bytes.read count context 32 u64be ?
+  le count 0x1fffffffffffffff ?
+  bytes.len size input
+  sub room 0x1fffffffffffffff count
+  le size room ?
+  sub prefix 0 count
+  and prefix prefix 63
+  le prefix size else portable
+  sub body size prefix
+  and body body 0xffffffffffffffc0
+  lt 0 body else portable
+  eq prefix 0 -> bulk head
+head:
+  call sha256_update context input[0,prefix] ?
+bulk:
+  call blocks context[0,104] input[prefix,body] -> consumed fallback
+consumed:
+  add stop prefix body
+  add count count stop
+  bytes.write context 32 u64be count ?
+  sub tail size stop
+  call sha256_update context input[stop,tail] ?
+  return ok
+fallback:
+  sub tail size prefix
+  call sha256_update context input[prefix,tail] ?
+  return ok
+portable:
+  call sha256_update context input ?
+  return ok
+end
