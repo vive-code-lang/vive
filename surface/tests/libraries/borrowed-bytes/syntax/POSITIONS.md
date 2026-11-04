@@ -65,6 +65,19 @@ first, then qualify candidate check/API/context, inline/shared emission and
 both body editors with fresh source/provider revisions. Refused emission must
 leave no new Core or map product. A successful Source check is not Core admission.
 
+The current-admission receiver requires clean guarded source, a new output
+directory and a recorded build whose Core sources match:
+
+```sh
+.venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/check_positions.py \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --freeze fcee7257d --artifacts .local/positions-current
+```
+
+It checks both provider models, all frozen current Source successes/refusals,
+inline/shared emission, refused product absence and actual emitted Core admission.
+It executes neither Reference nor native code and does not enable the candidate.
+
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
 execution with input at both guard-page edges. Keep the independently authored
