@@ -1,4 +1,4 @@
-"""Calibrate scalar transpose schedules with ordinary Core exports and the deployment C compiler."""
+"""Measure scalar transpose controls inside the same checked Core export."""
 import argparse
 import ctypes as ct
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +43,22 @@ end
 """
 
 
+def scalar_tile(unit, size, width):
+    """Swap only the permutation primitive. Keep the checked ABI and extent guards."""
+    include = '#include "transpose.h"'
+    if include not in unit:
+        return None
+    impl = f"""static inline void vv_transpose_{8*size}(const uint8_t *restrict src, size_t pitch,
+        uint8_t *restrict dst, size_t stride, size_t rows, size_t cols) {{
+    for (size_t y = 0; y < rows; y += {width})
+        for (size_t x = 0; x < cols; x += {width})
+            for (size_t r = y; r < rows && r-y < {width}; ++r)
+                for (size_t c = x; c < cols && c-x < {width}; ++c)
+                    memcpy(dst + r*stride + c*{size}, src + c*pitch + r*{size}, {size});
+}}"""
+    return unit.replace(include, impl)
+
+
 def prepare(folder, compiler):
     folder.mkdir(parents=True, exist_ok=True)
     products = []
@@ -52,27 +68,14 @@ def prepare(folder, compiler):
                 stem = f"{group}-{rows}-{cols}-{pad}-{size}"
                 src = folder / f"{stem}.vive"
                 src.write_text(source(rows, cols, pad, size))
-                start = len(products)
+                unit = subprocess.check_output([compiler, "export", src, "permute", "vive_permute"], text=True)
                 for tile in (1, 2, 4, 8, 16, 32):
-                    # Ask only for widths the portable geometry offers.
-                    lanes, line = 16 // size, 64 // size
-                    if tile > lanes and tile not in (line//2, line, 2*line):
-                        continue
+                    control = scalar_tile(unit, size, tile)
+                    if control is None:
+                        raise ValueError(f"{stem} has no checked transpose")
                     name = f"{stem}-{tile}"
-                    profile = folder / "price.tsv"
-                    profile.write_text(f"transpose\tpermute\tc\t{size}\t{tile}\t1024\n")
-                    env = {**os.environ, "VIVE_LOOP_PROFILE": str(profile)}
-                    with (folder / f"{name}.c").open("w") as out:
-                        subprocess.run([compiler, "export", src, "permute", "vive_permute"],
-                                       env=env, stdout=out, check=True)
-                    # A sample is meaningful only if lowering used the requested tile.
-                    unit = (folder / f"{name}.c").read_text()
-                    if f"aff_row_start + {tile};" not in unit:
-                        (folder / f"{name}.c").unlink()
-                        continue
+                    (folder / f"{name}.c").write_text(control)
                     products.append(name)
-                if len(products) - start < 2:
-                    raise ValueError(f"fewer than two legal tile treatments for {stem}")
     (folder/"products.json").write_text(json.dumps(products)+"\n")
 
 
@@ -137,7 +140,7 @@ def measure(folder, cc, report, flags, blocks, jobs, cpu):
         results.append(dict(group=group, **sample_tiles(*shape, functions, blocks, rng)))
     report.write_text(json.dumps(results, separators=(",",":"))+"\n")
     for (size, width, edge), price in sorted(prices(results).items()):
-        print(f"transpose\t*\tc\t{size}\t{width}\t{edge}\t{price}")
+        print(f"{size} byte element, tile {width}, {edge} edge: {price}/1024 of fastest")
 
 
 EDGES = ("full", "row", "column", "both")

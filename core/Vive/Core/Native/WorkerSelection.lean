@@ -27,42 +27,15 @@ private def WorkerVariant.name : WorkerVariant → String
   | .ordinary => "ordinary" | .range => "range" | .checked => "checked"
   | .full => "full" | .finite => "finite"
 
-/-- A portable export chooses among these profiles at native compile time.
-    Architecture-specific recipes compete only on platforms that render them. -/
-inductive LoopTarget where
-  | size | speed | clangX86 | gccX86
-  deriving BEq, Repr
-
-def LoopTarget.goal : LoopTarget → Loops.Goal
-  | .size => .size
-  | _ => .speed
+/-- The native driver's size/speed goal selects the algorithmic plan. -/
+abbrev LoopTarget := Loops.Goal
 
 def LoopTarget.test : LoopTarget → String
   | .size => ""
-  | .speed => "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
-  | .clangX86 => Target.clangX86Speed
-  | .gccX86 => Target.gccX86Speed
+  | .speed => Target.speed
 
 private def LoopTarget.name : LoopTarget → String
-  | .size => "size" | .speed => "speed" | .clangX86 => "clangX86" | .gccX86 => "gccX86"
-
-def LoopTarget.supports (t : LoopTarget) (e : Emitter) (o : Loops.Offer) : Bool :=
-  match o.kind with
-  | .strip => t == .gccX86
-  | .structured => t == .clangX86
-  | .repeatStore =>
-    match e.loops.patterns.loops.get? o.entry with
-    | some (.repeatStore loop) => loop.layout.bytes != 3 || t == .clangX86
-    | _ => false
-  | _ => true
-
-private def Emitter.targets (e : Emitter) : List LoopTarget :=
-  let r := e.loops
-  [.size,.speed] ++ (if r.structuredLoops.any (fun l => l.limit matches .lit _) ||
-      r.patterns.loops.toList.any (fun ⟨_,l⟩ => match l with
-        | .repeatStore loop => loop.layout.bytes == 3
-        | _ => false) then [.clangX86] else []) ++
-    (if r.strips.isEmpty then [] else [.gccX86])
+  | .size => "size" | .speed => "speed"
 
 def Emitter.loopContext (e : Emitter) (folds : List LinearByteFold.Plan) (variant : WorkerVariant) :=
   let words := e.recordWords
@@ -71,8 +44,8 @@ def Emitter.loopContext (e : Emitter) (folds : List LinearByteFold.Plan) (varian
 
 def Emitter.profileSelections (e : Emitter) (c : Loops.Worker.Context e.proc) (v : WorkerVariant) :=
   let extras := c.offers e.loops.info
-  e.targets.map fun t =>
-    (t, Loops.Worker.select e.toProcedure extras t.goal v.mode e.banked (t.supports e))
+  ([.size,.speed] : List LoopTarget).map fun t =>
+    (t, Loops.Worker.select e.toProcedure extras t v.mode e.banked)
 
 structure SelectedFrame (p : CheckedProc) where
   variant : WorkerVariant
@@ -121,6 +94,6 @@ def Emitter.loopSelections (e : Emitter) (read : LinearByteFold.ReadTable)
     Result (List (String × Loops.Selection)) := do
   return (e.prepareWorker read prepared).bodies.flatMap fun frame =>
     frame.targets.filterMap fun (target,selection) =>
-      if target.goal == goal then some (frame.variant.name ++ "/" ++ target.name,selection) else none
+      if target == goal then some (frame.variant.name ++ "/" ++ LoopTarget.name target,selection) else none
 
 end Vive.Core.Native

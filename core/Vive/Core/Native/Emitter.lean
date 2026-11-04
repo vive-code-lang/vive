@@ -6,10 +6,6 @@ import Vive.Core.Optimize.FiniteFma
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
 
-structure FoldSymbols where
-  products : String
-  lane : String
-
 structure Emitter extends Optimizer.Procedure, Module where
   argumentCount : Nat := proc.decl.args.length
   /-- A capture names the same immutable descriptor as its incoming argument. -/
@@ -25,8 +21,6 @@ structure Emitter extends Optimizer.Procedure, Module where
   wordBlock : Option Vive.Core.Native.WordBlocks.Plan := none
   blockStreams : List (Nat × Vive.Core.Native.WordBlocks.StreamPlan) := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
-  foldSymbols : Thunk FoldSymbols := Thunk.mk fun _ =>
-    ⟨layout.namePrefix ++ "fold_products",layout.namePrefix ++ "fold_lane"⟩
   direct : List Nat := []
 
 def Emitter.banked (e : Emitter) := e.frames.banked e.proc.decl.name

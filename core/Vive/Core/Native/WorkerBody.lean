@@ -41,7 +41,6 @@ namespace Vive.Core
 namespace Native
 
 open Instructions
-open Target (clangX86Speed gccX86Speed)
 
 private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
@@ -86,8 +85,7 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
   let header := "for (uint64_t i = 0; i < count; ++i) {"
   let scalarStores := [header] ++ writeElement loop.layout address ++ ["}"]
   let stores := if loop.layout == .u8 then
-      ["#if " ++ gccX86Speed ++ " && defined(__SANITIZE_ADDRESS__)",
-        fillBytes (view ++ ".data + start") "value" "count", "#else"] ++ scalarStores ++ ["#endif"]
+      [fillBytes (view ++ ".data + start") "value" "count"]
     else if packed then
       ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
         [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);", "}"]
@@ -101,7 +99,7 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
 /-- Emit one private helper per specialized unit. The caller has at least
     eight input bytes before its limit. -/
 private def boundedCopyHelper (name : String) := String.intercalate "\n" [
-  "#if " ++ Target.boundedCopySpeed,
+  "#if " ++ Target.speed,
   "static size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
   "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
   "  uint64_t src_end = read_stop < size ? read_stop : size;",
@@ -136,7 +134,7 @@ private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
     "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
     "  }", "}", "}"]
-  let fallback := Statement.whenTarget Target.boundedCopySpeed fast ++ "\n" ++
+  let fallback := Statement.whenTarget Target.speed fast ++ "\n" ++
     Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
   (e.blockStreams.lookup site.head).elim fallback fun plan => e.blockStream site plan ++ "\n" ++ fallback
 
@@ -156,25 +154,22 @@ private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback
   let fast := Statement.join "\n" ["{",
     "const uint64_t first = " ++ index ++ ", last = " ++ e.place loop.limit ++ ";",
     "if (" ++ String.intercalate " && " guards ++ ") {",
-    "const uint64_t trips = (last - first) / " ++ stride ++ " + 1, full = trips - trips % 8;",
-    "uint64_t j = 0;", "for (; j < full; j += 8) {", "#pragma GCC unroll 1", "for (unsigned lane = 0; lane < 8; ++lane) {",
-    index ++ " = first + (j + lane) * " ++ stride ++ ";", operations, "}", "}", "for (; j < trips; ++j) {",
-    index ++ " = first + j * " ++ stride ++ ";", operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
+    "const uint64_t trips = (last - first) / " ++ stride ++ " + 1;",
+    "for (uint64_t j = 0; j < trips; ++j) {", index ++ " = first + j * " ++ stride ++ ";",
+    operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
     go loop.finish, "}", "}", .mark (label loop.header ++ "_scalar")]
   fast ++ "\n" ++ fallback
 
 /-- A certified sequential scan can use a snapshot move only in the matching
     direction and only when every source and destination access will succeed.
     Other cases execute the original CFG, including its partial refusal state. -/
-private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) (scalar : Statement) : Statement :=
+private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : Statement :=
   let word := e.place loop.word
   let acc := e.place loop.accumulator
   let step := e.arg (.lit loop.increment)
   let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
-  let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
+  "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
     word ++ " = 0; } " ++ go loop.finish
-  -- GCC x86 already recognizes the scalar recurrence and its branch layout.
-  Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" scalar counted
 
 private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
   let view := e.place scan.data
@@ -410,11 +405,11 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       e.linearByteFold loop ++ "\n" ++ stmt
     let stmt := if chosen i .byteRun then (r.patterns.byteRuns[i]?).elim stmt (e.bytePredicateRun · stmt) else stmt
     let stmt := (copyLatches[i]?).elim stmt fun site =>
-      .target Target.boundedCopySpeed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
+      .target Target.speed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
     let stmt := (copyHeaders[i]?).elim stmt fun site => e.boundedCopy site stmt
     let mut scalar := (r.patterns.loops.get? i).elim stmt fun
       | .repeatStore loop => if chosen i .repeatStore then e.repeatedStore loop stmt else stmt
-      | .countShifts loop => if chosen i .countShifts then e.countShifts loop stmt else stmt
+      | .countShifts loop => if chosen i .countShifts then e.countShifts loop else stmt
       | .moveBytes loop => if chosen i .move then e.byteMove loop stmt else stmt
     if i ≥ next then
       if let .step (.load _ source (.lit _)) _ failure := ins then
@@ -502,7 +497,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
       | some existing => pure existing
       | none => lower choice
     if rendered.lookup id |>.isNone then rendered := (id,variant) :: rendered
-    body := variant.under target.test body
+    body := variant.under (LoopTarget.test target) body
   let entry := entry.map Statement.text
   let entry := (e.wordBlock.map fun plan => wordBlockEntry (e.place 0) plan).toList ++ entry
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
@@ -521,9 +516,8 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
     else if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
-      let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
-      if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
-      else some ordinary
+      let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
+      some ("  " ++ ty ++ " " ++ e.place i ++ ";")
   let prelude := ((← e.tabulation tableWords) ++ locals ++ e.storagePrelude).map Statement.text
   let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
   let lines := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first] ++ body.blocks ++
@@ -602,19 +596,16 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
 
 private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
-    Result (String × Option FoldSymbols) := do
+    Result String := do
   let e := w.toEmitter
   if let some symbol := e.proc.decl.foreignSymbol then
-    return (e.foreignBody prototype symbol e.graph.records,none)
-  if let some body ← e.residentBody? prototype then return (body,none)
+    return e.foreignBody prototype symbol e.graph.records
+  if let some body ← e.residentBody? prototype then return body
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
-  let products := w.bodies.any fun f =>
-    f.context.folds.any (fun k => k.kernel.usesProducts && f.uses .linearFold k.head)
-  let symbols := if products then some e.foldSymbols.get else none
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
   let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype) code sites
-  return (privateBanks.elim body (e.activation prototype body), symbols)
+  return privateBanks.elim body (e.activation prototype body)
 
 def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
@@ -626,19 +617,17 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let (body,products) ← e.emit read prototype sites
-    if sites.isEmpty then return (body,products)
+    let body ← e.emit read prototype sites
+    if sites.isEmpty then return body
     let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
-    return (String.intercalate "\n\n" (helpers ++ [body]),products)
+    return String.intercalate "\n\n" (helpers ++ [body])
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let headers := if workers.any (·.finiteRow.isSome) then
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
-  let headers := if workers.any (fun w => w.loops.policies.c.tileTarget.isNone &&
-      w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
+  let headers := if workers.any (fun w => w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
     "#include \"transpose.h\"" :: headers else headers
-  let headers := headers ++ ((definitions.findSome? (·.2)).map FoldSymbols.header).toList
   let headers := headers ++ wordBlockHeaders (workers.filterMap (·.wordBlock))
-  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions.map (·.1)
+  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Core

@@ -26,15 +26,6 @@
 #define VV_LANE_MAX(T, a, b) VV_LANE_PICK(T, (a) > (b), a, b)
 #endif
 
-/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
-#if defined(__i386__) || defined(__x86_64__)
-#define VV_DIRECT_ROTATE(width) 1
-#elif defined(__aarch64__)
-#define VV_DIRECT_ROTATE(width) ((width) == 32)
-#else
-#define VV_DIRECT_ROTATE(width) 0
-#endif
-
 /* A fixed-size memcpy can use a host word when its byte order is known. */
 #if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
 #define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
@@ -214,11 +205,6 @@ static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, si
 static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
-
-/* The Apple lowering reuses a validated endpoint in the low-reuse host ABI. */
-#if defined(__apple_build_version__) && __clang_major__ == 21 && defined(__aarch64__) && defined(__ARM_FEATURE_SME2)
-#define VV_APPLE_CLANG_SME2 1
-#endif
 
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
@@ -415,54 +401,39 @@ static inline int vv_order_unequal(uint64_t x, uint64_t y) {
     return VV_BIG_WORD(64, x) < VV_BIG_WORD(64, y) ? -1 : 1;
 }
 
-#ifdef VV_APPLE_CLANG_SME2
+#endif
+
+#ifdef VV_BIG_WORD
 static inline int vv_order_word(const uint8_t *a, const uint8_t *b) {
     uint64_t x = vv_order_load(a), y = vv_order_load(b);
     return x == y ? 0 : vv_order_unequal(x, y);
 }
 #endif
-#endif
 
 static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
+    if (!n) return 0;
 #ifdef VV_BIG_WORD
     const size_t w = sizeof(uint64_t);
     if (n >= w) {
-        uint64_t x = vv_order_load(a), y = vv_order_load(b);
-        if (x != y) return vv_order_unequal(x, y);
-        a += w;
-        b += w;
-        n -= w;
-#ifdef VV_APPLE_CLANG_SME2
-        if (n >= 128) return (memcmp)(a, b, n);
-        while (n > 2*w) {
-            int first = vv_order_word(a, b);
-            if (first) return first;
-            int second = vv_order_word(a + w, b + w);
-            if (second) return second;
-            a += 2*w;
-            b += 2*w;
-            n -= 2*w;
+        int first = vv_order_word(a,b);
+        if (first) return first;
+        /* Compare short keys in place. The library handles long equal prefixes. */
+        if (n - w >= 128) return (memcmp)(a+w,b+w,n-w);
+        size_t k = w;
+        for (; n-k > 2*w; k += 2*w) {
+            int order = vv_order_word(a+k,b+k);
+            if (order) return order;
+            order = vv_order_word(a+k+w,b+k+w);
+            if (order) return order;
         }
-        if (n > w) {
-            int first = vv_order_word(a, b);
-            if (first) return first;
+        if (n-k > w) {
+            int order = vv_order_word(a+k,b+k);
+            if (order) return order;
         }
-        /* The last word ends exactly at the boundary. Any overlap with
-           earlier words consists entirely of bytes already known equal. */
-        return vv_order_word(a + n - w, b + n - w);
-#endif
+        return vv_order_word(a+(n-w),b+(n-w));
     }
-#ifdef VV_APPLE_CLANG_SME2
-    while (n) {
-        if (*a != *b) return (int)*a - (int)*b;
-        ++a;
-        ++b;
-        --n;
-    }
-    return 0;
 #endif
-#endif
-    return (memcmp)(a, b, n);
+    return (memcmp)(a,b,n);
 }
 
 /* The first unequal byte or the fitted end. Never load across the view.
@@ -645,34 +616,23 @@ static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
 
 /* Reverse complete blocks from opposite ends. The caller exchanges the
    remaining elements with its normal typed operation. */
-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
-    if (stride != 8 && stride != 16) return 0;
-    typedef uint64_t block __attribute__((vector_size(64)));
-    unsigned char *bytes = start;
-    const size_t width = sizeof(block) / stride;
+static inline size_t vv_reverse_words(uint64_t *start, size_t count) {
+#if VV_HAS_BUILTIN(__builtin_shufflevector)
+    typedef uint64_t block __attribute__((vector_size(8*sizeof(uint64_t))));
     size_t k = 0;
-    for (; count / 2 - k >= width; k += width) {
-        unsigned char *front = bytes + k * stride;
-        unsigned char *back = bytes + (count - k - width) * stride;
+    for (; count/2 - k >= 8; k += 8) {
+        uint64_t *end = start + (count - k - 8);
         block a, b;
-        memcpy(&a, front, sizeof(a));
-        memcpy(&b, back, sizeof(b));
-        if (stride == 8) {
-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
-        } else {
-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
-        }
-        memcpy(front, &b, sizeof(b));
-        memcpy(back, &a, sizeof(a));
+        memcpy(&a, start + k, sizeof a);
+        memcpy(&b, end, sizeof b);
+        a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+        b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+        memcpy(start + k, &b, sizeof b);
+        memcpy(end, &a, sizeof a);
     }
     return k;
 #else
-    (void)start;
-    (void)count;
-    (void)stride;
+    (void)start; (void)count;
     return 0;
 #endif
 }

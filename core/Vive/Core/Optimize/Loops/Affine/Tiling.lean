@@ -3,98 +3,23 @@ import Vive.Core.Optimize.Loops.Affine.Transpose
 
 namespace Vive.Core.Loops.Affine
 
-/-- Measured cost per output element of a full tile, in common units for
-    each element size. Calibration is independent of procedure names. -/
-structure TileRate where
-  elementBytes : Nat
-  width : Nat
-  cost : Nat
-  fringe : Option (Bool × Bool) := none
-  deriving Inhabited
+/-- Count contiguous byte spans in a rectangular group using the checked
+    address coefficients. Broadcasts and adjacent elements share a span. -/
+def Region.accessSpans (r : Region) (rows cols : Nat) : Nat :=
+  let runs := fun (count stride divisor width : Nat) =>
+    if stride ≤ width then 1 else 1 + (count - 1) / divisor
+  r.stages.foldl (init := 0) fun total stage => stage.accesses.foldl (init := total) fun n a =>
+    let x := runs cols a.address.column a.address.columnDivisor a.width
+    let y := runs rows a.address.row a.address.rowDivisor a.width
+    n + min (rows*x) (cols*y)
 
-/-- The portable CPU profile reserves part of L1 for this nest. These quantities
-    affect the schedule price only. Dependence and overflow proofs use the region. -/
-structure TileTarget where
-  vectorBytes : Nat := 16
-  lineBytes : Nat := 64
-  availableBytes : Nat := 16 * 1024
-  vectorRegisters : Nat := 16
-  transposeRates : List TileRate := []
-  deriving Inhabited
-
-private def ceilDiv (n d : Nat) := (n + d - 1) / d
-
-/-- A tile can touch only the lines in its bounding box, those in each row,
-    those in each column, or one line span per point. Use the tightest estimate. -/
-private def lines (a : Access) (rows cols line : Nat) :=
-  let dy := a.address.row * ((rows-1) / a.address.rowDivisor)
-  let dx := a.address.column * ((cols-1) / a.address.columnDivisor)
-  min (ceilDiv (dy+dx+a.width) line) <| min (rows * ceilDiv (dx+a.width) line) <|
-    min (cols * ceilDiv (dy+a.width) line) (rows*cols*ceilDiv a.width line)
-
-def Region.lineTransfers (r : Region) (rows cols : Nat) (t : TileTarget := {}) : Nat :=
-  r.stages.foldl (fun n s => s.accesses.foldl (fun m a => m + lines a rows cols t.lineBytes) n) 0
-
-private def literalCount : Arg → Option Nat
-  | .lit n => some n.toNat
-  | _ => none
-
-/-- The downstream compiler can simplify each tile stop independently when
-    the dimension is an exact multiple. Dynamic bounds retain the analytic
-    estimate unless the caller supplies a rate for arbitrary edges. -/
-private def Region.fringe? (r : Region) (width : Nat) : Option (Bool × Bool) := do
-  return ((← literalCount r.rows) % width != 0, (← literalCount r.columns) % width != 0)
-
-/-- Compare complete tiles in fixed-point units per useful iteration. An exact
-    dimension charges the partial final tile. An unknown dimension uses the
-    marginal cost of a full tile. A tile exceeding the working-set allowance
-    pays for the overflow traffic on each reuse. -/
-private def priceTile (r : Region) (kind : Kind) (t : TileTarget) (width : Nat) : Nat :=
-  let rows := if kind == .strip then 1 else width
-  let cols := width
-  let traffic := r.lineTransfers rows cols t
-  let overflow := traffic - t.availableBytes / t.lineBytes
-  -- For a change of contiguous coordinate the emitter has a single level of
-  -- blocking. Keeping a transposed tile in registers avoids a spill/reload
-  -- pass. Ordinary ordered strips need only a streaming vector.
-  let bytes := r.stages.foldl (fun w s => s.accesses.foldl (fun n a => max n a.width) w) 0
-  let spill := if kind == .tile then ceilDiv (rows*cols*bytes - t.vectorRegisters*t.vectorBytes) t.vectorBytes else 0
-  let work := 1 + rows + traffic + overflow * min rows cols + 2*spill
-  let cost := 65536 * work
-  let average := fun (n : Option Nat) (group : Nat) (amount : Nat) =>
-    n.elim (amount / group) fun n => amount * ceilDiv n group / max 1 n
-  average (literalCount r.columns) cols <|
-    average (if kind == .strip then none else literalCount r.rows) rows cost
-
-/-- Evaluate the scalar and subvector shapes, full vectors, cache-line
-    multiples and a known short dimension. All use the same dependence
-    certificate. Only their physical working sets and tails differ. -/
-def Region.tilePrices (r : Region) (kind : Kind) (t : TileTarget := {}) : List (Nat × Nat) := Id.run do
-  unless kind == .tile || kind == .strip do return [(1,0)]
-  let elem := max 1 <| r.stages.foldl (fun w s => s.accesses.foldl (fun n a => max n a.width) w) 0
-  let bound := if kind == .strip then r.caps.columns else
-    [r.caps.rows,r.caps.columns].reduceOption.foldl (fun m n => some ((m.map (min n)).getD n)) none
-  let fit := fun n => max 1 <| bound.elim n (min n)
-  let line := max 1 (t.lineBytes / elem)
-  let vector := max 1 (t.vectorBytes / elem)
-  let lanes := (List.range (vector.log2+1)).map fun k => 2^k
-  let widths := (lanes ++ [vector,line/2,line,line*2] ++ bound.toList.filter (· ≤ line*2)).map fit
-  if kind == .tile then
-    if let some element := r.transposeElement? then
-      let measured := t.transposeRates.filterMap fun rate =>
-        if rate.elementBytes == element && widths.contains rate.width &&
-            (rate.fringe.isNone || rate.fringe == r.fringe? rate.width) then
-          some (rate.width, rate.cost)
-        else none
-      unless measured.isEmpty do return measured
-  return widths.eraseDups.map fun width => (width,priceTile r kind t width)
-
-def Region.tileWidth (r : Region) (kind : Kind) (t : TileTarget := {}) : Nat :=
-  let costs := r.tilePrices kind t
-  (costs.foldl (fun best next =>
-    if next.2 < best.2 || (next.2 == best.2 && next.1 < best.1) then next else best) costs.head!).1
-
-def Plan.forTarget (p : Plan proc) (t : TileTarget) : Plan proc :=
-  p.withBlock (max 1 (p.toRegion.tileWidth p.kind t)) (by omega)
+/-- Bound the logical block by its source dimensions. The permutation
+    exchanges groups of one, two and four elements, for an eight-point side. -/
+def Region.tileWidth (r : Region) (kind : Kind) : Nat :=
+  let fit := fun (n : Nat) (cap : Option Nat) => max 1 (cap.elim n (min n))
+  match kind with
+  | .strip => fit 8 r.caps.columns
+  | .tile => fit (fit 8 r.caps.columns) r.caps.rows
+  | _ => 1
 
 end Vive.Core.Loops.Affine

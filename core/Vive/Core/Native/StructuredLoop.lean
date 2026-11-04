@@ -29,7 +29,7 @@ def Emitter.structuredLap (e : Emitter) (cleanups : List (List Nat)) (mode : Opt
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
   -- A source call can reset the counter. Keep the C controlling expression
   -- constant so that nontermination remains observable.
-  return Statement.join "\n" ["\n#pragma clang loop unroll_count(8)", "for (;;) {",
+  return Statement.join "\n" ["for (;;) {",
     "if (!(" ++ active ++ ")) " ++ go loop.finish, Statement.jump (name loop.first), body, "}"]
 
 def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)

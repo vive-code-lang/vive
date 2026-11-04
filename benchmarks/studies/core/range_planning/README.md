@@ -99,7 +99,7 @@ python3 "$study" prepare /tmp/vive-tiles
 python3 "$study" measure /tmp/vive-tiles --cc clang --flag=-march=native --report /tmp/target.json > /tmp/target.tsv
 ```
 
-Use `--flag=-mcpu=native` on Apple Silicon. On Linux, `--cpu N` pins timing after the parallel build. Apply the generated TSV with `VIVE_LOOP_PROFILE=/tmp/target.tsv`. A `transpose` row supplies a target-wide rate (`*`) or a procedure-specific rate for one element size, legal width and optional edge class (`full`, `row`, `column` or `both`). Procedure-specific geometry overrides target-wide rates.
+Use `--flag=-mcpu=native` on Apple Silicon. On Linux, `--cpu N` pins timing after the parallel build. The study varies scalar block sizes inside the checked export and reports their relative runtimes.
 
 Each training shape is normalized to its fastest measured legal width. The fitter minimizes the worst observed relative time within each edge class. The two static tile-stop expressions determine the class independently. Held-out shapes and the FFmpeg suite case are excluded from fitting. These rates can be supplied in a deployment profile for scalar point tiles. `vive loops --target c --json` reports the point tile width and whether the C backend can express the copy as a lane permutation.
 
@@ -187,4 +187,4 @@ python3 -m benchmarks.studies.core.range_planning.word_transpose prepare /tmp/wo
 python3 -m benchmarks.studies.core.range_planning.word_transpose measure /tmp/words /tmp/words.json --cc clang --flag=-march=native --cpu 6
 ```
 
-The C loop report sets `shuffleTile` when a checked rectangle admits an eight-by-eight permutation. The reported `width` is the scalar fallback. An explicit target geometry or tile price selects that scalar schedule.
+The C loop report sets `shuffleTile` when a checked rectangle admits an eight-by-eight permutation. The reported `width` is the scalar fallback. The native compiler chooses the instructions for the shuffle.

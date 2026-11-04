@@ -51,7 +51,6 @@ structure Policy where
   growthBytes : Option Nat := none
   histories : Histories := {}
   laneWidths : List Nat := []
-  tileTarget : Option Affine.TileTarget := none
   deriving Inhabited
 
 structure Policies where
@@ -69,7 +68,6 @@ structure Selection where
   dispositions : Array Disposition := #[]
   private entries : Std.HashMap Nat Offer := {}
   private coverage : Std.HashSet Nat := {}
-  tileTarget : Option Affine.TileTarget := none
   deriving Inhabited
 
 def Selection.offerAt? (s : Selection) (pc : Nat) := s.entries[pc]?
@@ -215,6 +213,6 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
     chosen := chosen.push o
     entries := entries.insert o.entry o
     coverage := o.members.foldl (fun s pc => s.insert pc) (coverage.insert o.entry)
-  return ⟨prices,offers,quotes,chosen,reasons,entries,coverage,none⟩
+  return ⟨prices,offers,quotes,chosen,reasons,entries,coverage⟩
 
 end Vive.Core.Loops

@@ -63,8 +63,8 @@ def context (w : Optimizer.Procedure) (outputs : Optimizer.FrameOutputs) (record
     finite, folds }
 
 def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
-    (mode : Optimizer.Body) (banked : Bool) (target : Offer → Bool) : Selection :=
-  Loops.select w.loops .c goal extras fun o => target o && match o.kind with
+    (mode : Optimizer.Body) (banked : Bool) : Selection :=
+  Loops.select w.loops .c goal extras fun o => match o.kind with
     | .counted => w.loops.counted.any fun l => l.head == o.entry &&
         (l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode)
     | .structured => w.loops.structuredLoops.any fun l =>

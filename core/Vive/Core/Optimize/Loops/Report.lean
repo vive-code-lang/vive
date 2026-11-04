@@ -62,7 +62,7 @@ structure Recipe where
   guards : Option (List String) := none
   dimensions : Array Affine.Dimension := #[]
   preflight : Option (Nat × Array Span) := none
-  tiling : Option (Nat × List (Nat × Nat)) := none
+  tiling : Option Nat := none
   shuffleTile : Bool := false
 
 private def location (p : CheckedProc) (pc : Nat) :=
@@ -90,10 +90,8 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
   let recipe := describe o
   let domain := if recipe.dimensions.isEmpty then [] else
     [("rank",encode recipe.dimensions.size), ("dimensions",encode (recipe.dimensions.map dimensionJSON))]
-  let tiling := recipe.tiling.toList.map fun (width,prices) => ("tiling",object [
-    ("width",encode width),("shuffleTile",encode recipe.shuffleTile),
-    ("candidates",encode (prices.map fun (w,cost) =>
-      object [("width",encode w),("price",encode cost)]))])
+  let tiling := recipe.tiling.toList.map fun width => ("tiling",object [
+    ("width",encode width),("shuffleTile",encode recipe.shuffleTile)])
   let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [
     ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
       object (spanFields slot span ++ [("access",encode (spanAccess p span)),

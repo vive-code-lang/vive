@@ -11,7 +11,6 @@ import Vive.Core.Optimize.LoadRunPlan
 namespace Vive.Core.Native
 
 namespace HostABI
-open Target (clangX86Speed)
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -105,12 +104,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
-  if views.length ≥ 2 then
-    -- Dense checks reuse enough endpoints to amortize opening each range.
-    -- With one shared endpoint the cheaper schedule depends on lowering.
-    if pairs > views.length + results.length then return cached ()
-    if 2 * pairs > views.length + results.length then
-      return ["#ifdef VV_APPLE_CLANG_SME2"] ++ cached () ++ ["#else"] ++ separate ++ ["#endif"]
+  if views.length ≥ 2 && pairs > views.length + results.length then return cached ()
   let [_] := views | return separate
   if results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
@@ -120,12 +114,11 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let first :: rest := results | return separate
   let last :: prior := results.reverse | return separate
   let group := s!"result_group, UINT64_C({bytes})"
-  return ["#if " ++ clangX86Speed,
-          "  const uint64_t *result_group = NULL;",
+  return ["  const uint64_t *result_group = NULL;",
           s!"  if ({contiguous first rest}) result_group = {first};",
           s!"  else if ({contiguous last prior}) result_group = {last};",
           "  if (vv_byte_range_valid(" ++ group ++ ")) {"] ++
-    (viewGuards [group]).map ("  " ++ ·) ++ ["  } else", "#endif", "  {"] ++
+    (viewGuards [group]).map ("  " ++ ·) ++ ["  } else {"] ++
     separate.map ("  " ++ ·) ++ ["  }"]
 
 structure Wrapper where

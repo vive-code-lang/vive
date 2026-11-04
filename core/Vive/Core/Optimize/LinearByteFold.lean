@@ -1,4 +1,4 @@
-import Vive.Core.Optimize.LinearByteFold.Product
+import Vive.Core.Optimize.LinearByteFold.Algebra
 import Vive.Core.Optimize.LinearByteFold.Loop
 
 namespace Vive.Core.LinearByteFold
@@ -20,26 +20,19 @@ def reader (p : Checked) (materialize : ReadTable) : ReadTable :=
 
 def width := 16
 
-inductive Kernel where
-  | products (parameters : Product.Parameters)
-  | slices (words : Array UInt64)
-
-def Kernel.usesProducts : Kernel → Bool
-  | .products _ => true
-  | .slices _ => false
+abbrev Kernel := Array UInt64
 
 def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
   let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
-  let ⟨linear⟩ ← certify? table
-  if let some cert := Product.select? table linear then return .products cert.val
+  let _ ← certify? table
   -- Row j contains the contribution of a byte with j bytes to its right.
   let mut row := words.map fun word => word.toUInt32.toBitVec
   let mut result := Array.emptyWithCapacity (width * 256)
   for _ in [:width] do
     result := result ++ row.map (fun word => word.toNat.toUInt64)
     row := row.map fun word => step table word 0
-  return .slices result
+  return result
 
 structure Analysis where
   private mk ::

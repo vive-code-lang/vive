@@ -136,10 +136,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let procedures := procedures.map fun w =>
     {w with callContext := specialized.choices[w.proc.decl.name]?}
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
-    let localPrices := policy.getD w.proc.decl.name {}
-    let defaults := policy.getD "*" {}
-    let inheritTile := fun (p d : Loops.Policy) => {p with tileTarget := p.tileTarget.orElse fun _ => d.tileTarget}
-    let policies := {localPrices with c := inheritTile localPrices.c defaults.c, rust := inheritTile localPrices.rust defaults.rust}
+    let policies := policy.getD w.proc.decl.name {}
     {w with loops := {w.loops with policies}}
   return ⟨called,inputs,procedures⟩
 

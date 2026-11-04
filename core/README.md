@@ -121,3 +121,21 @@ not new measurements of this import. The parent repository's Python numeric
 frontend and research atlas remain available through `../vive`.
 
 For scoped byte-read and standard-library tests, see the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points).
+
+### Native code generation and handwritten instructions
+
+The checked optimizer establishes bounds, aliasing, dependence and refusal
+behavior. Its C output uses ordinary loops, memory operations, fused math and
+lane permutations. Pass the deployment CPU and optimization flags to Clang.
+The native loop report describes size and speed plans. Workload profiles can
+supply trip histories, replay widths and growth budgets. Host floating-point
+admission and restoration live in [the platform adapter](runtime/ieee_control.h).
+
+A port can call a C function containing inline assembly or a separately
+assembled symbol through a private `foreign trusted nounwind` procedure.
+For borrowed memory, use `noescape`. Core checks the borrow windows and the
+declared success and refusal paths. The provider implements that ABI, including
+the promised lifetimes, writes and unwind behavior. Supply its declaring module
+with `--trust-foreign-module` at export and link the provider into the
+application. The [DefraDB SHA-256 port](../ports/defradb/sha256/README.md)
+uses this boundary for complete compression blocks.

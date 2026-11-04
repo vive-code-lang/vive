@@ -10,14 +10,14 @@ open Vive.Core.Native.WordBlocks (Plan Symbols)
 /-- Each emitted translation unit chooses symbols outside its foreign names. -/
 private def blockHeader (symbols : Symbols) : String :=
   let stem := "VV_" ++ symbols.family
-  String.intercalate "\n" ["#if " ++ clangX86Speed, "#define " ++ stem ++ "_TRY " ++ symbols.attempt,
+  String.intercalate "\n" ["#if " ++ speed,
     "#define " ++ stem ++ "_BLOCK " ++ symbols.block, "#include \"" ++ symbols.includeFile ++ "\"",
-    "#undef " ++ stem ++ "_BLOCK", "#undef " ++ stem ++ "_TRY", "#endif"]
+    "#undef " ++ stem ++ "_BLOCK", "#endif"]
 
 def wordBlockEntry (view : String) : Plan → Statement
   | .resident symbols extent =>
-    .whenTarget clangX86Speed <| Statement.text <| "  if (" ++ view ++ ".len >= " ++ toString extent ++ " && " ++
-      symbols.attempt ++ "(" ++ view ++ ".data)) return true;"
+    .whenTarget speed <| Statement.text <| "  if (" ++ view ++ ".len >= " ++ toString extent ++ ") { " ++
+      symbols.block ++ "(" ++ view ++ ".data); return true; }"
   | .stream plan => streamEntry plan view
 
 def wordBlockHeaders (plans : List Plan) : List String :=
