@@ -1,0 +1,76 @@
+{
+  "format": "word-span-runtime-shapes-1",
+  "status": "informed-ABI-metadata-before-runtime-receiver",
+  "provenance": "Authored from the frozen Source declarations and canonical callable value contracts after local compiler implementation07f7fd7ed. Not preimplementation metadata,compiler-derived widths or executed runtime evidence.",
+  "source_freeze": "a90fe09f69c5d703421151e1f2f18bd0a7fbcfb6",
+  "effects_freeze": "c1a7a2bda",
+  "input_policy": "This receiver checks the canonical retained-input Core boundary for the trial;ordinary host scalar values are not references. A different compatible physical boundary requires explicit review,not automatic adaptation of this oracle.",
+  "publication_policy": "Only vacant output words publish on ordinary public success;Source Err is a tagged successful host return,whereas traps/Fault publish no host words.",
+  "carrier_policy": {
+    "span": "readonly unsigned64 carrier,elementcount,onewholeRoot",
+    "bytes": "existing byte controls only;not part of Words runtime jobs",
+    "scalar_domain_limit": 4294967295,
+    "element_domain_promise": null
+  },
+  "predicted_scope": {
+    "shape_entries": 34,
+    "runtime_programs": 22,
+    "program_history_rows": 80,
+    "reference_observations_both_call_styles": 160,
+    "native_span_observations": 948,
+    "native_scalar_observations": 6,
+    "native_total": 954
+  },
+  "limits": "Shape metadata and finite runtime oracles;no host-negative,mutation,editor,no-copy theorem,performance or complete language qualification.",
+  "input_mask": {
+    "entry": true,
+    "ok": true,
+    "err": true
+  },
+  "output_mask": {
+    "entry": false,
+    "ok": true,
+    "err": false
+  },
+  "output_kind": "word",
+  "tag_order": [
+    "Err",
+    "Ok"
+  ],
+  "programs": [
+    {"id":"read-direct","corpus":"source-cases.json","case":"read-direct","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"read-byte-result","corpus":"source-cases.json","case":"read-byte-result","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"count-direct","corpus":"source-cases.json","case":"count-direct","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"count-small-result","corpus":"source-cases.json","case":"count-small-result","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"retry-direct","corpus":"source-cases.json","case":"retry-direct","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"inspect-raw-other","corpus":"source-cases.json","case":"inspect-raw-other","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"fault-direct","corpus":"source-cases.json","case":"fault-direct","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"ordinary-error-payload","corpus":"source-cases.json","case":"ordinary-error-payload","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"ignore-success-guard","corpus":"source-cases.json","case":"ignore-success-guard","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true},
+    {"id":"ignore-error-guard","corpus":"source-cases.json","case":"ignore-error-guard","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true},
+    {"id":"whole-root-helper","corpus":"source-cases.json","case":"whole-root-helper","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"nested-whole-root-helpers","corpus":"source-cases.json","case":"nested-whole-root-helpers","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"imported-whole-root-helper","corpus":"source-cases.json","case":"imported-whole-root-helper","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"imported-retry-helper","corpus":"source-cases.json","case":"imported-retry-helper","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"unused-root","corpus":"source-cases.json","case":"unused-root","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true},
+    {"id":"provider-free-helper","corpus":"source-cases.json","case":"provider-free-helper","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true},
+    {"id":"provider-free-import","corpus":"source-cases.json","case":"provider-free-import","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true},
+    {"id":"unreachable-word-helper","corpus":"source-cases.json","case":"unreachable-word-helper","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":true},
+    {"id":"unreachable-word-prototype","corpus":"source-cases.json","case":"unreachable-word-prototype","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"word-root-with-nominal-Bytes","corpus":"source-cases.json","case":"word-root-with-nominal-Bytes","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":true},
+    {"id":"word-root-with-lowercase-word-domain","corpus":"source-cases.json","case":"word-root-with-lowercase-word-domain","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":true},
+    {"id":"nominal-Words-domain","corpus":"source-cases.json","case":"nominal-Words-domain","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"nominal-Words-sum","corpus":"source-cases.json","case":"nominal-Words-sum","entry":"run","expected_profile":"scalar-0","input_kinds":["word","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":false},
+    {"id":"imported-nominal-Words-domain","corpus":"source-cases.json","case":"imported-nominal-Words-domain","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"imported-nominal-Words-sum","corpus":"source-cases.json","case":"imported-nominal-Words-sum","entry":"run","expected_profile":"scalar-0","input_kinds":["word","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":false},
+    {"id":"old-Bytes-root","corpus":"source-cases.json","case":"old-Bytes-root","entry":"run","expected_profile":"scalar-0-readonly-bytes","input_kinds":["bytes"],"result_kind":"bool","output_fields":["value"],"runtime_rows":false},
+    {"id":"old-Bytes-helper","corpus":"source-cases.json","case":"old-Bytes-helper","entry":"run","expected_profile":"scalar-0-readonly-bytes","input_kinds":["bytes"],"result_kind":"bool","output_fields":["value"],"runtime_rows":false},
+    {"id":"old-Bytes-with-nominal-Words","corpus":"source-cases.json","case":"old-Bytes-with-nominal-Words","entry":"run","expected_profile":"scalar-0-readonly-bytes","input_kinds":["bytes","word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"old-Bytes-with-imported-Words","corpus":"source-cases.json","case":"old-Bytes-with-imported-Words","entry":"run","expected_profile":"scalar-0-readonly-bytes","input_kinds":["bytes","word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"old-scalar","corpus":"source-cases.json","case":"old-scalar","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"local-nominal-Words-with-imported-builtin","corpus":"source-cases.json","case":"local-nominal-Words-with-imported-builtin","entry":"run","expected_profile":"scalar-0","input_kinds":["word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"builtin-Words-with-imported-nominal-Words","corpus":"source-cases.json","case":"builtin-Words-with-imported-nominal-Words","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"scalar","output_fields":["value"],"runtime_rows":false},
+    {"id":"effects-ordered-root","corpus":"effects.json","case":"ordered-root","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"tagged","output_fields":["tag","payload"],"runtime_rows":true},
+    {"id":"effects-ignored-root","corpus":"effects.json","case":"ignored-root","entry":"run","expected_profile":"scalar-0-readonly-words","input_kinds":["span","word"],"result_kind":"bool","output_fields":["value"],"runtime_rows":true}
+  ]
+}
