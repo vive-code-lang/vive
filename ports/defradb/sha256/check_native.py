@@ -12,50 +12,76 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 
 
-def check(compiler, cc, directory):
-    source = HERE / "native.vive"
-    names = ["sha256_start", "sha256_update", "sha256_update_native", "sha256_final", "sha256_final_native"]
-    subprocess.run([compiler, "export-many", source, directory, *[v for n in names for v in (n, "vive_"+n)],
-                    "--trust-foreign-module", source], check=True)
-    rng = random.Random(739)
-    for provider in (HERE / "native.c", directory / "decline.c"):
-        if provider.parent == directory:
-            provider.write_text("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
-                                "bool vive_sha256_native_blocks(uint8_t *c, size_t n, const uint8_t *p, size_t s) "
-                                "{ return false; }\n"
-                                "bool vive_sha256_native_resident(uint8_t *p, size_t n) { return false; }\n")
-        so = directory / (provider.stem + ".so")
+def check_stream(compiler, cc, directory, algorithm, digest_size, frame_size, native_source):
+    folder = HERE.parent / algorithm
+    root = folder / (algorithm + ".vive")
+    selected = folder / "native_block.vive"
+    operations = ["start", "update", "final"]
+    sources = []
+    for profile, flags in (("vive_checked", []), ("vive_selected", ["--use-module", folder / "block.vive", selected,
+                                                          "--trust-foreign-module", selected])):
+        entries = [v for op in operations for v in (f"{algorithm}_{op}", f"{profile}_{op}")]
+        subprocess.run([compiler, "export-many", root, directory, *entries, *flags], check=True)
+        sources.extend(directory / f"{profile}_{op}.c" for op in operations)
+
+    decline = directory / "decline.c"
+    decline.write_text("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+                       f"bool vive_{algorithm}_native_resident(uint8_t *p, size_t n) {{ return false; }}\n"
+                       f"bool vive_{algorithm}_native_blocks(uint8_t *c,size_t n,const uint8_t *p,size_t s) "
+                       "{ return false; }\n")
+    profiles = ["vive_checked", "vive_selected"]
+    if algorithm == "sha256":
+        # The explicit streaming API is also consumed by existing port clients.
+        names = ["update", "final"]
+        entries = [v for op in names for v in (f"sha256_{op}_native", f"vive_explicit_{op}")]
+        subprocess.run([compiler, "export-many", folder / "native.vive", directory, *entries,
+                        "--trust-foreign-module", folder / "native.vive"], check=True)
+        sources.extend(directory / f"vive_explicit_{op}.c" for op in names)
+        profiles.append("vive_explicit")
+
+    for provider in (native_source, decline):
+        so = directory / f"{provider.stem}.so"
         subprocess.run([cc, "-O3", "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime",
-                        *[directory / ("vive_"+n+".c") for n in names], provider, "-o", so], check=True)
+                        *sources, provider, "-o", so], check=True)
         lib = ct.CDLL(str(so))
-        for name in names:
-            f = getattr(lib, "vive_"+name)
-            setattr(lib, name, f)
-            f.argtypes = [ct.c_void_p, ct.c_size_t] * (1 if name == "sha256_start" else 2)
-            f.restype = ct.c_bool
+        rng = random.Random(739)
+        for profile in profiles:
+            for op in operations:
+                if profile == "vive_explicit" and op == "start":
+                    continue
+                f = getattr(lib, f"{profile}_{op}")
+                f.argtypes = [ct.c_void_p, ct.c_size_t] * (1 if op == "start" else 2)
+                f.restype = ct.c_bool
         for chunks in ([0], [1, 54], [56], [63, 1], [64, 64], [65, 192, 77], [334], [11, 1024, 2, 512]):
-            reference = ct.create_string_buffer(104)
-            native = ct.create_string_buffer(104)
-            assert lib.sha256_start(reference, 104) and lib.sha256_start(native, 104)
-            digest = hashlib.sha256()
+            frames = {profile: ct.create_string_buffer(frame_size) for profile in profiles}
+            for profile, frame in frames.items():
+                start = lib.vive_selected_start if profile == "vive_selected" else lib.vive_checked_start
+                assert start(frame, frame_size)
+            digest = hashlib.new(algorithm)
             for size in chunks:
                 data = rng.randbytes(size)
                 digest.update(data)
-                assert lib.sha256_update(reference, 104, data, size)
-                assert lib.sha256_update_native(native, 104, data, size)
-                assert native.raw == reference.raw
-            output = ct.create_string_buffer(32)
-            assert lib.sha256_final(reference, 104, output, 32) and output.raw == digest.digest()
-            assert lib.sha256_final_native(native, 104, output, 32) and output.raw == digest.digest()
-            assert reference.raw == native.raw
-        for capacity, count in ((103, 0), (104, 2**61-32), (104, 2**61)):
-            frame = bytearray(rng.randbytes(104))
-            frame[32:40] = count.to_bytes(8, "big")
-            ctx = ct.create_string_buffer(bytes(frame), 104)
-            assert not lib.sha256_update_native(ctx, capacity, bytes(128), 128)
-            assert ctx.raw == frame
+                for profile, frame in frames.items():
+                    assert getattr(lib, profile+"_update")(frame, frame_size, data, size)
+                    assert frame.raw == frames["vive_checked"].raw
+            for profile, frame in frames.items():
+                output = ct.create_string_buffer(digest_size)
+                assert getattr(lib, profile+"_final")(frame, frame_size, output, digest_size)
+                assert output.raw == digest.digest() and frame.raw == frames["vive_checked"].raw
+        for capacity, count in ((frame_size-1, 0), (frame_size, 2**61-32), (frame_size, 2**61)):
+            frame = bytearray(rng.randbytes(frame_size))
+            frame[digest_size:digest_size+8] = count.to_bytes(8, "big")
+            for profile in profiles:
+                ctx = ct.create_string_buffer(bytes(frame), frame_size)
+                assert not getattr(lib, profile+"_update")(ctx, capacity, bytes(128), 128)
+                assert ctx.raw == frame
 
 
+def check(compiler, cc, directory):
+    for name, size, frame, provider in (("sha1", 20, 92, "sha1_native.c"), ("sha256", 32, 104, "native.c")):
+        out = directory / name
+        out.mkdir()
+        check_stream(compiler, cc, out, name, size, frame, HERE.parent / name / provider)
     # A native provider may have the same C name as a private compression helper.
     collision = directory / "names.vive"
     collision.write_text(f"""import {os.path.relpath(HERE / "sha256.vive", directory.resolve())}
