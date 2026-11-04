@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "129dfc3d5861d93250c23387cac63a4d62cec6d9",
+  "reviewed_commit": "9dbefbed0c45cd942b65196552c7b795589418f3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1570,7 +1570,16 @@
       "path": "core/bench/concurrency/joined-scalar-views/vector.vive"
     },
     {
-      "path": "core/runtime/ambient_f32.h"
+      "path": "core/Vive/Core/Native/Scalar.lean"
+    },
+    {
+      "path": "core/tests/integration/ambient_f32/operations.vive"
+    },
+    {
+      "path": "core/tests/integration/ambient_f32/probe.c"
+    },
+    {
+      "path": "core/tests/integration/ambient_f32/check.py"
     },
     {
       "path": "core/std/ambient_f32.vive"
@@ -2314,5 +2323,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed VC-013 typed ISA operands, per-module assembly authority, target selection, portable refusal and direct hash/checksum implementations. Surface retains its existing portable connector."
+  "review_reason": "Reviewed typed ambient floating instructions and host grants at 9dbefbed0. Surface scalar and outcome connectors use their ordinary checked operations."
 }
