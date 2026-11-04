@@ -21,6 +21,11 @@ and six intended wrong translations before implementation. Its three literal
 answers distinguish an invalid intermediate from a valid final index. Two
 mutants preserve pure return values but change native effect order; the freeze
 requires native detection and explicitly expects no pure-Reference detection.
+The later [normal-tool holdout](position-tools.json) freezes direct/imported
+zero-scalar-input entries, exact pre/post-edit answers, stale revisions and an
+unrepresentable edit before its receiver runs. Its test-only bridge calls the
+actual zero-word C export through the generated declaration; it adds no Source
+parameter or production runtime layer.
 
 ## The narrow rule
 

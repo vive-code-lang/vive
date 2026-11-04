@@ -1,0 +1,103 @@
+{
+  "status": "post-implementation-independent-tool-and-zero-word-ABI-holdout-before-receiver",
+  "cases": [
+    {
+      "id": "direct",
+      "files": {
+        "source.vive": "module position_tools;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes)->Reply{return probe(0,input[0..2],0);}\n"
+      },
+      "edit_file": "source.vive",
+      "edit_entry": "run"
+    },
+    {
+      "id": "module",
+      "files": {
+        "source.vive": "module position_client; import lib.reader as r; pub run(view input:Bytes)->r.Reply{return r.keep(input);}\n",
+        "lib/reader.vive": "module lib.reader;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub keep(view input:Bytes)->Reply{return probe(0,input[0..2],0);}\n"
+      },
+      "edit_file": "lib/reader.vive",
+      "edit_entry": "keep"
+    }
+  ],
+  "entry": "run",
+  "after_body": "{return probe(0,input[0..1],0);}",
+  "invalid_body": "{return probe(0,input[0..18446744073709551616],0);}",
+  "invalid_code": "S_CONSTANT",
+  "file_mode": 416,
+  "original": [
+    {
+      "id": "empty",
+      "hex": "",
+      "inputs": [],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "one",
+      "hex": "10",
+      "inputs": [],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "two",
+      "hex": "1020",
+      "inputs": [],
+      "ok": true,
+      "words": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "four",
+      "hex": "10203040",
+      "inputs": [],
+      "ok": true,
+      "words": [
+        0,
+        2
+      ]
+    }
+  ],
+  "edited": [
+    {
+      "id": "empty",
+      "hex": "",
+      "inputs": [],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "one",
+      "hex": "10",
+      "inputs": [],
+      "ok": true,
+      "words": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "two",
+      "hex": "1020",
+      "inputs": [],
+      "ok": true,
+      "words": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "four",
+      "hex": "10203040",
+      "inputs": [],
+      "ok": true,
+      "words": [
+        0,
+        1
+      ]
+    }
+  ],
+  "limits": "Later independent holdout,not part of the original41-source freeze. Actual public tools,imports,atomic edits and zero-scalar-input byte exports must run. A dimension-only test bridge supplies the existing observer with three ignored arguments;the actual export takes only pointer,length and outputs. No benchmark or added Source ABI parameter is implied."
+}
