@@ -2272,7 +2272,15 @@
       "synthetic_tests": 16,
       "independent_review": "Astra static inspection found no blocker after concrete record/provenance/reporting fixes;root executed all16 tests.",
       "scope": "Fixed Surface/direct-Core pair,conditional arithmetic only. No model calls,held-out task roster,behavior attestation or language acceptance result.",
-      "paired_spec_disposition": "No grammar,semantics,ABI,admission or shared contract changes;both specs and compatibility contracts remain unchanged."
+      "paired_spec_disposition": "No grammar,semantics,ABI,admission or shared contract changes;both specs and compatibility contracts remain unchanged.",
+      "implementation_revision": "fc6ab920a",
+      "reader_validation": {
+        "git_base": "593af7288",
+        "chromium_layouts": 16,
+        "atlas_pages": 430,
+        "atlas_local_links": 76359,
+        "limits": "Two new documentation pages in both themes and four widths; selected layout/assets/fonts/overflow checks only."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
