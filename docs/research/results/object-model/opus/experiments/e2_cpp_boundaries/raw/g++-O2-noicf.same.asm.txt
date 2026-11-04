@@ -1,0 +1,29 @@
+$ g++ -O2 -fno-ipa-icf -c src/same_unit.cpp
+0000000000000000 <s_cref(int const&, int const&) [clone .isra.0]>:
+   0:	lea    (%rdi,%rsi,1),%eax
+   3:	ret
+   4:	data16 cs nopw 0x0(%rax,%rax,1)
+   f:	nop
+0000000000000010 <e_cref(int const&, int const&)>:
+  10:	mov    (%rsi),%eax
+  12:	add    (%rdi),%eax
+  14:	ret
+  15:	data16 cs nopw 0x0(%rax,%rax,1)
+0000000000000020 <probe_same_inline(int, int)>:
+  20:	lea    (%rdi,%rsi,1),%eax
+  23:	ret
+  24:	data16 cs nopw 0x0(%rax,%rax,1)
+  2f:	nop
+0000000000000030 <probe_same_static_noinline(int, int)>:
+  30:	jmp    0 <s_cref(int const&, int const&) [clone .isra.0]>
+  32:	data16 cs nopw 0x0(%rax,%rax,1)
+  3d:	nopl   (%rax)
+0000000000000040 <probe_same_extern_noinline(int, int)>:
+  40:	sub    $0x8,%rsp
+  44:	mov    %edi,0x4(%rsp)
+  48:	lea    0x4(%rsp),%rdi
+  4d:	mov    %esi,(%rsp)
+  50:	mov    %rsp,%rsi
+  53:	call   58 <probe_same_extern_noinline(int, int)+0x18>
+  58:	add    $0x8,%rsp
+  5c:	ret

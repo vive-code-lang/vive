@@ -1,0 +1,37 @@
+### x86_64-linux-gnu take16 / take24
+	leaq	(%rdi,%rsi), %rax
+	retq
+  --
+	movq	24(%rsp), %rax
+	addq	8(%rsp), %rax
+	retq
+### aarch64-linux-gnu take16 / take24
+	add	x0, x0, x1
+	ret
+  --
+	ldr	x8, [x0]
+	ldr	x9, [x0, #16]
+	add	x0, x9, x8
+	ret
+### riscv64-linux-gnu take16 / take24
+	add	a0, a0, a1
+	ret
+  --
+	ld	a1, 0(a0)
+	ld	a0, 16(a0)
+	add	a0, a0, a1
+	ret
+### wasm32-unknown-unknown take16 / take24
+	local.get	0
+	i64.load	8
+	local.get	0
+	i64.load	0
+	i64.add 
+	end_function
+  --
+	local.get	0
+	i64.load	16
+	local.get	0
+	i64.load	0
+	i64.add 
+	end_function

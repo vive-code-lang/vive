@@ -1,0 +1,42 @@
+############ clang++-O3 lto.exe
+0000000000001210 <e_cref(int const&, int const&)>:
+    1210:	lea    (%rdi,%rsi,1),%eax
+    1213:	ret
+0000000000001220 <s_cref(int const&, int const&)>:
+    1220:	lea    (%rdi,%rsi,1),%eax
+    1223:	ret
+0000000000001230 <add_cref(int const&, int const&)>:
+    1230:	mov    (%rsi),%eax
+    1232:	add    (%rdi),%eax
+    1234:	ret
+-- calls in main:
+    1188:	mov    %r14d,%edi
+    118b:	mov    %r15d,%esi
+    118e:	call   1220 <s_cref(int const&, int const&)>
+    1195:	mov    %r14d,%edi
+    1198:	mov    %r15d,%esi
+    119b:	call   1210 <e_cref(int const&, int const&)>
+    11b4:	lea    0x14(%rsp),%rdi
+    11b9:	lea    0x10(%rsp),%rsi
+    11be:	call   *%rax
+    11ce:	mov    %ebx,%esi
+    11e1:	call   1030 <printf@plt>
+    1209:	call   1040 <__stack_chk_fail@plt>
+############ g++-O2 lto.exe
+0000000000001200 <add_cref(int const&, int const&)>:
+    1200:	mov    (%rsi),%eax
+    1202:	add    (%rdi),%eax
+    1204:	ret
+0000000000001210 <s_cref(int const&, int const&) [clone .isra.0]>:
+    1210:	lea    (%rdi,%rsi,1),%eax
+    1213:	ret
+-- calls in main:
+    1070:	lea    0x10(%rsp),%rsi
+    1075:	lea    0x14(%rsp),%rdi
+    10a0:	call   *%rax
+    10a2:	mov    %r12d,%esi
+    10a5:	mov    %ebp,%edi
+    10af:	call   1210 <s_cref(int const&, int const&) [clone .isra.0]>
+    10b8:	mov    %ebx,%esi
+    10ca:	call   1030 <printf@plt>
+    10ee:	call   1040 <__stack_chk_fail@plt>

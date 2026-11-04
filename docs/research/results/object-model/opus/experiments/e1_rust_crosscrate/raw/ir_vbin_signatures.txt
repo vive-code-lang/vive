@@ -1,0 +1,19 @@
+define internal fastcc noundef i64 @_RNvCsbjh5TKIqPXi_4vbin9local_ref(i64 %lhs.0.val, i64 %rhs.0.val) unnamed_addr #3 {
+define dso_local void @probe_big(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64) %_0, ptr noalias nofree noundef readonly align 8 captures(none) dereferenceable(64) %a, ptr noalias nofree noundef readonly align 8 captures(none) dereferenceable(64) %b) unnamed_addr #1 {
+define dso_local void @probe_big_ref(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64) %_0, ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(64) %a, ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(64) %b) unnamed_addr #1 {
+define dso_local void @probe_cbig(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64) %_0, ptr noalias nofree noundef readonly align 8 captures(none) dereferenceable(64) %a, ptr noalias nofree noundef readonly align 8 captures(none) dereferenceable(64) %b) unnamed_addr #4 {
+define dso_local noundef i64 @probe_generic_ref_u64(i64 noundef %a, i64 noundef %b) unnamed_addr #3 {
+define dso_local noundef i64 @probe_local_ref(i64 noundef %0, i64 noundef %1) unnamed_addr #3 {
+define dso_local noundef i64 @probe_never(i64 noundef %a, i64 noundef %b) unnamed_addr #1 {
+define dso_local noundef i64 @probe_nonleaf(i64 noundef %a, i64 noundef %b) unnamed_addr #1 {
+define dso_local noundef i64 @probe_ref(i64 noundef %0, i64 noundef %1) unnamed_addr #1 {
+define dso_local noundef i64 @probe_sum_mut_twice(i64 noundef %seed) unnamed_addr #1 {
+define dso_local noundef i64 @probe_sum_twice(i64 noundef %seed) unnamed_addr #1 {
+declare void @_RNvCsalcVOgM8gEg_4vlib7add_big(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64), ptr dead_on_return noalias nofree noundef align 8 captures(address) dereferenceable(64), ptr dead_on_return noalias nofree noundef align 8 captures(address) dereferenceable(64)) unnamed_addr #1
+declare void @_RNvCsalcVOgM8gEg_4vlib11add_big_ref(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64), ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(64), ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(64)) unnamed_addr #1
+declare void @vlib_add_cbig(ptr dead_on_unwind noalias nofree noundef writable sret([64 x i8]) align 8 captures(address) dereferenceable(64), ptr noalias nofree noundef byval([64 x i8]) align 8 captures(address) dereferenceable(64), ptr noalias nofree noundef byval([64 x i8]) align 8 captures(address) dereferenceable(64)) unnamed_addr #4
+declare noundef i64 @_RNvCsalcVOgM8gEg_4vlib13add_u64_never(i64 noundef, i64 noundef) unnamed_addr #1
+declare noundef i64 @_RNvCsalcVOgM8gEg_4vlib15add_u64_nonleaf(i64 noundef, i64 noundef) unnamed_addr #0
+declare noundef i64 @_RNvCsalcVOgM8gEg_4vlib11add_u64_ref(ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(8), ptr noalias nofree noundef readonly align 8 captures(address, read_provenance) dereferenceable(8)) unnamed_addr #1
+declare noundef i64 @_RNvCsalcVOgM8gEg_4vlib11sum_big_mut(ptr dead_on_return noalias nofree noundef align 8 captures(none) dereferenceable(64)) unnamed_addr #1
+declare noundef i64 @_RNvCsalcVOgM8gEg_4vlib7sum_big(ptr dead_on_return noalias nofree noundef readonly align 8 captures(none) dereferenceable(64)) unnamed_addr #1

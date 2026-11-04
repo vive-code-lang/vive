@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Round 2 controls. Exact commands are echoed into each experiment's raw/run.log. Compiled outputs go to build/.
+# Failures are recorded, never retried silently. Usage: bash run.sh   (from any directory)
+set -u
+R=$(cd "$(dirname "$0")" && pwd); B=$R/build; mkdir -p "$B"
+RUSTCS=("rustup run stable rustc" "rustup run 1.98.0 rustc")
+log() { echo "$@" >> "$LOG"; }
+runcmd() { log "\$ $*"; "$@" >> "$LOG" 2>&1; local s=$?; log "[exit $s]"; return $s; }
+check() { # name binary expected
+  local out; out=$("$2" 2>>"$LOG"); local s=$?
+  log "\$ $2"; log "$out"; log "[exit $s]"
+  if [ "$s" = 0 ] && [ "$out" = "$(cat "$3")" ]; then log "MATCH $1"; echo "MATCH $1"; else log "MISMATCH $1"; echo "MISMATCH $1"; fi
+}
+reject() { # name rustc-cmd src expected-code
+  local tag=$1; shift; local rc=$1; local src=$2; local code=$3
+  log "\$ $rc --edition 2021 -o $B/$tag $src"
+  local err; err=$($rc --edition 2021 -o "$B/$tag" "$src" 2>&1); local s=$?
+  log "$err"; log "[exit $s]"
+  local first; first=$(printf '%s\n' "$err" | grep -m1 '^error')
+  if [ "$s" != 0 ] && printf '%s' "$first" | grep -q "$code"; then echo "REJECTED-AS-EXPECTED $tag: $first"; log "REJECTED-AS-EXPECTED $tag: $first"
+  else echo "UNEXPECTED $tag (exit $s): $first"; log "UNEXPECTED $tag (exit $s): $first"; fi
+}
+c_suite() { # dir src expected
+  local d=$1 src=$2 exp=$3
+  for cc in clang gcc; do for O in O0 O2; do
+    local bin=$B/$(basename "$src" .c).$cc.$O
+    runcmd $cc -std=c11 -Wall -Wextra -$O "$R/$d/src/$src" -o "$bin" && check "$d $cc -$O" "$bin" "$R/$d/$exp"
+  done; done
+}
+rust_ok() { # dir src expected
+  local d=$1 src=$2 exp=$3
+  for rc in "${RUSTCS[@]}"; do for O in 0 3; do
+    local v; v=$(echo "$rc" | awk '{print $3}')
+    local bin=$B/$(basename "$src" .rs).$v.O$O
+    runcmd $rc --edition 2021 -C opt-level=$O -o "$bin" "$R/$d/src/$src" && check "$d $src rustc-$v -O$O" "$bin" "$R/$d/$exp"
+  done; done
+}
+rust_reject() { # dir src code
+  local d=$1 src=$2 code=$3
+  for rc in "${RUSTCS[@]}"; do
+    local v; v=$(echo "$rc" | awk '{print $3}')
+    reject "$(basename "$src" .rs).$v" "$rc" "$R/$d/src/$src" "$code"
+  done
+}
+for d in r1_footprint r2_pin_composition r3_output_commit r4_closure_modes; do : > "$R/$d/raw/run.log"; done
+LOG=$R/r1_footprint/raw/run.log; log "# $(date -u +%FT%TZ)"
+for rc in "${RUSTCS[@]}"; do runcmd $rc -vV; done; runcmd clang --version; runcmd gcc --version
+c_suite r1_footprint footprint.c expected_stdout.c.txt
+rust_ok r1_footprint footprint_ok.rs expected_stdout.rust.txt
+rust_reject r1_footprint reject_shallow.rs E0502
+LOG=$R/r2_pin_composition/raw/run.log; log "# $(date -u +%FT%TZ)"
+rust_ok r2_pin_composition unpin_ok.rs expected_stdout.txt
+rust_reject r2_pin_composition reject_inline_pinned.rs E0277
+LOG=$R/r3_output_commit/raw/run.log; log "# $(date -u +%FT%TZ)"
+c_suite r3_output_commit commit.c expected_stdout.txt
+for cc in clang gcc; do runcmd $cc -std=c11 -O2 -S -fno-asynchronous-unwind-tables -o "$R/r3_output_commit/raw/commit.$cc.O2.s" "$R/r3_output_commit/src/commit.c"; done
+LOG=$R/r4_closure_modes/raw/run.log; log "# $(date -u +%FT%TZ)"
+rust_ok r4_closure_modes closure_ok.rs expected_stdout.txt
+rust_reject r4_closure_modes reject_fnonce.rs E0525

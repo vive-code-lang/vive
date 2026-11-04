@@ -1,0 +1,1 @@
+inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42

@@ -1,0 +1,29 @@
+Written 2026-11-04 UTC before any compilation of this directory.
+
+Question: when may a public scalar output pointer be forwarded directly to a worker (the issue #205 shape)
+instead of staging the result in a local and publishing it after success? Hypothesis: only when every refusal path
+of the worker leaves the output untouched. Types and the worker's success values do not decide it.
+
+Contract K (checked add): true => *result = a+b without overflow; false => refusal and *result stays untouched.
+Sentinel = 57005 (0xDEAD). w_late writes the output only after success is decided. w_early writes the wrapped sum
+first and then refuses on overflow (a "prefix before failure"). M = UINT64_MAX.
+"carried" returns {ok,value} as one aggregate; "wrapping" is a different, total contract with a direct result.
+
+Every compiler/level (clang 18 and gcc 14, -O0 and -O2) must print exactly:
+late  staged    1+2 ok=1 result=3
+late  staged    M+1 ok=0 result=57005
+late  forwarded 1+2 ok=1 result=3
+late  forwarded M+1 ok=0 result=57005
+early staged    1+2 ok=1 result=3
+early staged    M+1 ok=0 result=57005
+early forwarded 1+2 ok=1 result=3
+early forwarded M+1 ok=0 result=0
+carried 1+2 ok=1 value=3
+carried M+1 ok=0 value=0
+wrapping M+1 = 0
+
+The "early forwarded M+1" line violates contract K (refusal published the wrapped prefix). It is the intended
+negative control: the program is valid C; the violation is of the export contract, not of C.
+
+Exploratory, not a required result: at -O2 on x86-64 SysV, add_carried should return ok in %al/%eax and value in
+%rdx without storing through a hidden result pointer.

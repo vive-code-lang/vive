@@ -1,0 +1,1 @@
+handle types are Unpin; pointee unchanged after moving the record=true; value=7

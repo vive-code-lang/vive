@@ -1,0 +1,188 @@
+===== g++-O3 same.o
+$EXPERIMENT_ROOT/build/e2/g++-O3/same.o:     file format elf64-x86-64
+Disassembly of section .text:
+0000000000000000 <e_cref(int const&, int const&)>:
+   0:	mov    (%rsi),%eax
+   2:	add    (%rdi),%eax
+   4:	ret
+0000000000000010 <probe_same_inline(int, int)>:
+  10:	lea    (%rdi,%rsi,1),%eax
+  13:	ret
+0000000000000020 <probe_same_static_noinline(int, int)>:
+  20:	sub    $0x8,%rsp
+  24:	mov    %edi,0x4(%rsp)
+  28:	lea    0x4(%rsp),%rdi
+  2d:	mov    %esi,(%rsp)
+  30:	mov    %rsp,%rsi
+  33:	call   0 <e_cref(int const&, int const&)>
+  38:	add    $0x8,%rsp
+  3c:	ret
+0000000000000040 <probe_same_extern_noinline(int, int)>:
+  40:	sub    $0x18,%rsp
+  44:	mov    %fs:0x28,%rax
+  4d:	mov    %rax,0x8(%rsp)
+  52:	xor    %eax,%eax
+  54:	mov    %edi,(%rsp)
+  57:	mov    %rsp,%rdi
+  5a:	mov    %esi,0x4(%rsp)
+  5e:	lea    0x4(%rsp),%rsi
+  63:	call   0 <e_cref(int const&, int const&)>
+  68:	mov    0x8(%rsp),%rdx
+  6d:	sub    %fs:0x28,%rdx
+  76:	jne    7d <probe_same_extern_noinline(int, int)+0x3d>
+  78:	add    $0x18,%rsp
+  7c:	ret
+  7d:	call   82 <probe_same_extern_noinline(int, int)+0x42>
+===== g++-O3 callee.o
+$EXPERIMENT_ROOT/build/e2/g++-O3/callee.o:     file format elf64-x86-64
+Disassembly of section .text:
+0000000000000000 <add_cref(int const&, int const&)>:
+   0:	mov    (%rsi),%eax
+   2:	add    (%rdi),%eax
+   4:	ret
+0000000000000010 <add_val(int, int)>:
+  10:	lea    (%rdi,%rsi,1),%eax
+  13:	ret
+0000000000000020 <add_c>:
+  20:	mov    (%rsi),%eax
+  22:	add    (%rdi),%eax
+  24:	ret
+0000000000000030 <lib_probe(int, int)>:
+  30:	lea    (%rdi,%rsi,1),%eax
+  33:	ret
+===== g++-O3 main.o
+$EXPERIMENT_ROOT/build/e2/g++-O3/main.o:     file format elf64-x86-64
+Disassembly of section .text:
+0000000000000000 <probe_sep_cref(int, int)>:
+   0:	sub    $0x18,%rsp
+   4:	mov    %edi,0xc(%rsp)
+   8:	lea    0xc(%rsp),%rdi
+   d:	mov    %esi,0x8(%rsp)
+  11:	lea    0x8(%rsp),%rsi
+  16:	call   1b <probe_sep_cref(int, int)+0x1b>
+  1b:	add    $0x18,%rsp
+  1f:	ret
+0000000000000020 <probe_sep_val(int, int)>:
+  20:	jmp    25 <probe_sep_val(int, int)+0x5>
+0000000000000030 <probe_sep_c(int, int)>:
+  30:	sub    $0x18,%rsp
+  34:	mov    %edi,0xc(%rsp)
+  38:	lea    0xc(%rsp),%rdi
+  3d:	mov    %esi,0x8(%rsp)
+  41:	lea    0x8(%rsp),%rsi
+  46:	call   4b <probe_sep_c(int, int)+0x1b>
+  4b:	add    $0x18,%rsp
+  4f:	ret
+0000000000000050 <probe_indirect(int, int)>:
+  50:	sub    $0x18,%rsp
+  54:	mov    0x0(%rip),%rax        # 5b <probe_indirect(int, int)+0xb>
+  5b:	mov    %edi,0xc(%rsp)
+  5f:	lea    0xc(%rsp),%rdi
+  64:	mov    %esi,0x8(%rsp)
+  68:	lea    0x8(%rsp),%rsi
+  6d:	call   *%rax
+  6f:	add    $0x18,%rsp
+  73:	ret
+Disassembly of section .text.startup:
+0000000000000000 <main>:
+   0:	push   %r15
+   2:	push   %r14
+   4:	push   %r13
+   6:	push   %r12
+   8:	push   %rbp
+   9:	push   %rbx
+   a:	sub    $0x38,%rsp
+   e:	mov    %fs:0x28,%rax
+  17:	mov    %rax,0x28(%rsp)
+  1c:	xor    %eax,%eax
+  1e:	movl   $0x28,0x18(%rsp)
+  26:	lea    0x24(%rsp),%r13
+  2b:	lea    0x20(%rsp),%r12
+  30:	movl   $0x2,0x1c(%rsp)
+  38:	mov    0x18(%rsp),%ebx
+  3c:	mov    0x1c(%rsp),%ebp
+  40:	mov    %ebx,%edi
+  42:	mov    %ebp,%esi
+  44:	call   49 <main+0x49>
+  49:	mov    %ebx,0x20(%rsp)
+  4d:	mov    %r13,%rsi
+  50:	mov    %r12,%rdi
+  53:	mov    %eax,0xc(%rsp)
+  57:	mov    0x0(%rip),%rax        # 5e <main+0x5e>
+  5e:	mov    %ebp,0x24(%rsp)
+  62:	call   *%rax
+  64:	mov    %r13,%rsi
+  67:	mov    %r12,%rdi
+  6a:	mov    %ebx,0x20(%rsp)
+  6e:	mov    %ebp,0x24(%rsp)
+  72:	mov    %eax,%r15d
+  75:	call   7a <main+0x7a>
+  7a:	mov    %ebp,%esi
+  7c:	mov    %ebx,%edi
+  7e:	mov    %eax,%r14d
+  81:	call   86 <main+0x86>
+  86:	mov    %r13,%rsi
+  89:	mov    %r12,%rdi
+  8c:	mov    %ebx,0x20(%rsp)
+  90:	mov    %eax,0x8(%rsp)
+  94:	mov    %ebp,0x24(%rsp)
+  98:	call   9d <main+0x9d>
+  9d:	mov    %ebp,%esi
+  9f:	mov    %ebx,%edi
+  a1:	mov    %eax,0x4(%rsp)
+  a5:	call   aa <main+0xaa>
+  aa:	mov    %ebp,%esi
+  ac:	mov    %ebx,%edi
+  ae:	mov    %eax,%r13d
+  b1:	call   b6 <main+0xb6>
+  b6:	mov    %ebp,%esi
+  b8:	mov    %ebx,%edi
+  ba:	mov    %eax,%r12d
+  bd:	call   c2 <main+0xc2>
+  c2:	sub    $0x8,%rsp
+  c6:	mov    %r13d,%ecx
+  c9:	mov    %r12d,%edx
+  cc:	mov    0x14(%rsp),%r8d
+  d1:	mov    %eax,%esi
+  d3:	lea    0x0(%rip),%rdi        # da <main+0xda>
+  da:	xor    %eax,%eax
+  dc:	push   %r8
+  de:	push   %r15
+  e0:	push   %r14
+  e2:	mov    0x28(%rsp),%r9d
+  e7:	mov    0x24(%rsp),%r8d
+  ec:	call   f1 <main+0xf1>
+  f1:	add    $0x20,%rsp
+  f5:	mov    0x28(%rsp),%rax
+  fa:	sub    %fs:0x28,%rax
+ 103:	jne    116 <main+0x116>
+ 105:	add    $0x38,%rsp
+ 109:	xor    %eax,%eax
+ 10b:	pop    %rbx
+ 10c:	pop    %rbp
+ 10d:	pop    %r12
+ 10f:	pop    %r13
+ 111:	pop    %r14
+ 113:	pop    %r15
+ 115:	ret
+ 116:	call   11b <probe_indirect(int, int)+0xcb>
+===== g++-O3 libcallee.so (default)
+0000000000001140 <lib_probe(int, int)>:
+    1140:	sub    $0x18,%rsp
+    1144:	mov    %edi,0xc(%rsp)
+    1148:	lea    0xc(%rsp),%rdi
+    114d:	mov    %esi,0x8(%rsp)
+    1151:	lea    0x8(%rsp),%rsi
+    1156:	call   1030 <add_cref(int const&, int const&)@plt>
+    115b:	add    $0x18,%rsp
+    115f:	ret
+
+===== g++-O3 libcallee_nosi.so (-fno-semantic-interposition)
+0000000000001120 <lib_probe(int, int)>:
+    1120:	lea    (%rdi,%rsi,1),%eax
+    1123:	ret
+
+===== g++-O3 lto.exe symbols
+0000000000001050 T main
+0000000000001200 t add_cref(int const&, int const&)
+0000000000001210 t s_cref(int const&, int const&) [clone .isra.0]

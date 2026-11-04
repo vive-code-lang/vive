@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); B=$ROOT/build/e3; RAW=$HERE/raw; mkdir -p "$B" "$RAW"
+cd "$HERE/src"
+{
+for CXX in clang++ g++; do for O in -O0 -O2; do
+  echo "\$ $CXX $O borrow_vs_value.cpp"; $CXX $O borrow_vs_value.cpp -o $B/bv_${CXX}${O}
+  $B/bv_${CXX}${O} > $RAW/bv_${CXX}${O}.out; echo "exit=$?"
+  diff $RAW/bv_${CXX}${O}.out $HERE/EXPECTED_borrow_vs_value.txt && echo "MATCH $CXX $O"
+done; done
+echo "\$ clang++ -std=c++20 -O1 -g -fsanitize=address dangling_temporary.cpp"
+clang++ -std=c++20 -O1 -g -fsanitize=address dangling_temporary.cpp -o $B/d1
+$B/d1 2>&1 | grep -E 'ERROR: AddressSanitizer|^r=' ; echo "exit=${PIPESTATUS[0]}"
+echo "\$ clang++ -std=c++20 -O1 -g -fsanitize=address coroutine_borrow.cpp ; ASAN_OPTIONS=detect_stack_use_after_return=1"
+clang++ -std=c++20 -O1 -g -fsanitize=address coroutine_borrow.cpp -o $B/d2
+ASAN_OPTIONS=detect_stack_use_after_return=1 $B/d2 2>&1 | grep -E 'ERROR: AddressSanitizer|^r=|READ of size'; echo "exit=${PIPESTATUS[0]}"
+echo "\$ (control) same binary without detect_stack_use_after_return"
+$B/d2 2>&1 | grep -E 'ERROR: AddressSanitizer|^r='; echo "exit=${PIPESTATUS[0]}"
+# Result-slot handling of b = rotate(b) at O2: does the caller use a temporary?
+echo "\$ clang++ -O2 -S borrow_vs_value.cpp (main excerpt around rotate)"
+clang++ -O2 -S borrow_vs_value.cpp -o $B/bv_clang.s
+} > $RAW/run.log 2>&1
+grep -n -B12 -A12 'call.*rotate' $B/bv_clang.s | grep -E 'rotate|lea|mov.*%rdi|mov.*%rsi|rep|movups|movaps|call' | head -40 > $RAW/clang_O2_rotate_callsite.txt
+cat $RAW/run.log

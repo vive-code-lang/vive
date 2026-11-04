@@ -1,0 +1,40 @@
+288-	callq	printf@PLT
+289-	movups	.L__const.main.d+48(%rip), %xmm0
+290-	movaps	%xmm0, 128(%rsp)
+291-	movups	.L__const.main.d+32(%rip), %xmm0
+292-	movaps	%xmm0, 112(%rsp)
+293-	movups	.L__const.main.d+16(%rip), %xmm0
+294-	movaps	%xmm0, 96(%rsp)
+295-	movups	.L__const.main.d(%rip), %xmm0
+296-	movaps	%xmm0, 80(%rsp)
+297-	leaq	16(%rsp), %rdi
+298-	leaq	80(%rsp), %r14
+299-	movq	%r14, %rsi
+300:	callq	_Z6rotateRK3Big
+301-	movups	16(%rsp), %xmm0
+302-	movups	32(%rsp), %xmm1
+303-	movups	48(%rsp), %xmm2
+304-	movups	64(%rsp), %xmm3
+305-	movaps	%xmm3, 128(%rsp)
+306-	movaps	%xmm2, 112(%rsp)
+307-	movaps	%xmm1, 96(%rsp)
+308-	movaps	%xmm0, 80(%rsp)
+309-	leaq	.L.str.4(%rip), %rdi
+310-	movq	%r14, %rsi
+311-	callq	_ZL9print_bigPKcRK3Big
+312-	movups	.L__const.main.d+48(%rip), %xmm0
+313-	movaps	%xmm0, 64(%rsp)
+314-	movups	.L__const.main.d+32(%rip), %xmm0
+315-	movaps	%xmm0, 48(%rsp)
+316-	movups	.L__const.main.d+16(%rip), %xmm0
+317-	movaps	%xmm0, 32(%rsp)
+318-	movups	.L__const.main.d(%rip), %xmm0
+319-	movaps	%xmm0, 16(%rsp)
+320-	leaq	16(%rsp), %r14
+321-	movq	%r14, %rdi
+322-	movq	%r14, %rsi
+323:	callq	_Z11rotate_intoP3BigPKS_
+324-	leaq	.L.str.5(%rip), %rdi
+325-	movq	%r14, %rsi
+326-	callq	_ZL9print_bigPKcRK3Big
+327-	movq	%rbx, %rdi

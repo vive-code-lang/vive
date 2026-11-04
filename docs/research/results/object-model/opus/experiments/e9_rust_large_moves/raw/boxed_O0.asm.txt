@@ -1,0 +1,33 @@
+### opt-level=0 moves::boxed
+000000000001c2f0 <_RNvCsbR8ZyECuGJf_5moves5boxed>:
+   1c2f0:      	movq	%rsp, %r11
+   1c2f3:      	subq	$0x400000, %r11         # imm = 0x400000
+   1c2fa:      	subq	$0x1000, %rsp           # imm = 0x1000
+   1c301:      	movq	$0x0, (%rsp)
+   1c309:      	cmpq	%r11, %rsp
+   1c30c:      	jne	0x1c2fa <_RNvCsbR8ZyECuGJf_5moves5boxed+0xa>
+   1c30e:      	subq	$0x28, %rsp
+   1c312:      	leaq	0x18(%rsp), %rdi
+   1c317:      	movl	$0x7, %esi
+   1c31c:      	movl	$0x400000, %edx         # imm = 0x400000
+   1c321:      	movq	%rdx, 0x8(%rsp)
+   1c326:      	movq	0x456c3(%rip), %rax     # 0x619f0 <writev+0x619f0>
+   1c32d:      	callq	*%rax
+   1c32f:      	movq	0x8(%rsp), %rsi
+   1c334:      	movl	$0x1, %edi
+   1c339:      	callq	0x1d430 <_RNvNtCscHgRw1M2fX5_5alloc5boxed14box_new_uninitCsbR8ZyECuGJf_5moves>
+   1c33e:      	movq	%rax, 0x10(%rsp)
+   1c343:      	jmp	0x1c366 <_RNvCsbR8ZyECuGJf_5moves5boxed+0x76>
+   1c345:      	movq	%rax, %rcx
+   1c348:      	movl	%edx, %eax
+   1c34a:      	movq	%rcx, 0x400018(%rsp)
+   1c352:      	movl	%eax, 0x400020(%rsp)
+   1c359:      	movq	0x400018(%rsp), %rdi
+   1c361:      	callq	0x5e2d0 <_Unwind_Resume@plt>
+   1c366:      	movq	0x10(%rsp), %rdi
+   1c36b:      	leaq	0x18(%rsp), %rsi
+   1c370:      	movl	$0x400000, %edx         # imm = 0x400000
+   1c375:      	callq	0x5e2e0 <memcpy@plt>
+   1c37a:      	movq	0x10(%rsp), %rax
+   1c37f:      	addq	$0x400028, %rsp         # imm = 0x400028
+   1c386:      	retq

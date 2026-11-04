@@ -1,0 +1,596 @@
+### B2_lib3inc_bin3 probe_generic_u64
+00000000000159b0 <probe_generic_u64>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_generic_ref_u64
+00000000000159b0 <probe_generic_ref_u64>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_plain
+00000000000159f0 <probe_plain>:
+   159f0:      	jmpq	*0x40e8a(%rip)          # 0x56880 <writev+0x56880>
+   159f6:      	int3
+   159f7:      	int3
+   159f8:      	int3
+   159f9:      	int3
+   159fa:      	int3
+   159fb:      	int3
+   159fc:      	int3
+   159fd:      	int3
+   159fe:      	int3
+   159ff:      	int3
+### B2_lib3inc_bin3 probe_hint
+00000000000159b0 <probe_hint>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_never
+00000000000159d0 <probe_never>:
+   159d0:      	jmpq	*0x40e9a(%rip)          # 0x56870 <writev+0x56870>
+   159d6:      	int3
+   159d7:      	int3
+   159d8:      	int3
+   159d9:      	int3
+   159da:      	int3
+   159db:      	int3
+   159dc:      	int3
+   159dd:      	int3
+   159de:      	int3
+   159df:      	int3
+### B2_lib3inc_bin3 probe_nonleaf
+00000000000159e0 <probe_nonleaf>:
+   159e0:      	jmpq	*0x40e92(%rip)          # 0x56878 <writev+0x56878>
+   159e6:      	int3
+   159e7:      	int3
+   159e8:      	int3
+   159e9:      	int3
+   159ea:      	int3
+   159eb:      	int3
+   159ec:      	int3
+   159ed:      	int3
+   159ee:      	int3
+   159ef:      	int3
+### B2_lib3inc_bin3 probe_ref
+0000000000015a00 <probe_ref>:
+   15a00:      	subq	$0x18, %rsp
+   15a04:      	movq	%rdi, 0x8(%rsp)
+   15a09:      	movq	%rsi, 0x10(%rsp)
+   15a0e:      	leaq	0x8(%rsp), %rdi
+   15a13:      	leaq	0x10(%rsp), %rsi
+   15a18:      	callq	*0x40e6a(%rip)          # 0x56888 <writev+0x56888>
+   15a1e:      	addq	$0x18, %rsp
+   15a22:      	retq
+   15a23:      	int3
+   15a24:      	int3
+   15a25:      	int3
+   15a26:      	int3
+   15a27:      	int3
+   15a28:      	int3
+   15a29:      	int3
+   15a2a:      	int3
+   15a2b:      	int3
+   15a2c:      	int3
+   15a2d:      	int3
+   15a2e:      	int3
+   15a2f:      	int3
+### B2_lib3inc_bin3 probe_big
+00000000000158c0 <probe_big>:
+   158c0:      	pushq	%rbx
+   158c1:      	subq	$0x80, %rsp
+   158c8:      	movq	%rdi, %rbx
+   158cb:      	movups	(%rsi), %xmm0
+   158ce:      	movups	0x10(%rsi), %xmm1
+   158d2:      	movups	0x20(%rsi), %xmm2
+   158d6:      	movups	0x30(%rsi), %xmm3
+   158da:      	movaps	%xmm3, 0x30(%rsp)
+   158df:      	movaps	%xmm2, 0x20(%rsp)
+   158e4:      	movaps	%xmm1, 0x10(%rsp)
+   158e9:      	movaps	%xmm0, (%rsp)
+   158ed:      	movups	(%rdx), %xmm0
+   158f0:      	movups	0x10(%rdx), %xmm1
+   158f4:      	movups	0x20(%rdx), %xmm2
+   158f8:      	movups	0x30(%rdx), %xmm3
+   158fc:      	movaps	%xmm3, 0x70(%rsp)
+   15901:      	movaps	%xmm2, 0x60(%rsp)
+   15906:      	movaps	%xmm1, 0x50(%rsp)
+   1590b:      	movaps	%xmm0, 0x40(%rsp)
+   15910:      	movq	%rsp, %rsi
+   15913:      	leaq	0x40(%rsp), %rdx
+   15918:      	callq	*0x40f42(%rip)          # 0x56860 <writev+0x56860>
+   1591e:      	movq	%rbx, %rax
+   15921:      	addq	$0x80, %rsp
+   15928:      	popq	%rbx
+   15929:      	retq
+   1592a:      	int3
+   1592b:      	int3
+   1592c:      	int3
+   1592d:      	int3
+   1592e:      	int3
+   1592f:      	int3
+### B2_lib3inc_bin3 probe_big_ref
+0000000000015930 <probe_big_ref>:
+   15930:      	jmpq	*0x40f32(%rip)          # 0x56868 <writev+0x56868>
+   15936:      	int3
+   15937:      	int3
+   15938:      	int3
+   15939:      	int3
+   1593a:      	int3
+   1593b:      	int3
+   1593c:      	int3
+   1593d:      	int3
+   1593e:      	int3
+   1593f:      	int3
+### B2_lib3inc_bin3 probe_sum_twice
+0000000000015ae0 <probe_sum_twice>:
+   15ae0:      	pushq	%r15
+   15ae2:      	pushq	%r14
+   15ae4:      	pushq	%rbx
+   15ae5:      	subq	$0x80, %rsp
+   15aec:      	movq	%rdi, %xmm0
+   15af1:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+   15af6:      	movdqa	-0x109ae(%rip), %xmm1   # 0x5150 <writev+0x5150>
+   15afe:      	paddq	%xmm0, %xmm1
+   15b02:      	movdqa	-0x1097a(%rip), %xmm2   # 0x5190 <writev+0x5190>
+   15b0a:      	paddq	%xmm0, %xmm2
+   15b0e:      	movdqa	-0x10ae6(%rip), %xmm3   # 0x5030 <writev+0x5030>
+   15b16:      	paddq	%xmm0, %xmm3
+   15b1a:      	paddq	-0x10a02(%rip), %xmm0   # 0x5120 <writev+0x5120>
+   15b22:      	movdqu	%xmm0, 0x10(%rsp)
+   15b28:      	movdqu	%xmm3, (%rsp)
+   15b2d:      	movdqu	%xmm2, 0x30(%rsp)
+   15b33:      	movdqu	%xmm1, 0x20(%rsp)
+   15b39:      	movq	%rsp, %rbx
+   15b3c:      	movups	(%rsp), %xmm0
+   15b40:      	movups	0x10(%rsp), %xmm1
+   15b45:      	movups	0x20(%rsp), %xmm2
+   15b4a:      	movups	0x30(%rsp), %xmm3
+   15b4f:      	movaps	%xmm3, 0x70(%rsp)
+   15b54:      	movaps	%xmm2, 0x60(%rsp)
+   15b59:      	movaps	%xmm1, 0x50(%rsp)
+   15b5e:      	movaps	%xmm0, 0x40(%rsp)
+   15b63:      	movq	0x40d2e(%rip), %r15     # 0x56898 <writev+0x56898>
+   15b6a:      	leaq	0x40(%rsp), %rdi
+   15b6f:      	callq	*%r15
+   15b72:      	movq	%rax, %r14
+   15b75:      	movq	%rbx, %rdi
+   15b78:      	callq	*%r15
+   15b7b:      	addq	%r14, %rax
+   15b7e:      	addq	$0x80, %rsp
+   15b85:      	popq	%rbx
+   15b86:      	popq	%r14
+   15b88:      	popq	%r15
+   15b8a:      	retq
+   15b8b:      	int3
+   15b8c:      	int3
+   15b8d:      	int3
+   15b8e:      	int3
+   15b8f:      	int3
+### B2_lib3inc_bin3 probe_sum_mut_twice
+0000000000015a30 <probe_sum_mut_twice>:
+   15a30:      	pushq	%r15
+   15a32:      	pushq	%r14
+   15a34:      	pushq	%rbx
+   15a35:      	subq	$0x80, %rsp
+   15a3c:      	movq	%rdi, %xmm0
+   15a41:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+   15a46:      	movdqa	-0x108fe(%rip), %xmm1   # 0x5150 <writev+0x5150>
+   15a4e:      	paddq	%xmm0, %xmm1
+   15a52:      	movdqa	-0x108ca(%rip), %xmm2   # 0x5190 <writev+0x5190>
+   15a5a:      	paddq	%xmm0, %xmm2
+   15a5e:      	movdqa	-0x10a36(%rip), %xmm3   # 0x5030 <writev+0x5030>
+   15a66:      	paddq	%xmm0, %xmm3
+   15a6a:      	paddq	-0x10952(%rip), %xmm0   # 0x5120 <writev+0x5120>
+   15a72:      	movdqu	%xmm0, 0x10(%rsp)
+   15a78:      	movdqu	%xmm3, (%rsp)
+   15a7d:      	movdqu	%xmm2, 0x30(%rsp)
+   15a83:      	movdqu	%xmm1, 0x20(%rsp)
+   15a89:      	movq	%rsp, %rbx
+   15a8c:      	movups	(%rsp), %xmm0
+   15a90:      	movups	0x10(%rsp), %xmm1
+   15a95:      	movups	0x20(%rsp), %xmm2
+   15a9a:      	movups	0x30(%rsp), %xmm3
+   15a9f:      	movaps	%xmm3, 0x70(%rsp)
+   15aa4:      	movaps	%xmm2, 0x60(%rsp)
+   15aa9:      	movaps	%xmm1, 0x50(%rsp)
+   15aae:      	movaps	%xmm0, 0x40(%rsp)
+   15ab3:      	movq	0x40dd6(%rip), %r15     # 0x56890 <writev+0x56890>
+   15aba:      	leaq	0x40(%rsp), %rdi
+   15abf:      	callq	*%r15
+   15ac2:      	movq	%rax, %r14
+   15ac5:      	movq	%rbx, %rdi
+   15ac8:      	callq	*%r15
+   15acb:      	addq	%r14, %rax
+   15ace:      	addq	$0x80, %rsp
+   15ad5:      	popq	%rbx
+   15ad6:      	popq	%r14
+   15ad8:      	popq	%r15
+   15ada:      	retq
+   15adb:      	int3
+   15adc:      	int3
+   15add:      	int3
+   15ade:      	int3
+   15adf:      	int3
+### B2_lib3inc_bin3 probe_cbig
+0000000000015940 <probe_cbig>:
+   15940:      	pushq	%rbx
+   15941:      	subq	$0x80, %rsp
+   15948:      	movq	%rdi, %rbx
+   1594b:      	movups	(%rdx), %xmm0
+   1594e:      	movups	0x10(%rdx), %xmm1
+   15952:      	movups	0x20(%rdx), %xmm2
+   15956:      	movups	0x30(%rdx), %xmm3
+   1595a:      	movups	%xmm3, 0x70(%rsp)
+   1595f:      	movups	%xmm2, 0x60(%rsp)
+   15964:      	movups	%xmm1, 0x50(%rsp)
+   15969:      	movups	%xmm0, 0x40(%rsp)
+   1596e:      	movups	(%rsi), %xmm0
+   15971:      	movups	0x10(%rsi), %xmm1
+   15975:      	movups	0x20(%rsi), %xmm2
+   15979:      	movups	0x30(%rsi), %xmm3
+   1597d:      	movups	%xmm3, 0x30(%rsp)
+   15982:      	movups	%xmm2, 0x20(%rsp)
+   15987:      	movups	%xmm1, 0x10(%rsp)
+   1598c:      	movups	%xmm0, (%rsp)
+   15990:      	callq	*0x40eb2(%rip)          # 0x56848 <writev+0x56848>
+   15996:      	movq	%rbx, %rax
+   15999:      	addq	$0x80, %rsp
+   159a0:      	popq	%rbx
+   159a1:      	retq
+   159a2:      	int3
+   159a3:      	int3
+   159a4:      	int3
+   159a5:      	int3
+   159a6:      	int3
+   159a7:      	int3
+   159a8:      	int3
+   159a9:      	int3
+   159aa:      	int3
+   159ab:      	int3
+   159ac:      	int3
+   159ad:      	int3
+   159ae:      	int3
+   159af:      	int3
+### B2_lib3inc_bin3 probe_local_ref
+00000000000159c0 <probe_local_ref>:
+   159c0:      	jmp	0x158b0 <vbin::local_ref>
+   159c5:      	int3
+   159c6:      	int3
+   159c7:      	int3
+   159c8:      	int3
+   159c9:      	int3
+   159ca:      	int3
+   159cb:      	int3
+   159cc:      	int3
+   159cd:      	int3
+   159ce:      	int3
+   159cf:      	int3
+### B2_lib3inc_bin3 probe_generic_u64
+00000000000159b0 <probe_generic_u64>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_generic_ref_u64
+00000000000159b0 <probe_generic_ref_u64>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_plain
+00000000000159f0 <probe_plain>:
+   159f0:      	jmpq	*0x40e8a(%rip)          # 0x56880 <writev+0x56880>
+   159f6:      	int3
+   159f7:      	int3
+   159f8:      	int3
+   159f9:      	int3
+   159fa:      	int3
+   159fb:      	int3
+   159fc:      	int3
+   159fd:      	int3
+   159fe:      	int3
+   159ff:      	int3
+### B2_lib3inc_bin3 probe_hint
+00000000000159b0 <probe_hint>:
+   159b0:      	leaq	(%rdi,%rsi), %rax
+   159b4:      	retq
+   159b5:      	int3
+   159b6:      	int3
+   159b7:      	int3
+   159b8:      	int3
+   159b9:      	int3
+   159ba:      	int3
+   159bb:      	int3
+   159bc:      	int3
+   159bd:      	int3
+   159be:      	int3
+   159bf:      	int3
+### B2_lib3inc_bin3 probe_never
+00000000000159d0 <probe_never>:
+   159d0:      	jmpq	*0x40e9a(%rip)          # 0x56870 <writev+0x56870>
+   159d6:      	int3
+   159d7:      	int3
+   159d8:      	int3
+   159d9:      	int3
+   159da:      	int3
+   159db:      	int3
+   159dc:      	int3
+   159dd:      	int3
+   159de:      	int3
+   159df:      	int3
+### B2_lib3inc_bin3 probe_nonleaf
+00000000000159e0 <probe_nonleaf>:
+   159e0:      	jmpq	*0x40e92(%rip)          # 0x56878 <writev+0x56878>
+   159e6:      	int3
+   159e7:      	int3
+   159e8:      	int3
+   159e9:      	int3
+   159ea:      	int3
+   159eb:      	int3
+   159ec:      	int3
+   159ed:      	int3
+   159ee:      	int3
+   159ef:      	int3
+### B2_lib3inc_bin3 probe_ref
+0000000000015a00 <probe_ref>:
+   15a00:      	subq	$0x18, %rsp
+   15a04:      	movq	%rdi, 0x8(%rsp)
+   15a09:      	movq	%rsi, 0x10(%rsp)
+   15a0e:      	leaq	0x8(%rsp), %rdi
+   15a13:      	leaq	0x10(%rsp), %rsi
+   15a18:      	callq	*0x40e6a(%rip)          # 0x56888 <writev+0x56888>
+   15a1e:      	addq	$0x18, %rsp
+   15a22:      	retq
+   15a23:      	int3
+   15a24:      	int3
+   15a25:      	int3
+   15a26:      	int3
+   15a27:      	int3
+   15a28:      	int3
+   15a29:      	int3
+   15a2a:      	int3
+   15a2b:      	int3
+   15a2c:      	int3
+   15a2d:      	int3
+   15a2e:      	int3
+   15a2f:      	int3
+### B2_lib3inc_bin3 probe_big
+00000000000158c0 <probe_big>:
+   158c0:      	pushq	%rbx
+   158c1:      	subq	$0x80, %rsp
+   158c8:      	movq	%rdi, %rbx
+   158cb:      	movups	(%rsi), %xmm0
+   158ce:      	movups	0x10(%rsi), %xmm1
+   158d2:      	movups	0x20(%rsi), %xmm2
+   158d6:      	movups	0x30(%rsi), %xmm3
+   158da:      	movaps	%xmm3, 0x30(%rsp)
+   158df:      	movaps	%xmm2, 0x20(%rsp)
+   158e4:      	movaps	%xmm1, 0x10(%rsp)
+   158e9:      	movaps	%xmm0, (%rsp)
+   158ed:      	movups	(%rdx), %xmm0
+   158f0:      	movups	0x10(%rdx), %xmm1
+   158f4:      	movups	0x20(%rdx), %xmm2
+   158f8:      	movups	0x30(%rdx), %xmm3
+   158fc:      	movaps	%xmm3, 0x70(%rsp)
+   15901:      	movaps	%xmm2, 0x60(%rsp)
+   15906:      	movaps	%xmm1, 0x50(%rsp)
+   1590b:      	movaps	%xmm0, 0x40(%rsp)
+   15910:      	movq	%rsp, %rsi
+   15913:      	leaq	0x40(%rsp), %rdx
+   15918:      	callq	*0x40f42(%rip)          # 0x56860 <writev+0x56860>
+   1591e:      	movq	%rbx, %rax
+   15921:      	addq	$0x80, %rsp
+   15928:      	popq	%rbx
+   15929:      	retq
+   1592a:      	int3
+   1592b:      	int3
+   1592c:      	int3
+   1592d:      	int3
+   1592e:      	int3
+   1592f:      	int3
+### B2_lib3inc_bin3 probe_big_ref
+0000000000015930 <probe_big_ref>:
+   15930:      	jmpq	*0x40f32(%rip)          # 0x56868 <writev+0x56868>
+   15936:      	int3
+   15937:      	int3
+   15938:      	int3
+   15939:      	int3
+   1593a:      	int3
+   1593b:      	int3
+   1593c:      	int3
+   1593d:      	int3
+   1593e:      	int3
+   1593f:      	int3
+### B2_lib3inc_bin3 probe_sum_twice
+0000000000015ae0 <probe_sum_twice>:
+   15ae0:      	pushq	%r15
+   15ae2:      	pushq	%r14
+   15ae4:      	pushq	%rbx
+   15ae5:      	subq	$0x80, %rsp
+   15aec:      	movq	%rdi, %xmm0
+   15af1:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+   15af6:      	movdqa	-0x109ae(%rip), %xmm1   # 0x5150 <writev+0x5150>
+   15afe:      	paddq	%xmm0, %xmm1
+   15b02:      	movdqa	-0x1097a(%rip), %xmm2   # 0x5190 <writev+0x5190>
+   15b0a:      	paddq	%xmm0, %xmm2
+   15b0e:      	movdqa	-0x10ae6(%rip), %xmm3   # 0x5030 <writev+0x5030>
+   15b16:      	paddq	%xmm0, %xmm3
+   15b1a:      	paddq	-0x10a02(%rip), %xmm0   # 0x5120 <writev+0x5120>
+   15b22:      	movdqu	%xmm0, 0x10(%rsp)
+   15b28:      	movdqu	%xmm3, (%rsp)
+   15b2d:      	movdqu	%xmm2, 0x30(%rsp)
+   15b33:      	movdqu	%xmm1, 0x20(%rsp)
+   15b39:      	movq	%rsp, %rbx
+   15b3c:      	movups	(%rsp), %xmm0
+   15b40:      	movups	0x10(%rsp), %xmm1
+   15b45:      	movups	0x20(%rsp), %xmm2
+   15b4a:      	movups	0x30(%rsp), %xmm3
+   15b4f:      	movaps	%xmm3, 0x70(%rsp)
+   15b54:      	movaps	%xmm2, 0x60(%rsp)
+   15b59:      	movaps	%xmm1, 0x50(%rsp)
+   15b5e:      	movaps	%xmm0, 0x40(%rsp)
+   15b63:      	movq	0x40d2e(%rip), %r15     # 0x56898 <writev+0x56898>
+   15b6a:      	leaq	0x40(%rsp), %rdi
+   15b6f:      	callq	*%r15
+   15b72:      	movq	%rax, %r14
+   15b75:      	movq	%rbx, %rdi
+   15b78:      	callq	*%r15
+   15b7b:      	addq	%r14, %rax
+   15b7e:      	addq	$0x80, %rsp
+   15b85:      	popq	%rbx
+   15b86:      	popq	%r14
+   15b88:      	popq	%r15
+   15b8a:      	retq
+   15b8b:      	int3
+   15b8c:      	int3
+   15b8d:      	int3
+   15b8e:      	int3
+   15b8f:      	int3
+### B2_lib3inc_bin3 probe_sum_mut_twice
+0000000000015a30 <probe_sum_mut_twice>:
+   15a30:      	pushq	%r15
+   15a32:      	pushq	%r14
+   15a34:      	pushq	%rbx
+   15a35:      	subq	$0x80, %rsp
+   15a3c:      	movq	%rdi, %xmm0
+   15a41:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+   15a46:      	movdqa	-0x108fe(%rip), %xmm1   # 0x5150 <writev+0x5150>
+   15a4e:      	paddq	%xmm0, %xmm1
+   15a52:      	movdqa	-0x108ca(%rip), %xmm2   # 0x5190 <writev+0x5190>
+   15a5a:      	paddq	%xmm0, %xmm2
+   15a5e:      	movdqa	-0x10a36(%rip), %xmm3   # 0x5030 <writev+0x5030>
+   15a66:      	paddq	%xmm0, %xmm3
+   15a6a:      	paddq	-0x10952(%rip), %xmm0   # 0x5120 <writev+0x5120>
+   15a72:      	movdqu	%xmm0, 0x10(%rsp)
+   15a78:      	movdqu	%xmm3, (%rsp)
+   15a7d:      	movdqu	%xmm2, 0x30(%rsp)
+   15a83:      	movdqu	%xmm1, 0x20(%rsp)
+   15a89:      	movq	%rsp, %rbx
+   15a8c:      	movups	(%rsp), %xmm0
+   15a90:      	movups	0x10(%rsp), %xmm1
+   15a95:      	movups	0x20(%rsp), %xmm2
+   15a9a:      	movups	0x30(%rsp), %xmm3
+   15a9f:      	movaps	%xmm3, 0x70(%rsp)
+   15aa4:      	movaps	%xmm2, 0x60(%rsp)
+   15aa9:      	movaps	%xmm1, 0x50(%rsp)
+   15aae:      	movaps	%xmm0, 0x40(%rsp)
+   15ab3:      	movq	0x40dd6(%rip), %r15     # 0x56890 <writev+0x56890>
+   15aba:      	leaq	0x40(%rsp), %rdi
+   15abf:      	callq	*%r15
+   15ac2:      	movq	%rax, %r14
+   15ac5:      	movq	%rbx, %rdi
+   15ac8:      	callq	*%r15
+   15acb:      	addq	%r14, %rax
+   15ace:      	addq	$0x80, %rsp
+   15ad5:      	popq	%rbx
+   15ad6:      	popq	%r14
+   15ad8:      	popq	%r15
+   15ada:      	retq
+   15adb:      	int3
+   15adc:      	int3
+   15add:      	int3
+   15ade:      	int3
+   15adf:      	int3
+### B2_lib3inc_bin3 probe_cbig
+0000000000015940 <probe_cbig>:
+   15940:      	pushq	%rbx
+   15941:      	subq	$0x80, %rsp
+   15948:      	movq	%rdi, %rbx
+   1594b:      	movups	(%rdx), %xmm0
+   1594e:      	movups	0x10(%rdx), %xmm1
+   15952:      	movups	0x20(%rdx), %xmm2
+   15956:      	movups	0x30(%rdx), %xmm3
+   1595a:      	movups	%xmm3, 0x70(%rsp)
+   1595f:      	movups	%xmm2, 0x60(%rsp)
+   15964:      	movups	%xmm1, 0x50(%rsp)
+   15969:      	movups	%xmm0, 0x40(%rsp)
+   1596e:      	movups	(%rsi), %xmm0
+   15971:      	movups	0x10(%rsi), %xmm1
+   15975:      	movups	0x20(%rsi), %xmm2
+   15979:      	movups	0x30(%rsi), %xmm3
+   1597d:      	movups	%xmm3, 0x30(%rsp)
+   15982:      	movups	%xmm2, 0x20(%rsp)
+   15987:      	movups	%xmm1, 0x10(%rsp)
+   1598c:      	movups	%xmm0, (%rsp)
+   15990:      	callq	*0x40eb2(%rip)          # 0x56848 <writev+0x56848>
+   15996:      	movq	%rbx, %rax
+   15999:      	addq	$0x80, %rsp
+   159a0:      	popq	%rbx
+   159a1:      	retq
+   159a2:      	int3
+   159a3:      	int3
+   159a4:      	int3
+   159a5:      	int3
+   159a6:      	int3
+   159a7:      	int3
+   159a8:      	int3
+   159a9:      	int3
+   159aa:      	int3
+   159ab:      	int3
+   159ac:      	int3
+   159ad:      	int3
+   159ae:      	int3
+   159af:      	int3
+### B2_lib3inc_bin3 probe_local_ref
+00000000000159c0 <probe_local_ref>:
+   159c0:      	jmp	0x158b0 <vbin::local_ref>
+   159c5:      	int3
+   159c6:      	int3
+   159c7:      	int3
+   159c8:      	int3
+   159c9:      	int3
+   159ca:      	int3
+   159cb:      	int3
+   159cc:      	int3
+   159cd:      	int3
+   159ce:      	int3
+   159cf:      	int3

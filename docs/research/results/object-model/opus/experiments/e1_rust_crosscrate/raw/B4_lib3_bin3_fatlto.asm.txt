@@ -1,0 +1,520 @@
+### B4_lib3_bin3_fatlto probe_generic_u64
+000000000000f8d0 <probe_generic_u64>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_generic_ref_u64
+000000000000f8d0 <probe_generic_ref_u64>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_plain
+000000000000f8d0 <probe_plain>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_hint
+000000000000f8d0 <probe_hint>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_never
+000000000000f8f0 <probe_never>:
+    f8f0:      	jmp	0x15120 <vlib::add_u64_never>
+    f8f5:      	int3
+    f8f6:      	int3
+    f8f7:      	int3
+    f8f8:      	int3
+    f8f9:      	int3
+    f8fa:      	int3
+    f8fb:      	int3
+    f8fc:      	int3
+    f8fd:      	int3
+    f8fe:      	int3
+    f8ff:      	int3
+### B4_lib3_bin3_fatlto probe_nonleaf
+000000000000f900 <probe_nonleaf>:
+    f900:      	pushq	%rbx
+    f901:      	movq	%rsi, %rbx
+    f904:      	callq	0x15130 <vlib::mix>
+    f909:      	addq	%rbx, %rax
+    f90c:      	popq	%rbx
+    f90d:      	retq
+    f90e:      	int3
+    f90f:      	int3
+### B4_lib3_bin3_fatlto probe_ref
+000000000000f8e0 <probe_ref>:
+    f8e0:      	jmp	0x150d0 <vlib::add_u64_ref>
+    f8e5:      	int3
+    f8e6:      	int3
+    f8e7:      	int3
+    f8e8:      	int3
+    f8e9:      	int3
+    f8ea:      	int3
+    f8eb:      	int3
+    f8ec:      	int3
+    f8ed:      	int3
+    f8ee:      	int3
+    f8ef:      	int3
+### B4_lib3_bin3_fatlto probe_big
+000000000000f810 <probe_big>:
+    f810:      	pushq	%rbx
+    f811:      	subq	$0x40, %rsp
+    f815:      	movq	%rdi, %rbx
+    f818:      	movups	(%rsi), %xmm0
+    f81b:      	movups	0x10(%rsi), %xmm1
+    f81f:      	movups	0x20(%rsi), %xmm2
+    f823:      	movups	0x30(%rsi), %xmm3
+    f827:      	movaps	%xmm3, 0x30(%rsp)
+    f82c:      	movaps	%xmm2, 0x20(%rsp)
+    f831:      	movaps	%xmm1, 0x10(%rsp)
+    f836:      	movaps	%xmm0, (%rsp)
+    f83a:      	movq	%rsp, %rsi
+    f83d:      	callq	0x15140 <vlib::add_big>
+    f842:      	movq	%rbx, %rax
+    f845:      	addq	$0x40, %rsp
+    f849:      	popq	%rbx
+    f84a:      	retq
+    f84b:      	int3
+    f84c:      	int3
+    f84d:      	int3
+    f84e:      	int3
+    f84f:      	int3
+### B4_lib3_bin3_fatlto probe_big_ref
+000000000000f850 <probe_big_ref>:
+    f850:      	pushq	%rbx
+    f851:      	movq	%rdi, %rbx
+    f854:      	callq	0x15080 <vlib::add_big_ref>
+    f859:      	movq	%rbx, %rax
+    f85c:      	popq	%rbx
+    f85d:      	retq
+    f85e:      	int3
+    f85f:      	int3
+### B4_lib3_bin3_fatlto probe_sum_twice
+000000000000f990 <probe_sum_twice>:
+    f990:      	pushq	%r14
+    f992:      	pushq	%rbx
+    f993:      	subq	$0x48, %rsp
+    f997:      	movq	%rdi, %xmm0
+    f99c:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+    f9a1:      	movdqa	-0xc8a9(%rip), %xmm1    # 0x3100 <write+0x3100>
+    f9a9:      	paddq	%xmm0, %xmm1
+    f9ad:      	movdqa	-0xc875(%rip), %xmm2    # 0x3140 <write+0x3140>
+    f9b5:      	paddq	%xmm0, %xmm2
+    f9b9:      	movdqa	-0xc9e1(%rip), %xmm3    # 0x2fe0 <write+0x2fe0>
+    f9c1:      	paddq	%xmm0, %xmm3
+    f9c5:      	paddq	-0xc8fd(%rip), %xmm0    # 0x30d0 <write+0x30d0>
+    f9cd:      	movdqu	%xmm0, 0x18(%rsp)
+    f9d3:      	movdqu	%xmm3, 0x8(%rsp)
+    f9d9:      	movdqu	%xmm2, 0x38(%rsp)
+    f9df:      	movdqu	%xmm1, 0x28(%rsp)
+    f9e5:      	leaq	0x8(%rsp), %rbx
+    f9ea:      	movq	%rbx, %rdi
+    f9ed:      	callq	0x151b0 <vlib::sum_big>
+    f9f2:      	movq	%rax, %r14
+    f9f5:      	movq	%rbx, %rdi
+    f9f8:      	callq	0x151b0 <vlib::sum_big>
+    f9fd:      	addq	%r14, %rax
+    fa00:      	addq	$0x48, %rsp
+    fa04:      	popq	%rbx
+    fa05:      	popq	%r14
+    fa07:      	retq
+    fa08:      	int3
+    fa09:      	int3
+    fa0a:      	int3
+    fa0b:      	int3
+    fa0c:      	int3
+    fa0d:      	int3
+    fa0e:      	int3
+    fa0f:      	int3
+### B4_lib3_bin3_fatlto probe_sum_mut_twice
+000000000000f910 <probe_sum_mut_twice>:
+    f910:      	pushq	%r14
+    f912:      	pushq	%rbx
+    f913:      	subq	$0x48, %rsp
+    f917:      	movq	%rdi, %xmm0
+    f91c:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+    f921:      	movdqa	-0xc829(%rip), %xmm1    # 0x3100 <write+0x3100>
+    f929:      	paddq	%xmm0, %xmm1
+    f92d:      	movdqa	-0xc7f5(%rip), %xmm2    # 0x3140 <write+0x3140>
+    f935:      	paddq	%xmm0, %xmm2
+    f939:      	movdqa	-0xc961(%rip), %xmm3    # 0x2fe0 <write+0x2fe0>
+    f941:      	paddq	%xmm0, %xmm3
+    f945:      	paddq	-0xc87d(%rip), %xmm0    # 0x30d0 <write+0x30d0>
+    f94d:      	movdqu	%xmm0, 0x18(%rsp)
+    f953:      	movdqu	%xmm3, 0x8(%rsp)
+    f959:      	movdqu	%xmm2, 0x38(%rsp)
+    f95f:      	movdqu	%xmm1, 0x28(%rsp)
+    f965:      	leaq	0x8(%rsp), %rbx
+    f96a:      	movq	%rbx, %rdi
+    f96d:      	callq	0x150e0 <vlib::sum_big_mut>
+    f972:      	movq	%rax, %r14
+    f975:      	movq	%rbx, %rdi
+    f978:      	callq	0x150e0 <vlib::sum_big_mut>
+    f97d:      	addq	%r14, %rax
+    f980:      	addq	$0x48, %rsp
+    f984:      	popq	%rbx
+    f985:      	popq	%r14
+    f987:      	retq
+    f988:      	int3
+    f989:      	int3
+    f98a:      	int3
+    f98b:      	int3
+    f98c:      	int3
+    f98d:      	int3
+    f98e:      	int3
+    f98f:      	int3
+### B4_lib3_bin3_fatlto probe_cbig
+000000000000f860 <probe_cbig>:
+    f860:      	pushq	%rbx
+    f861:      	subq	$0x80, %rsp
+    f868:      	movq	%rdi, %rbx
+    f86b:      	movups	(%rdx), %xmm0
+    f86e:      	movups	0x10(%rdx), %xmm1
+    f872:      	movups	0x20(%rdx), %xmm2
+    f876:      	movups	0x30(%rdx), %xmm3
+    f87a:      	movups	%xmm3, 0x70(%rsp)
+    f87f:      	movups	%xmm2, 0x60(%rsp)
+    f884:      	movups	%xmm1, 0x50(%rsp)
+    f889:      	movups	%xmm0, 0x40(%rsp)
+    f88e:      	movups	(%rsi), %xmm0
+    f891:      	movups	0x10(%rsi), %xmm1
+    f895:      	movups	0x20(%rsi), %xmm2
+    f899:      	movups	0x30(%rsi), %xmm3
+    f89d:      	movups	%xmm3, 0x30(%rsp)
+    f8a2:      	movups	%xmm2, 0x20(%rsp)
+    f8a7:      	movups	%xmm1, 0x10(%rsp)
+    f8ac:      	movups	%xmm0, (%rsp)
+    f8b0:      	callq	*0x3cf3a(%rip)          # 0x4c7f0 <write+0x4c7f0>
+    f8b6:      	movq	%rbx, %rax
+    f8b9:      	addq	$0x80, %rsp
+    f8c0:      	popq	%rbx
+    f8c1:      	retq
+    f8c2:      	int3
+    f8c3:      	int3
+    f8c4:      	int3
+    f8c5:      	int3
+    f8c6:      	int3
+    f8c7:      	int3
+    f8c8:      	int3
+    f8c9:      	int3
+    f8ca:      	int3
+    f8cb:      	int3
+    f8cc:      	int3
+    f8cd:      	int3
+    f8ce:      	int3
+    f8cf:      	int3
+### B4_lib3_bin3_fatlto probe_local_ref
+000000000000f8e0 <probe_local_ref>:
+    f8e0:      	jmp	0x150d0 <vlib::add_u64_ref>
+    f8e5:      	int3
+    f8e6:      	int3
+    f8e7:      	int3
+    f8e8:      	int3
+    f8e9:      	int3
+    f8ea:      	int3
+    f8eb:      	int3
+    f8ec:      	int3
+    f8ed:      	int3
+    f8ee:      	int3
+    f8ef:      	int3
+### B4_lib3_bin3_fatlto probe_generic_u64
+000000000000f8d0 <probe_generic_u64>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_generic_ref_u64
+000000000000f8d0 <probe_generic_ref_u64>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_plain
+000000000000f8d0 <probe_plain>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_hint
+000000000000f8d0 <probe_hint>:
+    f8d0:      	leaq	(%rdi,%rsi), %rax
+    f8d4:      	retq
+    f8d5:      	int3
+    f8d6:      	int3
+    f8d7:      	int3
+    f8d8:      	int3
+    f8d9:      	int3
+    f8da:      	int3
+    f8db:      	int3
+    f8dc:      	int3
+    f8dd:      	int3
+    f8de:      	int3
+    f8df:      	int3
+### B4_lib3_bin3_fatlto probe_never
+000000000000f8f0 <probe_never>:
+    f8f0:      	jmp	0x15120 <vlib::add_u64_never>
+    f8f5:      	int3
+    f8f6:      	int3
+    f8f7:      	int3
+    f8f8:      	int3
+    f8f9:      	int3
+    f8fa:      	int3
+    f8fb:      	int3
+    f8fc:      	int3
+    f8fd:      	int3
+    f8fe:      	int3
+    f8ff:      	int3
+### B4_lib3_bin3_fatlto probe_nonleaf
+000000000000f900 <probe_nonleaf>:
+    f900:      	pushq	%rbx
+    f901:      	movq	%rsi, %rbx
+    f904:      	callq	0x15130 <vlib::mix>
+    f909:      	addq	%rbx, %rax
+    f90c:      	popq	%rbx
+    f90d:      	retq
+    f90e:      	int3
+    f90f:      	int3
+### B4_lib3_bin3_fatlto probe_ref
+000000000000f8e0 <probe_ref>:
+    f8e0:      	jmp	0x150d0 <vlib::add_u64_ref>
+    f8e5:      	int3
+    f8e6:      	int3
+    f8e7:      	int3
+    f8e8:      	int3
+    f8e9:      	int3
+    f8ea:      	int3
+    f8eb:      	int3
+    f8ec:      	int3
+    f8ed:      	int3
+    f8ee:      	int3
+    f8ef:      	int3
+### B4_lib3_bin3_fatlto probe_big
+000000000000f810 <probe_big>:
+    f810:      	pushq	%rbx
+    f811:      	subq	$0x40, %rsp
+    f815:      	movq	%rdi, %rbx
+    f818:      	movups	(%rsi), %xmm0
+    f81b:      	movups	0x10(%rsi), %xmm1
+    f81f:      	movups	0x20(%rsi), %xmm2
+    f823:      	movups	0x30(%rsi), %xmm3
+    f827:      	movaps	%xmm3, 0x30(%rsp)
+    f82c:      	movaps	%xmm2, 0x20(%rsp)
+    f831:      	movaps	%xmm1, 0x10(%rsp)
+    f836:      	movaps	%xmm0, (%rsp)
+    f83a:      	movq	%rsp, %rsi
+    f83d:      	callq	0x15140 <vlib::add_big>
+    f842:      	movq	%rbx, %rax
+    f845:      	addq	$0x40, %rsp
+    f849:      	popq	%rbx
+    f84a:      	retq
+    f84b:      	int3
+    f84c:      	int3
+    f84d:      	int3
+    f84e:      	int3
+    f84f:      	int3
+### B4_lib3_bin3_fatlto probe_big_ref
+000000000000f850 <probe_big_ref>:
+    f850:      	pushq	%rbx
+    f851:      	movq	%rdi, %rbx
+    f854:      	callq	0x15080 <vlib::add_big_ref>
+    f859:      	movq	%rbx, %rax
+    f85c:      	popq	%rbx
+    f85d:      	retq
+    f85e:      	int3
+    f85f:      	int3
+### B4_lib3_bin3_fatlto probe_sum_twice
+000000000000f990 <probe_sum_twice>:
+    f990:      	pushq	%r14
+    f992:      	pushq	%rbx
+    f993:      	subq	$0x48, %rsp
+    f997:      	movq	%rdi, %xmm0
+    f99c:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+    f9a1:      	movdqa	-0xc8a9(%rip), %xmm1    # 0x3100 <write+0x3100>
+    f9a9:      	paddq	%xmm0, %xmm1
+    f9ad:      	movdqa	-0xc875(%rip), %xmm2    # 0x3140 <write+0x3140>
+    f9b5:      	paddq	%xmm0, %xmm2
+    f9b9:      	movdqa	-0xc9e1(%rip), %xmm3    # 0x2fe0 <write+0x2fe0>
+    f9c1:      	paddq	%xmm0, %xmm3
+    f9c5:      	paddq	-0xc8fd(%rip), %xmm0    # 0x30d0 <write+0x30d0>
+    f9cd:      	movdqu	%xmm0, 0x18(%rsp)
+    f9d3:      	movdqu	%xmm3, 0x8(%rsp)
+    f9d9:      	movdqu	%xmm2, 0x38(%rsp)
+    f9df:      	movdqu	%xmm1, 0x28(%rsp)
+    f9e5:      	leaq	0x8(%rsp), %rbx
+    f9ea:      	movq	%rbx, %rdi
+    f9ed:      	callq	0x151b0 <vlib::sum_big>
+    f9f2:      	movq	%rax, %r14
+    f9f5:      	movq	%rbx, %rdi
+    f9f8:      	callq	0x151b0 <vlib::sum_big>
+    f9fd:      	addq	%r14, %rax
+    fa00:      	addq	$0x48, %rsp
+    fa04:      	popq	%rbx
+    fa05:      	popq	%r14
+    fa07:      	retq
+    fa08:      	int3
+    fa09:      	int3
+    fa0a:      	int3
+    fa0b:      	int3
+    fa0c:      	int3
+    fa0d:      	int3
+    fa0e:      	int3
+    fa0f:      	int3
+### B4_lib3_bin3_fatlto probe_sum_mut_twice
+000000000000f910 <probe_sum_mut_twice>:
+    f910:      	pushq	%r14
+    f912:      	pushq	%rbx
+    f913:      	subq	$0x48, %rsp
+    f917:      	movq	%rdi, %xmm0
+    f91c:      	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+    f921:      	movdqa	-0xc829(%rip), %xmm1    # 0x3100 <write+0x3100>
+    f929:      	paddq	%xmm0, %xmm1
+    f92d:      	movdqa	-0xc7f5(%rip), %xmm2    # 0x3140 <write+0x3140>
+    f935:      	paddq	%xmm0, %xmm2
+    f939:      	movdqa	-0xc961(%rip), %xmm3    # 0x2fe0 <write+0x2fe0>
+    f941:      	paddq	%xmm0, %xmm3
+    f945:      	paddq	-0xc87d(%rip), %xmm0    # 0x30d0 <write+0x30d0>
+    f94d:      	movdqu	%xmm0, 0x18(%rsp)
+    f953:      	movdqu	%xmm3, 0x8(%rsp)
+    f959:      	movdqu	%xmm2, 0x38(%rsp)
+    f95f:      	movdqu	%xmm1, 0x28(%rsp)
+    f965:      	leaq	0x8(%rsp), %rbx
+    f96a:      	movq	%rbx, %rdi
+    f96d:      	callq	0x150e0 <vlib::sum_big_mut>
+    f972:      	movq	%rax, %r14
+    f975:      	movq	%rbx, %rdi
+    f978:      	callq	0x150e0 <vlib::sum_big_mut>
+    f97d:      	addq	%r14, %rax
+    f980:      	addq	$0x48, %rsp
+    f984:      	popq	%rbx
+    f985:      	popq	%r14
+    f987:      	retq
+    f988:      	int3
+    f989:      	int3
+    f98a:      	int3
+    f98b:      	int3
+    f98c:      	int3
+    f98d:      	int3
+    f98e:      	int3
+    f98f:      	int3
+### B4_lib3_bin3_fatlto probe_cbig
+000000000000f860 <probe_cbig>:
+    f860:      	pushq	%rbx
+    f861:      	subq	$0x80, %rsp
+    f868:      	movq	%rdi, %rbx
+    f86b:      	movups	(%rdx), %xmm0
+    f86e:      	movups	0x10(%rdx), %xmm1
+    f872:      	movups	0x20(%rdx), %xmm2
+    f876:      	movups	0x30(%rdx), %xmm3
+    f87a:      	movups	%xmm3, 0x70(%rsp)
+    f87f:      	movups	%xmm2, 0x60(%rsp)
+    f884:      	movups	%xmm1, 0x50(%rsp)
+    f889:      	movups	%xmm0, 0x40(%rsp)
+    f88e:      	movups	(%rsi), %xmm0
+    f891:      	movups	0x10(%rsi), %xmm1
+    f895:      	movups	0x20(%rsi), %xmm2
+    f899:      	movups	0x30(%rsi), %xmm3
+    f89d:      	movups	%xmm3, 0x30(%rsp)
+    f8a2:      	movups	%xmm2, 0x20(%rsp)
+    f8a7:      	movups	%xmm1, 0x10(%rsp)
+    f8ac:      	movups	%xmm0, (%rsp)
+    f8b0:      	callq	*0x3cf3a(%rip)          # 0x4c7f0 <write+0x4c7f0>
+    f8b6:      	movq	%rbx, %rax
+    f8b9:      	addq	$0x80, %rsp
+    f8c0:      	popq	%rbx
+    f8c1:      	retq
+    f8c2:      	int3
+    f8c3:      	int3
+    f8c4:      	int3
+    f8c5:      	int3
+    f8c6:      	int3
+    f8c7:      	int3
+    f8c8:      	int3
+    f8c9:      	int3
+    f8ca:      	int3
+    f8cb:      	int3
+    f8cc:      	int3
+    f8cd:      	int3
+    f8ce:      	int3
+    f8cf:      	int3
+### B4_lib3_bin3_fatlto probe_local_ref
+000000000000f8e0 <probe_local_ref>:
+    f8e0:      	jmp	0x150d0 <vlib::add_u64_ref>
+    f8e5:      	int3
+    f8e6:      	int3
+    f8e7:      	int3
+    f8e8:      	int3
+    f8e9:      	int3
+    f8ea:      	int3
+    f8eb:      	int3
+    f8ec:      	int3
+    f8ed:      	int3
+    f8ee:      	int3
+    f8ef:      	int3

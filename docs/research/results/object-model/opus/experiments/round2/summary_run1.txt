@@ -1,0 +1,26 @@
+MATCH r1_footprint clang -O0
+MATCH r1_footprint clang -O2
+MATCH r1_footprint gcc -O0
+MATCH r1_footprint gcc -O2
+MATCH r1_footprint footprint_ok.rs rustc-stable -O0
+MATCH r1_footprint footprint_ok.rs rustc-stable -O3
+MATCH r1_footprint footprint_ok.rs rustc-1.98.0 -O0
+MATCH r1_footprint footprint_ok.rs rustc-1.98.0 -O3
+REJECTED-AS-EXPECTED reject_shallow.stable: error[E0502]: cannot borrow `h.count` as mutable because it is also borrowed as immutable
+REJECTED-AS-EXPECTED reject_shallow.1.98.0: error[E0502]: cannot borrow `h.count` as mutable because it is also borrowed as immutable
+MATCH r2_pin_composition unpin_ok.rs rustc-stable -O0
+MATCH r2_pin_composition unpin_ok.rs rustc-stable -O3
+MATCH r2_pin_composition unpin_ok.rs rustc-1.98.0 -O0
+MATCH r2_pin_composition unpin_ok.rs rustc-1.98.0 -O3
+REJECTED-AS-EXPECTED reject_inline_pinned.stable: error[E0277]: `PhantomPinned` cannot be unpinned
+REJECTED-AS-EXPECTED reject_inline_pinned.1.98.0: error[E0277]: `PhantomPinned` cannot be unpinned
+MATCH r3_output_commit clang -O0
+MATCH r3_output_commit clang -O2
+MATCH r3_output_commit gcc -O0
+MATCH r3_output_commit gcc -O2
+MATCH r4_closure_modes closure_ok.rs rustc-stable -O0
+MATCH r4_closure_modes closure_ok.rs rustc-stable -O3
+MATCH r4_closure_modes closure_ok.rs rustc-1.98.0 -O0
+MATCH r4_closure_modes closure_ok.rs rustc-1.98.0 -O3
+UNEXPECTED reject_fnonce.stable (exit 1): error[E0507]: cannot move out of `s`, a captured variable in an `Fn` closure
+UNEXPECTED reject_fnonce.1.98.0 (exit 1): error[E0507]: cannot move out of `s`, a captured variable in an `Fn` closure

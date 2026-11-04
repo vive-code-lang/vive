@@ -1,0 +1,892 @@
+### B0_lib0_bin0 probe_generic_u64
+0000000000016f70 <probe_generic_u64>:
+   16f70:      	pushq	%rax
+   16f71:      	callq	0x16130 <vlib::add_generic::<u64>>
+   16f76:      	popq	%rcx
+   16f77:      	retq
+   16f78:      	int3
+   16f79:      	int3
+   16f7a:      	int3
+   16f7b:      	int3
+   16f7c:      	int3
+   16f7d:      	int3
+   16f7e:      	int3
+   16f7f:      	int3
+### B0_lib0_bin0 probe_generic_ref_u64
+0000000000016f40 <probe_generic_ref_u64>:
+   16f40:      	subq	$0x18, %rsp
+   16f44:      	movq	%rdi, 0x8(%rsp)
+   16f49:      	movq	%rsi, 0x10(%rsp)
+   16f4e:      	leaq	0x8(%rsp), %rdi
+   16f53:      	leaq	0x10(%rsp), %rsi
+   16f58:      	callq	0x16140 <vlib::add_generic_ref::<u64>>
+   16f5d:      	addq	$0x18, %rsp
+   16f61:      	retq
+   16f62:      	int3
+   16f63:      	int3
+   16f64:      	int3
+   16f65:      	int3
+   16f66:      	int3
+   16f67:      	int3
+   16f68:      	int3
+   16f69:      	int3
+   16f6a:      	int3
+   16f6b:      	int3
+   16f6c:      	int3
+   16f6d:      	int3
+   16f6e:      	int3
+   16f6f:      	int3
+### B0_lib0_bin0 probe_plain
+0000000000016fe0 <probe_plain>:
+   16fe0:      	pushq	%rax
+   16fe1:      	callq	*0x41b09(%rip)          # 0x58af0 <writev+0x58af0>
+   16fe7:      	popq	%rcx
+   16fe8:      	retq
+   16fe9:      	int3
+   16fea:      	int3
+   16feb:      	int3
+   16fec:      	int3
+   16fed:      	int3
+   16fee:      	int3
+   16fef:      	int3
+### B0_lib0_bin0 probe_hint
+0000000000016f80 <probe_hint>:
+   16f80:      	pushq	%rax
+   16f81:      	callq	0x16550 <vlib::add_u64_hint>
+   16f86:      	popq	%rcx
+   16f87:      	retq
+   16f88:      	int3
+   16f89:      	int3
+   16f8a:      	int3
+   16f8b:      	int3
+   16f8c:      	int3
+   16f8d:      	int3
+   16f8e:      	int3
+   16f8f:      	int3
+### B0_lib0_bin0 probe_never
+0000000000016fc0 <probe_never>:
+   16fc0:      	pushq	%rax
+   16fc1:      	callq	*0x41b19(%rip)          # 0x58ae0 <writev+0x58ae0>
+   16fc7:      	popq	%rcx
+   16fc8:      	retq
+   16fc9:      	int3
+   16fca:      	int3
+   16fcb:      	int3
+   16fcc:      	int3
+   16fcd:      	int3
+   16fce:      	int3
+   16fcf:      	int3
+### B0_lib0_bin0 probe_nonleaf
+0000000000016fd0 <probe_nonleaf>:
+   16fd0:      	pushq	%rax
+   16fd1:      	callq	*0x41b11(%rip)          # 0x58ae8 <writev+0x58ae8>
+   16fd7:      	popq	%rcx
+   16fd8:      	retq
+   16fd9:      	int3
+   16fda:      	int3
+   16fdb:      	int3
+   16fdc:      	int3
+   16fdd:      	int3
+   16fde:      	int3
+   16fdf:      	int3
+### B0_lib0_bin0 probe_ref
+0000000000016ff0 <probe_ref>:
+   16ff0:      	subq	$0x18, %rsp
+   16ff4:      	movq	%rdi, 0x8(%rsp)
+   16ff9:      	movq	%rsi, 0x10(%rsp)
+   16ffe:      	leaq	0x8(%rsp), %rdi
+   17003:      	leaq	0x10(%rsp), %rsi
+   17008:      	callq	*0x41aea(%rip)          # 0x58af8 <writev+0x58af8>
+   1700e:      	addq	$0x18, %rsp
+   17012:      	retq
+   17013:      	int3
+   17014:      	int3
+   17015:      	int3
+   17016:      	int3
+   17017:      	int3
+   17018:      	int3
+   17019:      	int3
+   1701a:      	int3
+   1701b:      	int3
+   1701c:      	int3
+   1701d:      	int3
+   1701e:      	int3
+   1701f:      	int3
+### B0_lib0_bin0 probe_big
+0000000000016df0 <probe_big>:
+   16df0:      	subq	$0x98, %rsp
+   16df7:      	movq	%rdx, (%rsp)
+   16dfb:      	movq	%rdi, 0x8(%rsp)
+   16e00:      	movq	%rdi, 0x10(%rsp)
+   16e05:      	leaq	0x18(%rsp), %rdi
+   16e0a:      	movl	$0x40, %edx
+   16e0f:      	callq	0x558c0 <memcpy@plt>
+   16e14:      	movq	(%rsp), %rsi
+   16e18:      	leaq	0x58(%rsp), %rdi
+   16e1d:      	movl	$0x40, %edx
+   16e22:      	callq	0x558c0 <memcpy@plt>
+   16e27:      	movq	0x8(%rsp), %rdi
+   16e2c:      	leaq	0x18(%rsp), %rsi
+   16e31:      	leaq	0x58(%rsp), %rdx
+   16e36:      	callq	*0x41c94(%rip)          # 0x58ad0 <writev+0x58ad0>
+   16e3c:      	movq	0x10(%rsp), %rax
+   16e41:      	addq	$0x98, %rsp
+   16e48:      	retq
+   16e49:      	int3
+   16e4a:      	int3
+   16e4b:      	int3
+   16e4c:      	int3
+   16e4d:      	int3
+   16e4e:      	int3
+   16e4f:      	int3
+### B0_lib0_bin0 probe_big_ref
+0000000000016e50 <probe_big_ref>:
+   16e50:      	pushq	%rax
+   16e51:      	movq	%rdi, %rax
+   16e54:      	movq	%rax, (%rsp)
+   16e58:      	callq	*0x41c7a(%rip)          # 0x58ad8 <writev+0x58ad8>
+   16e5e:      	movq	(%rsp), %rax
+   16e62:      	popq	%rcx
+   16e63:      	retq
+   16e64:      	int3
+   16e65:      	int3
+   16e66:      	int3
+   16e67:      	int3
+   16e68:      	int3
+   16e69:      	int3
+   16e6a:      	int3
+   16e6b:      	int3
+   16e6c:      	int3
+   16e6d:      	int3
+   16e6e:      	int3
+   16e6f:      	int3
+### B0_lib0_bin0 probe_sum_twice
+0000000000017240 <probe_sum_twice>:
+   17240:      	subq	$0x1c8, %rsp            # imm = 0x1C8
+   17247:      	movq	%rdi, %rax
+   1724a:      	movq	%rax, 0x38(%rsp)
+   1724f:      	movq	%rax, %rdi
+   17252:      	addq	$0x1, %rdi
+   17256:      	movq	%rdi, 0x40(%rsp)
+   1725b:      	cmpq	%rax, %rdi
+   1725e:      	jb	0x17278 <probe_sum_twice+0x38>
+   17260:      	movq	0x38(%rsp), %rcx
+   17265:      	movq	%rcx, %rax
+   17268:      	addq	$0x2, %rax
+   1726c:      	movq	%rax, 0x30(%rsp)
+   17271:      	cmpq	%rcx, %rax
+   17274:      	jb	0x1729d <probe_sum_twice+0x5d>
+   17276:      	jmp	0x17285 <probe_sum_twice+0x45>
+   17278:      	leaq	0x3f7e1(%rip), %rdi     # 0x56a60 <writev+0x56a60>
+   1727f:      	callq	*0x41843(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17285:      	movq	0x38(%rsp), %rcx
+   1728a:      	movq	%rcx, %rax
+   1728d:      	addq	$0x3, %rax
+   17291:      	movq	%rax, 0x28(%rsp)
+   17296:      	cmpq	%rcx, %rax
+   17299:      	jb	0x172c2 <probe_sum_twice+0x82>
+   1729b:      	jmp	0x172aa <probe_sum_twice+0x6a>
+   1729d:      	leaq	0x3f7d4(%rip), %rdi     # 0x56a78 <writev+0x56a78>
+   172a4:      	callq	*0x4181e(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172aa:      	movq	0x38(%rsp), %rcx
+   172af:      	movq	%rcx, %rax
+   172b2:      	addq	$0x4, %rax
+   172b6:      	movq	%rax, 0x20(%rsp)
+   172bb:      	cmpq	%rcx, %rax
+   172be:      	jb	0x172e7 <probe_sum_twice+0xa7>
+   172c0:      	jmp	0x172cf <probe_sum_twice+0x8f>
+   172c2:      	leaq	0x3f7c7(%rip), %rdi     # 0x56a90 <writev+0x56a90>
+   172c9:      	callq	*0x417f9(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172cf:      	movq	0x38(%rsp), %rcx
+   172d4:      	movq	%rcx, %rax
+   172d7:      	addq	$0x5, %rax
+   172db:      	movq	%rax, 0x18(%rsp)
+   172e0:      	cmpq	%rcx, %rax
+   172e3:      	jb	0x1730c <probe_sum_twice+0xcc>
+   172e5:      	jmp	0x172f4 <probe_sum_twice+0xb4>
+   172e7:      	leaq	0x3f7ba(%rip), %rdi     # 0x56aa8 <writev+0x56aa8>
+   172ee:      	callq	*0x417d4(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172f4:      	movq	0x38(%rsp), %rcx
+   172f9:      	movq	%rcx, %rax
+   172fc:      	addq	$0x6, %rax
+   17300:      	movq	%rax, 0x10(%rsp)
+   17305:      	cmpq	%rcx, %rax
+   17308:      	jb	0x17335 <probe_sum_twice+0xf5>
+   1730a:      	jmp	0x17319 <probe_sum_twice+0xd9>
+   1730c:      	leaq	0x3f7ad(%rip), %rdi     # 0x56ac0 <writev+0x56ac0>
+   17313:      	callq	*0x417af(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17319:      	movq	0x38(%rsp), %rcx
+   1731e:      	movq	%rcx, %rax
+   17321:      	addq	$0x7, %rax
+   17325:      	movq	%rax, 0x8(%rsp)
+   1732a:      	cmpq	%rcx, %rax
+   1732d:      	jb	0x17453 <probe_sum_twice+0x213>
+   17333:      	jmp	0x17342 <probe_sum_twice+0x102>
+   17335:      	leaq	0x3f79c(%rip), %rdi     # 0x56ad8 <writev+0x56ad8>
+   1733c:      	callq	*0x41786(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17342:      	movq	0x8(%rsp), %rax
+   17347:      	movq	0x10(%rsp), %rcx
+   1734c:      	movq	0x18(%rsp), %rdx
+   17351:      	movq	0x20(%rsp), %rsi
+   17356:      	movq	0x28(%rsp), %rdi
+   1735b:      	movq	0x30(%rsp), %r8
+   17360:      	movq	0x40(%rsp), %r9
+   17365:      	movq	0x38(%rsp), %r10
+   1736a:      	movq	%r10, 0x88(%rsp)
+   17372:      	movq	%r9, 0x90(%rsp)
+   1737a:      	movq	%r8, 0x98(%rsp)
+   17382:      	movq	%rdi, 0xa0(%rsp)
+   1738a:      	movq	%rsi, 0xa8(%rsp)
+   17392:      	movq	%rdx, 0xb0(%rsp)
+   1739a:      	movq	%rcx, 0xb8(%rsp)
+   173a2:      	movq	%rax, 0xc0(%rsp)
+   173aa:      	leaq	0x48(%rsp), %rdi
+   173af:      	leaq	0x88(%rsp), %rsi
+   173b7:      	movl	$0x40, %edx
+   173bc:      	callq	0x558c0 <memcpy@plt>
+   173c1:      	leaq	0x108(%rsp), %rdi
+   173c9:      	leaq	0x48(%rsp), %rsi
+   173ce:      	movl	$0x40, %edx
+   173d3:      	callq	0x558c0 <memcpy@plt>
+   173d8:      	leaq	0xc8(%rsp), %rdi
+   173e0:      	leaq	0x108(%rsp), %rsi
+   173e8:      	callq	0x161e0 <core::hint::black_box::<vlib::Big>>
+   173ed:      	leaq	0x148(%rsp), %rdi
+   173f5:      	leaq	0xc8(%rsp), %rsi
+   173fd:      	movl	$0x40, %edx
+   17402:      	callq	0x558c0 <memcpy@plt>
+   17407:      	leaq	0x148(%rsp), %rdi
+   1740f:      	callq	*0x416f3(%rip)          # 0x58b08 <writev+0x58b08>
+   17415:      	movq	%rax, (%rsp)
+   17419:      	leaq	0x188(%rsp), %rdi
+   17421:      	leaq	0xc8(%rsp), %rsi
+   17429:      	movl	$0x40, %edx
+   1742e:      	callq	0x558c0 <memcpy@plt>
+   17433:      	leaq	0x188(%rsp), %rdi
+   1743b:      	callq	*0x416c7(%rip)          # 0x58b08 <writev+0x58b08>
+   17441:      	movq	%rax, %rcx
+   17444:      	movq	(%rsp), %rax
+   17448:      	addq	%rcx, %rax
+   1744b:      	addq	$0x1c8, %rsp            # imm = 0x1C8
+   17452:      	retq
+   17453:      	leaq	0x3f696(%rip), %rdi     # 0x56af0 <writev+0x56af0>
+   1745a:      	callq	*0x41668(%rip)          # 0x58ac8 <writev+0x58ac8>
+### B0_lib0_bin0 probe_sum_mut_twice
+0000000000017020 <probe_sum_mut_twice>:
+   17020:      	subq	$0x1c8, %rsp            # imm = 0x1C8
+   17027:      	movq	%rdi, %rax
+   1702a:      	movq	%rax, 0x38(%rsp)
+   1702f:      	movq	%rax, %rdi
+   17032:      	addq	$0x1, %rdi
+   17036:      	movq	%rdi, 0x40(%rsp)
+   1703b:      	cmpq	%rax, %rdi
+   1703e:      	jb	0x17058 <probe_sum_mut_twice+0x38>
+   17040:      	movq	0x38(%rsp), %rcx
+   17045:      	movq	%rcx, %rax
+   17048:      	addq	$0x2, %rax
+   1704c:      	movq	%rax, 0x30(%rsp)
+   17051:      	cmpq	%rcx, %rax
+   17054:      	jb	0x1707d <probe_sum_mut_twice+0x5d>
+   17056:      	jmp	0x17065 <probe_sum_mut_twice+0x45>
+   17058:      	leaq	0x3f959(%rip), %rdi     # 0x569b8 <writev+0x569b8>
+   1705f:      	callq	*0x41a63(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17065:      	movq	0x38(%rsp), %rcx
+   1706a:      	movq	%rcx, %rax
+   1706d:      	addq	$0x3, %rax
+   17071:      	movq	%rax, 0x28(%rsp)
+   17076:      	cmpq	%rcx, %rax
+   17079:      	jb	0x170a2 <probe_sum_mut_twice+0x82>
+   1707b:      	jmp	0x1708a <probe_sum_mut_twice+0x6a>
+   1707d:      	leaq	0x3f94c(%rip), %rdi     # 0x569d0 <writev+0x569d0>
+   17084:      	callq	*0x41a3e(%rip)          # 0x58ac8 <writev+0x58ac8>
+   1708a:      	movq	0x38(%rsp), %rcx
+   1708f:      	movq	%rcx, %rax
+   17092:      	addq	$0x4, %rax
+   17096:      	movq	%rax, 0x20(%rsp)
+   1709b:      	cmpq	%rcx, %rax
+   1709e:      	jb	0x170c7 <probe_sum_mut_twice+0xa7>
+   170a0:      	jmp	0x170af <probe_sum_mut_twice+0x8f>
+   170a2:      	leaq	0x3f93f(%rip), %rdi     # 0x569e8 <writev+0x569e8>
+   170a9:      	callq	*0x41a19(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170af:      	movq	0x38(%rsp), %rcx
+   170b4:      	movq	%rcx, %rax
+   170b7:      	addq	$0x5, %rax
+   170bb:      	movq	%rax, 0x18(%rsp)
+   170c0:      	cmpq	%rcx, %rax
+   170c3:      	jb	0x170ec <probe_sum_mut_twice+0xcc>
+   170c5:      	jmp	0x170d4 <probe_sum_mut_twice+0xb4>
+   170c7:      	leaq	0x3f932(%rip), %rdi     # 0x56a00 <writev+0x56a00>
+   170ce:      	callq	*0x419f4(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170d4:      	movq	0x38(%rsp), %rcx
+   170d9:      	movq	%rcx, %rax
+   170dc:      	addq	$0x6, %rax
+   170e0:      	movq	%rax, 0x10(%rsp)
+   170e5:      	cmpq	%rcx, %rax
+   170e8:      	jb	0x17115 <probe_sum_mut_twice+0xf5>
+   170ea:      	jmp	0x170f9 <probe_sum_mut_twice+0xd9>
+   170ec:      	leaq	0x3f925(%rip), %rdi     # 0x56a18 <writev+0x56a18>
+   170f3:      	callq	*0x419cf(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170f9:      	movq	0x38(%rsp), %rcx
+   170fe:      	movq	%rcx, %rax
+   17101:      	addq	$0x7, %rax
+   17105:      	movq	%rax, 0x8(%rsp)
+   1710a:      	cmpq	%rcx, %rax
+   1710d:      	jb	0x17233 <probe_sum_mut_twice+0x213>
+   17113:      	jmp	0x17122 <probe_sum_mut_twice+0x102>
+   17115:      	leaq	0x3f914(%rip), %rdi     # 0x56a30 <writev+0x56a30>
+   1711c:      	callq	*0x419a6(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17122:      	movq	0x8(%rsp), %rax
+   17127:      	movq	0x10(%rsp), %rcx
+   1712c:      	movq	0x18(%rsp), %rdx
+   17131:      	movq	0x20(%rsp), %rsi
+   17136:      	movq	0x28(%rsp), %rdi
+   1713b:      	movq	0x30(%rsp), %r8
+   17140:      	movq	0x40(%rsp), %r9
+   17145:      	movq	0x38(%rsp), %r10
+   1714a:      	movq	%r10, 0x88(%rsp)
+   17152:      	movq	%r9, 0x90(%rsp)
+   1715a:      	movq	%r8, 0x98(%rsp)
+   17162:      	movq	%rdi, 0xa0(%rsp)
+   1716a:      	movq	%rsi, 0xa8(%rsp)
+   17172:      	movq	%rdx, 0xb0(%rsp)
+   1717a:      	movq	%rcx, 0xb8(%rsp)
+   17182:      	movq	%rax, 0xc0(%rsp)
+   1718a:      	leaq	0x48(%rsp), %rdi
+   1718f:      	leaq	0x88(%rsp), %rsi
+   17197:      	movl	$0x40, %edx
+   1719c:      	callq	0x558c0 <memcpy@plt>
+   171a1:      	leaq	0x108(%rsp), %rdi
+   171a9:      	leaq	0x48(%rsp), %rsi
+   171ae:      	movl	$0x40, %edx
+   171b3:      	callq	0x558c0 <memcpy@plt>
+   171b8:      	leaq	0xc8(%rsp), %rdi
+   171c0:      	leaq	0x108(%rsp), %rsi
+   171c8:      	callq	0x161e0 <core::hint::black_box::<vlib::Big>>
+   171cd:      	leaq	0x148(%rsp), %rdi
+   171d5:      	leaq	0xc8(%rsp), %rsi
+   171dd:      	movl	$0x40, %edx
+   171e2:      	callq	0x558c0 <memcpy@plt>
+   171e7:      	leaq	0x148(%rsp), %rdi
+   171ef:      	callq	*0x4190b(%rip)          # 0x58b00 <writev+0x58b00>
+   171f5:      	movq	%rax, (%rsp)
+   171f9:      	leaq	0x188(%rsp), %rdi
+   17201:      	leaq	0xc8(%rsp), %rsi
+   17209:      	movl	$0x40, %edx
+   1720e:      	callq	0x558c0 <memcpy@plt>
+   17213:      	leaq	0x188(%rsp), %rdi
+   1721b:      	callq	*0x418df(%rip)          # 0x58b00 <writev+0x58b00>
+   17221:      	movq	%rax, %rcx
+   17224:      	movq	(%rsp), %rax
+   17228:      	addq	%rcx, %rax
+   1722b:      	addq	$0x1c8, %rsp            # imm = 0x1C8
+   17232:      	retq
+   17233:      	leaq	0x3f80e(%rip), %rdi     # 0x56a48 <writev+0x56a48>
+   1723a:      	callq	*0x41888(%rip)          # 0x58ac8 <writev+0x58ac8>
+### B0_lib0_bin0 probe_cbig
+0000000000016e70 <probe_cbig>:
+   16e70:      	subq	$0x118, %rsp            # imm = 0x118
+   16e77:      	movq	%rdx, 0x80(%rsp)
+   16e7f:      	movq	%rdi, 0x88(%rsp)
+   16e87:      	movq	%rdi, 0x90(%rsp)
+   16e8f:      	leaq	0x98(%rsp), %rdi
+   16e97:      	movl	$0x40, %edx
+   16e9c:      	callq	0x558c0 <memcpy@plt>
+   16ea1:      	movq	0x80(%rsp), %rsi
+   16ea9:      	leaq	0xd8(%rsp), %rdi
+   16eb1:      	movl	$0x40, %edx
+   16eb6:      	callq	0x558c0 <memcpy@plt>
+   16ebb:      	movq	0x88(%rsp), %rdi
+   16ec3:      	movups	0xd8(%rsp), %xmm0
+   16ecb:      	movups	0xe8(%rsp), %xmm1
+   16ed3:      	movups	0xf8(%rsp), %xmm2
+   16edb:      	movups	0x108(%rsp), %xmm3
+   16ee3:      	movq	%rsp, %rax
+   16ee6:      	movups	%xmm3, 0x70(%rax)
+   16eea:      	movups	%xmm2, 0x60(%rax)
+   16eee:      	movups	%xmm1, 0x50(%rax)
+   16ef2:      	movups	%xmm0, 0x40(%rax)
+   16ef6:      	movups	0x98(%rsp), %xmm0
+   16efe:      	movups	0xa8(%rsp), %xmm1
+   16f06:      	movups	0xb8(%rsp), %xmm2
+   16f0e:      	movups	0xc8(%rsp), %xmm3
+   16f16:      	movups	%xmm3, 0x30(%rax)
+   16f1a:      	movups	%xmm2, 0x20(%rax)
+   16f1e:      	movups	%xmm1, 0x10(%rax)
+   16f22:      	movups	%xmm0, (%rax)
+   16f25:      	movq	0x41b6c(%rip), %rax     # 0x58a98 <writev+0x58a98>
+   16f2c:      	callq	*%rax
+   16f2e:      	movq	0x90(%rsp), %rax
+   16f36:      	addq	$0x118, %rsp            # imm = 0x118
+   16f3d:      	retq
+   16f3e:      	int3
+   16f3f:      	int3
+### B0_lib0_bin0 probe_local_ref
+0000000000016f90 <probe_local_ref>:
+   16f90:      	subq	$0x18, %rsp
+   16f94:      	movq	%rdi, 0x8(%rsp)
+   16f99:      	movq	%rsi, 0x10(%rsp)
+   16f9e:      	leaq	0x8(%rsp), %rdi
+   16fa3:      	leaq	0x10(%rsp), %rsi
+   16fa8:      	callq	0x16ca0 <vbin::local_ref>
+   16fad:      	addq	$0x18, %rsp
+   16fb1:      	retq
+   16fb2:      	int3
+   16fb3:      	int3
+   16fb4:      	int3
+   16fb5:      	int3
+   16fb6:      	int3
+   16fb7:      	int3
+   16fb8:      	int3
+   16fb9:      	int3
+   16fba:      	int3
+   16fbb:      	int3
+   16fbc:      	int3
+   16fbd:      	int3
+   16fbe:      	int3
+   16fbf:      	int3
+### B0_lib0_bin0 probe_generic_u64
+0000000000016f70 <probe_generic_u64>:
+   16f70:      	pushq	%rax
+   16f71:      	callq	0x16130 <vlib::add_generic::<u64>>
+   16f76:      	popq	%rcx
+   16f77:      	retq
+   16f78:      	int3
+   16f79:      	int3
+   16f7a:      	int3
+   16f7b:      	int3
+   16f7c:      	int3
+   16f7d:      	int3
+   16f7e:      	int3
+   16f7f:      	int3
+### B0_lib0_bin0 probe_generic_ref_u64
+0000000000016f40 <probe_generic_ref_u64>:
+   16f40:      	subq	$0x18, %rsp
+   16f44:      	movq	%rdi, 0x8(%rsp)
+   16f49:      	movq	%rsi, 0x10(%rsp)
+   16f4e:      	leaq	0x8(%rsp), %rdi
+   16f53:      	leaq	0x10(%rsp), %rsi
+   16f58:      	callq	0x16140 <vlib::add_generic_ref::<u64>>
+   16f5d:      	addq	$0x18, %rsp
+   16f61:      	retq
+   16f62:      	int3
+   16f63:      	int3
+   16f64:      	int3
+   16f65:      	int3
+   16f66:      	int3
+   16f67:      	int3
+   16f68:      	int3
+   16f69:      	int3
+   16f6a:      	int3
+   16f6b:      	int3
+   16f6c:      	int3
+   16f6d:      	int3
+   16f6e:      	int3
+   16f6f:      	int3
+### B0_lib0_bin0 probe_plain
+0000000000016fe0 <probe_plain>:
+   16fe0:      	pushq	%rax
+   16fe1:      	callq	*0x41b09(%rip)          # 0x58af0 <writev+0x58af0>
+   16fe7:      	popq	%rcx
+   16fe8:      	retq
+   16fe9:      	int3
+   16fea:      	int3
+   16feb:      	int3
+   16fec:      	int3
+   16fed:      	int3
+   16fee:      	int3
+   16fef:      	int3
+### B0_lib0_bin0 probe_hint
+0000000000016f80 <probe_hint>:
+   16f80:      	pushq	%rax
+   16f81:      	callq	0x16550 <vlib::add_u64_hint>
+   16f86:      	popq	%rcx
+   16f87:      	retq
+   16f88:      	int3
+   16f89:      	int3
+   16f8a:      	int3
+   16f8b:      	int3
+   16f8c:      	int3
+   16f8d:      	int3
+   16f8e:      	int3
+   16f8f:      	int3
+### B0_lib0_bin0 probe_never
+0000000000016fc0 <probe_never>:
+   16fc0:      	pushq	%rax
+   16fc1:      	callq	*0x41b19(%rip)          # 0x58ae0 <writev+0x58ae0>
+   16fc7:      	popq	%rcx
+   16fc8:      	retq
+   16fc9:      	int3
+   16fca:      	int3
+   16fcb:      	int3
+   16fcc:      	int3
+   16fcd:      	int3
+   16fce:      	int3
+   16fcf:      	int3
+### B0_lib0_bin0 probe_nonleaf
+0000000000016fd0 <probe_nonleaf>:
+   16fd0:      	pushq	%rax
+   16fd1:      	callq	*0x41b11(%rip)          # 0x58ae8 <writev+0x58ae8>
+   16fd7:      	popq	%rcx
+   16fd8:      	retq
+   16fd9:      	int3
+   16fda:      	int3
+   16fdb:      	int3
+   16fdc:      	int3
+   16fdd:      	int3
+   16fde:      	int3
+   16fdf:      	int3
+### B0_lib0_bin0 probe_ref
+0000000000016ff0 <probe_ref>:
+   16ff0:      	subq	$0x18, %rsp
+   16ff4:      	movq	%rdi, 0x8(%rsp)
+   16ff9:      	movq	%rsi, 0x10(%rsp)
+   16ffe:      	leaq	0x8(%rsp), %rdi
+   17003:      	leaq	0x10(%rsp), %rsi
+   17008:      	callq	*0x41aea(%rip)          # 0x58af8 <writev+0x58af8>
+   1700e:      	addq	$0x18, %rsp
+   17012:      	retq
+   17013:      	int3
+   17014:      	int3
+   17015:      	int3
+   17016:      	int3
+   17017:      	int3
+   17018:      	int3
+   17019:      	int3
+   1701a:      	int3
+   1701b:      	int3
+   1701c:      	int3
+   1701d:      	int3
+   1701e:      	int3
+   1701f:      	int3
+### B0_lib0_bin0 probe_big
+0000000000016df0 <probe_big>:
+   16df0:      	subq	$0x98, %rsp
+   16df7:      	movq	%rdx, (%rsp)
+   16dfb:      	movq	%rdi, 0x8(%rsp)
+   16e00:      	movq	%rdi, 0x10(%rsp)
+   16e05:      	leaq	0x18(%rsp), %rdi
+   16e0a:      	movl	$0x40, %edx
+   16e0f:      	callq	0x558c0 <memcpy@plt>
+   16e14:      	movq	(%rsp), %rsi
+   16e18:      	leaq	0x58(%rsp), %rdi
+   16e1d:      	movl	$0x40, %edx
+   16e22:      	callq	0x558c0 <memcpy@plt>
+   16e27:      	movq	0x8(%rsp), %rdi
+   16e2c:      	leaq	0x18(%rsp), %rsi
+   16e31:      	leaq	0x58(%rsp), %rdx
+   16e36:      	callq	*0x41c94(%rip)          # 0x58ad0 <writev+0x58ad0>
+   16e3c:      	movq	0x10(%rsp), %rax
+   16e41:      	addq	$0x98, %rsp
+   16e48:      	retq
+   16e49:      	int3
+   16e4a:      	int3
+   16e4b:      	int3
+   16e4c:      	int3
+   16e4d:      	int3
+   16e4e:      	int3
+   16e4f:      	int3
+### B0_lib0_bin0 probe_big_ref
+0000000000016e50 <probe_big_ref>:
+   16e50:      	pushq	%rax
+   16e51:      	movq	%rdi, %rax
+   16e54:      	movq	%rax, (%rsp)
+   16e58:      	callq	*0x41c7a(%rip)          # 0x58ad8 <writev+0x58ad8>
+   16e5e:      	movq	(%rsp), %rax
+   16e62:      	popq	%rcx
+   16e63:      	retq
+   16e64:      	int3
+   16e65:      	int3
+   16e66:      	int3
+   16e67:      	int3
+   16e68:      	int3
+   16e69:      	int3
+   16e6a:      	int3
+   16e6b:      	int3
+   16e6c:      	int3
+   16e6d:      	int3
+   16e6e:      	int3
+   16e6f:      	int3
+### B0_lib0_bin0 probe_sum_twice
+0000000000017240 <probe_sum_twice>:
+   17240:      	subq	$0x1c8, %rsp            # imm = 0x1C8
+   17247:      	movq	%rdi, %rax
+   1724a:      	movq	%rax, 0x38(%rsp)
+   1724f:      	movq	%rax, %rdi
+   17252:      	addq	$0x1, %rdi
+   17256:      	movq	%rdi, 0x40(%rsp)
+   1725b:      	cmpq	%rax, %rdi
+   1725e:      	jb	0x17278 <probe_sum_twice+0x38>
+   17260:      	movq	0x38(%rsp), %rcx
+   17265:      	movq	%rcx, %rax
+   17268:      	addq	$0x2, %rax
+   1726c:      	movq	%rax, 0x30(%rsp)
+   17271:      	cmpq	%rcx, %rax
+   17274:      	jb	0x1729d <probe_sum_twice+0x5d>
+   17276:      	jmp	0x17285 <probe_sum_twice+0x45>
+   17278:      	leaq	0x3f7e1(%rip), %rdi     # 0x56a60 <writev+0x56a60>
+   1727f:      	callq	*0x41843(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17285:      	movq	0x38(%rsp), %rcx
+   1728a:      	movq	%rcx, %rax
+   1728d:      	addq	$0x3, %rax
+   17291:      	movq	%rax, 0x28(%rsp)
+   17296:      	cmpq	%rcx, %rax
+   17299:      	jb	0x172c2 <probe_sum_twice+0x82>
+   1729b:      	jmp	0x172aa <probe_sum_twice+0x6a>
+   1729d:      	leaq	0x3f7d4(%rip), %rdi     # 0x56a78 <writev+0x56a78>
+   172a4:      	callq	*0x4181e(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172aa:      	movq	0x38(%rsp), %rcx
+   172af:      	movq	%rcx, %rax
+   172b2:      	addq	$0x4, %rax
+   172b6:      	movq	%rax, 0x20(%rsp)
+   172bb:      	cmpq	%rcx, %rax
+   172be:      	jb	0x172e7 <probe_sum_twice+0xa7>
+   172c0:      	jmp	0x172cf <probe_sum_twice+0x8f>
+   172c2:      	leaq	0x3f7c7(%rip), %rdi     # 0x56a90 <writev+0x56a90>
+   172c9:      	callq	*0x417f9(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172cf:      	movq	0x38(%rsp), %rcx
+   172d4:      	movq	%rcx, %rax
+   172d7:      	addq	$0x5, %rax
+   172db:      	movq	%rax, 0x18(%rsp)
+   172e0:      	cmpq	%rcx, %rax
+   172e3:      	jb	0x1730c <probe_sum_twice+0xcc>
+   172e5:      	jmp	0x172f4 <probe_sum_twice+0xb4>
+   172e7:      	leaq	0x3f7ba(%rip), %rdi     # 0x56aa8 <writev+0x56aa8>
+   172ee:      	callq	*0x417d4(%rip)          # 0x58ac8 <writev+0x58ac8>
+   172f4:      	movq	0x38(%rsp), %rcx
+   172f9:      	movq	%rcx, %rax
+   172fc:      	addq	$0x6, %rax
+   17300:      	movq	%rax, 0x10(%rsp)
+   17305:      	cmpq	%rcx, %rax
+   17308:      	jb	0x17335 <probe_sum_twice+0xf5>
+   1730a:      	jmp	0x17319 <probe_sum_twice+0xd9>
+   1730c:      	leaq	0x3f7ad(%rip), %rdi     # 0x56ac0 <writev+0x56ac0>
+   17313:      	callq	*0x417af(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17319:      	movq	0x38(%rsp), %rcx
+   1731e:      	movq	%rcx, %rax
+   17321:      	addq	$0x7, %rax
+   17325:      	movq	%rax, 0x8(%rsp)
+   1732a:      	cmpq	%rcx, %rax
+   1732d:      	jb	0x17453 <probe_sum_twice+0x213>
+   17333:      	jmp	0x17342 <probe_sum_twice+0x102>
+   17335:      	leaq	0x3f79c(%rip), %rdi     # 0x56ad8 <writev+0x56ad8>
+   1733c:      	callq	*0x41786(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17342:      	movq	0x8(%rsp), %rax
+   17347:      	movq	0x10(%rsp), %rcx
+   1734c:      	movq	0x18(%rsp), %rdx
+   17351:      	movq	0x20(%rsp), %rsi
+   17356:      	movq	0x28(%rsp), %rdi
+   1735b:      	movq	0x30(%rsp), %r8
+   17360:      	movq	0x40(%rsp), %r9
+   17365:      	movq	0x38(%rsp), %r10
+   1736a:      	movq	%r10, 0x88(%rsp)
+   17372:      	movq	%r9, 0x90(%rsp)
+   1737a:      	movq	%r8, 0x98(%rsp)
+   17382:      	movq	%rdi, 0xa0(%rsp)
+   1738a:      	movq	%rsi, 0xa8(%rsp)
+   17392:      	movq	%rdx, 0xb0(%rsp)
+   1739a:      	movq	%rcx, 0xb8(%rsp)
+   173a2:      	movq	%rax, 0xc0(%rsp)
+   173aa:      	leaq	0x48(%rsp), %rdi
+   173af:      	leaq	0x88(%rsp), %rsi
+   173b7:      	movl	$0x40, %edx
+   173bc:      	callq	0x558c0 <memcpy@plt>
+   173c1:      	leaq	0x108(%rsp), %rdi
+   173c9:      	leaq	0x48(%rsp), %rsi
+   173ce:      	movl	$0x40, %edx
+   173d3:      	callq	0x558c0 <memcpy@plt>
+   173d8:      	leaq	0xc8(%rsp), %rdi
+   173e0:      	leaq	0x108(%rsp), %rsi
+   173e8:      	callq	0x161e0 <core::hint::black_box::<vlib::Big>>
+   173ed:      	leaq	0x148(%rsp), %rdi
+   173f5:      	leaq	0xc8(%rsp), %rsi
+   173fd:      	movl	$0x40, %edx
+   17402:      	callq	0x558c0 <memcpy@plt>
+   17407:      	leaq	0x148(%rsp), %rdi
+   1740f:      	callq	*0x416f3(%rip)          # 0x58b08 <writev+0x58b08>
+   17415:      	movq	%rax, (%rsp)
+   17419:      	leaq	0x188(%rsp), %rdi
+   17421:      	leaq	0xc8(%rsp), %rsi
+   17429:      	movl	$0x40, %edx
+   1742e:      	callq	0x558c0 <memcpy@plt>
+   17433:      	leaq	0x188(%rsp), %rdi
+   1743b:      	callq	*0x416c7(%rip)          # 0x58b08 <writev+0x58b08>
+   17441:      	movq	%rax, %rcx
+   17444:      	movq	(%rsp), %rax
+   17448:      	addq	%rcx, %rax
+   1744b:      	addq	$0x1c8, %rsp            # imm = 0x1C8
+   17452:      	retq
+   17453:      	leaq	0x3f696(%rip), %rdi     # 0x56af0 <writev+0x56af0>
+   1745a:      	callq	*0x41668(%rip)          # 0x58ac8 <writev+0x58ac8>
+### B0_lib0_bin0 probe_sum_mut_twice
+0000000000017020 <probe_sum_mut_twice>:
+   17020:      	subq	$0x1c8, %rsp            # imm = 0x1C8
+   17027:      	movq	%rdi, %rax
+   1702a:      	movq	%rax, 0x38(%rsp)
+   1702f:      	movq	%rax, %rdi
+   17032:      	addq	$0x1, %rdi
+   17036:      	movq	%rdi, 0x40(%rsp)
+   1703b:      	cmpq	%rax, %rdi
+   1703e:      	jb	0x17058 <probe_sum_mut_twice+0x38>
+   17040:      	movq	0x38(%rsp), %rcx
+   17045:      	movq	%rcx, %rax
+   17048:      	addq	$0x2, %rax
+   1704c:      	movq	%rax, 0x30(%rsp)
+   17051:      	cmpq	%rcx, %rax
+   17054:      	jb	0x1707d <probe_sum_mut_twice+0x5d>
+   17056:      	jmp	0x17065 <probe_sum_mut_twice+0x45>
+   17058:      	leaq	0x3f959(%rip), %rdi     # 0x569b8 <writev+0x569b8>
+   1705f:      	callq	*0x41a63(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17065:      	movq	0x38(%rsp), %rcx
+   1706a:      	movq	%rcx, %rax
+   1706d:      	addq	$0x3, %rax
+   17071:      	movq	%rax, 0x28(%rsp)
+   17076:      	cmpq	%rcx, %rax
+   17079:      	jb	0x170a2 <probe_sum_mut_twice+0x82>
+   1707b:      	jmp	0x1708a <probe_sum_mut_twice+0x6a>
+   1707d:      	leaq	0x3f94c(%rip), %rdi     # 0x569d0 <writev+0x569d0>
+   17084:      	callq	*0x41a3e(%rip)          # 0x58ac8 <writev+0x58ac8>
+   1708a:      	movq	0x38(%rsp), %rcx
+   1708f:      	movq	%rcx, %rax
+   17092:      	addq	$0x4, %rax
+   17096:      	movq	%rax, 0x20(%rsp)
+   1709b:      	cmpq	%rcx, %rax
+   1709e:      	jb	0x170c7 <probe_sum_mut_twice+0xa7>
+   170a0:      	jmp	0x170af <probe_sum_mut_twice+0x8f>
+   170a2:      	leaq	0x3f93f(%rip), %rdi     # 0x569e8 <writev+0x569e8>
+   170a9:      	callq	*0x41a19(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170af:      	movq	0x38(%rsp), %rcx
+   170b4:      	movq	%rcx, %rax
+   170b7:      	addq	$0x5, %rax
+   170bb:      	movq	%rax, 0x18(%rsp)
+   170c0:      	cmpq	%rcx, %rax
+   170c3:      	jb	0x170ec <probe_sum_mut_twice+0xcc>
+   170c5:      	jmp	0x170d4 <probe_sum_mut_twice+0xb4>
+   170c7:      	leaq	0x3f932(%rip), %rdi     # 0x56a00 <writev+0x56a00>
+   170ce:      	callq	*0x419f4(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170d4:      	movq	0x38(%rsp), %rcx
+   170d9:      	movq	%rcx, %rax
+   170dc:      	addq	$0x6, %rax
+   170e0:      	movq	%rax, 0x10(%rsp)
+   170e5:      	cmpq	%rcx, %rax
+   170e8:      	jb	0x17115 <probe_sum_mut_twice+0xf5>
+   170ea:      	jmp	0x170f9 <probe_sum_mut_twice+0xd9>
+   170ec:      	leaq	0x3f925(%rip), %rdi     # 0x56a18 <writev+0x56a18>
+   170f3:      	callq	*0x419cf(%rip)          # 0x58ac8 <writev+0x58ac8>
+   170f9:      	movq	0x38(%rsp), %rcx
+   170fe:      	movq	%rcx, %rax
+   17101:      	addq	$0x7, %rax
+   17105:      	movq	%rax, 0x8(%rsp)
+   1710a:      	cmpq	%rcx, %rax
+   1710d:      	jb	0x17233 <probe_sum_mut_twice+0x213>
+   17113:      	jmp	0x17122 <probe_sum_mut_twice+0x102>
+   17115:      	leaq	0x3f914(%rip), %rdi     # 0x56a30 <writev+0x56a30>
+   1711c:      	callq	*0x419a6(%rip)          # 0x58ac8 <writev+0x58ac8>
+   17122:      	movq	0x8(%rsp), %rax
+   17127:      	movq	0x10(%rsp), %rcx
+   1712c:      	movq	0x18(%rsp), %rdx
+   17131:      	movq	0x20(%rsp), %rsi
+   17136:      	movq	0x28(%rsp), %rdi
+   1713b:      	movq	0x30(%rsp), %r8
+   17140:      	movq	0x40(%rsp), %r9
+   17145:      	movq	0x38(%rsp), %r10
+   1714a:      	movq	%r10, 0x88(%rsp)
+   17152:      	movq	%r9, 0x90(%rsp)
+   1715a:      	movq	%r8, 0x98(%rsp)
+   17162:      	movq	%rdi, 0xa0(%rsp)
+   1716a:      	movq	%rsi, 0xa8(%rsp)
+   17172:      	movq	%rdx, 0xb0(%rsp)
+   1717a:      	movq	%rcx, 0xb8(%rsp)
+   17182:      	movq	%rax, 0xc0(%rsp)
+   1718a:      	leaq	0x48(%rsp), %rdi
+   1718f:      	leaq	0x88(%rsp), %rsi
+   17197:      	movl	$0x40, %edx
+   1719c:      	callq	0x558c0 <memcpy@plt>
+   171a1:      	leaq	0x108(%rsp), %rdi
+   171a9:      	leaq	0x48(%rsp), %rsi
+   171ae:      	movl	$0x40, %edx
+   171b3:      	callq	0x558c0 <memcpy@plt>
+   171b8:      	leaq	0xc8(%rsp), %rdi
+   171c0:      	leaq	0x108(%rsp), %rsi
+   171c8:      	callq	0x161e0 <core::hint::black_box::<vlib::Big>>
+   171cd:      	leaq	0x148(%rsp), %rdi
+   171d5:      	leaq	0xc8(%rsp), %rsi
+   171dd:      	movl	$0x40, %edx
+   171e2:      	callq	0x558c0 <memcpy@plt>
+   171e7:      	leaq	0x148(%rsp), %rdi
+   171ef:      	callq	*0x4190b(%rip)          # 0x58b00 <writev+0x58b00>
+   171f5:      	movq	%rax, (%rsp)
+   171f9:      	leaq	0x188(%rsp), %rdi
+   17201:      	leaq	0xc8(%rsp), %rsi
+   17209:      	movl	$0x40, %edx
+   1720e:      	callq	0x558c0 <memcpy@plt>
+   17213:      	leaq	0x188(%rsp), %rdi
+   1721b:      	callq	*0x418df(%rip)          # 0x58b00 <writev+0x58b00>
+   17221:      	movq	%rax, %rcx
+   17224:      	movq	(%rsp), %rax
+   17228:      	addq	%rcx, %rax
+   1722b:      	addq	$0x1c8, %rsp            # imm = 0x1C8
+   17232:      	retq
+   17233:      	leaq	0x3f80e(%rip), %rdi     # 0x56a48 <writev+0x56a48>
+   1723a:      	callq	*0x41888(%rip)          # 0x58ac8 <writev+0x58ac8>
+### B0_lib0_bin0 probe_cbig
+0000000000016e70 <probe_cbig>:
+   16e70:      	subq	$0x118, %rsp            # imm = 0x118
+   16e77:      	movq	%rdx, 0x80(%rsp)
+   16e7f:      	movq	%rdi, 0x88(%rsp)
+   16e87:      	movq	%rdi, 0x90(%rsp)
+   16e8f:      	leaq	0x98(%rsp), %rdi
+   16e97:      	movl	$0x40, %edx
+   16e9c:      	callq	0x558c0 <memcpy@plt>
+   16ea1:      	movq	0x80(%rsp), %rsi
+   16ea9:      	leaq	0xd8(%rsp), %rdi
+   16eb1:      	movl	$0x40, %edx
+   16eb6:      	callq	0x558c0 <memcpy@plt>
+   16ebb:      	movq	0x88(%rsp), %rdi
+   16ec3:      	movups	0xd8(%rsp), %xmm0
+   16ecb:      	movups	0xe8(%rsp), %xmm1
+   16ed3:      	movups	0xf8(%rsp), %xmm2
+   16edb:      	movups	0x108(%rsp), %xmm3
+   16ee3:      	movq	%rsp, %rax
+   16ee6:      	movups	%xmm3, 0x70(%rax)
+   16eea:      	movups	%xmm2, 0x60(%rax)
+   16eee:      	movups	%xmm1, 0x50(%rax)
+   16ef2:      	movups	%xmm0, 0x40(%rax)
+   16ef6:      	movups	0x98(%rsp), %xmm0
+   16efe:      	movups	0xa8(%rsp), %xmm1
+   16f06:      	movups	0xb8(%rsp), %xmm2
+   16f0e:      	movups	0xc8(%rsp), %xmm3
+   16f16:      	movups	%xmm3, 0x30(%rax)
+   16f1a:      	movups	%xmm2, 0x20(%rax)
+   16f1e:      	movups	%xmm1, 0x10(%rax)
+   16f22:      	movups	%xmm0, (%rax)
+   16f25:      	movq	0x41b6c(%rip), %rax     # 0x58a98 <writev+0x58a98>
+   16f2c:      	callq	*%rax
+   16f2e:      	movq	0x90(%rsp), %rax
+   16f36:      	addq	$0x118, %rsp            # imm = 0x118
+   16f3d:      	retq
+   16f3e:      	int3
+   16f3f:      	int3
+### B0_lib0_bin0 probe_local_ref
+0000000000016f90 <probe_local_ref>:
+   16f90:      	subq	$0x18, %rsp
+   16f94:      	movq	%rdi, 0x8(%rsp)
+   16f99:      	movq	%rsi, 0x10(%rsp)
+   16f9e:      	leaq	0x8(%rsp), %rdi
+   16fa3:      	leaq	0x10(%rsp), %rsi
+   16fa8:      	callq	0x16ca0 <vbin::local_ref>
+   16fad:      	addq	$0x18, %rsp
+   16fb1:      	retq
+   16fb2:      	int3
+   16fb3:      	int3
+   16fb4:      	int3
+   16fb5:      	int3
+   16fb6:      	int3
+   16fb7:      	int3
+   16fb8:      	int3
+   16fb9:      	int3
+   16fba:      	int3
+   16fbb:      	int3
+   16fbc:      	int3
+   16fbd:      	int3
+   16fbe:      	int3
+   16fbf:      	int3

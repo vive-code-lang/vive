@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// D1: a const reference returned from a function outlives the temporaries it refers to.
+#include <algorithm>
+#include <cstdio>
+int main() { const int& r = std::max(1, 2); std::printf("r=%d\n", r); return 0; }

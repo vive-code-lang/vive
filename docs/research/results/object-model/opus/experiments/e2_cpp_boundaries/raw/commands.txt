@@ -1,0 +1,44 @@
+$ clang++ -O2 -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/callee.o
+$ clang++ -O2 -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/same.o
+$ clang++ -O2 -c main.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/main.o
+$ clang++ -O2 $EXPERIMENT_ROOT/build/e2/clang++-O2/main.o $EXPERIMENT_ROOT/build/e2/clang++-O2/same.o $EXPERIMENT_ROOT/build/e2/clang++-O2/callee.o -o $EXPERIMENT_ROOT/build/e2/clang++-O2/static.exe
+$ clang++ -O2 -fPIC -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/libcallee.so
+$ clang++ -O2 -fPIC -fno-semantic-interposition -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/libcallee_nosi.so
+$ clang++ -O2 $EXPERIMENT_ROOT/build/e2/clang++-O2/main.o $EXPERIMENT_ROOT/build/e2/clang++-O2/same.o -L$EXPERIMENT_ROOT/build/e2/clang++-O2 -lcallee -Wl,-rpath,$EXPERIMENT_ROOT/build/e2/clang++-O2 -o $EXPERIMENT_ROOT/build/e2/clang++-O2/dyn.exe
+$ clang++ -O2 -flto -c main.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/main.bc
+$ clang++ -O2 -flto -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/same.bc
+$ clang++ -O2 -flto -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O2/callee.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-link $EXPERIMENT_ROOT/build/e2/clang++-O2/main.bc $EXPERIMENT_ROOT/build/e2/clang++-O2/same.bc $EXPERIMENT_ROOT/build/e2/clang++-O2/callee.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O2/all.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/opt -passes=internalize,lto<O2> -internalize-public-api-list=main $EXPERIMENT_ROOT/build/e2/clang++-O2/all.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O2/lto.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/llc -O2 -filetype=obj -relocation-model=pic $EXPERIMENT_ROOT/build/e2/clang++-O2/lto.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O2/lto.o
+$ clang++ $EXPERIMENT_ROOT/build/e2/clang++-O2/lto.o -o $EXPERIMENT_ROOT/build/e2/clang++-O2/lto.exe
+$ clang++ -O3 -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/callee.o
+$ clang++ -O3 -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/same.o
+$ clang++ -O3 -c main.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/main.o
+$ clang++ -O3 $EXPERIMENT_ROOT/build/e2/clang++-O3/main.o $EXPERIMENT_ROOT/build/e2/clang++-O3/same.o $EXPERIMENT_ROOT/build/e2/clang++-O3/callee.o -o $EXPERIMENT_ROOT/build/e2/clang++-O3/static.exe
+$ clang++ -O3 -fPIC -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/libcallee.so
+$ clang++ -O3 -fPIC -fno-semantic-interposition -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/libcallee_nosi.so
+$ clang++ -O3 $EXPERIMENT_ROOT/build/e2/clang++-O3/main.o $EXPERIMENT_ROOT/build/e2/clang++-O3/same.o -L$EXPERIMENT_ROOT/build/e2/clang++-O3 -lcallee -Wl,-rpath,$EXPERIMENT_ROOT/build/e2/clang++-O3 -o $EXPERIMENT_ROOT/build/e2/clang++-O3/dyn.exe
+$ clang++ -O3 -flto -c main.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/main.bc
+$ clang++ -O3 -flto -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/same.bc
+$ clang++ -O3 -flto -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/clang++-O3/callee.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-link $EXPERIMENT_ROOT/build/e2/clang++-O3/main.bc $EXPERIMENT_ROOT/build/e2/clang++-O3/same.bc $EXPERIMENT_ROOT/build/e2/clang++-O3/callee.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O3/all.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/opt -passes=internalize,lto<O3> -internalize-public-api-list=main $EXPERIMENT_ROOT/build/e2/clang++-O3/all.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O3/lto.bc
+$ $RUSTUP_HOME/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/llc -O3 -filetype=obj -relocation-model=pic $EXPERIMENT_ROOT/build/e2/clang++-O3/lto.bc -o $EXPERIMENT_ROOT/build/e2/clang++-O3/lto.o
+$ clang++ $EXPERIMENT_ROOT/build/e2/clang++-O3/lto.o -o $EXPERIMENT_ROOT/build/e2/clang++-O3/lto.exe
+$ g++ -O2 -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/callee.o
+$ g++ -O2 -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/same.o
+$ g++ -O2 -c main.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/main.o
+$ g++ -O2 $EXPERIMENT_ROOT/build/e2/g++-O2/main.o $EXPERIMENT_ROOT/build/e2/g++-O2/same.o $EXPERIMENT_ROOT/build/e2/g++-O2/callee.o -o $EXPERIMENT_ROOT/build/e2/g++-O2/static.exe
+$ g++ -O2 -fPIC -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/libcallee.so
+$ g++ -O2 -fPIC -fno-semantic-interposition -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/libcallee_nosi.so
+$ g++ -O2 $EXPERIMENT_ROOT/build/e2/g++-O2/main.o $EXPERIMENT_ROOT/build/e2/g++-O2/same.o -L$EXPERIMENT_ROOT/build/e2/g++-O2 -lcallee -Wl,-rpath,$EXPERIMENT_ROOT/build/e2/g++-O2 -o $EXPERIMENT_ROOT/build/e2/g++-O2/dyn.exe
+$ g++ -O2 -flto main.cpp same_unit.cpp callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O2/lto.exe
+$ g++ -O3 -c callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/callee.o
+$ g++ -O3 -c same_unit.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/same.o
+$ g++ -O3 -c main.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/main.o
+$ g++ -O3 $EXPERIMENT_ROOT/build/e2/g++-O3/main.o $EXPERIMENT_ROOT/build/e2/g++-O3/same.o $EXPERIMENT_ROOT/build/e2/g++-O3/callee.o -o $EXPERIMENT_ROOT/build/e2/g++-O3/static.exe
+$ g++ -O3 -fPIC -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/libcallee.so
+$ g++ -O3 -fPIC -fno-semantic-interposition -shared callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/libcallee_nosi.so
+$ g++ -O3 $EXPERIMENT_ROOT/build/e2/g++-O3/main.o $EXPERIMENT_ROOT/build/e2/g++-O3/same.o -L$EXPERIMENT_ROOT/build/e2/g++-O3 -lcallee -Wl,-rpath,$EXPERIMENT_ROOT/build/e2/g++-O3 -o $EXPERIMENT_ROOT/build/e2/g++-O3/dyn.exe
+$ g++ -O3 -flto main.cpp same_unit.cpp callee.cpp -o $EXPERIMENT_ROOT/build/e2/g++-O3/lto.exe

@@ -1,0 +1,59 @@
+# Tool versions recorded 2026-11-04T02:32:30Z
+
+$ rustc -vV   (rustup default: stable)
+rustc 1.87.0 (17067e9ac 2025-05-09)
+binary: rustc
+commit-hash: 17067e9ac6d7ecb70e50f92c1944e545188d2359
+commit-date: 2025-05-09
+host: x86_64-unknown-linux-gnu
+release: 1.87.0
+LLVM version: 20.1.1
+
+$ rustup run 1.98.0 rustc -vV
+rustc 1.98.0 (88d9e12ae 2026-08-18)
+binary: rustc
+commit-hash: 88d9e12ae178fab0fb5cc050a94da85685d449ea
+commit-date: 2026-08-18
+host: x86_64-unknown-linux-gnu
+release: 1.98.0
+LLVM version: 22.1.8
+
+$ opt --version (rust 1.98 llvm-tools)
+LLVM (http://llvm.org/):
+  LLVM version 22.1.8-rust-1.98.0-stable
+  Optimized build.
+
+$ llvm-objdump --version | head -2
+LLVM (http://llvm.org/):
+  LLVM version 22.1.8-rust-1.98.0-stable
+
+$ clang --version
+clang version 18.1.8
+Target: x86_64-pc-linux-gnu
+
+$ gcc --version
+gcc (GCC) 14.2.1 20240910
+
+$ objdump --version
+GNU objdump (GNU Binutils) 2.43.0
+
+$ go version
+go version go1.26.1 linux/amd64
+
+$ uname -a
+Linux Sushi 6.18.54.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct  6 19:13:07 UTC 2026 x86_64 GNU/Linux
+
+$ rustup target list --installed (stable)
+wasm32-unknown-unknown
+x86_64-unknown-linux-gnu
+
+$ ls 1.98.0 rustlib targets
+aarch64-apple-darwin
+multirust-config.toml
+rust-installer-version
+wasm32-unknown-unknown
+wasm32-wasip1
+x86_64-pc-windows-msvc
+x86_64-unknown-linux-gnu
+
+Not available locally: swift, swiftc, mojo, ocaml/oxcaml, lean (Vive Core not built; no large builds per instructions).

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); B=$ROOT/build/e6; RAW=$HERE/raw; mkdir -p "$B" "$RAW"
+export GOCACHE=$B/gocache GOTOOLCHAIN=local GOPROXY=off GOFLAGS="-mod=mod -buildvcs=false" GOPATH=$B/gopath
+cd "$HERE"
+for V in A B; do
+  cp p/p.go.$V p/p.go
+  {
+    echo "### version $V   ($(go version))"
+    echo "\$ go build -gcflags='e6/...=-m' -o $B/e6_$V ."
+    go build -gcflags='e6/...=-m' -o $B/e6_$V . 2>&1 | grep -vE 'inlining call to fmt|can inline main|\.\.\. argument'
+    echo "--- run"; $B/e6_$V; echo "exit=$?"
+    echo "--- export data of e6/p (sha256 of the compiler's export file)"
+    f=$(go list -export -f '{{.Export}}' e6/p); sha256sum "$f" | cut -c1-16
+  } > "$RAW/version_$V.log" 2>&1
+done
+rm -f p/p.go

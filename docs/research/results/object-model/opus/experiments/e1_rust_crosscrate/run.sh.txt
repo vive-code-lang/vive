@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# E1: Rust cross-crate generics / inlining / LTO / ABI. Uses rustc directly (no Cargo).
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+B=$ROOT/build/e1            # temporary compiled artifacts (deleted at the end of the study)
+RAW=$HERE/raw
+RUSTC="rustup run 1.98.0 rustc"
+TB=$HOME/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin
+OBJDUMP=$TB/llvm-objdump
+mkdir -p "$B" "$RAW"
+PROBES="probe_generic_u64 probe_generic_ref_u64 probe_plain probe_hint probe_never probe_nonleaf probe_ref probe_big probe_big_ref probe_sum_twice probe_sum_mut_twice probe_cbig probe_local_ref"
+variant() { # name libflags binflags
+  local n=$1 lf=$2 bf=$3 d=$B/$1
+  rm -rf "$d"; mkdir -p "$d"
+  {
+    echo "### variant $n"; echo "lib flags: $lf"; echo "bin flags: $bf"
+    echo "\$ $RUSTC --edition 2021 --crate-type rlib --crate-name vlib $lf src/vlib.rs -o $d/libvlib.rlib"
+    (cd "$HERE" && $RUSTC --edition 2021 --crate-type rlib --crate-name vlib $lf src/vlib.rs -o "$d/libvlib.rlib") 2>&1
+    echo "\$ $RUSTC --edition 2021 --crate-type bin --crate-name vbin $bf --extern vlib=$d/libvlib.rlib src/vbin.rs -o $d/vbin"
+    (cd "$HERE" && $RUSTC --edition 2021 --crate-type bin --crate-name vbin $bf --extern vlib="$d/libvlib.rlib" src/vbin.rs -o "$d/vbin") 2>&1
+    echo "--- run output"; "$d/vbin"; echo "exit=$?"
+    echo "--- expected"; grep -v '^#' "$HERE/EXPECTED.txt"
+    echo "--- diff (empty = match)"; diff <("$d/vbin") <(grep -v '^#' "$HERE/EXPECTED.txt") && echo "MATCH"
+    echo "--- vlib symbols linked into vbin (demangled)"; nm -C "$d/vbin" | grep -E 'vlib' | sort -k3
+    echo "--- size of vbin text"; size "$d/vbin"
+  } > "$RAW/$n.log" 2>&1
+  readelf -rW "$d/vbin" > "$RAW/$n.relocs.txt"
+  nm -n "$d/vbin" > "$RAW/$n.nm.txt"
+  for p in $PROBES; do
+    { echo "### $n $p"; $OBJDUMP -d --no-show-raw-insn --demangle --disassemble-symbols=$p "$d/vbin" | sed -n '/^[0-9a-f]* <'$p'>:/,/^$/p'; } >> "$RAW/$n.asm.txt"
+  done
+}
+: > "$RAW/commands.txt"
+variant B0_lib0_bin0        "-C opt-level=0"                         "-C opt-level=0"
+variant B1_lib3_bin3        "-C opt-level=3"                         "-C opt-level=3"
+variant B2_lib3inc_bin3     "-C opt-level=3 -C incremental=$B/inc"   "-C opt-level=3"
+variant B3_lib0_bin3        "-C opt-level=0"                         "-C opt-level=3"
+variant B4_lib3_bin3_fatlto "-C opt-level=3"                         "-C opt-level=3 -C lto=fat"
+variant B5_lib3_bin3_cgu1   "-C opt-level=3"                         "-C opt-level=3 -C codegen-units=1"
+# LLVM IR of the downstream crate (declarations carry attributes imported from vlib metadata)
+d=$B/ir; rm -rf "$d"; mkdir -p "$d"
+(cd "$HERE" && $RUSTC --edition 2021 --crate-type rlib --crate-name vlib -C opt-level=3 src/vlib.rs -o "$d/libvlib.rlib" --emit=link,llvm-ir="$d/vlib.ll")
+(cd "$HERE" && $RUSTC --edition 2021 --crate-type bin --crate-name vbin -C opt-level=3 -C codegen-units=1 --extern vlib="$d/libvlib.rlib" src/vbin.rs --emit=llvm-ir="$d/vbin.ll")
+grep -E '^(define|declare)' "$d/vlib.ll" | grep -E 'add_u64_ref|add_big|sum_big|vlib_add_cbig|add_u64_never' > "$RAW/ir_vlib_signatures.txt"
+grep -E '^(define|declare)' "$d/vbin.ll" | grep -E 'vlib|local_ref|probe_' > "$RAW/ir_vbin_signatures.txt"
+cp "$d/vlib.ll" "$RAW/vlib.O3.ll"
+echo done

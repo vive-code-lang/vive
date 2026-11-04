@@ -1,0 +1,13 @@
+Vive
+Copyright 2026 Vive contributors
+https://github.com/vive-code-lang/vive
+
+Original Vive contributions, including the independently authored experiment
+controls and curation notes, use Apache-2.0 WITH LLVM-exception. See LICENSE.
+Contributors retain copyright in their respective contributions.
+
+Historical compiler diagnostics and generated IR/disassembly retain applicable
+upstream notices. This packet contains no compiler/runtime binary, font,
+third-party documentation archive or upstream source-tree import.
+
+This notice is informational and does not modify the license terms.

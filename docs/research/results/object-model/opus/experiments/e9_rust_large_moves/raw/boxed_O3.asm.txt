@@ -1,0 +1,17 @@
+### opt-level=3 moves::boxed
+0000000000018170 <_RNvCsbR8ZyECuGJf_5moves5boxed>:
+   18170:      	pushq	%rax
+   18171:      	callq	*0x430d1(%rip)          # 0x5b248 <writev+0x5b248>
+   18177:      	movl	$0x400000, %edi         # imm = 0x400000
+   1817c:      	movl	$0x1, %esi
+   18181:      	callq	*0x430c9(%rip)          # 0x5b250 <writev+0x5b250>
+   18187:      	testq	%rax, %rax
+   1818a:      	je	0x181a0 <_RNvCsbR8ZyECuGJf_5moves5boxed+0x30>
+   1818c:      	movl	$0x400000, %edx         # imm = 0x400000
+   18191:      	movq	%rax, %rdi
+   18194:      	movl	$0x7, %esi
+   18199:      	popq	%rax
+   1819a:      	jmpq	*0x43100(%rip)          # 0x5b2a0 <writev+0x5b2a0>
+   181a0:      	movl	$0x1, %edi
+   181a5:      	movl	$0x400000, %esi         # imm = 0x400000
+   181aa:      	callq	*0x430d0(%rip)          # 0x5b280 <writev+0x5b280>

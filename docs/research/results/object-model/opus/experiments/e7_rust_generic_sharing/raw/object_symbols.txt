@@ -1,0 +1,12 @@
+### O0 e7 object symbols for work (own definition 'T/t' vs undefined 'U')
+                 U _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1
+-- mangled in final binary:
+0000000000015e60 T _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1
+-- mangled in libc1.rlib:
+0000000000000000 T _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1
+### O3 e7 object symbols for work (own definition 'T/t' vs undefined 'U')
+                 U _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1
+-- mangled in final binary:
+0000000000015200 T _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1
+-- mangled in libc1.rlib:
+0000000000000000 T _RINvCslc622FDv2ro_4vgen4workmECs41KMbbgLCGz_2c1

@@ -1,0 +1,13 @@
+Written 2026-11-04 UTC before any compilation of this directory.
+
+Question: when a pointee is address-sensitive, which enclosing types inherit the restriction? Hypothesis (Rust's
+auto-trait rule, used as a precedent, not as Vive's design): inline containment propagates !Unpin; containment
+through an owning handle (Box, Pin<Box>) or a reference does not. A record holding a pinned handle can move
+while the pointee stays put.
+
+unpin_ok.rs (--edition 2021), rustc 1.87.0 and 1.98.0 at opt-level 0 and 3: compiles, exits 0 and prints exactly
+handle types are Unpin; pointee unchanged after moving the record=true; value=7
+
+reject_inline_pinned.rs (--edition 2021): rejected with error[E0277]. Predicted first line:
+error[E0277]: `PhantomPinned` cannot be unpinned
+(the exact wording is the compiler's; a different E0277 wording is recorded as a wording miss only.)

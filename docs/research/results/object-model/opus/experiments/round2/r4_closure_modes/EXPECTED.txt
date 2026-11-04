@@ -1,0 +1,19 @@
+Written 2026-11-04 UTC before any compilation of this directory.
+
+Question: can ownership "modes" of uses inside a body change type-level acceptance elsewhere? Hypothesis: yes
+for higher-order code. A closure's callable capability (Fn vs FnOnce) is inferred from whether its body consumes a
+capture; that capability is checked against the callee's bound. The data types (String, usize) are unchanged.
+
+closure_ok.rs (--edition 2021), rustc 1.87.0 and 1.98.0 at opt-level 0 and 3: prints exactly
+borrowing closure is Fn: 6
+
+reject_fnonce.rs (--edition 2021): rejected with error[E0525]. Predicted first line:
+error[E0525]: expected a closure that implements the `Fn` trait, but this closure only implements `FnOnce`
+
+--- Addendum written 2026-11-04 UTC after run 1, before run 2 (original prediction above left unchanged) ---
+Run 1 MISS: reject_fnonce.rs was rejected, but with error[E0507] ("cannot move out of `s`, a captured variable in an
+`Fn` closure"), not E0525, on both rustc 1.87.0 and 1.98.0. Explanation (hypothesis): a closure written directly as
+the argument takes its kind from the callee's expected bound F: Fn, which flows backward; the consuming body is then
+checked against that kind. New variant reject_fnonce_let.rs binds the closure to a local first, so its kind is
+inferred from the body alone. Prediction for run 2, both toolchains:
+error[E0525]: expected a closure that implements the `Fn` trait, but this closure only implements `FnOnce`

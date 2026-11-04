@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); B=$ROOT/build/e4; RAW=$HERE/raw; mkdir -p "$B" "$RAW"
+cd "$HERE/src"; : > $RAW/commands.txt
+for T in x86_64-linux-gnu aarch64-linux-gnu riscv64-linux-gnu wasm32-unknown-unknown; do
+  echo "\$ clang --target=$T -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c" >> $RAW/commands.txt
+  clang --target=$T -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c -o $B/structs.$T.ll 2>>$RAW/commands.txt
+  clang --target=$T -O2 -ffreestanding -fno-stack-protector -S structs.c -o $RAW/structs.$T.s 2>>$RAW/commands.txt
+  { echo "### $T"; grep -E '^(define|declare)' $B/structs.$T.ll | sed 's/ local_unnamed_addr//; s/ #[0-9]*\( {\)\?$//'; } >> $RAW/c_signatures.txt
+done
+R="rustup run 1.98.0 rustc --edition 2021 --crate-type lib -C opt-level=3 -C panic=abort"
+for T in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown; do
+  echo "\$ $R --target $T --emit=llvm-ir,asm rabi.rs" >> $RAW/commands.txt
+  $R --target $T --emit=llvm-ir=$B/rabi.$T.ll,asm=$RAW/rabi.$T.s rabi.rs 2>>$RAW/commands.txt
+  { echo "### $T"; grep -E '^define' $B/rabi.$T.ll | sed -E 's/@_R[A-Za-z0-9_]*4rabi[0-9]+/@/; s/ unnamed_addr//; s/ #[0-9]+ \{$//'; } >> $RAW/rust_signatures.txt
+done

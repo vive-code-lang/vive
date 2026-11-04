@@ -1,0 +1,11 @@
+late  staged    1+2 ok=1 result=3
+late  staged    M+1 ok=0 result=57005
+late  forwarded 1+2 ok=1 result=3
+late  forwarded M+1 ok=0 result=57005
+early staged    1+2 ok=1 result=3
+early staged    M+1 ok=0 result=57005
+early forwarded 1+2 ok=1 result=3
+early forwarded M+1 ok=0 result=0
+carried 1+2 ok=1 value=3
+carried M+1 ok=0 value=0
+wrapping M+1 = 0

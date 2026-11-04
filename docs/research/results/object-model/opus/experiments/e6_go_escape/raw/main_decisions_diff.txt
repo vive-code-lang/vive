@@ -1,0 +1,17 @@
+1c1
+< $ go tool compile -p main -importcfg importcfg_A -m=2 -o main_A.a main_noimport.go
+---
+> $ go tool compile -p main -importcfg importcfg_B -m=2 -o main_B.a main_noimport.go
+8a9,13
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:23: x escapes to heap in useAdd:
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:23:   flow: {heap} ← &x:
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:23:     from &x (address-of) at $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:51
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:23:     from p.Add(&x, &y) (call parameter) at $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:50
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:7:23: moved to heap: x
+13a19,22
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29: x escapes to heap in main:
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29:   flow: {heap} ← &x:
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29:     from &x (address-of) at $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29:     from p.Add(&x, &y) (call parameter) at $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29
+17a27
+> $EXPERIMENT_ROOT/experiments/e6_go_escape/main_noimport.go:11:29: moved to heap: x

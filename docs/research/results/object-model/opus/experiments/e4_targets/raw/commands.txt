@@ -1,0 +1,8 @@
+$ clang --target=x86_64-linux-gnu -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c
+$ clang --target=aarch64-linux-gnu -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c
+$ clang --target=riscv64-linux-gnu -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c
+$ clang --target=wasm32-unknown-unknown -O2 -ffreestanding -fno-stack-protector -S -emit-llvm structs.c
+$ rustup run 1.98.0 rustc --edition 2021 --crate-type lib -C opt-level=3 -C panic=abort --target x86_64-unknown-linux-gnu --emit=llvm-ir,asm rabi.rs
+$ rustup run 1.98.0 rustc --edition 2021 --crate-type lib -C opt-level=3 -C panic=abort --target aarch64-apple-darwin --emit=llvm-ir,asm rabi.rs
+$ rustup run 1.98.0 rustc --edition 2021 --crate-type lib -C opt-level=3 -C panic=abort --target x86_64-pc-windows-msvc --emit=llvm-ir,asm rabi.rs
+$ rustup run 1.98.0 rustc --edition 2021 --crate-type lib -C opt-level=3 -C panic=abort --target wasm32-unknown-unknown --emit=llvm-ir,asm rabi.rs

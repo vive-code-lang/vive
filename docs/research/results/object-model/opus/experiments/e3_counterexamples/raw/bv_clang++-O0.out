@@ -1,0 +1,8 @@
+C1 same_ref(x,x)=1 same_val(x,x)=0
+C2 write_then_read_ref(x,x)=7 write_then_read_val(y,y)=1
+C3 observe_ref=2 caller_hits_after_ref=2 observe_val=2 caller_hits_after_val=0
+C4 read_around_ref=12 read_around_val=11
+C5 b=rotate(b)=[2,3,4,5,6,7,8,1]
+C5 rotate_into(&d,&d)=[2,3,4,5,6,7,8,2]
+C6 tag_ref(x)==&x: 1
+C7 byte_sum(0x01020304)=10

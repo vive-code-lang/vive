@@ -1,0 +1,104 @@
+{
+  "scope": "Root editorial integration of supplied independent controls;original candidates remain private and unchanged",
+  "source_manifest_sha256": "0f2258af2e9ad3746643da5842e22858b2517a16ee204051eda10267be6c1b84",
+  "editorial_changes": [
+    {
+      "path": "README.md",
+      "before_sha256": "f7c2e63faf2567d392d93fad06b7cc4d67c87a5bbd12bd5f30b99055e37809e3",
+      "after_sha256": "3162607138d2fe8f143cda3454176b859e014a3750086e758aaff088aa304100",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/README.historical.md",
+      "before_sha256": "1c68a348c3fbca0742adc138a9ec076ff10e99f18db70ee9c3ba4ecf371107c9",
+      "after_sha256": "5891efe5a449712c9a7533c30ec40af273808fc5406d2449a98ecc964b24268b",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e1_rust_crosscrate/RESULTS.historical.md",
+      "before_sha256": "2fdb98022f52f75eff89627f69c06d2cb81725949b671a75f6331f35d2122856",
+      "after_sha256": "b5c77243fb9e4e1ff60cf444b0f90e9043af4ebadabeca141f80ce712d045f74",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e2_cpp_boundaries/RESULTS.historical.md",
+      "before_sha256": "90271d5b3ff1d76863514a862ed90ff699ab769a2ce4a06424aca82788fc44dd",
+      "after_sha256": "42c6c5f3afbe3d9368f50b1248d41140cb2e9b4ea9bf62cda6e7c66e3c3e184f",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e3_counterexamples/RESULTS.historical.md",
+      "before_sha256": "201ba93df0d0aea19812af2d4c4f7d107cd8f2815d01389ce8b2a92a26ec982b",
+      "after_sha256": "10019194d38d945847a007daff681933b498636015c27831862877a3fb9f01bb",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e4_targets/RESULTS.historical.md",
+      "before_sha256": "f5bb2bbe4378328d6fa5cdb5163a5bb63091bafcf98d9be3bda311f73fc386a4",
+      "after_sha256": "6fd7a211a97cb4b6487152eeffd862c1fb492abc28ec1a2ca2fd34c6e08aa363",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e5_llvm_capture_lattice/RESULTS.historical.md",
+      "before_sha256": "838f62ae9723b99334156302f9ba5fa48444b251788fad512859930bb82d0ecb",
+      "after_sha256": "44a8e457705fd1af80bf42b4e766486ab8b8ab732b4d005ea7ef3fd3f368587e",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e6_go_escape/RESULTS.historical.md",
+      "before_sha256": "bd321a99df9ccb9dad561b4462f79fc5456dfb487c2d261b920ff4c9fcb5c7d4",
+      "after_sha256": "84327826d9d8f327e8d252fe9e11defc98225e217c6e7025f4ff6cd785725055",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e7_rust_generic_sharing/RESULTS.historical.md",
+      "before_sha256": "654e1066d55592972d3a09089d7169f484d4c720972470ee1f7c7d62ba28eb79",
+      "after_sha256": "b324e712ac429089b94f2aab89ef357fb0e166a4957cc1320c772957f9967d8a",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e8_flow_sensitive_address/RESULTS.historical.md",
+      "before_sha256": "438c48a6d78a14be2a81b33394ef611309fb9c8930fb4c27b327ed8fa681b877",
+      "after_sha256": "ba9aa773011a54324bc904535eb2eda27db035a51d97fc75c78144ee619793f8",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/e9_rust_large_moves/RESULTS.historical.md",
+      "before_sha256": "49936cea11d32f42912c2940ae1aa2352c0741ab0038e76860f1c657c4bb2be2",
+      "after_sha256": "2a37d9bad4b624deed088607f9b59849efc50d9db641eb565b85d5d82ef7882f",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/round2/README.historical.md",
+      "before_sha256": "c367e65cb63bcd1dd649a257a6c86adb2b6dd7c308d566a998aff70727ba1c59",
+      "after_sha256": "a40c4081e8f034ef6b6ac5031bbc8c4abc2de764a35f6f05ebea6b1ff22f3470",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/round2/r1_footprint/RESULTS.historical.md",
+      "before_sha256": "cf21573d502a900ef0f7abb6aba488a89cc1d4877d0d8816e4e4a09fd2b83683",
+      "after_sha256": "b2ae430acbc90ab5a61844719f37885390802ad974921b3d984cb1b7e3576b5e",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/round2/r2_pin_composition/RESULTS.historical.md",
+      "before_sha256": "fc0e189a8ee2478f0c74e0f9840fd58e2e9aef60826aaba2dfe72f31d49a3537",
+      "after_sha256": "4435350430f79252614c5f3ef5630f5bb7f74ace28f84a68c6b1b5a1afe5dd18",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/round2/r3_output_commit/RESULTS.historical.md",
+      "before_sha256": "d07c2b59e93207eac7758e9a12ccd47acd3cc1ec8b180aa9bc777a9fd27c2af8",
+      "after_sha256": "3a6d6a2b7a487334c4d5625cd25bb080c7ae0eac3ceb43b3cd709882f11f1400",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    },
+    {
+      "path": "experiments/round2/r4_closure_modes/RESULTS.historical.md",
+      "before_sha256": "c682bbb1164a7edc92252d28fa13a1be15a0c96f206955e9634a5eb705e8c39c",
+      "after_sha256": "08a62eb4b7f617a48a39d62d36df0a3a07b8879a9d3c8cc6adea861561287b4d",
+      "reason": "Root publication status/editorial qualification;not new experiment evidence"
+    }
+  ],
+  "language_defaults_changed": false,
+  "joint_verdict_claimed": false
+}

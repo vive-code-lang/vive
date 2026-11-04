@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fallback: the local GOROOT cannot build internal/abi (stray map_swiss.go), so link/run is impossible.
+# Compile-only with `go tool compile`: p, then main against p's export data.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); B=$ROOT/build/e6c; RAW=$HERE/raw; mkdir -p "$B"
+export GOCACHE=$ROOT/build/e6/gocache GOTOOLCHAIN=local GOPROXY=off
+cd "$HERE"
+for V in A B; do
+  {
+    echo "### version $V ($(go version))"
+    echo "\$ go tool compile -p e6/p -m=2 -o p_$V.a p/p.go.$V   (copied to p.go)"
+    cp p/p.go.$V $B/p.go
+    go tool compile -p e6/p -m=2 -o $B/p_$V.a $B/p.go 2>&1 | sed "s#$B/##"
+    echo "packagefile e6/p=$B/p_$V.a" > $B/importcfg_$V
+    echo "\$ go tool compile -p main -importcfg importcfg_$V -m=2 -o main_$V.a main_noimport.go"
+    go tool compile -p main -importcfg $B/importcfg_$V -m=2 -o $B/main_$V.a main_noimport.go 2>&1
+    echo "--- sha256 prefix of p_$V.a (contains export data)"; sha256sum $B/p_$V.a | cut -c1-16
+  } > "$RAW/compile_$V.log" 2>&1
+done
+diff <(grep -E 'main_noimport' $RAW/compile_A.log) <(grep -E 'main_noimport' $RAW/compile_B.log) > $RAW/main_decisions_diff.txt

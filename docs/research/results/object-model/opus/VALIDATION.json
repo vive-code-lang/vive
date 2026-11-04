@@ -1,0 +1,34 @@
+{
+  "kind": "curation integrity and saved-text comparison only; no experiment execution",
+  "original_text_hashes_unchanged": 177,
+  "curated_hashes_verified": 177,
+  "inert_ub_sources": 2,
+  "e1_variants_saved_outputs_match": 6,
+  "e2_labelled_saved_output_matches": 12,
+  "e3_valid_cpp_saved_output_matches": 4,
+  "e3_valid_rust_saved_output_matches": 2,
+  "e3_rejection_codes_retained": [
+    "E0502",
+    "E0515",
+    "E0597"
+  ],
+  "e7_revised_saved_output_matches": 4,
+  "e7_initial_logs_retained_without_complete_original_source_snapshot": 4,
+  "e9_saved_successes": 2,
+  "e9_o0_abort_preserved": true,
+  "round2_saved_runtime_matches": 20,
+  "r4_original_two_diagnostic_misses_and_two_new_variant_rejections_preserved": true,
+  "go_no_functional_run": "Confirmed retained missing-executable/GOROOT failure text; compile-only fallback separately labelled.",
+  "foreign_target_runtime": "No execution claimed; only retained compile artifacts inspected.",
+  "binaries_read_copied_or_deleted": 0,
+  "historical_runners_executed": 0,
+  "non_ub_rust_c_cpp_source_files_including_intended_rejections": 28,
+  "go_authored_source_files_compile_only": 4,
+  "identical_full_nm_payload_stored_once": "B1 and B5 source hashes match; both source records map to the B1 gzip artifact.",
+  "curation_validator_correction": {
+    "initial_check": "README links checked before MANIFEST.json was generated",
+    "result": "AssertionError: (README.md, MANIFEST.json)",
+    "repair": "Generate manifest before checking index links; no historical evidence or source changed",
+    "scope": "curation-only validation ordering mistake, not an experiment failure"
+  }
+}

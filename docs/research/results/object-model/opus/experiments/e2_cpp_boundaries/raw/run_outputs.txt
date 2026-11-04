@@ -1,0 +1,12 @@
+clang++-O2 static: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+clang++-O2 dyn: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+clang++-O2 lto: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+clang++-O3 static: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+clang++-O3 dyn: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+clang++-O3 lto: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O2 static: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O2 dyn: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O2 lto: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O3 static: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O3 dyn: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42
+g++-O3 lto: inline=42 static=42 extern=42 sep_cref=42 sep_val=42 sep_c=42 indirect=42 lib=42

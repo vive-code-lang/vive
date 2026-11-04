@@ -1,0 +1,3 @@
+# D1 and D2 are expected FAILURES under AddressSanitizer (they are undefined behaviour without it):
+# D1: "ERROR: AddressSanitizer: stack-use-after-scope"
+# D2: "ERROR: AddressSanitizer: stack-use-after-return" (needs ASAN_OPTIONS=detect_stack_use_after_return=1)

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); B=$ROOT/build/e7; RAW=$HERE/raw; mkdir -p "$B" "$RAW"
+R="rustup run 1.98.0 rustc --edition 2021"; cd "$HERE/src"
+v() { n=$1; f=$2; bf=$3; d=$B/$n; mkdir -p $d
+  { echo "### $n (deps: $f ; bin: $bf)"
+    echo "\$ $R --crate-type rlib --crate-name vgen $f vgen.rs"; $R --crate-type rlib --crate-name vgen $f vgen.rs -o $d/libvgen.rlib
+    echo "\$ $R --crate-type rlib --crate-name c1 $f --extern vgen c1.rs"; $R --crate-type rlib --crate-name c1 $f --extern vgen=$d/libvgen.rlib c1.rs -o $d/libc1.rlib
+    echo "\$ $R --crate-name e7 $bf --extern vgen --extern c1 -L $d e7.rs"; $R --crate-type bin --crate-name e7 $bf --extern vgen=$d/libvgen.rlib --extern c1=$d/libc1.rlib -L $d e7.rs -o $d/e7
+    echo "--- run"; $d/e7; diff <($d/e7) $HERE/EXPECTED.txt && echo MATCH
+    echo "--- instances of vgen::work::<u32> in the final binary (nm -C, address type name)"
+    nm -C $d/e7 | grep -E 'vgen::work'
+    echo "count_work=$(nm -C $d/e7 | grep -cE 'vgen::work::') count_work_rec=$(nm -C $d/e7 | grep -cE 'vgen::work_rec::')"
+    echo "--- exported generic instance in libc1.rlib? (nm on rlib members)"; nm -C $d/libc1.rlib 2>/dev/null | grep -E 'vgen::work' || echo "(none)"
+  } > $RAW/$n.log 2>&1; }
+v O0      "-C opt-level=0" "-C opt-level=0"
+v O3      "-C opt-level=3" "-C opt-level=3"
+v O3_lto  "-C opt-level=3" "-C opt-level=3 -C lto=fat"
+v Os      "-C opt-level=s" "-C opt-level=s"

@@ -1,0 +1,24 @@
+Written 2026-11-04 UTC before any compilation of this directory.
+
+Question: which footprint must stay unchanged during a call for "copy the argument" and "pass a pointer to the
+caller's object" to be observationally interchangeable? Hypothesis: exactly the transported (shallow) bytes.
+Storage reached through a handle field is shared by both conventions, so mutating it is convention-neutral.
+
+C program footprint.c, every compiler/level (clang 18 and gcc 14, -O0 and -O2), must print exactly:
+none    byval 1 10 1 10 | byref 1 10 1 10 | same
+shallow byval 1 10 1 10 | byref 1 10 2 10 | DIFFER
+deep    byval 1 10 1 11 | byref 1 10 1 11 | same
+
+Columns: count before, *cell before, count after callback, *cell after callback.
+"shallow": the callback mutates the caller's original holder.count (part of the copied bytes).
+"deep": the callback mutates the cell reached through the holder's pointer field (not copied).
+No undefined behaviour: const-qualified access does not promise immutability; no restrict, no lifetime violation.
+
+Rust footprint_ok.rs (--edition 2021), rustc 1.87.0 and 1.98.0 at opt-level 0 and 3, must print exactly:
+deep [1, 10, 1, 11]
+interior [1, 2]
+("deep": Rc<Cell> reached through a field of a shared borrow; "interior": a Cell stored inline in the borrowed record.)
+
+Rust reject_shallow.rs (--edition 2021): rejected with error[E0502]. Predicted first line:
+error[E0502]: cannot borrow `h.count` as mutable because it is also borrowed as immutable
+(edition-2021 closures capture the place `h.count`; if rustc names `h` instead, record that as a miss in wording only.)

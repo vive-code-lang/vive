@@ -1,0 +1,4 @@
+R1 same(&x,&x)=true same(&x,&y)=false read_frozen=1
+R2 read_around=12
+R3 b=rotate(&b)=[2, 3, 4, 5, 6, 7, 8, 1]
+# compile-fail expectations: reject_alias -> E0502; reject_escape_return -> E0515; reject_escape_thread -> E0597 (borrowed value does not live long enough) ; accept_scoped_thread prints scoped=6

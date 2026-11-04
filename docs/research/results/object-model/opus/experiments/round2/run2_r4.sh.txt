@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Round 2 R4 run 2: the let-bound closure variant only. Appends to r4_closure_modes/raw/run2.log.
+set -u
+R=$(cd "$(dirname "$0")" && pwd); B=$R/build; LOG=$R/r4_closure_modes/raw/run2.log; : > "$LOG"
+echo "# $(date -u +%FT%TZ)" >> "$LOG"
+for rc in "rustup run stable rustc" "rustup run 1.98.0 rustc"; do
+  v=$(echo "$rc" | awk '{print $3}')
+  echo "\$ $rc --edition 2021 -o $B/reject_fnonce_let.$v $R/r4_closure_modes/src/reject_fnonce_let.rs" >> "$LOG"
+  err=$($rc --edition 2021 -o "$B/reject_fnonce_let.$v" "$R/r4_closure_modes/src/reject_fnonce_let.rs" 2>&1); s=$?
+  echo "$err" >> "$LOG"; echo "[exit $s]" >> "$LOG"
+  first=$(printf '%s\n' "$err" | grep -m1 '^error')
+  if [ "$s" != 0 ] && printf '%s' "$first" | grep -q E0525; then r="REJECTED-AS-EXPECTED"; else r="UNEXPECTED (exit $s)"; fi
+  echo "$r reject_fnonce_let.$v: $first" | tee -a "$LOG"
+done

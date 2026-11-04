@@ -1,0 +1,2 @@
+REJECTED-AS-EXPECTED reject_fnonce_let.stable: error[E0525]: expected a closure that implements the `Fn` trait, but this closure only implements `FnOnce`
+REJECTED-AS-EXPECTED reject_fnonce_let.1.98.0: error[E0525]: expected a closure that implements the `Fn` trait, but this closure only implements `FnOnce`

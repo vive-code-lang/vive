@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# E2: C++ const-ref across same-unit / separate-unit / indirect / foreign / dynamic / LTO boundaries.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
+B=$ROOT/build/e2; RAW=$HERE/raw; mkdir -p "$B" "$RAW"
+TB=$HOME/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin
+cd "$HERE/src"
+log() { echo "\$ $*" >> "$RAW/commands.txt"; "$@" >> "$RAW/commands.txt" 2>&1; }
+: > "$RAW/commands.txt"
+for CXX in clang++ g++; do
+ for O in -O2 -O3; do
+  t=${CXX}${O}; d=$B/$t; mkdir -p "$d"
+  # Static executable path: three separately compiled units.
+  log $CXX $O -c callee.cpp -o $d/callee.o
+  log $CXX $O -c same_unit.cpp -o $d/same.o
+  log $CXX $O -c main.cpp -o $d/main.o
+  log $CXX $O $d/main.o $d/same.o $d/callee.o -o $d/static.exe
+  # Shared-library path (default semantic interposition behaviour of each compiler), and an explicit opt-out.
+  log $CXX $O -fPIC -shared callee.cpp -o $d/libcallee.so
+  log $CXX $O -fPIC -fno-semantic-interposition -shared callee.cpp -o $d/libcallee_nosi.so
+  log $CXX $O $d/main.o $d/same.o -L$d -lcallee -Wl,-rpath,$d -o $d/dyn.exe
+  # LTO path.
+  if [ $CXX = g++ ]; then
+    log g++ $O -flto main.cpp same_unit.cpp callee.cpp -o $d/lto.exe
+  else
+    # clang-18 bitcode linked and optimized by LLVM 22 tools; only main is kept public, as a linker would for an executable.
+    log clang++ $O -flto -c main.cpp -o $d/main.bc; log clang++ $O -flto -c same_unit.cpp -o $d/same.bc; log clang++ $O -flto -c callee.cpp -o $d/callee.bc
+    log $TB/llvm-link $d/main.bc $d/same.bc $d/callee.bc -o $d/all.bc
+    log $TB/opt -passes="internalize,lto<${O#-}>" -internalize-public-api-list=main $d/all.bc -o $d/lto.bc
+    log $TB/llc -O${O#-O} -filetype=obj -relocation-model=pic $d/lto.bc -o $d/lto.o
+    log clang++ $d/lto.o -o $d/lto.exe
+  fi
+  for e in static dyn lto; do echo "$t $e: $($d/$e.exe)" >> "$RAW/run_outputs.txt"; done
+  { for f in same.o callee.o main.o; do echo "===== $t $f"; objdump -d --no-show-raw-insn -C $d/$f | grep -v -E '^\s*$|nop'; done
+    echo "===== $t libcallee.so (default)"; objdump -d --no-show-raw-insn -C $d/libcallee.so | sed -n '/<lib_probe(int, int)>:/,/^$/p'
+    echo "===== $t libcallee_nosi.so (-fno-semantic-interposition)"; objdump -d --no-show-raw-insn -C $d/libcallee_nosi.so | sed -n '/<lib_probe(int, int)>:/,/^$/p'
+    echo "===== $t lto.exe symbols"; nm -C $d/lto.exe | grep -E ' [tT] ' | grep -E 'probe|cref|add_|lib_probe|isra|constprop|main'
+  } > "$RAW/$t.asm.txt" 2>&1
+ done
+done
+echo "--- expected"; cat "$HERE/EXPECTED.txt"

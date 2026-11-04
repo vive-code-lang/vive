@@ -1,0 +1,8 @@
+# Literal expected answers (computed by hand, independent of the compiler):
+# 40+2=42 for every u64 probe except nonleaf.
+#   rotl(40,7) = 40*128 = 5120 (no wrap). 5120 = 0x1400; 0x1400 ^ 0x9e37 = 0x8a37 = 35383. 35383+2 = 35385.
+# big: sum of w1 = 36, w2 = 360 -> 396 for big, big_ref and cbig.
+# sum_twice: seed 1 -> words 1..8 sum 36; twice = 72.
+# sum_mut_twice: callee multiplies w[0]=1 by 3 -> 38 per call (caller's b unchanged), twice = 76.
+generic=42 generic_ref=42 plain=42 hint=42 never=42 nonleaf=35385 ref=42 local_ref=42
+big_sum=396 big_ref_sum=396 cbig_sum=396 sum_twice=72 sum_mut_twice=76

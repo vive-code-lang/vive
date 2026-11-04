@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// D2: a borrowed parameter stored in a suspended coroutine frame outlives the caller's object.
+#include <coroutine>
+#include <cstdio>
+struct Task {
+  struct promise_type {
+    int v = 0;
+    Task get_return_object() { return Task{std::coroutine_handle<promise_type>::from_promise(*this)}; }
+    std::suspend_always initial_suspend() noexcept { return {}; }
+    std::suspend_always final_suspend() noexcept { return {}; }
+    void return_value(int x) { v = x; }
+    void unhandled_exception() {}
+  };
+  std::coroutine_handle<promise_type> h;
+};
+Task use_later(const int& a) { co_return a + 1; }
+__attribute__((noinline)) Task start() { int local = 41; return use_later(local); }
+int main() { Task t = start(); t.h.resume(); int r = t.h.promise().v; t.h.destroy(); std::printf("r=%d\n", r); return 0; }
