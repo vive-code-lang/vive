@@ -1,0 +1,75 @@
+{
+  "status": "passed-existing-surface-profile",
+  "source_revision": "c93f138fc262bb7899cae6755c5a46c99936fbf4",
+  "core_source_base": "f36e106b3c9227c5be184635419c639e77ed666b",
+  "fresh_tools_build": "lake build vive nativeC declarations;Lean4.19.0;all810targets completed",
+  "core_sources_unchanged_since_build_start": true,
+  "replay_input_paths": [
+    "core",
+    "surface/compiler",
+    "surface/vive",
+    "surface/tests/transitions",
+    "surface/tests/results/Reference.lean"
+  ],
+  "replay_inputs_unchanged_since_recorded_git_base": true,
+  "python_optimization": 0,
+  "case_count": 24,
+  "reference_observations": 48,
+  "native_observations": 144,
+  "native_profiles": [
+    "inline-O0",
+    "inline-O2",
+    "inline-sanitized",
+    "shared-O0",
+    "shared-O2",
+    "shared-sanitized"
+  ],
+  "source_refusals": 7,
+  "authority_refusals": 4,
+  "source_edit_controls": [
+    {
+      "id": "discard-zero-close-cause",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    }
+  ],
+  "compiler": "clang version 18.1.8",
+  "normalization": "Public receipt replaces local repository/run prefixes with $VIVE_ROOT/$RUN_ROOT;original report and full command stdout/stderr retained privately.No outcomes relabeled or rerun implied.",
+  "limits": [
+    "One opaque input transfers into the new success slot or retained input refusal slot; immediate private matching only.",
+    "No copied/stored/public owning outcomes, multiple simultaneous owners, loans or cancellation.",
+    "Instrumented synchronous provider and checked reference model, not actual database/OS execution.",
+    "Modeled Surface traps only. Core/native faults and general native correctness remain outside the gate.",
+    "Separate replay of an existing implemented Surface profile,not lowering of prospective pin/duty model instructions."
+  ]
+}
