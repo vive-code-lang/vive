@@ -111,4 +111,5 @@ def check(tmp,sanitize):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--sanitize",action="store_true")
-    with tempfile.TemporaryDirectory() as folder:check(Path(folder),parser.parse_args().sanitize)
+    with tempfile.TemporaryDirectory() as folder:
+        check(Path(folder).resolve(), parser.parse_args().sanitize)
