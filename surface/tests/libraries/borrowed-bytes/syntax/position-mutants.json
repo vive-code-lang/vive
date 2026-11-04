@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "status": "frozen-before-literal-position-implementation",
+  "holdout": {
+    "id": "intermediate",
+    "source": "module position_intermediate;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N) }\nprobe(last:N,view input:Bytes,first:N)->Reply;\npub run(view input:Bytes,first:N,last:N,mode:N)->Reply {\n  return probe(1,input[(first + 9) - 9..last],mode);\n}\n",
+    "baseline": {
+      "status": "checked"
+    },
+    "candidate": {
+      "status": "checked"
+    },
+    "observations": [
+      {
+        "id": "invalid-intermediate",
+        "entry": "run",
+        "hex": "10203040",
+        "inputs": [
+          1,
+          3,
+          1
+        ],
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "valid-intermediate",
+        "entry": "run",
+        "hex": "10203040",
+        "inputs": [
+          0,
+          3,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          3
+        ]
+      },
+      {
+        "id": "larger-invalid-intermediate",
+        "entry": "run",
+        "hex": "10203040",
+        "inputs": [
+          9,
+          9,
+          1
+        ],
+        "ok": false,
+        "words": []
+      }
+    ]
+  },
+  "mutants": [
+    {
+      "id": "wrap-u32-literals",
+      "corpus": "literal-positions.json",
+      "program": "u32-next",
+      "case": "no-u32-truncation",
+      "operation": "Replace both4294967296 endpoint constants with0 in generated Core.",
+      "reference_detected": true,
+      "mutant": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "trace": []
+      },
+      "strategy": "shared",
+      "native_detected": true
+    },
+    {
+      "id": "endpoint-as-count",
+      "corpus": "literal-positions.json",
+      "program": "nonzero-span",
+      "case": "end-is-not-count",
+      "operation": "Use the end endpoint as the Core count instead of subtracting the start.",
+      "reference_detected": true,
+      "mutant": {
+        "ok": false,
+        "words": [],
+        "trace": []
+      },
+      "strategy": "shared",
+      "native_detected": true
+    },
+    {
+      "id": "omit-window-extent",
+      "corpus": "literal-ordering.json",
+      "program": "literal-head",
+      "case": "extent-failure",
+      "operation": "Omit the Surface extent guard;retain the Core window preflight so memory still remains bounded.",
+      "reference_detected": false,
+      "mutant": {
+        "ok": false,
+        "words": [],
+        "trace": [
+          1,
+          5,
+          2
+        ]
+      },
+      "strategy": "shared",
+      "native_detected": true
+    },
+    {
+      "id": "erase-intermediate-guard",
+      "corpus": "position-mutants.json",
+      "program": "intermediate",
+      "case": "invalid-intermediate",
+      "operation": "Remove only the domain guard on first+9;keep final subtraction and window guards.",
+      "reference_detected": true,
+      "mutant": {
+        "ok": true,
+        "words": [
+          1,
+          2
+        ],
+        "trace": []
+      },
+      "strategy": "shared",
+      "native_detected": true
+    },
+    {
+      "id": "move-later-argument",
+      "corpus": "literal-ordering.json",
+      "program": "both-dynamic",
+      "case": "valid",
+      "operation": "Move the shared step(mode) evaluation before the first endpoint,after the preceding argument.",
+      "reference_detected": false,
+      "mutant": {
+        "ok": true,
+        "words": [
+          1,
+          2
+        ],
+        "trace": [
+          1,
+          2,
+          1,
+          3,
+          9
+        ]
+      },
+      "strategy": "shared",
+      "native_detected": true
+    },
+    {
+      "id": "enter-provider-on-invalid-window",
+      "corpus": "literal-ordering.json",
+      "program": "literal-head",
+      "case": "extent-failure",
+      "operation": "Omit the explicit extent guard and replace the Core window actual with its whole incoming root.",
+      "reference_detected": true,
+      "mutant": {
+        "ok": true,
+        "words": [
+          1,
+          4
+        ],
+        "trace": [
+          1,
+          5,
+          2,
+          9
+        ]
+      },
+      "strategy": "shared",
+      "native_detected": true
+    }
+  ],
+  "limits": "All original literal answers remain unchanged. These are intended admitted Core mutations,not Source semantics. Pure Reference cannot observe the two foreign-order changes;only native traces must detect those. Confirm actual admission and exact outcomes before claiming detection;original source maps locate edits but do not describe changed Core."
+}

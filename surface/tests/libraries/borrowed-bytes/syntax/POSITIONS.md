@@ -15,6 +15,11 @@ Seven [manually authored Core entries](position-controls.vive) and ten
 [literal histories](position-controls.json) independently exercise existing
 offset/count admission, guard edges and word-width boundaries. These are Core
 controls, not additional generated Surface cases.
+The [mutation freeze](position-mutants.json) adds one later arithmetic holdout
+and six intended wrong translations before implementation. Its three literal
+answers distinguish an invalid intermediate from a valid final index. Two
+mutants preserve pure return values but change native effect order; the freeze
+requires native detection and explicitly expects no pure-Reference detection.
 
 ## The narrow rule
 
