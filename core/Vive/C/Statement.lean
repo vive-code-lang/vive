@@ -12,6 +12,7 @@ inductive Statement where
   | append (left right : Statement)
   | whenTarget (test : String) (yes : Statement)
   | target (test : String) (yes no : Statement)
+  deriving BEq
 
 namespace Statement
 
