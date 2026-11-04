@@ -1,0 +1,71 @@
+"""Exercise inferred interfaces at open, recursive, and specialized calls."""
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+BIN = CORE / ".lake/build/bin"
+
+
+def declarations(source, *, within=False):
+    args = ["--within"] if within else []
+    rows = json.loads(subprocess.check_output([BIN / "declarations", *args, source]))
+    return {r["name"]: r for r in rows["procedures"]}
+
+
+def check():
+    source = HERE / "library.vive"
+    library = declarations(source, within=True)
+    assert library["odd"]["keyParams"] == ["A"] and library["even"]["keyParams"] == ["Y"]
+    assert library["even"]["requirements"][0]["operation"] == "call 'odd'"
+    assert library["compare_jobs"]["orderParams"] == ["K"]
+    binding, = library["via"]["requirements"]
+    assert binding["kind"] == "binding" and binding["method"] == "score"
+    assert [t["name"] for t in binding["types"]] == ["P", "T"]
+    assert "location" in binding and "location" not in declarations(source)["via"]["requirements"][0]
+
+    selected = declarations(CORE / "bench/static-methods/duties.vive", within=True)
+    assert selected["finish"]["requirements"][0]["kind"] == "dispose"
+    assert selected["finish"]["defaultOverrides"][0][0]["name"] == "Ticket"
+    assert {(u["kind"], u["procedure"]) for u in selected["visit_and_finish"]["requirements"]} == {
+        ("selectedCall", "visit"), ("selectedCall", "finish")}
+    assert not selected["ticket_id"].get("requirements")
+
+    child = declarations(CORE / "std/slice_stable_by.vive")["slice_sort_by_cached_key"]
+    assert child["orderParams"] == ["K"]
+
+    with TemporaryDirectory() as temp:
+        bad = Path(temp) / "bad.vive"
+        bad.write_text(source.read_text().replace("call even unused v n h", "call even v unused n h"))
+        failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
+        assert failure.returncode == 1 and "call 'even': 'Ticket' does not satisfy the key bound" in failure.stderr
+
+        # A fixed signature bound also applies to the concrete fallback body when
+        # a different tuple has an override and the call went through an open wrapper.
+        bad.write_text("""resource Ticket id:word
+proc keep<T:key> in item:ref<T> ok = err =
+  return ok
+end
+private proc keep_word in item:ref<word> ok = err =
+  return ok
+end
+bind keep<word> keep_word
+proc through<U> in item:ref<U> ok = err =
+  call keep item ?
+  return ok
+end
+proc entry in item:ref<Ticket> ok = err =
+  call through item ?
+  return ok
+end
+""")
+        failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
+        assert failure.returncode == 1 and "'Ticket' does not satisfy the key bound" in failure.stderr
+
+    print("Recursive parameter substitution, projected fields, policy bindings and selected bodies passed.")
+
+
+if __name__ == "__main__":
+    check()

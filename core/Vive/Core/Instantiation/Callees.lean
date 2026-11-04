@@ -34,6 +34,19 @@ def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (Strin
 def ProcInstance.atSites (sites : List (String × List Ty)) (bindings : List (String × Ty)) : List ProcInstance :=
   sites.map fun (name, args) => .ofCall name args bindings
 
+instance : LawfulBEq ProcInstance where
+  rfl := by
+    rintro ⟨name,types⟩
+    change (name == name && types == types) = true
+    simp
+  eq_of_beq := by
+    rintro ⟨name,types⟩ ⟨other,args⟩ equal
+    change (name == other && types == args) = true at equal
+    have both : name = other ∧ types = args := by simpa using equal
+    simp [both.1,both.2]
+
+instance : Hashable ProcInstance := ⟨fun inst => hash inst.name⟩
+
 /-- For a plain procedure the existing instance is already the concrete target. -/
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do
   let some bindings := methods.lookup inst.name | return inst

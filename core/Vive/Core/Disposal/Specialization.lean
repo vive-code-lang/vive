@@ -140,7 +140,7 @@ private theorem bound_name {params : List String} {args : List Ty}
         exact List.mem_cons_of_mem _ (ih (by simpa [List.zip,List.lookup,miss] using bound))
 
 private theorem grounded_row {p : Checked} {proc : CheckedProc} {t : Ty} {outer : List Ty}
-    {known : Requirements}
+    {known : Rows}
     (contributes : ∃ row, (proc.decl.name,row) ∈ known ∧
       ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ row) :
     ∃ row, (proc.decl.name,row) ∈ known ∧
@@ -156,7 +156,7 @@ private theorem grounded_row {p : Checked} {proc : CheckedProc} {t : Ty} {outer 
 /-- Grounding the inferred row also protects each selected local disposition. -/
 theorem checked_local_specialization {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
     {chosen : Analysis.Site} {faulty : CallRestrictions} {t : Ty}
-    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (inferred : Analysis.Solution p faulty known) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (wanted : t ∈ Analysis.localTypes proc chosen) (outer : List Ty) :
     ∃ row, (proc.decl.name,row) ∈ known ∧
@@ -168,7 +168,7 @@ theorem checked_local_specialization {p : Checked} {proc : CheckedProc} {sites :
     required callee parameter. These are the bindings used by instantiation. -/
 theorem checked_call_specialization {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
     {chosen : Analysis.Site} {faulty : CallRestrictions} {name formal : String} {t : Ty}
-    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (inferred : Analysis.Solution p faulty known) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (call : Analysis.instruction chosen = .step (.call name args actuals windows) yes no)
     (resolved : Analysis.bindings chosen = some binds) (bound : (formal,t) ∈ binds)

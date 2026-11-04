@@ -10,7 +10,7 @@ def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
     (if raw.methods.any (·.2.hasDefault) then
       ∃ origins, AdmissionInstances.prepare raw instances sources = .ok (safe,visits,origins)
     else safe = raw ∧ visits = instances) ∧
-    checkDisposal safe visits = .ok () ∧ Parallel.check safe visits = .ok ()
+    Disposal.Admitted safe visits
 
 private theorem intern_methods (p : Checked) : (ByteLiterals.intern p).methods = p.methods := by
   unfold ByteLiterals.intern
@@ -39,37 +39,36 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
-      obtain ⟨_,disposed,h⟩ := Result.bind_ok h
-      obtain ⟨_,parallel,h⟩ := Result.bind_ok h
+      obtain ⟨rows,disposed,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
-      exact ⟨raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],disposed,parallel⟩
+      exact ⟨raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],⟨rows,disposed⟩⟩
     | true =>
       simp only [use,if_true,pure_bind] at h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,disposed,h⟩ := Result.bind_ok h
-      obtain ⟨_,parallel,h⟩ := Result.bind_ok h
+      obtain ⟨rows,disposed,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
-      exact ⟨safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,disposed,parallel⟩
+      exact ⟨safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,⟨rows,disposed⟩⟩
 
 /-- With a method default, the ordinary source checker used the concrete prepared graph. -/
 theorem checked_prepared_image {program : Program} {checked : Checked}
     (accepted : check program = .ok checked) (specialized : checked.methods.any (·.2.hasDefault) = true) :
     ∃ sources instances safe visits origins, checked.methodInstances = .ok instances ∧
       AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins) ∧
-      checkDisposal safe visits = .ok () ∧ Parallel.check safe visits = .ok () := by
-  obtain ⟨safe,visits,sources,instances,enumerated,route,disposed,parallel⟩ := checked_safety_image accepted
+      Disposal.Admitted safe visits := by
+  obtain ⟨safe,visits,sources,instances,enumerated,route,disposed⟩ := checked_safety_image accepted
   obtain ⟨origins,prepared⟩ := (by simpa [specialized] using route :
     ∃ origins, AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins))
-  exact ⟨sources,instances,safe,visits,origins,enumerated,prepared,disposed,parallel⟩
+  exact ⟨sources,instances,safe,visits,origins,enumerated,prepared,disposed⟩
 
 private theorem OwnsResource.enables {records : List Record} (owns : OwnsResource records t) :
     records.any (fun r => r.isResource || r.isHostOwned) = true := by
@@ -82,9 +81,10 @@ private theorem OwnsResource.enables {records : List Record} (owns : OwnsResourc
 theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true) :
     ∃ faulty, safe.callRestrictions visits false = .ok faulty := by
-  obtain ⟨_,_,_,_,disposed,_⟩ := image
-  unfold checkDisposal at disposed
-  simp only [enabled,Bool.not_true,Bool.false_eq_true,if_false,pure_bind] at disposed
+  obtain ⟨_,_,_,_,disposed⟩ := image
+  obtain ⟨rows,disposed⟩ := disposed
+  unfold Vive.Core.Requirements.infer at disposed
+  simp only [enabled,Bool.true_or,if_true] at disposed
   obtain ⟨faulty,restrictions,_⟩ := Result.bind_ok disposed
   exact ⟨faulty,restrictions⟩
 
@@ -96,7 +96,7 @@ theorem SafetyImage.local_no_owned_resource (image : SafetyImage raw safe visits
     (selected : chosen ∈ sites) (obligation : t ∈ Analysis.localTypes proc chosen) :
     ¬ OwnsResource safe.records t := by
   intro owns
-  obtain ⟨_,_,_,_,disposed,_⟩ := image
+  obtain ⟨_,_,_,_,disposed⟩ := image
   obtain ⟨_,summaries⟩ := checked_summaries owns.enables disposed restrictions
   obtain ⟨_,_,deps,admitted,_⟩ := checked_local_argument summaries declared scan selected obligation
   exact admitted_has_no_owned_resource (Exists.intro deps admitted) owns
@@ -130,7 +130,7 @@ theorem checked_exact_method_target {program : Program} {checked : Checked}
       body.unwind = proc.unwind ∧ safe.records = checked.records := by
   obtain ⟨safe,visits,image⟩ := checked_safety_image accepted
   have details := image
-  obtain ⟨sources,instances,_,route,_,_⟩ := details
+  obtain ⟨sources,instances,_,route,_⟩ := details
   obtain ⟨origins,prepared⟩ := (by simpa [specialized] using route :
     ∃ origins, AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins))
   obtain ⟨selected,_,body,atName,decl,unwind,records⟩ := prepared_exact_target

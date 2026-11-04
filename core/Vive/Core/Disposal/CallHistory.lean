@@ -24,41 +24,10 @@ private theorem CallHistory.declared (path : CallHistory p faulty proc outer) : 
   | entry found _ => exact List.mem_of_find?_eq_some (by simpa using found)
   | call _ found _ _ _ _ _ => exact List.mem_of_find?_eq_some (by simpa using found)
 
-private theorem map_names {action : α → Result β} {xs : List α} {ys : List β}
-    {source : α → String} {target : β → String}
-    (mapped : xs.mapM action = .ok ys)
-    (preserved : ∀ x y, action x = .ok y → target y = source x) :
-    ys.map target = xs.map source := by
-  induction xs generalizing ys with
-  | nil =>
-    have eq : [] = ys := Except.ok.inj mapped
-    simp [← eq]
-  | cons x xs ih =>
-    rw [List.mapM_cons] at mapped
-    obtain ⟨y,got,tail⟩ := Result.bind_ok mapped
-    obtain ⟨rest,scanned,returned⟩ := Result.bind_ok tail
-    have eq : y :: rest = ys := Except.ok.inj returned
-    simp only [← eq,List.map_cons,preserved x y got,ih scanned]
+theorem summary_names (inferred : Analysis.Solution p faulty known) :
+    known.map Prod.fst = p.procs.map (·.decl.name) := inferred.names
 
-/-- Inference returns exactly one row per procedure, in declaration order. -/
-theorem summary_names (inferred : Analysis.summaries p faulty = .ok known) :
-    known.map Prod.fst = p.procs.map (·.decl.name) := by
-  obtain ⟨bodies,prepared,solved⟩ := Result.bind_ok inferred
-  have fixed := close_fixed solved
-  have sources : bodies.map (fun pair => pair.1.decl.name) = p.procs.map (·.decl.name) := by
-    apply map_names prepared
-    intro proc pair atProc
-    obtain ⟨_,_,returned⟩ := Result.bind_ok atProc
-    obtain rfl := Except.ok.inj returned
-    rfl
-  refine Eq.trans (?_ : known.map Prod.fst = bodies.map (fun pair => pair.1.decl.name)) sources
-  apply map_names fixed
-  rintro ⟨proc,sites⟩ row atProc
-  obtain ⟨_,_,returned⟩ := Result.bind_ok atProc
-  obtain rfl := Except.ok.inj returned
-  rfl
-
-private theorem lookup_row {rows : Requirements} (unique : (rows.map Prod.fst).Nodup)
+private theorem lookup_row {rows : Rows} (unique : (rows.map Prod.fst).Nodup)
     (row : (name,need) ∈ rows) : rows.lookup name = some need := by
   induction rows with
   | nil => cases row
@@ -93,7 +62,7 @@ private theorem source_binding {params : List String} {args : List Ty} {env : Li
 /-- Starting at a monomorphic entry discharges the caller premise at every
     depth. A retained phantom argument is unrestricted. The procedure table
     has distinct scoped names, as in the source checker. -/
-theorem history_required_argument (inferred : Analysis.summaries p faulty = .ok known)
+theorem history_required_argument (inferred : Analysis.Solution p faulty known)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer) :
     ∀ n ∈ (known.lookup proc.decl.name).getD [], ∀ value,
       (proc.decl.params.zip outer).lookup n = some value → ¬ OwnsResource p.records value := by
@@ -113,7 +82,7 @@ theorem history_required_argument (inferred : Analysis.summaries p faulty = .ok 
 
 /-- A local disposal site reached from an ordinary monomorphic entry cannot
     silently discard a resource after the complete chain of substitutions. -/
-theorem history_local_no_owned_resource (inferred : Analysis.summaries p faulty = .ok known)
+theorem history_local_no_owned_resource (inferred : Analysis.Solution p faulty known)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (wanted : t ∈ Analysis.localTypes proc chosen) :
@@ -125,7 +94,7 @@ theorem history_local_no_owned_resource (inferred : Analysis.summaries p faulty 
   simpa [lookup_row unique present] using history_required_argument inferred names history
 
 /-- Resource exclusion for an instantiated explicit drop at any ordinary call depth. -/
-theorem history_drop_no_owned_resource (inferred : Analysis.summaries p faulty = .ok known)
+theorem history_drop_no_owned_resource (inferred : Analysis.Solution p faulty known)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
@@ -133,7 +102,7 @@ theorem history_drop_no_owned_resource (inferred : Analysis.summaries p faulty =
   history_local_no_owned_resource inferred names history body selected (drop_in_local_types instruction)
 
 /-- Resource exclusion for a retained caller slot on this instantiated fault path. -/
-theorem history_unwind_no_owned_resource (inferred : Analysis.summaries p faulty = .ok known)
+theorem history_unwind_no_owned_resource (inferred : Analysis.Solution p faulty known)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transfer : Analysis.transferred chosen = some passed)
@@ -144,7 +113,7 @@ theorem history_unwind_no_owned_resource (inferred : Analysis.summaries p faulty
 /-- The successful production check supplies the table used by the path proof. -/
 theorem accepted_history_local_no_owned_resource
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal p instances = .ok ())
+    (accepted : Disposal.Admitted p instances)
     (restrictions : p.callRestrictions instances false = .ok faulty)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)

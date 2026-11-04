@@ -1,0 +1,39 @@
+resource Ticket id:word
+record Job<K,V> order rank:K payload:V
+
+proc hash_item<T> in key:ref<T> h?:word ok = h err =
+  ref.hash h key
+  return ok
+end
+
+proc odd<A,B> in a:ref<A> b:ref<B> stop:word h?:word ok = h err =
+  eq stop 0 -> hash bounce
+hash:
+  call hash_item a h ?
+  return ok
+bounce:
+  call even b a stop h ?
+  return ok
+end
+
+proc even<X,Y> in x:ref<X> y:ref<Y> stop:word h?:word ok = h err =
+  call odd y x stop h ?
+  return ok
+end
+
+proc compare_jobs<K,V> in a:ref<Job<K,V>> b:ref<Job<K,V>> out?:word ok = out err =
+  ref.cmp out a b
+  return ok
+end
+
+method score<P,T> in policy:ref<P> item:ref<T> out?:word ok = out err =
+
+proc via<P,T> in p:ref<P> t:ref<T> out?:word ok = out err =
+  call score p t out ?
+  return ok
+end
+
+proc entry in unused:ref<Ticket> v:ref<word> n:word h?:word ok = h err =
+  call even unused v n h ?
+  return ok
+end

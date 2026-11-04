@@ -51,6 +51,9 @@ structure Procedure where
   floatParam? : Option String := none
   /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
   methodBindings? : Option (List (List Ty)) := none
+  requirements : List Requirements.Use := []
+  defaultOverrides : List (List Ty) := []
+  explainRequirements : Bool := false
   deriving Repr
 
 structure ReadableField where
@@ -91,11 +94,21 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
+private def requirement (explain : Bool) (use : Requirements.Use) : Value :=
+  let fields := match use.selectedBody with
+    | some app => [("kind", encode "selectedCall"), ("procedure", encode app.name), ("types", encode app.types)]
+    | none => match use.goal with
+      | .property kind t => [("kind", encode kind.name), ("type", encode t)]
+      | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
+  object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
+
 instance : Encode Procedure := ⟨fun p => object <|
   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
-  optional "methodBindings" p.methodBindings?⟩
+  optional "methodBindings" p.methodBindings? ++
+  (if p.defaultOverrides.isEmpty then [] else [("defaultOverrides", encode p.defaultOverrides)]) ++
+  (if p.requirements.isEmpty then [] else [("requirements", .array (p.requirements.map (requirement p.explainRequirements)))])⟩
 
 instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
 
@@ -118,8 +131,17 @@ instance : Encode Interface := ⟨fun i => object <|
   [("procedures", encode i.procedures), ("nominals", encode i.nominals)] ++
     (if i.byteLayouts.isEmpty then [] else [("byteLayouts", encode i.byteLayouts)])⟩
 
-private def procedure (name : String) (d : Proc) (methods : MethodTable) : Procedure :=
-  { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
+private def procedure (name : String) (d : Proc) (methods : MethodTable) (rows : Requirements.Table)
+    (explain : Bool) : Procedure :=
+  let uses := (rows[d.name]?.getD []).reverse
+  let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
+  let keys := d.params.filter fun n => d.keyParams.contains n || unconditional .key n
+  let orders := d.params.filter fun n => !keys.contains n && (d.orderParams.contains n || unconditional .order n)
+  let requirements := uses.filter fun u => match u.selectedBody, u.goal with
+    | none, .property .order (.var n) => !keys.contains n
+    | _, _ => true
+  { name, params := d.params, keyParams := keys, orderParams := orders, requirements, explainRequirements := explain
+    defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
     floatParam? := if d.floatFamily then d.params.head? else none
     methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
     formals := d.args.map fun a =>
@@ -142,13 +164,13 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
-  withCheckedBindings p fun scope methods _ =>
+  withRequirements p fun scope methods _ rows =>
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
       guard (visible.name == authored.name)
-      return procedure source.name authored methods
+      return procedure source.name authored methods rows (callerOrigin == some authored.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin), []⟩

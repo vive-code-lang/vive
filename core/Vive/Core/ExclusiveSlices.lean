@@ -223,12 +223,16 @@ structure Authored where
   scope : ProcedureScope
   targets : Std.HashMap String (String × String)
 
+/-- Resolve the checked body for an authored signature, including an exclusive child worker. -/
+def Authored.target? (a : Authored) (finalScope : ProcedureScope) (name : String) : Option String := do
+  let (origin, spelling) ← a.targets[name]?
+  return (← (finalScope.resolve origin spelling).toOption).name
+
 def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     (methods : MethodTable) : Result MethodTable := do
-  let linked := fun name => do
-    let some (origin, spelling) := authored.targets[name]?
-      | throw s!"missing authored method target '{name}'"
-    return (← finalScope.resolve origin spelling).name
+  let linked := fun name => match authored.target? finalScope name with
+    | some id => pure id
+    | none => throw s!"missing authored method target '{name}'"
   methods.mapM fun (name, bindings) => do
     let targets ← bindings.targets.mapM fun (types, target) => do return (types, ← linked target)
     return (← linked name, {bindings with targets})

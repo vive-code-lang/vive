@@ -6,7 +6,7 @@ import Vive.Core.Check.Resolve
 import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
 import Vive.Core.ScalarOutputs
-import Vive.Core.Parallel
+import Vive.Core.Requirements
 import Vive.Core.TableCheck
 import Vive.Core.Methods
 import Vive.Core.KeyLower.Concrete
@@ -19,8 +19,17 @@ namespace Vive.Core
 
 open Check
 
+private def sourceRequirements (a : ExclusiveSlices.Authored) (scope : ProcedureScope)
+    (rows : Requirements.Table) : Requirements.Table :=
+  let names := a.scope.procs.filterMap fun d => (a.target? scope d.name).map (d.name, ·)
+  let sourceNames := Std.HashMap.ofList (names.map Prod.swap)
+  let sourceName := fun n => sourceNames[n]?.getD n
+  names.foldl (init := {}) fun out (source, checked) => match rows[checked]? with
+    | some row => out.insert source (row.map (·.rename sourceName))
+    | none => out
+
 private def checkBindings (p : Program) (rechecking : Bool)
-    (finish : ProcedureScope → MethodTable → Checked → α) : Result α := do
+    (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → α) : Result α := do
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
@@ -88,24 +97,29 @@ private def checkBindings (p : Program) (rechecking : Bool)
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
   let (safety, instances) ← if specialized then do
+    Requirements.checkInstances checked instances
     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
     ScalarInputs.checkCalls safety sources
     pure (safety, visits)
   else pure (checked, instances)
-  checkDisposal safety instances
-  Parallel.check safety instances
+  let requirements ← Requirements.infer safety instances
   checkTables checked
   Capabilities.check checked
-  return finish sourceScope sourceMethods checked
+  return finish sourceScope sourceMethods checked fun () =>
+    authored.elim requirements fun a => sourceRequirements a scope requirements
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
-  checkBindings p false finish
+  checkBindings p false fun scope methods checked _ => finish scope methods checked
+
+/-- Declaration tools receive the requirements inferred during the same admission. -/
+def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
+    Result α := checkBindings p false fun scope methods checked rows => finish scope methods checked (rows ())
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  checkBindings image.program true fun _ _ checked => checked
+  checkBindings image.program true fun _ _ checked _ => checked
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

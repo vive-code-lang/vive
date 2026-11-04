@@ -13,17 +13,6 @@ theorem actual_call_types (callee : String) (bindings : List (String × Ty)) (ty
   | nil => simp [actualTypes,ProcInstance.ofCall,subst_empty]
   | cons _ _ => rfl
 
-instance : LawfulBEq ProcInstance where
-  rfl := by
-    rintro ⟨name,types⟩
-    change (name == name && types == types) = true
-    simp
-  eq_of_beq := by
-    rintro ⟨name,types⟩ ⟨other,args⟩ equal
-    change (name == other && types == args) = true at equal
-    have both : name = other ∧ types = args := by simpa using equal
-    simp [both.1,both.2]
-
 private theorem alias_member {names : List (ProcInstance × String)} (found : names.lookup inst = some symbol) :
     (inst,symbol) ∈ names := by
   induction names with
@@ -80,7 +69,7 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
       Except.ok.injEq,Prod.mk.injEq] at result
     obtain ⟨same,_,_⟩ := result
     subst safe
-    obtain ⟨pair,member,checked⟩ := mapped_member built requested
+    obtain ⟨pair,member,checked⟩ := Requirements.mapM_member built requested
     have eq : pair = (instantiate p.methods (nameInstances p instances) proc inst symbol,original) := by
       simpa [view,source,pure,Except.pure] using checked.symm
     subst pair
@@ -147,7 +136,7 @@ theorem prepared_exact_local_no_owned_resource {p safe : Checked} {sources origi
     (hit : implementations.targets.lookup (actualTypes bindings types) = some target)
     (raw : p.findProc? target = some proc) (resolved : safe.findProc? target = some body)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal safe visits = .ok ())
+    (accepted : Disposal.Admitted safe visits)
     (restrictions : safe.callRestrictions visits false = .ok faulty)
     (scan : body.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : body.decl.slots[i]!.ty ∈ Analysis.localTypes body chosen) :
@@ -172,7 +161,7 @@ theorem prepared_local_no_owned_resource {p safe : Checked} {sources origins : L
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == inst.name) = some (proc,original))
     (atSlot : proc.decl.slots[i]? = some slot)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal safe visits = .ok ())
+    (accepted : Disposal.Admitted safe visits)
     (restrictions : safe.callRestrictions visits false = .ok faulty)
     (copy : CheckedProc) (isCopy : copy = instantiate p.methods (nameInstances p instances) proc inst symbol)
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
@@ -195,7 +184,7 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original))
     (atSlot : proc.decl.slots[i]? = some slot)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal safe visits = .ok ())
+    (accepted : Disposal.Admitted safe visits)
     (restrictions : safe.callRestrictions visits false = .ok faulty)
     (copy : CheckedProc) (isCopy : copy = instantiate p.methods (nameInstances p instances) proc
       (ProcInstance.ofCall callee types bindings) symbol)

@@ -1,0 +1,42 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Graph
+import Vive.Core.Requirements.Sites
+import Vive.Core.Parallel
+
+/-! Collect constraints from checked uses. Occupancy, borrow origins and call effects
+    are inputs to inference. Native calling conventions are chosen after admission. -/
+namespace Vive.Core.Requirements
+
+def declared (d : Proc) : List Use :=
+  (bounds d).map fun (kind,n) => ⟨.property kind (.var n), d.location, .direct "declared bound", none⟩
+
+def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit := do
+  let procs := p.proceduresByName
+  for inst in instances do
+    let d := (procs.get! inst.name).decl
+    (checkArguments p.records d (d.params.zip inst.types)).mapError fun e =>
+      s!"{d.location}: declared bound for '{inst.name}': {e}"
+
+def prepare (p : Checked) (choose : Instr → Nat → Option Site)
+    (workers : Option CallRestrictions) (q : CheckedProc) : Result Body := do
+  let sites ← q.filterMapReachable choose
+  let parallel ← workers.elim (pure []) fun r => Parallel.requirements p r q
+  let uses := declared q.decl ++ parallel ++ sites.flatMap (Site.uses q p)
+  let facts ← uses.mapM (reduce p q.decl.name)
+  return ⟨facts.flatten, sites.filterMap (Site.call q)⟩
+
+private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
+
+private def workerRestrictions (p : Checked) (instances : List ProcInstance) : Result (Option CallRestrictions) :=
+  if hasWorkers p then some <$> p.callRestrictions instances true else pure none
+
+def infer (p : Checked) (instances : List ProcInstance) : Result Table :=
+  if p.records.any (fun r => r.isResource || r.isHostOwned) ||
+      p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
+    let faulty ← p.callRestrictions instances false
+    let workers ← workerRestrictions p instances
+    let nodes ← p.procs.mapM (prepare p (select p.proceduresByName faulty) workers)
+    (Graph.ofBodies nodes).solve p
+  else pure {}
+
+end Vive.Core.Requirements

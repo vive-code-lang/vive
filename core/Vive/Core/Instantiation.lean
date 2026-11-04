@@ -1,50 +1,15 @@
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeGrowth
+import Vive.Analysis.Reachable
 
 /-! Visit reachable concrete procedure instances and reject unbounded specialization. -/
 namespace Vive.Core
 
 namespace ProcInstance
 
-/-- Finite successful executions of the instance worklist, including its returned order. -/
-inductive Scan (callees : ProcInstance → Result (List ProcInstance)) :
-    List ProcInstance → List ProcInstance → List ProcInstance → Prop where
-  | finish : Scan callees [] seen seen.reverse
-  | skip (known : seen.contains current = true) (rest : Scan callees pending seen found) :
-      Scan callees (current :: pending) seen found
-  | visit (fresh : seen.contains current = false) (called : callees current = .ok children)
-      (rest : Scan callees (children ++ pending) (current :: seen) found) :
-      Scan callees (current :: pending) seen found
-
-private abbrev Scanned (callees : ProcInstance → Result (List ProcInstance))
-    (pending seen : List ProcInstance) :=
-  { out : Result (List ProcInstance) // ∀ found, out = .ok found → Scan callees pending seen found }
-
-private instance : Inhabited (Scanned callees pending seen) :=
-  ⟨⟨.error "",fun _ bad => by cases bad⟩⟩
-
-private partial def visit (callees : ProcInstance → Result (List ProcInstance))
-    (pending seen : List ProcInstance) : Scanned callees pending seen :=
-  match pending with
-  | [] => ⟨.ok seen.reverse,fun _ hit => by cases hit; exact .finish⟩
-  | current :: pending =>
-    if known : seen.contains current then
-      let tail := visit callees pending seen
-      ⟨tail.val,fun found hit => .skip known (tail.property found hit)⟩
-    else
-      match called : callees current with
-      | .error message => ⟨.error message,fun _ bad => by cases bad⟩
-      | .ok children =>
-        let tail := visit callees (children ++ pending) (current :: seen)
-        ⟨tail.val,fun found hit => .visit (Bool.eq_false_iff.mpr known) called (tail.property found hit)⟩
-
-/-- Visit each concrete procedure once, following callees in the order supplied. -/
-def reachableFromRoots (roots : List ProcInstance) (callees : ProcInstance → Result (List ProcInstance)) :
-    Result (List ProcInstance) :=
-  (visit callees roots []).val
-
-theorem reachableFromRoots_scan (returned : reachableFromRoots roots callees = .ok found) :
-    Scan callees roots [] found := (visit callees roots []).property found returned
+abbrev Scan := @Analysis.Reachable.Scan ProcInstance _
+abbrev reachableFromRoots := @Analysis.Reachable.reachableFromRoots ProcInstance _ _ _
+abbrev reachableFromRoots_scan := @Analysis.Reachable.reachableFromRoots_scan ProcInstance _ _ _
 
 end ProcInstance
 

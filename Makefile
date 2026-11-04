@@ -124,6 +124,7 @@ test-core-host-integration:
 test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
 	$(PYTHON) core/tests/integration/linked_calls.py
+	$(PYTHON) core/tests/integration/requirements/check.py
 
 .PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
 ifeq ($(shell uname -s),Darwin)

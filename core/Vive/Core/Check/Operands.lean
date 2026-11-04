@@ -1,5 +1,6 @@
 import Vive.Core.Check.CallAccess
 import Vive.Core.WordLiteral
+import Vive.Core.Requirements.Predicate
 import Vive.Core.ScopedRecords
 
 /-! Resolve typed instruction operands and check the permission of a single call argument. -/
@@ -30,26 +31,6 @@ partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Boo
       throw s!"scoped record '{n}' cannot be stored or used as a type argument"
     args.forM (validTy p params false)
   | .buf e | .slots e | .compact e => validTy p params false e
-
-/-- Structural keys observe contents. A record may instead choose fields for
-    shared ordering alone, leaving the other fields outside the comparison. -/
-private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
-  | .word | .octet | .owner => true
-  | .boolean | .host _ | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
-  | .var n => bounded.contains n
-  | .named n args =>
-    match p.records.find? (·.name == n) with
-    | none => false
-    | some r =>
-      if r.hasOrderProjection then
-        ordering && (r.orderFieldsAt args).all fun f => eligible p bounded true f.ty
-      else !r.isResource && !r.isHostOwned && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
-
-def Check.requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
-  unless eligible p d.keyParams false t do throw s!"'{t.spelling}' does not satisfy the key bound"
-
-def Check.requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
-  unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
 
 private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
   search d.args 0 fun i => search d.locals i fun _ => throw s!"unknown slot '{name}'"

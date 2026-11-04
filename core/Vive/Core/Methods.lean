@@ -51,10 +51,8 @@ def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
       unless dest.params.isEmpty && !dest.isMethod && dest.nativeLeaf.isNone do
         throw "a binding must select an ordinary concrete procedure"
       let bindings := m.params.zip b.types
-      for (param,ty) in bindings do
-        Check.validTy p [] false ty
-        if m.keyParams.contains param then Check.requireKey p dest ty
-        if m.orderParams.contains param then Check.requireOrder p dest ty
+      b.types.forM (Check.validTy p [] false)
+      Requirements.checkArguments p.records m bindings
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }

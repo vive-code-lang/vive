@@ -129,7 +129,10 @@ def custody(tmp, kind):
         test.write_text(text)
         sp.run([BIN/"vive","check",test],check=True,stdout=sp.DEVNULL)
         if kind == "set":
-            test.write_text(text.replace("HashSet<Resident>","HashSet<Duty>").replace(args,"<Duty>"))
+            # A buffer is disposable but has no structural key. Isolate the key
+            # refusal from the independent disposal requirement of a rehash.
+            test.write_text(text.replace("HashSet<Resident>","HashSet<buffer<word>>")
+                            .replace(args,"<buffer<word>>"))
             unkeyed=sp.run([BIN/"vive","check",test],text=True,capture_output=True)
             assert unkeyed.returncode==1 and "does not satisfy the key bound" in unkeyed.stderr,unkeyed.stderr
         text = (base+f"  locals root:ref<{stem}>\n  ref.local root t\n"+op+

@@ -147,7 +147,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
     let l ← i left; let t ← refElem d l
-    if op == "ref.cmp" then requireOrder p d t else requireKey p d t
+    if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
   | ["span.open", a, b, start, count] =>
     let view ← typedSlot d a .span
@@ -208,16 +208,16 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let c ← i src
     return .compactLast (← localRef d dst (← compactElem d c)) c
   | ["ref.hash", a, b] =>
-    let src ← i b; requireKey p d (← refElem d src)
+    let src ← i b; Requirements.Property.key.check p.records (← refElem d src)
     return .hashRef (← dst a) src
   | ["value.hash", a, b] =>
-    let j ← i b; requireKey p d (slotAt d j).ty
+    let j ← i b; Requirements.Property.key.check p.records (slotAt d j).ty
     return .hash (← dst a) j
   | ["value.eq", a, b] =>
-    let j ← i a; let t := (slotAt d j).ty; requireKey p d t
+    let j ← i a; let t := (slotAt d j).ty; Requirements.Property.key.check p.records t
     return .equal j (← typedSlot d b t)
   | ["value.cmp", out, a, b] =>
-    let j ← i a; let t := (slotAt d j).ty; requireKey p d t
+    let j ← i a; let t := (slotAt d j).ty; Requirements.Property.key.check p.records t
     let k ← typedSlot d b t
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k

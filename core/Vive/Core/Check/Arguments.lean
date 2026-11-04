@@ -151,10 +151,8 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
       inferredCallTypes name callee.params bindings
   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
   let bindings := callee.params.zip types
-  for (param, t) in bindings do
-    validTy p d.params false t
-    if callee.keyParams.contains param then requireKey p d t
-    if callee.orderParams.contains param then requireOrder p d t
+  types.forM (validTy p d.params false)
+  Requirements.checkArguments p.records callee bindings
   let actuals ← match inferredActuals with
     | some actuals => pure actuals
     | none => readActuals ()

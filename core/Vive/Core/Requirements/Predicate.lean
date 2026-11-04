@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+
+/-! A type operation reduces to obligations on the parameters it actually observes. -/
+namespace Vive.Core.Requirements
+
+inductive Property where
+  | dispose | mobile | sharedElement | key | order
+  deriving BEq, DecidableEq, Inhabited, Repr
+
+def Property.name : Property → String
+  | .dispose => "dispose"
+  | .mobile => "mobile"
+  | .sharedElement => "sharedElement"
+  | .key => "key"
+  | .order => "ord"
+
+def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
+  ty.collectParams fun
+    | .boolean | .word | .octet | .fp _ | .owner => some (.done [])
+    | .var name => some (.done [name])
+    | .buf t | .slots t => some (.element t)
+    | .named name args => do
+      let r ← rs.find? (·.name == name)
+      guard <| (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&
+        r.anchor.isNone && r.pairedFields.isNone
+      return .fields (r.fieldsAt args)
+    | _ => none
+
+def sharedElementParams : Ty → Option (List String)
+  | .word | .fp _ => some []
+  | .var name => some [name]
+  | _ => none
+
+private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
+  ty.collectParams fun
+    | .word | .octet | .owner => some (.done [])
+    | .var n => some (.done [n])
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      if r.hasOrderProjection then
+        guard ordered
+        return .fields (r.orderFieldsAt args)
+      guard (!r.isResource && !r.isHostOwned)
+      return .fields (r.fieldsAt args)
+    | _ => none
+
+def Property.parameters (records : List Record) : Property → Ty → Option (List String)
+  | .dispose => Ty.dropParams records
+  | .mobile => mobileParams records
+  | .sharedElement => sharedElementParams
+  | .key => keyParams records false
+  | .order => keyParams records true
+
+def Property.refusal (k : Property) (t : Ty) : String :=
+  let name := t.spelling
+  match k with
+  | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
+  | .mobile => s!"'{name}' is not mobile"
+  | .sharedElement => s!"'{name}' is not scalar"
+  | .key => s!"'{name}' does not satisfy the key bound"
+  | .order => s!"'{name}' does not satisfy the order bound"
+
+def Property.check (k : Property) (records : List Record) (t : Ty) : Result Unit :=
+  unless (k.parameters records t).isSome do throw (k.refusal t)
+
+def bounds (d : Proc) : List (Property × String) :=
+  d.keyParams.map (.key, ·) ++ d.orderParams.map (.order, ·)
+
+/-- Enforce author-declared bounds wherever a type tuple is chosen, including
+    a concrete default whose specialized signature has erased the parameters. -/
+def checkArguments (rs : List Record) (d : Proc) (bindings : List (String × Ty)) : Result Unit :=
+  (bounds d).forM fun (k,n) => k.check rs ((Ty.var n).subst bindings)
+
+private instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (by simp)
+
+/-- At an open call to an overridable procedure, the chosen body determines its duties. -/
+structure Application where
+  name : String
+  types : List Ty
+  deriving DecidableEq, Inhabited, Repr
+
+inductive Predicate where
+  | property (kind : Property) (type : Ty)
+  | binding (method : String) (types : List Ty)
+  deriving DecidableEq, Inhabited, Repr
+
+def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
+  | .property kind type => .property kind (type.subst bindings)
+  | .binding name types => .binding name (types.map (·.subst bindings))
+
+end Vive.Core.Requirements

@@ -263,7 +263,7 @@ theorem owned_parameter_in_summary (path : OwnsParam records n t)
 theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal p instances = .ok ())
+    (accepted : Disposal.Admitted p instances)
     (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
@@ -274,7 +274,7 @@ theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInsta
 theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : checkDisposal p instances = .ok ())
+    (accepted : Disposal.Admitted p instances)
     (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transferred : Analysis.transferred chosen = some passed)
@@ -287,7 +287,7 @@ theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcIns
     owned path to a resource from the corresponding actual type. -/
 theorem checked_call_no_owned_resource {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
     {chosen : Analysis.Site} {faulty : CallRestrictions} {name formal : String} {t : Ty}
-    (inferred : Analysis.summaries p faulty = .ok known) (declared : proc ∈ p.procs)
+    (inferred : Analysis.Solution p faulty known) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (call : Analysis.instruction chosen = .step (.call name args actuals windows) yes no)
     (resolved : Analysis.bindings chosen = some binds) (bound : (formal,t) ∈ binds)

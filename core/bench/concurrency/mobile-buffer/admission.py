@@ -34,7 +34,7 @@ def main():
     def forwarded(t):
         return types + transport + (f'proc root in d:buffer<{t}> ok - err d\n  call forward<{t}> d ?\n  return ok\nend\n')
     check('nested-mobile', forwarded('Box<Mobile>'))
-    check('nested-affine', forwarded('Box<Affine>'), "'forward' requires mobile type argument")
+    check('nested-affine', forwarded('Box<Affine>'), "call 'forward': 'Box<Affine>' is not mobile")
     check('opaque-transit', forwarded('Cursor'), 'is not mobile')
     check('word-specialization', forwarded('word'))
     check('same-ABI-two-types', forwarded('Box<Mobile>') +
@@ -47,14 +47,14 @@ def main():
              'private proc two<T> in n:word b:buffer<T> ok n err =\n  call one<T> n b ?\n  return ok\nend\n'
              'proc use_cycle in n:word b:buffer<ELT> ok n err =\n  call two<ELT> n b ?\n  return ok\nend\n')
     check('recursive-mobile', types + transport + cycle.replace('ELT', 'Mobile'))
-    check('recursive-affine', types + transport + cycle.replace('ELT', 'Affine'), "'two' requires mobile type argument")
+    check('recursive-affine', types + transport + cycle.replace('ELT', 'Affine'), "call 'two': 'Affine' is not mobile")
     local = ('private proc noop in - ok - err -\n  return ok\nend\n'
              'private proc worker in n:word ok = err =\n  locals b:buffer<ELT>\n  buffer.init b 0 ?\n'
              '  call forward<ELT> b else recovered\n  return ok\nrecovered:\n'
              '  buffer.release_empty b else recovered\n  return err\nend\n'
              'proc start in n:word ok = err =\n  parallel worker n | noop -> yes no no no no\nyes:\n  return ok\nno:\n  return err\nend\n')
     check('mobile-worker-local', types + transport + local.replace('ELT', 'Box<Mobile>'))
-    check('affine-worker-local', types + transport + local.replace('ELT', 'Box<Affine>'), "'forward' requires mobile type argument")
+    check('affine-worker-local', types + transport + local.replace('ELT', 'Box<Affine>'), "call 'forward': 'Box<Affine>' is not mobile")
     local_use = ('private proc noop in - ok - err -\n  return ok\nend\nprivate proc worker in n:word ok = err =\n'
                  '  locals f:Affine k:word\n  set k n\n  pack f k\n  unpack f k\n  return ok\nend\n'
                  'proc start in n:word ok = err =\n  parallel worker n | noop -> done done done done done\ndone:\n  return ok\nend\n')
@@ -64,7 +64,7 @@ def main():
              'private proc launch<T> in x:T data:bytes ok = err =\n  parallel hold<T> x | view data -> done done done done done\ndone:\n  return ok\nend\n'
              'proc root in x:ELT data:bytes ok = err =\n  call launch<ELT> x data ?\n  return ok\nend\n')
     check('generic-mobile-capture', types + spawn.replace('ELT', 'Box<Mobile>'))
-    check('generic-affine-capture', types + spawn.replace('ELT', 'Box<Affine>'), "'launch' requires mobile type argument")
+    check('generic-affine-capture', types + spawn.replace('ELT', 'Box<Affine>'), "call 'launch': 'Box<Affine>' is not mobile")
     joined_views = """private proc occupied<T> in data:slice<T> ok = err =
   locals item:ref<T>
   slice.get item data 0 ?
@@ -86,7 +86,7 @@ end
 """
     check('forwarded-scalar-views', joined_views.replace('ELT', 'word'))
     check('mobile-owner-is-not-a-scalar-view', joined_views.replace('ELT', 'owner'),
-          "'relay' requires scalar type argument 'owner'")
+          "call 'relay': 'owner' is not scalar")
     check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
     check('nongeneric-affine-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
     check('unmarked-generic-foreign', types + transport.replace('trusted transfer', 'trusted threadsafe'), 'non-generic declarations')
