@@ -1,0 +1,32 @@
+{
+  "format": "word-span-host-contract-1",
+  "status": "frozen-before-source-selection-or-implementation",
+  "target_control": "Linux LP64 existing Core pointer/count and staged word outputs",
+  "checked_cases": [
+    {"id":"null-empty-count","entry":"count","input":"null with count0","expected":"entry-admitted;Ok(0)"},
+    {"id":"nonaligned-empty-count","entry":"count","input":"nonaligned sentinel with count0;never dereferenced","expected":"entry-admitted;Ok(0)"},
+    {"id":"null-nonempty","entry":"count","input":"null with count1","expected":"host-refusal-before-provider;outputs unchanged"},
+    {"id":"nonaligned-nonempty","entry":"count","input":"live backing plus1byte with count1","expected":"host-refusal-before-provider;outputs unchanged"},
+    {"id":"word-count-overflow","entry":"count","input":"live aligned backing with countSIZE_MAX/8+1","expected":"host-refusal-before-provider;no access;outputs unchanged"},
+    {"id":"address-wrap","entry":"count","input":"aligned near-UINTPTR_MAX sentinel with count2","expected":"host-refusal-before-provider;no access;outputs unchanged"},
+    {"id":"null-result","entry":"count","input":"live input and null result slot","expected":"host-refusal-before-provider;no write"},
+    {"id":"result-input-alias","entry":"count","input":"result slot overlaps nonempty input","expected":"host-refusal-before-provider;backing unchanged"},
+    {"id":"result-result-alias","entry":"tagged-result","input":"two Source result words use same slot","expected":"host-refusal-before-provider;output unchanged"},
+    {"id":"adjacent-result","entry":"read","input":"result slot starts immediately after live input","expected":"entry-admitted;selected value published;input unchanged"},
+    {"id":"read-only-guard-left","entry":"read","input":"initialized read-only words start at left guard page","expected":"selected in-range value;missing index ordinary Err;no access outside offered root"},
+    {"id":"read-only-guard-right","entry":"read","input":"initialized read-only words end at right guard page","expected":"selected in-range value;missing index ordinary Err;no access outside offered root"}
+  ],
+  "caller_duties": [
+    "All nonempty input words are initialized,readable and alive for the synchronous call.",
+    "Result slots are live,aligned and writable;misalignment/read-only backing is not a promised runtime refusal.",
+    "Proposed Surface adapter duty: no mutation through another alias during the call;const alone does not establish this.",
+    "No fabricated valid maximum-length backing;impossible-range probes must provably reject before access."
+  ],
+  "future_domain_policies": [
+    {"policy":"raw-carrier","input":[7,256],"selected":0,"result_domain":[0,255],"expected":"provider runs;Ok(7)"},
+    {"policy":"raw-carrier","input":[7,256],"selected":1,"result_domain":[0,255],"expected":"provider runs;returned-domain trap"},
+    {"policy":"scanned-semantic-Byte-span","input":[7,256],"selected":0,"expected":"invalid unselected element rejects before provider;policy not selected"},
+    {"policy":"host-certified-semantic-Byte-span","input":[7,256],"expected":"host certification precondition violated;not an ordinary checked raw-carrier call;policy not selected"}
+  ],
+  "limits": "Prospective host tape,not executed evidence. Underlying Core guard optimizations and actual generated signatures must be reviewed before negative probes. Native Boolean ABI has no Reference Fault diagnostic. Finite pointer/allocation checks are not universal no-copy or liveness proofs."
+}
