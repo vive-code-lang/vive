@@ -1,19 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ascii.vive
 
-private proc ascii_radix_digit in byte:word value:word ok = err =
-  locals digit:word folded:word
-  sub digit byte 48
-  lt digit 10 -> decimal letter
-letter: or folded byte 32
-  sub digit folded 97
-  lt digit 26 ?
-  add value digit 10
-  return ok
-decimal: set value digit
-  return ok
-end
-
 # Scan a signed 64-bit ASCII integer in an explicit radix from 2 through 36.
 # On overflow, consume every digit and saturate. No digits returns zero with
 # the original cursor, including when whitespace or a sign was examined.

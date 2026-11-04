@@ -57,3 +57,26 @@ proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok 
   call ascii_scan_uint src at limit 0 next value overflow ?
   return ok
 end
+
+proc ascii_radix_digit in byte:word value:word ok = err =
+  locals digit:word folded:word
+  sub digit byte 48
+  lt digit 10 -> decimal letter
+letter: or folded byte 32
+  sub digit folded 97
+  lt digit 26 ?
+  add value digit 10
+  return ok
+decimal: set value digit
+  return ok
+end
+
+# Require exactly one unsigned decimal field within the supplied bound.
+proc ascii_decimal in text:bytes limit:word value?:word ok = value err =
+  locals n:word end?:word v?:word
+  bytes.len n text
+  call ascii_uint_exact text 0 limit end v ?
+  eq end n ?
+  set value v
+  return ok
+end
