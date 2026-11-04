@@ -1,12 +1,10 @@
 """Declaration projection controls, independent of the source parser/emitter."""
 from copy import deepcopy
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
-from compiler.core_instances import select
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.core_instances import select
 
 PROVIDER = Path(__file__).parents[1] / 'resources/owned/library.vive'
 PARAM = {'kind': 'parameter', 'name': 'T'}

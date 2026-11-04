@@ -1,28 +1,16 @@
 """Frozen exact constraints, order independence and unchanged lowering."""
 import json
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.frontend import Checked, Diagnostic, Emitter, Parser
-from compiler.shared import emit_shared
-from compiler.core_calls import CoreLibrary
-from component.test_owned import interface, HERE as OWNER_FIXTURES, PREFIX as OWNER_PREFIX
+from surface.tests.fixtures.sources import reverse_functions
+
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.shared import emit_shared
+from surface.compiler.core_calls import CoreLibrary
+from surface.tests.fixtures.providers import owner_interface as interface, OWNED as OWNER_FIXTURES, OWNER_PREFIX as OWNER_PREFIX
 
 HERE = Path(__file__).parents[1]/'inference/outcomes'
-
-
-def reverse_functions(source):
-    parser = Parser(source); _, _, functions = parser.parse()
-    lines = [0, *[i+1 for i,c in enumerate(source) if c == '\n']]
-    starts = []
-    for fn in functions.values():
-        index = next(i for i,t in enumerate(parser.tokens) if t is fn.token)
-        token = parser.tokens[index - int(fn.public)]
-        starts.append(lines[token.line-1]+token.column-1)
-    chunks = [source[a:b] for a,b in zip(starts, starts[1:]+[len(source)])]
-    return source[:starts[0]]+'\n'.join(reversed(chunks))
 
 
 class PrivateOutcomeInference(unittest.TestCase):

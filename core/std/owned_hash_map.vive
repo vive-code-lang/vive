@@ -247,9 +247,7 @@ refused:
 end
 
 proc map_shrink_to_fit<K,V> in map:HashMap<K,V> ok = err =
-  locals zero:word
-  set zero 0
-  call map_shrink_to<K,V> map zero ?
+  call map_shrink_to<K,V> map 0 ?
   return ok
 end
 

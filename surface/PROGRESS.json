@@ -46,7 +46,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "9d45eef0709a2c78a67d60d2c8d435ccca307fbd",
+  "reviewed_core_revision": "460ef0c327f0155e24c9d2eb1840755384836c36",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -224,7 +224,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes, bounded named-word and read-only byte Core calls, and bounded experimental synchronous owner/cleanup connectors; one explicit incoming byte root with whole-root helpers and Core call windows; broader S0/resources/concurrency/mutable-or-escaping-host-views/traversal pending",
-    "reviewed_core_revision": "9d45eef0709a2c78a67d60d2c8d435ccca307fbd",
+    "reviewed_core_revision": "460ef0c327f0155e24c9d2eb1840755384836c36",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -4276,6 +4276,32 @@
       "rust_host_calls": 393,
       "python_tests": 1106,
       "python_skips": 1
+    },
+    "deeper_pass": {
+      "baseline": "d4560ed80eb6872650069e85f2752e62afdee02d",
+      "changes": [
+        "Validate provider formals directly and share output-carrier planning.",
+        "Common native adapter build declarations and certified finite-fact transfer.",
+        "Forward checked read-only mode constants without scratch locals."
+      ],
+      "validation": {
+        "surface_python_tests": 1106,
+        "surface_python_skipped": 1,
+        "surface_emission_products_identical": 78,
+        "surface_exports": 26,
+        "surface_reference_calls": 393,
+        "surface_rust_calls": 393
+      }
+    },
+    "test_cleanup": {
+      "source_revision": "11fd45ec508248cb1e0fc3ac56a379a814c674de",
+      "changes": [
+        "Shared fixtures replace dependencies on other test classes and compiler package aliases.",
+        "Word report validation shares corruption checks while retaining every corpus and mutation."
+      ],
+      "surface_python_tests": 1118,
+      "surface_python_skipped": 1,
+      "isolated_fixture_tests": 59
     }
   }
 }

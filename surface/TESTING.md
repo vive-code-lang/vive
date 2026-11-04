@@ -2,6 +2,8 @@
 
 Use the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points) to choose a scope. `make test-surface-unit` exercises isolated components. `make test-surface-component` runs several Surface stages together. `make test-surface-python` discovers those suites and the retained validators from `make test-surface-evidence`. The real Core and native routes have separate targets.
 
+For compiler iteration, start with the unit and affected component tests. Run retained validators when changing reports or their validation, and use `test-surface-python` for the complete Python suite. Shared provider data and source transformations live in `tests/fixtures/`. Tests construct fixtures directly, so a suite can run independently of another test class's setup.
+
 
 The retained token-accounting tests use the pinned tokenizer in `surface/authoring/requirements.txt`. Install it into the interpreter selected by the test target.
 

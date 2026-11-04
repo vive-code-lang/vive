@@ -32,9 +32,7 @@ broken:
 end
 
 proc policy_map_with_hasher<K,V,P> in builder:P map?:PolicyMap<K,V,P> ok map err builder
-  locals zero:word
-  set zero 0
-  call policy_map_with_capacity_and_hasher<K,V,P> zero builder map ?
+  call policy_map_with_capacity_and_hasher<K,V,P> 0 builder map ?
   return ok
 end
 proc policy_map_hasher<K,V,P> in map:ref<PolicyMap<K,V,P>> builder?:ref<P>@map ok = builder err =
@@ -290,9 +288,7 @@ proc policy_set_with_capacity_and_hasher<K,P> in cap:word builder:P set?:PolicyS
 end
 
 proc policy_set_with_hasher<K,P> in builder:P set?:PolicySet<K,P> ok set err builder
-  locals cap:word
-  set cap 0
-  call policy_set_with_capacity_and_hasher<K,P> cap builder set ?
+  call policy_set_with_capacity_and_hasher<K,P> 0 builder set ?
   return ok
 end
 

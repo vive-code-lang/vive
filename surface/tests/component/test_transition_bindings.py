@@ -1,11 +1,9 @@
 """Owner transitions must preserve both exit masks and private nominal custody."""
 from copy import deepcopy
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
+from surface.compiler.core_calls import CoreLibrary
 
 LIBRARY=Path(__file__).parents[1]/'transitions/outcomes/library.vive'
 

@@ -1,4 +1,6 @@
 """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+import argparse
+from dataclasses import dataclass, field
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,3 +51,38 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
     body = adapter.read_text()
     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
                        f'#define {include_macro} "{directory.name}/local.h"\n' + body)
+
+
+@dataclass(frozen=True)
+class NativeLibrary:
+    """One adapter's source declarations and both native delivery forms."""
+    directory: Path
+    header: str
+    adapter: str
+    macro: str
+    archive: str
+    groups: tuple
+    value_roots: tuple = ()
+    procedures: dict = field(default_factory=dict)
+
+    def build(self, out, core, native, cc, local_exports=True, *, flags=()):
+        out.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.directory / self.header, out / self.header)
+        adapter = out / self.adapter
+        shutil.copyfile(self.directory / self.adapter, adapter)
+        options = dict(procedures=self.procedures, value_roots=self.value_roots)
+        if local_exports:
+            embed_exports(adapter, native, core / 'runtime', self.macro, self.header, self.groups, **options)
+        return archive_exports(out, native, core / 'runtime', cc, self.header,
+                               self.archive, self.groups, flags, **options)
+
+    def main(self, description):
+        parser = argparse.ArgumentParser(description=description)
+        parser.add_argument('output', type=Path)
+        parser.add_argument('--core', type=Path, default=Path(__file__).resolve().parents[3] / 'core')
+        parser.add_argument('--native', type=Path)
+        parser.add_argument('--cc', default='clang')
+        parser.add_argument('--local-exports', action=argparse.BooleanOptionalAction, default=True)
+        args = parser.parse_args()
+        print(self.build(args.output, args.core, args.native or args.core / '.lake/build/bin/nativeC',
+                         args.cc, args.local_exports))

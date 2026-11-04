@@ -7,16 +7,14 @@ from unittest.mock import patch
 from surface.compiler.frontend import Diagnostic, Parser
 from surface.compiler.operation_bodies import elaborate as flat_elaborate, parse_branches, raw_word
 from surface.compiler.operation_source import elaborate, from_branches, probe
-from surface.tests.component import test_operation_nested_compatibility as compatibility
+from surface.tests.fixtures.operations import NestedOperations, ScopedOperations, NESTED as HERE, COMPOSITION
 
-HERE=compatibility.HERE
 
 
 class OperationSharedBodyParser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        compatibility.OperationNestedCompatibility.setUpClass()
-        cls.control=compatibility.OperationNestedCompatibility()
+        cls.control=NestedOperations()
         cls.corpus=json.loads((HERE/'parser-cases.json').read_text())
 
     def parsed(self, source):
@@ -45,8 +43,7 @@ class OperationSharedBodyParser(unittest.TestCase):
 
     def test_scoped_corpus_lowers_identically_without_a_second_parse(self):
         # Existing controls supply checked structural metadata independently of parsing.
-        from surface.tests.component.test_operation_provider_scope import OperationProviderScope
-        OperationProviderScope.setUpClass();scope=OperationProviderScope()
+        scope = ScopedOperations()
         for relative in self.corpus['scoped_sources']:
             source=(HERE/relative).read_text()
             p,module,name,target,literals,branches=self.parsed(source+self.corpus['trailing_declaration'])
@@ -69,7 +66,7 @@ class OperationSharedBodyParser(unittest.TestCase):
 
     def test_old_twenty_six_refusals_keep_exact_codes_and_lines_with_extended_parser(self):
         from surface.compiler.operation_bodies import probe as legacy_probe
-        base=(compatibility.COMPOSITION/self.control.legacy['base']).read_text()
+        base=(COMPOSITION/self.control.legacy['base']).read_text()
         def extended(*args, **kwargs):return parse_branches(*args,**kwargs,allow_nested=True)
         with patch('surface.compiler.operation_bodies.parse_branches',side_effect=extended):
             for case in self.control.legacy['negative']:

@@ -6,14 +6,13 @@ import unittest
 
 from surface.compiler.frontend import Diagnostic
 from surface.compiler.modules import load
-from surface.tests.component import test_operation_nested_compatibility as compatibility
+from surface.tests.fixtures.operations import NestedOperations
 
 
 class OperationFrameDiagnostics(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        compatibility.OperationNestedCompatibility.setUpClass()
-        cls.control = compatibility.OperationNestedCompatibility()
+        cls.control = NestedOperations()
 
     def reject(self, source, library=None):
         with tempfile.TemporaryDirectory() as directory:

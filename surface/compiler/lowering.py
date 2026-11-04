@@ -181,6 +181,17 @@ class Emitter:
         else:
             self.function(fn, args, result)
 
+    def call_outputs(self, plan, actuals, token, *, ignored=()):
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0] and name not in actuals:
+                actuals[name] = self.output_word(token, call_local=name not in ignored)
+
+    def guard_payload(self, values, fields, token):
+        for value, field in zip(values, fields):
+            self.guard(value, field, token)
+        for value in values[len(fields):]:
+            self.emit(f'eq {value} 0 else {self.trap}', token)
+
     def library_call(self, fn, args, result, token, *, windowed=False):
         plan = self.checked.externals[fn.name]
         if isinstance(plan, OutcomeCall):
@@ -189,9 +200,7 @@ class Emitter:
         for value, kind in zip(args, fn.parameter_types):
             if kind.root().name not in self.checked.resources:
                 self.guard(value, kind.root().name, token)
-        for name, occupancy in zip(plan.formals, plan.occupancy):
-            if not occupancy[0]:
-                actuals[name] = self.output_word(token)
+        self.call_outputs(plan, actuals, token)
         good, bad, done = self.label(), self.label(), self.label()
         self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
         if isinstance(plan, OwnerCall) and plan.mode == 'take':
@@ -214,9 +223,7 @@ class Emitter:
                 self.guard(value, kind.root().name, token)
         if windowed and plan.readonly_inputs and plan.error:
             return self.window_outcome_call(fn, plan, args, result, token)
-        for name, occupancy in zip(plan.formals, plan.occupancy):
-            if not occupancy[0]:
-                actuals[name] = self.output_word(token)
+        self.call_outputs(plan, actuals, token)
         good, bad, done = self.label(), self.label(), self.label()
         self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
         tags = [name for name, _ in fn.result.variants()]
@@ -250,10 +257,7 @@ class Emitter:
             active, next_case = self.label(), self.label()
             self.emit(f'eq {result[0]} {index} -> {active} {next_case}', token)
             self.mark(active)
-            for destination, kind in zip(result[1:], fields):
-                self.guard(destination, kind, token)
-            for destination in result[1 + len(fields):]:
-                self.emit(f'eq {destination} 0 else {self.trap}', token)
+            self.guard_payload(result[1:], fields, token)
             self.emit(f'jump {done}', token)
             self.mark(next_case)
         self.emit(f'jump {self.trap}', token)
@@ -273,9 +277,7 @@ class Emitter:
             self.emit(f'set {snapshot} {value}', child.token)
             self.guard(snapshot, child.type.root().name, child.token)
             actuals[name] = snapshot
-        for name, occupancy in zip(plan.formals, plan.occupancy):
-            if not occupancy[0] and name != plan.owner:
-                actuals[name] = self.output_word(node.token, call_local=name != ignored)
+        self.call_outputs(plan, actuals, node.token, ignored=(ignored,))
         labels = {'Ok': self.label(), 'Err': self.label()}
         outer, cleanup, done = self.trap, self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -307,9 +309,7 @@ class Emitter:
         finalizer = self.checked.resources[nominal].text
         finish = self.checked.externals[finalizer]
         args = {finish.owner: owner}
-        for name in finish.formals:
-            if name != finish.owner:
-                args[name] = self.output_word(token)
+        self.call_outputs(finish, args, token)
         yes, no = self.label(), self.label()
         self.emit(f'call {finish.procedure} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
         for index, label in ((1, yes), (2, no)):
@@ -336,9 +336,7 @@ class Emitter:
         actuals[plan.output_owner] = owner
         ignored = {plan.success if arm.token.text == 'Ok' else plan.error
                    for arm in node.value if None in arm.binding}
-        for name, occupancy in zip(plan.formals, plan.occupancy):
-            if not occupancy[0] and name != plan.output_owner:
-                actuals[name] = self.output_word(node.token, call_local=name not in ignored)
+        self.call_outputs(plan, actuals, node.token, ignored=ignored)
         labels = {'Ok': self.label(), 'Err': self.label()}
         cleanup, done = self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -530,10 +528,7 @@ class Emitter:
                     selected, next_case = self.label(), self.label()
                     self.emit(f'eq {values[0]} {index} -> {selected} {next_case}', token)
                     self.mark(selected)
-                for value, field in zip(values[1:], fields):
-                    self.guard(value, field, token)
-                for value in values[1+len(fields):]:
-                    self.emit(f'eq {value} 0 else {self.trap}', token)
+                self.guard_payload(values[1:], fields, token)
                 self.emit(f'jump {done}', token)
                 if index + 1 < len(variants):
                     self.mark(next_case)

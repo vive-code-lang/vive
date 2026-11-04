@@ -1,10 +1,7 @@
 """Source contracts for exhaustive matching of scalar Result calls."""
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.frontend import Checked, Diagnostic
+from surface.compiler.frontend import Checked, Diagnostic
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 HELPER = 'g(n:N)->Result[N,E] { return Ok(n); } '

@@ -63,16 +63,12 @@ invalid:
 end
 
 proc slice_starts_with<T:key> in data:slice<T> pattern:slice<T> same?:word ok = same err =
-  locals back:word
-  set back 0
-  call slice_edge_match<T> data pattern back same ?
+  call slice_edge_match<T> data pattern 0 same ?
   return ok
 end
 
 proc slice_ends_with<T:key> in data:slice<T> pattern:slice<T> same?:word ok = same err =
-  locals back:word
-  set back 1
-  call slice_edge_match<T> data pattern back same ?
+  call slice_edge_match<T> data pattern 1 same ?
   return ok
 end
 
@@ -91,16 +87,12 @@ missing:
 end
 
 proc slice_strip_prefix<T:key> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
-  locals back:word
-  set back 0
-  call slice_strip_edge<T> data pattern back rest ?
+  call slice_strip_edge<T> data pattern 0 rest ?
   return ok
 end
 
 proc slice_strip_suffix<T:key> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
-  locals back:word
-  set back 1
-  call slice_strip_edge<T> data pattern back rest ?
+  call slice_strip_edge<T> data pattern 1 rest ?
   return ok
 end
 

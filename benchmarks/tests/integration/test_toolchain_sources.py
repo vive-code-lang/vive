@@ -6,7 +6,7 @@ import unittest
 
 from benchmarks.toolchain_sources import archive, prepare_core, retained_product_cache
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PATCH = ROOT / "benchmarks/studies/ffmpeg/reservation_products/filters/sources/aggregate/freeze-shared-13.patch"
 
 CLIENT = """#include <stdio.h>

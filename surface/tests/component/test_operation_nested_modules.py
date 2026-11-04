@@ -11,14 +11,13 @@ from surface.compiler.operation_source import probe
 from surface.compiler.operation_units import emit_unit
 from surface.tools.context import describe
 from scripts.spec_grammar import Grammar
-from surface.tests.component import test_operation_nested_compatibility as compatibility
+from surface.tests.fixtures.operations import NestedOperations
 
 
 class OperationNestedModules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        compatibility.OperationNestedCompatibility.setUpClass()
-        cls.control=compatibility.OperationNestedCompatibility()
+        cls.control=NestedOperations()
 
     def prepared(self, directory, source=None):
         path=Path(directory)/'client.vive';path.write_text(self.control.source if source is None else source)

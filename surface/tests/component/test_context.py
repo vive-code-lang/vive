@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Checked, Diagnostic
 from surface.compiler.core_calls import CoreLibrary
 from surface.tools import context, edit
-from component.test_owned import interface
+from surface.tests.fixtures.providers import owner_interface as interface
 
 SOURCE = '''module context;
 domain Count = 0..7;

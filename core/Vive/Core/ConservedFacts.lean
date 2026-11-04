@@ -1,4 +1,5 @@
 import Vive.Core.IR
+import Vive.Analysis.FactRules
 
 namespace Vive.Core.Conserved
 
@@ -95,10 +96,7 @@ theorem Event.keeps_sound {e : Event} {f : Fact} {s t : State} (stays : e.keeps 
 
 /-- Every generated implication carries its proof; only its premises and
     conclusion are present when the compiler runs. -/
-structure Rule (e : Event) where
-  premises : List Fact
-  conclude : Fact
-  sound : ∀ {s t}, e.permits s t → (∀ f ∈ premises, f.holds s) → conclude.holds t
+abbrev Rule (e : Event) := Analysis.FactRules.Rule Fact.holds e.permits
 
 private theorem inc_nat {a lim : UInt64} (h : a.toNat < lim.toNat) : (a + (1:UInt64)).toNat = a.toNat + 1 := by
   have := UInt64.toNat_lt lim
@@ -187,24 +185,16 @@ private def allFacts : Facts :=
    .leftActive,.rightActive,.balanced,.outputAhead,.inputAhead]
 
 def Event.apply (e : Event) (fs : Facts) : Facts :=
-  startBalance (allFacts.filter fun f => (fs.contains f && e.keeps f) || e.rules.any fun r =>
-    r.conclude == f && r.premises.all fs.contains)
+  startBalance (Analysis.FactRules.transfer allFacts e.keeps e.rules fs)
 
-theorem Event.apply_sound {e : Event} (good : Valid fs s) (step : e.permits s t) : Valid (e.apply fs) t := by
+theorem Event.apply_sound {e : Event} (good : Valid fs s) (step : e.permits s t) :
+    Valid (e.apply fs) t := by
   apply startBalance_sound
-  intro f member
-  rcases Bool.or_eq_true_iff.mp (List.mem_filter.mp member).2 with kept | added
-  · obtain ⟨old,stays⟩ := Bool.and_eq_true_iff.mp kept
-    exact e.keeps_sound stays step (good f (List.contains_iff_mem.mp old))
-  · obtain ⟨r,_,derives⟩ := List.any_eq_true.mp added
-    obtain ⟨eq,checked⟩ := Bool.and_eq_true_iff.mp derives
-    rw [← beq_iff_eq.mp eq]
-    exact r.sound step (fun a h => good a (List.contains_iff_mem.mp ((List.all_eq_true.mp checked) a h)))
+  exact Analysis.FactRules.transfer_sound e.keeps_sound good step
 
-def join (l r : Facts) := l.filter r.contains
+abbrev join (l r : Facts) := Analysis.FactRules.join l r
 
-theorem join_right (good : Valid r s) : Valid (join l r) s := fun f member =>
-  good f (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+theorem join_right (good : Valid r s) : Valid (join l r) s := Analysis.FactRules.join_right good
 
 def inside (fs : Facts) := [Fact.fit,.leftBound,.rightBound,.rightLower,.balanced].all fs.contains &&
   (fs.contains .leftActive || fs.contains .rightActive)

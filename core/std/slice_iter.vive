@@ -69,29 +69,21 @@ invalid:
 end
 
 proc slice_iter_nth<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
-  locals reverse:word
-  set reverse 0
-  call slice_iter_take<T> data iter skip reverse item ?
+  call slice_iter_take<T> data iter skip 0 item ?
   return ok
 end
 
 proc slice_iter_nth_back<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
-  locals reverse:word
-  set reverse 1
-  call slice_iter_take<T> data iter skip reverse item ?
+  call slice_iter_take<T> data iter skip 1 item ?
   return ok
 end
 
 proc slice_iter_next<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
-  locals skip:word
-  set skip 0
-  call slice_iter_nth<T> data iter skip item ?
+  call slice_iter_nth<T> data iter 0 item ?
   return ok
 end
 
 proc slice_iter_next_back<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
-  locals skip:word
-  set skip 0
-  call slice_iter_nth_back<T> data iter skip item ?
+  call slice_iter_nth_back<T> data iter 0 item ?
   return ok
 end

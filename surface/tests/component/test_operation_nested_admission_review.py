@@ -7,14 +7,13 @@ import unittest
 from surface.compiler.frontend import Diagnostic, Parser
 from surface.compiler.modules import load
 from surface.compiler.operation_bodies import parse_branches
-from surface.tests.component import test_operation_nested_compatibility as compatibility
+from surface.tests.fixtures.operations import NestedOperations, COMPOSITION
 
 
 class OperationNestedAdmissionReview(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        compatibility.OperationNestedCompatibility.setUpClass()
-        cls.control = compatibility.OperationNestedCompatibility()
+        cls.control = NestedOperations()
 
     def checked(self, source, enabled=True):
         with tempfile.TemporaryDirectory() as directory:
@@ -29,7 +28,7 @@ class OperationNestedAdmissionReview(unittest.TestCase):
         return error.code, error.message, error.token.line, error.token.column
 
     def test_all_frozen_source_refusals_keep_complete_diagnostics(self):
-        base = (compatibility.COMPOSITION / self.control.legacy['base']).read_text()
+        base = (COMPOSITION / self.control.legacy['base']).read_text()
         for case in self.control.legacy['negative']:
             source = base.replace(case['old'], case['new'])
             with self.subTest(case=case['id']):
@@ -42,8 +41,8 @@ class OperationNestedAdmissionReview(unittest.TestCase):
         self.assertEqual(self.diagnostic(source, True)[0], 'S_BODY_PLAN')
 
     def test_eighteen_frozen_module_refusals_keep_complete_diagnostics(self):
-        corpus = json.loads((compatibility.COMPOSITION / 'public-source.json').read_text())
-        base = (compatibility.COMPOSITION / corpus['base']).read_text()
+        corpus = json.loads((COMPOSITION / 'public-source.json').read_text())
+        base = (COMPOSITION / corpus['base']).read_text()
         self.assertEqual(len(corpus['negative']), 18)
         for case in corpus['negative']:
             source = case.get('source', base)

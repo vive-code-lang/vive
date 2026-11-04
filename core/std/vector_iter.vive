@@ -51,15 +51,11 @@ empty:
 end
 
 proc vector_iter_next<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec item?:ref<T>@vec ok = item err =
-  locals reverse:word
-  set reverse 0
-  call vector_iter_step<T> vec iter reverse item ?
+  call vector_iter_step<T> vec iter 0 item ?
   return ok
 end
 
 proc vector_iter_next_back<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec item?:ref<T>@vec ok = item err =
-  locals reverse:word
-  set reverse 1
-  call vector_iter_step<T> vec iter reverse item ?
+  call vector_iter_step<T> vec iter 1 item ?
   return ok
 end

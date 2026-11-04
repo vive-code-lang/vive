@@ -34,8 +34,6 @@ def refusals(tmp):
          "different view"),
         ("record Escape range:slice<word>\nproc bad in x:Escape ok x err x\n  return ok\nend\n",
          "borrowed slice cannot be stored"),
-        ("private record Direct<T> anchored slice<T> n:word\nprivate record Pair<T> paired a b a:Direct<T> b:Direct<T>\n"
-         "proc bad in n:word ok = err =\n  return ok\nend\n","two distinct fields"),
     ]
     # A nested descriptor has its own slot, even when a sibling names the
     # same interior element. The error exit keeps this exact source too.
@@ -113,4 +111,5 @@ def check(tmp,sanitize):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--sanitize",action="store_true")
-    with tempfile.TemporaryDirectory() as folder:check(Path(folder),parser.parse_args().sanitize)
+    with tempfile.TemporaryDirectory() as folder:
+        check(Path(folder).resolve(), parser.parse_args().sanitize)

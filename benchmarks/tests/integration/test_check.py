@@ -12,7 +12,7 @@ from benchmarks.measure import check
 
 class GroupedNativeChecks(unittest.TestCase):
     def test_shape_state_and_failures_are_isolated(self):
-        native = Path(__file__).resolve().parents[1] / "native"
+        native = Path(__file__).resolve().parents[2] / "native"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             workload = root / "workload.cpp"

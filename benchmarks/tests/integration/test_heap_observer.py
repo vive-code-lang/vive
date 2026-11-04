@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-SOURCE = Path(__file__).resolve().parents[2] / "core/bench/owned-vector"
+SOURCE = Path(__file__).resolve().parents[3] / "core/bench/owned-vector"
 PROGRAM = """
 #include "alloc_audit.h"
 #include <assert.h>

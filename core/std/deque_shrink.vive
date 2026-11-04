@@ -31,8 +31,6 @@ refused:
 end
 
 proc deque_shrink_to_fit<T> in deq:Deque<T> ok = err =
-  locals zero:word
-  set zero 0
-  call deque_shrink_to<T> deq zero ?
+  call deque_shrink_to<T> deq 0 ?
   return ok
 end

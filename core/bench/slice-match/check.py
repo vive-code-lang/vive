@@ -138,4 +138,4 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sanitize", action="store_true")
     with tempfile.TemporaryDirectory() as d:
-        check(Path(d), ap.parse_args().sanitize)
+        check(Path(d).resolve(), ap.parse_args().sanitize)

@@ -217,16 +217,12 @@ refused:
 end
 
 proc deque_reserve<T> in deq:Deque<T> additional:word ok = err =
-  locals exact:word
-  set exact 0
-  call deque_reserve_policy<T> deq additional exact ?
+  call deque_reserve_policy<T> deq additional 0 ?
   return ok
 end
 
 proc deque_reserve_exact<T> in deq:Deque<T> additional:word ok = err =
-  locals exact:word
-  set exact 1
-  call deque_reserve_policy<T> deq additional exact ?
+  call deque_reserve_policy<T> deq additional 1 ?
   return ok
 end
 
@@ -733,16 +729,12 @@ empty:
 end
 
 proc deque_iter_next<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:ref<T>@deq ok = item err =
-  locals reverse:word
-  set reverse 0
-  call deque_iter_step<T> deq iter reverse item ?
+  call deque_iter_step<T> deq iter 0 item ?
   return ok
 end
 
 proc deque_iter_next_back<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:ref<T>@deq ok = item err =
-  locals reverse:word
-  set reverse 1
-  call deque_iter_step<T> deq iter reverse item ?
+  call deque_iter_step<T> deq iter 1 item ?
   return ok
 end
 
@@ -861,16 +853,12 @@ missing:
 end
 
 proc deque_swap_remove_front<T> in deq:Deque<T> index:word item?:T ok = item err =
-  locals front:word
-  set front 1
-  call deque_swap_remove_end<T> deq index front item ?
+  call deque_swap_remove_end<T> deq index 1 item ?
   return ok
 end
 
 proc deque_swap_remove_back<T> in deq:Deque<T> index:word item?:T ok = item err =
-  locals front:word
-  set front 0
-  call deque_swap_remove_end<T> deq index front item ?
+  call deque_swap_remove_end<T> deq index 0 item ?
   return ok
 end
 
@@ -1181,16 +1169,12 @@ empty:
 end
 
 proc deque_drain_next<T> in drain:DequeDrain<T> item?:T ok = item err =
-  locals reverse:word
-  set reverse 0
-  call deque_drain_end<T> drain item reverse ?
+  call deque_drain_end<T> drain item 0 ?
   return ok
 end
 
 proc deque_drain_next_back<T> in drain:DequeDrain<T> item?:T ok = item err =
-  locals reverse:word
-  set reverse 1
-  call deque_drain_end<T> drain item reverse ?
+  call deque_drain_end<T> drain item 1 ?
   return ok
 end
 

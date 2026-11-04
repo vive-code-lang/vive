@@ -87,7 +87,7 @@ Pass `--original /path/to/defra` to measure the index operation with a single ex
 
 `catalog.py` reads native case definitions, `suite.toml` selects the maintained workloads, `build.py` prepares and compiles their products, and `measure.py` pairs observations and calculates intervals. `native/` contains the shared ABI driver and clock. Keep inputs, native workload code and independent controls together under `cases/`. Put a compiler, allocation or application observer under `studies/` when its timed operation needs a different process boundary.
 
-Use the [microbenchmark policy](POLICY.md) to decide when to reuse, add or retire a case. Run `make test-bench-unit PYTHON=python3` for the module tests and `./benchmarks/bench check CASE` for the native ABI checks.
+Use the [microbenchmark policy](POLICY.md) to decide when to reuse, add or retire a case. Run `make test-bench-unit PYTHON=python3` for fast selection, accounting and statistics tests. `make test-bench-integration` exercises real compilers, Git worktrees and child processes. `make test-bench` runs both scopes. Use `./benchmarks/bench check CASE` for a workload's native ABI checks.
 
 Use the [historical index](HISTORY.md) to recover earlier experiments and the original broad comparison.
 

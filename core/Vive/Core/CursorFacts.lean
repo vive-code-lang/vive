@@ -1,4 +1,5 @@
 import Vive.Core.IR
+import Vive.Analysis.FactRules
 
 namespace Vive.Core.CursorBounds
 
@@ -61,10 +62,7 @@ theorem Event.keeps_sound {e : Event} {f : Fact} {s t : State}
     cases f <;> simp only [Event.keeps] at stays <;> try contradiction
     all_goals rw [step]; exact old
 
-structure Rule (e : Event) where
-  premises : List Fact
-  conclude : Fact
-  sound : ∀ {s t}, e.permits s t → (∀ f ∈ premises, f.holds s) → conclude.holds t
+abbrev Rule (e : Event) := Analysis.FactRules.Rule Fact.holds e.permits
 
 def Event.rules : (e : Event) → List (Rule e)
   | .measure => [⟨[], .measured, by
@@ -102,24 +100,15 @@ private def allFacts : Facts :=
   [.measured, .sourceBound, .cursorBound, .readZero, .wordZero, .equal, .ahead, .active]
 
 def Event.apply (e : Event) (fs : Facts) : Facts :=
-  allFacts.filter fun f => (fs.contains f && e.keeps f) || e.rules.any fun r =>
-    r.conclude == f && r.premises.all fs.contains
+  (Analysis.FactRules.transfer allFacts e.keeps e.rules fs)
 
 theorem Event.apply_sound {e : Event} (good : Valid fs s) (step : e.permits s t) :
     Valid (e.apply fs) t := by
-  intro f member
-  rcases Bool.or_eq_true_iff.mp (List.mem_filter.mp member).2 with kept | added
-  · obtain ⟨old, stays⟩ := Bool.and_eq_true_iff.mp kept
-    exact e.keeps_sound stays step (good f (List.contains_iff_mem.mp old))
-  · obtain ⟨r, _, derives⟩ := List.any_eq_true.mp added
-    obtain ⟨eq, checked⟩ := Bool.and_eq_true_iff.mp derives
-    rw [← beq_iff_eq.mp eq]
-    exact r.sound step (fun a h => good a (List.contains_iff_mem.mp ((List.all_eq_true.mp checked) a h)))
+  exact Analysis.FactRules.transfer_sound e.keeps_sound good step
 
-def join (l r : Facts) := l.filter r.contains
+abbrev join (l r : Facts) := Analysis.FactRules.join l r
 
-theorem join_right (good : Valid r s) : Valid (join l r) s := fun f member =>
-  good f (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+theorem join_right (good : Valid r s) : Valid (join l r) s := Analysis.FactRules.join_right good
 
 def inside (fs : Facts) := [Fact.cursorBound, .equal, .active].all fs.contains
 

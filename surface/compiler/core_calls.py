@@ -101,15 +101,22 @@ class CoreLibrary:
         if any(c.isspace() or c in '#"' for c in self.import_path):
             raise ValueError('output location cannot produce a single-token Core library import')
 
-    def bind(self, name, parameters, singletons=(None, None), *, _require_retained_inputs=False):
+    def procedure(self, name):
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
             raise ValueError(f'{name}: no public Core procedure with this name')
+        return proc
+
+    def bind(self, name, parameters, singletons=(None, None)):
+        return self._bind_words(self.procedure(name), parameters, singletons)
+
+    def _bind_words(self, proc, parameters, singletons, *, excluded=(), require_retained_inputs=False):
+        name = proc['name']
         if name == 'surface_export':
             raise ValueError('surface_export is reserved for the generated entry')
         if any(proc[k] for k in ('params', 'keyParams', 'orderParams')):
             raise ValueError(f'{name}: generic Core calls require a separate profile')
-        formals = proc['formals']
+        formals = [f for f in proc['formals'] if f not in excluded]
         if any(f['ty'] != {'kind': 'word'} or borrowed(f) for f in formals):
             raise ValueError(f'{name}: only ordinary word formals are admitted')
         live = [f for f in formals if f['entry']]
@@ -118,7 +125,7 @@ class CoreLibrary:
         # Direct word calls receive distinct value snapshots. The existing
         # emitter restores any vacant temporary before payload guards. Owner
         # projections deliberately keep their separate, narrower admission.
-        if _require_retained_inputs and any(not f['ok'] or not f['err'] for f in live):
+        if require_retained_inputs and any(not f['ok'] or not f['err'] for f in live):
             raise ValueError(f'{name}: each input word must remain present on both exits')
         vacant = [f for f in formals if not f['entry']]
         good = [f for f in vacant if f['ok']]
@@ -141,10 +148,16 @@ class CoreLibrary:
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None or name == 'surface_export':
             raise ValueError(f'{name}: requires an unreserved public Core procedure')
+        return self._bind_outcomes(proc, parameters, success_count, error_count)
+
+    def _bind_outcomes(self, proc, parameters, success_count, error_count, readonly=()):
+        name = proc['name']
+        if name == 'surface_export':
+            raise ValueError(f'{name}: requires an unreserved public Core procedure')
         if any(proc[k] for k in ('params', 'keyParams', 'orderParams')):
             raise ValueError(f'{name}: generic Core calls require a separate profile')
         formals = proc['formals']
-        if any(f['ty'] != {'kind': 'word'} or borrowed(f) for f in formals):
+        if any((f['ty'] != {'kind': 'word'} and f['name'] not in readonly) or borrowed(f) for f in formals):
             raise ValueError(f'{name}: structured experiment requires ordinary word formals')
         live = [f for f in formals if f['entry']]
         if set(parameters) != {f['name'] for f in live} or len(parameters) != len(live):
@@ -156,15 +169,13 @@ class CoreLibrary:
                 any(not f['ok'] and not f['err'] for f in vacant)):
             raise ValueError(f'{name}: structured exit payload arity must match every vacant formal exactly')
         return OutcomeCall(name, tuple(parameters), tuple(f['name'] for f in formals), good, bad,
-                           tuple((f['entry'], f['ok'], f['err']) for f in formals))
+                           tuple((f['entry'], f['ok'], f['err']) for f in formals), readonly)
 
     def bind_byte_outcome(self, name, parameters, readonly_input, success_count, error_count):
         """Internal synchronous root; output planning cannot grant view authority."""
         if not (self.experimental_byte_views or self.source_byte_bindings):
             raise ValueError('byte views require the internal provider option')
-        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
-        if proc is None:
-            raise ValueError(f'{name}: no public Core procedure with this name')
+        proc = self.procedure(name)
         views = [f for f in proc['formals'] if f['ty'] != {'kind':'word'}]
         if len(views) != 1:
             raise ValueError(f'{name}: requires one read-only byte input')
@@ -172,13 +183,9 @@ class CoreLibrary:
         if (view['name'] != readonly_input or view['ty'] != {'kind':'bytes'} or borrowed(view) or
                 tuple(view[k] for k in ('entry','ok','err')) != (True,True,True)):
             raise ValueError(f'{name}: byte input must retain its unborrowed read-only root on both exits')
-        # Reuse exact ordinary-word arity/order validation only after independently
-        # validating the view. The checked Core declaration remains unchanged.
-        scalar = {**proc, 'formals':[{**f,'ty':{'kind':'word'}} if f is view else f for f in proc['formals']]}
-        words = CoreLibrary(self.path,{**self.interface,'procedures':[scalar]},
-                            experimental_word_outcomes=True)
-        plan = words.bind_outcome(name,parameters,success_count,error_count)
-        return replace(plan,readonly_inputs=(view['name'],))
+        if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
+            raise ValueError('structured word payloads require zero to three fields per exit')
+        return self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
 
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""
@@ -193,9 +200,7 @@ class CoreLibrary:
     def _bind_owner_type(self, name, parameters, nominal, ty, mode, owner_input,
                          singletons, *, require_retained_inputs):
         """Common physical call shape; callers separately admit representations."""
-        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
-        if proc is None:
-            raise ValueError(f'{name}: no public Core procedure with this name')
+        proc = self.procedure(name)
         owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
         if len(owners) != 1 or owners[0]['ty'] != ty or borrowed(owners[0]):
             raise ValueError(f'{name}: requires exactly one unborrowed {nominal} formal')
@@ -205,11 +210,8 @@ class CoreLibrary:
             raise ValueError(f'{name}: owner occupancy does not match {mode}')
         if mode != 'acquire' and parameters.count(owner_input) != 1:
             raise ValueError(f'{name}: declare the owner input exactly once')
-        # Reuse the word-only admission for the remaining scalar formals.
-        scalar = {**proc, 'formals': [f for f in proc['formals'] if f is not owner]}
-        view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
-        words = view.bind(name, [p for p in parameters if p != owner_input], singletons,
-                          _require_retained_inputs=require_retained_inputs)
+        words = self._bind_words(proc, [p for p in parameters if p != owner_input], singletons,
+                                 excluded=(owner,), require_retained_inputs=require_retained_inputs)
         # There is exactly one owner formal, already checked by nominal/mode.
         # Its Surface spelling need not repeat a Core keyword such as resource.
         mapped = tuple(owner['name'] if p == owner_input else p for p in parameters)
@@ -229,9 +231,7 @@ class CoreLibrary:
             if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
                     declaration['params'] or scoped(declaration)):
                 raise ValueError(f'{kind}: requires an opaque nongeneric ordinary Core nominal')
-        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
-        if proc is None:
-            raise ValueError(f'{name}: no public Core procedure with this name')
+        proc = self.procedure(name)
         owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
         live = [f for f in owners if f['entry']]
         vacant = [f for f in owners if not f['entry']]
@@ -246,10 +246,8 @@ class CoreLibrary:
             raise ValueError(f'{name}: each exit requires exactly its declared owner; refusal may retain the input')
         if parameters.count(owner_input) != 1:
             raise ValueError(f'{name}: declare the owner input exactly once')
-        scalar = {**proc, 'formals': [f for f in proc['formals'] if f not in owners]}
-        view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
-        words = view.bind(name, [p for p in parameters if p != owner_input], singletons,
-                          _require_retained_inputs=True)
+        words = self._bind_words(proc, [p for p in parameters if p != owner_input], singletons,
+                                 excluded=owners, require_retained_inputs=True)
         if any(kind is None and field is not None for kind, field in
                zip(scalar_kinds, (words.success, words.error))):
             raise ValueError(f'{name}: returned scalar words require explicit outcome payloads')

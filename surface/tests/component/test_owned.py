@@ -1,27 +1,11 @@
 """Source custody holdouts over independent checked-declaration shapes."""
-from copy import deepcopy
 import json
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
-from compiler.frontend import Checked, Diagnostic
+from surface.tests.fixtures.providers import owner_interface as interface, OWNED as HERE, OWNER_PREFIX as PREFIX
 
-HERE = Path(__file__).parents[1]/'resources/owned'
-PREFIX = (HERE/'program.vive').read_text().split('sum Report')[0]
-
-
-def interface():
-    def formal(name, ty, occupancy):
-        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry','ok','err'),occupancy)))
-    ty = {'kind':'nominal','name':'ExitResource','arguments':[]}
-    procedures = []
-    for name, occupancy in [('open_owner',(False,True,False)),('read_owner',(True,True,True)),('close_owner',(True,False,False))]:
-        procedures.append(dict(name=name,params=[],keyParams=[],orderParams=[],formals=[
-            formal('owner',ty,occupancy),formal('data',{'kind':'word'},(False,True,True))]))
-    return dict(procedures=procedures,nominals=[dict(name='ExitResource',params=[],resource=True,hostOwned=False,constructible=False)])
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Checked, Diagnostic
 
 
 def check(source, data=None):

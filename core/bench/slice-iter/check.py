@@ -106,4 +106,5 @@ if __name__=='__main__':
     p.add_argument('--sanitize',action='store_true')
     p.add_argument('--resolver',type=Path,default=CORE/'bench/slice-match/query-only/Worker.lean')
     args=p.parse_args()
-    with tempfile.TemporaryDirectory() as d:check(Path(d),args.sanitize,args.resolver)
+    with tempfile.TemporaryDirectory() as d:
+        check(Path(d).resolve(), args.sanitize, args.resolver)

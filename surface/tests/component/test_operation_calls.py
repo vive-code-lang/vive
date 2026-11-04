@@ -1,12 +1,10 @@
 """Independent custody/dependency examples for the future operation connector."""
 from copy import deepcopy
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from compiler.core_calls import CoreLibrary
-from compiler.operation_calls import Slot, project
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.operation_calls import Slot, project
 
 PROVIDER = Path(__file__).resolve().parents[3]/'core/bench/resource/owned-read/protocol.vive'
 WORD = {'kind': 'word'}

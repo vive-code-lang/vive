@@ -6,7 +6,7 @@ import unittest
 from surface.compiler.frontend import Diagnostic, Emitter
 from surface.compiler.modules import load
 from surface.compiler.shared import emit_shared
-from component.test_collection_instances import provider
+from surface.tests.component.test_collection_instances import provider
 
 HERE = Path(__file__).parents[1] / 'collections/opaque'
 BAG = (HERE/'bag.vive').read_text()

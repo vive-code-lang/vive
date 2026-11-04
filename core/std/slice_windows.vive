@@ -52,15 +52,11 @@ empty:
 end
 
 proc slice_windows_next<T> in data:slice<T> iter:SliceWindows<T>@data view?:slice<T>@data ok = view err =
-  locals reverse:word
-  set reverse 0
-  call slice_windows_step<T> data iter reverse view ?
+  call slice_windows_step<T> data iter 0 view ?
   return ok
 end
 
 proc slice_windows_next_back<T> in data:slice<T> iter:SliceWindows<T>@data view?:slice<T>@data ok = view err =
-  locals reverse:word
-  set reverse 1
-  call slice_windows_step<T> data iter reverse view ?
+  call slice_windows_step<T> data iter 1 view ?
   return ok
 end

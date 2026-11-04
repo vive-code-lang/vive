@@ -192,8 +192,11 @@ test-defradb-upstream:
 	@test -n "$(DEFRA_ORIGINAL)" && test -n "$(DEFRA_CANDIDATE)" || { echo "Set DEFRA_ORIGINAL and DEFRA_CANDIDATE to the matched defra binaries." >&2; exit 2; }
 	PYTHONPATH=ports/defradb/tests/upstream $(PYTHON) ports/defradb/tests/upstream/cursor_pages.py "$(DEFRA_ORIGINAL)" "$(DEFRA_CANDIDATE)"
 
-.PHONY: test-bench-unit
+.PHONY: test-bench test-bench-unit test-bench-integration
+test-bench: test-bench-unit test-bench-integration
+
 test-bench-unit:
-	$(PYTHON) -E -S -m unittest discover -s benchmarks/tests
-	$(PYTHON) -E -S -m unittest discover -s benchmarks/studies/surface -p 'test_studies.py'
-	$(PYTHON) -I -S benchmarks/studies/ffmpeg/test_products.py
+	$(PYTHON) -E -S -m unittest discover -s benchmarks/tests/unit
+
+test-bench-integration:
+	$(PYTHON) -E -S -m unittest discover -s benchmarks/tests/integration
