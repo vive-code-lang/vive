@@ -2453,7 +2453,17 @@
       "additional_receipt_regression_groups": 10,
       "guide": "surface/tests/libraries/borrowed-bytes/helpers/README.md",
       "evidence": "docs/research/results/surface-helper-windows/summary.json",
-      "limits": "One readonly synchronous nonescaping root;shared Core fallback under both request styles;no runtime qualification of every storage option,no token/performance/native theorem."
+      "limits": "One readonly synchronous nonescaping root;shared Core fallback under both request styles;no runtime qualification of every storage option,no token/performance/native theorem.",
+      "reader_checks": {
+        "guide_coordination_layouts": 16,
+        "exact_receipt_downloads": 8,
+        "paired_spec_layouts": 16,
+        "atlas_pages": 468,
+        "atlas_links": 83012,
+        "engine": "Chromium",
+        "limits": "Selected responsive/theme,reader,offline,keyboard and asset checks;not full accessibility or cross-engine certification."
+      },
+      "focused_component_groups": 27
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

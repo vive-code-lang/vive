@@ -39,7 +39,10 @@ and post-prototype controls retain their distinct freezes. Both requested call
 routes use the same checked Core frame fallback for reachable helper windows;
 no Core ABI, general resource admission or token/performance claim follows.
 The [public receipt index](../docs/research/results/surface-helper-windows/summary.json)
-records exact pins. Broader values/collections, general resource/concurrency
+records exact pins. Reader checks pass sixteen guide/coordination layouts,
+eight exact receipt downloads and sixteen paired-spec layouts; the atlas checks
+468 pages and 83,012 links. These are selected Chromium checks. Broader
+values/collections, general resource/concurrency
 composition, host/traversal integration and the held-out efficiency gates remain.
 
 ## Earlier contextual byte-window literals
