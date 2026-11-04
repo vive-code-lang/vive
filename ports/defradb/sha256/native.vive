@@ -3,6 +3,8 @@ import sha256.vive
 
 private foreign trusted nounwind noescape proc blocks c vive_sha256_native_blocks in context:mutbytes data:bytes ok = err =
 
+private foreign trusted nounwind noescape proc resident c vive_sha256_native_resident in context:mutbytes ok = err =
+
 # The provider owns only complete compression blocks. Core owns the byte
 # count, buffered prefix and suffix, refusal behavior and final padding.
 proc sha256_update_native in context:mutbytes input:bytes ok = err =
@@ -38,5 +40,18 @@ fallback:
   return ok
 portable:
   call sha256_update context input ?
+  return ok
+end
+
+proc sha256_final_native in context:mutbytes digest:mutbytes ok = err =
+  locals capacity:word
+  bytes.len capacity digest
+  le 32 capacity ?
+  call sha256_pad context ?
+  call resident context[0,104] -> publish portable
+portable:
+  call sha256_compress context ?
+publish:
+  call sha256_copy_digest context digest ?
   return ok
 end

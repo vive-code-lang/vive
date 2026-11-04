@@ -13,7 +13,7 @@ CORE = HERE.parents[2] / "core"
 
 def check(compiler, cc, directory):
     source = HERE / "native.vive"
-    names = ["sha256_start", "sha256_update", "sha256_update_native", "sha256_final"]
+    names = ["sha256_start", "sha256_update", "sha256_update_native", "sha256_final", "sha256_final_native"]
     subprocess.run([compiler, "export-many", source, directory, *[v for n in names for v in (n, "vive_"+n)],
                     "--trust-foreign-module", source], check=True)
     rng = random.Random(739)
@@ -21,7 +21,8 @@ def check(compiler, cc, directory):
         if provider.parent == directory:
             provider.write_text("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
                                 "bool vive_sha256_native_blocks(uint8_t *c, size_t n, const uint8_t *p, size_t s) "
-                                "{ return false; }\n")
+                                "{ return false; }\n"
+                                "bool vive_sha256_native_resident(uint8_t *p, size_t n) { return false; }\n")
         so = directory / (provider.stem + ".so")
         subprocess.run([cc, "-O3", "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime",
                         *[directory / ("vive_"+n+".c") for n in names], provider, "-o", so], check=True)
@@ -43,7 +44,9 @@ def check(compiler, cc, directory):
                 assert lib.sha256_update_native(native, 104, data, size)
                 assert native.raw == reference.raw
             output = ct.create_string_buffer(32)
-            assert lib.sha256_final(native, 104, output, 32) and output.raw == digest.digest()
+            assert lib.sha256_final(reference, 104, output, 32) and output.raw == digest.digest()
+            assert lib.sha256_final_native(native, 104, output, 32) and output.raw == digest.digest()
+            assert reference.raw == native.raw
         for capacity, count in ((103, 0), (104, 2**61-32), (104, 2**61)):
             frame = bytearray(rng.randbytes(104))
             frame[32:40] = count.to_bytes(8, "big")

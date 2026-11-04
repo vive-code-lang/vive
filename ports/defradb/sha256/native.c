@@ -144,3 +144,9 @@ bool vive_sha256_native_blocks(uint8_t *context, size_t context_len,
     return false;
 #endif
 }
+
+/* The padded schedule is inside the context, so the foreign interface takes
+   one exclusive borrow. Each block reads the complete input before publishing. */
+bool vive_sha256_native_resident(uint8_t *context, size_t context_len) {
+    return vive_sha256_native_blocks(context, context_len, context + 40, 64);
+}

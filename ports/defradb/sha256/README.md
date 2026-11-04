@@ -20,17 +20,20 @@ The result is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
 ### Using native compression
 
 Applications that want SHA instructions can import `native.vive` and call
-`sha256_update_native` between the usual start and final calls. The checked
+`sha256_update_native` and `sha256_final_native` after the usual start call. The checked
 update passes complete, disjoint blocks to a private `nounwind noescape` C
 provider. It handles partial blocks and count limits in Core and resumes the
-portable update if the provider declines. The provider uses the SHA extensions
+portable update if the provider declines. The final call shares the checked padding and digest copy and offers the last
+padded block to the provider. The provider uses the SHA extensions
 enabled for an AArch64 build or detected on x86-64. It links into the
 application with the system C compiler.
 
 ```sh
 src=ports/defradb/sha256
-core/.lake/build/bin/nativeC export "$src/native.vive" sha256_update_native vive_sha256_update_native \
-  --trust-foreign-module "$src/native.vive" > "$out/update-native.c"
-cc -O3 -Icore/runtime -c "$out/update-native.c" -o "$out/update-native.o"
+core/.lake/build/bin/nativeC export-many "$src/native.vive" "$out" \
+  sha256_update_native vive_sha256_update_native sha256_final_native vive_sha256_final_native \
+  --trust-foreign-module "$src/native.vive"
+cc -O3 -Icore/runtime -c "$out/vive_sha256_update_native.c" -o "$out/update-native.o"
+cc -O3 -Icore/runtime -c "$out/vive_sha256_final_native.c" -o "$out/final-native.o"
 cc -O3 -c "$src/native.c" -o "$out/sha-provider.o"
 ```
