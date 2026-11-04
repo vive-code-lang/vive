@@ -3,9 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE=Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE))
-from run import execute
+from benchmarks.studies.ffmpeg.run import execute
 
 
 class ProductProcessTests(unittest.TestCase):

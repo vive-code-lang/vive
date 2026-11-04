@@ -1,7 +1,7 @@
 """Check the failure accounting and source-bound calculations in the Surface receiver."""
 import unittest
 
-import run
+from benchmarks.studies.surface import run
 
 
 class SurfaceStudies(unittest.TestCase):
@@ -14,7 +14,7 @@ class SurfaceStudies(unittest.TestCase):
         self.assertEqual(stopped[0]['known_provider_tokens'], 12303)
 
     def test_free_policy_bound_charges_each_forwarding_client(self):
-        from source_forms import module_forms
+        from benchmarks.studies.surface.source_forms import module_forms
         class Words:
             @staticmethod
             def encode(text, *, disallowed_special):

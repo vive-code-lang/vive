@@ -1,8 +1,4 @@
-from pathlib import Path
-import sys
 import unittest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from benchmarks.studies.core.channel_handoff.schedule import paired
 

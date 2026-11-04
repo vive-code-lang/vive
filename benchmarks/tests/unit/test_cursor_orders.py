@@ -7,7 +7,7 @@ from pathlib import Path
 
 class CursorOrderTest(unittest.TestCase):
     def test_schedules_balance_positions_and_predecessors(self):
-        root = Path(__file__).resolve().parents[2]
+        root = Path(__file__).resolve().parents[3]
         sampler = runpy.run_path(str(root / 'core/bench/btree-into/sample_clear.py'))
         for width, count in ((5, 2), (6, 1)):
             with self.subTest(width=width):
