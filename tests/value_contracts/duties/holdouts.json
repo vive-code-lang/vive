@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "profile": "exact-duty-transfer-post-model-1",
+  "status": "frozen-after-baseline-model-before-additional-execution",
+  "provenance": "Three informed additions from independent static review,not blinded holdouts. Original56checkpoints remain unchanged.",
+  "snapshot_fields": ["bindings", "duties", "loans", "outputs", "events", "exited"],
+  "shapes": {
+    "returned-err": [[], [["A", "result:out"]], [], [["out", "A"]], [["return", "A", "out"]], "err"],
+    "returned-A-local-B": [[["b", "B"]], [["A", "result:out"], ["B", "local"]], [], [["out", "A"]], [["return", "A", "out"]], null],
+    "returned-A-done-B": [[], [["A", "result:out"]], [], [["out", "A"]], [["return", "A", "out"], ["terminal", "B", "ok", null]], null],
+    "returned-A-done-B-err": [[], [["A", "result:out"]], [], [["out", "A"]], [["return", "A", "out"], ["terminal", "B", "ok", null]], "err"]
+  },
+  "histories": [
+    {"id": "VCDUTY-014-move-live-observer", "resources": 1, "initial": "one", "steps": [
+      [["borrow", "a", "L"], true, null, null, "loan"],
+      [["move", "a", "c"], true, null, null, "moved-loan"],
+      [["terminal", "c", "A", "ok", null, null], false, "live-loan", null, "moved-loan"],
+      [["drop-loan", "L"], true, null, null, "moved"],
+      [["terminal", "c", "A", "ok", null, null], true, null, {"kind":"ok","code":null}, "done"],
+      [["exit", "ok"], true, null, "ok", "done-ok"]]},
+    {"id": "VCDUTY-015-return-error-and-namespace", "resources": 1, "initial": "one", "steps": [
+      [["return-owner", "a", "A", "out"], true, null, {"kind":"returned","resource":"A"}, "returned"],
+      [["terminal", "out", "A", "ok", null, null], false, "missing-binding", null, "returned"],
+      [["exit", "err"], true, null, "err", "returned-err"]]},
+    {"id": "VCDUTY-016-return-exact-instance", "resources": 2, "initial": "two", "steps": [
+      [["return-owner", "a", "B", "out"], false, "wrong-instance", null, "two"],
+      [["return-owner", "a", "A", "out"], true, null, {"kind":"returned","resource":"A"}, "returned-A-local-B"],
+      [["terminal", "b", "B", "ok", null, null], true, null, {"kind":"ok","code":null}, "returned-A-done-B"],
+      [["exit", "err"], true, null, "err", "returned-A-done-B-err"]]}
+  ],
+  "required_mutations": ["reject-borrowed-binding-move", "clear-returned-duty-on-error", "ignore-return-instance", "resolve-output-locally"]
+}
