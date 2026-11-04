@@ -231,7 +231,7 @@ def build():
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT / 'docs/research/results') and (target.suffix == '.json' or target.is_dir()):
+                    elif target.is_relative_to(ROOT / 'docs/research/results') and (target.suffix == '.json' or target.name.endswith('.json.gz') or target.is_dir()):
                         destination = target.relative_to(ROOT)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
