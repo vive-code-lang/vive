@@ -420,3 +420,39 @@ controls, including failed receiver attempts and explicit fixture corrections.
 Paired draft.73/contract84 documents this additive admission without changing Core
 implementation or its source-review pin. Whole-task token efficiency and normal
 borrowed-byte admission remain separate next gates.
+
+## Read-only word-span development trial
+
+For #303, trial explicit `view input:Words` with the existing annotation grammar.
+This selects a development candidate before implementation; production syntax
+remains open. The public boundary is explicit, while bracket/generic notation
+and inferred public roots would introduce separate grammar, element-validity or
+invalidation obligations. Deriving `view` from read-only types remains a separate
+measured authoring candidate; no total-cost advantage is claimed here.
+
+An unshadowed `Words` denotes one synchronous whole-root Core span of raw
+unsigned-64 carriers, with no narrower element-domain promise. Source scalar
+domains keep their current `2**32-1` cap. Selected active outputs must pass their
+declared domains after provider effects, even when ignored. No element scan,
+generic type, stored/returned view, Source subspan or numeric default is added.
+The proposed adapter requires the host/provider to preserve the read-only input
+for the call; const metadata alone is not a proof of external alias stability.
+
+Do not reserve `Words`: existing domains, sums, resources and qualified imported
+types retain nominal identity. Resolve those before builtin recognition. The
+candidate API profile is `scalar-0-readonly-words`, with explicit `view` access;
+existing scalar/Bytes labels and fingerprints remain unchanged. Raw/internal
+byte flags must never grant the new span kind.
+
+The initial mixture restriction covers the **whole checked Surface module
+graph**, including imported/unreachable Source functions and prototypes. Both
+builtin Bytes and Words in that graph reject; nominal names do not count.
+Unselected neighboring Core declarations do not create a Source mixture.
+This is a first-profile limit, not the desired final compositional language.
+Standalone/grouped exports and resource mixtures remain outside this trial.
+
+The [43-case contract and Core-only evidence](tests/libraries/word-spans/README.md)
+precede actual Source forms and current-refusal qualification. The checked
+Source→Core→Reference/native, tool/editor/freshness and host gates must all pass
+before public admission is described as implemented. The current Core interfaces
+suffice; no Core operation or host ABI extension is selected.

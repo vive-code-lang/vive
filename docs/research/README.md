@@ -20,6 +20,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
 | [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Internal word/byte, mutation and host-publication evidence; 432 actual FFmpeg packet histories with 288 complete checked records matching stock; normal admission and matched cost gates remain pending |
 | [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
+| [Read-only word-span entry](readonly-word-spans.md) | Proposed next Surface connector to existing Core spans; raw carrier versus element-domain validity, scalar limits, host duties and independent qualification plan |
 
 ## Retained research and evidence
 

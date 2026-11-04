@@ -22,6 +22,26 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: checked windows through Source helpers
 
+Helper-window release `1b94243e4` is published and #302 is closed. The next
+active slice is #303, [read-only word-span intake](../docs/research/readonly-word-spans.md).
+The [43-case behavior tape](tests/libraries/word-spans/behavior.json) and twelve
+prospective host cases are frozen at `2d46327e5`, before Source spelling or
+implementation. Existing scalar limits and raw carrier contents remain distinct.
+The initial Core error-output expectation needs an
+[explicit host projection](tests/libraries/word-spans/observation-corrections.json)
+plus a separate manual adapter: public host refusal publishes no words, even
+when the internal provider returns an error field. No Source/native result is
+claimed for these new tapes. Resume the corresponding `active_work` checkpoint.
+The [Core-only preparation](tests/libraries/word-spans/README.md) now passes
+43 direct Reference observations, five checked error-adapter observations and
+three byte-authority refusals at `ef98abfe5`. Six retained-receipt regression
+groups pass ordinary/optimized Python. Source/native/host-negative qualification
+remain open. The development trial selects `view input:Words`;
+[source forms](tests/libraries/word-spans/SOURCE.md) are frozen at `a90fe09f6`
+with 63 cases and nine baseline-preservation variants. Production syntax and
+actual admission remain open. Fifteen separate effect histories are frozen
+at `c1a7a2bda`, before implementation.
+
 [Helper windows](tests/libraries/borrowed-bytes/helpers/README.md), tracked by
 #302, now pass bounded normal-source qualification. Implementation `213609254`
 and paired draft.80/contract91 preserve raw/internal refusals and unaffected

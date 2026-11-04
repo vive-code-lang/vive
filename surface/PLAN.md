@@ -16,6 +16,24 @@ General values/collections, resource/concurrency, host/traversal and held-out
 whole-agent gates remain open. The detailed receipt index preserves separate
 source/tool pins and later informed controls.
 
+The next bounded connector is [read-only word spans](../docs/research/readonly-word-spans.md),
+tracked by #303. Core already provides `read_at`, `count_words` and `retry_cap`;
+the initial proposal forwards one whole synchronous root without stored,
+mutable or escaping views. Its raw unsigned-64 carrier is an existing ABI
+boundary, while Source scalar domains keep their `2**32-1` limit. Do not infer
+whole-span element validity from selected scalar output guards or add an
+unmeasured entry scan. A future semantic-domain span needs an explicit scan or
+certification contract. Result alignment/liveness are host duties, not invented
+checked refusals. The explicit `view input:Words` development trial is selected; actual admission
+remains unimplemented and production syntax remains open.
+
+The [first behavior freeze](tests/libraries/word-spans/CONTRACT.md) separates
+direct Core observations from prospective Source outcomes. Qualify the existing
+Core controls and the explicit error-field adapter before freezing actual
+Source forms/current refusals. Preserve Core host-record/traversal and #34
+search ownership; no new Core operation is currently required. Shared specs and
+normal tools must be reviewed before any frontend admission change.
+
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
 `9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source

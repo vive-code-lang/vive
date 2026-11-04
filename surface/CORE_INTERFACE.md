@@ -240,6 +240,13 @@ Reference/native observations. No Core implementation, grant or ABI changed.
 Mutable/stored/escaping views, resource mixtures, standalone byte entries and
 pure export groups remain outside this connector.
 
+The [read-only word-span proposal](../docs/research/readonly-word-spans.md)
+targets Core's existing span host profile separately. Its raw carrier elements
+do not widen Source scalar domains or certify a narrower domain for every input
+element. No Surface span spelling or admission follows from the byte connector.
+The proposed first step needs no new Core operation; returned collection loans
+and the separate host-record/traversal interfaces retain their own contracts.
+
 ## Experimental opaque-owner connector
 
 [S-OWNER-001](spec/SPEC.md#s-owner-001) uses the existing typed-storage call and
