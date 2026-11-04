@@ -164,7 +164,8 @@ def build():
     sources += [ROOT / 'experiments/bend-study/README.md']
     sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
     sources += [ROOT / 'tests/operation_contracts/README.md',
-                ROOT / 'tests/value_contracts/README.md']
+                ROOT / 'tests/value_contracts/README.md',
+                ROOT / 'tests/value_contracts/pinning/README.md']
     sources += sorted((ROOT / 'docs').glob('*.md'))
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
