@@ -116,7 +116,13 @@ structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
 
-private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts)
+/-- Build-selected implementations retain their own canonical origin and import directory. -/
+abbrev Implementations := Std.HashMap String String
+
+private def implementation (choices : Implementations) (path : System.FilePath) : System.FilePath :=
+  (choices[path.toString]?).elim path System.FilePath.mk
+
+private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts) (choices : Implementations)
     (site : Option String := none) : IO Files := do
   if (input.texts.lookup path.toString).isSome then return input
   let source ← match supplied.lookup path.toString with
@@ -133,19 +139,19 @@ private partial def visit (path : System.FilePath) (input : Files) (supplied : T
         if dep.endsWith ".vive" || dep.contains '/' then
           let target := (path.parent.getD ".") / dep
           let atLine := some s!"{path}:{number}"
-          let child ← readAt target atLine (IO.FS.realPath target)
+          let child := implementation choices (← readAt target atLine (IO.FS.realPath target))
           let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
           input := {input with dependencies := deps}
-          input ← visit child input supplied atLine
+          input ← visit child input supplied choices atLine
     if source.atEnd stop then break
     start := source.next stop
     number := number + 1
   return input
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
-def load (path : System.FilePath) (supplied : Texts := []) : IO Files := do
+def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) : IO Files := do
   let path ← readAt path none (IO.FS.realPath path)
-  let input ← visit path {} supplied
+  let input ← visit (implementation choices path) {} supplied choices
   return { input with texts := input.texts.reverse }
 
 def Files.modules (files : Files) : Except String (List Module) :=

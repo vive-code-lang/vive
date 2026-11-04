@@ -16,8 +16,8 @@ private def process (path : String) (action : Vive.Core.Checked → Frontend.Res
 private def withExports (path : String) (symbols flags : List String)
     (write : (String → String → Frontend.Result C.Export) → IO Unit) : IO UInt32 := do
   try
-    let (trusted, valueRoots) ← Compiler.exportOptions symbols flags
-    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path) symbols trusted valueRoots (← Compiler.loopPolicy))
+    let options ← Compiler.exportOptions symbols flags
+    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path (choices := options.modules)) symbols options.trusted options.valueRoots (← Compiler.loopPolicy))
     write fun proc symbol => emit proc symbol .external
     return (0 : UInt32)
   catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)

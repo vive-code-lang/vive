@@ -24,9 +24,9 @@ private def localGroup (inlineRoots : List String) : List String → IO (List (T
     let (entries, flags) := args.span (!·.startsWith "--")
     let pairs ← IO.ofExcept <| exportPairs entries
     if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
-    let (trusted, valueRoots) ← exportOptions (pairs.map (·.2)) flags
-    let program ← Compiler.load path
-    let prepared := Compiler.exporter program (pairs.map (·.2)) trusted valueRoots (← loopPolicy)
+    let options ← exportOptions (pairs.map (·.2)) flags
+    let program ← Compiler.load path (choices := options.modules)
+    let prepared := Compiler.exporter program (pairs.map (·.2)) options.trusted options.valueRoots (← loopPolicy)
     let emit ← IO.ofExcept <| prepared.mapError fun msg => s!"{path}: {msg}"
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
       (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"

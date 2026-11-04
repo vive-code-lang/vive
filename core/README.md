@@ -139,3 +139,21 @@ the promised lifetimes, writes and unwind behavior. Supply its declaring module
 with `--trust-foreign-module` at export and link the provider into the
 application. The [DefraDB SHA-256 port](../ports/defradb/sha256/README.md)
 uses this boundary for complete compression blocks.
+
+Choose an implementation for a whole export graph with `--use-module FROM TO`.
+The loader applies the choice to matching file imports, including transitive
+imports, and resolves sibling dependencies relative to the selected file.
+Supply the foreign grant for the file that actually declares each provider.
+For example, the ordinary UUIDv5 procedure can use hardware SHA-1:
+
+```sh
+sha=ports/defradb/sha1
+core/.lake/build/bin/nativeC export ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
+  --use-module "$sha/block.vive" "$sha/native_block.vive" \
+  --trust-foreign-module "$sha/native_block.vive" > /tmp/vive-uuid.c
+cc -O3 -Icore/runtime -c /tmp/vive-uuid.c -o /tmp/vive-uuid.o
+cc -O3 -c "$sha/sha1_native.c" -o /tmp/vive-sha1-provider.o
+```
+
+The two objects can be linked into a caller. The same flags work with
+`export-many` and apply separately to each group in `export-local`.
