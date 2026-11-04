@@ -17,17 +17,12 @@ def Emitter.plan (module : Module) (workers : List Optimizer.Procedure) : List E
     (module.fpEnvironment && module.admittedByteLoans) fun name => workers.any fun w =>
       w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone &&
       !module.faulty.contains name && !module.frames.banked name
-  let emitters := workers.map fun w =>
+  workers.map fun w =>
     ({ toProcedure := w, toModule := module,
        finiteCaller := finite.callers.find? (·.name == w.proc.decl.name),
        finiteRow := finite.rows.find? (·.name == w.proc.decl.name),
        valueInputs := module.inputs.getD w.proc.decl.name [], direct := direct.getD w.proc.decl.name [],
        recordFields := if Parallel.hasGate w.proc || module.frames.banked w.proc.decl.name then [] else RecordFields.plans module.graph w.proc w.lowCandidates,
-       copySymbol, wordBlock := WordBlocks.find? module w.proc helper } : Emitter)
-  let blocks := emitters.filterMap fun e => (e.wordBlock.bind (·.stream?)).map (e.proc.decl.name, ·)
-  if blocks.isEmpty then emitters else emitters.map fun e =>
-    if e.loops.boundedCopies.isEmpty then e else
-      let streams := e.loops.boundedCopies.filterMap (WordBlocks.streamAt? blocks)
-      { e with blockStreams := streams }
+       copySymbol } : Emitter)
 
 end Vive.Core.Native

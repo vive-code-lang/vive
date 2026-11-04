@@ -1,5 +1,4 @@
 import Vive.Core.Tabulate
-import Vive.Core.Native.WordBlocks
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.Emitter
 import Vive.Core.Parallel.Site
@@ -135,9 +134,8 @@ private def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
     "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
     "  }", "}", "}"]
-  let fallback := Statement.whenTarget Target.speed fast ++ "\n" ++
+  Statement.whenTarget Target.speed fast ++ "\n" ++
     Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
-  (e.blockStreams.lookup site.head).elim fallback fun plan => e.blockStream site plan ++ "\n" ++ fallback
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
@@ -500,7 +498,6 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
     if rendered.lookup id |>.isNone then rendered := (id,variant) :: rendered
     body := variant.under (LoopTarget.test target) body
   let entry := entry.map Statement.text
-  let entry := (e.wordBlock.map fun plan => wordBlockEntry (e.place 0) plan).toList ++ entry
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match e.bytePrefix with
     | none => entry
@@ -629,8 +626,6 @@ def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
     ["#if " ++ finiteFmaTarget ++ "\n#include \"finite_fma.h\"\n#endif"] else []
   let headers := if workers.any (fun w => w.loops.affine.any (fun a => a.kind == .tile && w.uses .affine a.entry)) then
     "#include \"transpose.h\"" :: headers else headers
-  let headers := headers ++ wordBlockHeaders l.helperSymbols (workers.filterMap (·.wordBlock))
-  return String.intercalate "\n" (headers ++ declarations ++ helpers) :: definitions
 
 end Native
 end Vive.Core
