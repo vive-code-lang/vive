@@ -2248,7 +2248,21 @@
         "retained_evidence_groups": 4,
         "failed_attempt": "8c68ae654 observer assumed obsolete Fault shape;expected semantic anchors unchanged"
       },
-      "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption"
+      "paired_contract": "unchanged;candidate requires deliberate paired review before semantic adoption",
+      "merged_core_replay": {
+        "status": "passed",
+        "receiver": "fcd371bfd",
+        "core_tools_built_from": "fcd371bfd",
+        "incoming": "18f3eb4ae",
+        "source_reference": 54,
+        "source_native": 324,
+        "manual_reference": 10,
+        "manual_native": 60,
+        "observer_controls": 24,
+        "commands": 649,
+        "report": "docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz",
+        "limits": "Fresh Source/Core replay after target-neutral Core merge;original a625/250fc receipts remain unchanged."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

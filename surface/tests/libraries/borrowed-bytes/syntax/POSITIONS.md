@@ -153,6 +153,12 @@ mixed-domain literals and wide constants still need candidate implementation
 and fresh qualification. The manual wide controls establish existing Core
 behavior, not generated Surface support or a new performance result.
 
+After merging target-neutral Core `18f3eb4ae`, fresh tools and receiver
+`fcd371bfd` repeat the complete 54/324 Source and 10/60 manual histories,
+24 observer controls and 29 admissions. The [separate merged-Core bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz)
+retains all 649 commands and 29 Reference tapes. The original receipts keep
+their earlier source/tool pins; no result is relabeled by the merge.
+
 For each admitted runtime case, retain the actual Source, generated Core/map,
 Core admission, Reference execution, C export, and native O0/O2/fatal-ASan/UBSan
 execution with input at both guard-page edges. Keep the independently authored

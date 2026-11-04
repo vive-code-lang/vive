@@ -9,14 +9,16 @@ evidence = import_module('surface.tests.libraries.borrowed-bytes.syntax.runtime_
 REPORT = Path(__file__).resolve().parents[3] / 'docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz'
 
 
-def read():
-    with gzip.open(REPORT, 'rt') as source:
+def read(path=REPORT):
+    with gzip.open(path, 'rt') as source:
         return json.load(source)
 
 
 class LiteralPositionRuntime(unittest.TestCase):
     def test_complete_source_manual_and_observer_evidence(self):
-        evidence.validate(read())
+        for path in (REPORT, REPORT.with_name('position-merged-runtime.json.gz')):
+            with self.subTest(report=path.name):
+                evidence.validate(read(path))
 
     def test_missing_observations_cases_or_admission_refuse(self):
         for defect in ('observation', 'tape', 'admission'):

@@ -43,6 +43,9 @@ manual Core histories and 24 observer controls. Its complete 649-process bundle
 retains 29 Reference tapes; four corruption-test groups pass. A prior obsolete
 Fault-format assumption stays a failed setup run. Next review paired compatibility
 and implement the contextual literal candidate, then qualify its new forms.
+The fresh merged-Core replay at `fcd371bfd`, with tools rebuilt at that revision,
+repeats all 54/324 Source and 10/60 manual histories after incoming `18f3eb4ae`.
+Its separate complete bundle preserves the earlier baseline’s provenance.
 [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
 tracks this work. Continue from `active_work` in `PROGRESS.json` and the
 [GitHub handoff](#issue-intake-and-recovery).
