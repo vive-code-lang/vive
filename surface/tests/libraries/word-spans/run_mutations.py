@@ -113,6 +113,10 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
         require(re.fullmatch('[0-9a-f]{40}', data[field]) is not None, 'invalid runtime revision '+field)
     require(data['source_freeze'].startswith(runtime.SOURCE_FREEZE) and
             data['shape_freeze'].startswith(runtime.SHAPE_FREEZE), 'wrong prerequisite freezes')
+    for row in data['commands']:
+        require(type(row.get('argv')) is list and all(type(x) is str for x in row['argv']) and
+                type(row.get('stdout')) is str and type(row.get('stderr')) is str,
+                'missing or malformed runtime command arguments/logs')
     commands = unique(data['commands'], lambda r:r['label'], 'runtime command')
     artifacts = unique(data['artifacts'], lambda r:(r['subject'],r['receiver']), 'runtime artifact')
     references = unique(data['reference'], lambda r:r['subject'], 'Reference subject')
@@ -175,7 +179,9 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
                 declaration = decode(command(prefix+'-declarations',['$VIVE_ROOT/core/.lake/build/bin/declarations',core]))
                 same(declaration, artifact['declarations'], 'declaration command/artifact mismatch')
                 runtime.check_declaration(declaration,shape,metadata)
-                require(bool(artifact['core']) and bool(artifact['mapping']['mappings']), 'missing raw Core/map artifact')
+                require(type(artifact['core']) is str and bool(artifact['core']) and
+                        type(artifact['mapping']) is dict and type(artifact['mapping'].get('mappings')) is list and
+                        bool(artifact['mapping']['mappings']), 'missing raw Core/map artifact')
             expected_references.add(subject); require(subject in references, 'missing Reference observations')
             reference = references[subject]; same(reference['inputs'], rows, 'Reference input/oracle changed')
             if span:
@@ -207,6 +213,8 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
             generated = command(subject+'-export',export)
             key = (subject,'native-C'); expected_artifacts.add(key)
             require(key in artifacts, 'missing native C/observer source')
+            require(type(artifacts[key]['generated']) is str and bool(artifacts[key]['generated']) and
+                    type(artifacts[key]['observer']) is str, 'missing raw native source text')
             same(artifacts[key]['generated'],generated,'C export command/artifact mismatch')
             same(artifacts[key]['observer'],runtime.render_observer(rows,shape),'native observer differs from input-only renderer')
             for mode, flags in runtime.MODES.items():
@@ -439,6 +447,11 @@ def main():
             for strategy in ('inline','shared'):
                 subject = case['id']+'-'+strategy
                 folder = prior_root/case['id']/strategy
+                if case['shape']['input_kinds'][:1] == ['span']:
+                    tape = [dict(id=row['id'], procedure='surface_export',
+                                 **{k:row[k] for k in ('backing','begin','end','inputs')}) for row in case['rows']]
+                    same(decode((folder/'reference-inputs.json').read_text()), tape,
+                         'retained Reference input tape differs from frozen inputs')
                 for receiver in (('reference','native') if case['effects'] else ('reference',)):
                     artifact = retained[(subject,receiver)]
                     same(original_norm((folder/(receiver+'.vive')).read_text()),artifact['core'],'retained Core differs from receipt')
