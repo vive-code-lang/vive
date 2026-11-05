@@ -113,8 +113,8 @@ with tempfile.TemporaryDirectory() as scratch:
     writable = values.replace("val right:word", "right:word").replace("ok result err -", "ok = result err =")
     for source, reason in (
         (values.replace("drop mirror", "drop mirror\n  add pos pos mirror"), "'mirror' is not definitely live"),
-        (values.replace("val mirror:word", "val mirror?:word"), "value parameter 'mirror' must be a live word"),
-        (values.replace("val mirror:word", "val mirror:bytes"), "value parameter 'mirror' must be a live word"),
+        (values.replace("val mirror:word", "val mirror?:word"), "value parameter 'mirror' must be live"),
+        (values.replace("val mirror:word", "val mirror:bytes"), "'bytes' does not permit copying"),
         (writable, "repeated 'seed' requires a verified read-only scalar parameter. 'pair.right' may write back"),
         (writable.replace("call pair seed seed a ?", "set a seed"),
          "a word literal requires a verified read-only scalar parameter. 'pair.right' may write back"),
