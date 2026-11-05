@@ -62,7 +62,9 @@ All 316 binaries were retired, recovering 1,181,085,696 allocated bytes.
 
 Only after strict Main36, controlled and historical Core A validation, the
 [frozen accountant](accounting/PLAN.md) counted exact Git files using tiktoken
-0.12.0, `encode_ordinary`, with independent file boundaries. [Raw counts](../../../../../docs/research/results/host-ordering-ablation/source-tokens.json)
+0.12.0, `encode_ordinary`, with independent file boundaries. The
+[controlled receipt binding](accounting/controlled-binding.json) fixes its actual
+source, validator and archive. [Raw counts](../../../../../docs/research/results/host-ordering-ablation/source-tokens.json)
 
 | Form | Root: cl100k / o200k | Paired policy + Count: cl100k / o200k |
 | --- | ---: | ---: |
