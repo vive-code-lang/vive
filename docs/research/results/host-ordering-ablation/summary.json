@@ -1,6 +1,6 @@
 {
   "format": "host-ordering-ablation-preflight-1",
-  "status": "development-preflight-pass-runtime-and-counts-unrun",
+  "status": "main36-pass-controlled-and-source-counts-unrun",
   "source_revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
   "actual_core_build": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
   "legacy_api_failure": "first-legacy-api-pilot.json.gz",
@@ -23,5 +23,43 @@
     "Source byte reductions and admitted Core do not establish behavior, token efficiency, performance, input stability or allocation results.",
     "Legacy A0/A1 and module A0M/A1M/A2/A3 remain separate strata; preserve the original failed gate and charge actual marker/module setup.",
     "No new comparison replaces the previously qualified negative Source/Core accounting."
-  ]
+  ],
+  "main36": {
+    "status": "passed-ablation-main36-six-arms-two-styles",
+    "record": "main36.json.gz",
+    "source_revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+    "core_tools_built_from": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+    "coverage": {
+      "commands": 979,
+      "arms": 6,
+      "contexts": 6,
+      "core_units": 12,
+      "source_checks": 6,
+      "full_APIs": 6,
+      "selected_APIs": 6,
+      "contexts_checked": 6,
+      "provider_admissions": 2,
+      "provider_snapshots": 2,
+      "core_admissions": 12,
+      "unit_snapshots": 12,
+      "Reference_processes": 12,
+      "Reference_observations": 432,
+      "rust_exports": 12,
+      "rust_builds": 24,
+      "native_observations": 864
+    },
+    "Git_guards": 3993,
+    "recovered_allocated_bytes": 91230208,
+    "remaining_outputs": [],
+    "review": "Independent read-only audit recounted every raw observation against frozen literals, reconstructed host records/UTF-8 regions and checked source/API/context/Core ABI/closures, all 3993 guards and 24 immediate retirements; no finite-scope blocker. Strict validator also passes.",
+    "limits": "Six informed development forms in separate legacy/module strata over the same original36. Controlled13/common Count, call traces, editors, token counts, performance, size and whole-agent gates remain separate.",
+    "Rust_style_equality": {
+      "A0": true,
+      "A1": true,
+      "A0M": true,
+      "A1M": true,
+      "A2": false,
+      "A3": false
+    }
+  }
 }
