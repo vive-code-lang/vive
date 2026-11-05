@@ -3,7 +3,11 @@
 The frozen [comparison packet](comparison-plan.json) defines the executable
 requirements and source accounting. This note explains the two comparisons. The independently authored
 [Core accessor control](core-accessor-control.vive) is an **unadmitted,
-unexecuted candidate**. The direct-host control is not implemented here.
+unexecuted candidate**. Its first development check at `7f190c8f6`, using
+actual Core tools built at `b24eac0b4`, rejects repeated `i` in the name getter.
+The current scalar-preservation summary conservatively refuses host reads.
+A bounded footprint/proof review precedes any scaffolding change; the original
+Source/provider contracts and all answers remain unchanged. The direct-host control is not implemented here.
 No new source count, timing, deployment size or efficiency ratio is reported.
 
 The references are Source policy `871d511da16cdbb4324d32387585447828d2b322`,

@@ -22,8 +22,8 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: ordering integration gates pass; misuse and matched costs next
 
-Published checkpoint: `78f0354d7`, with verified board receipt
-`1567815912718082101`. Local controlled and role receivers/evidence extend it.
+Published checkpoint: `b24eac0b4`, with verified board receipt
+`1567822819629338737`. Controlled and role receivers/evidence are included.
 No source/HEAD guard is active; all owned executables are retired.
 
 Controlled campaign `0813a4507` / actual Core build `78f0354d7` passes eight
@@ -53,24 +53,35 @@ native observations, four builds, 167 actors/699 guards. Indexed wrappers
 Four earlier host cases remain admission-only. No native/lifetime/purity/no-copy
 proof or token/performance win follows from the finite receipts.
 
-Root owns shared sources/docs/state and real executions. Astra-Host-Misuse
-writes only a new misuse-source-plan.json; Codex-Ordering-Costs is read-only,
-preparing fair comparison advice. No implementation changes or new campaigns
-are authorized in those roles. Freeze misuse expectations before fixtures and
-separate shared-accessor semantics from direct-host policy costs. Parser-only
-diagnostic `a90d63ed2` preserves accepted grammar. Initial component counts are
-529/538 Source tokens plus 489/490 provider tokens, excluding setup.
+Root owns shared sources/docs/state and real executions. The frozen binding
+misuse packet is `be1b6d445`; Astra-Host-Misuse owns only the new receiver,
+runner and component tests and holds real execution/commits for Root review.
+Codex-Ordering-Costs owns only the new `algorithm/COSTS.md` and independent
+`core-accessor-control.vive`, also holding real execution/commits. The fair
+[comparison contract](tests/host-ordering/algorithm/comparison-plan.json) is
+frozen at `762f20aaf`. Compare the same six fallible word accessors first; keep
+direct typed-host capabilities separately labeled. All original literals and
+Source/provider bytes remain frozen. Parser-only diagnostic `a90d63ed2`
+preserves accepted grammar. Initial component counts are 529/538 Source tokens
+plus 489/490 provider tokens, excluding setup and without a matched denominator.
 
-Finish the paired evidence/reader publication, then continue remaining misuse
-and matched costs. The current Core documentation changed again; refresh actual
-tools at the next committed source for a new run. Core implementation, ABI,
-grants, reviewed interface and D84/C95 semantic contracts remain unchanged.
+Readers pass 42 guide layouts, 16 paired spec layouts and 38 byte-exact downloads;
+static checks cover 476 pages / 84,550 local links. These are selected Chromium
+and static checks, not a complete accessibility or cross-engine audit.
+Fresh Core tools and declarations built successfully at `b24eac0b4`. The first
+independent Core policy check at `7f190c8f6` refuses repeated `i` through
+`host_names_equal`: host reads lack a scalar-preservation certificate. No
+Reference/native execution or matched ratio is claimed. A read-only proof review
+is in progress; preserve refusal for actual scalar writes. Core implementation, ABI, grants, reviewed interface and D84/C95
+semantic contracts remain unchanged. Next review and execute the misuse receiver,
+then qualify the independently authored Core baseline and count complete closures.
+A checkpoint remains a recovery point, not an instruction to stop.
 
 ### Published bounded connector qualification
 
 
-The latest published checkpoint is `15e1c040f`; reviewed local follow-ups retain
-mutation and editor qualification with the original independent literals intact.
+This earlier bounded-connector checkpoint was published at `12d3dab6c`; its
+mutation and editor qualifications preserve the original independent literals.
 At `c4f4867b7`, four admitted ABI controls stop before execution, ten semantic
 mutants yield fourteen Reference/fourteen O3 native observations, and two nominal
 refusals are scored separately. Ten fresh original Rust exports match the complete
@@ -92,9 +103,9 @@ paragraphs differed and that its historical loop-profile environment was unknown
 it is not an exemption for arbitrary future changes. Subsequent spec evidence
 updates do not relabel the actual build/run pins.
 
-Root owns shared docs/state/publication. Astra-Ordering-Contract drafts only the
-new algorithm contract/data packet; no algorithm is implemented or qualified.
-Next put the eligibility decisions in Source over six transparent Core accessors,
+At this earlier checkpoint the algorithm was not implemented or qualified. The
+Source-owned algorithm and subsequent evidence are now recorded above. The
+original next step was to put eligibility decisions in Source over six accessors,
 preserve all 36 ordering literals and charge provider/accessor source and setup
 in complete matched costs. Direct field syntax, broader backend leads, four
 admission-only host cases and full host language remain open under #74.
