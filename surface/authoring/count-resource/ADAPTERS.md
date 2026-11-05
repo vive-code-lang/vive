@@ -4,7 +4,17 @@
 The original physical observer and scripted helper always return0 when close
 succeeds. Their existing receipts do not qualify a malformed success payload.
 The [36 informed boundaries](boundaries/README.md) therefore require this
-explicit new profile. Adapter qualification is still unrun.
+explicit new profile. Qualification is incomplete: the first attempt passes24
+direct native observations, then stops on a Reference diagnostic-name mismatch.
+Its original report and literal packet remain intact.
+
+The additive [fault mapping](adapter-fault-mapping.json) corrects only that
+diagnostic constraint. Reference Host key specialization names the sole callee
+`__vive_proc_1` while preserving the raw-close instruction's source line56.
+The retry requires exact canonical file, line, specialized name and the complete
+`inputs:[], ok:false, words:[]` object. It does not accept an arbitrary fault or
+change any ordinary probe or client behavior answer. The mapping was derived
+from the Core sources independently before retrying; see its source references.
 
 `observer.c` includes the unchanged legacy physical observer in one translation
 unit. A renamed base close checks the exact live FILE and token, consumes it,

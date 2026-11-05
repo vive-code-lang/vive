@@ -38,11 +38,12 @@ def main():
     cc = shutil.which(args.cc)
     require(cc is not None, "C compiler unavailable")
     cases = json.loads((HERE / "adapter-cases.json").read_text())
+    fault_mapping = json.loads((HERE / "adapter-fault-mapping.json").read_text())
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"],
                                        cwd=ROOT, text=True).strip()
     paths = [HERE / name for name in (
         "adapters.py", "observer.c", "adapter-probe.c", "adapter-probe.vive.inc",
-        "adapter-cases.json", "qualify_adapters.py")]
+        "adapter-cases.json", "adapter-fault-mapping.json", "qualify_adapters.py")]
     paths += [LEGACY / name for name in ("reference.py", "observer.c", "preserved/provider.vive")]
     paths += [ROOT / "surface/tests/results/Reference.lean",
               ROOT / "surface/tests/cross_layer/processes.py"]
@@ -66,13 +67,15 @@ def main():
         tmp.write_text(json.dumps(report, indent=2) + "\n")
         tmp.replace(out / "report.json")
 
-    def run(label, argv, *, env=None, cwd=ROOT, refusal=None):
+    def run(label, argv, *, env=None, cwd=ROOT, refusal=None, expected=None):
         require(all((ROOT / p).read_text() == text for p, text in inputs.items()),
                 "qualification input changed during campaign")
         require(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                     text=True).strip() == revision, "HEAD changed during campaign")
         row = dict(label=label, argv=list(map(str, argv)), cwd=str(cwd),
                    environment=env or {}, outcome="attempted")
+        if expected is not None:
+            row["expected"] = expected
         report["commands"].append(row); save()
         try:
             result = run_process(row["argv"], cwd=cwd, timeout=180,
@@ -146,11 +149,17 @@ def main():
                 report["observations"].append(dict(backend="Reference", profile=profile,
                     case=case["id"], actual=actual)); save()
                 if case["id"] == "close-success1":
+                    lines = source.read_text().splitlines()
+                    require(lines[40].startswith("private proc raw_close ") and
+                            lines[55].strip() == "fault" and
+                            lines[58].strip() == "set data " + ("0" if profile == "legacy" else "1"),
+                            "scripted source no longer has the independently reviewed fault mapping")
+                    expected_fault = dict(fault_mapping["expected_Reference_template"])
+                    expected_fault["fault"] = expected_fault["fault"].replace("<scripted_source>", str(source))
                     fault = json.loads(run(label + "-fake-close", [args.lake, "env", "lean", "--run",
-                        ROOT / "surface/tests/results/Reference.lean", source, "fake_close", "-"], cwd=ROOT / "core"))
-                    require(fault.get("inputs") == [] and fault.get("ok") is False and
-                            fault.get("words") == [] and isinstance(fault.get("fault"), str) and
-                            "raw_close" in fault["fault"], "invalid logical state became ordinary outcome")
+                        ROOT / "surface/tests/results/Reference.lean", source, "fake_close", "-"],
+                        cwd=ROOT / "core", expected=expected_fault))
+                    require(fault == expected_fault, "invalid logical state differs from the exact raw_close fault")
                     report["observations"].append(dict(backend="Reference", profile=profile,
                         case="fake-close", actual=fault)); save()
         report["status"] = "raw-controls-matched-awaiting-retirement"

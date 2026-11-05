@@ -1,0 +1,83 @@
+{
+  "format": "count-resource-adapter-fault-mapping-1",
+  "status": "source-derived-diagnostic-correction-authored-unrun",
+  "author": "Shahzad/OwnerLoopOracles",
+  "profile": "cost-close-payload-v1",
+  "applies_to_profiles": ["legacy", "cost-close-payload-v1"],
+  "entry": "fake_close",
+  "provider_case": "close-success1",
+  "correction_scope": "Replace only the source-name diagnostic constraint with an exact canonical-path, source-line and specialized-procedure diagnostic. No ordinary raw-probe or36 client behavior answer changes.",
+  "preservation": {
+    "original_adapter_case_packet_unchanged": true,
+    "original_diagnostic_constraint_retained_in_Git": true,
+    "first_failed_qualification_retained": true,
+    "client36_behavior_answers_unchanged": true
+  },
+  "original_constraint": {
+    "fault_required_type": "string",
+    "fault_nonempty": true,
+    "fault_contains": "fault in procedure 'raw_close'"
+  },
+  "expected_Reference_template": {
+    "inputs": [],
+    "ok": false,
+    "words": [],
+    "fault": "<scripted_source>:56: fault in procedure '__vive_proc_1'"
+  },
+  "template_binding": {
+    "scripted_source": "Canonical absolute path of the exact scripted provider file passed to Reference, bound before launching that command.",
+    "diagnostic_suffix": ":56: fault in procedure '__vive_proc_1'",
+    "comparison": "Compare the entire four-field Reference object for exact equality after substituting only the predetermined canonical source path. Do not accept an arbitrary nonempty fault, substring match, ordinary refusal, modeled trap or process failure."
+  },
+  "source_fault": {
+    "source_procedure": "raw_close",
+    "source_instruction_line": 56,
+    "instruction": "fault",
+    "invalid_logical_handle": 1,
+    "reachable_logical_close_states": [0, 5, 10, 15, 19, 23, 27],
+    "native_counterpart": null,
+    "physical_observations": null
+  },
+  "mapping": {
+    "phase": "Reference Host key specialization, not file-loader private renaming",
+    "host_entry": "fake_close",
+    "keepConcrete": false,
+    "reachable_instances_in_order": ["fake_close", "raw_close"],
+    "specialization_prefix": "__vive_",
+    "source_to_specialized_names": {"fake_close": "fake_close", "raw_close": "__vive_proc_1"},
+    "source_location_preserved": true
+  },
+  "pre_execution_source_checks": [
+    "The scripted source is the pinned provider transformed for the close-success1 controls, followed by the unchanged adapter-probe.vive.inc.",
+    "The private raw_close declaration remains at source line41; its exact invalid-state fault remains at source line56; line59 is the success payload assignment.",
+    "fake_close sets literal handle1, calls only raw_close, and performs no raw_open or other call. The reachable instance order therefore remains [fake_close,raw_close].",
+    "Both profile transformations preserve the line count, raw_close control flow and invalid-state fault; only the successful set-data payload differs.",
+    "Bind the canonical scripted source path before the Reference command and retain the exact expected diagnostic in the attempted-command receipt."
+  ],
+  "source_references": [
+    {"path": "core/Vive/Compiler/Load.lean", "line": 20, "finding": "load obtains canonical Source files and checks their linked declarations; the diagnostic renaming does not originate here."},
+    {"path": "core/Vive/Source/Module.lean", "line": 85, "finding": "Source parsing assigns one-based physical source line numbers."},
+    {"path": "core/Vive/Source/Module.lean", "line": 154, "finding": "Source.load canonicalizes the file path before loading and Files.modules retains that path."},
+    {"path": "core/Vive/Frontend.lean", "line": 295, "finding": "parseModule converts each source line into Core location path:number, with no space or word line after the colon."},
+    {"path": "core/Vive/Core/Reference/Host.lean", "line": 68, "finding": "prepareHostEntry invokes lowerKeys before Reference execution."},
+    {"path": "core/Vive/Core/KeyLower.lean", "line": 82, "finding": "lowerKeys defaults keepConcrete to false and constructs the specialized image."},
+    {"path": "core/Vive/Core/Instantiation.lean", "line": 21, "finding": "Reachable instances start at the selected entry and visit its direct callees."},
+    {"path": "core/Vive/Analysis/Reachable.lean", "line": 38, "finding": "The traversal preserves root-first discovery order, giving fake_close then raw_close for this two-node call graph."},
+    {"path": "core/Vive/Core/KeyLower/Concrete.lean", "line": 16, "finding": "freshPrefix chooses __vive_; ConcreteImage.build keeps the entry name and names the index1 callee __vive_proc_1."},
+    {"path": "core/Vive/Core/KeyLower/Clone.lean", "line": 35, "finding": "Cloning reads each original instruction line and retains its location while rewriting instruction words and procedure name."},
+    {"path": "core/Vive/Core/Reference/Machine.lean", "line": 50, "finding": "The explicit fault instruction returns a fault diagnostic built from the preserved instruction location and the specialized declaration name."},
+    {"path": "core/Vive/Core/Reference/Host.lean", "line": 125, "finding": "Explicit fault becomes ok:false, no output words and a present diagnostic; ordinary refusal has no diagnostic."},
+    {"path": "surface/tests/results/Reference.lean", "line": 16, "finding": "The receiver serializes inputs, ok, words and fault without translating specialized procedure names back to Source names."}
+  ],
+  "qualifier_source_review": {
+    "path": "surface/authoring/count-resource/qualify_adapters.py",
+    "reviewed_blob_identity": "e9984da2a3c812a890ab1b575fc94e3eb2acb19b",
+    "cleanup_status_fix": "The matched-controls status is provisional; passed is written only after retirement finishes. Retirement exceptions set failed and retain an explicit failure.",
+    "cleanup_identity_fix": "Compiled outputs are recorded under the fresh output directory, then checked for the same device/inode and a nonsymlink path before unlink. Known launched consumers have returned or had their process groups terminated before retirement.",
+    "macro_refusals": ["none", "preheader", "m1", "report-m1", "report-preheader", "preheader-m1", "all"],
+    "macro_review": "The seven refused selections exhaust the Boolean macro combinations other than REPORT alone; each requires a nonzero compiler result and the explicit profile refusal diagnostic.",
+    "remaining_source_change": "Replace the raw_close substring diagnostic comparison with the exact path-bound template in this delta before another qualification run."
+  },
+  "execution_during_this_review": {"Source": false, "Core": false, "Reference": false, "native": false, "tokenizer": false, "model_requests": false},
+  "remaining_gate": "Commit the additive diagnostic correction while preserving the original failed run and literals, then run a new qualification with the frozen corrected contract. No rerun or passing status is recorded here."
+}
