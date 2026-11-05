@@ -42,8 +42,10 @@ one result word and uses sentinel `[91]`; its successful result is `[0]`.
 The original C fixture reads actual bytes from `tmpfile()`. Its logical native
 handle is1 for that one opened file. `raw_read` and `raw_close` must receive that
 exact token while the same physical file is open. The handle is not a scripted
-read counter. Native input construction, caller output initialization and file
-contents precede the checked call; all provider events occur inside that call.
+read counter. The byte seed, provider controls and caller output places are
+initialized before the checked call. Inside that call, the open callback creates,
+writes and positions the actual temporary file before publishing its handle.
+All provider events occur inside the checked call.
 
 The provider JSON fields retain their existing meanings:
 
