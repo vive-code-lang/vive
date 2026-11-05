@@ -43,10 +43,32 @@ Independent review found and Root fixed a linked scalar forwarding/core-alias
 regression, with a retained pre-fix failure and exact regression test.
 
 Paired D90/C101 documents S-ITER-002, including diagnostic migrations, retaining
-Core review `a932be806`. Commit the tested implementation and source-aligned proof
-limits, validate all three stronger observer ABIs/negative controls, then run
-the committed Source/Core/scripted Reference/native/sanitizer gate. Fresh Core
-tools must match that checkpoint before a guarded replay. Normal tools/edit/
+Core review `a932be806`. The implementation is published at `ee1412834`, integrated
+with the evidence-storage migration at `a60355743`. All five Core tools were built
+at that latter revision; the Core tree is unchanged by the new Surface test machinery.
+Research inputs restore through `scripts/artifacts.py`; preserve their original pins.
+
+The separate observer development controls pass 278 C-stub observations across
+three ABIs and O0/O2, plus nine independent libc closure/publication checks.
+All ten outputs were retired. A limited adapter development probe passes actual
+Core admission and three Reference calls: retry preserves the unread byte,
+invalid state and a seventh read produce non-null Faults. Both first harness
+setup mistakes and their corrections remain separate from later passing runs.
+These are machinery checks, not committed generated-client qualification.
+The finite input adapters and their eighteen pure normal/optimized test groups
+are committed at `bc0074f91` and `196eda38d`.
+
+The reproducible observer runner separately passes 305 actors at `1393e67ce`:
+278 ordinary C observations, nine libc audits, nine builds and five rejected
+macro combinations. All nine outputs were retired, recovering 221,184 allocated
+bytes. The first committed attempt stopped safely on protected-process visibility;
+its original failure and later no-consumer retirement remain separate. The
+[compact summary](../docs/research/results/surface-count-resource/observer-summary.json)
+links immutable release-backed inputs and raw reports. These remain observer
+controls, not generated-client qualification.
+
+Finish review of the guarded receiver, then run the committed
+Source/Core/scripted Reference/native/sanitizer gate. Normal tools/edit/
 freshness and fair complete-source/agent accounting remain later gates. Keep
 R2, general resource/SSH/concurrency profiles and native-refinement claims separate.
 No local HEAD/source hold remains; continue autonomous work after checkpoints.

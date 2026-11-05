@@ -12,11 +12,16 @@ Rust compiler-thread setting and first failures remain recorded; default-stack
 compilation is still open in #304. These results are functional evidence, not
 source-cost, runtime-speed or deployment-size acceptance.
 
-Next compose count loops with ordinary synchronous resource custody. The
+Bounded count/ordinary-owner composition is implemented at `ee1412834` and
+published with paired D90/C101 at `a60355743`. Full Python development validation
+passes 1,643 tests; the emitter and Core ABI are unchanged. Qualify that change
+against the independent contract before treating the composition as accepted. The
 [preregistered R1 contract](tests/resources/count-iteration/CONTRACT.md) binds
 69 intended histories / 36 refusals at `7a9aa1b85`, with separate preheader
-6-history / 6-refusal and representation 4-case cohorts. All are unrun. Check
-the actual existing while/provider/API prerequisites before changing admission. Keep exact entry
+6-history / 6-refusal and representation 4-case cohorts. Existing while/provider/API
+prerequisites passed before implementation; Source checks now admit the intended
+bounded cases and reject the 45 frozen refusals. The committed 75-history
+Reference/native/sanitizer gate remains pending. Preserve exact entry
 custody across continuing endpoints/backedges/break/continue, separate terminal
 function returns from zero-trip exits, and check transitive acquiring helpers
 inside active loops even when the entry owner tuple is empty. Preregister safe

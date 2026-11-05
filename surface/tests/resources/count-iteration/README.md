@@ -1,6 +1,6 @@
 # Count loops with checked resource custody
 
-This is a **preregistered, unimplemented** R1 fixture packet. It pairs
+This R1 packet was **preregistered before implementation**. It pairs
 concrete count-loop sources with independently written while controls and literal
 behavioral expectations. Read [the contract](CONTRACT.md) before changing admission.
 
@@ -22,6 +22,16 @@ The base packet is frozen at `7a9aa1b85`. Separate additions cover
 [representation roles](representations/README.md) (four admission cases). Later additive
 cohorts and explicit corrections retain their own identity. The [existing while/provider/API prerequisites](../../../../docs/research/results/surface-count-resource/summary.json)
 pass at Source/tools `2740fa23b`: 12 controls, six providers, 48 commands and
-203 Git operations, with exact manual M1 APIs. Candidate admission, generated
-client Core, Reference/native and cost qualification remain unrun. Preserve all resource profiles, including SSH, and keep failure-scope
+203 Git operations, with exact manual M1 APIs. Bounded candidate admission is
+implemented at `ee1412834`, with 1,643 Python tests and paired D90/C101. The
+committed generated-client Reference/native/sanitizer and cost gates remain
+pending; the limited earlier C development replay does not replace them.
+The [scripted input adapter](REFERENCE.md) keeps attempts and read position
+separate and faults when its finite limits are exceeded. The [native observer](NATIVE.md)
+passes its separate committed C-stub controls: 278 ordinary observations and
+nine independent libc audits, with all nine outputs retired. The
+[summary and release-backed evidence](../../../../docs/research/results/surface-count-resource/observer-summary.json)
+retain the first failed cleanup attempt and its focused correction. These
+controls qualify the observer, not generated Surface/Core clients. Preserve all resource
+profiles, including SSH, and keep failure-scope
 composition outside this first stage.

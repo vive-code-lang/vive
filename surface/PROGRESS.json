@@ -298,7 +298,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "resource-count-development-implemented-qualification-next",
-    "summary": "Bounded R1 parsed-authority and exact-custody integration is implemented, independently reviewed and passes 1,643 Python tests. A limited dirty-tree native C replay passes 256 observations with all 24 binaries retired. The frozen 75 runtime histories / 45 refusals still need the committed Reference/native/sanitizer/stronger-observer gate, including the one-word cohorts. Normal tools and efficiency gates remain open. Core implementation and ABI are unchanged; paired D90/C101 describes this bounded admission.",
+    "summary": "R1 implementation ee1412834 is published at a60355743 with paired D90/C101 and all 1,643 development Python tests passing. Evidence storage migration is reconciled and research inputs restored. Three-ABI observer development controls and actual finite Reference-adapter probes pass separately; committed 75-history / 45-refusal generated-client qualification remains next. Core implementation and ABI are unchanged.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
@@ -313,9 +313,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the reviewed implementation/spec/test checkpoint, then verify all three stronger observer ABIs and negative controls.",
-      "Run the committed 75-history/45-refusal Source/Core/Reference/native gate with grants, sanitizers, physical identity and trap output checks.",
-      "Complete normal tool/edit/freshness controls and fair source/whole-agent accounting; keep R2 and broader profiles separate."
+      "Publish reproducible observer controls and the guarded full-flow receiver after review, preserving the first development failures.",
+      "Run the committed 75-history/45-refusal Source/Core/Reference/native gate with grants, fatal sanitizers, physical identity and raw trap-output checks.",
+      "Complete independent product/guard-order, admitted-translation and normal tool/edit/freshness controls before fair complete-source and whole-agent accounting; keep R2 and broader profiles separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -5563,7 +5563,40 @@
       "native_builds": 24,
       "retired_outputs": 24,
       "native_actors": 329,
-      "native_scope": "64 Reader histories, both call styles, O0/O2, unchanged historical real-file observer; no Reference/sanitizer/stronger-observer/one-word/full-gate claim."
+      "native_scope": "64 Reader histories, both call styles, O0/O2, unchanged historical real-file observer; no Reference/sanitizer/stronger-observer/one-word/full-gate claim.",
+      "observer_controls": {
+        "status": "passed-committed-independent-observer-controls",
+        "source_revision": "1393e67ce1ac7d5b1ecad6713eecf682cc5e8259",
+        "summary": "docs/research/results/surface-count-resource/observer-summary.json",
+        "ABIs": 3,
+        "distinct_cases": 139,
+        "actors": 305,
+        "process_observations": 278,
+        "libc_observations": 9,
+        "retired_outputs": 9,
+        "recovered_allocated_bytes": 221184,
+        "first_committed_failure": "Retained separately; one output retired after process-identity fallback fix. No C/literal changes."
+      },
+      "reference_adapter": {
+        "status": "passed-development-controls-only",
+        "Core_admissions": 1,
+        "Reference_probes": 3,
+        "pure_groups_normal_and_optimized": 12,
+        "limits": "Hand-authored retry and two Fault controls; not generated-client qualification. First handwritten-header setup failure retained separately."
+      }
+    },
+    "implementation_revision": "ee14128344f007705073e015869ba3e0b79e0701",
+    "integration_revision": "a603557438004418a81ffba1eeaae8262180434d",
+    "core_tools": {
+      "built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "core_tree": "4488aa21489e556cdfbb64ef07769f2aee4aab96",
+      "tools": [
+        "vive",
+        "nativeC",
+        "nativeRust",
+        "nativeOwn",
+        "declarations"
+      ]
     }
   }
 }
