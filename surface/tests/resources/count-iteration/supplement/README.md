@@ -31,5 +31,15 @@ Reference observations, 24 native observations and 12 new C builds. Reused
 products are not fresh Source emissions or nativeC translations. Retain exact
 commands, physical observations, first failures and last-consumer retirement.
 
+`../alias_runtime.py` implements that separate replay. Its intake requires the
+sealed primary report at Source `df1622d50` / actual Core build `a60355743`, with
+the original retained physical products. Select an explicit producer revision,
+this fixture's freeze revision and a fresh ignored output directory; inspect
+`python3 ../alias_runtime.py --help` from this directory for the required flags.
+The primary report is checked before and after the supplement and remains
+unchanged. The seal binds the declared program, inputs, tools, raw streams and
+output retirement to the independently captured setup. Execution of the new
+four-row cohort is still pending; pure binding tests do not qualify a client.
+
 These are finite informed checks. Broader resources, SSH, concurrency, native
 refinement and complete agent-cost/performance/size gates remain separate.
