@@ -210,7 +210,7 @@ def Inputs.arguments (inputs : Inputs) (name : String) : Array (Option UInt64) :
     entry constant cannot justify a use of a later definition in that home. -/
 def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region) : List (Nat × UInt64) := Id.run do
   let some (words,names) := inputs.workers[p.decl.name]? | return []
-  let some homes := p.graph.values[region.header]? | return []
+  let homes := p.graph.bindingsAt region.header
   let collect : StateM Cache (List (Nat × UInt64)) := homes.toList.filterMapM fun (home,v) => do
     return (← names.value p words v).map (home, ·)
   return collect.run' {}

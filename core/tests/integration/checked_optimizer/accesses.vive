@@ -351,3 +351,111 @@ proc dispatch_fields in data:bytes index:word mode:word out?:word ok = out err =
   add out out d
   return ok
 end
+
+private proc observe_word in loan:ref<word> out?:word ok = out err =
+  ref.word out loan
+  return ok
+end
+
+proc borrowed_call in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word observed:word loan:ref<word>
+  bytes.read raw data index u64be ?
+  ref.local loan raw
+  call observe_word loan observed else refused
+  drop loan
+  shr observed observed 12
+  and out observed 255
+  return ok
+refused:
+  drop loan
+  return err
+end
+
+proc borrowed_copy in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word copy:word loan:ref<word> observed:word
+  bytes.read raw data index u64be ?
+  set copy raw
+  ref.local loan copy
+  set raw mode
+  call observe_word loan observed else refused
+  drop loan
+  xor out raw observed
+  return ok
+refused:
+  drop loan
+  return err
+end
+
+# The same local holds two different values observed through shared references.
+proc borrowed_header in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word field:word loan:ref<word> extra:word
+  bytes.read raw data index u64be ?
+  ref.local loan raw
+  ref.word field loan
+  drop loan
+  shr field field 12
+  and field field 255
+  set raw mode
+  ref.local loan raw
+  call observe_word loan extra else failed
+  drop loan
+  xor out field extra
+  return ok
+failed:
+  drop loan
+  return err
+end
+
+record BorrowWord bits:word
+record BorrowPair second:word first:BorrowWord
+
+proc borrowed_join in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word loan:ref<word>
+  bytes.read raw data index u64be ?
+  eq mode 0 -> left right
+left:
+  ref.local loan raw
+  jump observe
+right:
+  ref.local loan mode
+observe:
+  ref.word out loan
+  drop loan
+  return ok
+end
+
+private proc choose_field in pair:ref<BorrowPair> mode:word chosen?:ref<word>@pair ok = chosen err =
+  locals inner:ref<BorrowWord>
+  eq mode 2 -> refused choose
+choose:
+  eq mode 0 -> first second
+first:
+  ref.field inner pair first
+  ref.field chosen inner bits
+  drop inner
+  return ok
+second:
+  ref.field chosen pair second
+  return ok
+refused:
+  return err
+end
+
+proc borrowed_result in data:bytes index:word mode:word out?:word ok = out err =
+  locals raw:word other:word wrapped:BorrowWord pair:BorrowPair view:ref<BorrowPair> chosen:ref<word>
+  bytes.read raw data index u64be ?
+  set other mode
+  pack wrapped raw
+  pack pair other wrapped
+  ref.local view pair
+  call choose_field view mode chosen else refused
+  ref.word out chosen
+  drop chosen
+  drop view
+  drop pair
+  return ok
+refused:
+  drop view
+  drop pair
+  return err
+end

@@ -11,6 +11,8 @@ private theorem written_on_edge {op : Op} {i : Nat}
     (kept : (written true op).any (fun changed => !changed.contains i)) (ok : Bool) :
     ∃ changed, written ok op = some changed ∧ i ∉ changed := by
   cases op <;> cases ok <;> simp_all [written,Range.writtenSlots,List.contains_iff_mem]
+  all_goals cases ‹PlacePath› with
+    | mk indirect fields => cases indirect <;> simp_all [written,Range.writtenSlots,List.contains_iff_mem]
 
 /-- Identical operands need only the result initialization. The other
     expansion can restore only its three actuals, on either return edge. -/
@@ -46,11 +48,12 @@ private theorem reference_writes (raw : runOp policy s m op = .ok out)
     all_goals repeat' first | split at done | contradiction
     all_goals cases done <;> cases known
     all_goals first | exact Range.set_other dst _ | exact fun _ _ => rfl
-  case borrowField dst source field =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    split at done <;> try contradiction
-    split at done <;> try contradiction
-    cases done; cases known; exact Range.set_other dst _
+  case borrow dst source path =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done
+    obtain ⟨indirect,fields⟩ := path
+    cases indirect <;> simp [written,Range.writtenSlots] at known
+    subst changed; exact Range.set_other dst _
   case readRef dst source =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     split at done <;> try contradiction
@@ -136,7 +139,7 @@ private theorem primitive_frame (raw : runOp policy s m op = .ok out)
     obtain ⟨js, known, outside⟩ := written_on_edge kept out.ok
     exact reference_writes raw known i outside
   | none =>
-    have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | contradiction
+    have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | rfl | contradiction
     exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps, summary] using rule) raw
 
 private theorem plan_slot (closed : formals.all (validates p formals) = true)

@@ -118,6 +118,9 @@ private def Demand.add (d : Demand) (v : SSA.Value) (need : Mask) : Demand := Id
 private def Demand.word (d : Demand) (w : SSA.Word) (need : Mask) : Demand :=
   match w with | .use v => d.add v need | _ => d
 
+private def Demand.input (d : Demand) (b : SSA.Binding) (need : Mask) : Demand :=
+  match b with | .value _ (some v) .. => d.add v need | _ => d
+
 private def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : Demand :=
   op.foldOperands d (fun s role b => match role,b with
     | .write,_ | .clear,_ => s
@@ -129,11 +132,16 @@ abbrev Exits := Bool → Nat → Mask
 
 private def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.run do
   let mut d := {}
+  let slots := p.decl.slots.toArray
   for site in p.graph.sites do
     if let .ret ok := site.instruction then
       for result in site.returns do d := d.add result.value (exitMask ok result.home)
     let .step op .. := site.instruction | continue
     match op with
+    | .readRef (.value ..) _ => pure ()
+    | .borrow _ src ⟨false,[]⟩ =>
+      if slots[src.home]!.ty != .word then d := d.observe op
+    | .drop b => if slots[b.home]!.ty != .ref .word then d := d.observe op
     | .set (.value ..) _ | .bin _ (.value ..) .. | .select _ (.value ..) .. => pure ()
     | .byteLoad (.value ..) _ idx _ | .octetLoad (.value ..) _ idx _ => d := d.word idx all
     | .call name [] args [] =>
@@ -157,6 +165,7 @@ private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache
     | .result pc _ true =>
       let .step op .. := c.p.graph.sites[pc]!.instruction | continue
       match op with
+      | .readRef _ src | .borrow _ src ⟨false,[]⟩ => d := d.input src need
       | .set _ w => d := d.word w need
       | .select cmp _ a b x y =>
         d := (d.word a all).word b all
@@ -255,14 +264,14 @@ def analyze (p : CheckedProc) (formals : Array (Option UInt64)) : Plan := Id.run
   let run := do projection c (← solve c {} (fun _ _ => all))
   return run.run' {}
 
-/-- Separate result masks on success and refusal. An address-taken word is
-    observable storage. A window preflight remains on its original SSA edge. -/
+/-- On a shared word reference the mask describes the pointee's observed bits.
+    Opaque uses observe every bit. Calls publish separate masks on each exit. -/
 def observe (p : CheckedProc) (formals : Array (Option UInt64)) (inputs : Inputs) (exits : Exits) (wide : Bool) : Observation :=
   let c := contextOf p formals
   let run : StateM Cache Observation := do
     let d ← solve c inputs exits
     let arguments := p.decl.args.toArray.mapIdx fun i s =>
-      if s.ty != .word then all else if !s.live then 0 else
+      if s.ty != .word && s.ty != .ref .word then all else if !s.live then 0 else
       if p.graph.valueAt? 0 i == some (.input i) then d.masks.getD (.input i) 0 else all
     let mut calls := #[]
     for site in p.graph.sites do

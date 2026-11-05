@@ -3,8 +3,8 @@ import Vive.Core.SSA.IR
 
 namespace Vive.Core.SSA
 
-/-- A demanded scalar is either an SSA value or the contents of a word place
-    whose address escaped. Literals do not link unrelated definitions. -/
+/-- Index demanded values and any operands supplied directly as frame places.
+    Literals do not link unrelated definitions. -/
 inductive Dependency where
   | value (v : Value)
   | place (p : Nat)

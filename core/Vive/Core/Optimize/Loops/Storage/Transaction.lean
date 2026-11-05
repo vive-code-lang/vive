@@ -156,7 +156,7 @@ private def sameRecord (g : Program) (p : Procedure) (history : List Nat) (s : S
   unless edge.query.schema == s do return false
   let before := history.takeWhile (· != edge.callPC)
   let some (borrow,root) := before.reverse.findSome? (fun pc => match p.body.code[pc]! with
-    | .step (.borrowLocal dst src) .. => if dst == edge.actualRoot then some (pc,src) else none
+    | .step (.borrow dst src ⟨false,[]⟩) .. => if dst == edge.actualRoot then some (pc,src) else none
     | _ => none) | return false
   let after := history.drop (before.length+1)
   let some opening := after.find? (fun pc => match p.body.code[pc]! with

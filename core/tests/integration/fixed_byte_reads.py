@@ -254,6 +254,20 @@ def mixed_accesses():
         yield "weakening_loop", large, 0, count, out, large
 
 
+def borrowed_accesses():
+    header = bytes.fromhex("d7 a9 8b 6d 1e 47 0c 93 ea")
+    for size, offset, mode in itertools.product((7, 8, 9), (0, 1, MAX), (0, 1, 2, MAX)):
+        data = header[:size]
+        raw = int.from_bytes(data[offset:offset+8], "big") if offset + 8 <= size else None
+        field = None if raw is None else ((raw >> 12) & 255) ^ mode
+        selected = None if raw is None or mode == 2 else (raw if mode == 0 else mode)
+        yield "borrowed_header", data, offset, mode, field, data
+        yield "borrowed_call", data, offset, mode, None if raw is None else (raw >> 12) & 255, data
+        yield "borrowed_copy", data, offset, mode, None if raw is None else raw ^ mode, data
+        yield "borrowed_result", data, offset, mode, selected, data
+        yield "borrowed_join", data, offset, mode, None if raw is None else (mode or raw), data
+
+
 def rust_readers(core, work, fixture):
     exporter = core / ".lake/build/bin/nativeRust"
     modules = []
@@ -318,5 +332,5 @@ if __name__ == "__main__":
         fixture = core / "tests/integration/checked_optimizer"
         subprocess.run(["lake", "env", "lean", "--run", fixture / "Decisions.lean",
                         fixture / "accesses.vive"], cwd=core, check=True)
-        check(core, args.cc, Path(tmp), fixture / "accesses.vive", list(mixed_accesses()))
+        check(core, args.cc, Path(tmp), fixture / "accesses.vive", [*mixed_accesses(), *borrowed_accesses()])
         rust_readers(core, Path(tmp), fixture / "accesses.vive")

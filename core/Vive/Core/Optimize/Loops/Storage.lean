@@ -29,7 +29,7 @@ structure Prepared where
 
 private def potential (p : CheckedProc) :=
   p.code.any (fun i => i matches .step (.borrowCell ..) ..) &&
-    p.code.any (fun i => i matches .step (.borrowField ..) ..) &&
+    p.code.any (fun i => i matches .step (.borrow _ _ ⟨_,_ :: _⟩) ..) &&
     p.code.any (fun i => i matches .step (.load ..) ..)
 
 def prepare (graph : Checked) (root : String) (effects : EffectPlan)

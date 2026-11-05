@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
 import Vive.Core.Optimize.Initialization
+import Vive.Core.Optimize.Borrows
 import Vive.Core.Optimize.BitDemand.Calls
 import Vive.Core.Optimize.Loops.Plan
 import Vive.Core.Optimize.Loops.Inputs
@@ -113,7 +114,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
-    let (p,b) ← simplifyAccesses (constants q retained) retained
+    let (p,b) ← simplifyAccesses (constants (Borrows.lower q retained) retained) retained
     procs := procs.push p
     bounds := bounds.insert p.decl.name b
   let specialized := ContextCalls.prepare {graph with procs := procs.toList} root retained

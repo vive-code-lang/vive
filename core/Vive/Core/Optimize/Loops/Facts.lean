@@ -108,9 +108,9 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
 /-- Read an SSA definition in its actual live home at the region entry. -/
 def headerArg? (p : CheckedProc) (r : Region) (v : SSA.Value) : Option Arg := do
   if let .literal n := v then return .lit n
-  let row ← p.graph.values[r.header]?
   if let some i := v.home? then
-    if row[i]? == some v then return .reg i
+    if p.graph.valueAt? r.header i == some v then return .reg i
+  let row ← p.graph.values[r.header]?
   let (i,_) ← row.toList.find? (·.2 == v)
   return .reg i
 

@@ -428,7 +428,7 @@ private def invariant (r : Loops.Region) : SSA.Value → Bool
     input context first, and spend at most two extra projections per nest. -/
 private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Region) (known : List (Nat × UInt64)) :=
   Id.run do
-    let homes := p.graph.values[region.header]!
+    let homes := p.graph.bindingsAt region.header
     let changed := (used p effects region.members).2
     let live := fun i => (p.occupied[region.header]?.getD 0).testBit i
     let stable := fun i => live i && !changed.contains i

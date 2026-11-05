@@ -16,6 +16,7 @@ namespace Vive.Core
 @[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
   | .copy a => return .copy (← s a)
+  | .project a path => return .project (← s a) path
   | .boolSet b => pure (.boolSet b)
   | .boolXor a b => return .boolXor (← s a) (← s b)
   | .wordOfBool a => return .wordOfBool (← s a)
@@ -76,9 +77,8 @@ namespace Vive.Core
   | .openSpan d a i n => return .openSpan (← s .write d) (← s .read a) (← w i) (← w n)
   | .openSlice d a i n => return .openSlice (← s .write d) (← s .read a) (← w i) (← w n)
   | .equalWordSlices d a b => return .equalWordSlices (← s .write d) (← s .read a) (← s .read b)
-  | .borrowLocal d a => return .borrowLocal (← s .write d) (← s .address a)
+  | .borrow d a path => return .borrow (← s .write d) (← s (if path.indirect then .read else .address) a) path
   | .borrowCell d a i => return .borrowCell (← s .write d) (← s .read a) (← w i)
-  | .borrowField d a i => return .borrowField (← s .write d) (← s .read a) i
   | .readRef d a => return .readRef (← s .write d) (← s .read a)
   | .relateRefs f d a b => return .relateRefs f (← s .write d) (← s .read a) (← s .read b)
   | .init d n => return .init (← s .write d) (← w n)

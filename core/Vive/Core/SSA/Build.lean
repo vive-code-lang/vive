@@ -28,7 +28,7 @@ private def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   | .refusal => s.refusal.lookup i
   | .preflight => none
 
-private def footprint (pc : Nat) (ins : Core.Instr) (promoted : Nat → Bool)
+private def footprint (pc : Nat) (ins : Core.Instr)
     (returns cleanup : List Nat) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
   let .step op .. := ins | return {reads := returns}
   if let .bank .cleanup := op then
@@ -38,25 +38,22 @@ private def footprint (pc : Nat) (ins : Core.Instr) (promoted : Nat → Bool)
     let kept := retained name
     let mut effects : SiteEffects := {}
     for (i,j) in args.zipIdx do
-      unless promoted i do continue
       let f := formals[j]!
       if f.input then effects := effects.read i
-      unless kept.contains j do
+      unless f.sharedReference || kept.contains j do
         for ok in [true,false] do
           let live := if ok then f.success else f.refusal
           effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
     for win in windows do
       for a in [win.start,win.count] do
-        if let .reg i := a then
-          if promoted i then effects := effects.read i
+        if let .reg i := a then effects := effects.read i
     return effects
   let value := fun i => match op with
     | .set _ (.lit n) => Definition.value (.literal n)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)
-    | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) =>
-      if promoted src then .copy src else .value (.result pc i true)
+    | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
     | _ => .value (.result pc i true)
-  let slot := fun (s : SiteEffects) role i => if !promoted i then s else match role with
+  let slot := fun (s : SiteEffects) role i => match role with
     | .read | .address => s.read i
     | .write => s.write true i (value i)
     | .update => (s.read i).write true i (value i)
@@ -64,13 +61,14 @@ private def footprint (pc : Nat) (ins : Core.Instr) (promoted : Nat → Bool)
     | .clear => s.write true i (.value .vacant)
     | .actual => unreachable!
   let word := fun (s : SiteEffects) a => match a with
-    | .reg i => if promoted i then s.read i else s
+    | .reg i => s.read i
     | .lit _ => s
   return op.foldOperands {} slot word
 
 
 private structure CFG where
   entry : Array Bool
+  fixedInputs : Array Bool
   effects : Array SiteEffects
   predecessors : Array (List Edge)
   heads : Array Nat
@@ -90,7 +88,11 @@ private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : 
     heads := heads.set! pc head
     for (slot,defn) in effects[prev]!.success do
       writes := writes.modify slot (·.push (prev,defn))
-  return ⟨entry,effects,preds,heads,writes⟩
+  let mut fixed := entry
+  for e in effects do
+    for (i,_) in e.success do fixed := fixed.set! i false
+    for (i,_) in e.refusal do fixed := fixed.set! i false
+  return ⟨entry,fixed,effects,preds,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
 private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
@@ -112,6 +114,7 @@ private structure Renaming (s : Type) where
 /-- Memoize demanded bindings in place. Install a join's provisional name
     before following its backedges. Single predecessors forward directly. -/
 private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value := do
+  if r.cfg.fixedInputs[slot]! then return .input slot
   if let some v := (← r.values.get).lookup pc slot then return v
   let head := r.cfg.heads[pc]!
   let fromEdge : Edge → ST s Value
@@ -138,24 +141,20 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   r.values.modify (·.record pc slot v)
   return v
 
-private def returnsAt (d : Proc) (words : List (Slot × Nat)) : Core.Instr → List Nat
-  | .ret ok => words.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
+private def returnsAt (d : Proc) (formals : List (Slot × Nat)) : Core.Instr → List Nat
+  | .ret ok => formals.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
   | _ => []
 
-/-- Give every use and every ordinary call exit a name. A refused window
-    preflight reaches its continuation with the caller's original values.
-    Address-taken words stay in places for the lifetime of the procedure. -/
+/-- Name slot contents independently of their storage. An address operand
+    observes those contents in its original home. A declined preflight keeps
+    every incoming value, including the caller's loans. -/
 def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     (retained : String → List Nat := fun _ => []) : Graph := runST fun s => do
   if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
-  let mut scalars := slots.map (·.ty.isScalar)
-  for ins in code do
-    if let .step (.borrowLocal _ i) .. := ins then scalars := scalars.setIfInBounds i false
-  let promoted := fun i => scalars[i]?.getD false
-  let formals := d.args.zipIdx.filter (promoted ·.2)
+  let formals := d.args.zipIdx
   let cleanup := slots.toList.zipIdx.filterMap fun (s,i) =>
-    if promoted i && s.ty == .word && !ValueInputs.retained d i then some i else none
+    if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
   let live := (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
   let mut effects := #[]
@@ -165,7 +164,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     if !(live[pc]?.getD false) then
       effects := effects.push {}
       continue
-    effects := effects.push (footprint pc ins promoted (returnsAt d formals ins) cleanup calls retained)
+    effects := effects.push (footprint pc ins (returnsAt d formals ins) cleanup calls retained)
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   preds := preds.modify 0 (.entry :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
@@ -177,6 +176,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   -- A copy's defining home is usable only while it still holds that name.
   for h : pc in [:effects.size] do
     for i in effects[pc].reads do
+      if cfg.fixedInputs[i]! then continue
       if let some other := (aliases.resolve (((← names.values.get).lookup pc i).getD .vacant)).home? then
         if i != other then discard <| names.read pc other
   let allParams ← names.parameters.get
@@ -189,18 +189,19 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     else some {p with incoming := p.incoming.map fun (e,v) => (e,norm v)}
   let sites := code.mapIdx fun pc ins => Id.run do
     let row := values[pc]!
-    let atSlot := fun i => row.getD i .vacant
+    let lookup := valueIn cfg.fixedInputs row
+    let atSlot := fun i => (lookup i).getD .vacant
     let use := fun i => (⟨i,atSlot i⟩ : Use)
     let info := effects[pc]!
     let result := fun ok i => (info.definition (if ok then .success else .refusal) i).map fun
       | .value v => v
       | .copy src => atSlot src
     let reachable := live[pc]?.getD false
-    let binding := fun _ i => if reachable && promoted i then
+    let binding := fun _ i => if reachable then
       Binding.value i (if info.reads.contains i then some (atSlot i) else none) (result true i) (result false i)
       else .place ⟨i⟩
     let word := fun (a : Arg) => match a with
-      | .reg i => if reachable && promoted i then Word.use (atSlot i) else .load ⟨i⟩
+      | .reg i => if reachable then Word.use (atSlot i) else .load ⟨i⟩
       | .lit n => .literal n
     match ins with
     | .step op yes no =>
@@ -209,12 +210,12 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
         | _ => none
       let homes := info.reads.map fun i =>
         let v := atSlot i
-        let home := v.home?.filter fun j => j == i || row[j]? == some v
+        let home := v.home?.filter fun j => j == i || lookup j == some v
         (v,home.getD i)
       return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
     | .jump dst => return ⟨.jump dst, [], [], []⟩
     | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returnsAt d formals ins).map use, []⟩
     | .fault => return ⟨.fault, [], [], []⟩
-  return Graph.ofSites sites cfg.heads params values calls
+  return Graph.ofSites sites cfg.heads params values calls cfg.fixedInputs
 
 end Vive.Core.SSA
