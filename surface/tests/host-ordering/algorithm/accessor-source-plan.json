@@ -1,0 +1,592 @@
+{
+  "format": "host-accessor-source-plan-1",
+  "status": "frozen-informed-Source-wrapper-controls-before-execution",
+  "provenance": "Public wrappers and transport shapes authored after the six Core accessors passed admission and declaration preflight. The 16 semantic outcomes and full-word index boundary are copied from the earlier frozen contract, never obtained from these wrappers or their execution. No Source check, Reference/native run or compiler build was performed for this packet.",
+  "contract": {
+    "path": "surface/tests/host-ordering/algorithm/plan.json",
+    "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
+    "literal_section": "accessor_literals.cases",
+    "boundary_id": "full-word-index"
+  },
+  "inputs": {
+    "path": "surface/tests/host-ordering/behavior.json",
+    "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+    "rule": "Take only the named behavior row's original host values and the selected wrapper's roots, in declared order; ordinary scalar arguments are explicit below. Do not include an unused root or derive any answer from the host values."
+  },
+  "source": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+  "provider": "surface/tests/host-ordering/algorithm/provider.vive",
+  "api_common": {
+    "module": "host_accessor_wrappers",
+    "profile": "scalar-0-readonly-host",
+    "domains": {
+      "Count": [
+        0,
+        4294967295
+      ]
+    },
+    "sums": {
+      "CountRead": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Count"
+          ]
+        ]
+      ],
+      "BitRead": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Bool"
+          ]
+        ]
+      ]
+    },
+    "host_schema_reference": "surface/tests/host-ordering/source-plan.json at 062c7bfb846537c8f4d7c13666584d65e45c7fb6, host_schema",
+    "whole_api": "Exactly the six public functions below, Count and both sums, and the original four-record host_schema in provider order. Private Core prototypes are not public functions.",
+    "selected_api": "For --entry, retain only that function, its named result sum and the listed host closure. Count remains exactly when used by the result or scalar parameters; read_index_count still needs Count, while no wrapper in this packet has a selected API without Count. access contains only the explicitly named host view parameters. Derive the canonical API fingerprint from this independently specified contract, not from generated answers."
+  },
+  "wrappers": [
+    {
+      "entry": "read_order_count",
+      "accessor": "host_order_count",
+      "api": {
+        "parameters": [
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ]
+        ],
+        "result": "CountRead",
+        "access": {
+          "order": "view"
+        }
+      },
+      "selected_hosts": [
+        "Order",
+        "Condition"
+      ],
+      "rust_signature": "fn(&'call Order) -> Option<(u64,u64)>"
+    },
+    {
+      "entry": "read_index_count",
+      "accessor": "host_index_count",
+      "api": {
+        "parameters": [
+          [
+            "index",
+            {
+              "host": "Index"
+            }
+          ]
+        ],
+        "result": "CountRead",
+        "access": {
+          "index": "view"
+        }
+      },
+      "selected_hosts": [
+        "Index",
+        "IndexField"
+      ],
+      "rust_signature": "fn(&'call Index) -> Option<(u64,u64)>"
+    },
+    {
+      "entry": "read_order_path_length",
+      "accessor": "host_order_path_length",
+      "api": {
+        "parameters": [
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ],
+          [
+            "condition",
+            "Count"
+          ]
+        ],
+        "result": "CountRead",
+        "access": {
+          "order": "view"
+        }
+      },
+      "selected_hosts": [
+        "Order",
+        "Condition"
+      ],
+      "rust_signature": "fn(&'call Order, u64) -> Option<(u64,u64)>"
+    },
+    {
+      "entry": "compare_names",
+      "accessor": "host_names_equal",
+      "api": {
+        "parameters": [
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ],
+          [
+            "index",
+            {
+              "host": "Index"
+            }
+          ],
+          [
+            "condition",
+            "Count"
+          ],
+          [
+            "segment",
+            "Count"
+          ],
+          [
+            "field",
+            "Count"
+          ]
+        ],
+        "result": "BitRead",
+        "access": {
+          "order": "view",
+          "index": "view"
+        }
+      },
+      "selected_hosts": [
+        "Order",
+        "Condition",
+        "Index",
+        "IndexField"
+      ],
+      "rust_signature": "fn(&'call Order, &'call Index, u64, u64, u64) -> Option<(u64,u64)>"
+    },
+    {
+      "entry": "read_order_desc",
+      "accessor": "host_order_desc",
+      "api": {
+        "parameters": [
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ],
+          [
+            "condition",
+            "Count"
+          ]
+        ],
+        "result": "BitRead",
+        "access": {
+          "order": "view"
+        }
+      },
+      "selected_hosts": [
+        "Order",
+        "Condition"
+      ],
+      "rust_signature": "fn(&'call Order, u64) -> Option<(u64,u64)>"
+    },
+    {
+      "entry": "read_index_desc",
+      "accessor": "host_index_desc",
+      "api": {
+        "parameters": [
+          [
+            "index",
+            {
+              "host": "Index"
+            }
+          ],
+          [
+            "field",
+            "Count"
+          ]
+        ],
+        "result": "BitRead",
+        "access": {
+          "index": "view"
+        }
+      },
+      "selected_hosts": [
+        "Index",
+        "IndexField"
+      ],
+      "rust_signature": "fn(&'call Index, u64) -> Option<(u64,u64)>"
+    }
+  ],
+  "transport": {
+    "rust_lifetime": "Use each authored exact fn type inside a generic checked_evaluate<'call> helper at its chosen borrow lifetime. Do not impose a for<'call> coercion on the renderer's early-bound lifetime or cast its ABI. The old host-only observer requires explicit scalar-index and Index-only adaptations.",
+    "result": "The Source named sum always publishes two words on normal return. Err is tag0 with canonical zero padding; Ok is tag1 followed by the Count or Bool word. Bool literals remain JSON Booleans in semantic outcomes, then transport false/true as 0/1. None and Reference false/[] denote an entry or result domain trap in this packet, not ordinary Err.",
+    "host_obligation": "Use the original field-only Order/Index records, nested slices and exact strings with stable live backing for the complete call. Preparation and snapshots remain separately accounted; no representation conversion or ordering policy belongs in these wrappers.",
+    "checks": "Before runtime, freshly admit the actual provider and each emitted Source export in both inline/shared styles; compare API, complete checked host schemas, ordered host/scalar inputs and two success-only word outputs against these authored shapes. No generated signature or output calibrates this packet."
+  },
+  "cases": [
+    {
+      "id": "count-empty-order",
+      "entry": "read_order_count",
+      "input": "empty-both",
+      "words": {},
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          0
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "count-index-one",
+      "entry": "read_index_count",
+      "input": "one-ascending-forward",
+      "words": {},
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          1
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "empty-path-is-length-zero",
+      "entry": "read_order_path_length",
+      "input": "empty-requested-path",
+      "words": {
+        "condition": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          0
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "nested-path-is-length-two",
+      "entry": "read_order_path_length",
+      "input": "nested-requested-path",
+      "words": {
+        "condition": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          2
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "missing-condition-length",
+      "entry": "read_order_path_length",
+      "input": "empty-both",
+      "words": {
+        "condition": 0
+      },
+      "source": {
+        "outcome": "err",
+        "payload": []
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "names-nul-equal",
+      "entry": "compare_names",
+      "input": "embedded-nul-exact-match",
+      "words": {
+        "condition": 0,
+        "segment": 0,
+        "field": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          true
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "names-after-nul-differ",
+      "entry": "compare_names",
+      "input": "embedded-nul-late-mismatch",
+      "words": {
+        "condition": 0,
+        "segment": 0,
+        "field": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          false
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "names-unicode-is-exact",
+      "entry": "compare_names",
+      "input": "composed-decomposed-unicode-mismatch",
+      "words": {
+        "condition": 0,
+        "segment": 0,
+        "field": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          false
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "nested-first-name-can-equal",
+      "entry": "compare_names",
+      "input": "nested-requested-path",
+      "words": {
+        "condition": 0,
+        "segment": 0,
+        "field": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          true
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "missing-segment",
+      "entry": "compare_names",
+      "input": "one-ascending-forward",
+      "words": {
+        "condition": 0,
+        "segment": 1,
+        "field": 0
+      },
+      "source": {
+        "outcome": "err",
+        "payload": []
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "missing-index-name",
+      "entry": "compare_names",
+      "input": "one-ascending-forward",
+      "words": {
+        "condition": 0,
+        "segment": 0,
+        "field": 1
+      },
+      "source": {
+        "outcome": "err",
+        "payload": []
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "order-desc-false",
+      "entry": "read_order_desc",
+      "input": "one-ascending-forward",
+      "words": {
+        "condition": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          false
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "order-desc-true",
+      "entry": "read_order_desc",
+      "input": "one-descending-forward",
+      "words": {
+        "condition": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          true
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "order-desc-one-past",
+      "entry": "read_order_desc",
+      "input": "one-ascending-forward",
+      "words": {
+        "condition": 1
+      },
+      "source": {
+        "outcome": "err",
+        "payload": []
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "index-desc-true",
+      "entry": "read_index_desc",
+      "input": "ascending-request-descending-index",
+      "words": {
+        "field": 0
+      },
+      "source": {
+        "outcome": "ok",
+        "payload": [
+          true
+        ]
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "index-desc-missing",
+      "entry": "read_index_desc",
+      "input": "empty-both",
+      "words": {
+        "field": 0
+      },
+      "source": {
+        "outcome": "err",
+        "payload": []
+      },
+      "public": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "entry_boundary": {
+    "id": "full-word-index",
+    "entry": "read_order_desc",
+    "input": "one-ascending-forward",
+    "words": {
+      "condition": 18446744073709551615
+    },
+    "source": {
+      "outcome": "entry-domain-trap",
+      "payload": []
+    },
+    "public": {
+      "ok": false,
+      "words": []
+    },
+    "native": "None",
+    "fault": null,
+    "distinction": "The physical u64 argument can represent this value, but Source Count cannot. Its entry guard must reject before the accessor call. Direct Core host_order_desc instead accepts the word and returns ordinary err on the missing condition; that direct-Core control remains separate and is not a seventeenth admitted Source value."
+  },
+  "limits": "Six authored public wrappers, 16 inherited literal histories and one separate Source entry-boundary control. The eight controlled-provider domain/short-circuit cases and six ordinary-error substitutions remain later work. No actual command, build, Reference/native observation, token, performance or no-copy result is claimed."
+}
