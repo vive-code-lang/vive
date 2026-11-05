@@ -615,8 +615,10 @@ Both inline and shared emitters forward typed roots without scalar copies or
 cleanup. Closed API/context replies retain the relevant schema and access facts.
 
 Paired S-LIBRARY-005/D84/C95 changes no Core implementation, native ABI, grant,
-visibility or theorem. Its full guarded Source/Reference/Rust, editor, target and
-mutation gates remain pending; earlier Core-only controls keep their pins.
+visibility or theorem. Its first guarded Source runtime replay passes 74
+case/input histories through 148 Reference and 296 native observations. Editor,
+target and mutation gates remain pending; earlier Core-only controls keep their
+own pins.
 Construction/projection, stored or escaping hosts, implicit inputs, generic
 provider aliases and builtin byte/word/resource mixtures remain outside this
 first bridge. [Implementation and next gate](tests/host-ordering/README.md)

@@ -45,8 +45,9 @@ nominal storage; general Surface generics remain unsupported. A checked scalar s
 <p><code>api FILE</code> reports public contracts and declared named sums. <code>api FILE --entry NAME</code> selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered <code>sums</code> definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.</p>
 <p>S-LIBRARY-005 adds a bounded development host-input profile through explicit
 <code>view order:host Order</code> parameters and one checked Core provider. Source
-checking, closed API/context retrieval and callable Core emission are implemented;
-full Source/Reference/native qualification remains pending. Parsing or checking
+checking, closed API/context retrieval and callable Core emission are implemented.
+A bounded guarded Reference/native replay passes; provider/editor freshness,
+target preservation and mutation qualification remain pending. Parsing or checking
 does not grant construction, field access or native target authority. The
 <a href="../tests/host-ordering/README.md">frozen trial and baseline</a> remain distinct from
 this implementation and from the earlier Core-only runtime controls.</p>

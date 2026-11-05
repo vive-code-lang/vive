@@ -228,7 +228,8 @@ Core clients; it does not qualify Source runtime behavior. Core implementation,
 ABI, grants and reviewed 9ef remain unchanged.
 
 The [current control guide](../../surface/tests/host-ordering/README.md#bounded-source-frontend-implementation)
-tracks the separate 15-case / 74-history Source runtime receiver. Reference/native
-execution, editor/provider freshness, target preservation, admitted mutants and
-complete costs remain pending. The research/source freezes and earlier Core-only
+tracks the separate 15-case / 74-history Source runtime receiver. Its first
+actual campaign at `3ab059929` passes 148 Reference and 296 native observations
+with matching tools `69b1e55aa`. Editor/provider freshness, target preservation,
+admitted mutants and complete costs remain pending. The research/source freezes and earlier Core-only
 receipts above remain historical evidence with their original limits.

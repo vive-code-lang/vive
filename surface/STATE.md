@@ -20,7 +20,25 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: bounded Source host integration
+## Current: bounded Source host runtime replay
+
+The actual guarded campaign at `3ab059929` passes 74 frozen Source-case/input
+histories across inline/shared emission: 30 Core units, 148 Reference, 30 Rust
+exports, 60 O0/O3 builds and 296 native observations in 545 retained commands.
+Actual Core tools were built at `69b1e55aa`. Independent authored signatures,
+complete schema/API fingerprints, original provider snapshots and strict
+source guards match. Astra reviewed the actual raw receipt and found no
+publication blocker. [Receipt](../docs/research/results/host-source-runtime/summary.json)
+
+All 60 owned Rust binaries are retired, recovering 224,002,048 allocated bytes;
+zero remain. Four actual-receipt and fourteen synthetic receiver groups pass
+ordinary/optimized Python. Four admitted Source cases lack semantic sets and
+remain admission-only. This does not complete the connector or establish a
+native/purity/lifetime/no-copy/performance theorem. Freeze provider/editor
+freshness, target preservation and admitted ABI/behavior mutants next. Root owns
+publication; the tools intake helper is read-only. No source/HEAD guard is active.
+
+### Earlier frontend integration checkpoint
 
 Catalogue `e56e6fb79` and exact retained binder `20f607256` are locally
 committed. Explicit host checking, lexical identity, API/context closure and

@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "host-source-development-awaiting-full-flow",
-    "summary": "Bounded explicit host checking, public schema/API/context closure and typed callable emission implemented locally; frozen Source expectations and both Core admission strategies pass a development pilot. Guarded Source/Reference/Rust, editor, target-publication and mutation qualification remain pending.",
+    "status": "host-source-runtime-replayed-tools-mutations-pending",
+    "summary": "Bounded explicit host frontend and its first guarded Source/Core/Reference/nativeRust runtime replay pass. Provider/editor freshness, target preservation, mutations and authored ordering/cost gates remain pending.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Retain frozen062c expectations and baseline77 unchanged; publish focused catalogue/binder and checked Source integration checkpoints after relevant regression/spec checks.",
-      "Qualify actual public Source CLI emission through checked Core Reference and native Rust under both call strategies; keep exact source/tool pins, source maps and authored ABI observers.",
-      "Finish editor/provider freshness, target product preservation, counterexample and complete-cost gates before calling the connector qualified; keep issue74 open for authored ordering."
+      "Preserve actual runtime receipt3ab with matching tools69b, all frozen Source cases and older baseline pins.",
+      "Freeze provider/editor freshness, target product preservation and ABI/behavior mutation controls independently, then implement their receivers.",
+      "Qualify Source-authored ordering and complete matched costs before accepting issue74 or the minimum2x whole-agent gate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "f6e21ba06a6e03965b89f860b20ca07a723adbf0",
+    "published_checkpoint": "5c95d2cea5d5b1ca3f010a38fd3731be06ef4090",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2751,7 +2751,7 @@
         "python_skips": 0,
         "optimized_focused": "passed",
         "paired_specification": "20 contracts/42 features/24 resource profiles/782 reviewed Core paths/5 candidate grammar examples",
-        "runtime": "pending guarded Source/Reference/Rust receiver"
+        "runtime": "bounded replay passed; wider qualification pending"
       },
       "reader_validation": {
         "git_base": "69b1e55aa",
@@ -2770,6 +2770,27 @@
         "native_rust_host_inputs": 4,
         "report": "docs/spec/results/conformance.json",
         "limits": "Existing Core conformance; separate new Source host runtime qualification remains pending."
+      },
+      "runtime": {
+        "status": "passed-bounded-runtime-replay",
+        "source_revision": "3ab05992913be7dc629f82ffccf05a1a5c09d48e",
+        "core_tools_built_from": "69b1e55aa9b6a54c957deae9b109db3a09ad87e5",
+        "source_case_input_histories": 74,
+        "source_cases": 15,
+        "core_units": 30,
+        "reference_observations": 148,
+        "native_observations": 296,
+        "rust_exports": 30,
+        "rust_builds": 60,
+        "commands": 545,
+        "receiver": "surface/tests/host-ordering/run_source_runtime.py",
+        "summary": "docs/research/results/host-source-runtime/summary.json",
+        "synthetic_receiver_groups": 14,
+        "actual_receipt_groups": 4,
+        "ordinary_and_optimized_python": "passed",
+        "recovered_allocated_bytes": 224002048,
+        "remaining_owned_binaries": 0,
+        "limits": "Four admitted Source cases remain admission-only. Trusted observers; no universal no-copy/purity/lifetime/native theorem or performance/minimum2x claim. Provider/editor, target and mutation gates pending."
       }
     }
   },

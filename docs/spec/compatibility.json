@@ -340,13 +340,15 @@
       },
       "source_host_views": {
         "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
-        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "status": "development-Source-Reference-nativeRust-replayed; editor-target-mutation-qualification-pending",
         "source_corpus": "surface/tests/host-ordering/source-plan.json",
         "source_tests": "surface/tests/component/test_host_source.py",
         "schema_validator": "surface/compiler/host_schemas.py",
         "target": "callable Core followed by separate Core check and nativeRust admission",
         "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
-        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
+        "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
+        "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
       }
     },
     {
@@ -631,13 +633,15 @@
       "host_kind_evidence": "docs/research/results/host-kinds/summary.json",
       "source_host_views": {
         "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
-        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "status": "development-Source-Reference-nativeRust-replayed; editor-target-mutation-qualification-pending",
         "source_corpus": "surface/tests/host-ordering/source-plan.json",
         "source_tests": "surface/tests/component/test_host_source.py",
         "schema_validator": "surface/compiler/host_schemas.py",
         "target": "callable Core followed by separate Core check and nativeRust admission",
         "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
-        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
+        "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
+        "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
       }
     },
     {
@@ -714,13 +718,15 @@
       "ambient_floating_evidence": "core/tests/integration/ambient_f32/check.py",
       "source_host_views": {
         "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
-        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "status": "development-Source-Reference-nativeRust-replayed; editor-target-mutation-qualification-pending",
         "source_corpus": "surface/tests/host-ordering/source-plan.json",
         "source_tests": "surface/tests/component/test_host_source.py",
         "schema_validator": "surface/compiler/host_schemas.py",
         "target": "callable Core followed by separate Core check and nativeRust admission",
         "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
-        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
+        "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
+        "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
       }
     },
     {
@@ -794,13 +800,15 @@
       },
       "source_host_views": {
         "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
-        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "status": "development-Source-Reference-nativeRust-replayed; editor-target-mutation-qualification-pending",
         "source_corpus": "surface/tests/host-ordering/source-plan.json",
         "source_tests": "surface/tests/component/test_host_source.py",
         "schema_validator": "surface/compiler/host_schemas.py",
         "target": "callable Core followed by separate Core check and nativeRust admission",
         "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
-        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
+        "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
+        "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
       }
     },
     {

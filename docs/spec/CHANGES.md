@@ -2,6 +2,13 @@
 
 ## 0.1-draft.84 - bounded explicit Source host inputs
 
+Evidence update: the first guarded Source runtime replay at `3ab059929` now
+passes 74 frozen Source-case/input histories across both emission styles,
+yielding 148 Reference and 296 native observations on matching tools `69b1e55aa`.
+Provider/editor freshness, target preservation, admitted counterexamples and
+complete costs remain pending. This adds finite evidence without changing
+contract 95, Core implementation/ABI or the reviewed Core pin.
+
 Contract 95 adds S-LIBRARY-005: explicit whole `view input:host Record` inputs,
 checked public transitive schema identity, exact retained provider bindings,
 closed API/context metadata and both callable Core emission strategies. The
@@ -13,10 +20,11 @@ codes remain unchanged; no existing supported program needs migration.
 Core's companion remains compatible without implementation or ABI changes:
 checked host records, public schema visibility, retained val inputs and selected
 native admission already supply the required boundary. The reviewed Core pin
-remains `9ef5f6d47`. This is an implemented development frontend path; full guarded
-Source/Reference/Rust execution, editor and target-publication qualification
-remain pending. Earlier Core-only controls and the preimplementation Source
-baseline do not establish that new qualification.
+remains `9ef5f6d47`. At the frontend checkpoint, guarded
+Source/Reference/Rust replay, editor and target qualification were pending;
+the evidence update above records the subsequent bounded runtime replay.
+Earlier Core-only controls and the preimplementation Source baseline do not
+establish that new qualification.
 
 ## 0.1-draft.83 - checked host declaration identity
 

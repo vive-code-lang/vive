@@ -34,9 +34,11 @@ Core host-record types and retained <code>val</code> inputs, including in shared
 no Core operation, visibility rule, target grant, ABI or theorem changes.
 Source's bounded exclusions and public schema/fingerprint rules belong to its
 <a href="../../surface/spec/SPEC.html#host-data-and-foreign-calls">host-input rule</a>.
-Source checking and emission are implemented; complete Source/Reference/Rust
-qualification is a separate pending gate. Earlier Core-only host runtime
-receipts keep their actual source/tool pins and do not qualify this connector.</p>
+Source checking and emission are implemented, and its bounded
+<a href="../../surface/tests/host-ordering/README.md#first-source-runtime-replay">Source runtime replay</a>
+passes separately. Provider/editor freshness, target preservation and mutation
+gates remain pending. Earlier Core-only host receipts retain their actual pins;
+neither those controls nor the Source replay establish a native theorem.</p>
 <p>Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both
 endpoints and validates their ordered extent before later argument effects,

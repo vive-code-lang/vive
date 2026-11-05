@@ -54,8 +54,9 @@ nominal storage; general Surface generics remain unsupported. A checked scalar s
 
 S-LIBRARY-005 adds a bounded development host-input profile through explicit
 `view order:host Order` parameters and one checked Core provider. Source
-checking, closed API/context retrieval and callable Core emission are implemented;
-full Source/Reference/native qualification remains pending. Parsing or checking
+checking, closed API/context retrieval and callable Core emission are implemented.
+A bounded guarded Reference/native replay passes; provider/editor freshness,
+target preservation and mutation qualification remain pending. Parsing or checking
 does not grant construction, field access or native target authority. The
 [frozen trial and baseline](../tests/host-ordering/README.md) remain distinct from
 this implementation and from the earlier Core-only runtime controls.

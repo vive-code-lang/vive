@@ -62,10 +62,12 @@ preparation first represented explicit host types behind temporary gates.
 The integrated development frontend at `2f6b6990b` now replaces those gates with
 checked schema binding, module/API/context identity, selected payload guards and
 typed callable forwarding. All 1,253 Python tests pass; a dirty development
-pilot checks38 actual Core clients. Next qualify 15 Source cases / 74 frozen
-histories through 148 Reference / 296 native observations, then editor freshness,
-target publication and mutation controls. These runtime counts remain planned;
-full Source host qualification is pending. The optional metadata addition
+pilot checks 38 actual Core clients. The first guarded runtime replay at
+`3ab059929`, with actual tools `69b1e55aa`, now passes 74 Source-case/input
+histories through 148 Reference and 296 native observations across both styles.
+All 60 Rust binaries are retired. Next freeze and qualify provider/editor
+freshness, target preservation and separate ABI/behavior mutation controls;
+full Source host qualification remains pending. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)

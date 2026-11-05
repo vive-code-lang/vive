@@ -118,13 +118,48 @@ both strategies; it used explicitly dirty inputs and is not a guarded runtime
 qualification. Review repaired an accidental legacy Word diagnostic change and
 missing full-source context schemas without changing the old oracles.
 
-The next receiver covers 15 Source cases and 74 frozen histories through both
-strategies: 148 Reference and 296 native observations are planned, not run.
-Four other admitted Source cases remain admission-only. Editor/provider
-freshness, target product preservation, wrong-translation controls and complete
-costs also remain required. Do not relabel the baseline or prior Core-only
-receipts as successful Source execution. The Source-authored ordering algorithm
-and whole-agent minimum 2x gate remain open under #74.
+## First Source runtime replay
+
+The [guarded runtime receipt](../../../docs/research/results/host-source-runtime/runtime.json.gz)
+at `3ab059929` uses actual Core tools built at `69b1e55aa`. Across 15 Source
+cases and 74 frozen Source-case/input histories, both emission styles pass 30
+checked Core units, 148 Reference observations, 30 Rust exports, 60 sequential
+O0/O3 builds and 296 native observations. Fifteen public checks/APIs and complete
+before/after provider snapshots are included in 545 retained commands. The
+[summary](../../../docs/research/results/host-source-runtime/summary.json) records
+all counters and exact pins. Four other admitted Source cases remain
+admission-only. These are repeated observations of 74 histories, not 148 distinct
+semantic scenarios.
+
+Err(0), Err(7), successful zero, allowed 256 and domain traps retain their
+separate tags/publication. Selected guards run even when a caller discards the
+reply. The Rust observer uses field-only host bindings and a concrete-lifetime
+function signature; the compiled ABI is authored independently of emitted
+metadata. This run uses rustc 1.87 / LLVM 20.1.1 on Linux x86-64. Its trusted
+allocator observer records zero method attempts during the measured calls and
+unchanged caller inputs; setup, snapshot cloning and printing remain outside
+that scope.
+
+All 60 owned binaries are retired after their consumers exit, recovering
+224,002,048 allocated bytes. Generated sources, maps, tapes and reports remain.
+Four actual-receipt regression groups and fourteen synthetic receiver groups
+pass ordinary and optimized Python. Neither receipt validation nor these calls
+prove universal no-copy, purity, lifetime or native-refinement properties.
+
+Reproduce with fresh matching Core tools, clean guarded inputs, their full
+40-character build revision and a new ignored artifact directory:
+
+```sh
+.venv/bin/python surface/tests/host-ordering/run_source_runtime.py \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --artifacts .local/host-source-runtime
+```
+
+Editor/provider freshness, unsupported-target product preservation, admitted
+wrong-translation controls and complete costs remain required. Do not relabel
+the earlier baseline or Core-only receipts as Source execution. The
+Source-authored ordering algorithm and whole-agent minimum 2x gate stay open
+under #74.
 
 Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
 output directory:
