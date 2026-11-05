@@ -25,3 +25,10 @@ The [failed preflight receipt](../../../docs/research/results/surface-count-iter
 and [scope summary](../../../docs/research/results/surface-count-iteration/summary.json)
 are retained. These are development admission/API observations, without
 Reference/native, tokenizer or general compiler-correctness evidence.
+
+The [corrected prerequisite receipt](../../../docs/research/results/surface-count-iteration/corrected-control-preflight.json.gz)
+at `5786c00c5`, using actual Core tools built at `b8998d33d`, passes all
+twenty-one Source/API commands with no failed actors. It also confirms both
+original division spellings remain unsupported. Its ninety-one Git commands
+record the source/tool/fixture checks; they are not runtime observations.
+Candidate count iteration was still unimplemented during this prerequisite.

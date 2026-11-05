@@ -12,5 +12,15 @@
   ],
   "finding": "The endpoint guard module contains division, an explicitly unsupported scalar-0 operation. Two existing-while controls reject before any candidate implementation; main and other admitted controls/API scopes pass their development prerequisites.",
   "correction": "Keep the original packet and division rows unchanged. Record a separate supported addition/subtraction endpoint fixture and explicit unsupported-division admission controls before implementing iteration. Do not add division semantics or change a runtime answer to make this trial pass.",
-  "limits": "Manual development admission/API prerequisite only; no candidate, Reference/native, semantic oracle or tokenizer execution. The receiver script is private and this is not the finalized integration campaign."
+  "limits": "Manual development admission/API prerequisite only; no candidate, Reference/native, semantic oracle or tokenizer execution. The receiver script is private and this is not the finalized integration campaign.",
+  "corrected_prerequisite": {
+    "status": "passed-existing-while-controls-only",
+    "source_revision": "5786c00c523fce38f30f35e211c01bfe0507ea26",
+    "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "record": "corrected-control-preflight.json.gz",
+    "commands": 21,
+    "Git_commands": 91,
+    "failures": [],
+    "limits": "Existing while-control admission and API development prerequisite only. No candidate implementation, Reference/native execution or tokenizer work."
+  }
 }
