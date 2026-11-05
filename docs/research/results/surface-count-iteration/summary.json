@@ -1,18 +1,22 @@
 {
-  "format": "surface-count-iteration-prerequisite-1",
-  "status": "failed-existing-control-prerequisite-before-implementation",
-  "source_revision": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
-  "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
-  "record": "first-control-preflight.json.gz",
-  "commands": 19,
-  "Git_guards": 82,
-  "failed_actors": [
-    "endpoint-guards-before-first-return-while-check",
-    "endpoint-guards-before-first-return-while-api"
-  ],
-  "finding": "The endpoint guard module contains division, an explicitly unsupported scalar-0 operation. Two existing-while controls reject before any candidate implementation; main and other admitted controls/API scopes pass their development prerequisites.",
-  "correction": "Keep the original packet and division rows unchanged. Record a separate supported addition/subtraction endpoint fixture and explicit unsupported-division admission controls before implementing iteration. Do not add division semantics or change a runtime answer to make this trial pass.",
-  "limits": "Manual development admission/API prerequisite only; no candidate, Reference/native, semantic oracle or tokenizer execution. The receiver script is private and this is not the finalized integration campaign.",
+  "format": "surface-count-iteration-history-1",
+  "status": "passed-finite-count-corpus-at-recorded-source-and-tools",
+  "first_control_prerequisite": {
+    "format": "surface-count-iteration-prerequisite-1",
+    "status": "failed-existing-control-prerequisite-before-implementation",
+    "source_revision": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+    "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "record": "first-control-preflight.json.gz",
+    "commands": 19,
+    "Git_guards": 82,
+    "failed_actors": [
+      "endpoint-guards-before-first-return-while-check",
+      "endpoint-guards-before-first-return-while-api"
+    ],
+    "finding": "The endpoint guard module contains division, an explicitly unsupported scalar-0 operation. Two existing-while controls reject before any candidate implementation; main and other admitted controls/API scopes pass their development prerequisites.",
+    "correction": "Keep the original packet and division rows unchanged. Record a separate supported addition/subtraction endpoint fixture and explicit unsupported-division admission controls before implementing iteration. Do not add division semantics or change a runtime answer to make this trial pass.",
+    "limits": "Manual development admission/API prerequisite only; no candidate, Reference/native, semantic oracle or tokenizer execution. The receiver script is private and this is not the finalized integration campaign."
+  },
   "corrected_prerequisite": {
     "status": "passed-existing-while-controls-only",
     "source_revision": "5786c00c523fce38f30f35e211c01bfe0507ea26",
@@ -55,7 +59,7 @@
     "remaining_outputs": [],
     "limits": "Failed campaign; completed partial Reference observations are not a full gate pass. No Source/Core/native semantic, performance, size or source-cost conclusion."
   },
-  "latest_runtime": {
+  "baseline_runtime": {
     "status": "passed-count-iteration60-and-explicit-while",
     "source_revision": "376cc4d5115b839305af1cd0b219fe2cd7a99b8a",
     "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
@@ -87,6 +91,40 @@
       "recovered_bytes": 297126872
     },
     "independent_review": "Literal/source/API/ABI/observer/map/command/guard/physical-file/retirement review found no finite-scope blocker; first-unit Core/map/Rust/observer exactly match failed02.",
+    "limits": "Finite frozen scalar/host histories only. MAX32 returns on its first trip; no final-MAX32 latch or effectful endpoint call trace is checked. No resource/span admission, native theorem, timing, binary-size, token or whole-agent claim. Scalar Reference uses the existing compiled word-entry CLI and checks only its ordinary status/result; it does not expose allocation or owner counters. Host Reference uses the retained HostReference tape observer with its distinct fields. Rust compilation explicitly uses RUST_MIN_STACK=16777216 after the retained parser-stack overflow; default-stack compilation is not qualified. Host construction, allocation observation and native rendering remain trusted."
+  },
+  "latest_runtime": {
+    "status": "passed-count-iteration60-and-explicit-while",
+    "source_revision": "9c49a73937b407134d49b872149c1260254c9dca",
+    "actual_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+    "record": "runtime-core-0e10.json.gz",
+    "uncompressed_bytes": 5398293,
+    "compressed_bytes": 318134,
+    "coverage": {
+      "contexts": 18,
+      "units": 40,
+      "distinct_histories": 60,
+      "Reference": 240,
+      "scalar_Reference_processes": 228,
+      "host_Reference_processes": 8,
+      "native": 480,
+      "builds": 80,
+      "refusals": 37,
+      "actors": 1064
+    },
+    "Git_commands": 6402,
+    "environment": {
+      "VIVE_LOOP_PROFILE": null,
+      "RUSTUP_AUTO_INSTALL": "0",
+      "RUST_MIN_STACK": "16777216"
+    },
+    "cleanup": {
+      "outputs": 80,
+      "remaining": [],
+      "recovered_allocated_bytes": 297394176,
+      "recovered_bytes": 297126880
+    },
+    "independent_review": "Independent literal/source/API/ABI/observer/map/actor/6402-Git-guard/263-physical-file/80-last-use-retirement audit found no finite-scope blocker. All40 generated products,38APIs and46snapshot streams equal the earlier run. Supplemental pure validator loaded from immutable9c49 Git sources; no target executions by reviewer.",
     "limits": "Finite frozen scalar/host histories only. MAX32 returns on its first trip; no final-MAX32 latch or effectful endpoint call trace is checked. No resource/span admission, native theorem, timing, binary-size, token or whole-agent claim. Scalar Reference uses the existing compiled word-entry CLI and checks only its ordinary status/result; it does not expose allocation or owner counters. Host Reference uses the retained HostReference tape observer with its distinct fields. Rust compilation explicitly uses RUST_MIN_STACK=16777216 after the retained parser-stack overflow; default-stack compilation is not qualified. Host construction, allocation observation and native rendering remain trusted."
   }
 }

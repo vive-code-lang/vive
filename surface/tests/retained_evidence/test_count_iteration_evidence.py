@@ -12,21 +12,28 @@ HERE = ROOT / 'docs/research/results/surface-count-iteration'
 
 
 class CountIterationEvidence(unittest.TestCase):
+    record = 'runtime.json.gz'
+    summary_key = 'baseline_runtime'
+    source = '376cc4d5115b839305af1cd0b219fe2cd7a99b8a'
+    build = '179578946cf9074a283773a67e0926e39afc8b2d'
+
     @classmethod
     def setUpClass(cls):
-        cls.raw = gzip.decompress((HERE / 'runtime.json.gz').read_bytes())
+        cls.raw = gzip.decompress((HERE / cls.record).read_bytes())
         cls.report = receiver.decode(cls.raw.decode())
         cls.contracts = receiver.contracts()
         cls.plan = receiver.obligations(cls.report['tools'], cls.contracts)
 
     def test_exact_source_scope_and_complete_receipt(self):
-        summary = json.loads((HERE / 'summary.json').read_text())['latest_runtime']
+        summary = json.loads((HERE / 'summary.json').read_text())[self.summary_key]
         self.assertEqual(len(self.raw), summary['uncompressed_bytes'])
-        self.assertEqual((HERE / 'runtime.json.gz').stat().st_size, summary['compressed_bytes'])
-        self.assertEqual(self.report['source_revision'], '376cc4d5115b839305af1cd0b219fe2cd7a99b8a')
-        self.assertEqual(self.report['core_tools_built_from'], '179578946cf9074a283773a67e0926e39afc8b2d')
+        self.assertEqual((HERE / self.record).stat().st_size, summary['compressed_bytes'])
+        self.assertEqual(self.report['source_revision'], self.source)
+        self.assertEqual(self.report['core_tools_built_from'], self.build)
         self.assertEqual(receiver.validate_report(self.report, self.contracts), summary['coverage'])
         self.assertEqual(self.report['recovered_allocated_bytes'], 297394176)
+        self.assertEqual(self.report['recovered_bytes'], summary['cleanup']['recovered_bytes'])
+        self.assertEqual(self.report['remaining_outputs'], summary['cleanup']['remaining'])
         self.assertEqual(len(self.report['cleanup']), 80)
 
     def test_failed_attempts_remain_distinct(self):
@@ -69,6 +76,13 @@ class CountIterationEvidence(unittest.TestCase):
             with self.subTest(mutation=index), self.assertRaises(ValueError):
                 changed = deepcopy(self.report); mutate(changed)
                 receiver.validate_report(changed, self.contracts)
+
+
+class CoreC100CountIterationEvidence(CountIterationEvidence):
+    record = 'runtime-core-0e10.json.gz'
+    summary_key = 'latest_runtime'
+    source = '9c49a73937b407134d49b872149c1260254c9dca'
+    build = '0e10d74fad9868d0a910bfa7f7fd34a0c08e8610'
 
 
 if __name__ == '__main__':
