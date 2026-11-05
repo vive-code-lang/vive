@@ -11,6 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT/'core'
+TARGET_CORRECTION = '967984e325c5fb727f11a36f073d357eae2406a2'
 sys.path.insert(0, str(ROOT))
 from surface.tests.cross_layer.processes import run_process
 
@@ -58,7 +59,7 @@ def main():
         require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools',
                         'surface/vive', 'surface/tests/cross_layer/processes.py',
                         *[str((HERE/name).relative_to(ROOT)) for name in
-                          ('run_tools.py','editor-cases.json','provider.vive','SpanReference.lean',
+                          ('run_tools.py','editor-cases.json','tool-corrections.json','provider.vive','SpanReference.lean',
                            'run_runtime.py','runtime-shapes.json','effects.json','effect-corrections.json')]),
                 'guarded source dirty')
 
@@ -135,6 +136,14 @@ def main():
             require(subprocess.check_output(['git','show',freeze+':'+frozen_path.relative_to(ROOT).as_posix()],cwd=ROOT)
                     == frozen_path.read_bytes(),'changed editor/provider freeze: '+name)
         contract = json.loads(path.read_text())
+        correction = json.loads((HERE/'tool-corrections.json').read_text())
+        correction_path = (HERE/'tool-corrections.json').relative_to(ROOT).as_posix()
+        require(subprocess.check_output(['git','show',TARGET_CORRECTION+':'+correction_path],cwd=ROOT)
+                == (HERE/'tool-corrections.json').read_bytes(), 'changed grouped-export correction')
+        same(correction['corrected_expected_codes'], {'existing':'S_OUTPUT_EXISTS','absent':'S_EXPORT_GROUP'},
+             'unreviewed target refusal correction')
+        report['target_correction'] = correction
+        report['target_correction_freeze'] = git('rev-parse',TARGET_CORRECTION)
         require(len(contract['cases']) == 3 and len({c['id'] for c in contract['cases']}) == 3 and
                 sum(len(c['observations']) for c in contract['cases']) == 16, 'editor corpus coverage differs')
         for case in contract['cases']:
@@ -228,7 +237,8 @@ def main():
                 grouped.mkdir(); (grouped/'keep.txt').write_text('keep')
             error = json.loads(run('target-grouped-'+state,[sys.executable,ROOT/'surface/vive','emit-core-exports',source,
                 '--entry','run','--output-dir',grouped],code=2))
-            require(error.get('code',error.get('diagnostic',{}).get('code'))=='S_EXPORT_GROUP','wrong grouped span refusal')
+            require(error.get('code',error.get('diagnostic',{}).get('code'))==correction['corrected_expected_codes'][state],
+                    'wrong grouped span refusal')
             if present:
                 require({p.name:p.read_bytes() for p in grouped.iterdir()}=={'keep.txt':b'keep'},'refused group published files')
             else:
