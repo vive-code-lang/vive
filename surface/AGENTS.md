@@ -6,6 +6,8 @@ Start with `surface/README.md` and `surface/PROGRESS.json`. Read `surface/DECISI
 
 Follow `surface/TESTING.md` for independent expectations and full-flow integration. Update `surface/PROGRESS.json` at logical checkpoints; use `surface/STATE.md` after interruption. Never derive oracle expectations from the compiler under test or count a skipped native stage as a passing integration result.
 
+Keep frozen Surface source fixtures, independently specified expected values and Git-bound provider/tool metadata with the relevant tests. Publish retained transcripts, observed outputs and captured copies of the run inputs as private Vive release assets. In the qualification summary, identify the Surface revision, the Core build used and the restore group. [Evidence storage](../docs/artifacts/README.md)
+
 The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. The scalar-0 development profile now checks and automatically lowers a bounded scalar subset through Core. Broader S0 remains a candidate. Preserve the alternative authoring experiments before a syntax freeze and keep unsupported resource/host/traversal capabilities explicit.
 
 - This is **Surface**, the higher-level source language/frontend layer owned by Shahzad's team.
