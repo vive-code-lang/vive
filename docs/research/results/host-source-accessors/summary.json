@@ -1,0 +1,61 @@
+{
+  "status": "passed-Source-accessor16-and-entry-boundary",
+  "source_revision": "0cd23c789b9da8266fca8a54aeb3d4a3a2a98494",
+  "core_tools_built_from": "ae02a6b37a2044fac9e9e567afbd9dc7e98c7e5e",
+  "plan_revision": "8151c063337ddf4ce80d449cad6d1de76431e447",
+  "wrapper_revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e",
+  "observer_revision": "58bdb7894be37599bd344b6c4609cb01e726e2f3",
+  "raw": "runtime.json.gz",
+  "receiver": "surface/tests/host-ordering/algorithm/run_accessors.py",
+  "validator": "surface/tests/host-ordering/algorithm/accessor_evidence.py",
+  "coverage": {
+    "commands": 167,
+    "source_programs": 1,
+    "source_checks": 1,
+    "selected_apis": 6,
+    "full_apis": 1,
+    "contexts": 1,
+    "provider_admissions": 1,
+    "provider_snapshots": 2,
+    "core_units": 12,
+    "core_admissions": 12,
+    "unit_snapshots": 12,
+    "Reference_observations": 34,
+    "rust_exports": 12,
+    "rust_builds": 24,
+    "native_observations": 68
+  },
+  "git_guards": 705,
+  "validated": {
+    "wrappers": 6,
+    "ordinary_literals": 16,
+    "entry_boundaries": 1,
+    "styles": 2,
+    "Reference": 34,
+    "native": 68,
+    "builds": 24,
+    "commands": 167,
+    "separate_cohorts": "unrun"
+  },
+  "identical_generated_rust_by_wrapper": {
+    "read_order_count": true,
+    "read_index_count": true,
+    "read_order_path_length": false,
+    "compare_names": false,
+    "read_order_desc": false,
+    "read_index_desc": false
+  },
+  "independent_review": "Astra compared raw words, selected inputs/UTF-8/scalars, API/context, checked masks, native signatures, call paths and cleanup without rerunning compilers. No blocker for this finite cohort; source inspection of guard order is not an independent call trace.",
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "separate_cohorts": {
+    "controlled8": "unrun",
+    "ordinary_errors6": "unrun",
+    "misuse": "unrun"
+  },
+  "recovered_allocated_bytes": 89505792,
+  "remaining_owned_binaries": 0,
+  "limits": "Six wrappers, 16 ordinary histories and one distinct Count entry-domain boundary, each in two lowering styles. Original-object host/allocator observers are trusted infrastructure. No controlled provider, ordinary-error-substitution, misuse, Source-authored ordering cost, purity/coherence/lifetime theorem, universal no-copy, token-efficiency or performance result. The Source entry boundary exercises one earlier misuse item; its direct-Core sibling and remaining misuse controls stay unrun. Same-kind argument-role discrimination requires its separate asymmetric cases."
+}
