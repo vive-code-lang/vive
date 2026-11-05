@@ -1,0 +1,48 @@
+{
+  "format": "host-scalar-input-cases-1",
+  "status": "frozen-informed-contract-before-proof-repair-and-execution",
+  "provenance": "Literal expectations authored manually from these small declared Bag/Row inputs and ordinary call/writeback contracts, before applying the proposed host footprint repair. No compiler, Reference, native program or predicate model was executed to select an answer. Codex manually reviewed all18 literal arithmetic/text/refusal cases against the complete proposed provider/callers, including ordinary writeback23/3, val-copy22/2 and field-destination41/2, without compiler/model execution. This is an informed regression freeze, not a blind or native qualification.",
+  "provider": "provider.vive",
+  "positive_source": "positive.vive",
+  "input_abi": ["Bag", "word"],
+  "result_abi": "one fresh word on success, none on refusal",
+  "host_inputs": {
+    "two-rows": {"rows": [{"value": 10, "name": "a\u0000x"}, {"value": 20, "name": "a\u0000y"}]},
+    "empty": {"rows": []},
+    "unicode-pair": {"rows": [{"value": 10, "name": "\u00e9"}, {"value": 20, "name": "e\u0301"}]}
+  },
+  "reference": [
+    {"id": "forwarded-repeat-zero", "entry": "read_repeated", "bag": "two-rows", "word": 0, "expected": {"ok": true, "words": [10]}},
+    {"id": "forwarded-repeat-one", "entry": "read_repeated", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [21]}},
+    {"id": "forwarded-repeat-refusal", "entry": "read_repeated", "bag": "two-rows", "word": 2, "expected": {"ok": false, "words": []}},
+    {"id": "forwarded-repeat-full-word", "entry": "read_repeated", "bag": "two-rows", "word": 18446744073709551615, "expected": {"ok": false, "words": []}},
+    {"id": "literal-zero-index", "entry": "read_literal", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [11]}},
+    {"id": "literal-empty-refusal", "entry": "read_literal", "bag": "empty", "word": 1, "expected": {"ok": false, "words": []}},
+    {"id": "text-repeat-first", "entry": "text_repeated", "bag": "two-rows", "word": 0, "expected": {"ok": true, "words": [1]}},
+    {"id": "text-repeat-second", "entry": "text_repeated", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [1]}},
+    {"id": "text-after-nul-differs", "entry": "text_literal", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [0]}},
+    {"id": "text-literal-same", "entry": "text_literal", "bag": "two-rows", "word": 0, "expected": {"ok": true, "words": [1]}},
+    {"id": "text-unicode-exact", "entry": "text_literal", "bag": "unicode-pair", "word": 1, "expected": {"ok": true, "words": [0]}},
+    {"id": "text-empty-refusal", "entry": "text_literal", "bag": "empty", "word": 0, "expected": {"ok": false, "words": []}},
+    {"id": "val-copy-edit-success", "entry": "val_write", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [22]}},
+    {"id": "val-copy-edit-refusal", "entry": "val_write", "bag": "two-rows", "word": 2, "expected": {"ok": true, "words": [2]}},
+    {"id": "ordinary-write-success", "entry": "named_write", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [23]}},
+    {"id": "ordinary-write-refusal", "entry": "named_write", "bag": "two-rows", "word": 2, "expected": {"ok": true, "words": [3]}},
+    {"id": "field-destination-success", "entry": "named_field", "bag": "two-rows", "word": 1, "expected": {"ok": true, "words": [41]}},
+    {"id": "field-destination-refusal", "entry": "named_field", "bag": "two-rows", "word": 2, "expected": {"ok": true, "words": [2]}}
+  ],
+  "common_reference_observations": {"fault": null, "allocations": 0, "owners_created": 0, "owners_released": [], "elements_held": 0},
+  "byte_regions": "Exactly the chosen Bag's Row.name UTF-8 byte arrays, in row order, including safe refusal rows. The transport constructs original host values without reading expected answers.",
+  "writeback_controls": {
+    "helpers": ["write_index", "write_on_refusal", "write_restore", "field_write"],
+    "reason": "Every selected index is a live non-val ordinary word. The helpers write it on both exits, on refusal only, transiently then restore it, or as a host-field destination. A distinct named actual remains legal; repeated/literal selected actuals must refuse.",
+    "source_template": "import $PROVIDER\nproc probe in val bag:Bag position:word out?:word ok = out err =\n  locals other:word\n  set other position\n  call $HELPER bag $ACTUALS out else refused\n  return ok\nrefused:\n  return err\nend\n",
+    "named_admission": {"actuals": "position other", "expected": "checked"},
+    "refusals": [
+      {"id": "repeated", "actuals": "position position", "diagnostic_prefix": "repeated 'position' requires a verified read-only scalar parameter.", "diagnostic_suffix": ".index' may write back"},
+      {"id": "literal", "actuals": "0 position", "diagnostic_prefix": "a word literal requires a verified read-only scalar parameter.", "diagnostic_suffix": ".index' may write back"}
+    ],
+    "materialization": "For each helper and argument form, substitute only the literal helper/actual strings into this fixed template and rebase $PROVIDER to a relative import of the frozen provider.vive. Record the exact fixture bytes. Refusal is a checker outcome, not a native behavioral detection."
+  },
+  "limits": "18 literal Reference histories, four distinct-named admission controls and eight repeated/literal writeback refusals. No Bag native campaign, optimizer performance, general host purity/no-copy guarantee, Source feature or proof result is established by this packet. Existing scalar-input native/writeback regressions and the unchanged ordering control's separate safe Rust qualification remain required."
+}

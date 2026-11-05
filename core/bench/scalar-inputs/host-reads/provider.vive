@@ -1,0 +1,100 @@
+host Row value:word name:str
+host Bag rows:slice.Row
+
+proc read_at in val bag:Bag index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row value:word
+  field rows bag Bag.rows
+  get selected rows index else refused
+  field value selected Row.value
+  add out value bias
+  return ok
+refused:
+  return err
+end
+
+proc read_forward in val bag:Bag index:word bias:word out?:word ok = out err =
+  call read_at bag index bias out else refused
+  return ok
+refused:
+  return err
+end
+
+proc compare_at in val bag:Bag index:word other:word out?:word ok = out err =
+  locals rows:slice.Row left:Row right:Row a:str b:str
+  field rows bag Bag.rows
+  get left rows index else refused
+  get right rows other else refused
+  field a left Row.name
+  field b right Row.name
+  str-eq a b -> equal different
+equal:
+  set out 1
+  return ok
+different:
+  set out 0
+  return ok
+refused:
+  return err
+end
+
+proc local_edit in val bag:Bag val index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row value:word
+  field rows bag Bag.rows
+  get selected rows index else refused
+  add index index 1
+  field value selected Row.value
+  add out value bias
+  return ok
+refused:
+  add index index 1
+  return err
+end
+
+proc write_index in val bag:Bag index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row value:word
+  field rows bag Bag.rows
+  get selected rows index else refused
+  add index index 1
+  field value selected Row.value
+  add out value bias
+  return ok
+refused:
+  add index index 1
+  return err
+end
+
+proc write_on_refusal in val bag:Bag index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row value:word
+  field rows bag Bag.rows
+  get selected rows index else refused
+  field value selected Row.value
+  add out value bias
+  return ok
+refused:
+  add index index 1
+  return err
+end
+
+proc write_restore in val bag:Bag index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row value:word
+  add index index 1
+  sub index index 1
+  field rows bag Bag.rows
+  get selected rows index else refused
+  field value selected Row.value
+  add out value bias
+  return ok
+refused:
+  return err
+end
+
+proc field_write in val bag:Bag index:word bias:word out?:word ok = out err =
+  locals rows:slice.Row selected:Row
+  field rows bag Bag.rows
+  get selected rows index else refused
+  field index selected Row.value
+  add out index bias
+  return ok
+refused:
+  return err
+end
