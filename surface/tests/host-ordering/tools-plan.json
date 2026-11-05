@@ -1,0 +1,623 @@
+{
+  "format": "host-source-tools-plan-1",
+  "status": "proposed-informed-unrun-before-receiver",
+  "provenance": "Authored after the first Source host runtime campaign and read-only review of the public edit/context routes. Original and edited outcomes below are literal predictions, not observations from running the edited programs. The earlier Source plan, providers and behavior corpora remain immutable.",
+  "freezes": {
+    "source_plan": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+    "behavior": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+    "providers": "794c15428f7e7c2d3866b800d85d0a9ac02ebc68",
+    "source_runtime_receiver": "3ab05992913be7dc629f82ffccf05a1a5c09d48e"
+  },
+  "parameters": {
+    "expansion": "Replace explicit path/tool tokens in argv elements and the two provider import-template lines. Do not evaluate a shell. Each history and perturbation uses a fresh isolated directory under the receiver's ignored run root.",
+    "source_mode": "0640",
+    "owned_provider_mode": "0640",
+    "call_styles": [
+      "inline",
+      "shared"
+    ],
+    "rust_profiles": [
+      {
+        "name": "O0",
+        "flags": [
+          "-C",
+          "opt-level=0"
+        ]
+      },
+      {
+        "name": "O3",
+        "flags": [
+          "-C",
+          "opt-level=3"
+        ]
+      }
+    ],
+    "named_tag_order": [
+      "Err",
+      "Ok"
+    ],
+    "named_tag_values": {
+      "Err": 0,
+      "Ok": 1
+    },
+    "provider_options": [
+      "--core-library",
+      "$PROVIDER",
+      "--core-query",
+      "compiled",
+      "--lake",
+      "$LAKE"
+    ]
+  },
+  "provider_templates": {
+    "controls": {
+      "entry": "core/provider.vive",
+      "files": {
+        "core/provider.vive": "import $VIVE_ROOT/surface/tests/host-ordering/provider.vive\n\nprivate proc gate_note in out?:word ok = out err =\n  set out 0\n  return ok\nend\n"
+      },
+      "private_body_change": {
+        "file": "core/provider.vive",
+        "old": "  set out 0",
+        "new": "  set out 1",
+        "occurrences": 1
+      },
+      "expected": "The unused private helper is absent from public metadata. Its body change preserves the complete public interface and the selected Source API while changing the provider source closure. No helper or changed provider body is executed by the stale control."
+    },
+    "ordering": {
+      "entry": "core/provider.vive",
+      "files": {
+        "core/provider.vive": "import $VIVE_ROOT/core/bench/defradb-ordering/host.vive\n\nprivate proc gate_note in out?:word ok = out err =\n  set out 0\n  return ok\nend\n"
+      }
+    }
+  },
+  "histories": [
+    {
+      "id": "direct-error-body-edit",
+      "source_case": "first_desc7-guarded",
+      "provider_template": "controls",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc7(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return first_desc7(input);\n}\n"
+      },
+      "root_entry": "run",
+      "edit_file": "source.vive",
+      "edit_entry": "run",
+      "original_body": "{\n  return first_desc7(input);\n}",
+      "edited_body": "{ return Ok(2); }",
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "input_names": [
+          "input"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "Reply",
+        "domain": [
+          0,
+          255
+        ]
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "expected_host_closure": [
+        "Order",
+        "Condition"
+      ],
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "first7-empty-error",
+          "original": {
+            "outcome": "err",
+            "payload": [
+              7
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                0,
+                7
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              2
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "corpus": "providers",
+          "id": "first7-false-is-success",
+          "original": {
+            "outcome": "ok",
+            "payload": [
+              0
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                0
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              2
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "corpus": "providers",
+          "id": "first7-true-is-success",
+          "original": {
+            "outcome": "ok",
+            "payload": [
+              1
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                1
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              2
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ],
+      "public_API": "The selected run contract, Err/Ok declaration order, N domain, root view access, complete reachable public schema and canonical fingerprint remain identical before/after. The full Source and provider-bound edit revisions change."
+    },
+    {
+      "id": "imported-helper-body-edit",
+      "source_case": "imported-helper-alias-named-host",
+      "provider_template": "ordering",
+      "informed_extension": "The otherwise frozen imported client includes one additional unused public only_order entry for a real selected-versus-full schema distinction. This is a newly authored tools fixture, not a rewrite of the original Source case. It has no additional runtime histories.",
+      "files": {
+        "source.vive": "module host_client;\nimport lib.ordering as host;\npub run(view order:host Order, view index:host Index)->host.Reply {\n  return host.keep(order, index);\n}\npub only_order(view order:host Order)->Bool { return true; }\n",
+        "lib/ordering.vive": "module lib.ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub keep(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "root_entry": "run",
+      "edit_file": "lib/ordering.vive",
+      "edit_entry": "keep",
+      "original_body": "{\n  return ordering_host(order, index);\n}",
+      "edited_body": "{ return Ok(0); }",
+      "shape": {
+        "incoming_roots": [
+          "Order",
+          "Index"
+        ],
+        "input_names": [
+          "order",
+          "index"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "lib.ordering.Reply",
+        "domain": [
+          0,
+          2
+        ]
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "expected_host_closure": [
+        "Order",
+        "Condition",
+        "Index",
+        "IndexField"
+      ],
+      "observations": [
+        {
+          "corpus": "behavior",
+          "id": "empty-both",
+          "original": {
+            "outcome": "ok",
+            "payload": [
+              0
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                0
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              0
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "corpus": "behavior",
+          "id": "one-ascending-forward",
+          "original": {
+            "outcome": "ok",
+            "payload": [
+              1
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                1
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              0
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "corpus": "behavior",
+          "id": "ascending-request-descending-index",
+          "original": {
+            "outcome": "ok",
+            "payload": [
+              2
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                2
+              ]
+            }
+          },
+          "edited": {
+            "outcome": "ok",
+            "payload": [
+              0
+            ],
+            "core": {
+              "ok": true,
+              "words": [
+                1,
+                0
+              ]
+            }
+          }
+        }
+      ],
+      "public_API": "The selected root run API and its fingerprint remain identical before/after. The imported helper's own API is also unchanged. Both the imported file revision and the root complete-module Source revision change. The additional only_order API is separately Bool with one explicit Order view and the two-record host closure."
+    }
+  ],
+  "public_routes": {
+    "check": [
+      "$PYTHON",
+      "$VIVE_ROOT/surface/vive",
+      "check",
+      "$ROOT_SOURCE",
+      "$PROVIDER_OPTIONS"
+    ],
+    "api": [
+      "$PYTHON",
+      "$VIVE_ROOT/surface/vive",
+      "api",
+      "$ROOT_SOURCE",
+      "--entry",
+      "$ROOT_ENTRY",
+      "$PROVIDER_OPTIONS"
+    ],
+    "inspect": [
+      "$PYTHON",
+      "$VIVE_ROOT/surface/vive",
+      "edit",
+      "inspect",
+      "$EDIT_SOURCE",
+      "--entry",
+      "$EDIT_ENTRY",
+      "$PROVIDER_OPTIONS"
+    ],
+    "apply": [
+      "$PYTHON",
+      "$VIVE_ROOT/surface/vive",
+      "edit",
+      "apply",
+      "$EDIT_SOURCE",
+      "--entry",
+      "$EDIT_ENTRY",
+      "--expect",
+      "$EXPECTED_REVISION",
+      "--body-file",
+      "$BODY_FILE",
+      "$PROVIDER_OPTIONS"
+    ],
+    "context": [
+      "$PYTHON",
+      "$VIVE_ROOT/surface/tools/context.py",
+      "$ROOT_SOURCE",
+      "--entry",
+      "$CONTEXT_ENTRY",
+      "--format",
+      "$FORMAT",
+      "$PROVIDER_OPTIONS"
+    ],
+    "provider_options_expansion": "Each final $PROVIDER_OPTIONS token expands to the explicit array in parameters."
+  },
+  "context_and_editor_contract": {
+    "before_and_after": "For each history state, retain fresh check, selected API, public provider-aware edit inspection and structured/source/auto context replies. Compare exact hostView Boolean authority, ordered fields/types, selected Source root access, domains and named result identity against the authored files and the earlier host schema; never infer output width from a reply.",
+    "direct_provider_API": "Compare resource_edit.inspect(..., core_query='compiled', include_context=True) with the public provider-aware inspection's body, validation, profile, combined revision and provider revision. Its checked context must agree with context.describe on the same selected declarations. Record this as a direct call or thin input-only observer; do not invent a public --include-context CLI option.",
+    "selected_scope": "In the imported fixture, structured context and selected API for only_order include Order and Condition, not Index or IndexField. Structured context/API for run include all four records. Both retain exact view annotations and the appropriate Bool or named Reply result.",
+    "full_source_scope": "The source context format returns all logical Source files and the full checked Source graph's host catalogue, including all four records in the imported fixture even when selecting only_order. It cannot reconstruct provider schemas from Source files.",
+    "auto_scope": "Auto may select structured or source by the existing UTF-8 size policy. Validate whichever reply is selected against that format's complete scope; do not force one format or count UTF-8 bytes as agent tokens.",
+    "revision_distinction": "Standalone context revisions cover the Source graph only. Provider-only body/path/import-target perturbations preserve that Source revision. Provider-aware edits combine Source and provider closure revisions, so those perturbations invalidate old edit authorization.",
+    "ordinary_editor_limit": "The provider-free edit implementation has no provider parameter. It is not a second admitted host editor. Public edit commands with --core-library route to resource_edit; direct API parity is not an independent editor implementation or native proof."
+  },
+  "stale_controls": [
+    {
+      "id": "direct-old-body-revision",
+      "history": "direct-error-body-edit",
+      "initial": "Inspect run, then publish the authored edited body with that revision.",
+      "attempt": "Apply another well-formed body to run with its pre-edit provider-bound revision.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "import-old-target-revision",
+      "history": "imported-helper-body-edit",
+      "initial": "Inspect lib/ordering.vive keep, then publish its authored edited body.",
+      "attempt": "Apply to keep using its pre-edit provider-bound revision.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "root-old-import-revision",
+      "history": "imported-helper-body-edit",
+      "initial": "Inspect root run before publishing the imported keep edit.",
+      "attempt": "Apply a well-formed root run body with its old provider-bound root revision after the imported file changed.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "private-provider-body-revision",
+      "history": "direct-error-body-edit",
+      "initial": "On an isolated fresh fixture, inspect run and capture public provider metadata/API and Source-only context revision.",
+      "perturbation": "Replace the one private gate_note body instruction set out 0 with set out 1 in the owned core/provider.vive wrapper.",
+      "precondition": "Fresh checked provider public metadata and selected Source API/fingerprint remain equal; provider closure/combined edit revision differ; Source-only context revision remains equal.",
+      "attempt": "Apply using the provider-bound revision captured before the private body changed.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "equal-provider-entry-retarget",
+      "history": "direct-error-body-edit",
+      "initial": "Inspect run with core/provider.vive; copy its exact bytes to core/provider-copy.vive and preserve both originals.",
+      "perturbation": "Select core/provider-copy.vive as the checked provider for the subsequent apply.",
+      "precondition": "Both entries independently check with equal public metadata and Source API. Canonical provider entries and provider-bound revisions differ; all original files remain present.",
+      "attempt": "Apply with the original provider's bound revision but the replacement provider path.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "equal-import-target-retarget",
+      "history": "direct-error-body-edit",
+      "setup": {
+        "files": {
+          "core/route-provider.vive": "import routed.vive\n"
+        },
+        "copies": [
+          {
+            "from": "core/provider.vive",
+            "to": "core/first.vive"
+          },
+          {
+            "from": "core/provider.vive",
+            "to": "core/second.vive"
+          }
+        ],
+        "symlink": {
+          "path": "core/routed.vive",
+          "target_before": "first.vive",
+          "target_after": "second.vive"
+        }
+      },
+      "initial": "Inspect run with core/route-provider.vive while routed.vive resolves to first.vive.",
+      "perturbation": "Retarget only routed.vive to second.vive. Keep first.vive, second.vive and their identical bytes intact.",
+      "precondition": "Fresh Core loader snapshots have equal public interfaces but different canonical source closures. Source-only context revision stays equal; the combined edit revision changes.",
+      "attempt": "Apply with the bound revision captured before the imported target changed.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "code": "E_STALE",
+        "protected_state": "identical-to-before-attempt"
+      }
+    }
+  ],
+  "invalid_edit_controls": [
+    {
+      "id": "store-host-root",
+      "history": "direct-error-body-edit",
+      "body": "{ copy := input; return first_desc7(input); }",
+      "authorization": "Use a fresh current provider-bound revision, not an intentionally stale one.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "diagnostic_code": "S_VIEW",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "escape-host-in-named-payload",
+      "history": "direct-error-body-edit",
+      "body": "{ return Ok(input); }",
+      "authorization": "Use a fresh current provider-bound revision. The public Reply still has scalar N fields; do not change its declaration.",
+      "expected": {
+        "exit_code": 2,
+        "status": "rejected",
+        "diagnostic_code": "S_VIEW",
+        "protected_state": "identical-to-before-attempt"
+      }
+    }
+  ],
+  "schema_identity_control": {
+    "status": "proposed-check-and-API-only-no-runtime",
+    "id": "nested-public-field-order",
+    "setup": [
+      {
+        "copy_git_blob": "062c7bfb846537c8f4d7c13666584d65e45c7fb6:core/bench/defradb-ordering/host.vive",
+        "to": "schema/types.vive"
+      },
+      {
+        "copy_git_blob": "062c7bfb846537c8f4d7c13666584d65e45c7fb6:surface/tests/host-ordering/provider.vive",
+        "to": "schema/provider.vive",
+        "replace_once": {
+          "old": "import ../../../core/bench/defradb-ordering/host.vive",
+          "new": "import types.vive"
+        }
+      }
+    ],
+    "source_history": "direct-error-body-edit",
+    "provider": "schema/provider.vive",
+    "change_once": {
+      "file": "schema/types.vive",
+      "old": "host Condition fields:slice.str desc:bool",
+      "new": "host Condition desc:bool fields:slice.str"
+    },
+    "expected": "Both complete providers Core-check. Named field references remain valid. Condition's advertised field order changes from fields,desc to desc,fields, and the selected Source host catalogue/fingerprint must change. The Source-only revision does not change. No old-schema host input tape is executed against the reordered schema.",
+    "marker_limit": "Old-tool/malformed marker and private/partial visibility refusals remain the earlier separate authority controls. Do not simulate a supported private host declaration or infer authority from field shape."
+  },
+  "provider_free_route_controls": [
+    {
+      "id": "provider-free-inspect",
+      "operation": "Public edit inspect without provider options on the direct fixture",
+      "expected": {
+        "exit_code": 0,
+        "validation": "surface-check-failed",
+        "diagnostic_code": "S_LIBRARY"
+      },
+      "meaning": "Successful inspection of a repairable source is not successful host admission."
+    },
+    {
+      "id": "provider-free-apply",
+      "operation": "Public edit apply without provider options, using a fresh provider-free inspection revision and the well-formed edited body",
+      "expected": {
+        "exit_code": 2,
+        "diagnostic_code": "S_LIBRARY",
+        "protected_state": "identical-to-before-attempt"
+      }
+    },
+    {
+      "id": "provider-free-context",
+      "operation": "Standalone structured context without provider options on the direct fixture",
+      "expected": {
+        "exit_code": 2,
+        "diagnostic_code": "S_LIBRARY"
+      }
+    }
+  ],
+  "observation_contract": {
+    "Reference": "Each literal core result additionally has fault:null, zero allocation attempts, zero owners created, no released owners and zero held elements. Host byte_regions are the exact UTF-8 input regions from the earlier corpus via the existing input-only transport.",
+    "native": "Use Option<(u64,u64)> with Err tag 0 and Ok tag 1, ordinary Core success for both Source alternatives, and zero allocator method attempts plus exact unchanged input equality during the call. Reuse the input-only observer explicitly as trusted infrastructure. Input setup/snapshot clones occur outside the measured call.",
+    "body_edit": "Successful apply replaces exactly the selected brace-delimited body and preserves every other Source/provider byte and permission mode. The new inspection returns the applied revision; API identity stays unchanged while the independent changed behavior is qualified separately."
+  },
+  "protected_state": {
+    "snapshot_fields": [
+      "logical relative path",
+      "file kind from lstat",
+      "regular-file bytes",
+      "permission mode",
+      "symlink target from readlink",
+      "canonical resolved provider/source path"
+    ],
+    "coverage": "Every owned Source file, provider wrapper/copy, imported Source file and symlink in the isolated fixture; also record the tracked immutable provider closure as found without chmod or writes.",
+    "refusal_comparison": "Compare immediately before and after the refused apply. An intentional external perturbation is part of the before-attempt state and must not be incorrectly attributed to the editor.",
+    "residue": "No .<source>.edit-* files, unexpected sibling files or partial publication. Capture pre-existing directory entries so new residue cannot hide among retained reports."
+  },
+  "coverage": {
+    "edited_histories": 2,
+    "literal_rows_per_history": 3,
+    "states_per_history": 2,
+    "call_styles": 2,
+    "core_units": 8,
+    "reference_observations": 24,
+    "rust_builds": 16,
+    "native_observations": 48,
+    "stale_refusals": 6,
+    "invalid_edit_refusals": 2,
+    "schema_identity_controls": 1,
+    "provider_free_route_controls": 3,
+    "count_limit": "These are proposed logical/runtime counts, not command receipts or passing qualifications. Context/API/provider captures and direct-call parity have separate retained operations; no exact command total is claimed before the receiver is reviewed."
+  },
+  "requirements": [
+    "Freeze all packet bytes before authoring a receiver. Validate exact earlier Source and input corpus pins, fresh checked provider snapshots and complete source closures without reconstructing hidden schemas.",
+    "Use a fresh ignored output root, full immutable Git/tool revisions, actual Core build-tree equality and unchanged HEAD/dependency guards. Retain every command, both streams, edit/provider snapshots, source bytes, mappings, generated Core/Rust and independently authored expected/actual observations.",
+    "An edit check is not Core admission or runtime execution. Each scored before/after inline/shared unit must independently Core-check, match the authored declaration shape and run through the real Reference and safe Rust paths.",
+    "Reject timeouts, crashes, tool errors, missing or duplicate operations and mismatched diagnostics; never count those as stale/invalid-edit detections.",
+    "Keep named output widths and outcomes independent of compiler replies. Reuse Source runtime observer/transport helpers, not its observed answers as an oracle for the edited bodies.",
+    "Retire only owned Rust executables after their last consumer exits, preserve evidence outside removed outputs and record recovered allocated bytes. Never clean the active shared Core cache."
+  ],
+  "limits": "Proposed finite editor/freshness histories only. Provider-bound revisions do not authenticate compiler, foreign implementations, tests or intent; noncooperating writers can still race the final publication boundary. No general alias/coherence/purity/lifetime or Source-authored ordering/cost acceptance follows."
+}
