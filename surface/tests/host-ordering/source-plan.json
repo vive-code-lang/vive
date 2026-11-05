@@ -1,0 +1,1561 @@
+{
+  "format": "host-ordering-source-plan-1",
+  "status": "informed-bounded-Source-trial-before-frontend-changes",
+  "provenance": "Proposed Source forms, admissions and semantic observations were authored after inspecting the existing Source compiler and after the Core/native host controls passed. This is informed work, not a blinded or pre-Core-implementation experiment. These Source programs and their candidate admissions/outcomes have not been checked or executed. No earlier frozen file is changed.",
+  "controls": {
+    "behavior_freeze": "4dcb3af2d",
+    "provider_freeze": "794c15428",
+    "native_plan_freeze": "ae16630a2",
+    "matching_Core_report_source": "de3bcff20",
+    "matching_Core_build": "9edab289d",
+    "native_report_source": "5074055ad",
+    "Core_Reference_observations": 60,
+    "native_exports": 13,
+    "native_builds": 26,
+    "native_observations": 120,
+    "host_marker": {
+      "candidate_source": "9ef5f6d47",
+      "baseline_source": "5dc082b6d",
+      "candidate_projection_queries": 12,
+      "baseline_queries_and_refusals": 14,
+      "existing_private_host_refusals": 2,
+      "scope": "Compiled and interpreted public/within/snapshot queries. After explicit fixture and direct-query freshness corrections, the candidate adds optional hostView:true only to actual host declarations; other checked metadata is unchanged. These are Core metadata controls, not Source admission or new native executions."
+    }
+  },
+  "scope": {
+    "source_type_form": "view order:host Order; host is contextual in a type expression, followed by an exact monomorphic Core host-record name.",
+    "candidate_api_profile": "scalar-0-readonly-host",
+    "provider_authority": "Exactly one checked Core provider scope. Every root and transitive host-record declaration requires its exact checked hostView Boolean true and a complete public schema from the checked projection/snapshot. Absence, false or malformed markers from old or unsupported tools never grant host admission. Do not infer host authority from fields, root-formal occurrence, resource:false or constructible; do not parse Core text to reconstruct it.",
+    "root_limit": "At most two whole synchronous incoming host-record roots per function. All private helpers require explicit view access and explicit host annotations. No view derivation or host-input inference.",
+    "mixture_limit": "Across the entire checked Source graph, including unreachable imports/prototypes, reject builtin Bytes, Words and resources when host roots occur. Declared ordinary Source names and unrelated Core declaration neighbors do not select those builtin roles. This is a first-profile limit, not a final compositional design.",
+    "allowed_values": "Existing bounded scalars, Bool and named scalar Err/Ok results keep their existing semantics. Host backing gets no narrower field-domain, purity or Sorted promise.",
+    "excluded": "No Source host construction, field access, slicing, storage, rebinding, returns, variant-host payloads, resources, general generics, explicit Core instances or additional provider scopes.",
+    "prototype_binding": "Start with exact-name private Core prototypes and exact input names/kinds/masks. Retain host roots on both exits. Selected ordinary word results must match declared named payload arities.",
+    "production_syntax": "unfrozen; this file proposes only a bounded development trial",
+    "baseline_Source_check": "unrun; no actual baseline diagnostic code is claimed. Rejection categories below state independent intended boundaries, not observed diagnostics.",
+    "visibility": "Existing Core visibility and admission remain authoritative. Actual Core currently rejects private host declarations. The first Source trial requires complete public host schemas; private/partial cases must use existing checked visibility facts or explicitly synthetic malformed metadata, not invented supported private-host programs. Never refill hidden fields from snapshot source text."
+  },
+  "providers": {
+    "ordering": {
+      "source": "core/bench/defradb-ordering/host.vive"
+    },
+    "controls": {
+      "source": "surface/tests/host-ordering/provider.vive"
+    },
+    "none": null
+  },
+  "host_authority": {
+    "required_marker": {
+      "field": "hostView",
+      "type": "JSON Boolean",
+      "value": true,
+      "applies_to": "Every selected root and every transitive host-record schema declaration, including empty or unused host records."
+    },
+    "complete_public_schema": "Follow exact checked host-record and host-slice references, preserving field order and kinds. All referenced declarations must be present and available through the checked public projection. Empty fields are valid for an actual empty host record; emptiness alone is neither proof of authority nor evidence of a private/partial schema.",
+    "old_tool_policy": "A missing marker cannot be repaired by Source field-shape matching, constructible:true, a host-shaped procedure formal or a raw/provider flag. Require a current checked query supporting this contract; unsupported metadata must refuse before publication.",
+    "visibility_policy": "Do not bypass existing Core visibility. Private host declarations remain actual Core admission refusals. Synthetic partial/private metadata tests below exercise rejection policy only; they are not additional Core-supported host profiles.",
+    "trust_limit": "The marker and public schema are facts supplied by the checked Core projection. Structural reply validation does not authenticate arbitrary forged tool output or detect every otherwise well-formed omission. Preserve the checked source snapshot/provenance and refuse incomplete references or unavailable visibility instead of reconstructing private fields.",
+    "source_construction": "No host constructor, field projection, ownership conversion or disposer follows from hostView:true or constructible:true."
+  },
+  "host_schema": [
+    {
+      "name": "Order",
+      "fields": [
+        {
+          "name": "conditions",
+          "type": {
+            "kind": "host-slice",
+            "element": {
+              "kind": "host-record",
+              "name": "Condition"
+            }
+          }
+        }
+      ],
+      "hostView": true
+    },
+    {
+      "name": "Condition",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "kind": "host-slice",
+            "element": {
+              "kind": "str"
+            }
+          }
+        },
+        {
+          "name": "desc",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    },
+    {
+      "name": "Index",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "kind": "host-slice",
+            "element": {
+              "kind": "host-record",
+              "name": "IndexField"
+            }
+          }
+        }
+      ],
+      "hostView": true
+    },
+    {
+      "name": "IndexField",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "str"
+          }
+        },
+        {
+          "name": "desc",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "checked-public-host-schema",
+      "kind": "checked Core metadata",
+      "candidate": {
+        "status": "checked"
+      },
+      "description": "The actual complete public four-record schema carries Boolean hostView:true on every record. This is required authority metadata, not an observed Source admission.",
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "checked-empty-unused-host",
+      "kind": "checked Core metadata",
+      "candidate": {
+        "status": "checked"
+      },
+      "description": "An actual empty or unused host declaration with its checked Boolean marker and complete public schema remains identifiable without a procedure formal mentioning it. This admits its catalog identity only; no new Source program or native execution is claimed."
+    },
+    {
+      "id": "missing-root-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "An old-tool-shaped root declaration cannot grant Source host authority even when its name, fields and formal descriptor look correct.",
+      "mutation": {
+        "record": "Order",
+        "field": "hostView",
+        "operation": "omit"
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "false-root-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "Only exact Boolean true grants the selected host kind.",
+      "mutation": {
+        "record": "Order",
+        "field": "hostView",
+        "operation": "replace",
+        "value": false
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "integer-root-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "Integer one is not JSON Boolean true; truthiness or numeric equality must not admit it.",
+      "mutation": {
+        "record": "Order",
+        "field": "hostView",
+        "operation": "replace",
+        "value": 1
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "string-root-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "The string true is not the checked Boolean marker.",
+      "mutation": {
+        "record": "Order",
+        "field": "hostView",
+        "operation": "replace",
+        "value": "true"
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "null-root-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "A null marker cannot grant the selected host kind.",
+      "mutation": {
+        "record": "Order",
+        "field": "hostView",
+        "operation": "replace",
+        "value": null
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "missing-transitive-marker",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "Root markers do not substitute for the marker on their transitive Condition record.",
+      "mutation": {
+        "record": "Condition",
+        "field": "hostView",
+        "operation": "omit"
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "missing-transitive-schema",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "A referenced Condition schema cannot be omitted or recovered from raw Core text.",
+      "mutation": {
+        "record": "Condition",
+        "operation": "omit declaration"
+      },
+      "source_case": "ordering-direct"
+    },
+    {
+      "id": "ordinary-nominal-is-not-host",
+      "kind": "existing checked nominal category",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "An ordinary public nominal has no hostView:true. Matching fields and constructible:true do not turn it into an opaque borrowed host record."
+    },
+    {
+      "id": "opaque-nominal-is-not-host",
+      "kind": "existing checked nominal category",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "An opaque/private ordinary nominal has no hostView:true. Its checked visibility, hidden fields or resource flags cannot be reinterpreted as a host schema."
+    },
+    {
+      "id": "private-host-remains-Core-refusal",
+      "kind": "existing Core admission refusal",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "Current Core rejects private host declarations before producing a supported host schema. Reuse the existing two rejection controls; do not fabricate an admitted private-host provider."
+    },
+    {
+      "id": "partial-host-visibility-reply",
+      "kind": "synthetic malformed metadata",
+      "candidate": {
+        "status": "rejected"
+      },
+      "description": "A synthetic host marker with unavailable/private visibility and partial fields cannot bypass the complete-public-schema trial. Do not reconstruct omitted fields from snapshot source text. This is not a Core-supported private-host example.",
+      "mutation": {
+        "record": "Order",
+        "hostView": true,
+        "constructible": false,
+        "fields": "partial visibility projection"
+      },
+      "source_case": "ordering-direct"
+    }
+  ],
+  "api_requirements": [
+    "An explicit host type requires exact checked hostView Boolean true on every root/transitive declaration, complete public schema and exact Core host-record identity in the selected provider. Same-named Source domains and ordinary/opaque Core nominals do not substitute; old-tool marker absence never grants admission.",
+    "Public API/context replies include explicit view access, exact hostView markers and the full reachable checked public host schema, preserving field order and nested exact kinds. Include those public facts in portable fingerprints; exclude absolute machine paths and private provider bodies. Core constructible remains its own fact, never Source host-construction permission.",
+    "Full provider-bound revisions separately cover the canonical loaded source closure and provider identity, including retargeting with equal interfaces. A private provider-body edit can preserve the public API while invalidating an edit revision.",
+    "Old scalar, Bytes, Words and supported variant APIs/fingerprints/emissions remain unchanged. Raw provider/byte/span options cannot grant this Source host profile.",
+    "Source check remains distinct from actual Core checking and nativeRust target admission. A declaration mask cannot certify provider purity, effects or backend support."
+  ],
+  "outcome_contract": {
+    "named_variant_order": [
+      "Err",
+      "Ok"
+    ],
+    "ordinary": "Successful eligibility code zero becomes Ok(0); an internal ordinary refusal retaining zero or seven becomes Err(0) or Err(7). Capture the selected word before any restoration/drop.",
+    "guards": "Guard every selected success/error field against its declared Source domain, including ignored replies. Invalid fields trap after provider completion; discarding a valid ordinary error is allowed.",
+    "public_Rust_handoff": "The proposed named one-payload wrapper publishes Some((tag,payload)) for ordinary Source outcomes and None for a Source domain trap. Bool remains its existing guarded word transport. Do not reuse Reference public-host false/no-words as the native provider error payload.",
+    "not_frozen_here": "General Source outcome carriers, host-return ABI, field projection syntax and production syntax remain open."
+  },
+  "semantic_sets": {
+    "ordering_reply": [
+      {
+        "corpus": "behavior",
+        "id": "empty-both",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "empty-order-nonempty-index",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "missing-index-fields",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "order-longer-than-index",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "empty-requested-path",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "nested-requested-path",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "one-ascending-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "ascending-request-descending-index",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "one-descending-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "descending-request-ascending-index",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "mixed-absolute-directions-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "mixed-absolute-directions-reverse",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "three-field-uniform-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "three-field-uniform-reverse",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "mixed-relative-polarity",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "late-relative-polarity-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "first-name-missing",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "late-name-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "forward-ignores-index-suffix",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "reverse-ignores-index-suffix",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "duplicate-names-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "duplicate-names-reverse",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "duplicate-name-second-position-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "duplicate-name-mixed-polarity",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "empty-name-one-segment-match",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "empty-name-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "dotted-single-segment-match",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "dotted-name-not-first-component",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "nested-path-not-dotted-field",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "embedded-nul-exact-match",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "embedded-nul-late-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "composed-unicode-exact-reverse",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            2
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "decomposed-unicode-exact-forward",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "composed-decomposed-unicode-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "case-sensitive-name-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "late-nested-path-rejection",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      }
+    ],
+    "first7_reply": [
+      {
+        "corpus": "providers",
+        "id": "first7-empty-error",
+        "source": {
+          "outcome": "err",
+          "payload": [
+            7
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-false-is-success",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-true-is-success",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-first-not-last",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      }
+    ],
+    "first0_reply": [
+      {
+        "corpus": "providers",
+        "id": "first0-empty-error-zero",
+        "source": {
+          "outcome": "err",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first0-false-is-success-zero",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            0
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first0-true-is-success",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            1
+          ]
+        }
+      }
+    ],
+    "success_wide_narrow": [
+      {
+        "corpus": "providers",
+        "id": "success-wide-empty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "success-wide-nonempty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "error_wide_narrow": [
+      {
+        "corpus": "providers",
+        "id": "error-wide-empty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "success_max_narrow": [
+      {
+        "corpus": "providers",
+        "id": "success-max-word",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "error_max_narrow": [
+      {
+        "corpus": "providers",
+        "id": "error-max-word",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "ignore_first7": [
+      {
+        "corpus": "providers",
+        "id": "first7-empty-error",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-false-is-success",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-true-is-success",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "first7-first-not-last",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      }
+    ],
+    "ignore_success_wide": [
+      {
+        "corpus": "providers",
+        "id": "success-wide-empty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "success-wide-nonempty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "ignore_error_wide": [
+      {
+        "corpus": "providers",
+        "id": "error-wide-empty",
+        "source": {
+          "outcome": "result-domain-trap",
+          "payload": []
+        }
+      }
+    ],
+    "success_wide_allowed": [
+      {
+        "corpus": "providers",
+        "id": "success-wide-empty",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            256
+          ]
+        }
+      },
+      {
+        "corpus": "providers",
+        "id": "success-wide-nonempty",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            256
+          ]
+        }
+      }
+    ],
+    "error_wide_allowed": [
+      {
+        "corpus": "providers",
+        "id": "error-wide-empty",
+        "source": {
+          "outcome": "err",
+          "payload": [
+            256
+          ]
+        }
+      }
+    ],
+    "unused_roots": [
+      {
+        "corpus": "behavior",
+        "id": "empty-both",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      },
+      {
+        "corpus": "behavior",
+        "id": "embedded-nul-late-mismatch",
+        "source": {
+          "outcome": "ok",
+          "payload": [
+            true
+          ]
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "ordering-direct",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ordering_reply",
+      "reason": "The exact-name private prototype forwards two explicit opaque roots. All 36 earlier stable ordering inputs remain ordinary Source Ok decisions, including Ok(0)."
+    },
+    {
+      "id": "nested-whole-host-helpers",
+      "files": {
+        "source.vive": "module host_helpers;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\nchoose(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\nrelay(view order:host Order, view index:host Index)->Reply {\n  return choose(order, index);\n}\npub run(view order:host Order, view index:host Index)->Reply {\n  return relay(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ordering_reply",
+      "reason": "Every incoming private helper repeats explicit view and host annotations; no view is derived from a callee.",
+      "observation_ids": [
+        "empty-both",
+        "one-ascending-forward",
+        "ascending-request-descending-index",
+        "mixed-relative-polarity",
+        "late-name-mismatch",
+        "embedded-nul-late-mismatch",
+        "composed-decomposed-unicode-mismatch"
+      ]
+    },
+    {
+      "id": "imported-helper-alias-named-host",
+      "files": {
+        "source.vive": "module host_client;\nimport lib.ordering as host;\npub run(view order:host Order, view index:host Index)->host.Reply {\n  return host.keep(order, index);\n}\n",
+        "lib/ordering.vive": "module lib.ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub keep(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ordering_reply",
+      "reason": "Contextual host annotations coexist with a real Source import alias named host; host.keep and host.Reply keep normal lexical resolution.",
+      "observation_ids": [
+        "empty-both",
+        "one-ascending-forward",
+        "ascending-request-descending-index",
+        "mixed-relative-polarity",
+        "late-name-mismatch",
+        "embedded-nul-late-mismatch",
+        "composed-decomposed-unicode-mismatch"
+      ]
+    },
+    {
+      "id": "unused-two-host-roots",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "unused_roots",
+      "reason": "The checked provider still supplies host schema even when there is no Core binding prototype or getter call. Emit required schema imports; do not erase unused incoming roots."
+    },
+    {
+      "id": "first_desc7-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc7(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return first_desc7(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "first7_reply",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "first_desc0-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc0(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return first_desc0(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "first0_reply",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "success_wide-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nsuccess_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return success_wide(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "success_wide_narrow",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "error_wide-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nerror_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return error_wide(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "error_wide_narrow",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "success_max-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nsuccess_max(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return success_max(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "success_max_narrow",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "error_max-guarded",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nerror_max(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return error_max(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "error_max_narrow",
+      "reason": "Capture the selected ordinary provider field before guarding it as N. Core transport of 256 or the maximal word does not widen the declared Source domain."
+    },
+    {
+      "id": "ignore-valid-error7",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc7(view order:host Order)->Reply;\npub run(view input:host Order)->Bool {\n  ignored := first_desc7(input);\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ignore_first7",
+      "reason": "Discarding a reply does not skip the provider or its selected-field guard. A valid ordinary error can be discarded; an invalid field still traps before true is returned."
+    },
+    {
+      "id": "ignore-wide-success",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nsuccess_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Bool {\n  ignored := success_wide(input);\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ignore_success_wide",
+      "reason": "Discarding a reply does not skip the provider or its selected-field guard. A valid ordinary error can be discarded; an invalid field still traps before true is returned."
+    },
+    {
+      "id": "ignore-wide-error",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nerror_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Bool {\n  ignored := error_wide(input);\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "ignore_error_wide",
+      "reason": "Discarding a reply does not skip the provider or its selected-field guard. A valid ordinary error can be discarded; an invalid field still traps before true is returned."
+    },
+    {
+      "id": "success_wide-allowed-by-domain",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..4294967295;\npub sum Reply { Err(N), Ok(N) }\nsuccess_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return success_wide(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "success_wide_allowed",
+      "reason": "256 fits the existing wider bounded domain. Preserve Ok(256) or Err(256); host calls must not hard-code byte-sized result guards."
+    },
+    {
+      "id": "error_wide-allowed-by-domain",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..4294967295;\npub sum Reply { Err(N), Ok(N) }\nerror_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return error_wide(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "controls",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": "error_wide_allowed",
+      "reason": "256 fits the existing wider bounded domain. Preserve Ok(256) or Err(256); host calls must not hard-code byte-sized result guards."
+    },
+    {
+      "id": "existing-domain-named-host",
+      "files": {
+        "source.vive": "module scalar_host_name;\npub domain host = 0..9;\npub run(value:host)->host {\n  return value;\n}\n"
+      },
+      "entry": "run",
+      "provider": null,
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "semantic_set": null,
+      "reason": "Existing scalar identifiers and APIs remain unchanged; there is no borrowed host annotation or implicit provider dependency.",
+      "preserve_existing_api": true
+    },
+    {
+      "id": "existing-function-named-host",
+      "files": {
+        "source.vive": "module scalar_host_function;\npub domain N = 0..9;\nhost(value:N)->N {\n  return value;\n}\npub run(value:N)->N {\n  return host(value);\n}\n"
+      },
+      "entry": "run",
+      "provider": null,
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0",
+      "semantic_set": null,
+      "reason": "The contextual type spelling cannot reserve ordinary function names globally.",
+      "preserve_existing_api": true
+    },
+    {
+      "id": "domain-Order-distinct-from-host-Order",
+      "files": {
+        "source.vive": "module distinct_Order;\npub domain Order = 0..2;\npub run(view input:host Order, value:Order)->Order {\n  return value;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": null,
+      "reason": "The unqualified Source domain Order and explicitly imported Core host Order have distinct identities. This is an admission/API control, not a new runtime oracle."
+    },
+    {
+      "id": "missing-view-public",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view"
+      },
+      "reason": "Public host annotation does not imply view access."
+    },
+    {
+      "id": "missing-view-private-helper",
+      "files": {
+        "source.vive": "module missing_view;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\nchoose(order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\nrelay(view order:host Order, view index:host Index)->Reply {\n  return choose(order, index);\n}\npub run(view order:host Order, view index:host Index)->Reply {\n  return relay(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view"
+      },
+      "reason": "Private helper access remains explicit even when its callee and caller already use views."
+    },
+    {
+      "id": "missing-view-private-prototype",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view"
+      },
+      "reason": "The Core binding cannot receive host roots through unmarked parameters."
+    },
+    {
+      "id": "missing-host-annotation-on-view-helper",
+      "files": {
+        "source.vive": "module missing_type;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\nchoose(view order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\nrelay(view order:host Order, view index:host Index)->Reply {\n  return choose(order, index);\n}\npub run(view order:host Order, view index:host Index)->Reply {\n  return relay(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "signature"
+      },
+      "reason": "A view helper cannot infer its host kind from uses or a callee."
+    },
+    {
+      "id": "implicit-private-host-inputs",
+      "files": {
+        "source.vive": "module inferred_roots;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\nchoose(order, index)->Reply {\n  return ordering_host(order, index);\n}\nrelay(view order:host Order, view index:host Index)->Reply {\n  return choose(order, index);\n}\npub run(view order:host Order, view index:host Index)->Reply {\n  return relay(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "signature"
+      },
+      "reason": "Normal scalar inference must not derive host access or host schema identity."
+    },
+    {
+      "id": "missing-checked-provider",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": null,
+      "candidate": {
+        "status": "rejected",
+        "category": "provider"
+      },
+      "reason": "Even unused host roots require checked schema authority. Raw parsing or a name in source cannot grant it."
+    },
+    {
+      "id": "unknown-host-record",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Missing, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "host-kind"
+      },
+      "reason": "Unknown host names fail closed instead of becoming empty or machine-word records."
+    },
+    {
+      "id": "bare-Order-not-ambient-host",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:Order, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "host-kind"
+      },
+      "reason": "An unqualified unknown Source type cannot silently import a same-named Core host record."
+    },
+    {
+      "id": "exchanged-host-roots",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(index, order);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "type"
+      },
+      "reason": "Matching field shapes or shared lifetimes cannot substitute Index for Order."
+    },
+    {
+      "id": "three-host-roots",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index, view extra:host Order)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view"
+      },
+      "reason": "The first trial permits at most two whole incoming host roots per function, including unused roots."
+    },
+    {
+      "id": "host-Bytes-disjoint-functions",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\nunused_bytes(view input:Bytes)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "mixture"
+      },
+      "reason": "The first host trial rejects builtin Bytes/host mixtures across disjoint Source functions."
+    },
+    {
+      "id": "host-Words-unreachable-import",
+      "files": {
+        "source.vive": "module host_mixed;\nimport lib.words as unused;\npub run(view order:host Order)->Bool {\n  return true;\n}\n",
+        "lib/words.vive": "module lib.words;\npub unused(view input:Words)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "mixture"
+      },
+      "reason": "An unreachable imported Words function still belongs to the checked Source graph."
+    },
+    {
+      "id": "host-resource-declaration-mixture",
+      "files": {
+        "source.vive": "module host_unused;\nresource Lease;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "mixture"
+      },
+      "reason": "Resource declarations are excluded across the first host Source graph. The host-mixture preflight must precede unrelated pending-duty admission; this case claims no valid Lease provider."
+    },
+    {
+      "id": "store-host-root",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  copy := order;\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view-storage"
+      },
+      "reason": "A borrowed incoming host root is not a local copyable value."
+    },
+    {
+      "id": "rebind-host-root",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  order = order;\n  return true;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view-storage"
+      },
+      "reason": "Reassignment cannot replace an incoming host root."
+    },
+    {
+      "id": "return-host-root",
+      "files": {
+        "source.vive": "module host_escape;\npub run(view input:host Order)->host Order {\n  return input;\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view-escape"
+      },
+      "reason": "The trial has scalar/Bool/named-scalar outputs only, not escaping host references."
+    },
+    {
+      "id": "host-payload-in-named-outcome",
+      "files": {
+        "source.vive": "module host_payload;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(host Order) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "host-variant-result"
+      },
+      "reason": "A host record cannot become a named outcome payload or be reinterpreted as a Core nominal variant. Existing variant-values support is a separate profile."
+    },
+    {
+      "id": "host-payload-in-general-variant",
+      "files": {
+        "source.vive": "module host_variant;\npub sum Held { Empty, Borrowed(host Order) }\npub run(view input:host Order)->Held {\n  return Borrowed(input);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "host-variant-result"
+      },
+      "reason": "General or owning Core alternatives do not grant stored/returned host loans. No variant provider is invented by this Source control."
+    },
+    {
+      "id": "host-window-argument",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order[0..1], index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "view-window"
+      },
+      "reason": "Host records are whole opaque roots, not counted Bytes/Words windows."
+    },
+    {
+      "id": "explicit-Core-instance-alias",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nchoose(view order:host Order, view index:host Index)->Reply = ordering_host;\npub run(view order:host Order, view index:host Index)->Reply {\n  return choose(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "prototype"
+      },
+      "reason": "Exact-name private prototypes come first. The existing generic Core-instance close operation does not admit host kinds."
+    },
+    {
+      "id": "public-Core-prototype",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\npub ordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "visibility"
+      },
+      "reason": "Checked provider prototypes remain private to their Source module."
+    },
+    {
+      "id": "wrong-error-payload-arity",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err, Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "rejected",
+        "category": "prototype"
+      },
+      "reason": "The ordinary Core refusal has a live result word; a nullary named error cannot erase it or invent singleton reconstruction."
+    },
+    {
+      "id": "nominal-Words-is-not-builtin-mixture",
+      "files": {
+        "source.vive": "module host_names;\npub domain Words = 0..255;\npub run(view order:host Order, value:Words)->Words { return value; }\n"
+      },
+      "entry": "run",
+      "provider": "ordering",
+      "candidate": {
+        "status": "checked"
+      },
+      "expected_profile": "scalar-0-readonly-host",
+      "semantic_set": null,
+      "reason": "A declared ordinary Source domain Words keeps its scalar identity beside a host input. Its name alone does not select the builtin word-span role or the first-trial mixture refusal. This is an admission/API control, not a runtime oracle."
+    }
+  ],
+  "target_refusals": [
+    {
+      "operation": "emit-core",
+      "expected": "reject before creating or replacing output/map files"
+    },
+    {
+      "operation": "run",
+      "expected": "reject before invoking the scalar/native driver or publishing products"
+    },
+    {
+      "operation": "build",
+      "expected": "reject before the C-native build path or publishing products"
+    },
+    {
+      "operation": "emit-core-exports",
+      "expected": "reject the grouped C-oriented path before creating/replacing a product directory"
+    },
+    {
+      "operation": "Surface native target selection",
+      "target": "c",
+      "expected": "unsupported for the host Source trial; refuse before product publication. This describes the Surface handoff, not a new CLI command or a ban on Core independently admitting its own C host ABI."
+    }
+  ],
+  "qualified_handoff": "Callable emit-core-export followed by actual Core check and nativeRust export only. Retain emitted Core/source maps and exact schema/carrier checks; no unchecked native source generation. The underlying Core C interface remains a separate profile, not Source qualification.",
+  "tools_and_staleness": [
+    {
+      "id": "public-schema-closure",
+      "expectation": "Check/API/context and both editors report the same selected host profile, root access, exact Boolean hostView authority, named result and complete transitive public schema. Marker/visibility changes reject or invalidate the bound contract; old-tool replies cannot silently retain admission."
+    },
+    {
+      "id": "body-edit-keeps-API",
+      "expectation": "A valid body-only edit keeps its public fingerprint, changes complete Source revision and changes the independently frozen selected outcomes when applicable."
+    },
+    {
+      "id": "schema-change-affects-interface",
+      "expectation": "A checked public nested field type/order/name change affects the advertised schema/fingerprint or explicitly refuses as unsupported; it cannot silently reuse the old API."
+    },
+    {
+      "id": "private-provider-body-stale",
+      "expectation": "A private provider-body change with equal public metadata preserves API identity but rejects an edit authorized with the old bound revision; preserve all protected source bytes/modes."
+    },
+    {
+      "id": "same-interface-retarget-stale",
+      "expectation": "Retargeting the provider or an imported provider source with an equal interface invalidates old edit revisions; re-reading old files alone is insufficient."
+    },
+    {
+      "id": "imported-helper-edit",
+      "expectation": "Editing an imported helper invalidates a stale root revision while preserving type identity and public API when its signature/schema stay equal."
+    },
+    {
+      "id": "rejected-edit-preservation",
+      "expectation": "Invalid host storage/escape edits preserve every protected source/provider byte and mode, and leave no temporary publication."
+    },
+    {
+      "id": "target-product-preservation",
+      "expectation": "Every target refusal preserves both existing and absent output/map files or grouped directories."
+    }
+  ],
+  "backend_refusal_controls": [
+    "Use separately frozen actual Core/nativeRust target controls for recursive calls, foreign leaves, Fault, allocation and unsupported operations. Do not claim Source declaration checking already excludes provider bodies with those effects.",
+    "A same-shaped Core nominal variant output is not ordinary Err/Ok transport. Host-bearing Source alternatives are refused above; an actual combined Core nominal-variant/host provider needs its own independent contract before any future admission.",
+    "Repeated logical roots in one call and multiple independent declarations for the same Core kind require separate Core alias controls before widening the first profile; this plan makes no new alias acceptance claim."
+  ],
+  "limits": "Source proposal only. Earlier 36+12 literals are reused without rerunning their decision oracle; their new Source observations are manually stated under existing named-result/domain semantics. No Source parsing/checking, Core/Rust execution, host input scan, getter-purity/lifetime proof, Sorted/index-coherence proof, Source-authored ordering algorithm, performance/deployment result or whole-agent token-efficiency gate is claimed. Issue #74 remains open after a borrowed wrapper until its larger authored-algorithm and cost obligations are met. The required marker is separately qualified Core metadata. No Source acceptance has run after adding this authority proposal, and no supported private-host program is introduced."
+}
