@@ -41,8 +41,8 @@ def rejected(tmp):
         ('unpack', '  unpack visit cur pos k\n', 'private to its module'),
         ('position', view+'  ref.field at view slot\n', 'private to its module'),
         ('wrong_type', view+'  ref.field at view key\n', 'expected ref<PathKey>'),
-        ('drop_parent', key+'  drop view\n', 'live read span or reference'),
-        ('close', words+'  call btree_visit_close<PathKey,word> visit value cur else fail\n', 'live read span or reference'),
+        ('drop_parent', key+'  drop view\n  ref.field words key words\n', 'live read span or reference'),
+        ('close', words+'  call btree_visit_close<PathKey,word> visit value cur else fail\n  ref.load pos words 0 else fail\n', 'live read span or reference'),
         ('write', words+'  owner.store words 0 7 else fail\n', 'expected owner'),
         ('malformed', '', "'read' must precede a field"),
     ]
