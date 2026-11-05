@@ -1,0 +1,273 @@
+{
+  "format": "surface-pattern-bindings-rejections-1",
+  "status": "informed preimplementation proposal; all rejection programs unrun",
+  "provenance": "Source texts and intended exact diagnostics are authored before implementation. No compiler or oracle was run; declaration-level and provider-dependent limits are labeled explicitly.",
+  "cases": [
+    {
+      "id": "empty-fallback",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else {} return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "An empty mismatch body can reach a continuation where n is unavailable."
+    },
+    {
+      "id": "assignment-is-not-terminal",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { x:N := 0; Ok(n) := r else { x = 1; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Assignment does not end the mismatch path."
+    },
+    {
+      "id": "partial-if-fallback",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read, flag:Bool)->N { Ok(n) := r else { if flag { return 0; } } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Every branch of the mismatch body must structurally exit."
+    },
+    {
+      "id": "while-true-is-not-terminal",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else { while true {} } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "This trial has no general divergence analysis; a while statement is not a structural terminal."
+    },
+    {
+      "id": "break-outside-loop",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else { break; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "The fallback cannot invent a loop target."
+    },
+    {
+      "id": "continue-outside-loop",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else { continue; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Continue requires an enclosing loop."
+    },
+    {
+      "id": "fallback-cannot-see-new-binding",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else { return n; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "There is no outer n; fallback is checked in the prebinding scope."
+    },
+    {
+      "id": "rhs-cannot-see-new-binding",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\nhelper(n:N)->Read { return Ok(n); } pub run()->N { Ok(n) := helper(n) else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "The RHS cannot refer to the candidate binding before it exists."
+    },
+    {
+      "id": "same-block-duplicate",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { n:N := 0; Ok(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "Candidate bindings follow the existing same-block duplicate rule."
+    },
+    {
+      "id": "duplicate-pattern-payload",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(p:Pair)->N { Hit(n, n) := p else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "Two selected payload positions cannot create the same local name."
+    },
+    {
+      "id": "unknown-alternative",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Missing(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_MATCH"
+      },
+      "reason": "The RHS nominal outcome determines the available alternatives."
+    },
+    {
+      "id": "too-few-payload-bindings",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(p:Pair)->N { Hit(n) := p else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_MATCH"
+      },
+      "reason": "Every selected payload position needs a name or underscore."
+    },
+    {
+      "id": "nullary-pattern-with-payload",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Err(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_MATCH"
+      },
+      "reason": "A nullary alternative has no value to bind."
+    },
+    {
+      "id": "nested-pattern",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(Ok(n)) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Only a flat tag and name/underscore list are in the trial grammar."
+    },
+    {
+      "id": "annotated-pattern",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n:N) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Payload types come from the closed RHS outcome, not pattern annotations."
+    },
+    {
+      "id": "qualified-pattern",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Read.Ok(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Qualified patterns are excluded; a nominal tag is resolved against the RHS."
+    },
+    {
+      "id": "nullary-parentheses",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Err() := r else { return 0; } return 1; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "The selected nullary pattern is bare Err, matching existing match patterns."
+    },
+    {
+      "id": "trailing-block-semicolon",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r else { return 0; }; return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "The candidate is a block statement and has no trailing semicolon."
+    },
+    {
+      "id": "payload-pattern-without-else",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read)->N { Ok(n) := r; return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "A payload pattern requires its explicit terminal mismatch block."
+    },
+    {
+      "id": "single-alternative",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\nsum Single { Only(N) } pub run(r:Single)->N { Only(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_MATCH"
+      },
+      "reason": "The first profile is refutable: one-alternative sums use ordinary match."
+    },
+    {
+      "id": "scalar-rhs",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(x:N)->N { Ok(n) := x else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_MATCH"
+      },
+      "reason": "A numeric value is not an outcome."
+    },
+    {
+      "id": "unclosed-constructor-rhs",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run()->N { Ok(n) := Ok(0) else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "reason": "A bare constructor does not independently determine an exact nominal outcome."
+    },
+    {
+      "id": "inner-binding-does-not-escape",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\npub run(r:Read, flag:Bool)->N { if flag { Ok(n) := r else { return 0; } } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "A binder extends its enclosing lexical block, not the parent block."
+    },
+    {
+      "id": "resource-in-other-alternative",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\nresource Ticket; sum Owned { Ok(N), Err(Ticket) } pub run()->N { r:Owned := Ok(0); Ok(n) := r else { return 0; } return n; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "A resource in any alternative is excluded. Existing owner-sum declaration restrictions may reject before candidate checking; this is not isolated resource-runtime evidence."
+    },
+    {
+      "id": "borrowed-bytes-payload",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\nsum Borrowed { Empty, Have(Bytes) } pub run()->N { r:Borrowed := Empty(); Have(_) := r else { return 0; } return 1; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Builtin Bytes is not an admitted scalar sum field. Existing declaration checks reject this before a borrowed child can enter the candidate profile."
+    },
+    {
+      "id": "variant-provider-outcome",
+      "source": "module variant_candidate; domain Key = 0..255; domain Score = 0..511; sum Replacement { Inserted, Displaced(Key), Refused(Key) } replace_key(resident:Key, candidate:Key)->Replacement; pub run(first:Key, next:Key)->Score { Displaced(key) := replace_key(first, next) else { return 0; } return Score(key) + 1; }\n",
+      "provider_fixture": "surface/tests/libraries/variant-results/provider.vive",
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "reason": "A real VariantCall-backed copyable outcome remains excluded in this trial; checked provider loading is a prerequisite to testing this boundary."
+    },
+    {
+      "id": "using-in-unrelated-function",
+      "source": "module failure_scope_candidate;\ndomain Arm = 0..1;\ndomain Value = 0..255;\ndomain Total = 0..65790;\ndomain Flow = 0..3;\ndomain Tiny = 0..0;\ndomain Code = 0..4;\ndomain Done = 0..0;\nresource HeldChoice using close_choice;\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\nfail_work(code:Code) -> Result[Code,Code];\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\n  using replace first := make_choice(a,x,3);\n  using replace second := make_choice(b,y,4);\n  if flow == 1 || flow == 3 {\n    code:Code := 2;\n    if flow == 3 { code = 0; }\n    work := fail_work(code)?;\n    second_done := close_choice(second)?;\n    first_done := close_choice(first)?;\n    return Ok(Total(work));\n  }\n  if flow == 2 { guard := Tiny(x); }\n  right := take_choice(second)?;\n  left := take_choice(first)?;\n  return Ok(Total(left)*257+Total(right));\n}\n\nscalar_guard(x:Value)->Value { Ok(n) := make_scalar(x) else { return 0; } return n; }\nmake_scalar(x:Value)->Result[Value,Code] { return Ok(x); }\n",
+      "provider_fixture": "surface/tests/resources/stored-choice/lossless/provider.vive",
+      "expected": {
+        "status": "rejected",
+        "code": "S_SCOPE"
+      },
+      "diagnostic_location": "scalar_guard candidate",
+      "reason": "The graph-wide refusal occurs at the candidate before failure-scope expansion. The existing marked program and provider are reused unchanged; the guard is in another function."
+    },
+    {
+      "id": "cumulative-clone-budget",
+      "source": "module budget; domain N = 0..10; sum Many { A(N), B(N), C(N) } pub run(r:Many)->N { A(n13) := r else { A(n12) := r else { A(n11) := r else { A(n10) := r else { A(n9) := r else { A(n8) := r else { A(n7) := r else { A(n6) := r else { A(n5) := r else { A(n4) := r else { A(n3) := r else { A(n2) := r else { A(n1) := r else { A(n0) := r else { return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; } return 0; }\n",
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIMIT"
+      },
+      "reason": "Fourteen nested three-alternative candidates require at least 16383 generated guard nodes under mismatch expansion. The cumulative 8192 generated-syntax-node budget must refuse before allocation; budgets cannot reset per arm or function.",
+      "budget": {
+        "cumulative_generated_syntax_nodes": 8192,
+        "nesting": 14,
+        "mismatch_arms": 2,
+        "generated_guard_lower_bound": 16383
+      }
+    }
+  ],
+  "limits": [
+    "Provider fixture paths denote real checked providers, not synthetic authentication by shape. Preserve those complete provider closures when materializing isolated programs.",
+    "Graph-import combinations, produced-provider payload guards and tooling freshness remain separate required follow-up gates.",
+    "Syntax/diagnostic precision is a proposed contract; these rows are not a baseline measurement."
+  ]
+}

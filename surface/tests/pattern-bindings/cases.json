@@ -1,0 +1,1232 @@
+{
+  "format": "surface-pattern-bindings-cases-1",
+  "status": "informed preimplementation proposal; Source/Core/native execution unrun",
+  "provenance": {
+    "authorship": "Literal answers authored from the stated scalar contracts and explicit control flow before a pattern-binding compiler exists.",
+    "informed_by": [
+      "Existing Surface match, scalar outcome input ABI and scalar domain checks were inspected.",
+      "Prior Rust let-else and Swift guard semantics informed the contract; no novelty claim."
+    ],
+    "oracle_execution": "No compiler, parser, model, Reference, native program or tokenizer was run to derive these answers."
+  },
+  "source": "program.vive",
+  "public_contract": {
+    "module": "pattern_bindings",
+    "entries": [
+      "run",
+      "control"
+    ],
+    "signature": {
+      "parameters": [
+        [
+          "which",
+          "Case"
+        ],
+        [
+          "n",
+          "N"
+        ],
+        [
+          "flag",
+          "Bool"
+        ],
+        [
+          "read",
+          "Read"
+        ],
+        [
+          "pair",
+          "Pair"
+        ]
+      ],
+      "result": "N"
+    },
+    "domains": {
+      "Case": [
+        0,
+        9
+      ],
+      "N": [
+        0,
+        10
+      ],
+      "E": [
+        0,
+        2
+      ]
+    },
+    "sums": {
+      "Read": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "N"
+          ]
+        ]
+      ],
+      "Pair": [
+        [
+          "Miss",
+          []
+        ],
+        [
+          "Hit",
+          [
+            "N",
+            "Bool"
+          ]
+        ]
+      ]
+    },
+    "physical_inputs": [
+      "which",
+      "n",
+      "flag",
+      "Read.tag",
+      "Read.payload-or-zero",
+      "Pair.tag",
+      "Pair.n-or-zero",
+      "Pair.bool-or-zero"
+    ],
+    "physical_outputs": {
+      "success": [
+        "N"
+      ],
+      "failure": []
+    },
+    "input_width": 8,
+    "output_width": 1,
+    "tag_policy": "Named alternatives use declaration order: Err/Miss = 0; Ok/Hit = 1. The private built-in Result helper retains its existing separate Ok/Err tag policy.",
+    "trap_policy": "Input/domain refusal is public Core ok=false, words=[], fault=null; it is distinct from a selected Err fallback."
+  },
+  "selectors": [
+    {
+      "value": 0,
+      "candidate": "result_value",
+      "control": "result_control"
+    },
+    {
+      "value": 1,
+      "candidate": "named_value",
+      "control": "named_control"
+    },
+    {
+      "value": 2,
+      "candidate": "pair_value",
+      "control": "pair_control"
+    },
+    {
+      "value": 3,
+      "candidate": "shadow_value",
+      "control": "shadow_control"
+    },
+    {
+      "value": 4,
+      "candidate": "snapshot_value",
+      "control": "snapshot_control"
+    },
+    {
+      "value": 5,
+      "candidate": "break_value",
+      "control": "break_control"
+    },
+    {
+      "value": 6,
+      "candidate": "continue_value",
+      "control": "continue_control"
+    },
+    {
+      "value": 7,
+      "candidate": "nullary_value",
+      "control": "nullary_control"
+    },
+    {
+      "value": 8,
+      "candidate": "discard_value",
+      "control": "discard_control"
+    },
+    {
+      "value": 9,
+      "candidate": "sequence_value",
+      "control": "sequence_control"
+    }
+  ],
+  "cases": [
+    {
+      "id": "result-ok-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Result.Ok(0) is a selected value, not an error."
+    },
+    {
+      "id": "result-ok-seven",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        7,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Result payload becomes available in the continuation."
+    },
+    {
+      "id": "result-error-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Result.Err(0) takes the explicit fallback."
+    },
+    {
+      "id": "named-ok-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Read.Ok uses declaration-order tag 1 and permits zero."
+    },
+    {
+      "id": "named-ok-seven",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        1,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "The nominal Read payload is selected."
+    },
+    {
+      "id": "named-nullary-error",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Read.Err has no payload to read or bind."
+    },
+    {
+      "id": "pair-true",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Both ordered Hit payloads are bound."
+    },
+    {
+      "id": "pair-false",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "False is a valid Bool payload, not a missing field."
+    },
+    {
+      "id": "pair-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "The first Hit payload may be zero."
+    },
+    {
+      "id": "pair-miss",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Miss takes the terminal mismatch body."
+    },
+    {
+      "id": "shadow-success",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        3,
+        4,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          5
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "RHS reads outer n; selected inner n holds the incremented result."
+    },
+    {
+      "id": "shadow-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        3,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Else reads outer n before the new binding exists."
+    },
+    {
+      "id": "shadow-outer-continuation",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        3,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "The inner declaration does not replace the outer binding."
+    },
+    {
+      "id": "shadow-produced-domain-trap",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        3,
+        10,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "source-produced-guard",
+      "reason": "The Source helper produces 11 outside N; this is not a mismatch or Err."
+    },
+    {
+      "id": "snapshot-seven",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        4,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Replacing the copyable sum local does not change the extracted value."
+    },
+    {
+      "id": "snapshot-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        4,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Snapshot zero remains an ordinary selected value."
+    },
+    {
+      "id": "snapshot-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Mismatch exits before replacing the local."
+    },
+    {
+      "id": "break-zero-iterations",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "An unentered loop evaluates no candidate statement."
+    },
+    {
+      "id": "break-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        5,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Mismatch breaks the enclosing loop."
+    },
+    {
+      "id": "break-selected",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        5,
+        3,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Selected iterations continue normally."
+    },
+    {
+      "id": "continue-zero-iterations",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "An unentered loop retains its zero total."
+    },
+    {
+      "id": "continue-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        6,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Mismatch continues after incrementing i and before incrementing total."
+    },
+    {
+      "id": "continue-selected",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        6,
+        3,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Each selected iteration increments total once."
+    },
+    {
+      "id": "nullary-selected",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        7,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Bare Err selects the nullary Read alternative."
+    },
+    {
+      "id": "nullary-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        7,
+        7,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "An Ok alternative takes the bare-pattern fallback."
+    },
+    {
+      "id": "discard-selected",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        8,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Discarding a valid selected payload preserves control flow."
+    },
+    {
+      "id": "discard-mismatch",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Discard syntax does not swallow an Err alternative."
+    },
+    {
+      "id": "sequence-seven",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        9,
+        7,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "A later RHS can use the earlier selected binding."
+    },
+    {
+      "id": "sequence-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        9,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "Success zero survives both scalar outcome kinds."
+    },
+    {
+      "id": "sequence-error-nonzero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        9,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          8
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "The structurally terminal if/else reads the prebinding n."
+    },
+    {
+      "id": "sequence-error-zero",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        9,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "category": "pure-behavior",
+      "reason": "The other terminal fallback branch is observable."
+    },
+    {
+      "id": "entry-invalid-selector",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "The Case domain guard rejects 10 before dispatch."
+    },
+    {
+      "id": "entry-invalid-n",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        11,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "The N input guard rejects 11."
+    },
+    {
+      "id": "entry-invalid-bool",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "The public Bool input rejects 2."
+    },
+    {
+      "id": "entry-invalid-read-tag",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        8,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "A nonalternative Read tag is rejected."
+    },
+    {
+      "id": "entry-discarded-read-payload",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        8,
+        0,
+        0,
+        1,
+        11,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "An invalid selected input payload cannot become valid through underscore."
+    },
+    {
+      "id": "entry-nullary-read-padding",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        7,
+        7,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "Read.Err requires canonical zero inactive padding."
+    },
+    {
+      "id": "entry-invalid-pair-tag",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "The unused public Pair input still has a checked tag."
+    },
+    {
+      "id": "entry-unused-pair-n",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        11,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "An unused selected Pair numeric payload still has a checked domain."
+    },
+    {
+      "id": "entry-unused-pair-bool",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        7,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "An unused selected Pair Bool payload still has a checked domain."
+    },
+    {
+      "id": "entry-pair-padding-n",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "Miss requires zero numeric padding."
+    },
+    {
+      "id": "entry-pair-padding-bool",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "Miss requires zero Bool padding."
+    },
+    {
+      "id": "entry-full-word-boundary",
+      "entry": "run",
+      "control_entry": "control",
+      "inputs": [
+        0,
+        18446744073709551615,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "category": "entry-guard",
+      "reason": "Full-word transport does not widen the Source N domain."
+    }
+  ],
+  "admission_controls": [
+    {
+      "id": "bare-name-without-else-is-ordinary-binding",
+      "source": "module legacy; domain N = 0..10; pub run(n:N)->N { Err := n; return Err; }",
+      "expected": {
+        "status": "accepted"
+      },
+      "limits": "Admission/API preservation only; not another runtime entry in this corpus."
+    },
+    {
+      "id": "ambient-retained-owner-and-explicit-owner-context",
+      "source": "module retained; domain N = 0..10; domain E = 0..2; resource Ticket; helper(x:N)->Result[N,E] { return Ok(x); } hold(edit owner:Ticket, x:N)->N { Ok(n) := helper(x) else { return 0; } return n; } hold_match(edit owner:Ticket, x:N)->N { match helper(x) { Ok(n) => { return n; } Err(_) => { return 0; } } } pub run(n:N)->N { return n; }",
+      "expected": {
+        "status": "accepted"
+      },
+      "limits": "Private uncalled retained-owner functions test admission and ordinary custody checking only. No owner construction, native owner observation or failure-scope composition claim."
+    },
+    {
+      "id": "terminal-match-fallback",
+      "source": "module terminal; domain N = 0..10; sum Read { Err, Ok(N) } pub run(a:Read, b:Read)->N { Ok(n) := a else { match b { Err => { return 8; } Ok(value) => { return value; } } } return n; }",
+      "expected": {
+        "status": "accepted"
+      },
+      "limits": "Structural exhaustiveness/terminality admission only."
+    },
+    {
+      "id": "fresh-locals-in-multiple-mismatch-arms",
+      "source": "module arms; domain N = 0..10; sum Three { A(N), B(N), C(N) } pub run(r:Three, outer:N)->N { A(n) := r else { local := outer; return local; } return n; }",
+      "expected": {
+        "status": "accepted"
+      },
+      "limits": "Admission-only check that each raw fallback clone receives fresh local identities while resolving the same outer binding."
+    }
+  ],
+  "follow_up_gates": [
+    {
+      "id": "scripted-provider-evaluation",
+      "status": "required and unrun",
+      "contract": "Use independent scripted scalar-result providers, optionally existing retained-owner edit/read helpers. Observe RHS exactly once, ordered calls, mismatch skipping later operations and cleanup; pure helper return values in this packet do not establish call counts."
+    },
+    {
+      "id": "produced-payload-guards",
+      "status": "required and unrun",
+      "contract": "Inject selected and mismatching out-of-domain numeric/Bool provider payloads, including underscore discards and ignored results. Validate only the produced alternative before branch handling. A nullary alternative has no payload to read."
+    },
+    {
+      "id": "tooling-and-modules",
+      "status": "required and unrun",
+      "contract": "Qualify source maps, context/inference/module qualification, provider freshness, stale or rejected edits and protected outputs using real public tools. Public API identity must equal the explicit-match control after comparing the selected entry names."
+    },
+    {
+      "id": "failure-scope-composition",
+      "status": "excluded from this trial",
+      "contract": "Candidate plus any using failure-scope marker anywhere in the checked Source graph refuses S_SCOPE. Existing ordinary explicit owner matches remain supported; failure-scope round-trip preservation needs a separate design."
+    },
+    {
+      "id": "fair-cost-ablation",
+      "status": "required and unrun",
+      "contract": "Measure this syntax as an ablation of the unchanged six-accessor policy. Charge all prototypes, domains, source/provider closure and setup; retain the prior negative A comparison. No new token ratio or whole-agent gate follows from the pure corpus."
+    }
+  ],
+  "limits": [
+    "Forty-three literal histories are proposed, including twelve public-entry guard histories and one Source-helper domain trap.",
+    "Two source dispatchers implement the candidate and explicit-match treatment; inline/shared are emitter strategies, not independent algorithms.",
+    "No observable call-count, produced-Core-provider guard, owner runtime, failure-scope composition, performance, token or native refinement claim."
+  ]
+}

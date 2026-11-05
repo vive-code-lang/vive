@@ -1,0 +1,240 @@
+module pattern_bindings;
+
+domain Case = 0..9;
+domain N = 0..10;
+domain E = 0..2;
+sum Read { Err, Ok(N) }
+sum Pair { Miss, Hit(N,Bool) }
+
+make_result(n:N, flag:Bool)->Result[N,E] {
+  if flag { return Ok(n); }
+  return Err(0);
+}
+
+make_read(n:N, flag:Bool)->Read {
+  if flag { return Ok(n); }
+  return Err();
+}
+
+advance(n:N, read:Read)->Read {
+  match read {
+    Err => { return Err(); }
+    Ok(_) => { return Ok(n + 1); }
+  }
+}
+
+result_value(n:N, flag:Bool)->N {
+  Ok(value) := make_result(n, flag) else { return 9; }
+  return value;
+}
+
+result_control(n:N, flag:Bool)->N {
+  value:N := 0;
+  match make_result(n, flag) {
+    Ok(selected) => { value = selected; }
+    Err(_) => { return 9; }
+  }
+  return value;
+}
+
+named_value(read:Read)->N {
+  Ok(value) := read else { return 9; }
+  return value;
+}
+
+named_control(read:Read)->N {
+  value:N := 0;
+  match read {
+    Err => { return 9; }
+    Ok(selected) => { value = selected; }
+  }
+  return value;
+}
+
+pair_value(pair:Pair)->N {
+  Hit(value, bit) := pair else { return 9; }
+  if bit { return value; }
+  return 0;
+}
+
+pair_control(pair:Pair)->N {
+  value:N := 0;
+  bit := false;
+  match pair {
+    Miss => { return 9; }
+    Hit(selected, selected_bit) => {
+      value = selected;
+      bit = selected_bit;
+    }
+  }
+  if bit { return value; }
+  return 0;
+}
+
+shadow_value(n:N, read:Read)->N {
+  if n > 0 {
+    Ok(n) := advance(n, read) else { return n; }
+    return n;
+  }
+  return n;
+}
+
+shadow_control(n:N, read:Read)->N {
+  if n > 0 {
+    selected:N := 0;
+    match advance(n, read) {
+      Err => { return n; }
+      Ok(value) => { selected = value; }
+    }
+    return selected;
+  }
+  return n;
+}
+
+snapshot_value(input:Read)->N {
+  read := input;
+  Ok(saved) := read else { return 9; }
+  read = Ok(0);
+  match read {
+    Err => { return 8; }
+    Ok(now) => { return saved + now; }
+  }
+}
+
+snapshot_control(input:Read)->N {
+  read := input;
+  saved:N := 0;
+  match read {
+    Err => { return 9; }
+    Ok(value) => { saved = value; }
+  }
+  read = Ok(0);
+  match read {
+    Err => { return 8; }
+    Ok(now) => { return saved + now; }
+  }
+}
+
+break_value(n:N, read:Read)->N {
+  i := 0;
+  while i < n {
+    Ok(_) := read else { break; }
+    i = i + 1;
+  }
+  return i;
+}
+
+break_control(n:N, read:Read)->N {
+  i := 0;
+  while i < n {
+    match read {
+      Err => { break; }
+      Ok(_) => {}
+    }
+    i = i + 1;
+  }
+  return i;
+}
+
+continue_value(n:N, read:Read)->N {
+  i := 0;
+  total := 0;
+  while i < n {
+    i = i + 1;
+    Ok(_) := read else { continue; }
+    total = total + 1;
+  }
+  return total;
+}
+
+continue_control(n:N, read:Read)->N {
+  i := 0;
+  total := 0;
+  while i < n {
+    i = i + 1;
+    match read {
+      Err => { continue; }
+      Ok(_) => {}
+    }
+    total = total + 1;
+  }
+  return total;
+}
+
+nullary_value(n:N, read:Read)->N {
+  Err := read else { return n; }
+  return 0;
+}
+
+nullary_control(n:N, read:Read)->N {
+  match read {
+    Err => {}
+    Ok(_) => { return n; }
+  }
+  return 0;
+}
+
+discard_value(read:Read)->N {
+  Ok(_) := read else { return 9; }
+  return 0;
+}
+
+discard_control(read:Read)->N {
+  match read {
+    Err => { return 9; }
+    Ok(_) => {}
+  }
+  return 0;
+}
+
+sequence_value(n:N, flag:Bool)->N {
+  Ok(first) := make_result(n, flag) else {
+    if n == 0 { return 9; }
+    else { return 8; }
+  }
+  Ok(second) := make_read(first, true) else { return 8; }
+  return second;
+}
+
+sequence_control(n:N, flag:Bool)->N {
+  first:N := 0;
+  match make_result(n, flag) {
+    Ok(value) => { first = value; }
+    Err(_) => {
+      if n == 0 { return 9; }
+      else { return 8; }
+    }
+  }
+  second:N := 0;
+  match make_read(first, true) {
+    Err => { return 8; }
+    Ok(value) => { second = value; }
+  }
+  return second;
+}
+
+pub run(which:Case, n:N, flag:Bool, read:Read, pair:Pair)->N {
+  if which == 0 { return result_value(n, flag); }
+  if which == 1 { return named_value(read); }
+  if which == 2 { return pair_value(pair); }
+  if which == 3 { return shadow_value(n, read); }
+  if which == 4 { return snapshot_value(read); }
+  if which == 5 { return break_value(n, read); }
+  if which == 6 { return continue_value(n, read); }
+  if which == 7 { return nullary_value(n, read); }
+  if which == 8 { return discard_value(read); }
+  return sequence_value(n, flag);
+}
+
+pub control(which:Case, n:N, flag:Bool, read:Read, pair:Pair)->N {
+  if which == 0 { return result_control(n, flag); }
+  if which == 1 { return named_control(read); }
+  if which == 2 { return pair_control(pair); }
+  if which == 3 { return shadow_control(n, read); }
+  if which == 4 { return snapshot_control(read); }
+  if which == 5 { return break_control(n, read); }
+  if which == 6 { return continue_control(n, read); }
+  if which == 7 { return nullary_control(n, read); }
+  if which == 8 { return discard_control(read); }
+  return sequence_control(n, flag);
+}
