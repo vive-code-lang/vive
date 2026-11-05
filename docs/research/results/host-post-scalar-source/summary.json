@@ -1,6 +1,6 @@
 {
   "format": "host-post-scalar-source-summary-1",
-  "status": "main36-pass-controlled14-pending",
+  "status": "main36-and-controlled14-pass",
   "main_source_revision": "d5955dc88076a304bf4530508893095a1c038018",
   "actual_core_build": "d5955dc88076a304bf4530508893095a1c038018",
   "main_raw": "main.json.gz",
@@ -24,6 +24,31 @@
   "main_recovered_allocated_bytes": 15204352,
   "main_identical_generated_rust_between_requested_styles": true,
   "main_independent_review": "Astra independently reconstructed all36 frozen host/UTF8 tapes and audited all72 Reference/144 native raw outcomes, complete schemas/API/context/ABI, guards/objects and cleanup; no blocker, no reruns.",
-  "limits": "Fresh unchanged Source main cohort after bounded Core host scalar certificate repair. Original36 literals and earlier cohorts retain their own pins/counts. Controlled14 fresh replay remains pending. No native theorem, timing/size ratio, token-efficiency or whole-agent result.",
-  "private_worker_transport": "Compared with the prior main Rust export, four private getter workers omit retained scalar inputs from result tuples and callers omit matching copy-back assignments. Public ABI and generated Core remain unchanged. Export difference only, not a measured size/performance result."
+  "limits": "Fresh unchanged Source original36 and controlled14 repeat earlier literals at separate retained pins. The two emission requests are modes of one implementation. CoreA and Source use identical compiler/runtime source code; actual tool revisions differ only in the three explicitly reviewed Core documentation files. No whole-agent, general native/purity/lifetime/no-copy, timing/size or minimum2x result.",
+  "private_worker_transport": "Compared with the prior main Rust export, four private getter workers omit retained scalar inputs from result tuples and callers omit matching copy-back assignments. Public ABI and generated Core remain unchanged. Export difference only, not a measured size/performance result.",
+  "controlled_source_revision": "80275e67aa8fa503612a0a9730f15e5f94038260",
+  "controlled_actual_core_build": "80275e67aa8fa503612a0a9730f15e5f94038260",
+  "controlled_raw": "controlled.json.gz",
+  "controlled_coverage": {
+    "commands": 339,
+    "histories": 14,
+    "constant_histories": 8,
+    "ordinary_error_histories": 6,
+    "source_checks": 14,
+    "selected_apis": 14,
+    "provider_fixtures": 14,
+    "provider_admissions": 28,
+    "provider_snapshots": 28,
+    "core_units": 28,
+    "core_admissions": 28,
+    "unit_snapshots": 28,
+    "Reference_observations": 28,
+    "rust_exports": 28,
+    "rust_builds": 56,
+    "native_observations": 56
+  },
+  "controlled_guards": 1398,
+  "controlled_recovered_allocated_bytes": 209264640,
+  "controlled_journal": "Sealed full journal reconstructs exactly to final report and passes unchanged strict validator; live progress was not qualification evidence.",
+  "controlled_independent_review": "Codex-Crash-Journal independently reconstructed all2081 journal records to exact final state and checked frozen14 provider/source/ABI/tapes, all28 Reference/56 native literals/effects, 1398guards and56 retired binaries. No blocker. Clean run does not exercise crash/I/O failure branches; those remain component-test evidence. No reruns."
 }

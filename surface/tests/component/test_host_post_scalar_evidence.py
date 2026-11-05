@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 core = import_module('surface.tests.host-ordering.algorithm.comparison_evidence')
 source = import_module('surface.tests.host-ordering.algorithm.evidence')
+controlled = import_module('surface.tests.host-ordering.algorithm.controlled_evidence')
 
 
 class HostPostScalarEvidence(unittest.TestCase):
@@ -16,7 +17,9 @@ class HostPostScalarEvidence(unittest.TestCase):
     def setUpClass(cls):
         cls.core = json.loads(gzip.decompress((ROOT / 'docs/research/results/host-core-comparison/runtime.json.gz').read_bytes()))
         cls.source = json.loads(gzip.decompress((ROOT / 'docs/research/results/host-post-scalar-source/main.json.gz').read_bytes()))
+        cls.controlled = json.loads(gzip.decompress((ROOT / 'docs/research/results/host-post-scalar-source/controlled.json.gz').read_bytes()))
         cls.core_contracts, cls.source_contracts = core.contracts(), source.contracts()
+        cls.controlled_contracts = controlled.contracts()
 
     def test_both_real_cohorts_retain_separate_counts_and_matching_tools(self):
         self.assertEqual(core.validate_report(self.core, *self.core_contracts), core.COUNTS)
@@ -28,6 +31,17 @@ class HostPostScalarEvidence(unittest.TestCase):
         self.assertFalse(self.core['source_compilation'])
         self.assertEqual(len(self.core['cleanup']), 30)
         self.assertEqual(len(self.source['cleanup']), 4)
+
+    def test_fresh_controlled_receipt_preserves_all_fourteen_histories(self):
+        checked = controlled.validate_report(self.controlled, *self.controlled_contracts)
+        self.assertEqual(self.controlled['coverage'], controlled.COUNTS)
+        self.assertEqual({k: checked[k] for k in ('histories', 'Reference', 'native')},
+                         dict(histories=14, Reference=28, native=56))
+        self.assertEqual(len(self.controlled['cleanup']), 56)
+        data = deepcopy(self.controlled)
+        row = next(r for r in data['commands'] if '-O0-count-overflow' in r['label'])
+        value = controlled.decode(row['stdout']); value.update(ok=True, words=[0, 0]); row['stdout'] = json.dumps(value)
+        with self.assertRaises(ValueError): controlled.validate_report(data, *self.controlled_contracts)
 
     def test_core_public_error_mask_and_native_tag_cannot_be_recalibrated(self):
         for edit in ('ABI', 'native'):
