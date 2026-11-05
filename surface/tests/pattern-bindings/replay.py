@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT / 'core'
 OWNED = ROOT / '.local/object-model-research/pattern-bindings'
+SETUP_FREEZE = '2aac05779dd66213bb6ae9e6c57740ab709630ed'
 sys.path.insert(0, str(ROOT))
 from surface.tests.cross_layer.processes import run_process
 
@@ -80,12 +81,11 @@ def main():
     require(out.is_relative_to(OWNED) and out != OWNED, 'use a fresh owned private run directory')
     out.mkdir(parents=True, exist_ok=False)
     report = dict(format='surface-pattern-bindings-replay-1', status='running', commands=[],
-                  guards=[], units=[], cleanup=[], source_revision=None,
+                  guards=[], units=[], admission=[], cleanup=[], source_revision=None,
                   core_tools_built_from=args.core_built_from, freeze_revision=args.freeze,
                   limits=['Finite scalar literals; neither whole-language correctness nor native refinement.',
-                          'No produced-provider guard, observable call-count, owner or failure-scope composition qualification.',
+                          'No produced-provider guard, observable call-count, owner runtime or failure-scope composition qualification.',
                           'No token-efficiency, compilation-speed or deployment-size measurement.',
-                          'Frozen source rejection cases are not executed by this scalar receiver.',
                           'Native fault:null is an observation projection, not a native Fault diagnostic.'])
     binaries = []
 
@@ -102,7 +102,7 @@ def main():
                 'guarded source or HEAD changed during replay')
         save()
 
-    def run(label, argv, cwd=CORE):
+    def run(label, argv, cwd=CORE, expected_exit=0):
         guard(label + '-before')
         started = time.monotonic()
         row = dict(label=label, argv=[str(a) for a in argv], cwd=str(cwd), outcome='attempted')
@@ -119,8 +119,10 @@ def main():
                    elapsed_seconds=time.monotonic() - started)
         save()
         guard(label + '-after')
-        require(p.returncode == 0, label + ' failed: ' + p.stderr[-3000:])
-        return p.stdout
+        require(p.returncode == expected_exit, label + ' failed: ' + p.stderr[-3000:])
+        if expected_exit:
+            require(not p.stdout, 'source refusal unexpectedly published stdout')
+        return p.stderr if expected_exit else p.stdout
 
     save()
     try:
@@ -133,6 +135,10 @@ def main():
             path = (HERE / name).relative_to(ROOT).as_posix()
             require(git('show', args.freeze + ':' + path) == (HERE / name).read_text(),
                     'changed frozen contract: ' + name)
+        setup_path = (HERE / 'setup-corrections.json').relative_to(ROOT).as_posix()
+        require(git('show', SETUP_FREEZE + ':' + setup_path) == (HERE / 'setup-corrections.json').read_text(),
+                'changed frozen resource setup corrections')
+        report['setup_corrections_revision'] = SETUP_FREEZE
         guard('initial')
         lake = args.lake.absolute()
         cc = shutil.which(args.cc)
@@ -149,6 +155,29 @@ def main():
                     for c in cases), 'cases must contain eight unsigned transport words')
         report['cases'] = cases
         report['packet'] = packet
+        rejection_packet = json.loads((HERE / 'rejections.json').read_text())
+        corrections = {c['id']:c for c in json.loads((HERE / 'setup-corrections.json').read_text())['corrections']}
+        report['setup_corrections'] = corrections
+        admission_cases = [(c, 'refusal') for c in rejection_packet['cases']]
+        admission_cases += [(c, 'admission-only') for c in packet['admission_controls']]
+        for case, role in admission_cases:
+            effective = corrections.get(case['id'], case)
+            source = out / ('source-' + case['id'] + '.vive')
+            source.write_text(effective['source'])
+            argv = [sys.executable, ROOT / 'surface/vive', 'check', source]
+            if effective.get('provider_fixture'):
+                argv += ['--core-library', ROOT / effective['provider_fixture'], '--core-query', 'compiled', '--lake', lake]
+            expected_exit = 2 if role == 'refusal' else 0
+            observed = json.loads(run('source-' + case['id'], argv, expected_exit=expected_exit))
+            if role == 'refusal':
+                require(observed['status'] == 'rejected' and observed['diagnostic']['code'] == case['expected']['code'],
+                        'wrong Source refusal: ' + case['id'])
+            else:
+                require(observed['status'] == 'checked' and observed['core_admission'] == 'not-run',
+                        'wrong Source admission: ' + case['id'])
+            report['admission'].append(dict(id=case['id'], role=role, source=effective['source'],
+                                             expected=case['expected'], observed=observed))
+            save()
         inputs = [','.join(map(str, c['inputs'])) for c in cases]
         for case in cases:
             require(set(case['expected']) == {'ok','words','fault'}, 'wrong frozen expected shape')
@@ -200,7 +229,9 @@ def main():
                     unit['native'][profile] = observed
                     save()
         report['coverage'] = dict(literal_cases=len(cases), units=len(report['units']),
-                                  Reference=4*len(cases), native=8*len(cases), builds=len(binaries))
+                                  Reference=4*len(cases), native=8*len(cases), builds=len(binaries),
+                                  source_refusals=len(rejection_packet['cases']),
+                                  admission_only=len(packet['admission_controls']))
         guard('final')
         report['status'] = 'validated-awaiting-cleanup'
     except BaseException as error:
