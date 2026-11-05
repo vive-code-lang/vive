@@ -183,6 +183,8 @@ class Parser:
                     if any(v == tag.text for v, _ in variants):
                         fail('S_DUPLICATE', 'duplicate outcome alternative', tag)
                     if self.accept('('):
+                        if self.token.text == ')':
+                            fail('S_SYNTAX', 'nullary alternatives omit parentheses in declarations', self.token)
                         payloads.append(self.type_name())
                         while self.accept(','):
                             payloads.append(self.type_name())
@@ -343,6 +345,8 @@ class Parser:
                 tag = self.name()
                 payloads = []
                 if self.accept('('):
+                    if self.token.text == ')':
+                        fail('S_SYNTAX', 'nullary patterns use the bare alternative name, without parentheses', self.token)
                     payloads.append(self.name())
                     while self.accept(','):
                         payloads.append(self.name())
