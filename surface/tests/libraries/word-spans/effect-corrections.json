@@ -1,0 +1,20 @@
+{
+  "format": "word-span-effect-provider-correction-1",
+  "original_freeze": "c1a7a2bda",
+  "status": "explicit-fixture-correction-after-Core-admission-failure",
+  "finding": "The authored span probe used implicit-constant exit syntax (=),which retains last/first,but its body drops those copied scalar inputs. Core correctly rejects last as not definitely live at the empty ordinary-error return.",
+  "failed_receiver_source": "d6c66797e",
+  "failed_command": "reference-provider-admit",
+  "executed_commands": 4,
+  "source_runtime_executed": false,
+  "correction": {
+    "scope": "native_provider and reference_provider text only",
+    "from": "proc probe in last:word words:span first:word value?:word ok = value err = value",
+    "to": "proc probe in last:word words:span first:word value?:word ok words value err words value",
+    "reason": "Retain the exact read-only span while explicitly consuming the scalar snapshots on both ordinary exits,matching the existing drop instructions."
+  },
+  "source_oracles_changed": false,
+  "effect_histories_changed": false,
+  "compiler_changed": false,
+  "limits": "The original tape and failed receipt remain intact. This repairs an invalid manually authored provider,not a compiler/type rule or expected behavior. Corrected providers require fresh actual Core admission before runtime qualification."
+}
