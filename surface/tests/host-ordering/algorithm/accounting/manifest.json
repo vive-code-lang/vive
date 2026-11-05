@@ -1,0 +1,106 @@
+{
+  "format": "ordering-authored-token-accounting-1",
+  "status": "frozen-informed-scopes-before-tokenizer-execution",
+  "comparison_plan": {
+    "path": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+    "revision": "762f20aafe6bc8f9c7e39c699b4698732a23ef36"
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary",
+    "file_boundaries": "Encode each exact UTF-8 file independently, then sum counts; do not concatenate files or add unmeasured path/prompt wrappers."
+  },
+  "files": {
+    "source_policy": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322"
+    },
+    "source_wrappers": {
+      "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+      "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"
+    },
+    "core_control": {
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb"
+    },
+    "provider": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"
+    },
+    "host": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+    }
+  },
+  "qualification_pins": {
+    "source_main": "d5955dc88076a304bf4530508893095a1c038018",
+    "source_controlled": "80275e67aa8fa503612a0a9730f15e5f94038260",
+    "core_a": "d5955dc88076a304bf4530508893095a1c038018"
+  },
+  "core_compatibility_review": {
+    "from": "d5955dc88076a304bf4530508893095a1c038018",
+    "to": "80275e67aa8fa503612a0a9730f15e5f94038260",
+    "exact_paths": [
+      "core/bench/scalar-inputs/host-reads/README.md",
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md"
+    ],
+    "review": "Astra inspected this exact diff: three evidence-status documentation edits, with no implementation changes. Bind these exact immutable commits and path/blob pairs only; this is not permission to ignore arbitrary future documentation or specification changes. No matched timing comparison follows."
+  },
+  "shared_dependencies_once": [
+    "provider",
+    "host"
+  ],
+  "reuse_clients": [
+    1,
+    10,
+    100
+  ],
+  "scopes": {
+    "actual_primary_load": {
+      "source_clients": [
+        "source_policy"
+      ],
+      "core_clients": [
+        "core_control"
+      ],
+      "ratios": false,
+      "note": "Complete real files for primary policy use. Core also contains its Count companion; omit a primary-policy ratio for this unequal loaded scope."
+    },
+    "paired_two_entry_actual_files": {
+      "source_clients": [
+        "source_policy",
+        "source_wrappers"
+      ],
+      "core_clients": [
+        "core_control"
+      ],
+      "ratios": true,
+      "note": "Both policy and Count entry are covered. Source charges the full actual six-wrapper file, including five unused wrappers and their declarations; Core charges both actual entries. These are actual qualified file scopes, not optimal matched clients or a whole-task result."
+    },
+    "primary_component_diagnostic": {
+      "source_clients": [
+        "source_primary_component"
+      ],
+      "core_clients": [
+        "core_primary_component"
+      ],
+      "ratios": true,
+      "note": "Source uses its complete policy file. Core uses the exact byte prefix from file start, including import/comments, through the first top-level end newline. These components are diagnostic boundaries; the extracted Core prefix is not separately qualified."
+    }
+  },
+  "ratio_direction": "Core tokens / Source tokens, retained as exact numerator/denominator; no target-attainment verdict.",
+  "reuse_meaning": "N times the indicated complete client file(s), plus the complete shared provider/host once per treatment. This is declared source-only arithmetic, not N executed programs, optimal factoring, infinite amortization, or measured agent savings.",
+  "excluded_and_unmeasured": [
+    "Generated Source Core and Rust are compiler artifacts, never authored Core baselines.",
+    "Qualification harnesses, derived diagnostic providers, input tapes and runtime host observer setup are outside these five-file authored-program totals; their development and execution cost is unmeasured, not free.",
+    "Teaching, discovery/retrieval, schema queries, prompts, diagnostics, failed attempts, repairs, model usage and complete agent-task cost are unmeasured.",
+    "No held-out study, minimum-2x acceptance result, tokenizer-to-actual-model equivalence, native speed/deployment-size comparison, full database parity or universal correctness claim."
+  ],
+  "review": "Codex reviewed exact qualified file scopes, the Core companion/unused Source wrapper asymmetry, component span boundaries, both ratio directions and finite reuse arithmetic before any token counts were run. Qualification summaries and full raw validators gate release; model/context/setup and performance costs stay unmeasured."
+}
