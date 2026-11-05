@@ -76,7 +76,15 @@ binaries are retired. Next put the ordering decisions in Source over transparent
 Core accessors, preserving the original 36 literals and charging accessor
 implementations/setup in complete matched costs. Direct field syntax, broader
 backend targets, four admission-only host cases and full host language remain
-open. The optional metadata addition
+open. The [algorithm contract](tests/host-ordering/algorithm/CONTRACT.md) is now
+frozen with 36 preserved policy cases, 16 accessor literals and separate domain,
+error and misuse controls. The development Source client and six transparent
+accessors pass checking and both Core admissions; guarded main-cohort/native
+qualification is in progress. The [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
+make the handwritten boundary cost visible. Evaluate generated checked scalar
+projections and reusable ordinary-error handling after qualification, preserving
+guards, failure distinctions and complete costs. No syntax choice is made by
+that follow-up. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)

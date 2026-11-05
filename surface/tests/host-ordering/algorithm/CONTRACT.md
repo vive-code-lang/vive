@@ -2,8 +2,8 @@
 
 This is an informed, unrun next-slice contract, frozen before implementation
 after Astra authored the literals and Codex reviewed their original inputs.
-No provider implementation,
-Source algorithm, receiver or new language feature is supplied here. The
+At the freeze, no provider implementation,
+Source algorithm, receiver or new language feature was supplied. The
 [plan](plan.json) reuses the earlier 36 literal inputs and answers; it does not
 refresh them from an implementation or claim a token-efficiency result.
 
@@ -107,3 +107,21 @@ and string-comparison work. Allocator attempts alone cannot establish no-copy;
 short Source text alone cannot establish the minimum 2x whole-agent gate.
 
 Any later authorized commit must use `type(scope): imperative summary`.
+
+## Development implementation
+
+The six [accessors](provider.vive) at `c642f77a8` and complete
+[Source policy](source.vive) at `871d511da` pass Source checking, exact public
+API checks and both requested Core emissions/admissions using tools refreshed
+at `9910aa979`. A development Reference pilot agrees with all 36 original
+literals per requested style. It is unguarded; the committed-source/native
+receiver is under review. Both requested styles have one Source function,
+so they are not independent algorithm implementations.
+
+The separate [wrapper controls](accessor-source-plan.json), frozen at
+`8151c0633`, map the 16 accessor cases and full-word entry boundary to
+[public callers](accessor-wrappers.vive). Whole and all six selected APIs match
+the authored contracts. Indexed calls, ordinary errors, domain/short-circuit
+controls, mutations and complete costs still require their separate campaigns.
+No source/compiler syntax changed. The [component cost diagnostic](../../../RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
+records the extra provider authoring cost before any efficiency comparison.
