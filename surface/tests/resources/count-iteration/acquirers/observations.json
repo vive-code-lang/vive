@@ -1,0 +1,339 @@
+{
+  "format": "count-resource-acquiring-preheader-addendum-1",
+  "status": "authored-unrun-before-R1",
+  "source_pin": "9c49a73937b407134d49b872149c1260254c9dca",
+  "provider": {
+    "path": "surface/tests/resources/loops/provider.vive",
+    "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d"
+  },
+  "cases": [
+    {
+      "id": "E1-balanced-top-endpoint",
+      "source": "top-level/candidate.vive",
+      "control": "top-level/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      },
+      "expected_events": [
+        "open:ok",
+        "close:ok"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 1,
+      "expected_acquisitions": 1,
+      "expected_finalizations": 1,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          2
+        ],
+        "unchanged": false
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": 1,
+        "final": 0,
+        "logical_native_token": 1,
+        "close_uses_exact_opened_file": true
+      }
+    },
+    {
+      "id": "E2-open-error-zero-is-local-count-zero",
+      "source": "top-level/candidate.vive",
+      "control": "top-level/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "expected_events": [
+        "open:err:0"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 0,
+      "expected_acquisitions": 0,
+      "expected_finalizations": 0,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          0
+        ],
+        "unchanged": false
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": null,
+        "final": 0,
+        "logical_native_token": null,
+        "close_uses_exact_opened_file": false
+      }
+    },
+    {
+      "id": "E3-close-error-zero-is-local-count-zero",
+      "source": "top-level/candidate.vive",
+      "control": "top-level/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "expected_events": [
+        "open:ok",
+        "close:err:0"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 1,
+      "expected_acquisitions": 1,
+      "expected_finalizations": 1,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          0
+        ],
+        "unchanged": false
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": 1,
+        "final": 0,
+        "logical_native_token": 1,
+        "close_uses_exact_opened_file": true
+      }
+    },
+    {
+      "id": "E4-open-error64-traps-before-any-owner",
+      "source": "top-level/candidate.vive",
+      "control": "top-level/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": true,
+        "open_code": 64,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_events": [
+        "open:err:64"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 0,
+      "expected_acquisitions": 0,
+      "expected_finalizations": 0,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          91
+        ],
+        "unchanged": true
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": null,
+        "final": 0,
+        "logical_native_token": null,
+        "close_uses_exact_opened_file": false
+      }
+    },
+    {
+      "id": "E5-close-error64-consumed-once",
+      "source": "top-level/candidate.vive",
+      "control": "top-level/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_events": [
+        "open:ok",
+        "close:err:64"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 1,
+      "expected_acquisitions": 1,
+      "expected_finalizations": 1,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          91
+        ],
+        "unchanged": true
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": 1,
+        "final": 0,
+        "logical_native_token": 1,
+        "close_uses_exact_opened_file": true
+      }
+    },
+    {
+      "id": "E6-prior-empty-loop-does-not-leak-context",
+      "source": "after-loop/candidate.vive",
+      "control": "after-loop/while.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "intended_R1_admission": {
+        "status": "checked"
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      },
+      "expected_events": [
+        "open:ok",
+        "close:ok"
+      ],
+      "expected_read_attempts": 0,
+      "expected_close_attempts": 1,
+      "expected_acquisitions": 1,
+      "expected_finalizations": 1,
+      "expected_live": 0,
+      "expected_output_sentinels": {
+        "before": [
+          91
+        ],
+        "after": [
+          2
+        ],
+        "unchanged": false
+      },
+      "physical_liveness": {
+        "initial": 0,
+        "during_owned_arm": 1,
+        "final": 0,
+        "logical_native_token": 1,
+        "close_uses_exact_opened_file": true
+      }
+    }
+  ],
+  "codec": "Scalar Total callable result: one u64; sentinel91. This is not the three-word Report codec.",
+  "error_policy": "This separately authored private Count helper explicitly maps valid ordinary open/close refusal to Count0. It is not a new default and does not erase error0 elsewhere. Selected invalid Code64 still traps.",
+  "reasoning": "Top-level For endpoint executes once before that loop with no live owner; helper opens and closes one file before returning Count2/0. No body read or acquisition occurs. A completed previous loop must restore no-enclosing-loop context.",
+  "limits": "No Source parse/check, Core/native/Reference run, observer implementation or tokenization. Physical identity is an intended native observation, never established by a scripted position model."
+}

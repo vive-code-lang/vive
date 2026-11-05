@@ -1,0 +1,104 @@
+{
+  "format": "count-resource-acquiring-preheader-refusals-1",
+  "status": "authored-unrun-before-R1",
+  "cases": [
+    {
+      "id": "acquirer-in-owner-free-for-body",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total {\nfor i in 0..Count(1) { value:=acquire_count(); } return 0;\n}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "The loop-entry owner tuple is empty but the loop marker is active. Transitive acquisition in its body remains outside R1.",
+      "events": "No runtime observation is claimed: admission must refuse before any entry is executed."
+    },
+    {
+      "id": "inner-for-endpoint-in-while",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total {\nouter:Count:=0; while outer<1 { for i in 0..acquire_count() {} outer=outer+1; } return 0;\n}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "An inner For preheader is still executed within its enclosing while. Its balanced helper acquires on an active loop path.",
+      "events": "No runtime observation is claimed: admission must refuse before any entry is executed."
+    },
+    {
+      "id": "inner-for-endpoint-in-for",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total {\nfor outer in 0..Count(1) { for i in 0..acquire_count() {} } return 0;\n}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "An inner count endpoint must inherit its enclosing For marker; it is not top-level merely because it precedes its own header.",
+      "events": "No runtime observation is claimed: admission must refuse before any entry is executed."
+    },
+    {
+      "id": "zero-trip-outer-still-checks-acquirer",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total {\nfor outer in 0..Count(0) { for i in 0..acquire_count() {} } return 0;\n}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Known zero does not bypass checking a helper effect in the nested body.",
+      "events": "No runtime observation is claimed: admission must refuse before any entry is executed."
+    },
+    {
+      "id": "acquirer-in-while-condition",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\nmarker()->Count {for i in 0..Count(0) {} return 0;}\npub run(limit:Count,mode:Mode,value:Byte)->Total {while acquire_count()>0 {break;} return 0;}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "A while condition belongs to that repeated loop context even on its first test. The unused marker count loop makes this an R1 graph; effect checks apply to all bodies.",
+      "events": "Not executed; source-only refusal required."
+    },
+    {
+      "id": "top-endpoint-with-live-owner",
+      "files": {
+        "source.vive": "module preheader_acquirer;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nacquire_count() -> Count {\n  match open_reader() {\n    Err(_) => { return 0; }\n    Ok(h) => {\n      final := close_reader(h);\n      match final {\n        Ok(_) => { return 2; }\n        Err(_) => { return 0; }\n      }\n    }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total {\n match open_reader() {Err(_)=>{return 0;} Ok(h)=>{\n  for i in 0..acquire_count() {}\n  final:=close_reader(h);\n  return 0;\n } }\n}\n"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Top-level preheader status does not waive the existing live-owner acquiring-helper restriction or R1 one-live-owner budget.",
+      "events": "Not executed; source-only refusal required."
+    }
+  ],
+  "case_count": 6,
+  "relationship": "Independent additive proposal; the completed packet69runtime/36refusals remains byte-unchanged. A rejected Source is not an observed empty native trace."
+}

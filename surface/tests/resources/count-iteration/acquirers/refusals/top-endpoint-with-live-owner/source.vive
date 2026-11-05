@@ -1,0 +1,33 @@
+module preheader_acquirer;
+domain Count = 0..3;
+domain Mode = 0..5;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+acquire_count() -> Count {
+  match open_reader() {
+    Err(_) => { return 0; }
+    Ok(h) => {
+      final := close_reader(h);
+      match final {
+        Ok(_) => { return 2; }
+        Err(_) => { return 0; }
+      }
+    }
+  }
+}
+pub run(limit:Count,mode:Mode,value:Byte)->Total {
+ match open_reader() {Err(_)=>{return 0;} Ok(h)=>{
+  for i in 0..acquire_count() {}
+  final:=close_reader(h);
+  return 0;
+ } }
+}
