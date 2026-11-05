@@ -1,0 +1,52 @@
+{
+  "format": "count-resource-reference-adapter-controls-1",
+  "controls": {
+    "bytes": [
+      11,
+      22,
+      33
+    ],
+    "open_refused": false,
+    "open_code": 0,
+    "read_error_at": 2,
+    "read_code": 7,
+    "close_refused": false,
+    "close_code": 0
+  },
+  "append": "reference-controls.vive.inc",
+  "cases": [
+    {
+      "entry": "retry",
+      "expected": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          11,
+          7,
+          22,
+          33
+        ],
+        "fault": null
+      }
+    },
+    {
+      "entry": "seventh",
+      "expected": {
+        "inputs": [],
+        "ok": false,
+        "words": [],
+        "fault": "nonempty-string"
+      }
+    },
+    {
+      "entry": "fake_handle",
+      "expected": {
+        "inputs": [],
+        "ok": false,
+        "words": [],
+        "fault": "nonempty-string"
+      }
+    }
+  ],
+  "scope": "Independent hand-authored Core adapter controls; not Surface client histories. The six-attempt bound and native-token distinction must fault, never become ordinary Source false."
+}
