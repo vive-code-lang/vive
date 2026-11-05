@@ -11,12 +11,43 @@ all 36 original and 14 controlled literals at matching `d5955dc88` source/tools:
 The unchanged Source main also repeats its original 36 histories on those tools:
 72 Reference/144 native observations across the two requested styles.
 [Fresh Source receipt](../../../../docs/research/results/host-post-scalar-source/summary.json)
-The fresh Source-controlled replay remains pending; earlier controlled results
-retain their original source/tool pins. The Core file's frozen unrun comment
+The fresh Source-controlled replay at `80275e67a` also passes all fourteen
+histories: 28 Reference/56 native observations, 339 actors and 1,398 guards.
+Its sealed journal reconstructs exactly to the validated final receipt. Earlier
+cohorts keep their original source/tool pins. The Core file's frozen unrun comment
 records authoring-time status and is deliberately preserved. The initial
 repeated-input refusal led to the bounded scalar-preservation repair, which
-admits repeated indices and literal inputs directly. No new source count, timing, deployment-size or
-efficiency ratio is reported. Direct typed-host control B remains unimplemented.
+admits repeated indices and literal inputs directly. The [frozen source accounting](accounting/README.md) now measures exact authored
+files and component spans. It reports no whole-agent, timing, deployment-size
+or acceptance result. Direct typed-host control B remains unimplemented.
+
+## Measured source diagnosis
+
+[Exact counts and scopes](../../../../docs/research/results/host-ordering-accounting/summary.json)
+use tiktoken 0.12.0; columns below are `cl100k_base` / `o200k_base`.
+
+| Authored component | Tokens |
+| --- | ---: |
+| Complete Surface policy | 529 / 538 |
+| Core primary prefix, component diagnostic | 423 / 427 |
+| Complete Core file, including Count companion | 530 / 534 |
+| Complete Surface wrapper file, including five unused wrappers | 302 / 316 |
+| Shared provider plus original host | 936 / 937 |
+
+The Surface policy component is 25.1% / 26.0% larger. The extracted Core prefix
+has not been separately qualified, so this is a component diagnostic. The
+complete primary loads have almost equal totals but unequal companion scope;
+the accountant emits no ratio for them. Paired two-entry actual cold totals are
+Surface 1,767/1,791 versus Core 1,466/1,471, with the unused wrappers explicitly
+charged. These are actual qualified files, not optimal clients. Retain all
+three scopes and finite reuse scenarios rather than choose a favorable one.
+
+The minimum 2x corpus/whole-agent gate remains unchanged and unmet by this
+workload. Shared cold dependencies dominate this tiny example. Repeated outcome
+initialization/matching and interface declarations are next compression targets;
+independent semantic/guard/custody cases must precede syntax or lowering changes.
+Independent Git-byte, tokenizer, component-boundary and exact-arithmetic review
+found no count or scope blocker.
 
 The references are Source policy `871d511da16cdbb4324d32387585447828d2b322`,
 provider `c642f77a8de9e3138e9112d0a645eae759f83959`,

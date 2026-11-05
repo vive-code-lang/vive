@@ -1,0 +1,70 @@
+{
+  "format": "ordering-source-accounting-summary-1",
+  "status": "counted-frozen-authored-files-only",
+  "measurement_source": "f9509c59eeadcb75589f4fa29d8f01410eba6383",
+  "manifest_revision": "3e37295bb421822a1f20e6646b646fee4fd5d91a",
+  "raw": "source-tokens.json",
+  "tokenizers": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary"
+  },
+  "files": {
+    "source_policy": {
+      "cl100k_base": 529,
+      "o200k_base": 538
+    },
+    "source_wrappers": {
+      "cl100k_base": 302,
+      "o200k_base": 316
+    },
+    "core_control": {
+      "cl100k_base": 530,
+      "o200k_base": 534
+    },
+    "provider": {
+      "cl100k_base": 489,
+      "o200k_base": 490
+    },
+    "host": {
+      "cl100k_base": 447,
+      "o200k_base": 447
+    }
+  },
+  "components": {
+    "source_primary_component": {
+      "cl100k_base": 529,
+      "o200k_base": 538
+    },
+    "core_primary_component": {
+      "cl100k_base": 423,
+      "o200k_base": 427
+    },
+    "core_companion_suffix": {
+      "cl100k_base": 108,
+      "o200k_base": 108
+    }
+  },
+  "findings": [
+    "The complete Surface policy uses 529/538 tokens; the Core primary prefix uses 423/427. Surface is 25.1%/26.0% larger in this component diagnostic. The extracted Core prefix is not a separately qualified program.",
+    "The paired two-entry actual files include five unused Surface wrappers: cold totals are Surface 1,767/1,791 versus Core 1,466/1,471 tokens with shared provider and host. These are actual file scopes, not optimal clients.",
+    "Complete primary loaded-file totals are Surface 1,465/1,475 versus Core 1,466/1,471, but Core includes its companion. The accountant emits no primary ratio for that unequal scope."
+  ],
+  "independent_review": {
+    "status": "no count or scope blocker found",
+    "reviewer": "Shahzad/Astra-Source-Cost-Review",
+    "method": "Independent immutable Git-byte/blob and retained-copy review; UTF-8/codepoint/LF metrics and exact component offsets; tiktoken 0.12.0 encode(text, disallowed_special=()) recount; all 18 scope/encoding/reuse rows and reduced exact fractions; qualification summaries checked against retained raw receipts.",
+    "finding": "All recorded counts agree. Negative Surface component diagnosis and unequal actual-file scopes remain distinct; no minimum-2x or whole-agent result.",
+    "limits": "Read-only audit of the named finite evidence; not tool attestation, optimal-client proof or whole-language correctness."
+  },
+  "limits": [
+    "Generated Source Core and Rust are compiler artifacts, never authored Core baselines.",
+    "Qualification harnesses, derived diagnostic providers, input tapes and runtime host observer setup are outside these five-file authored-program totals; their development and execution cost is unmeasured, not free.",
+    "Teaching, discovery/retrieval, schema queries, prompts, diagnostics, failed attempts, repairs, model usage and complete agent-task cost are unmeasured.",
+    "No held-out study, minimum-2x acceptance result, tokenizer-to-actual-model equivalence, native speed/deployment-size comparison, full database parity or universal correctness claim."
+  ]
+}

@@ -1,0 +1,682 @@
+{
+  "status": "counted-frozen-authored-files-only",
+  "qualifications": {
+    "source_main": {
+      "receipt": "$VIVE_ROOT/docs/research/results/host-post-scalar-source/main.json.gz",
+      "status": "passed-first36-Source-owned-ordering-cohort",
+      "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+      "core_tools_built_from": "d5955dc88076a304bf4530508893095a1c038018",
+      "coverage": {
+        "commands": 167,
+        "source_programs": 1,
+        "source_checks": 1,
+        "source_apis": 1,
+        "contexts": 1,
+        "provider_admissions": 1,
+        "provider_snapshots": 2,
+        "core_units": 2,
+        "core_admissions": 2,
+        "unit_snapshots": 2,
+        "Reference_observations": 72,
+        "rust_exports": 2,
+        "rust_builds": 4,
+        "native_observations": 144
+      },
+      "validation": {
+        "Source_implementations": 1,
+        "styles": 2,
+        "Reference": 72,
+        "native": 144,
+        "builds": 4,
+        "commands": 167,
+        "separate_cohorts": "unrun"
+      },
+      "validator": {
+        "path": "surface/tests/host-ordering/algorithm/evidence.py",
+        "git_blob": "0480ad4b96c648aea393fc8f39fb95e01807ef4b"
+      }
+    },
+    "source_controlled": {
+      "receipt": "$VIVE_ROOT/docs/research/results/host-post-scalar-source/controlled.json.gz",
+      "status": "passed-controlled8-and-ordinary-errors6",
+      "source_revision": "80275e67aa8fa503612a0a9730f15e5f94038260",
+      "core_tools_built_from": "80275e67aa8fa503612a0a9730f15e5f94038260",
+      "coverage": {
+        "commands": 339,
+        "histories": 14,
+        "constant_histories": 8,
+        "ordinary_error_histories": 6,
+        "source_checks": 14,
+        "selected_apis": 14,
+        "provider_fixtures": 14,
+        "provider_admissions": 28,
+        "provider_snapshots": 28,
+        "core_units": 28,
+        "core_admissions": 28,
+        "unit_snapshots": 28,
+        "Reference_observations": 28,
+        "rust_exports": 28,
+        "rust_builds": 56,
+        "native_observations": 56
+      },
+      "validation": {
+        "histories": 14,
+        "constant_histories": 8,
+        "ordinary_errors": 6,
+        "styles": 2,
+        "Reference": 28,
+        "native": 56,
+        "builds": 56,
+        "commands": 339,
+        "separate_cohorts": "unrun"
+      },
+      "validator": {
+        "path": "surface/tests/host-ordering/algorithm/controlled_evidence.py",
+        "git_blob": "9666f1add926e3f30beee4f9418ebb7d33386105"
+      }
+    },
+    "core_a": {
+      "receipt": "$VIVE_ROOT/docs/research/results/host-core-comparison/runtime.json.gz",
+      "status": "passed-Core-A-original36-controlled14",
+      "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+      "core_tools_built_from": "d5955dc88076a304bf4530508893095a1c038018",
+      "coverage": {
+        "commands": 253,
+        "core_units": 15,
+        "original_histories": 36,
+        "controlled_histories": 14,
+        "provider_admissions": 30,
+        "provider_snapshots": 30,
+        "core_admissions": 15,
+        "unit_snapshots": 15,
+        "Reference_observations": 50,
+        "rust_exports": 15,
+        "rust_builds": 30,
+        "native_observations": 100
+      },
+      "validation": {
+        "commands": 253,
+        "core_units": 15,
+        "original_histories": 36,
+        "controlled_histories": 14,
+        "provider_admissions": 30,
+        "provider_snapshots": 30,
+        "core_admissions": 15,
+        "unit_snapshots": 15,
+        "Reference_observations": 50,
+        "rust_exports": 15,
+        "rust_builds": 30,
+        "native_observations": 100
+      },
+      "validator": {
+        "path": "surface/tests/host-ordering/algorithm/comparison_evidence.py",
+        "git_blob": "fa3eaacaca0c44f90be629510c0f26e747f77d4c"
+      }
+    }
+  },
+  "measurements_released": true,
+  "source_revision": "f9509c59eeadcb75589f4fa29d8f01410eba6383",
+  "accountant": {
+    "path": "surface/tests/host-ordering/algorithm/accounting/accountant.py",
+    "git_blob": "9500eaaf91ef72943bbe7458e5ffa73cd6dcc554"
+  },
+  "manifest_pin": "3e37295bb421822a1f20e6646b646fee4fd5d91a",
+  "manifest": {
+    "format": "ordering-authored-token-accounting-1",
+    "status": "frozen-informed-scopes-before-tokenizer-execution",
+    "comparison_plan": {
+      "path": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+      "revision": "762f20aafe6bc8f9c7e39c699b4698732a23ef36"
+    },
+    "tokenizer": {
+      "package": "tiktoken",
+      "version": "0.12.0",
+      "encodings": [
+        "cl100k_base",
+        "o200k_base"
+      ],
+      "method": "encode_ordinary",
+      "file_boundaries": "Encode each exact UTF-8 file independently, then sum counts; do not concatenate files or add unmeasured path/prompt wrappers."
+    },
+    "files": {
+      "source_policy": {
+        "path": "surface/tests/host-ordering/algorithm/source.vive",
+        "revision": "871d511da16cdbb4324d32387585447828d2b322"
+      },
+      "source_wrappers": {
+        "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+        "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"
+      },
+      "core_control": {
+        "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+        "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb"
+      },
+      "provider": {
+        "path": "surface/tests/host-ordering/algorithm/provider.vive",
+        "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"
+      },
+      "host": {
+        "path": "core/bench/defradb-ordering/host.vive",
+        "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+      }
+    },
+    "qualification_pins": {
+      "source_main": "d5955dc88076a304bf4530508893095a1c038018",
+      "source_controlled": "80275e67aa8fa503612a0a9730f15e5f94038260",
+      "core_a": "d5955dc88076a304bf4530508893095a1c038018"
+    },
+    "core_compatibility_review": {
+      "from": "d5955dc88076a304bf4530508893095a1c038018",
+      "to": "80275e67aa8fa503612a0a9730f15e5f94038260",
+      "exact_paths": [
+        "core/bench/scalar-inputs/host-reads/README.md",
+        "core/spec/SPEC.html",
+        "core/spec/SPEC.md"
+      ],
+      "review": "Astra inspected this exact diff: three evidence-status documentation edits, with no implementation changes. Bind these exact immutable commits and path/blob pairs only; this is not permission to ignore arbitrary future documentation or specification changes. No matched timing comparison follows."
+    },
+    "shared_dependencies_once": [
+      "provider",
+      "host"
+    ],
+    "reuse_clients": [
+      1,
+      10,
+      100
+    ],
+    "scopes": {
+      "actual_primary_load": {
+        "source_clients": [
+          "source_policy"
+        ],
+        "core_clients": [
+          "core_control"
+        ],
+        "ratios": false,
+        "note": "Complete real files for primary policy use. Core also contains its Count companion; omit a primary-policy ratio for this unequal loaded scope."
+      },
+      "paired_two_entry_actual_files": {
+        "source_clients": [
+          "source_policy",
+          "source_wrappers"
+        ],
+        "core_clients": [
+          "core_control"
+        ],
+        "ratios": true,
+        "note": "Both policy and Count entry are covered. Source charges the full actual six-wrapper file, including five unused wrappers and their declarations; Core charges both actual entries. These are actual qualified file scopes, not optimal matched clients or a whole-task result."
+      },
+      "primary_component_diagnostic": {
+        "source_clients": [
+          "source_primary_component"
+        ],
+        "core_clients": [
+          "core_primary_component"
+        ],
+        "ratios": true,
+        "note": "Source uses its complete policy file. Core uses the exact byte prefix from file start, including import/comments, through the first top-level end newline. These components are diagnostic boundaries; the extracted Core prefix is not separately qualified."
+      }
+    },
+    "ratio_direction": "Core tokens / Source tokens, retained as exact numerator/denominator; no target-attainment verdict.",
+    "reuse_meaning": "N times the indicated complete client file(s), plus the complete shared provider/host once per treatment. This is declared source-only arithmetic, not N executed programs, optimal factoring, infinite amortization, or measured agent savings.",
+    "excluded_and_unmeasured": [
+      "Generated Source Core and Rust are compiler artifacts, never authored Core baselines.",
+      "Qualification harnesses, derived diagnostic providers, input tapes and runtime host observer setup are outside these five-file authored-program totals; their development and execution cost is unmeasured, not free.",
+      "Teaching, discovery/retrieval, schema queries, prompts, diagnostics, failed attempts, repairs, model usage and complete agent-task cost are unmeasured.",
+      "No held-out study, minimum-2x acceptance result, tokenizer-to-actual-model equivalence, native speed/deployment-size comparison, full database parity or universal correctness claim."
+    ],
+    "review": "Codex reviewed exact qualified file scopes, the Core companion/unused Source wrapper asymmetry, component span boundaries, both ratio directions and finite reuse arithmetic before any token counts were run. Qualification summaries and full raw validators gate release; model/context/setup and performance costs stay unmeasured."
+  },
+  "compatibility_review": {
+    "from": "d5955dc88076a304bf4530508893095a1c038018",
+    "to": "80275e67aa8fa503612a0a9730f15e5f94038260",
+    "exact_paths": [
+      "core/bench/scalar-inputs/host-reads/README.md",
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md"
+    ],
+    "review": "Astra inspected this exact diff: three evidence-status documentation edits, with no implementation changes. Bind these exact immutable commits and path/blob pairs only; this is not permission to ignore arbitrary future documentation or specification changes. No matched timing comparison follows.",
+    "git_blob_pairs": [
+      {
+        "path": "core/bench/scalar-inputs/host-reads/README.md",
+        "before": "e61b0f65eada7a9c253cfced0c0d398addcfeaef",
+        "after": "56ee9677d73c3dddbafb46b001a079627124e455"
+      },
+      {
+        "path": "core/spec/SPEC.html",
+        "before": "9c9f27f9d2da4568e42752a2ef0e49809e1bf0fc",
+        "after": "ff2e99543242b431d2798c56ca58429b02b3fc50"
+      },
+      {
+        "path": "core/spec/SPEC.md",
+        "before": "8dd806b9e983e86cd13b4ad4d57d7e3b2d88f165",
+        "after": "feb554a8139c91cf74c4ffc6b15fc331f0e5b055"
+      }
+    ]
+  },
+  "comparison_plan": {
+    "path": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+    "revision": "762f20aafe6bc8f9c7e39c699b4698732a23ef36",
+    "git_blob": "7fca5c9238f29f6a0b1b09ba5774078c7f647082"
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary"
+  },
+  "files": {
+    "source_policy": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322",
+      "git_blob": "3b64fb246a249e17d4226310d9528b5a84660b29",
+      "utf8_bytes": 1774,
+      "unicode_codepoints": 1774,
+      "lf_lines": 61,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 529,
+        "o200k_base": 538
+      }
+    },
+    "source_wrappers": {
+      "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+      "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "utf8_bytes": 1304,
+      "unicode_codepoints": 1304,
+      "lf_lines": 36,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 302,
+        "o200k_base": 316
+      }
+    },
+    "core_control": {
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+      "git_blob": "c7ab1c0217aaa9bdeaefcefdc48bcfe76e4be397",
+      "utf8_bytes": 1962,
+      "unicode_codepoints": 1962,
+      "lf_lines": 77,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 530,
+        "o200k_base": 534
+      }
+    },
+    "provider": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "git_blob": "11730e8876b479a5a39da7f6915e2cae65519a12",
+      "utf8_bytes": 2194,
+      "unicode_codepoints": 2194,
+      "lf_lines": 68,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 489,
+        "o200k_base": 490
+      }
+    },
+    "host": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "git_blob": "6eaa57a5b82a1c3b4f488f168ac077842a215f06",
+      "utf8_bytes": 1677,
+      "unicode_codepoints": 1677,
+      "lf_lines": 70,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 447,
+        "o200k_base": 447
+      }
+    }
+  },
+  "components": {
+    "source_primary_component": {
+      "file": "source_policy",
+      "start_byte": 0,
+      "end_byte_exclusive": 1774,
+      "utf8_bytes": 1774,
+      "unicode_codepoints": 1774,
+      "lf_lines": 61,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 529,
+        "o200k_base": 538
+      }
+    },
+    "core_primary_component": {
+      "file": "core_control",
+      "start_byte": 0,
+      "end_byte_exclusive": 1576,
+      "utf8_bytes": 1576,
+      "unicode_codepoints": 1576,
+      "lf_lines": 61,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 423,
+        "o200k_base": 427
+      }
+    },
+    "core_companion_suffix": {
+      "file": "core_control",
+      "start_byte": 1576,
+      "end_byte_exclusive": 1962,
+      "utf8_bytes": 386,
+      "unicode_codepoints": 386,
+      "lf_lines": 16,
+      "final_lf": true,
+      "tokens": {
+        "cl100k_base": 108,
+        "o200k_base": 108
+      }
+    }
+  },
+  "component_boundary_token_delta": {
+    "cl100k_base": -1,
+    "o200k_base": -1
+  },
+  "scopes": {
+    "actual_primary_load": {
+      "note": "Complete real files for primary policy use. Core also contains its Count companion; omit a primary-policy ratio for this unequal loaded scope.",
+      "scenarios": [
+        {
+          "encoding": "cl100k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 529,
+            "total_tokens": 1465
+          },
+          "core": {
+            "client_tokens": 530,
+            "total_tokens": 1466
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 5290,
+            "total_tokens": 6226
+          },
+          "core": {
+            "client_tokens": 5300,
+            "total_tokens": 6236
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 52900,
+            "total_tokens": 53836
+          },
+          "core": {
+            "client_tokens": 53000,
+            "total_tokens": 53936
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 538,
+            "total_tokens": 1475
+          },
+          "core": {
+            "client_tokens": 534,
+            "total_tokens": 1471
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 5380,
+            "total_tokens": 6317
+          },
+          "core": {
+            "client_tokens": 5340,
+            "total_tokens": 6277
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 53800,
+            "total_tokens": 54737
+          },
+          "core": {
+            "client_tokens": 53400,
+            "total_tokens": 54337
+          }
+        }
+      ]
+    },
+    "paired_two_entry_actual_files": {
+      "note": "Both policy and Count entry are covered. Source charges the full actual six-wrapper file, including five unused wrappers and their declarations; Core charges both actual entries. These are actual qualified file scopes, not optimal matched clients or a whole-task result.",
+      "scenarios": [
+        {
+          "encoding": "cl100k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 831,
+            "total_tokens": 1767
+          },
+          "core": {
+            "client_tokens": 530,
+            "total_tokens": 1466
+          },
+          "core_over_source": {
+            "numerator": 1466,
+            "denominator": 1767
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 8310,
+            "total_tokens": 9246
+          },
+          "core": {
+            "client_tokens": 5300,
+            "total_tokens": 6236
+          },
+          "core_over_source": {
+            "numerator": 3118,
+            "denominator": 4623
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 83100,
+            "total_tokens": 84036
+          },
+          "core": {
+            "client_tokens": 53000,
+            "total_tokens": 53936
+          },
+          "core_over_source": {
+            "numerator": 13484,
+            "denominator": 21009
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 854,
+            "total_tokens": 1791
+          },
+          "core": {
+            "client_tokens": 534,
+            "total_tokens": 1471
+          },
+          "core_over_source": {
+            "numerator": 1471,
+            "denominator": 1791
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 8540,
+            "total_tokens": 9477
+          },
+          "core": {
+            "client_tokens": 5340,
+            "total_tokens": 6277
+          },
+          "core_over_source": {
+            "numerator": 6277,
+            "denominator": 9477
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 85400,
+            "total_tokens": 86337
+          },
+          "core": {
+            "client_tokens": 53400,
+            "total_tokens": 54337
+          },
+          "core_over_source": {
+            "numerator": 54337,
+            "denominator": 86337
+          }
+        }
+      ]
+    },
+    "primary_component_diagnostic": {
+      "note": "Source uses its complete policy file. Core uses the exact byte prefix from file start, including import/comments, through the first top-level end newline. These components are diagnostic boundaries; the extracted Core prefix is not separately qualified.",
+      "scenarios": [
+        {
+          "encoding": "cl100k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 529,
+            "total_tokens": 1465
+          },
+          "core": {
+            "client_tokens": 423,
+            "total_tokens": 1359
+          },
+          "core_over_source": {
+            "numerator": 1359,
+            "denominator": 1465
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 5290,
+            "total_tokens": 6226
+          },
+          "core": {
+            "client_tokens": 4230,
+            "total_tokens": 5166
+          },
+          "core_over_source": {
+            "numerator": 2583,
+            "denominator": 3113
+          }
+        },
+        {
+          "encoding": "cl100k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 936,
+          "source": {
+            "client_tokens": 52900,
+            "total_tokens": 53836
+          },
+          "core": {
+            "client_tokens": 42300,
+            "total_tokens": 43236
+          },
+          "core_over_source": {
+            "numerator": 10809,
+            "denominator": 13459
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 1,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 538,
+            "total_tokens": 1475
+          },
+          "core": {
+            "client_tokens": 427,
+            "total_tokens": 1364
+          },
+          "core_over_source": {
+            "numerator": 1364,
+            "denominator": 1475
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 10,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 5380,
+            "total_tokens": 6317
+          },
+          "core": {
+            "client_tokens": 4270,
+            "total_tokens": 5207
+          },
+          "core_over_source": {
+            "numerator": 5207,
+            "denominator": 6317
+          }
+        },
+        {
+          "encoding": "o200k_base",
+          "clients": 100,
+          "shared_dependency_tokens": 937,
+          "source": {
+            "client_tokens": 53800,
+            "total_tokens": 54737
+          },
+          "core": {
+            "client_tokens": 42700,
+            "total_tokens": 43637
+          },
+          "core_over_source": {
+            "numerator": 43637,
+            "denominator": 54737
+          }
+        }
+      ]
+    }
+  }
+}
