@@ -1,0 +1,16 @@
+case,arm,text_bytes
+btree,before,7504
+btree,compiler,7504
+btree,after,7436
+hash,before,4964
+hash,compiler,4964
+hash,after,4964
+map,before,2700
+map,compiler,2700
+map,after,2700
+bmp,before,2904
+bmp,compiler,2908
+bmp,after,2908
+rows,before,1132
+rows,compiler,1132
+rows,after,1132
