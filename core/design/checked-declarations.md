@@ -48,6 +48,18 @@ A frontend that selects cleanup on refusal must keep the owner in the last row. 
 
 The importing client sees the nominal resource `Cursor` and cannot see or construct its stored handle. Private helpers stay in their defining module. A same-name local procedure takes precedence over an imported public one. Nominals expose their type parameters, resource/host-owned classification, whether the caller may pack or unpack them, and fields that the caller may read through a reference. A declared `read` field can be visible across a private representation.
 
+An actual `host` declaration additionally reports `hostView: true`, including
+an unused or empty declaration. Ordinary records, resources and opaque
+host-owned records omit this optional property. It distinguishes borrowed host
+schemas from shape-identical ordinary records without reconstructing procedure
+uses. Missing metadata from an older tool is unknown; a new host connector must
+require exact Boolean `true` from a supported checked query. The marker grants
+no construction, lifetime, execution or field-access authority. Existing
+`constructible`, field filtering and Core admission retain their meaning;
+`constructible: true` on a public host schema does not permit packing or storing
+a borrowed host value. Core currently rejects `private host` declarations;
+ordinary private/resource field visibility remains unchanged.
+
 `resource` records how the nominal type was declared. An ordinary record with `resource: false` can contain a live cursor and still require explicit cleanup. A generic disposal requirement is reported when a checked drop or fault unwind can dispose of its argument. Fault propagation and the settlement of a particular live value remain properties of the checked body. Submit the complete lowered client to Core for admission. Executing a foreign leaf still requires its declaring module's host grant.
 
 The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
