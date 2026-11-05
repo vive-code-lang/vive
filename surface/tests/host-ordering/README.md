@@ -155,8 +155,9 @@ Reproduce with fresh matching Core tools, clean guarded inputs, their full
   --artifacts .local/host-source-runtime
 ```
 
-Editor/provider freshness, the separate backend-target extension, admitted
-wrong-translation controls and complete costs remain required. Do not relabel
+The editor/provider and admitted wrong-translation gates below are now qualified
+within their finite scope. The separate backend-target extension and complete
+costs remain required. Do not relabel
 the earlier baseline or Core-only receipts as Source execution. The
 Source-authored ordering algorithm and whole-agent minimum 2x gate stay open
 under #74.
@@ -189,11 +190,82 @@ constitute process tracing or a universal publication theorem.
 
 The [target packet](targets-plan.json) keeps five backend-body leads separately
 unqualified. The [editor/provider histories](tools-plan.json) and
-[ABI/behavior mutations](mutations-plan.json) are independently frozen, informed
-and unrun. The [prerequisite review](mutations-dependency-review.json) permits
+[ABI/behavior mutations](mutations-plan.json) were independently frozen before
+their qualified campaigns below. The [prerequisite review](mutations-dependency-review.json) permits
 only two exact, reviewed Core documentation deltas, requires the whole reviewed
 Core tree, and records the unknown historical compiler environment rather than
-asserting equivalence. These plans add no runtime or performance evidence.
+asserting equivalence. The plans themselves add no runtime or performance evidence.
+
+## ABI and behavior counterexamples
+
+The [guarded mutation receipt](../../../docs/research/results/host-source-mutations/summary.json)
+at `c4f4867b7`, using actual tools built at `15e1c040f`, passes 149 actors and
+218 ordered Git guards. Four altered entry signatures still pass Core admission
+but fail the independently specified ABI shape; they stop before execution.
+Ten type-correct semantic mutants lose error payloads, confuse error/success
+tags or relax selected/ignored payload guards. Fourteen Reference and fourteen
+O3 native observations expose all ten changed witnesses while preserving four
+success siblings. Two exchanged nominal call arguments instead refuse in Core;
+they are not counted as behavioral detections.
+
+The complete earlier functional receipt remains a prerequisite. All ten fresh
+original semantic Rust exports match their earlier artifacts before mutation.
+The new run records its own unset loop profile; the historical value remains
+unknown. The exact reviewed Core documentation delta is not an exemption for
+arbitrary later source changes. All ten owned executables are retired, recovering
+37,003,264 allocated bytes. Sixteen synthetic and four actual-receipt groups
+pass ordinary and optimized Python. An independent read-only literal audit
+found no contradiction; it is not an independent compiler or execution rerun.
+
+```sh
+.venv/bin/python surface/tests/host-ordering/run_source_mutations.py \
+  --functional-report docs/research/results/host-source-runtime/runtime.json.gz \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --artifacts .local/host-source-mutations
+```
+
+## Provider-aware editing and context
+
+The [editor receipt](../../../docs/research/results/host-source-tools/summary.json)
+at `3f66d20ce`, with actual Core tools `15e1c040f`, passes 204 actors and 851
+ordered Git guards. Two public body edits change the independently specified
+answers through eight Core clients, 24 Reference observations and 48 native
+observations across sixteen sequential O0/O3 builds. Selected, full-source and
+automatic contexts preserve their different schema scopes. Public inspection
+and direct inspection agree on provider-bound metadata.
+
+Six stale revisions reject after direct/imported Source changes, private
+provider-body changes, equal-content provider-entry retargeting or Core import
+symlink retargeting. Two invalid host edits reject `S_VIEW`. Every actor checks
+the complete protected fixture/provider tree, including modes, original files,
+link targets and leftover entries. The successful edit changes only its selected
+body. A separate field-order control changes the API schema fingerprint without
+claiming that old runtime tapes exercise the changed schema.
+
+Provider-free inspection exits successfully as an inspection operation while
+reporting `surface-check-failed`/`S_LIBRARY`; provider-free apply and checked
+context refuse. An exit code alone does not imply language admission. Source-only
+context revisions and combined Source/provider edit revisions remain distinct.
+The receipt retains two non-secret original path-component bases to recompute
+the existing Git-blob revision protocol after relocation. Normalized labels are
+not anonymization; this metadata is outside the portable language API.
+
+The [first failed preflight](../../../docs/research/results/host-source-tools/failed-absolute-import-summary.json)
+rejected an absolute template import on actor four, before Source/runtime/build
+execution. The separately frozen [fixture correction](tools-corrections.json)
+materializes relative imports to the same providers without changing Core,
+the original packet or any literal answer. Thirteen synthetic receipt groups,
+three filesystem/interruption groups and four actual-receipt groups pass ordinary
+and optimized Python. All sixteen executables are retired, recovering 59,719,680
+allocated bytes. Generated Core, Rust, maps, observers and tapes are verified
+again after their final consumers. These informed finite controls do not prove
+general edit coherence, purity or host lifetime safety.
+
+```sh
+.venv/bin/python surface/tests/host-ordering/run_source_tools.py \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --artifacts .local/host-source-tools
+```
 
 Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
 output directory:

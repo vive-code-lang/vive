@@ -124,7 +124,7 @@ see the [real-file loop corpus](tests/resources/loops/README.md).
 | [Testing](TESTING.md) | Independent oracles and required Surface-to-Core-to-native integration |
 | [Resume development](STATE.md) | Crash recovery and durable checkpoint procedure |
 
-The [first executable checkpoint](PLAN.md#first-executable-checkpoint) now has scalar behavior and real Core/native integration evidence. Broader resource/concurrency cases, richer values, the recovered ordering host entry and scoped traversal remain joint follow-ups. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+The [first executable checkpoint](PLAN.md#first-executable-checkpoint) has scalar behavior and real Core/native integration evidence. The separate [bounded host connector](tests/host-ordering/README.md) now qualifies explicit whole inputs through runtime, editor/provider freshness, product preservation and mutation controls. It forwards existing provider behavior; Source-authored ordering and complete costs remain open, alongside richer values, broader resource/concurrency and scoped traversal. Production syntax and numeric defaults remain subject to the agent authoring experiments.
 
 Private scalar helpers can infer parameter contracts. Ordinary public declarations stay explicit; static forwarding reuses one imported closed contract. The [six-task source probe](authoring/README.md) measures the current syntax against handwritten Core; it remains below the required minimum and does not measure whole-agent cost.
 

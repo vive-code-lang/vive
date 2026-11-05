@@ -3,7 +3,7 @@
 **Research and staged plan for [#74](https://github.com/vive-code-lang/vive/issues/74).**
 Core already reads the ordering pilot's original Rust records through its
 checked host schema. A bounded Source frontend now admits explicit host inputs;
-its full-flow qualification remains pending. The staged connector forwards two
+its bounded runtime, editor, target-product and mutation gates now pass. The staged connector forwards two
 opaque, synchronous borrowed roots to that
 existing procedure, preserving its outcomes without adding general field,
 record-construction or collection syntax.
@@ -230,6 +230,20 @@ ABI, grants and reviewed 9ef remain unchanged.
 The [current control guide](../../surface/tests/host-ordering/README.md#bounded-source-frontend-implementation)
 tracks the separate 15-case / 74-history Source runtime receiver. Its first
 actual campaign at `3ab059929` passes 148 Reference and 296 native observations
-with matching tools `69b1e55aa`. Editor/provider freshness, target preservation,
-admitted mutants and complete costs remain pending. The research/source freezes and earlier Core-only
+with matching tools `69b1e55aa`. Subsequent separate gates pass eight target
+product-preservation controls, six stale/two invalid edit refusals and admitted
+ABI/behavior counterexamples. The [editor receipt](results/host-source-tools/summary.json)
+retains 24 Reference/48 native observations and its first pre-runtime import
+failure/correction. The [mutation receipt](results/host-source-mutations/summary.json)
+retains 14 Reference/14 O3 native observations; four ABI controls and two nominal
+refusals stop before execution. All owned Rust executables are retired.
+
+The next bounded algorithm slice can keep eligibility policy in Source using
+six transparent Core accessors for counts, path length, exact name equality and
+directions. Existing host/word calls and control flow appear sufficient; this
+is a planned projection-provider approach, not direct Source field syntax or a
+qualified algorithm. Charge every accessor, prototype, setup and repeated
+projection alongside the Source and compare with the existing full Core control.
+Source-authored ordering, broader backend targets and complete costs remain open;
+four admitted host cases still have admission-only evidence. The research/source freezes and earlier Core-only
 receipts above remain historical evidence with their original limits.

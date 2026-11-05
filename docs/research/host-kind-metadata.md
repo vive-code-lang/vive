@@ -53,12 +53,16 @@ internal consistency, not execution attestation of arbitrary supplied reports.
 Paired draft.83/contract94 documents this optional VC-012 metadata addition.
 No checker, storage, native ABI or target runtime behavior changes. Existing
 native host receipts retain their original source/tool pins; they are not
-relabeled as new executions. Surface host syntax and the larger ordering
-algorithm/cost gate remain open under [#74](https://github.com/vive-code-lang/vive/issues/74).
+relabeled as new executions. At this metadata checkpoint, Source host syntax
+was unimplemented. Its subsequent
+[bounded connector qualification](../../surface/tests/host-ordering/README.md)
+now records runtime, editor/provider freshness, target preservation and mutation
+controls separately. The larger ordering algorithm/cost gate remains open under
+[#74](https://github.com/vive-code-lang/vive/issues/74).
 
 The [bounded Source proposal](../../surface/tests/host-ordering/source-plan.json)
 requires this exact checked marker on root and transitive host records, with
 complete public schemas and retained provider provenance. It keeps whole
 synchronous roots, selected result guards and unsupported escape/target cases
 explicit. Its authored cases precede compiler admission; they are not passing
-Source programs or a production syntax freeze.
+Source programs at this metadata checkpoint or a production syntax freeze.

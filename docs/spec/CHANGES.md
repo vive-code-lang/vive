@@ -11,8 +11,13 @@ recognition remains separate from the profile's lifetime/admission restrictions.
 Evidence update: the first guarded Source runtime replay at `3ab059929` now
 passes 74 frozen Source-case/input histories across both emission styles,
 yielding 148 Reference and 296 native observations on matching tools `69b1e55aa`.
-Provider/editor freshness, target preservation, admitted counterexamples and
-complete costs remain pending. This adds finite evidence without changing
+Subsequent bounded gates now pass eight target product-preservation controls,
+six stale/two invalid edit refusals and separate admitted ABI/behavior mutations.
+The editor campaign adds 24 Reference/48 native observations; mutations add
+14 Reference/14 O3 native observations. Their exact receipts preserve the first
+editor import-preflight failure and its fixture-only correction. Source-authored
+ordering, backend-extension leads and complete costs remain open. Four admitted
+cases still have admission-only evidence. These updates add finite evidence without changing
 contract 95, Core implementation/ABI or the reviewed Core pin.
 
 Contract 95 adds S-LIBRARY-005: explicit whole `view input:host Record` inputs,

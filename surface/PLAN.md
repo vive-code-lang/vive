@@ -65,9 +65,18 @@ typed callable forwarding. All 1,253 Python tests pass; a dirty development
 pilot checks 38 actual Core clients. The first guarded runtime replay at
 `3ab059929`, with actual tools `69b1e55aa`, now passes 74 Source-case/input
 histories through 148 Reference and 296 native observations across both styles.
-All 60 Rust binaries are retired. Next freeze and qualify provider/editor
-freshness, target preservation and separate ABI/behavior mutation controls;
-full Source host qualification remains pending. The optional metadata addition
+All 60 Rust binaries are retired. The later bounded gates now pass eight target
+product-preservation controls, six stale/two invalid editor refusals and separate
+admitted ABI/behavior mutation controls. Editor body changes add 24 Reference/48
+native observations; ten semantic mutants add 14 Reference/14 O3 native
+observations, with four ABI controls stopping before execution and two nominal
+refusals scored separately. The first editor import-preflight failure and its
+fixture-only relative-import correction remain recorded. All 26 later Rust
+binaries are retired. Next put the ordering decisions in Source over transparent
+Core accessors, preserving the original 36 literals and charging accessor
+implementations/setup in complete matched costs. Direct field syntax, broader
+backend targets, four admission-only host cases and full host language remain
+open. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)

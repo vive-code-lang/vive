@@ -20,32 +20,39 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: host product preservation passes; editor/mutant receivers underway
+## Current: bounded host connector gates pass; Source ordering policy next
 
-The eight-control target replay at `a026f6ace` passes 28 public actors and 131
-source guards with matching actual tools `211114b2e`. Existing/absent outputs,
-maps, nested group contents, empty directories and Source/provider bytes/modes
-are unchanged. Six standalone refusals are `S_VIEW`; grouped existing/absent
-refusals are `S_OUTPUT_EXISTS`/`S_LIBRARY`. No Source/runtime/native/build or
-backend-extension observations are counted. [Receipt](../docs/research/results/host-source-targets/summary.json)
+The latest published checkpoint is `15e1c040f`; reviewed local follow-ups retain
+mutation and editor qualification with the original independent literals intact.
+At `c4f4867b7`, four admitted ABI controls stop before execution, ten semantic
+mutants yield fourteen Reference/fourteen O3 native observations, and two nominal
+refusals are scored separately. Ten fresh original Rust exports match the complete
+functional prerequisite. [Mutation receipt](../docs/research/results/host-source-mutations/summary.json)
 
-Frozen packets are targets `b545e21a3`, tools `b4ef5fc0d`, mutations `211114b2e`
-and the narrow dependency review `19d4304d1`. Editor and mutation receivers are
-under construction and unrun. Codex-Host-Tools owns only its new runner, pure
-validation module and component test; Astra-Host-Mutations owns its separate
-three new paths. Root owns all shared state/docs/publication and serializes
-actual Core/Rust campaigns. No source/HEAD guard is active.
+At `3f66d20ce`, the editor retry passes 204 actors/851 Git guards, six stale/two
+invalid edits, selected/full context and provider retarget controls. Eight Core
+clients yield 24 Reference/48 native observations across sixteen O0/O3 builds.
+The first run rejected an absolute fixture import before runtime; its raw failure
+and separately frozen relative-import correction remain recorded. The original
+packet, compiler rules and expected outcomes are unchanged.
+[Editor receipt](../docs/research/results/host-source-tools/summary.json)
 
-Preserve Core's entire tree at reviewed 211 for the planned mutation prerequisite;
-its only differences from functional 3ab are the two explicitly reviewed evidence
-paragraphs in Core's paired spec. Do not silently exempt later documentation or
-implementation changes. Historical VIVE_LOOP_PROFILE is unrecorded; the new gate
-must record its own unset value and compare ten fresh original semantic Rust
-exports with their earlier artifacts before scoring mutants. The broader
-backend target gate, editor/mutant gates, authored ordering and costs stay open.
+Both campaigns use actual Core tools built at `15e1c040f`, with identical Core
+inputs at their execution revisions. All twenty-six owned executables are retired,
+recovering 96,722,944 allocated bytes; none remain. No source/HEAD guard is active.
+The mutation prerequisite review still records exactly which old Core evidence
+paragraphs differed and that its historical loop-profile environment was unknown;
+it is not an exemption for arbitrary future changes. Subsequent spec evidence
+updates do not relabel the actual build/run pins.
+
+Root owns shared docs/state/publication. Astra-Ordering-Contract drafts only the
+new algorithm contract/data packet; no algorithm is implemented or qualified.
+Next put the eligibility decisions in Source over six transparent Core accessors,
+preserve all 36 ordering literals and charge provider/accessor source and setup
+in complete matched costs. Direct field syntax, broader backend leads, four
+admission-only host cases and full host language remain open under #74.
 
 ### Earlier Source runtime checkpoint
-## Current: bounded Source host runtime replay
 
 The actual guarded campaign at `3ab059929` passes 74 frozen Source-case/input
 histories across inline/shared emission: 30 Core units, 148 Reference, 30 Rust
