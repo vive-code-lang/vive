@@ -1,8 +1,9 @@
 import ../../../std/key_value.vive
+import ../../../std/slice_clone_by.vive
 
 # The appended pair and the replacement both inherit their two field values.
 proc copy_rows in seed:word out?:word ok = out err =
-  locals rows:buffer<KeyValue<word,word>> row:KeyValue<word,word> x:word y:word
+  locals rows:buffer<KeyValue<word,word>> row:KeyValue<word,word> saved:KeyValue<word,word> src:ref<KeyValue<word,word>> x:word y:word
   buffer.init rows 3 ?
   set row.key seed
   set row.value 7
@@ -15,9 +16,13 @@ proc copy_rows in seed:word out?:word ok = out err =
   buffer.take rows row else close
   unpack row x y
   buffer.take rows row else close
-  add out x row.key
+  ref.local src row
+  set saved.key 0
+  set saved.value 0
+  call clone_resident_from seed src saved else close
+  add out x saved.key
   add out out y
-  add out out row.value
+  add out out saved.value
   drop rows
   return ok
 failed:

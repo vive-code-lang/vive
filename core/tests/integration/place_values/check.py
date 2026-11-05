@@ -85,8 +85,12 @@ def main():
         assert not make(9,1,c.byref(result)) and result.value == 987
 
         copy_only = """record Ticket id:word derive copy
-proc append in rows:buffer<Ticket> ok = err =
+proc grow<T> in rows:buffer<T> ok = err =
   buffer.extend_within rows 0 1 ?
+  return ok
+end
+proc append in rows:buffer<Ticket> ok = err =
+  call grow rows ?
   return ok
 end
 """
