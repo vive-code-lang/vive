@@ -14,8 +14,8 @@ source-cost, runtime-speed or deployment-size acceptance.
 
 Bounded count/ordinary-owner composition is implemented at `ee1412834` and
 published with paired D90/C101 at `a60355743`. Full Python development validation
-passes 1,643 tests; the emitter and Core ABI are unchanged. Qualify that change
-against the independent contract before treating the composition as accepted. The
+passes 1,643 tests; the emitter and Core ABI are unchanged. The bounded profile
+now passes its independent finite contract and informed follow-ups. The
 [preregistered R1 contract](tests/resources/count-iteration/CONTRACT.md) binds
 69 intended histories / 36 refusals at `7a9aa1b85`, with separate preheader
 6-history / 6-refusal and representation 4-case cohorts. Existing while/provider/API
@@ -24,11 +24,13 @@ passes 300 client Reference / 900 native observations, 108 builds/retirements an
 45 Source refusals at Source `df1622d50` / actual Core `a60355743`. Independent
 normal/optimized audits reject 23 corruptions per mode. The
 [receipt](../docs/research/results/surface-count-resource/runtime-summary.json)
-does not close wrong-translation, normal-editor or efficiency gates. The separate
+keeps the original run distinct from the separate
 [informed supplement](../docs/research/results/surface-count-resource/supplement-summary.json)
 passes four high-bit aliases and the narrow immediate-payload-guard obligation;
 the [wrong-program controls](tests/resources/count-iteration/counterfeits/README.md)
-are frozen separately before their runs. Preserve exact entry
+and [normal editor/context/freshness replay](tests/resources/count-iteration/normal-tools/README.md)
+also pass at their recorded pins. Complete-source and whole-agent efficiency
+remain open. Preserve exact entry
 custody across continuing endpoints/backedges/break/continue, separate terminal
 function returns from zero-trip exits, and check transitive acquiring helpers
 inside active loops even when the entry owner tuple is empty. Preregister safe
@@ -53,7 +55,10 @@ before another source study: unchanged client reuse cannot reach 2× when its
 per-client Core cost is already less than twice Surface's. For the new count/
 owner profile, qualify a compact handwritten Core control with the same entry
 guards, ordinary errors, cleanup and malformed-provider behavior before counting;
-generated Core is not that control. Keep public adapters and incoming-word projection policies as
+generated Core is not that control. The selected
+[complete owner/count protocol](authoring/count-resource/PLAN.md) preserves both
+exports and all twenty legacy histories, with static-guarantee differences
+explicit. Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations
 and their explicit host/driver trust boundaries remain in force.

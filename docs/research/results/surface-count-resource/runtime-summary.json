@@ -58,5 +58,11 @@
     "Fair complete-source and held-out whole-agent costs; minimum 2x remains open",
     "Runtime speed, complete deployment size and application parity"
   ],
-  "limits": "Finite 75 literal histories, candidate/while and inline/shared; ordinary modeled traps remain distinct from Core Fault, fuel exhaustion and process failure. Scripted private-word Reference is not a physical file/identity observation. Native C observes a real bounded file and exact logical token. No foreign unwind, cancellation, R2 failure scopes, generic resource support, native theorem, performance, size, token or whole-agent result. Wrong-translation mutation controls remain a separately unqualified gate."
+  "limits": "Finite 75 literal histories, candidate/while and inline/shared; ordinary modeled traps remain distinct from Core Fault, fuel exhaustion and process failure. Scripted private-word Reference is not a physical file/identity observation. Native C observes a real bounded file and exact logical token. No foreign unwind, cancellation, R2 failure scopes, generic resource support, native theorem, performance, size, token or whole-agent result. Wrong-translation mutation controls remain a separately unqualified gate.",
+  "open_gates_scope": "These were open at the original primary qualification. Subsequent finite follow-up closures are linked separately; broad resource/agent/performance gates remain open.",
+  "subsequent_evidence": {
+    "aliases_and_immediate_guards": "supplement-summary.json",
+    "informed_counterfeits": "counterfeit-summary.json",
+    "normal_editor_and_freshness": "normal-tools-summary.json"
+  }
 }

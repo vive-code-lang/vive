@@ -24,8 +24,15 @@ Both references retain all VC/SF/RP guarantees, including SSH. Core instructions
 implementation, word ABI and reviewed source pin are unchanged. The independent
 75-history/45-refusal packet and separate representation admission control precede
 code. Twelve old while/provider/API controls pass 48 actors / 203 Git operations.
-Python regressions and limited native development checks pass; the committed
-Reference/sanitizer/stronger-observer and efficiency gates remain pending.
+The committed finite replay now passes at Source `df1622d50` / actual Core
+`a60355743`: 300 client Reference plus three adapter observations, 900 native
+observations, 108 retired builds and 45 refusals. Independent normal/optimized
+audits reject 23 corruptions each. Separate informed alias/immediate-guard,
+admitted-counterfeit and normal edit/context/freshness replays pass at their own
+recorded pins. [Exact scope and linked evidence](../research/results/surface-count-resource/runtime-summary.json)
+This is an editorial evidence update within D90/C101: grammar, custody, Core
+instructions/ABI and reviewed source are unchanged. Broader resource/SSH, R2,
+concurrency, native refinement, complete agent costs and performance stay open.
 
 ## 0.1-draft.89 - borrowed variant payloads and copyable elements
 

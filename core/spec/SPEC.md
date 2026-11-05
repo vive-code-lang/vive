@@ -38,8 +38,15 @@ required. Source-visible acquisition analysis grants no provider purity or
 general native lifecycle proof. No Core instruction, ABI or implementation
 changes; the existing source review remains applicable to this boundary.
 The [preimplementation controls](../../surface/tests/resources/count-iteration/README.md)
-pass their Source/provider/API prerequisites. Limited native development results
-do not replace the pending committed Reference/sanitizer/extended-observer gate.
+pass their Source/provider/API prerequisites. The subsequent
+[finite committed replay](../../docs/research/results/surface-count-resource/runtime-summary.json)
+passes at Source `df1622d50` / actual Core `a60355743`: 75 histories, 300 client
+Reference observations plus three adapter controls, 900 native observations,
+108 retired builds and 45 Source refusals. Scripted Reference words and native
+FILE/token observations remain separate. The separately informed alias/product,
+wrong-program and normal-tool checks retain their own pins and do not enlarge
+that frozen corpus. These results change no Core theorem or native trust boundary;
+complete source/agent costs, broader resources and performance remain open.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

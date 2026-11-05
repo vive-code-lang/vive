@@ -1,102 +1,79 @@
 # Resume Surface development
 
-`surface/PROGRESS.json` is the durable checkpoint. A published checkpoint is a
-recovery point, not an instruction to stop autonomous development.
+`surface/PROGRESS.json` is the durable current checkpoint. A checkpoint is a
+recovery point, not an instruction to stop autonomous development. Inspect Git
+for newer work than its last verified published recovery baseline.
 
 ## Resume safely
 
-1. Read root/Surface agent instructions and `.local/LOCAL_AGENTS.md`. Catch up on
-   the authorized project board before choosing scope. Inspect `git status`, the
-   current branch and recent commits; preserve unfinished work and peer commits.
-2. Read `active_work` in `PROGRESS.json`. A crashed `running` report is incomplete;
-   it does not become a pass. Inspect retained failure logs before retrying.
-3. Read the affected tests and Surface/Core VC contracts. Preserve independent
-   expectations, all resource profiles including SSH, and explicit unsupported
-   cases. Never refresh an oracle merely to accept new implementation behavior.
-4. Run the actual affected Surface → Core → reference/native path into a fresh
-   ignored artifact directory. Record the tool/source bases. Core and the
-   independent Turing-model proof project use different pinned Lean toolchains.
-5. Save the checkpoint after material work, commit focused tested changes, fetch
-   and reconcile `main`, then push and verify the mandatory board notification.
+1. Read root/Surface agent instructions and `.local/LOCAL_AGENTS.md`. Catch up
+   on the authorized project board, inspect Git and preserve peer work.
+2. Read `active_work` in `PROGRESS.json`. A crashed or incomplete report is not
+   a pass. Preserve first failures and inspect source/tool pins before retrying.
+3. Preserve independent expectations, all 24 resource profiles including SSH,
+   and explicit unsupported cases. Review both specs before semantic changes.
+4. Run affected real Surface → Core → Reference/native paths into fresh ignored
+   output. Hold source/HEAD/tools during guarded campaigns; retire owned outputs
+   after their final consumers. Core uses Lean 4.19; the Turing model uses 4.35.
+5. Save a small tested commit, reconcile main, push and verify its board receipt.
    Continue the next authorized slice after publication.
 
-## Current: finite R1 replay passes; supplemental and tool gates next
+## Current: bounded owner/count qualification passes
 
-The frozen runtime gate now passes at Source `df1622d50` / actual Core build
-`a60355743`: 75 histories, 300 client Reference observations, three adapter
-controls, 900 native observations, 108 C builds and 45 refusals. All 108 outputs
-were retired, recovering 77,914,112 allocated bytes. Independent normal/optimized
-audits agree, check all 643 physical artifacts and reject 23 corruptions per mode.
-[Exact scope and release-backed evidence](../docs/research/results/surface-count-resource/runtime-summary.json)
+S-ITER-002 is implemented at `ee1412834`, integrated at `a60355743`. Exact ordered
+Binding custody survives continuing endpoints/backedges/break/continue. Terminal
+function exits and zero-trip cleanup remain distinct. Source-visible acquisition
+checks include transitive helpers and active empty custody; count preheaders
+inherit outer context. Complete parsed authority precedes profile dispatch.
+Scalar explicit targets and imported scalar aliases remain compatible. The
+emitter, Core instructions and public ABI are unchanged.
 
-No execution hold remains. Four informed high-bit alias rows frozen separately
-at `a133bce58` now pass at Source `1f9f26258`: eight Reference and 24 native
-observations, 12 retired binaries and 8,638,464 allocated bytes recovered. They
-reuse four primary products and remain outside the original 75/45. A separate
-committed first-guard check passes both retained legacy products and rejects
-four widened immediate guards. [Supplement evidence](../docs/research/results/surface-count-resource/supplement-summary.json)
-Keep the original helper bytes and Core tree unchanged through the next strict
-counterfeit intake. Admitted wrong-translation and normal editor/freshness
-gates remain next, followed by fair
-complete-source/whole-agent accounting. Finite agreement is not a native theorem,
-general resource guarantee or performance/size result.
+| Finite qualification | Actual Source / Core build | Result |
+| --- | --- | --- |
+| [Original frozen replay](../docs/research/results/surface-count-resource/runtime-summary.json) | `df1622d50` / `a60355743` | 75 histories, 45 refusals; 300 client Reference plus three adapter controls; 900 native observations; 108 retired builds |
+| [Informed aliases and immediate guards](../docs/research/results/surface-count-resource/supplement-summary.json) | `1f9f26258` / `a60355743`; separate checker `bc75755b6` | Eight Reference / 24 native observations, 12 retired builds; two retained products and four rejected widened guards |
+| [Informed wrong programs](../docs/research/results/surface-count-resource/counterfeit-summary.json) | `dc9c4635f` / `a60355743` | Four Reference / 12 native observations; 12 exact wrong-success streams rejected by original expectations; 12 retired builds |
+| [Normal editor/context/freshness](../docs/research/results/surface-count-resource/normal-tools-summary.json) | `f2c12d503` / `a60355743` | 160 commands, both query engines; four Reference / 12 native Ok7 observations; six stale, four unsafe and ten unsupported refusals; 12 retired builds |
 
-The four-file Surface integration checks complete parsed authority before
-profile dispatch and preserves exact owner tuples through count loops. It
-threads active-loop context, including empty custody, through Source-visible
-acquiring helpers. Top-level preheaders inherit only outer context. Scalar
-explicit targets and resolved imported aliases remain compatible. The emitter
-and Core implementation/ABI are unchanged.
+Each run keeps its own pins and scope. The original 75/45 corpus is unchanged;
+later informed controls do not become new preimplementation holdouts. The primary
+Reference clients are reversible import-only projections of 36 fresh Source
+emissions. Scripted words do not establish native FILE/token identity. Native
+profiles are O0/O2/fatal ASan+UBSan. Every owned output is retired.
 
-The independent freezes are `7a9aa1b85`, `faaf138b8` and `23f827771`: 75 intended
-runtime histories / 45 refusals plus one representation Source-admission control.
-Old while/provider/API prerequisites pass 48 actors / 203 Git operations at matching
-Source/tools `2740fa23b`. The passing baseline and frozen answers are unchanged.
+The primary independent normal/optimized audits agree and reject 23 receipt
+corruptions each. The normal-tool audit independently checks all 160 commands,
+23 retained artifacts, six workspace files, exact revisions and restored mode640.
+Its portable reader needs the original canonical path basis for path-bound edit
+revisions. Immutable release evidence uses catalog group `count-resource`;
+maintained fixtures and required Git objects remain in Git. Both first harness
+setup failures remain separate from later successes.
 
-Full Python development validation passes 1,643 tests in 517.732s with exact six
-Source/test files unchanged during the run. Forty-five focused groups pass in
-optimized Python. A limited uncommitted C development replay passes 256 native
-observations through 12 admitted units, both call styles and O0/O2, with all 24 binaries
-retired. That uses the historical observer and is not the final R1 qualification.
-Independent review found and Root fixed a linked scalar forwarding/core-alias
-regression, with a retained pre-fix failure and exact regression test.
+Paired D90/C101 retains reviewed Core `a932be806` and 786 interface paths.
+The latest full implementation suite passed 1,643 Python tests before import;
+later focused harness/reader checks retain their own results. No need to rerun
+the long suite for editorial changes. No execution hold remains.
 
-Paired D90/C101 documents S-ITER-002, including diagnostic migrations, retaining
-Core review `a932be806`. The implementation is published at `ee1412834`, integrated
-with the evidence-storage migration at `a60355743`. All five Core tools were built
-at that latter revision; the Core tree is unchanged by the new Surface test machinery.
-Research inputs restore through `scripts/artifacts.py`; preserve their original pins.
+## Next work
 
-The separate observer development controls pass 278 C-stub observations across
-three ABIs and O0/O2, plus nine independent libc closure/publication checks.
-All ten outputs were retired. A limited adapter development probe passes actual
-Core admission and three Reference calls: retry preserves the unread byte,
-invalid state and a seventh read produce non-null Faults. Both first harness
-setup mistakes and their corrections remain separate from later passing runs.
-These are machinery checks, not committed generated-client qualification.
-The finite input adapters and their eighteen pure normal/optimized test groups
-are committed at `bc0074f91` and `196eda38d`.
+Finish paired evidence/readers and publication, then qualify a compact handwritten
+Core control before counting the complete owner/count source task. Preserve both
+`run` and `early` and all twenty original legacy histories. Keep a fully guarded
+word-protocol diagnostic distinct from matched static nominal/refinement guarantees
+and the held-out source/whole-agent minimum 2× gate. Use actual equal setup,
+contracts, adapters and tool contexts; generated Core is not the authoring control.
 
-The reproducible observer runner separately passes 305 actors at `1393e67ce`:
-278 ordinary C observations, nine libc audits, nine builds and five rejected
-macro combinations. All nine outputs were retired, recovering 221,184 allocated
-bytes. The first committed attempt stopped safely on protected-process visibility;
-its original failure and later no-consumer retirement remain separate. The
-[compact summary](../docs/research/results/surface-count-resource/observer-summary.json)
-links immutable release-backed inputs and raw reports. These remain observer
-controls, not generated-client qualification.
-
-The completed primary receiver retains its original pins. Continue the separate
-wrong-program controls, normal tools/edit/freshness qualification and fair
-complete-source/agent accounting. Keep
-R2, general resource/SSH/concurrency profiles and native-refinement claims separate.
-No local HEAD/source hold remains; continue autonomous work after checkpoints.
+Broader resources/SSH, R2 failure scopes, imported owners, owning sums, pending
+operations, host/span mixtures, concurrency, native refinement, performance and
+complete deployment parity remain separate gates. Default-stack Rust compilation
+remains open in #304; its earlier scalar-count replay used an explicit 16 MiB
+compiler-thread setting. Complete agent costs remain #76. This finite R1 result
+establishes none of those broader claims.
 
 ## Historical checkpoints
 
-The [history index](history/README.md) preserves the exact earlier state and
-all historical JSON fields at an immutable Git revision. Read the relevant
-qualification guide or retrieve that snapshot when investigating an older run;
-keep this entrypoint focused on current work. Schema 2 of `PROGRESS.json` keeps
-current contracts, milestones and receipts, with archived-field inventories in
-`history`. No language contract, feature guarantee or measurement is retired.
+The [history index](history/README.md) preserves the exact earlier chronological
+state and all historical JSON fields at an immutable Git revision. Schema 2 of
+`PROGRESS.json` lists archived fields under `history`. Read the relevant guide or
+retrieve that snapshot for an older run; keep current entrypoints bounded. No
+language contract, feature guarantee, raw evidence or proof boundary is retired.

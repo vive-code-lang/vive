@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "bounded-owner-count-qualification",
+  "phase": "qualified-owner-count-authoring-cost-controls",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -319,7 +319,7 @@
     }
   },
   "resource_count_composition": {
-    "status": "finite-frozen-runtime-pass-integration-gates-open",
+    "status": "qualified-bounded-owner-count-at-recorded-pins",
     "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
     "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
     "base_runtime_histories": 69,
@@ -493,28 +493,30 @@
         "reader_checks": "Normal/optimized public reader results equal; wrong original path basis rejected; original report unchanged."
       },
       "summary": "docs/research/results/surface-count-resource/normal-tools-summary.json"
-    }
+    },
+    "remaining_gates": [
+      "Fair complete-source and held-out whole-agent costs; minimum 2x remains open",
+      "Broader resource/SSH families, R2, owning imports/sums, pending operations, host/span composition and concurrency",
+      "Native refinement, foreign/OS fault recovery, default-stack Rust depth, runtime speed, complete deployment size and application parity"
+    ]
   },
   "active_work": {
-    "status": "owner-count-finite-replay-and-informed-aliases-pass",
-    "summary": "The bounded R1 owner/count implementation and original 75-history/45-refusal replay pass at Source df1622d50 / actual Core a60355743, with independently audited finite evidence. Four informed high-bit rows separately pass eight Reference / 24 native observations. Immediate guards pass both legacy products and reject four widened guards. Admitted wrong-program controls are frozen separately at e8fef1f15; normal tool/editor/freshness and complete-agent gates remain open.",
+    "status": "bounded-owner-count-finite-qualification-complete",
+    "summary": "The original R1 75-history/45-refusal replay and separate informed aliases, immediate guards, admitted counterfeits and normal editor/context/freshness checks pass at their recorded pins. All temporary binaries are retired. Paired evidence/readers and publication are being finalized; the next study qualifies a compact handwritten Core control before complete-source accounting. Broader language and whole-agent gates remain open.",
     "paths": [
-      "surface/compiler/count_iteration.py",
-      "surface/compiler/ownership.py",
-      "surface/compiler/checking.py",
-      "surface/compiler/modules.py",
-      "surface/tests/resources/count-iteration/",
-      "surface/spec/",
-      "core/spec/",
-      "docs/spec/",
+      "surface/authoring/count-resource/",
+      "surface/TOKENS.md",
       "surface/PLAN.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "surface/spec/",
+      "core/spec/",
+      "docs/spec/"
     ],
     "next": [
-      "Qualify the separately frozen informed Source-break and strict Core-latch controls with actual admission and literal wrong observations, preserving original75/45 and all first failures.",
-      "Qualify actual normal edit/context/freshness commands and the intentionally edited helper callable path; preserve unsupported rich standalone run/build refusals.",
-      "Update paired evidence/HTML without changing D90/C101 semantics or reviewed Core revision, then compare fair complete-source and held-out whole-agent costs. Keep R2, broad resources/SSH, concurrency, speed/size and native-refinement gates separate."
+      "Finish paired editorial evidence/readers and verify the publication receipt without changing D90/C101 semantics or reviewed Core source.",
+      "Freeze the complete two-export/20-history owner/count word-protocol diagnostic and additional boundary controls; qualify and independently review compact handwritten Core before any count. Keep static nominal/refinement differences explicit.",
+      "Measure complete source/setup and actual context/repair costs on the declared task. Do not infer the held-out minimum 2x source/whole-agent gate, performance or size acceptance; keep R2 and broad resource/concurrency work separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -717,5 +719,6 @@
       "count_qualification"
     ],
     "policy": "Current checkpoints are bounded working context. Prior evidence and all former fields remain recoverable at the immutable Git revision; do not relabel historical source/tool pins."
-  }
+  },
+  "implemented_feature_catalogue": "surface/spec/SPEC.md"
 }

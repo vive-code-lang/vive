@@ -356,8 +356,21 @@ cleanup after Core Fault, OS faults, process termination or foreign unwind.
 The [independent packet](../tests/resources/count-iteration/README.md) precedes
 implementation: 75 intended runtime histories and 45 refusals, plus a separate
 representation admission control. Existing while/provider/API prerequisites
-pass. Python Source checks and a limited native development replay pass, while
-the committed Reference/sanitizer/extended-observer gate remains pending.
+pass. The [committed finite replay](../../docs/research/results/surface-count-resource/runtime-summary.json)
+passes at Source `df1622d50` / actual Core `a60355743`: 300 client Reference
+observations, three adapter controls, 900 real-file native observations at both
+call styles and O0/O2/fatal sanitizers, 108 builds/retirements and 45 refusals.
+Reference uses reversible import-only projections of 36 fresh Source emissions;
+its scripted words do not establish native file identity. Independent audits
+agree in normal/optimized Python and reject 23 receipt corruptions per mode.
+
+Separately informed [high-bit and immediate-guard checks](../../docs/research/results/surface-count-resource/supplement-summary.json),
+[admitted wrong-program controls](../../docs/research/results/surface-count-resource/counterfeit-summary.json)
+and [normal editor/context/freshness checks](../../docs/research/results/surface-count-resource/normal-tools-summary.json)
+pass at their own recorded pins. They preserve the original 75/45 corpus. The
+normal-tool replay includes the intentionally edited Ok7 helper, exact stale/
+unsafe refusals and restored Source/provider workspace. These are finite checks,
+not a proof of arbitrary lowering, physical lifecycle or concurrent publication.
 Broader resource families, SSH, failure scopes, imports, pending operations,
 async/concurrency and native refinement retain their separate contracts.
 

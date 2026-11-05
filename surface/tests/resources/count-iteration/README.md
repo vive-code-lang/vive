@@ -75,7 +75,10 @@ at the original Source call location. Four widened-guard corruptions must fail
 even if a later check could hide the error. This recognizes one reviewed emitted
 shape; it neither runs targets nor qualifies general cleanup or native refinement.
 
-The finite pass does not close the independent translation/product, normal-editor,
-broader resource or complete-agent efficiency gates. The
-[four informed high-bit aliases](supplement/README.md) remain separate from the
-original 75 histories.
+The separate [high-bit/guard follow-up](supplement/README.md),
+[admitted wrong programs](counterfeits/README.md) and
+[normal editor/context/freshness replay](normal-tools/README.md) now pass at their
+own recorded pins. They preserve the original 75 histories and 45 refusals.
+Broader resource, native-refinement, performance and complete-agent efficiency
+gates remain open. The [next source-cost diagnostic](../../../authoring/count-resource/PLAN.md)
+requires a qualified compact handwritten Core control before counting.
