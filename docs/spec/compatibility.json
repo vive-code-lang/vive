@@ -326,15 +326,16 @@
         "evidence": "docs/research/results/surface-helper-windows/summary.json"
       },
       "source_word_spans": {
-        "status": "implemented-locally-pending-source-Core-runtime-qualification",
+        "status": "normal-bounded-source-Core-reference-native-tools-host-qualified",
         "rule": "S-LIBRARY-004",
         "guide": "surface/tests/libraries/word-spans/README.md",
         "source_contract": "surface/tests/libraries/word-spans/source-cases.json",
         "behavior_contract": "surface/tests/libraries/word-spans/behavior.json",
         "effect_contract": "surface/tests/libraries/word-spans/effects.json",
-        "core_only_evidence": "docs/research/results/readonly-word-spans/summary.json",
+        "core_only_evidence": "docs/research/results/readonly-word-spans/core.json.gz",
         "scope": "One synchronous whole-root raw unsigned64 Core span;Source scalars remain capped32;no Source graph mixedbuiltinBytes/Words,resource/generic/stored/returned/mutableviews;nominalshadowing preserved.",
-        "core_interface_change": false
+        "core_interface_change": false,
+        "evidence": "docs/research/results/readonly-word-spans/summary.json"
       }
     },
     {

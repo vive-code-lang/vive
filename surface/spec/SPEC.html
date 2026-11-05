@@ -1582,16 +1582,18 @@ publishes no words and is not a Source ordinary error encoding.</p>
 element count, followed by staged word outputs. Core's count/range, nonempty
 input-alignment and overlap checks apply. The host supplies initialized, live
 readable words and aligned writable outputs; numerical guards do not prove
-liveness, writability or output alignment. The proposed adapter additionally
+liveness, writability or output alignment. The Source adapter additionally
 requires host/provider aliases not to mutate the input during the synchronous
 call. Const/occupancy metadata alone does not establish that temporal duty.
 Empty input may use a null pointer. Native false publishes no result fields;
 Reference Fault diagnostics have no equivalent in that Boolean ABI.</p>
-<p>This connector is implemented locally with
-<a href="../tests/libraries/word-spans/SOURCE.md">frozen Source/behavior contracts</a>.
-Component checking is separate from actual emitted-Core, Reference/native,
-normal-tool/editor, freshness and host qualification, which remain release
-gates. Core's existing span interfaces, ABI and proof boundaries are unchanged.</p>
+<p>The <a href="../tests/libraries/word-spans/README.md">bounded qualification</a> separately
+records Source admission, emitted-Core checking, Reference/native outcomes and
+effects, physical host checks, normal editors/freshness and admitted wrong
+translations. Its frozen independent contracts and failed receiver attempts
+retain their own revisions. This finite evidence does not freeze production
+syntax or prove general native correctness, no-copy or efficiency. Core's
+existing span interfaces, ABI and proof boundaries are unchanged.</p>
 <p><a id="s-library-002"></a>
 <strong>S-LIBRARY-002 - Explicit private Core instances.</strong> A private, explicitly typed
 prototype MAY select a public procedure in the supplied checked provider:</p>

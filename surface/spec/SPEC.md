@@ -1965,17 +1965,19 @@ The existing callable C boundary passes `const uint64_t *` and a `size_t`
 element count, followed by staged word outputs. Core's count/range, nonempty
 input-alignment and overlap checks apply. The host supplies initialized, live
 readable words and aligned writable outputs; numerical guards do not prove
-liveness, writability or output alignment. The proposed adapter additionally
+liveness, writability or output alignment. The Source adapter additionally
 requires host/provider aliases not to mutate the input during the synchronous
 call. Const/occupancy metadata alone does not establish that temporal duty.
 Empty input may use a null pointer. Native false publishes no result fields;
 Reference Fault diagnostics have no equivalent in that Boolean ABI.
 
-This connector is implemented locally with
-[frozen Source/behavior contracts](../tests/libraries/word-spans/SOURCE.md).
-Component checking is separate from actual emitted-Core, Reference/native,
-normal-tool/editor, freshness and host qualification, which remain release
-gates. Core's existing span interfaces, ABI and proof boundaries are unchanged.
+The [bounded qualification](../tests/libraries/word-spans/README.md) separately
+records Source admission, emitted-Core checking, Reference/native outcomes and
+effects, physical host checks, normal editors/freshness and admitted wrong
+translations. Its frozen independent contracts and failed receiver attempts
+retain their own revisions. This finite evidence does not freeze production
+syntax or prove general native correctness, no-copy or efficiency. Core's
+existing span interfaces, ABI and proof boundaries are unchanged.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

@@ -22,9 +22,11 @@ not widen Surface scalar domains or certify narrower element validity. Existing
 span calls, `HostInput.span`, pointer/element-count C transport and publication
 rules remain unchanged. In particular, direct host refusal hides internal error
 fields; a checked caller must capture them before publishing a Source outcome.
-Its [Core-only controls](../../surface/tests/libraries/word-spans/README.md) do not
-qualify the new Source/native path. No Core operation, ABI or theorem changes
-are implied, and the companion's release gates remain separate.
+Its [bounded full-flow qualification](../../surface/tests/libraries/word-spans/README.md)
+now records Source/Core/Reference/native, host, editor and counterexample gates
+separately from the earlier Core-only controls. The existing Core operation/ABI
+and proof boundaries remain unchanged; finite integration is not a new native
+refinement theorem or production syntax freeze.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

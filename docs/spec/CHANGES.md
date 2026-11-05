@@ -12,8 +12,11 @@ promise or scan. Active output guards, including ignored error fields, remain.
 Both references advance to contract92. Existing Core span admission, host ABI,
 word limits, publication and proof boundaries are unchanged. Core-only controls
 precede the Source candidate; the explicit error-host observation correction
-preserves original tapes. Component tests do not complete Source→Core/native,
-host, editor or freshness qualification. Broader syntax remains a candidate.
+preserves original tapes. The [bounded qualification](../../surface/tests/libraries/word-spans/README.md)
+now passes actual Source→Core→Reference/native, host, editor/freshness and
+admitted-counterexample gates on integrated shared-borrow Core. Each receipt
+retains its source/tool pin and earlier failures. No Core operation/ABI change,
+native theorem, production syntax freeze or efficiency result is implied.
 
 ## 0.1-draft.80 - call-local windows in Source helpers
 
