@@ -215,6 +215,34 @@ def audit_check(stdout, stderr, case):
     return rows
 
 
+def active_consumers(path):
+    active = []
+    for proc in Path('/proc').iterdir():
+        if not proc.name.isdigit():
+            continue
+        try:
+            try:
+                if (proc/'exe').resolve(strict=True) == path:
+                    active.append(int(proc.name))
+                    continue
+            except PermissionError:
+                # Some container services are non-dumpable under the same UID.
+                # Inspect their readable command identity before retiring ours.
+                argv = (proc/'cmdline').read_bytes().split(b'\0')
+                name = (proc/'comm').read_text().strip()
+                require(argv and argv[0], 'cannot inspect protected process command')
+                if Path(os.fsdecode(argv[0])).name == path.name or name == path.name[:15]:
+                    active.append(int(proc.name))
+            argv = (proc/'cmdline').read_bytes().split(b'\0')
+            if os.fsencode(path) in argv:
+                active.append(int(proc.name))
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        except PermissionError:
+            require(proc.stat().st_uid != os.getuid(), 'cannot inspect owned process before cleanup')
+    return sorted(set(active))
+
+
 class Run:
     def __init__(self, out):
         self.out, self.owned = out, set()
@@ -296,14 +324,7 @@ class Run:
         info = path.lstat()
         require(path in self.owned and path.resolve() == path and path.parent == self.out/'bin' and
                 stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid(), 'unknown cleanup output')
-        active = []
-        for proc in Path('/proc').iterdir():
-            if not proc.name.isdigit(): continue
-            try:
-                if (proc/'exe').resolve(strict=True) == path: active.append(int(proc.name))
-            except (FileNotFoundError, ProcessLookupError): pass
-            except PermissionError:
-                require(proc.stat().st_uid != os.getuid(), 'cannot inspect owned process before cleanup')
+        active = active_consumers(path)
         require(not active, f'output still used by processes {active}')
         path.unlink()
         self.report['cleanup'].append(dict(path=str(path), bytes=info.st_size,
