@@ -94,10 +94,12 @@ class CoreLibrary:
         Source type admission or host authority.
         """
         return cls(path, interface, output_directory, experimental_word_outcomes=True,
-                   source_byte_bindings=True, source_span_bindings=True)
+                   source_byte_bindings=True, source_span_bindings=True,
+                   source_host_bindings=True)
 
     def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
-                 experimental_byte_views=False, source_byte_bindings=False, source_span_bindings=False):
+                 experimental_byte_views=False, source_byte_bindings=False, source_span_bindings=False,
+                 source_host_bindings=False):
         self.path = Path(path).resolve(strict=True)
         # Core source import paths are single tokens ending in .vive.
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
@@ -111,9 +113,12 @@ class CoreLibrary:
             raise ValueError('Source byte bindings require structured word outcomes')
         if source_span_bindings and not experimental_word_outcomes:
             raise ValueError('Source span bindings require structured word outcomes')
+        if source_host_bindings and not experimental_word_outcomes:
+            raise ValueError('Source host bindings require structured word outcomes')
         self.experimental_byte_views = experimental_byte_views
         self.source_byte_bindings = source_byte_bindings
         self.source_span_bindings = source_span_bindings
+        self.source_host_bindings = source_host_bindings
         self.names = {p['name'] for p in interface['procedures']}
         self.import_path = os.path.relpath(self.path, output_directory or Path.cwd())
         if any(c.isspace() or c in '#"' for c in self.import_path):
@@ -267,6 +272,42 @@ class CoreLibrary:
             raise ValueError('structured word payloads require zero to three fields per exit')
         plan = self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
         return replace(plan, readonly_types=((view['name'], 'span'),))
+
+    def bind_host_outcome(self, name, parameters, host_inputs, success_count, error_count):
+        """Bind exact retained host roots; raw byte/span options grant nothing.
+
+        This validates checked declaration shapes, not getter purity, native
+        target support or the provenance of an arbitrary metadata dictionary.
+        """
+        if not self.source_host_bindings:
+            raise ValueError('host records require the Source host binding option')
+        from .host_schemas import build_host_schemas
+        pairs = tuple(host_inputs)
+        if not 1 <= len(pairs) <= 2 or len({n for n, _ in pairs}) != len(pairs):
+            raise ValueError('host binding requires one or two distinct named roots')
+        roots = dict(pairs)
+        build_host_schemas(self.interface, roots.values())
+        if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
+            raise ValueError('structured word payloads require zero to three fields per exit')
+        matches = [p for p in self.interface['procedures'] if p['name'] == name]
+        if len(matches) != 1:
+            raise ValueError(f'{name}: requires one unambiguous public Core procedure')
+        proc, = matches
+        formals = proc['formals']
+        if len({f['name'] for f in formals}) != len(formals):
+            raise ValueError(f'{name}: duplicate Core formal names')
+        if any(type(f.get(k)) is not bool for f in formals for k in ('entry', 'ok', 'err')):
+            raise ValueError(f'{name}: Core formal occupancy must use Boolean facts')
+        views = [f for f in formals if f['ty'] != {'kind': 'word'}]
+        if len(views) != len(roots) or {f['name'] for f in views} != set(roots):
+            raise ValueError(f'{name}: host input names and kinds must match exactly')
+        for view in views:
+            if (view['ty'] != {'kind': 'host-record', 'name': roots[view['name']]} or
+                    borrowed(view) or view.get('valueInput') is not True or
+                    any(view[k] is not True for k in ('entry', 'ok', 'err'))):
+                raise ValueError(f'{name}: host inputs require exact retained val roots on both exits')
+        plan = self._bind_outcomes(proc, parameters, success_count, error_count, tuple(roots))
+        return replace(plan, readonly_types=pairs)
 
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""
