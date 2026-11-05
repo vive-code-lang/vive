@@ -74,8 +74,30 @@ Root owns publication and qualification. Codex-Ordering-Design drafts only the
 next Source contract: contextual `view order:host Order`, checked provider
 identity, whole synchronous roots, named guarded outcomes and callable Rust
 qualification. This is an informed proposal before compiler changes, not a
-language-wide syntax freeze. Review it and freeze independent admission,
-guard, helper/module, target and stale-edit cases before implementation.
+language-wide syntax freeze. The
+[informed Source contract](tests/host-ordering/source-plan.json), frozen at
+`062c7bfb8`, contains 41 Source cases and thirteen metadata-authority controls.
+Its baseline and compiler admission remain unrun. Codex-Ordering-Source authors
+only `check_source.py`; Root reviews and executes the baseline before any
+parser/checker/lowering changes.
+
+### Checked host-kind prerequisite
+
+The [query prerequisite](../docs/research/host-kind-metadata.md) at `9ef5f6d47`
+adds optional `hostView: true` only to actual checked host declarations. It
+distinguishes empty and unused host types from ordinary shapes without granting
+construction or execution. Twelve positive and two negative queries pass in
+each baseline/candidate phase; six public Surface queries preserve the facts.
+Seven metadata receipt groups pass ordinary/optimized Python. The full Surface
+suite passes 1,202 tests before the final validator regression, and the existing
+Core declaration benchmark passes with both serializers refreshed.
+
+Three failed pre-patch attempts remain explicit: invalid private-host syntax,
+an incorrect authored resource-visibility expectation and a stale direct query
+wrapper. Neither syntax nor visibility was widened. Normal Surface queries
+already refreshed their dependency. Paired draft.83/contract94 documents this
+query-only addition; existing native receipts retain their old pins. No native
+rerun, Surface host capability or runtime theorem is claimed by this patch.
 
 ## Previous: qualified read-only word spans
 

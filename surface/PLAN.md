@@ -51,6 +51,15 @@ compiler admission. Reuse original host objects and exact
 Core metadata; keep packed/prepared-token costs and the later Source-authored
 algorithm/token gate separate.
 
+The [checked host-kind prerequisite](../docs/research/host-kind-metadata.md)
+exposes authoritative `hostView: true` on empty/unused schemas as well as called
+ones. The [41-case Source trial](tests/host-ordering/source-plan.json) requires
+that exact marker, complete public schemas and retained provider provenance;
+thirteen additional authority controls reject missing/malformed markers and
+unsupported visibility. Run its pre-implementation baseline next, then implement
+the bounded syntax, checking and forwarding. The optional metadata addition
+changes no runtime/ABI and does not itself admit Source host inputs.
+
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
 `9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source
