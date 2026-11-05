@@ -1,0 +1,454 @@
+{
+  "format": "count-resource-transport-alias-holdouts-1",
+  "status": "informed-authored-unrun-after-implementation",
+  "authoring_Source": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+  "actual_Core_build": "a603557438004418a81ffba1eeaae8262180434d",
+  "source_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
+  "original75_unchanged": true,
+  "original45_refusals_unchanged": true,
+  "new_rows": 4,
+  "provider_controls_note": "All seven controls and success tape[2,3,5] are unchanged; valid unused provider controls do not authorize executing any callback after invalid entry input.",
+  "cases": [
+    {
+      "id": "TA-M1-4294967296",
+      "classification": "informed-postimplementation-transport-holdout",
+      "in_original75": false,
+      "independent_preimplementation_holdout": false,
+      "source": {
+        "path": "surface/tests/resources/count-iteration/migration/M1.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "blob": "c9c1ee75a9189cd32dcf069e5d9afcf491101753",
+        "entry": "run",
+        "source_copy": "M1.vive"
+      },
+      "entry": "run",
+      "inputs": [
+        4294967296
+      ],
+      "declared_entry_domain": {
+        "name": "N",
+        "lower": 0,
+        "upper": 4
+      },
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "provider_binding": {
+        "id": "M1",
+        "path": "surface/tests/resources/count-iteration/migration/provider/owned/library.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "native_declaring_grant": "surface/tests/resources/count-iteration/migration/provider/exit-policy-foreign.vive",
+        "M1_setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json"
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967296
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91
+        ],
+        "outputs_after": [
+          91
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_M1",
+      "native_argv": [
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "native_input_C_types": [
+        "uint64_t"
+      ],
+      "native_output_C_types": [
+        "uint64_t *"
+      ],
+      "reason": "The exact uint64 value exceeds the declared entry domain, so entry validation must reject before any body/provider operation or output publication. This is ordinary modeled false, not Core Fault or a process failure."
+    },
+    {
+      "id": "TA-M1-4294967297",
+      "classification": "informed-postimplementation-transport-holdout",
+      "in_original75": false,
+      "independent_preimplementation_holdout": false,
+      "source": {
+        "path": "surface/tests/resources/count-iteration/migration/M1.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "blob": "c9c1ee75a9189cd32dcf069e5d9afcf491101753",
+        "entry": "run",
+        "source_copy": "M1.vive"
+      },
+      "entry": "run",
+      "inputs": [
+        4294967297
+      ],
+      "declared_entry_domain": {
+        "name": "N",
+        "lower": 0,
+        "upper": 4
+      },
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "provider_binding": {
+        "id": "M1",
+        "path": "surface/tests/resources/count-iteration/migration/provider/owned/library.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "native_declaring_grant": "surface/tests/resources/count-iteration/migration/provider/exit-policy-foreign.vive",
+        "M1_setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json"
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967297
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91
+        ],
+        "outputs_after": [
+          91
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_M1",
+      "native_argv": [
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "native_input_C_types": [
+        "uint64_t"
+      ],
+      "native_output_C_types": [
+        "uint64_t *"
+      ],
+      "reason": "The exact uint64 value exceeds the declared entry domain, so entry validation must reject before any body/provider operation or output publication. This is ordinary modeled false, not Core Fault or a process failure."
+    },
+    {
+      "id": "TA-Reader-4294967296",
+      "classification": "informed-postimplementation-transport-holdout",
+      "in_original75": false,
+      "independent_preimplementation_holdout": false,
+      "source": {
+        "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7",
+        "entry": "run",
+        "source_copy": "Reader.vive"
+      },
+      "entry": "run",
+      "inputs": [
+        4294967296,
+        0,
+        0
+      ],
+      "declared_entry_domain": {
+        "name": "Count",
+        "lower": 0,
+        "upper": 3
+      },
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "provider_binding": {
+        "id": "reader",
+        "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "native_declaring_grant": "surface/tests/resources/count-iteration/preserved/provider.vive",
+        "M1_setup_correction": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967296,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "native_input_C_types": [
+        "uint64_t",
+        "uint64_t",
+        "uint64_t"
+      ],
+      "native_output_C_types": [
+        "uint64_t *",
+        "uint64_t *",
+        "uint64_t *"
+      ],
+      "reason": "The exact uint64 value exceeds the declared entry domain, so entry validation must reject before any body/provider operation or output publication. This is ordinary modeled false, not Core Fault or a process failure."
+    },
+    {
+      "id": "TA-Reader-4294967297",
+      "classification": "informed-postimplementation-transport-holdout",
+      "in_original75": false,
+      "independent_preimplementation_holdout": false,
+      "source": {
+        "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7",
+        "entry": "run",
+        "source_copy": "Reader.vive"
+      },
+      "entry": "run",
+      "inputs": [
+        4294967297,
+        0,
+        0
+      ],
+      "declared_entry_domain": {
+        "name": "Count",
+        "lower": 0,
+        "upper": 3
+      },
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "provider_binding": {
+        "id": "reader",
+        "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+        "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+        "native_declaring_grant": "surface/tests/resources/count-iteration/preserved/provider.vive",
+        "M1_setup_correction": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967297,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "native_input_C_types": [
+        "uint64_t",
+        "uint64_t",
+        "uint64_t"
+      ],
+      "native_output_C_types": [
+        "uint64_t *",
+        "uint64_t *",
+        "uint64_t *"
+      ],
+      "reason": "The exact uint64 value exceeds the declared entry domain, so entry validation must reject before any body/provider operation or output publication. This is ordinary modeled false, not Core Fault or a process failure."
+    }
+  ],
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false
+  },
+  "expectation_method": "Hand-authored from N0..4/Count0..3 domain rejection and the existing modeled-trap, callable publication and typed observer contracts. No compiler output, integer model, candidate result or recalibration produced an answer."
+}
