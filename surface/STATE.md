@@ -20,7 +20,37 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: read-only word spans
+## Current: host-schema selection for ordering
+
+Word-span release `8b93c3659` is pushed; #303 is closed with
+[acceptance evidence](https://github.com/vive-code-lang/vive/issues/303#issuecomment-6646535805).
+Verified board receipt: `1567703246326337727`. Its complete qualification is
+preserved below and in `active_work.readonly_word_spans`.
+
+The next existing issue is [#74](https://github.com/vive-code-lang/vive/issues/74).
+Its [cross-layer intake](../docs/research/host-ordering-contracts.md) distinguishes
+original host objects from packed/prepared-token controls and raw Words.
+The preliminary query repair `de5ef9d62` retains `host-record` dependencies,
+including records beneath host-slice elements, under existing VC-012 rules.
+The [contract](tests/interfaces/host-selection.json) precedes the fix; the
+[baseline](../docs/research/results/host-schema-selection/baseline.json.gz)
+reproduces the missing four-record closure. The
+[candidate](../docs/research/results/host-schema-selection/candidate.json.gz)
+passes seven actual Core/public CLI queries through compiled/interpreted engines.
+All 1,178 Python tests pass, plus twelve focused/five optimized groups. Missing
+or ambiguous dependencies reject, metadata/order/opacity remain intact and
+selected results are independent copies. Both specs and Core's public interface
+remain compatible; no Core code change or new Source host admission follows.
+
+Publish this small prerequisite checkpoint, keeping #74 open. Then freeze two
+opaque synchronous host roots, successful decisions 0/1/2, a separate structural
+refusal provider and error-payload observer, traps/ignored guards and provider
+stability/lifetime duties. Do not mistake successful code zero for failure,
+public-host false outputs for internal error fields, or safe Rust projections
+for pure/snapshot-stable getters. Leave Jeff's active Core changes with him;
+coordinate an actual language/spec extension before implementing it.
+
+## Previous: qualified read-only word spans
 
 Helper-window release `1b94243e4` is published and #302 is closed. The active
 slice is [#303](https://github.com/vive-code-lang/vive/issues/303):

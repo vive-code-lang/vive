@@ -1,0 +1,36 @@
+{
+  "status": "passed-host-schema-query-prerequisite",
+  "issue": 74,
+  "implementation": "de5ef9d6248cb9cb078b0a95e8d023d7d4701f51",
+  "contract": "surface/tests/interfaces/host-selection.json",
+  "contract_freeze": "5e2403f59",
+  "baseline": "docs/research/results/host-schema-selection/baseline.json.gz",
+  "candidate": "docs/research/results/host-schema-selection/candidate.json.gz",
+  "full_python_tests": 1178,
+  "focused_groups": 12,
+  "optimized_host_groups": 5,
+  "actual_query_commands": 7,
+  "query_engines": [
+    "compiled",
+    "interpreted"
+  ],
+  "selected_schemas": [
+    "Order",
+    "Condition",
+    "Index",
+    "IndexField"
+  ],
+  "reader": {
+    "source_revision": "cf0317bc0cad9bf2771fea793bbe567bd55ebb39",
+    "chromium_layouts": 16,
+    "exact_downloads": 2,
+    "errors": [],
+    "atlas_pages": 473,
+    "local_links": 83936
+  },
+  "compatibility": "Existing VC-012 query completeness repaired. Both specs,Core projection,visibility and host ABI unchanged;Astra read-only review found no material concern.",
+  "source_host_admission": false,
+  "host_execution": false,
+  "next": "Freeze borrowed-host identities,outcomes/refusal payloads,domain guards,provider projection stability/lifetime and unsupported cases before Source admission/nativeRust qualification.",
+  "limits": "Actual checked metadata queries and Python regression evidence only;not host execution,Source-authored ordering,new construction authority,performance or whole-agent token result."
+}

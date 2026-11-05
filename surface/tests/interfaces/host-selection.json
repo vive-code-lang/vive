@@ -1,0 +1,285 @@
+{
+  "format": "host-schema-selection-contract-1",
+  "provenance": "Informed metadata-only expectations after reviewing Core Projection.lean and the actual public host schema at8b93c3659,before selector changes. No language admission,runtime or blinded evidence.",
+  "query": {
+    "procedures": [
+      {
+        "name": "scalar",
+        "formals": [
+          {
+            "name": "n",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true
+          }
+        ]
+      },
+      {
+        "name": "ordering_host",
+        "formals": [
+          {
+            "name": "order",
+            "ty": {
+              "kind": "host-record",
+              "name": "Order"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true
+          },
+          {
+            "name": "index",
+            "ty": {
+              "kind": "host-record",
+              "name": "Index"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true
+          }
+        ]
+      },
+      {
+        "name": "order_only",
+        "formals": [
+          {
+            "name": "input",
+            "ty": {
+              "kind": "host-record",
+              "name": "Order"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true
+          }
+        ]
+      },
+      {
+        "name": "opaque",
+        "formals": [
+          {
+            "name": "input",
+            "ty": {
+              "kind": "host-record",
+              "name": "Private"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true
+          }
+        ]
+      }
+    ],
+    "nominals": [
+      {
+        "name": "IndexField",
+        "fields": [
+          {
+            "name": "name",
+            "ty": {
+              "kind": "str"
+            }
+          },
+          {
+            "name": "desc",
+            "ty": {
+              "kind": "bool"
+            }
+          }
+        ],
+        "constructible": true,
+        "resource": false,
+        "hostOwned": false,
+        "anchor": null,
+        "params": []
+      },
+      {
+        "name": "Secret",
+        "fields": [],
+        "constructible": false
+      },
+      {
+        "name": "Order",
+        "fields": [
+          {
+            "name": "conditions",
+            "ty": {
+              "kind": "host-slice",
+              "element": {
+                "kind": "host-record",
+                "name": "Condition"
+              }
+            }
+          }
+        ],
+        "constructible": true,
+        "resource": false,
+        "hostOwned": false,
+        "anchor": null,
+        "params": []
+      },
+      {
+        "name": "Condition",
+        "fields": [
+          {
+            "name": "fields",
+            "ty": {
+              "kind": "host-slice",
+              "element": {
+                "kind": "str"
+              }
+            }
+          },
+          {
+            "name": "desc",
+            "ty": {
+              "kind": "bool"
+            }
+          }
+        ],
+        "constructible": true,
+        "resource": false,
+        "hostOwned": false,
+        "anchor": null,
+        "params": []
+      },
+      {
+        "name": "Index",
+        "fields": [
+          {
+            "name": "fields",
+            "ty": {
+              "kind": "host-slice",
+              "element": {
+                "kind": "host-record",
+                "name": "IndexField"
+              }
+            }
+          }
+        ],
+        "constructible": true,
+        "resource": false,
+        "hostOwned": false,
+        "anchor": null,
+        "params": []
+      },
+      {
+        "name": "Private",
+        "fields": [],
+        "constructible": false,
+        "future_boundary": {
+          "escape": "unspecified"
+        }
+      }
+    ]
+  },
+  "positive": [
+    {
+      "id": "complete-host-ordering",
+      "select": [
+        "ordering_host"
+      ],
+      "procedures": [
+        "ordering_host"
+      ],
+      "nominals": [
+        "IndexField",
+        "Order",
+        "Condition",
+        "Index"
+      ]
+    },
+    {
+      "id": "one-root-transitive-slice",
+      "select": [
+        "order_only"
+      ],
+      "procedures": [
+        "order_only"
+      ],
+      "nominals": [
+        "Order",
+        "Condition"
+      ]
+    },
+    {
+      "id": "scalar-does-not-leak-host-schemas",
+      "select": [
+        "scalar"
+      ],
+      "procedures": [
+        "scalar"
+      ],
+      "nominals": []
+    },
+    {
+      "id": "preserve-provider-order-not-request-order",
+      "select": [
+        "order_only",
+        "ordering_host"
+      ],
+      "procedures": [
+        "ordering_host",
+        "order_only"
+      ],
+      "nominals": [
+        "IndexField",
+        "Order",
+        "Condition",
+        "Index"
+      ]
+    },
+    {
+      "id": "opaque-is-not-constructed-or-expanded",
+      "select": [
+        "opaque"
+      ],
+      "procedures": [
+        "opaque"
+      ],
+      "nominals": [
+        "Private"
+      ]
+    }
+  ],
+  "negative": [
+    "missing-direct-host-schema",
+    "missing-nested-host-schema",
+    "malformed-host-name",
+    "duplicate-schema",
+    "invisible-procedure"
+  ],
+  "actual_ordering_expected": {
+    "entry": "ordering_host",
+    "input_kinds": [
+      "host-record",
+      "host-record"
+    ],
+    "input_names": [
+      "Order",
+      "Index"
+    ],
+    "nominals": [
+      "Order",
+      "Condition",
+      "Index",
+      "IndexField"
+    ],
+    "source": "core/bench/defradb-ordering/host.vive"
+  },
+  "requirements": [
+    "Preserve every selected metadata field and provider ordering;deep-copy results without modifying input.",
+    "Traverse known named host records beneath host-slice,list/dict and retained envelope facts;cycles terminate.",
+    "Missing/ambiguous/malformed visible dependencies refuse;never invent or reveal hidden schema fields.",
+    "constructible and valueInput are Core metadata,not Surface construction or execution authority.",
+    "Unknown metadata survives without interpreting every name-shaped field as a type."
+  ]
+}

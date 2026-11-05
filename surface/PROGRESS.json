@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-span-qualified-release-ready",
-    "summary": "Normal whole-root Words passes all five independent full-flow gates,paired conformance,40focused ordinary/optimizedPython groups and selected readers. Owned executables retired;publish and record verified board receipt,then continue #74 host-schema intake.",
+    "status": "host-schema-selection-qualified-host-contract-freeze-next",
+    "summary": "Word-span #303 published8b93c3659 andclosed. Host-schema metadata prerequisite for#74 is repaired atde5ef9d62:1178Python tests,12focused/5optimized groups and7actualcheckedquerycommands pass. No Sourcehost-recordadmission orruntime.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -308,12 +308,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Run paired conformance/readers,retire owned completed binaries,publish focused main commits and notify the board;then close #303 with exact receipts.",
-      "Continue broader Surface values/collections and resource composition with frozen independent behaviors;production syntax,whole-agent minimum2x and complete deployment gates remain open."
+      "Publish the small host-schema closure repair and its exact query evidence;keep#74open.",
+      "Freeze two borrowed host roots,ordinary decisions/refusal payloads,domain traps,provider stability andunsupported cases before adding Surface host bindings.",
+      "Coordinate Jeff's current Core declaration changes;paired specs remain released until an actual host-language rule change requires agreed edits."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1b94243e446a409ee34310c0eafe6717157b4063",
+    "published_checkpoint": "8b93c36590d57ffe33800fb6b2e4abd75c6f5db7",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2467,7 +2468,7 @@
     },
     "readonly_word_spans": {
       "issue": 303,
-      "status": "bounded-qualified-release-ready",
+      "status": "qualified-and-published",
       "proposal": "docs/research/readonly-word-spans.md",
       "contract": "surface/tests/libraries/word-spans/CONTRACT.md",
       "behavior_freeze": "2d46327e5",
@@ -2584,7 +2585,48 @@
       },
       "cleanup": "docs/research/results/readonly-word-spans/cleanup.json",
       "reader": "passed-selected-Chromium-readers",
-      "reader_evidence": "docs/research/results/readonly-word-spans/reader.json"
+      "reader_evidence": "docs/research/results/readonly-word-spans/reader.json",
+      "published_checkpoint": "8b93c36590d57ffe33800fb6b2e4abd75c6f5db7",
+      "push_receipt": "1567703246326337727",
+      "issue_status": "closed",
+      "acceptance_comment": "https://github.com/vive-code-lang/vive/issues/303#issuecomment-6646535805"
+    },
+    "host_schema_selection": {
+      "issue": 74,
+      "status": "metadata-only-qualified-release-ready",
+      "contract": "surface/tests/interfaces/host-selection.json",
+      "contract_freeze": "5e2403f59",
+      "implementation": "de5ef9d6248cb9cb078b0a95e8d023d7d4701f51",
+      "baseline": "docs/research/results/host-schema-selection/baseline.json.gz",
+      "candidate": "docs/research/results/host-schema-selection/candidate.json.gz",
+      "actual_query_commands": 7,
+      "query_engines": [
+        "compiled",
+        "interpreted"
+      ],
+      "expected_schema": [
+        "Order",
+        "Condition",
+        "Index",
+        "IndexField"
+      ],
+      "full_python_tests": 1178,
+      "focused_groups": 12,
+      "optimized_host_groups": 5,
+      "research": "docs/research/host-ordering-contracts.md",
+      "source_host_admission": false,
+      "host_execution": false,
+      "compatibility": "ExistingVC012preservation fulfilled;bothspecs,Coreprojection,visibility andABI unchanged;Astra staticreview accepted.",
+      "next": "Freeze host identities,success0/1/2,structural refusal payload/domain guards,projectionstability and unsupported lifetime/escape/mutation cases;then chooseboundedSourcebinding andnativeRustqualification.",
+      "summary": "docs/research/results/host-schema-selection/summary.json",
+      "reader": {
+        "source_revision": "cf0317bc0cad9bf2771fea793bbe567bd55ebb39",
+        "chromium_layouts": 16,
+        "exact_downloads": 2,
+        "errors": [],
+        "atlas_pages": 473,
+        "local_links": 83936
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
