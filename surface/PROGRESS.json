@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "compression-main-receiver-reviewed-actual-behavior-next",
-    "summary": "Scalar pattern bindings and guarded provider checks are published. Six exact compression arms pass development Source/API/Core preflight; frozen main36 and controlled13/common Count behavior must qualify before tokenization. Original negative accounting and failed legacy API pilot remain retained.",
+    "status": "compression-main36-pass-controlled-provider-qualification-next",
+    "summary": "Six exact legacy/module compression arms pass the original36 Source/Core/Reference/native replay. Controlled13/common Count and complete cost gates remain next; the original failed legacy API query and negative accounting remain retained.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -3243,7 +3243,7 @@
       }
     },
     "compression_ablation": {
-      "status": "development-preflight-pass-runtime-and-counts-unrun",
+      "status": "main36-pass-controlled-and-counts-unrun",
       "design": "0a355880db014a350e47f7049003d222ea753e61",
       "candidates": "5ac56474b",
       "module_amendment": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
@@ -3251,14 +3251,22 @@
       "api_migration": "Documented first-import behavior; original failed A2 legacy gate retained. No compiler change or old-oracle relaxation.",
       "module_Source_queries": 12,
       "Core_units": 12,
-      "Reference": 0,
-      "native": 0,
+      "Reference": 432,
+      "native": 864,
       "tokenizer_runs": 0,
-      "next": "Commit the checked main driver, execute main36 first with fresh guarded journal and immediate retirement; require its strict matching receipt for controlled13/common Count before tokenization.",
+      "next": "Review and commit controlled receiver; require strict matching Main36 receipt, then qualify controlled13/common Count before frozen complete accounting.",
       "runtime_plan": "0bc7fcf5ae96c3d4a1d44e376cb7b2a1793d62a0",
       "contracts_receiver": "b3d3c91cf",
       "main_receiver": "7b8664546",
-      "synthetic_receiver_groups_normal_and_optimized": 11
+      "synthetic_receiver_groups_normal_and_optimized": 11,
+      "main_source_revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "actual_core_build": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "actors": 979,
+      "Git_guards": 3993,
+      "builds": 24,
+      "recovered_allocated_bytes": 91230208,
+      "guide": "surface/tests/host-ordering/algorithm/ablation/README.md",
+      "review": "Independent actual raw/literal/host/UTF8/API/context/Core closure/ABI/guard/cleanup audit found no finite Main36 blocker; strict validator supplements the audit."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

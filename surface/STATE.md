@@ -20,41 +20,40 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: compression preflight passes; behavior replay next
+## Current: six-arm Main36 passes; controlled providers next
 
 Last published main is `0ac747eed`, verified board receipt `1567873075658104835`.
-The scalar pattern-binding feature and protected provider checks below are
-published. The six compression arms remain unqualified and uncounted.
+Local main through `e8b27e4f5` adds explicit module migration controls, frozen
+behavior/accounting work and the reviewed replay receiver. Main36 at matching
+source/Core tools passes 979 actors and 3,993 Git guards: six arms, twelve units,
+432 Reference / 864 native observations and 24 Rust builds. All binaries were
+retired immediately after their last consumers, recovering 91,230,208 allocated
+bytes. The sealed journal and full raw receipt remain private; a compressed exact
+receipt is retained publicly. No source/HEAD guard is active.
 
-The original A2 pilot compiled but failed its unchanged legacy API gate. This
-is the documented S-MODULE migration: the first import qualifies root types and
-uses the public closure. Keep that failure. Amendment `1c79884ae` freezes minimal
-q-module A0M/A1M controls and an independently authored module API, with complete
-import/marker charges. No compiler change or old expectation was introduced.
+The original A2 pilot failed its unchanged legacy API gate. This is the documented
+first-import namespace migration, preserved separately. Minimal q-module A0M/A1M
+controls and the module API amendment keep that change separate from reuse.
+No compiler change or old-oracle relaxation was introduced. All six exact forms
+agree on the original36 behavior and checked host/schema/ABI contracts.
 
-At `1c79884ae` / actual Core build `0ac747eed`, twelve Source check/full/selected
-queries agree for A0M/A1M/A2/A3. All six arms in both emission styles produce
-admitted Core with the original host schema, ordered ABI and permitted call
-graph: twelve units, 36 preflight actors and 72 clean guards. These development
-pilots execute no Reference/native code and run no tokenizer.
-[Raw records and limits](../docs/research/results/host-ordering-ablation/summary.json)
+Read the [current experiment guide](tests/host-ordering/algorithm/ablation/README.md)
+and [receipts](../docs/research/results/host-ordering-ablation/summary.json).
+The controlled receiver is authored and under Root review: thirteen policy
+histories in every arm, plus one shared Count-upper companion, require the strict
+Main36 receipt and unchanged exercised objects/retained files/tool identities.
+These controlled observations and new tokenization are unrun. Independent actual
+Main36 raw review found no finite-scope blocker; all observations, contexts,
+closures, guards and retirements agree. The strict receiver and three retained
+corruption groups pass. Main runtime is not an agent-task or performance result.
 
-Runtime plan `0bc7fcf5a` freezes main36 first: six arms, twelve Core units,
-432 Reference / 864 native observations and 24 sequential Rust builds. Only
-then run the thirteen controlled policy histories and one shared Count-upper
-companion; the latter never enters the ordering loop. Main receiver `7b8664546`
-requires exact API/context, source inventories, Core closures, independent
-literals, guarded actors and immediate binary retirement. Its eleven synthetic
-corruption groups pass normal and optimized Python. Driver failure controls and
-a complete synthetic journal exercise are separate from actual qualification.
-
-Root owns the main driver and real execution. Astra may author only the new
-controlled receiver/driver/tests, outside the main dependency guard; it may not
-run compilers or commit during the main campaign. The other read-only review
-considers eliminating redundant checked boundary declarations. No source/HEAD
-guard is active yet. No owned binaries remain; the active Lean cache is about
-1.3 GiB. Keep legacy and module strata distinct, preserve the old negative
-comparison and continue beyond the minimum 2x gate.
+Root owns the controlled trio, real execution, public evidence and shared state.
+Astra completed the actual Main36 raw review; the accounting reviewer checks exact
+Core A/Main36 dependency differences before any future source counts. Main's
+exercised dependencies must stay unchanged for the controlled prerequisite.
+No owned Rust binaries remain; active Lean cache about 1.3 GiB is retained for
+imminent qualification. Preserve the original negative result and equal factoring;
+continue beyond the minimum 2x gate.
 
 ## Published pattern-binding qualification
 
