@@ -11,6 +11,11 @@ python3 scripts/artifacts.py restore benchmarks core
 python3 scripts/artifacts.py restore research
 ```
 
+The optional `count-resource` group retains the independently tested file
+observer's transcripts, fixed literal inputs and first failed cleanup attempt.
+It uses release-only assets and is separate from mandatory research hydration:
+`python3 scripts/artifacts.py restore count-resource --from release`.
+
 Restoration recreates the original repository-relative files. Existing files
 are left in place. Each directory’s `.gitignore` lists the paths restored for its assets. The
 catalog identifies any additional archive members still tracked in Git. With no group arguments, `restore`

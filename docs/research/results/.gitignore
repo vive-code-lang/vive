@@ -290,3 +290,14 @@
 /value-contracts/pinning/optimized.json.gz
 /value-contracts/retained-native.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-observer-20261105.tar.gz
+/surface-count-resource/observer-controls/committed-01.json.gz
+/surface-count-resource/observer-controls/committed-02.json.gz
+/surface-count-resource/observer-controls/retirement-after-guard-fix.json.gz
+# end
+
+# evidence-2026-11-05/surface-count-resource-observer-inputs-20261105.tar.gz
+/surface-count-resource/observer-controls/expectations.json.gz
+/surface-count-resource/observer-controls/audit.json.gz
+# end

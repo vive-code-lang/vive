@@ -1,0 +1,42 @@
+{
+  "format": "surface-count-resource-observer-summary-1",
+  "status": "passed-independent-observer-controls",
+  "source_revision": "1393e67ce1ac7d5b1ecad6713eecf682cc5e8259",
+  "runner": "surface/tests/resources/count-iteration/observer_controls.py",
+  "python_optimized": true,
+  "ABIs": 3,
+  "distinct_cases": 139,
+  "actors": 305,
+  "ordinary_native_observations": 278,
+  "libc_observations": 9,
+  "builds": 9,
+  "macro_refusals": 5,
+  "retired_outputs": 9,
+  "recovered_bytes": 193032,
+  "recovered_allocated_bytes": 221184,
+  "remaining_outputs": [],
+  "audit": "Five tested source texts match the recorded Git revision. All literal expectations, 287 process observations, raw return codes and nine retirements recounted without target execution.",
+  "first_committed_attempt": {
+    "source_revision": "c4aae645362a2935ee7d64cae752912ae39f87db",
+    "status": "failed-cleanup-visibility",
+    "actors": 56,
+    "reason": "Same-UID non-dumpable container services hid their executable symlinks. Failed closed; C observer and expectations unchanged.",
+    "supplemental_retirement": {
+      "retired_outputs": 1,
+      "recovered_bytes": 21552,
+      "recovered_allocated_bytes": 24576,
+      "active_consumers": []
+    }
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "assets": [
+      "surface-count-resource-observer-20261105.tar.gz",
+      "surface-count-resource-observer-inputs-20261105.tar.gz"
+    ],
+    "restoration": "python3 scripts/artifacts.py restore count-resource --from release",
+    "path_normalization": "Actual run directories become $RUN_ROOT and repository root becomes $VIVE_ROOT. No observations, source/tool revisions or source text semantics are relabeled."
+  },
+  "limits": "Independent C target stubs and Linux libc interception only. No generated-client/Core qualification, sanitizer result, native theorem, performance, size or token claim."
+}
