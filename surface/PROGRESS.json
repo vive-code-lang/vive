@@ -2752,6 +2752,24 @@
         "optimized_focused": "passed",
         "paired_specification": "20 contracts/42 features/24 resource profiles/782 reviewed Core paths/5 candidate grammar examples",
         "runtime": "pending guarded Source/Reference/Rust receiver"
+      },
+      "reader_validation": {
+        "git_base": "69b1e55aa",
+        "chromium_guide_layouts": 30,
+        "exact_downloads": 11,
+        "paired_spec_layouts": 16,
+        "atlas_pages": 475,
+        "local_links": 84333,
+        "limits": "Selected Chromium mobile/tablet/desktop and spec reader/motion/offline/keyboard checks; not a complete accessibility or Safari audit."
+      },
+      "core_conformance": {
+        "git_base": "2f6b6990bb29d42b45c6379cc791b48d346f0efe",
+        "fixtures": 227,
+        "oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "native_rust_host_inputs": 4,
+        "report": "docs/spec/results/conformance.json",
+        "limits": "Existing Core conformance; separate new Source host runtime qualification remains pending."
       }
     }
   },
