@@ -1,0 +1,59 @@
+{
+  "format": "surface-projection-catalog-summary-1",
+  "status": "passed-projection-catalog13-and-explicit-control",
+  "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
+  "implementation": "6ab7f9b03755c02a6c424d8574f4c9a0fea8d243",
+  "runtime": {
+    "record": "runtime.json.gz",
+    "source_revision": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+    "core_tools_built_from": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+    "coverage": {
+      "commands": 373,
+      "provider_groups": 7,
+      "source_contexts": 14,
+      "source_checks": 14,
+      "full_APIs": 14,
+      "selected_APIs": 14,
+      "provider_admissions": 14,
+      "provider_snapshots": 14,
+      "core_units": 28,
+      "core_admissions": 28,
+      "unit_snapshots": 28,
+      "Reference_processes": 28,
+      "Reference_observations": 52,
+      "rust_exports": 28,
+      "rust_builds": 56,
+      "native_observations": 104
+    },
+    "Git_guards": 1545,
+    "recovered_bytes": 208922432,
+    "recovered_allocated_bytes": 208994304,
+    "remaining_outputs": [],
+    "independent_review": "Read-only audit independently restated all 13 frozen answers, reconstructed all 28 input-only observers, and checked actual streams, all 7 provider fixtures and checked closures, all 14 Source checks / 28 APIs, ordered ABI, 140 physical artifacts, 2,128 source-map points, 1,545 guards and all 56 immediate retirements without calling validate_report. No finite-scope publication blocker.",
+    "treatment_equality": {
+      "pairs": 14,
+      "generated_Core_equal": true,
+      "generated_Rust_equal": true,
+      "observers_equal": true,
+      "limits": "Equality within each provider/style group across catalogue and exact-prototype treatment. These are shared normalized lowering paths, not independent algorithm implementations."
+    }
+  },
+  "source_checks": {
+    "record": "source-checks.json.gz",
+    "source_and_actual_tools": "6ab7f9b03755c02a6c424d8574f4c9a0fea8d243",
+    "refusals": 21,
+    "admissions": 5,
+    "limits": "Actual public Source checks against compiled provider metadata. Separate development receipt without the full committed-source per-actor guards of the native campaign; no Reference/native/freshness claim."
+  },
+  "python_regressions": {
+    "tests": 1551,
+    "status": "passed",
+    "source": "6ab7f9b03755c02a6c424d8574f4c9a0fea8d243"
+  },
+  "limits": [
+    "Thirteen frozen literal histories, two Source treatments and two requested emission styles; finite functional evidence, not a native theorem.",
+    "Current provider metadata supplies physical signatures only. Source still declares semantic domains and outcomes; all ordinary payload guards remain.",
+    "Synthetic metadata controls are not actual Core admission of malformed declarations. Source refusals and tool/freshness histories remain separate cohorts.",
+    "No observed getter call trace, complete-cost token measurement, timing, deployment-size result, general async/resource admission or whole-agent gate is established by this replay."
+  ]
+}
