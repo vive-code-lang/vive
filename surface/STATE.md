@@ -115,9 +115,9 @@ repairs. [Exact proof/regression evidence](../docs/research/results/host-scalar-
 D85/C96 reviews the implementation and frozen controls. Public ABI, grants,
 host schemas, Source grammar and value snapshots remain compatible.
 
-The last published readers passed 54 guide and 16 paired layouts, 50 exact
-downloads and static checks over 478 pages / 84,922 links. The new accounting
-guide and fresh controlled receipt need their publication reader checks. These are selected
+The current readers pass 60 guide and 16 paired layouts, 54 exact downloads
+and static checks over 479 pages / 85,099 links, including the accounting guide
+and fresh controlled receipt. These are selected
 Chromium/static checks, not a complete accessibility or cross-engine audit.
 Continue the current journal/replay/cost step above after the next publication.
 
