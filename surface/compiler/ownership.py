@@ -1,5 +1,5 @@
 """Bounded source custody checks; complete generated programs still need Core admission."""
-from .core_calls import OwnerCall, TransitionCall
+from .core_calls import OwnerCall, TransitionCall, VariantCall
 from .model import ResultType, fail
 
 
@@ -30,7 +30,12 @@ def check_ownership(checked, *, failure_site=None):
             return live
         for child in node.children:
             live = expression(child, live)
-        pending = any(b.type.root().name in checked.pending_resources for b in live)
+        def pending_duty(binding):
+            plan = checked.variant_bindings.get(binding)
+            if plan is None:
+                return binding.type.root().name in checked.pending_resources
+            return any(t in checked.pending_resources for _, fields in plan.alternatives for t in fields)
+        pending = any(pending_duty(b) for b in live)
         if pending and (node.kind == 'convert' or
                         (node.kind == 'binary' and node.value in ('+', '-', '*'))):
             error('a modeled trap cannot abandon a pending duty; consume it before this operation', node)
@@ -74,7 +79,14 @@ def check_ownership(checked, *, failure_site=None):
     def statements(nodes, live, loop_entry=None):
         for node in nodes:
             if node.kind in ('bind', 'assign', 'return'):
-                live = expression(node.children[0], live)
+                value = node.children[0]
+                live = expression(value, live)
+                if node.kind == 'bind' and node.binding in checked.variant_bindings and checked.owns(value.type.root().name):
+                    if value.kind == 'name':
+                        if not live or live[-1] != value.binding:
+                            error('the stored alternative is unavailable or still has an inner duty', value)
+                        live = live[:-1]
+                    live += (node.binding,)
                 if node.kind == 'return':
                     if live != expected_exit:
                         if failure_site is None or not failure_site(fn, node, live, expected_exit):
@@ -93,6 +105,12 @@ def check_ownership(checked, *, failure_site=None):
                 kind = value.type.root().name
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
                 transition = isinstance(checked.externals.get(value.value), TransitionCall)
+                variant = (isinstance(checked.externals.get(value.value), VariantCall) if value.kind == 'call'
+                           else value.binding in checked.variant_bindings)
+                if variant and checked.owns(kind) and value.kind == 'name':
+                    if not live or live[-1] != value.binding:
+                        error('the stored alternative is unavailable or still has an inner duty', value)
+                    live = live[:-1]
                 if acquire or transition:
                     if loop_entry is not None:
                         error('acquisition inside a loop requires a separate profile', node)
@@ -100,12 +118,11 @@ def check_ownership(checked, *, failure_site=None):
                 states = []
                 for arm in node.value:
                     arm_live = live
-                    owner = next((binding for binding in arm.binding if binding is not None and
-                                  binding.type.root().name in checked.resources), None) if acquire or transition else None
-                    if owner:
-                        arm_live = live + (owner,)
+                    owners = tuple(b for b in arm.binding if b is not None and b.type.root().name in checked.resources)
+                    if acquire or transition or variant:
+                        arm_live += owners
                     state = statements(arm.children, arm_live, loop_entry)
-                    if owner and state is not None and owner in state:
+                    if state is not None and any(b in state for b in owners):
                         error('owner must be consumed before leaving its acquisition arm', arm)
                     states.append(state)
                 live = join(states, node)

@@ -29,6 +29,9 @@ class ModuleLibrary:
     def bind(self, name, parameters, singletons):
         return self.library.bind(self.bindings[name], parameters, singletons)
 
+    def variant_call(self, name, parameters, outcome, resources):
+        return self.library.variant_call(self.bindings[name], parameters, outcome, resources)
+
     def bind_outcome(self, name, parameters, success_count, error_count):
         return self.library.bind_outcome(self.bindings[name], parameters, success_count, error_count)
 

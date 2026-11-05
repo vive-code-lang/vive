@@ -559,3 +559,8 @@ Both query engines now preserve `u8` and nested `slice<u8>` metadata, while
 Surface word binding rejects both. The pre-repair tool failure preserved prior
 Core/map artifacts. A tool failure must not become a source rejection, a stale
 metadata fallback or an implicit grant of Surface octet support.
+
+
+## Nominal variant results
+
+The normal provider query describes visible alternatives with their payload types. A Source sum binds by case name and payload, including closed generic Core types. The executable B-tree caller stores the actual replacement result and matches it later. The ticket caller keeps an owning variant across a domain guard. Its failure path settles the active resource before returning to the host. Both inline and shared exports exercise these paths. [Sources and replay](tests/libraries/variant-results/)

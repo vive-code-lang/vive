@@ -1,0 +1,13 @@
+module tree;
+domain Key = 0..255;
+domain Score = 0..511;
+sum Replacement { Inserted, Displaced(Key), Refused(Key) }
+replace_key(resident:Key, candidate:Key) -> Replacement;
+pub score(first:Key, next:Key) -> Score {
+  result := replace_key(first,next);
+  match result {
+    Inserted => { return 0; }
+    Displaced(key) => { return Score(key)+1; }
+    Refused(key) => { return Score(key)+256; }
+  }
+}

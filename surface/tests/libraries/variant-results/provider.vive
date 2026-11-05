@@ -1,0 +1,45 @@
+import ../../../../core/std/btree_set.vive
+
+# Real collection result, including a displaced key when both inputs compare equal.
+proc replace_key in resident:word candidate:word choice?:BTreeSetReplace<word> ok = choice err =
+  locals set:BTreeSet<word> first:word next:word
+  call btree_set_init<word> set 4 ?
+  set first resident
+  call btree_set_try_insert<word> set first else failed
+  set next candidate
+  call btree_set_replace<word> set next choice else failed
+  drop set
+  return ok
+failed:
+  drop set
+  return err
+end
+
+resource Ticket storage:owner
+sealed variant Delivery = Empty | Granted ticket:Ticket | Denied reason:word
+
+proc issue in mode:word number:word result?:Delivery ok = result err =
+  locals storage:owner ticket:Ticket reason:word
+  eq mode 0 -> empty make
+make:
+  eq mode 1 else denied
+  owner.from storage number else denied
+  pack ticket storage
+  return result Granted ticket
+empty:
+  return result Empty
+denied:
+  set reason 7
+  return result Denied reason
+end
+
+proc settle in ticket:Ticket value?:word ok value err -
+  locals storage:owner
+  unpack ticket storage
+  owner.load value storage 0 else failed
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end

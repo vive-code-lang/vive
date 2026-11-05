@@ -73,10 +73,27 @@ class Checked:
         from .operation_units import prepare
         prepare(self, parser)
         self.prepare_core_instances()
+        self.variant_providers, self.variant_bindings = {}, {}
+        self.variant_types = set()
+        if library is not None:
+            resources = {name: self.resource_core_names.get(name, name) for name in self.resources}
+            for fn in self.functions.values():
+                if fn.body is not None or fn.core_target is not None or not isinstance(fn.result, str):
+                    continue
+                outcome = self.sums.get(fn.result)
+                if outcome is None:
+                    continue
+                try:
+                    plan = library.variant_call(fn.name, [arg.text for arg, _ in fn.params], outcome, resources)
+                except ValueError as error:
+                    fail('S_LIBRARY', str(error), fn.token)
+                if plan is not None:
+                    self.variant_providers[fn.name] = plan
+                    self.variant_types.add(outcome)
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
-            if self.owns(kind):
+            if self.owns(kind) and kind not in self.variant_types:
                 # The owner binder transports one scalar beside the owner.
                 # Wider copyable sums must not silently widen that contract.
                 if any(len(fields) > 2 for _, fields in kind.variants()):
@@ -93,11 +110,13 @@ class Checked:
         for fn in self.functions.values():
             owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
             owner_sum = self.sums.get(fn.result) if isinstance(fn.result, str) else None
-            transition = owner_sum is not None and self.owns(owner_sum)
+            transition = owner_sum is not None and self.owns(owner_sum) and fn.name not in self.variant_providers
             if owner_result:
                 if fn.body is not None or fn.public:
                     fail('S_RESOURCE', 'owner results require a private acquisition prototype', fn.token)
                 self.scalar_type(fn.result.err, fn.token)
+            elif owner_sum in self.variant_types and self.owns(owner_sum) and fn.name not in self.variant_providers:
+                fail('S_RESOURCE', 'an owning variant result requires a private typed provider', fn.token)
             elif transition:
                 if fn.body is not None or fn.public:
                     fail('S_RESOURCE', 'owner outcomes require a private Core transition prototype', fn.token)
@@ -117,7 +136,10 @@ class Checked:
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
-                    fn.parameter_types.append(self.named_type(annotation, kind))
+                    value_type = self.named_type(annotation, kind)
+                    if self.owns(value_type.root().name):
+                        fail('S_RESOURCE', 'an owning alternative must be matched before crossing a word-valued helper boundary', param)
+                    fn.parameter_types.append(value_type)
                 elif kind and kind.text in self.resources:
                     if kind.text in self.operation_roots:
                         if fn.public or mode != 'view':
@@ -145,14 +167,20 @@ class Checked:
                     continue
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
-                structured = (library is not None and library.experimental_word_outcomes and
-                              isinstance(fn.result, SumType) and not transition)
+                structured = library is not None and isinstance(fn.result, SumType) and not transition
                 if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition or structured):
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
                 try:
                     parameters = [token.text for token, _ in fn.params]
                     instance = self.core_instances.get(fn.name)
+                    if fn.name in self.variant_providers:
+                        if owners or any(is_readonly_type(self,k.root().name) for k in fn.parameter_types):
+                            fail('S_LIBRARY', 'nominal variant calls take retained scalar inputs', fn.token)
+                        self.externals[fn.name] = self.variant_providers[fn.name]
+                        continue
                     if structured:
+                        if not library.experimental_word_outcomes:
+                            fail('S_LIBRARY', 'expected a checked Core variant result', fn.token)
                         if (owners or instance or set(dict(fn.result.variants())) != {'Ok', 'Err'} or
                                 any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types)):
                             fail('S_LIBRARY', 'structured word calls require scalar inputs and exactly Ok/Err alternatives', fn.token)
@@ -288,7 +316,7 @@ class Checked:
 
     def named_type(self, name, token):
         resolved = self.sums.get(name, name) if isinstance(name, str) else name
-        if self.owns(resolved):
+        if self.owns(resolved) and resolved not in self.variant_types:
             fail('S_RESOURCE', 'owner outcomes require a direct match of a private Core transition', token)
         if isinstance(name, ResultType):
             self.scalar_type(name.ok, token); self.scalar_type(name.err, token)
@@ -415,6 +443,8 @@ class Checked:
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
         elif node.kind == 'call' and expected is not None and expected.payloads(node.constructor_name) is not None:
+            if self.owns(expected) and expected in self.variant_types:
+                fail('S_RESOURCE', 'owning alternatives are constructed by their declaring Core provider', node.token)
             payloads = expected.payloads(node.constructor_name)
             if len(node.children) != len(payloads):
                 fail('S_ARITY', f'{node.value} expects {len(payloads)} payloads', node.token)
@@ -434,7 +464,7 @@ class Checked:
                 fail('S_NAME', f'unknown function {node.value}', node.token)
             kind = fn.result
             if isinstance(kind, OutcomeType):
-                if self.owns(kind) and not allow_owner:
+                if self.owns(kind) and not allow_owner and fn.name not in self.variant_providers:
                     fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
                 self.call_arguments(node, fn, scopes)
         else:
@@ -485,6 +515,14 @@ class Checked:
                 else:
                     self.expression(value, scopes)
                 unify(node.binding.type, value.type, node.token); self.stored.append(value)
+                plan = (self.variant_providers.get(value.value) if value.kind == 'call'
+                        else self.variant_bindings.get(value.binding) if value.kind == 'name' else None)
+                if node.kind == 'bind' and plan is not None and (plan.copyable or self.owns(value.type.root().name)):
+                    self.variant_bindings[node.binding] = plan
+                if node.kind == 'assign' and node.binding in self.variant_bindings:
+                    if self.owns(node.binding.type.root().name):
+                        fail('S_RESOURCE', 'an owning alternative must be consumed before replacement', node.token)
+                    self.variant_bindings.pop(node.binding)
                 if node.kind == 'bind':
                     scopes[-1][node.token.text] = node.binding
                     self.current.bindings.append(node.binding)

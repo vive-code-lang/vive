@@ -3,8 +3,9 @@ import re
 
 from .checking import is_byte_type
 from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind
-from .core_calls import OutcomeCall, OwnerCall
+from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
+from . import variant_values
 from .model import OutcomeType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
@@ -197,6 +198,20 @@ class Emitter:
 
     def library_call(self, fn, args, result, token, *, windowed=False):
         plan = self.checked.externals[fn.name]
+        if isinstance(plan, VariantCall):
+            labels = {tag: self.label() for tag, _ in plan.alternatives}
+            done = self.label()
+            self.variant_call(fn, plan, args, result[1:], labels, token)
+            for tag_id, (tag, kinds) in enumerate(plan.alternatives):
+                self.mark(labels[tag])
+                for slot, kind in zip(result[1:], kinds):
+                    self.guard(slot, kind, token)
+                self.emit(f'set {result[0]} {tag_id}', token)
+                for slot in result[1 + len(kinds):]:
+                    self.emit(f'set {slot} 0', token)
+                self.emit(f'jump {done}', token)
+            self.mark(done)
+            return
         if isinstance(plan, OutcomeCall):
             return self.outcome_library_call(fn, plan, args, result, token, windowed=windowed)
         actuals = dict(zip(plan.inputs, args))
@@ -218,6 +233,14 @@ class Emitter:
             self.copy_result(result, (str(tag), value), token)
             self.emit(f'jump {done}', token)
         self.mark(done)
+
+    def variant_call(self, fn, plan, args, payload, labels, token):
+        actuals = dict(zip(plan.inputs, args))
+        for value, kind in zip(args, fn.parameter_types):
+            self.guard(value, kind.root().name, token)
+        inputs = ' '.join(actuals[n] for n in plan.formals if n != plan.result)
+        arms = [' '.join((tag, *payload[:len(kinds)], '->', labels[tag])) for tag, kinds in plan.alternatives]
+        self.emit(f'match call {plan.procedure} {inputs} else {self.trap} with ' + ' | '.join(arms), token)
 
     def outcome_library_call(self, fn, plan, args, result, token, *, windowed=False):
         actuals = dict(zip(plan.inputs, args))
@@ -379,7 +402,10 @@ class Emitter:
 
     def result_value(self, node, env, outputs=None):
         if node.kind == 'name':
-            return env[node.binding]
+            value = env[node.binding]
+            if isinstance(value, variant_values.Stored):
+                return variant_values.words(self, value, node.type.root().name, node.token, outputs)
+            return value
         kind = node.type.root().name
         outputs = outputs or tuple(self.slot() for _ in range(kind.width))
         if node.kind == 'result':
@@ -404,6 +430,9 @@ class Emitter:
         for node in statements:
             token = node.token
             if node.kind in ('bind', 'assign'):
+                if isinstance(env[node.binding], variant_values.Stored):
+                    variant_values.bind(self, env[node.binding], node.children[0], env)
+                    continue
                 if isinstance(node.binding.type.root().name, OutcomeType):
                     outputs = env[node.binding]
                     values = self.result_value(node.children[0], env, outputs)
@@ -448,6 +477,11 @@ class Emitter:
                 if not self.transition_match(node, env, result, returned, loop):
                     return False
             elif node.kind == 'match':
+                falls = variant_values.match(self, node, env, result, returned, loop)
+                if falls is not None:
+                    if not falls:
+                        return False
+                    continue
                 values = self.result_value(node.children[0], env)
                 variants = node.children[0].type.root().name.variants()
                 labels = {name: self.label() for name, _ in variants}
@@ -497,7 +531,8 @@ class Emitter:
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
         parameters = dict(zip(fn.bindings, args))
-        env = {binding: parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
+        env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
+               else parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):

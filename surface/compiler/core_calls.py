@@ -47,6 +47,17 @@ class OutcomeCall(CallPlan):
 
 
 @dataclass(frozen=True)
+class VariantCall(CallPlan):
+    procedure: str
+    inputs: tuple
+    formals: tuple
+    result: str
+    storage: str
+    copyable: bool
+    alternatives: tuple
+
+
+@dataclass(frozen=True)
 class OwnerCall(WordCall):
     owner: str
     nominal: str
@@ -145,6 +156,48 @@ class CoreLibrary:
                         good[0]['name'] if good else None, bad[0]['name'] if bad else None,
                         tuple((f['entry'], f['ok'], f['err']) for f in formals),
                         tuple(None if group else constant for group, constant in zip((good, bad), singletons)))
+
+    def variant_call(self, name, parameters, outcome, resources):
+        """Bind the cases Core actually exposes on a single nominal result."""
+        proc = self.procedure(name)
+        formals = proc['formals']
+        outputs = [f for f in formals if not f['entry']]
+        if len(outputs) != 1 or outputs[0]['ty']['kind'] != 'nominal':
+            return None
+        result = outputs[0]
+        ty = result['ty']
+        nominal = next((r for r in self.interface['nominals'] if r['name'] == ty['name']), None)
+        if nominal is None or not nominal.get('alternatives'):
+            return None
+        if proc['params'] or borrowed(result) or not result['ok'] or result['err']:
+            raise ValueError(f'{name}: a stored alternative requires a concrete success-only result')
+        inputs = [f for f in formals if f['entry']]
+        if (sorted(parameters) != sorted(f['name'] for f in inputs) or
+                any(f['ty'] != {'kind': 'word'} or borrowed(f) or not f['ok'] or not f['err'] for f in inputs)):
+            raise ValueError(f'{name}: the case-returning provider must retain its declared word inputs')
+        args = ty['arguments']
+        bindings = dict(zip(nominal['params'], args, strict=True))
+        schema = dict(outcome.variants())
+        arms = nominal['alternatives']
+        if set(schema) != {arm['name'] for arm in arms}:
+            raise ValueError(f'{name}: the Surface and Core alternatives differ')
+        def spelling(t):
+            if t['kind'] == 'nominal':
+                args = t['arguments']
+                return t['name'] + ('<' + ','.join(map(spelling, args)) + '>' if args else '')
+            if 'element' in t:
+                return t['kind'] + '<' + spelling(t['element']) + '>'
+            return t['kind']
+
+        for arm in arms:
+            fields = [bindings[t['name']] if t['kind'] == 'parameter' else t for t in arm['payload']]
+            expected = [resources.get(kind, 'word') for kind in schema[arm['name']]]
+            if [spelling(t) for t in fields] != expected:
+                raise ValueError(f"{name}: incompatible payload for case {arm['name']}")
+        owners = any(kind in resources for fields in schema.values() for kind in fields)
+        copyable = not owners and {'copy','forget'} <= set(nominal.get('derives', ()))
+        return VariantCall(name, tuple(parameters), tuple(f['name'] for f in formals), result['name'],
+                           spelling(ty), copyable, tuple(schema.items()))
 
     def bind_outcome(self, name, parameters, success_count, error_count):
         """Internal ordinary-word profile; declarations remain Core's authority."""

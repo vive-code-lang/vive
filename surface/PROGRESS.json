@@ -39,7 +39,8 @@
     "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
     "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
     "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending",
-    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants"
+    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants",
+    "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -4569,5 +4570,12 @@
       "surface_python_skipped": 1,
       "isolated_fixture_tests": 59
     }
+  },
+  "nominal_variant_results": {
+    "source": "surface/tests/libraries/variant-results",
+    "receiver": "surface/tests/libraries/variant-results/check.py",
+    "inputs": "retained words",
+    "payloads": "domain-checked words and admitted named resources",
+    "public_abi": "existing scalar word exports"
   }
 }

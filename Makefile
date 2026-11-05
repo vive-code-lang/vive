@@ -92,6 +92,7 @@ test-surface-core:
 	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-scalar.XXXXXX") && \
 	  echo "Scalar report in $$work/report.json" && \
 	  $(PYTHON) surface/tests/cross_layer/integration.py --report "$$work/report.json"
+	$(PYTHON) surface/tests/libraries/variant-results/check.py
 
 # These binding suites consume the same Core C exporter.
 .PHONY: core-native-c
@@ -125,6 +126,7 @@ test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
 	$(PYTHON) core/tests/integration/linked_calls.py
 	$(PYTHON) core/tests/integration/requirements/check.py
+	$(PYTHON) core/tests/integration/place_values/check.py
 
 .PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
 ifeq ($(shell uname -s),Darwin)
