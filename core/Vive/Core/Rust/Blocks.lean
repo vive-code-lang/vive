@@ -40,7 +40,7 @@ private def tableScan (edge : Edge) (pc : Nat) (plan : TableScans.Plan)
 
 /-- Run the same straight-line instructions on one checked array. A short
     view takes the scalar path, including any earlier writes on refusal. -/
-private def readWindow (edge : Edge) (workers : Workers) (schema : List Record) (decl : Proc)
+private def readWindow (edge : Edge) (workers : Workers) (schema : List Record) (values : Values) (decl : Proc)
     (first : Nat) (plan : ReadWindows.Plan) (scalar : String) : Result (String × List Nat) := do
   let mut lines := #[]
   let mut exits := [plan.finish]
@@ -56,7 +56,7 @@ private def readWindow (edge : Edge) (workers : Workers) (schema : List Record) 
     | .test fn left right no =>
       lines := lines.push ("if !(" ++ pred fn left right ++ ") { " ++ edge first no ++ " }")
       exits := no :: exits
-    | .calculate op => lines := lines.push ((← primitive schema decl op) {yes := "", no := ""})
+    | .calculate op => lines := lines.push ((← primitive schema decl values op) {yes := "", no := ""})
   let slice := match plan.base with
     | .lit 0 => s!"v{plan.view}.first_chunk::<{plan.width}>()"
     | base => s!"v{plan.view}.get({arg base} as usize..).and_then(|s| s.first_chunk::<{plan.width}>())"
@@ -157,6 +157,7 @@ structure ReadPlans where
 /-- All block choices belong to one optimized procedure and its calling convention. -/
 structure Emitter where
   schema : List Record
+  values : Values
   plan : Optimizer.Procedure
   workers : Workers
   fn : Function
@@ -174,7 +175,7 @@ def Emitter.original (e : Emitter) (edge : Edge) (pc : Nat) (bounded : Bool) : I
       [yes,no],[.worker name]⟩
   | .step op yes no => do
     let shared := e.fn.table
-    let code := (← primitive e.schema e.plan.proc.decl op) ⟨edge pc yes,edge pc no,shared,bounded,e.plan.bitDemand.read pc,e.plan.bitDemand.branches[pc]?⟩
+    let code := (← primitive e.schema e.plan.proc.decl e.values op) ⟨edge pc yes,edge pc no,shared,bounded,e.plan.bitDemand.read pc,e.plan.bitDemand.branches[pc]?⟩
     let uses := match op with | .lookup .. => shared.toList.map Reference.table | _ => []
     return ⟨code,if op.canTakeFailure then [yes,no] else [yes],uses⟩
 
@@ -194,7 +195,7 @@ def Emitter.block (e : Emitter) (reads : ReadPlans) (edge : Edge) (pc : Nat) (in
       let (code,extra) := tableScan edge pc scan.plan table scan.terminal scalar
       return ⟨code,if scan.terminal then extra else yes :: no :: extra,[.table table]⟩
     if let some window := reads.windows[pc]?.join then
-      let (code,extra) ← readWindow edge e.workers e.schema e.plan.proc.decl pc window scalar
+      let (code,extra) ← readWindow edge e.workers e.schema e.values e.plan.proc.decl pc window scalar
       let uses := window.steps.filterMap fun | .invoke name .. => some (.worker name) | _ => none
       return ⟨code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra,uses⟩
     if e.selected.kindAt? pc == some .equalFields then

@@ -42,7 +42,7 @@ private def fieldOf (p : CheckedProc) (slot : Nat) : Option (Nat × Nat) := do
         if dst == slot then
           if let some old := result then guard (old == (root,field))
           result := some (root,field)
-      else if !(op matches .drop .. | .clear ..) then
+      else if !(op matches .drop .. | .clear .. | .endLoans ..) then
         guard (op.foldOperands true (fun ok role i =>
           ok && (i != slot || role == .read)) (fun ok _ => ok))
   result
@@ -52,7 +52,7 @@ def readsStorageOnly (callReadsOnly : String → Bool) : Instr → Bool
   | .step (.call name ..) .. => callReadsOnly name
   | .step op .. => op matches .set .. | .bin .. | .cmp .. | .select .. |
       .scalar .. | .boolEq .. | .borrow .. | .readRef .. |
-      .load .. | .borrowCell .. | .relateRefs .. | .drop .. | .clear ..
+      .load .. | .borrowCell .. | .relateRefs .. | .drop .. | .clear .. | .endLoans ..
 
 /-- A false zero-test edge must be taken before borrowing the candidate.
 Removing that edge from the reachable CFG checks dominance independently of
@@ -150,7 +150,7 @@ private def refusalFrom (p : CheckedProc) (paths : Paths) (pred mask link seed :
         else if valueOf b == some (.literal 0) then valueOf a else none
       return if (tested == some link && before == pred) || (tested == some mask && before == seed)
         then .established else .unknown
-    | .jump _ | .step (.drop _) .. | .step (.clear _) .. => return .prior src before
+    | .jump _ | .step (.drop _) .. | .step (.clear _) .. | .step (.endLoans _) .. => return .prior src before
     | _ => return .unknown
 
 private def returnEdges (p : CheckedProc) (paths : Paths) (load borrow : Nat) (pred mask link index : SSA.Value) : Bool := Id.run do

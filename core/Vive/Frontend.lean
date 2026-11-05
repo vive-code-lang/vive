@@ -2,6 +2,7 @@ import Vive.Frontend.Capabilities
 import Vive.Frontend.Layouts
 import Vive.Source.Call
 import Vive.Source.Module
+import Vive.Core.Syntax.Variants
 import Vive.Core.Aliases
 import Vive.Core.ByteFields
 import Vive.Core.ByteMap
@@ -98,10 +99,13 @@ private structure RecordSource where
   isResource : Bool
   isHostOwned : Bool
   isHostView : Bool
+  isVariant : Bool
+  openCases : Bool
   mobile : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate, words) := match ln.words with
+    | "sealed" :: "variant" :: ws => (true, "variant" :: ws)
     | "private" :: ws => (true, ws)
     | ws => (false, ws)
   let mobile := words.head? == some "mobile"
@@ -112,7 +116,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   discard <| typeName name
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", mobile⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
@@ -122,6 +126,29 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
     | "paired" :: first :: second :: fields =>
       pure (none, none, some (← identifier first, ← identifier second), fields)
     | tokens => pure (none, none, none, tokens)
+  let (tokens, suffix) := tokens.span (· != "derive")
+  let derives ← suffix.drop 1 |>.mapM fun
+    | "copy" => pure ValueUse.duplicate
+    | "forget" => pure ValueUse.forget
+    | n => throw s!"unknown derived use '{n}'"
+  if !suffix.isEmpty && (derives.isEmpty || derives.eraseDups.length != derives.length) then
+    throw "expected distinct operations after derive"
+  if r.isVariant then
+    let mut cases := []
+    let mut members := []
+    let tokens := if tokens.head? == some "=" then tokens.drop 1 else tokens
+    for words in Syntax.Variants.alternatives tokens do
+      let arm :: payload := words | throw "expected a named alternative"
+      let arm ← identifier arm
+      if cases.any (fun (entry : String × Nat) => entry.1 == arm) then throw s!"duplicate case '{arm}'"
+      let fs ← payload.mapM (slot resolve r.params r.location)
+      distinct "payload field" (fs.map (·.name))
+      unless fs.all (fun f => f.live && f.loanFrom.isNone) do throw "a variant payload must be initialized"
+      members := members ++ fs.map (fun f => {f.toField with name := arm ++ "." ++ f.name})
+      cases := cases ++ [(arm,fs.length)]
+    return {
+      name := r.name, params := r.params, fields := members, cases := cases, derives := derives, openCases := r.openCases
+      origin := r.origin, isPrivate := r.isPrivate, anchor, anchorField, pairedFields }
   let mut fields := #[]
   let mut readable := #[]
   let mut markers : List String := []
@@ -140,24 +167,19 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
-           readableFields := readable.toList, anchor, anchorField, pairedFields, mobile := r.mobile }
+           readableFields := readable.toList, anchor, anchorField, pairedFields, derives, mobile := r.mobile }
 
 private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do
   let (_, spellings) ← nameArg target
   return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
 
-private def appendInstruction (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
+private def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
   | "call" :: target :: args =>
     let before := args.takeWhile fun w => w != "->" && w != "else" && w != "?"
     let binding := Vive.Source.Call.parse before
     let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
-    Syntax.appendCall records p line target args
-  | ["set", dst, src] =>
-    if records.isEmpty then return { p with body := p.body.push ln }
-    if let some (root, fields) := FieldProjection.path? src then
-      FieldProjection.read records p ln root fields dst
-    else pure { p with body := p.body.push ln }
+    Syntax.appendCall p line target args
   | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
@@ -207,6 +229,11 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
 
 private def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
+  | "match" :: "call" :: target :: rest =>
+    return {p with body := p.body.push (← resolveCall resolve p.params {ln with words := "match call" :: target :: rest} target)}
+  | "match" :: value :: arms => Syntax.Variants.matchValue records p ln value arms
+  | "return" :: result :: arm :: fields =>
+    return {p with body := (p.body.push {ln with words := ["inject",result,arm] ++ fields}).push {ln with words := ["return","ok"]}}
   | "parallel" :: rest => appendParallel resolve p ln rest
   | "fork" :: left :: right :: "with" :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
@@ -220,7 +247,7 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
   | "tail" :: name :: args => do
     let yes := s!"tail success {p.body.size}"
     let no := s!"tail refusal {p.body.size}"
-    let q ← appendInstruction resolve records p {ln with words := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
+    let q ← appendInstruction resolve p {ln with words := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
     return {q with labels := q.labels ++ [(yes,q.body.size),(no,q.body.size+1)]
                    body := q.body ++ #[{ln with words := ["return","ok"]},{ln with words := ["return","err"]}]}
   | "tabulate" :: config =>
@@ -239,7 +266,7 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     return { p with locals := p.locals ++ extra }
   | first :: _ =>
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
-    return ← appendInstruction resolve records p ln
+    return ← appendInstruction resolve p ln
   | [] => return p
 
 private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
@@ -283,7 +310,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
         continue
       unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
         throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
-    | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
+    | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
     | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
     | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
     | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
@@ -306,7 +333,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | "private" :: "method" :: name :: sig =>
       doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
     | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
-    | "proc" :: _ | "private" :: "proc" :: _ =>
+    | "proc" :: _ | "policy" :: "proc" :: _ | "private" :: "proc" :: _ =>
       let some p := decl.procedure | throw s!"{loc}: expected a procedure signature"
       if body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
       doc := {doc with procs := doc.procs ++ [{
@@ -321,7 +348,7 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let signature ← raw.frame.elim (problemAt loc (Vive.Source.Signature.parse raw.sig)) pure
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
-  p := {p with cold := raw.cold}
+  p := {p with cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
   if raw.isMethod then return { p with isMethod := true }
   if let some leaf := raw.nativeLeaf then
     return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }

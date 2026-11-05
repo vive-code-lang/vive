@@ -11,8 +11,7 @@ private def copyInputs (d : Proc) (names : List String) : Result Proc := do
   let mut init : Array Line := #[]
   for name in names do
     let some arg := d.args.find? (·.name == name) | throw s!"unknown value parameter '{name}'"
-    unless arg.live && (arg.ty == .word || arg.ty == .boolean || (arg.ty matches .host _)) do
-      throw s!"value parameter '{name}' must be a live word or immutable host value"
+    unless arg.live do throw s!"value parameter '{name}' must be live"
     copies := copies.push { arg with name := copySlot name, live := false }
     init := init.push { location := d.location, words := [if arg.ty == .word then "set" else "copy input", name, incoming name] }
   let retain := fun (exits : List String) => exits ++ names.filter (!exits.contains ·)

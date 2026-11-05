@@ -57,10 +57,52 @@ private theorem observe_sound (fit : Valid view f s) (bound : n ≤ Range.word s
   · exact ⟨minimum,fit.room,fit.lower⟩
   · exact ⟨minimum,fit.room,Margins.write_valid fit.lower (Nat.max_le.mpr ⟨bound,known_lower fit j⟩)⟩
 
+private theorem window_extent (raw : runOp policy s m (.openWindow d src first count) = .ok out)
+    (ok : out.ok = true) : ∃ n, readArg s count = .ok n ∧ n.toNat ≤ Range.extent out.slots d ∧
+      ∀ j, j ≠ d → out.slots[j]? = s[j]? := by
+  obtain ⟨v,_,raw⟩ := Result.bind_ok raw
+  obtain ⟨a,_,raw⟩ := Result.bind_ok raw
+  obtain ⟨n,read,raw⟩ := Result.bind_ok raw
+  dsimp only at raw
+  split at raw
+  · cases raw; contradiction
+  · cases raw
+    refine ⟨n,read,?_,fun j h => Range.set_other d _ j (by simpa using h)⟩
+    by_cases h : d < s.size
+    · simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,Array.set!_eq_setIfInBounds,
+        Array.getElem?_setIfInBounds_self_of_lt h,Except.toOption]
+    · simpa [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,Array.set!_eq_setIfInBounds,
+        Array.getElem?_setIfInBounds_self,h,Except.toOption] using Nat.le_of_lt (UInt64.toNat_lt n)
+
 private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .ok out) :
     Valid view (transfer view op out.ok f) out.slots := by
   have keep := preserve_sound fit (fun j => Range.run_permits (⟨view,j,j⟩ : Range.Rule) raw)
   cases op with
+  | openWindow d src off count =>
+    cases count with
+    | lit n =>
+      simp only [transfer]
+      split
+      · rename_i test
+        obtain ⟨ok,equal⟩ := Bool.and_eq_true_iff.mp test
+        obtain rfl := beq_iff_eq.mp equal
+        obtain ⟨_,read,extent,_⟩ := window_extent raw ok
+        cases read
+        exact ⟨extent,by simp [Margins.Valid],by simp [Margins.Valid]⟩
+      · exact keep
+    | reg i =>
+      simp only [transfer]
+      split
+      · rename_i test
+        obtain ⟨ok,equal,apart⟩ : out.ok = true ∧ d = view ∧ d ≠ i := by simpa [and_assoc] using test
+        subst view
+        obtain ⟨n,read,bound,same⟩ := window_extent raw ok
+        have value := Range.seen read
+        have kept := Range.word_eq (same i (Ne.symm apart))
+        apply assign_sound
+        · exact ⟨Nat.le_trans (known_lower fit i) (by simpa [value] using bound),by simp [Margins.Valid],by simp [Margins.Valid]⟩
+        · simpa [kept,value] using bound
+      · exact keep
   | len d src =>
     simp only [transfer]
     split

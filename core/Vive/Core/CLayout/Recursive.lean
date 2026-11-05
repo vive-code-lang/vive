@@ -37,6 +37,8 @@ private partial def reaches (graph : List (Ty × List Ty)) (target : Ty) : List 
     else reaches graph target ((graph.lookup t).getD [] ++ todo) (t :: seen)
 
 private inductive Part where
+  | arm (path : List Nat) (tag : Nat)
+  | endArm
   | ordinary (ty : Ty) (path : List Nat)
   | descend (target : Nat) (path : List Nat)
 
@@ -45,8 +47,13 @@ private inductive Part where
 private partial def parts (p : Checked) (l : Layout) (stores : List Ty)
     (t : Ty) (path : List Nat) : Result (List Part) := do
   if let some id := stores.idxOf? t then return [.descend id path]
-  if let .named .. := t then
+  if let .named name args := t then
     if (l.hostBinding t).isNone then
+      if let some r := (p.records.find? (·.name == name)).filter (!·.cases.isEmpty) then
+        let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
+          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [i])
+          return if actions.isEmpty then [] else [.arm path tag] ++ actions ++ [.endArm]
+        return arms.flatten
       let fields := (← concreteFields p t).zipIdx.reverse
       return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [i])).flatten
   return if (l.drop t "value").isEmpty then [] else [.ordinary t path]
@@ -126,6 +133,8 @@ private def emitStore (l : Layout) (s : Plan) : List String := Id.run do
   lines := lines ++ ["  " ++ tag ++ " = resume;", name s "next" ++ ":"] ++ nextElement l s
   for (action,i) in s.actions.zipIdx do
     match action with
+    | .arm path active => lines := lines ++ ["  if (" ++ elementPlace l s.elem path ++ ".tag == " ++ toString active ++ ") {"]
+    | .endArm => lines := lines ++ ["  }"]
     | .ordinary t path => lines := lines ++ ["  " ++ l.drop t (elementPlace l s.elem path)]
     | .descend target path =>
       let pc := toString (s.firstTag + i)

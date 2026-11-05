@@ -1,4 +1,5 @@
 import Vive.SystemViewCheck
+import Vive.Core.Check.PlaceState
 import Vive.Core.ValueInputs
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.Operands
@@ -9,7 +10,7 @@ namespace Vive.Core
 open Check
 
 def SlotState.present : SlotState → Option Bool
-  | .vacant => some false | .maybeScalar => none | _ => some true
+  | .vacant => some false | .maybeScalar | .partitioned .. => none | _ => some true
 
 abbrev Check.Live := Array SlotState
 
@@ -19,7 +20,7 @@ private def requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result 
     throw s!"'{(slotAt d i).name}' {reason}"
 
 private def newValue (d : Proc) (s : Live) (i : Nat) : Result Unit := do
-  unless (slotAt d i).ty.isRegister do requireState d s i false
+  unless (slotAt d i).canForget do requireState d s i false
 
 private def readWord (d : Proc) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
@@ -94,8 +95,15 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
       fresh dst
       return mark s dst true
     return s
+  | .endLoans loans => unchanged do
+    let rest := loans.foldl (fun live i => mark live i false) s
+    for i in loans do
+      unless i ≥ d.args.length && (slotAt d i).ty.isLoan do
+        throw "only a local loan may end at its last use"
+      if SlotState.hasLoan rest i then throw s!"'{(slotAt d i).name}' still has a live loan"
+    pure rest
   | .clear src => unchanged do
-    unless (slotAt d src).ty.isRegister do throw "clear requires a non-owning register"
+    unless (slotAt d src).canForget do throw "clear requires a type that permits forgetting"
     available src
     pure (mark s src false)
   | .bank op =>
@@ -122,7 +130,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     unless (slotAt d i).ty == .word do throw "channel receive requires a word destination"
     fresh i; pure (mark s i true)
   | .protocol _ | .choice | .joinStart => pure (s, s)
-  | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
+  | .scalar dst op => unchanged do fresh dst; op.inputs.forM read; pure (mark s dst true)
   | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
   | .divmod q r a b => unchanged do
@@ -147,13 +155,51 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .compactOpen dst src start => unchanged do
     need src; fresh dst; word start; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
-  | .pack dst fields => unchanged do
+  | .inject dst _ fields => unchanged do
     fresh dst; fields.forM need
-    let moved := fields.foldl (fun a i => mark a i false) s
+    let moved := fields.foldl (fun live i => mark live i false) s
+    let target := slotAt d dst
+    let some root := target.loanFrom | return mark moved dst true
+    let parent ← slotIndex d root
+    read parent
+    for i in fields do
+      let ty := (slotAt d i).ty
+      if (ty.scopeRoot? p.records).isSome then
+        ScopedRecords.checkSource s[i]! parent
+      else if ty.isLoan then
+        unless CoveredBy.accepts s [parent] i do throw s!"variant payload must derive from '{root}'"
+    return moved.set! dst (.borrowed parent)
+  | .caseOf src _ fields => unchanged do
+    need src; fields.forM fresh
+    let mut opened := mark s src false
+    for i in fields do
+      let f := slotAt d i
+      if f.ty.isLoan || (f.ty.scopeRoot? p.records).isSome then
+        let some root := (slotAt d src).loanFrom | throw "a borrowed case needs an anchored variant"
+        let parent ← slotIndex d root
+        ScopedRecords.checkSource s[src]! parent
+        if (f.ty.scopeRoot? p.records).isSome then
+          unless f.loanFrom == some root do throw "a stored position must retain its exact view"
+        opened := opened.set! i (← borrowState d s i parent)
+      else opened := mark opened i true
+    return opened
+  | .openWindow dst src first size => unchanged do
+    fresh dst; read src; word first; word size
+    if (slotAt d dst).ty == .mutbytes then available src
+    pure (s.set! dst (← borrowState d s dst src))
+  | .pack dst fields => unchanged do
+    let inplace := partition (slotAt d) dst fields
+    if inplace then
+      unless s[dst]! matches .partitioned .. do newValue d s dst
+      fields.forM read
+    else
+      fresh dst; fields.forM need
+    let moved := fields.foldl (fun a i => mark a i false) (mark s dst false)
     if let some root := (slotAt d dst).loanFrom then
       let parent ← slotIndex d root
       read parent
-      if (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+      let restored := inplace && (s[dst]! matches .partitioned ..)
+      if !restored && (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
         throw "mutable record position requires sole access to its descriptor"
       if let some name := (slotAt d dst).secondView then
         let second ← slotIndex d name
@@ -167,8 +213,18 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
   | .unpack src fields => unchanged do
-    need src; fields.forM fresh
-    let opened := fields.foldl (fun a i => mark a i true) (mark s src false)
+    let inplace := partition (slotAt d) src fields
+    if inplace then
+      read src; fields.forM (newValue d s)
+    else
+      need src; fields.forM fresh
+    let mut state := mark s src false
+    if inplace then
+      if let .named n _ := (slotAt d src).ty then
+        let r ← findRecord p n
+        if r.isResource || r.isScoped then
+          state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
+    let opened := fields.foldl (fun a i => mark a i true) state
     if let some root := (slotAt d src).loanFrom then
       let parent ← slotIndex d root
       if let some name := (slotAt d src).secondView then
@@ -331,7 +387,7 @@ def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
     i := i + 1
   for localSlot in d.locals do
-    unless localSlot.ty.isRegister || localSlot.byteSource.isSome do requireState d s i false
+    unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false
     i := i + 1
 
 end Vive.Core

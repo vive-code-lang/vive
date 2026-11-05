@@ -92,7 +92,8 @@ def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly :
 /-- Only opaque values need a byte transfer. Source/destination vacancy is
     already checked; this operation never interprets T's possibly uninitialized padding. -/
 def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
-  if (l.hostBinding t).isSome then
+  if dst == src then ""
+  else if (l.hostBinding t).isSome then
     "memcpy(&(" ++ dst ++ "), &(" ++ src ++ "), sizeof(" ++ l.ctype t ++ "));"
   else dst ++ " = " ++ src ++ ";"
 
@@ -122,7 +123,9 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
     String.intercalate " " <| members.map fun (name, ty) =>
       scalar ty ("(" ++ left ++ ")." ++ name) ("(" ++ right ++ ")." ++ name)
   match t with
-  | .named .. =>
+  | .named n _ =>
+    if (p.records.find? (·.name == n)).any (!·.cases.isEmpty) then
+      return scalar (l.ctype t) left right
     let fields ← (← concreteFields p t).zipIdx.mapM fun (f,i) =>
       l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
     return String.intercalate " " fields

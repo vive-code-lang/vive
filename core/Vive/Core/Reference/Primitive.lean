@@ -110,6 +110,10 @@ def readLength (slots : Slots) (i : Nat) : Result Nat := do
   | .compact _ cursor | .reference (.compact _ cursor) => return cursor.pending.size
   | _ => throw "reference: expected owned storage"
 
+private def variantAt (slots : Slots) (i : Nat) : Result (Nat × List Value) := do
+  let .record (.word active :: payload) ← liveAt slots i | throw "reference: expected variant"
+  return (active.toNat,payload)
+
 def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
   let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
   return view
@@ -306,6 +310,7 @@ private def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Ef
   return ⟨ok,frame,mem⟩
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+  | .endLoans loans => return ⟨true, loans.foldl (fun state i => state.set! i none) slots, mem⟩
   | .clear i => return ⟨true, slots.set! i none, mem⟩
   | .host h => hostOp slots mem h
   | .boolEq a b => do
@@ -343,6 +348,22 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .drop i => do
     let v ← liveAt slots i
     return ⟨true, slots.set! i none, release v mem⟩
+  | .inject dst tag fields => do
+    let payload ← fields.mapM (liveAt slots)
+    let moved := fields.foldl (fun s i => s.set! i none) slots
+    return ⟨true, moved.set! dst (some (.record (.word tag.toUInt64 :: payload))), mem⟩
+  | .caseOf src tag fields => do
+    let (active,payload) ← variantAt slots src
+    if active != tag then return ⟨false, slots, mem⟩
+    let moved := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i v) (slots.set! src none)
+    return ⟨true,moved,mem⟩
+  | .openWindow dst src atByte count => do
+    let view ← readByteView slots src
+    let off := (← readArg slots atByte).toNat
+    let n := (← readArg slots count).toNat
+    if off + n > view.length then return ⟨false,slots,mem⟩
+    let child := {view with start := if n == 0 then view.start else view.start + off, length := n}
+    return ⟨true,slots.set! dst (some (.byteView child)),mem⟩
   | .pack dst fields => do
     let vs ← fields.mapM (liveAt slots)
     let moved := fields.foldl (fun s i => s.set! i none) slots

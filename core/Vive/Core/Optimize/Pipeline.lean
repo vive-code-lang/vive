@@ -3,6 +3,7 @@ import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
 import Vive.Core.Optimize.Initialization
 import Vive.Core.Optimize.Borrows
+import Vive.Core.Optimize.Variants
 import Vive.Core.Optimize.BitDemand.Calls
 import Vive.Core.Optimize.Loops.Plan
 import Vive.Core.Optimize.Loops.Inputs
@@ -36,6 +37,7 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
   | .full => b.full
 
 structure Procedure extends CallBounds.Worker where
+  caseDecisions : Array (Option Bool) := #[]
   bitDemand : BitDemand.Plan := {}
   callContext : Option ContextCalls.Choice := none
   freshOwners : Initialization.Plan := {}
@@ -96,7 +98,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, bitDemand := demands.getD p.decl.name {},
+    toWorker := w, caseDecisions := Variants.decisions graph.records p, bitDemand := demands.getD p.decl.name {},
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,
     loops,

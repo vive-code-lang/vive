@@ -1,0 +1,195 @@
+record Offset bits:word derive copy forget
+resource Ticket id:word
+record Pair left:owner right:owner
+variant Reply<T> = Empty | Kept value:T | Refused value:T
+
+proc copy_value<T> in value:T copy?:T ok = copy err =
+  dup copy value
+  return ok
+end
+
+private proc offset in bits:word value?:Offset ok bits value err bits
+  locals n:word
+  set n bits
+  pack value n
+  return ok
+end
+
+private proc length in view:ref<owner> n?:word ok = n err =
+  ref.len n view
+  return ok
+end
+
+proc projected in input:word result?:word ok = result err =
+  locals a:owner b:owner pair:Pair old:owner seen:ref<owner> n:word k:word plus:Offset other:Offset
+  owner.from a input ?
+  owner.from b input input else no_b
+  pack pair a b
+  ref.local seen pair.right
+  move pair.left old
+  call length seen n ?
+  owner.len k old
+  move old pair.left
+  call offset input plus ?
+  call copy_value<Offset> plus other ?
+  add result n k
+  drop pair
+  return ok
+no_b:
+  drop a
+  return err
+end
+
+proc held in tag:word value:word result?:word ok = result err =
+  locals payload:word ticket:Ticket reply:Reply<Ticket> other:Ticket
+  set payload value
+  pack ticket payload
+  eq tag 0 -> refuse keep
+refuse:
+  inject reply Refused ticket
+  jump next
+keep:
+  inject reply Kept ticket
+next:
+  match reply Empty -> empty | Kept other -> kept | Refused other -> refused
+kept:
+  unpack other payload
+  add result payload 1
+  return ok
+refused:
+  unpack other result
+  return ok
+empty:
+  set result 0
+  return ok
+end
+
+proc read_field in input:bytes start:word output?:word ok = output err =
+  locals part:bytes
+  bytes.window part input start 4 ?
+  bytes.read output part 0 u32le ?
+  return ok
+end
+
+record Point x:word y:word
+sealed variant Found anchored Point = Missing | Present field:ref<word>
+
+private proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
+  locals x:ref<word>
+  ref.local x point.x
+  return choice Present x
+end
+
+proc recovered_loan in point:ref<Point> x?:ref<word>@point ok = x err =
+  locals choice:Found@point
+  call find_x point choice ?
+  match choice Missing -> absent | Present x -> present
+present: return ok
+absent: return err
+end
+
+proc immediate_loan in point:ref<Point> x?:ref<word>@point ok = x err =
+  match call find_x point with Missing -> absent | Present x -> present
+present: return ok
+absent: return err
+end
+
+proc whole_then_field in word:word answer?:word ok = answer err =
+  locals p:Point x:word y:word whole:ref<Point> seen:ref<word>
+  set x word
+  set y 1
+  pack p x y
+  ref.local whole p
+  ref.local seen whole.x
+  ref.word answer seen
+  add p.y p.y 3
+  drop p
+  return ok
+end
+
+proc read_sized in input:bytes start:word size:word output?:word ok = output err =
+  locals part:bytes
+  le 4 size else invalid
+  bytes.window part input start size ?
+  bytes.read output part 0 u32le ?
+  return ok
+invalid: return err
+end
+
+private proc assemble in seed:word mode:word pair?:Pair ok = pair err =
+  owner.from pair.left seed ?
+  eq mode 0 else decline
+  owner.from pair.right seed seed else decline
+  return ok
+decline:
+  drop pair.left
+  return err
+end
+
+proc staged in seed:word mode:word size?:word ok = size err =
+  locals pair:Pair
+  call assemble seed mode pair ?
+  call length pair.right size ?
+  drop pair
+  return ok
+end
+
+record Envelope point:Point
+
+proc nested_loan in envelope:ref<Envelope> x?:ref<word>@envelope ok = x err =
+  match call find_x envelope.point with Missing -> absent | Present x -> present
+present: return ok
+absent: return err
+end
+
+proc rebound_window in input:bytes start:word count:word output?:word ok = output err =
+  locals part:bytes first:word
+  bytes.window part input start 4 ?
+  bytes.read first part 0 u32le ?
+  bytes.window part input start count ?
+  bytes.read output part 0 u32le ?
+  add output output first
+  return ok
+end
+
+variant Chain = Empty | Branch children:slots<Chain> | Leaf payload:owner
+
+proc release_chain in depth:word out?:word ok = out err =
+  locals tree:Chain children:slots<Chain> payload:owner n:word
+  owner.from payload depth ?
+  inject tree Leaf payload
+  set n depth
+loop:
+  eq n 0 -> done grow
+grow:
+  slots.init children 1 else refused
+  slots.put children 0 tree else unused
+  inject tree Branch children
+  sub n n 1
+  jump loop
+done:
+  drop tree
+  set out depth
+  return ok
+unused:
+  drop children
+refused:
+  drop tree
+  return err
+end
+
+proc read_held_field in n:word out?:word ok = out err =
+  locals p:Point point:ref<Point> x:word y:word field:ref<word>
+  set x n
+  set y 0
+  pack p x y
+  ref.local point p
+  match call find_x point with Missing -> absent | Present field -> present
+present:
+  ref.word out field
+  drop p
+  return ok
+absent:
+  drop p
+  return err
+end

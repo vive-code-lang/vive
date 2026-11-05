@@ -11,13 +11,15 @@ structure CheckedProc where
   unwind : Array (List Nat) := #[]
   /-- Bit i records that slot i is occupied on entry to the block. -/
   occupied : Array Nat := #[]
+  /-- Instructions that implicitly discard a value whose permission depends on type arguments. -/
+  implicitForgets : List (Nat × Ty) := []
   deriving Repr, Inhabited
 /-- The checked frame allocation, shared by executable semantics and native targets. -/
 @[inline] def CheckedProc.code (p : CheckedProc) := p.graph.frame
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨decl, SSA.build decl code calls, unwind, occupied⟩
+  ⟨decl, SSA.build decl code calls, unwind, occupied, []⟩
 
 /-- A control-flow or operand edit creates a new graph with new SSA bindings.
     Certificates remain indexed by the exact checked procedure they describe. -/

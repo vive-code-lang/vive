@@ -85,6 +85,7 @@ inductive Operation (Slot Word : Type) where
   | protocol (op : Vive.Std.ProtocolOp Slot)
   | bank (op : IR.BankOp Slot Word)
   | clear (slot : Slot)
+  | endLoans (loans : List Slot)
   | choice
   | scalar (dst : Slot) (instr : ScalarOp Slot Word)
   | set (dst : Slot) (a : Word)
@@ -99,6 +100,8 @@ inductive Operation (Slot Word : Type) where
   | drop (i : Slot)
   | pack (dst : Slot) (fields : List Slot)
   | unpack (src : Slot) (fields : List Slot)
+  | inject (dst : Slot) (tag : Nat) (fields : List Slot)
+  | caseOf (src : Slot) (tag : Nat) (fields : List Slot)
   | alloc (dst : Slot) (size : Word)
   | fromWords (dst : Slot) (values : List Word)
   | store (owner : Slot) (index val : Word)
@@ -108,6 +111,7 @@ inductive Operation (Slot Word : Type) where
   | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
   | octetFind (dst view needle : Slot) (reverse : Bool)
   | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
+  | openWindow (dst source : Slot) (start count : Word)
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
   | equalWordSlices (dst left right : Slot)
@@ -147,12 +151,12 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
 
 /-- Only these operations require the source to name both continuations. -/
 def Operation.mayFail : Op → Bool
-  | .boolEq .. => true
+  | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true

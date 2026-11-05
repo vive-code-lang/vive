@@ -7,6 +7,15 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
     let name := l.ctype t
     return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
       s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
+  let .named n args := t | throw "expected nominal type"
+  let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
+  if !record.cases.isEmpty then
+    let arms := record.cases.zipIdx.filterMap fun (_,tag) =>
+      let fields := (record.caseFields args tag).map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
+      if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
+    let tagType := if record.cases.length ≤ 256 then "uint8_t" else if record.cases.length ≤ 65536 then "uint16_t" else "size_t"
+    let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
+    return "typedef struct { " ++ tagType ++ " tag;" ++ union ++ "\n} " ++ l.ctype t ++ ";"
   let fields := (← concreteFields p t).zipIdx.map fun (f,i) =>
     "  " ++ l.ctype f.ty ++ " f" ++ toString i ++ ";"
   return "typedef struct {\n" ++ String.intercalate "\n"
@@ -19,11 +28,19 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
   if let some plan := ps.find? (·.ty == t) then
     return dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }"
   let body ← match t with
-    | .named .. => do
-      let fields ← concreteFields p t
-      pure <| fields.zipIdx.reverse.filterMap fun (f,i) =>
-        let d := l.drop f.ty ("p->f" ++ toString i)
-        if d.isEmpty then none else some d
+    | .named n args => do
+      let some r := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
+      if !r.cases.isEmpty then
+        let arms := r.cases.zipIdx.filterMap fun (_,tag) =>
+          let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->f" ++ toString i)
+          let body := String.intercalate " " (ds.filter (!·.isEmpty))
+          if body.isEmpty then none else some (s!"case {tag}: {body} break;")
+        pure (if arms.isEmpty then [] else ["switch (p->tag) { " ++ String.intercalate " " arms ++ " }"])
+      else
+        let fields ← concreteFields p t
+        pure <| fields.zipIdx.reverse.filterMap fun (f,i) =>
+          let d := l.drop f.ty ("p->f" ++ toString i)
+          if d.isEmpty then none else some d
     | .buf e =>
       let d := l.drop e (l.typedCell e "(*p)" "--p->len")
       pure <| (if d.isEmpty then [] else ["while (p->len) { " ++ d ++ " }"]) ++ [l.storeFree e false "p"]

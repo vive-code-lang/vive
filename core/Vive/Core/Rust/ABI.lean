@@ -40,19 +40,20 @@ def call (workers : Workers) (name : String) (args : List Nat)
     if narrowed j || (args.drop (j+1)).contains i then none else some s!"v{i} = r{j};"
   return String.intercalate " " (children ++ invoke :: writes)
 
-def argumentTypes (decl : Proc) : Result (List String) := do
-  unless decl.locals.all (fun s => s.ty == .word || s.ty == .boolean || (s.ty matches .host _) || s.byteSource.isSome) do
+def argumentTypes (decl : Proc) (values : Values) : Result (List String) := do
+  unless decl.locals.all (fun s => s.ty == .word || s.ty == .boolean || (s.ty matches .host _) || s.ty == .bytes || values.types.contains s.ty) do
     throw "borrowed Rust export needs word or initialized immutable byte locals"
   decl.args.mapM fun s => match s.ty with
     | .boolean => pure "bool"
     | .word => pure "u64"
     | .host h => pure (HostView.Rust.ty h)
+    | t@(.named ..) => if values.types.contains t then pure (values.name t) else throw "unsupported Rust argument"
     | .owner => do
       unless s.live && decl.liveOnExit true s && decl.liveOnExit false s do
         throw "borrowed Rust workers must retain an incoming owner on both exits"
       return "&'call [u64]"
     | .bytes | .span => do
-      unless s.live do throw "borrowed Rust workers need live view inputs"
+      unless s.live || (s.ty == .bytes && s.loanFrom.isSome) do throw "borrowed Rust workers need a live input or rooted byte result"
       return if s.ty == .bytes then "&'call [u8]" else "&'call [u64]"
     | _ => throw "borrowed Rust export takes words and shared word or byte views"
 
@@ -119,15 +120,17 @@ def Function.signature (fn : Function) (decl : Proc) (types : List String) (sche
   name ++ (if generic then "<'call,H:Host>(" else "<'call>(") ++ String.intercalate ", " formals ++ ") -> " ++ ty ++
     (if generic then HostView.Rust.bounds schema else "") ++ " {"
 
-def Function.locals (fn : Function) (decl : Proc) : List String :=
+def Function.locals (fn : Function) (decl : Proc) (values : Values) : List String :=
   decl.slots.zipIdx.filterMap fun (s,i) =>
     if i < decl.args.length && s.live then
       if s.ty.isHostBorrow && (fn matches .entry ..) then some s!"let mut v{i} = Some(v{i});" else none
+    else if values.types.contains s.ty then some s!"let mut v{i}: {values.name s.ty} = Default::default();"
     else if s.ty == .boolean then some s!"let mut v{i} = false;"
     else if let .host h := s.ty then some s!"let mut v{i}: Option<{HostView.Rust.ty h}> = None;"
     else if let some literal := s.byteLiteral then
       some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
     else if let some (.input src) := s.byteSource then some s!"let v{i}: &[u8] = v{src};"
+    else if s.ty == .bytes then some s!"let mut v{i}: &'call [u8] = &[];"
     else some s!"let mut v{i}: u64 = 0;"
 
 def Function.table : Function → Option String

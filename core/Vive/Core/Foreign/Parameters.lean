@@ -15,7 +15,7 @@ def recordOutput? (records : List Record) (d : Proc) (s : Slot) : Option (List S
   let .named name [] := s.ty | none
   guard (d.foreignMode == .localCall && d.isFreshSuccessResult s)
   let r ← records.find? (·.name == name)
-  guard (r.canOpenFrom (some d.origin) && !r.isResource && r.params.isEmpty &&
+  guard (r.canOpenFrom (some d.origin) && r.cases.isEmpty && !r.isResource && r.params.isEmpty &&
     r.anchor.isNone && r.anchorField.isNone && r.pairedFields.isNone &&
     !r.fields.isEmpty && r.fields.all (·.ty == .word))
   return r.fields.map (·.name)

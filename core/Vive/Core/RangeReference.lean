@@ -240,13 +240,34 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case move src dst =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_pair_other src dst _ _
-  case pack dst fields =>
+  case endLoans fields =>
+    cases raw; cases known
+    exact moved_other s _
+  case openWindow d src off count =>
+    obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+    obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+    obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+    dsimp only at raw
+    split at raw <;> cases raw <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
+  case caseOf src tag fields =>
+    obtain ⟨⟨active,payload⟩,_,raw⟩ := Result.bind_ok raw
+    dsimp only at raw
+    split at raw <;> cases raw <;> cases known
+    · exact fun _ _ => rfl
+    · intro i outside
+      simp only [if_true,List.mem_cons,not_or] at outside
+      rw [assigned_other, set_other src none i (by simpa using outside.1)]
+      intro pair member equal
+      exact outside.2 (equal ▸ (List.of_mem_zip member).1)
+  case pack dst fields | inject dst _ fields =>
     obtain ⟨values,_,done⟩ := Result.bind_ok raw
     cases done; cases known
     intro i outside
     simp only [List.mem_cons,not_or] at outside
     rw [set_other dst _ i (by simpa using outside.1)]
-    exact moved_other s fields i outside.2
+    exact moved_other s _ i outside.2
   case unpack src fields =>
     obtain ⟨value,_,done⟩ := Result.bind_ok raw
     cases value <;> try contradiction

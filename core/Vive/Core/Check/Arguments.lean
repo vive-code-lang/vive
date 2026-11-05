@@ -64,7 +64,7 @@ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
 def Proc.positionUses (d : Proc) (root : String) : Bool :=
   d.args.any fun s =>
-    (s.loanFrom == some root || s.secondView == some root || s.otherOrigins.contains root) &&
+    !s.ty.isByteView && (s.loanFrom == some root || s.secondView == some root || s.otherOrigins.contains root) &&
       (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
@@ -156,7 +156,9 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
   let actuals ← match inferredActuals with
     | some actuals => pure actuals
     | none => readActuals ()
-  for ((i,_), formal) in actuals.zip callee.args do
+  for ((i,window), formal) in actuals.zip callee.args do
+    if !formal.live && formal.ty.isByteView then
+      unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"
     let actual := (slotAt d i).brand
     let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
     unless actual == formal.brand || (d.origin == callee.origin && owned actual && owned formal.brand) do

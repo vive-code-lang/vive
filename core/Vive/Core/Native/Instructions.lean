@@ -240,7 +240,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if writes.isEmpty then return proceed (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       proceed "d != 0" (String.intercalate " " writes) ++ " }"
-  | .clear _ => return go yes
+  | .clear _ | .endLoans _ => return go yes
   | .bank op =>
     match op with
     | .save i value => return success s!"vive_save({e.bank i}, {a value});"
@@ -284,6 +284,26 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .drop i =>
     let type ← e.typeAt i
     return success (e.layout.drop type (r i))
+  | .inject dst tag fields | .caseOf dst tag fields =>
+    let .named name args ← e.typeAt dst | throw "expected variant"
+    let some variant := e.graph.records.find? (·.name == name) | throw s!"unknown variant '{name}'"
+    let injecting := op matches .inject ..
+    let copies ← (fields.zip (variant.caseFields args tag)).mapM fun (i,(f,j)) => do
+      let member := r dst ++ ".f" ++ toString j
+      return if injecting then e.layout.transfer f.ty member (r i) else e.layout.transfer f.ty (r i) member
+    let body := String.intercalate " " copies
+    let active := r dst ++ ".tag"
+    return if injecting then success (active ++ " = " ++ toString tag ++ "; " ++ body)
+      else match e.caseDecisions[pc]?.join with
+        | some true => success body
+        | some false => go no
+        | none => guarded (active ++ " == " ++ toString tag) body
+  | .openWindow dst src start count =>
+    let parent := r src
+    let off := a start
+    let n := a count
+    let fit := s!"{off} <= {parent}.len && {n} <= {parent}.len - {off}"
+    return guarded fit (s!"{r dst}.data = {n} ? {parent}.data + (size_t){off} : {parent}.data; {r dst}.len = (size_t){n};")
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do

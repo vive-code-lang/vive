@@ -110,7 +110,7 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame) (saved
     return cannot discard an owning local that was left live. -/
 theorem local_not_carried {slot : Slot} {j : Nat} (d : Proc) (live : Check.Live) (vals : Slots) (select : Inventory → Prop)
     (accepted : Check.checkReturn d live ok = .ok ()) (declared : d.locals[j]? = some slot)
-    (ordinary : slot.ty.isRegister = false) (literal : slot.byteSource.isSome = false)
+    (ordinary : slot.canForget = false) (literal : slot.byteSource.isSome = false)
     (vacancies : ∀ (i : Nat), live[i]! = SlotState.vacant → vals[i]?.join = none) :
     ¬Carries select vals (d.args.length + j) := by
   have vacant := Check.ReturnAdmission.local_vacant d live ok accepted declared ordinary literal

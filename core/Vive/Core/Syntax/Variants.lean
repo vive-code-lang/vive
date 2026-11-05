@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
+import Vive.Source.Signature
+
+namespace Vive.Core.Syntax.Variants
+
+def alternatives (words : List String) : List (List String) :=
+  words.foldr (fun token groups => match token,groups with
+    | "|", rest => [] :: rest
+    | s, arm :: rest => (s :: arm) :: rest
+    | s, [] => [[s]]) [[]]
+
+/-- Each selected arm moves only its payload into the caller's places. The
+    final miss is unreachable for a value constructed by any declared case. -/
+def matchValue (records : List Record) (p : Proc) (line : Line) (name : String)
+    (words : List String) : Result Proc := do
+  let some s := p.slots.find? (·.name == name) | throw s!"unknown variant slot '{name}'"
+  let .named n _ := s.ty | throw s!"'{name}' must name a variant"
+  let some r := records.find? (·.name == n) | throw s!"unknown variant '{n}'"
+  let arms ← (alternatives words).mapM fun arm => do
+    let (pattern,targets) ← Vive.Source.splitClause "->" arm
+    let tag :: payload := pattern | throw "expected a case name"
+    let [label] := targets | throw "each variant case requires one continuation"
+    return (tag,payload,label)
+  let tags := arms.map Prod.fst
+  unless !r.cases.isEmpty && tags.length == r.cases.length && r.cases.all (fun c => tags.contains c.1) do
+    throw s!"match '{n}' must name every case exactly once"
+  let base := p.body.size
+  let label := fun i => s!"case of {name} ({base},{i})"
+  let mut proc := p
+  for ((tag,payload,hit),i) in arms.zipIdx do
+    let miss := label (min (i+1) (arms.length-1))
+    proc := {proc with
+      labels := (label i,proc.body.size) :: proc.labels
+      body := proc.body.push {line with words := ["case",name,tag] ++ payload ++ ["->",hit,miss]} }
+  return proc
+
+end Vive.Core.Syntax.Variants

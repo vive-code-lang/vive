@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.HostView.Rust
 import Vive.Core.IR.Operation
+import Vive.Core.Rust.Values
 import Vive.Core.Optimize.BitDemand
 
 /-! Checked word and read-only byte operations supported by the safe Rust target. -/
@@ -63,14 +64,34 @@ private def Continuations.branch (k : Continuations) (cond : String) :=
 private def unsupported := "borrowed Rust export needs read-only byte and word operations"
 
 /-- The host profile admits exactly the primitives with a safe Rust lowering. -/
-def primitive (schema : List Record) (decl : Proc) : Op → Result (Continuations → String)
+def primitive (schema : List Record) (decl : Proc) (values : Values) : Op → Result (Continuations → String)
   | .host op => pure fun k => HostView.Rust.operation schema decl arg op k.next k.branch k.yes k.no k.bounded
   | .boolEq a b => pure fun k => k.branch s!"v{a} == v{b}"
   | .scalar d (.copy src) => pure fun k => k.next s!"v{d} = v{src};"
+  | .scalar dst (.project root path) =>
+    if path.indirect then throw unsupported else
+      let source := path.fieldsRev.foldr (fun i base => s!"{base}.f{i}") s!"v{root}"
+      pure fun k => k.next s!"v{dst} = {source};"
+  | .pack dst fields =>
+    let fs := fields.zipIdx.map fun (i,j) => s!"f{j}: v{i}"
+    pure fun k => k.next (s!"v{dst} = {values.name decl.slots[dst]!.ty}" ++ " { " ++ String.intercalate ", " fs ++ " };")
+  | .unpack src fields => pure fun k =>
+    k.next (String.intercalate " " (fields.zipIdx.map fun (i,j) => s!"v{i} = v{src}.f{j};"))
+  | .inject dst tag fields => pure fun k =>
+    k.next (s!"v{dst} = {values.name decl.slots[dst]!.ty}::C{tag}(" ++ String.intercalate ", " (fields.map fun i => s!"v{i}") ++ ");")
+  | .caseOf src tag fields => pure fun k =>
+    let names := fields.zipIdx.map fun (_,j) => s!"p{j}"
+    let assign := String.intercalate " " ((fields.zip names).map fun (i,n) => s!"v{i} = {n};")
+    "if let " ++ values.name decl.slots[src]!.ty ++ s!"::C{tag}(" ++ String.intercalate ", " names ++
+      s!") = v{src} " ++ "{ " ++ k.next assign ++ " } " ++ k.no
   | .scalar d (.boolSet value) => pure fun k => k.next s!"v{d} = {value};"
   | .scalar d (.boolXor a b) => pure fun k => k.next s!"v{d} = v{a} ^ v{b};"
   | .scalar d (.wordOfBool src) => pure fun k => k.next s!"v{d} = u64::from(v{src});"
-  | .clear _ => pure (·.yes)
+  | .clear _ | .endLoans _ => pure (·.yes)
+  | .openWindow dst src start count => pure fun k =>
+    let range := s!"usize::try_from({arg start}).ok().zip(usize::try_from({arg count}).ok()).and_then(|(off, n)| v{src}.get(off..)?.get(..n))"
+    "if let Some(child) = " ++ range ++ " { " ++ k.next (s!"v{dst} = if child.is_empty() " ++
+      ("{ &v" ++ toString src ++ "[..0] } else { child };")) ++ " } " ++ k.no
   | .set dst a => pure fun k => k.next s!"v{dst} = {arg a};"
   | .bin f dst a b => pure fun k => k.next s!"v{dst} = {binary f a b};"
   | .cmp f a b => pure fun k => k.decision.elim (k.branch (pred f a b)) (fun take => if take then k.yes else k.no)
