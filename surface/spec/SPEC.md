@@ -2270,8 +2270,11 @@ The [finite replay](../tests/projection-catalog/README.md) at matching source/Co
 tools `7856338a35da40cf8fd55fe1b848b29c2759f520` passes the 13 frozen histories
 in group and explicit-prototype forms: 52 Reference/104 native observations,
 373 actors and 1,545 Git guards. All 56 Rust executable outputs were retired.
-Complete tool/edit checks, observed getter traces and cost measurement remain
-separate; these finite observations establish no universal native theorem.
+The two frozen public-tool histories separately pass 21 actors/125 guards at
+Source `a329020d1` and actual Core build `e69828444`: provider-comment stale
+edit refusal without Source changes, and unreachable imported-resource refusal.
+Broader tool/edit checks, observed getter traces and complete cost measurement
+remain separate; these finite observations establish no universal native theorem.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

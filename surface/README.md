@@ -54,9 +54,12 @@ The bounded [scalar pattern-binding trial](tests/pattern-bindings/CONTRACT.md)
 adds `Ok(n) := helper() else { return Err(0); }` for explicit early-exit policy
 without a dummy initializer. The selected scalar names enter the enclosing block.
 It excludes owning/VariantCall alternatives and composition with `using` failure
-scopes. The finite scalar Reference/native and Source refusal gates pass;
-provider-produced payloads, observable call counts, tool edits and cost gates
-remain open. Try [the small example](spec/examples/pattern-bindings.vive).
+scopes. The finite scalar Reference/native and Source refusal gates pass.
+Separate provider checks and the
+[six-arm ordering experiment](tests/host-ordering/algorithm/ablation/README.md)
+exercise bindings alongside module reuse. Complete paired source costs still
+exceed the compact Core control; observable call counts, broader tool edits and
+whole-agent gates remain open. Try [the small example](spec/examples/pattern-bindings.vive).
 
 Private owner transitions can consume a live resource and return a held resource on either ordinary exit. Match it immediately and handle its terminal duty explicitly; see the [transition guide](tests/transitions/outcomes/README.md). A refused call can also bind its retained input to a fresh arm name; see the [retained-input guide](tests/transitions/retained/README.md). Owning outcomes are not copyable helper values or public parameters.
 
@@ -132,7 +135,14 @@ see the [real-file loop corpus](tests/resources/loops/README.md).
 | [Testing](TESTING.md) | Independent oracles and required Surface-to-Core-to-native integration |
 | [Resume development](STATE.md) | Crash recovery and durable checkpoint procedure |
 
-The [first executable checkpoint](PLAN.md#first-executable-checkpoint) has scalar behavior and real Core/native integration evidence. The separate [bounded host connector](tests/host-ordering/README.md) now qualifies explicit whole inputs through runtime, editor/provider freshness, product preservation and mutation controls. It forwards existing provider behavior; Source-authored ordering and complete costs remain open, alongside richer values, broader resource/concurrency and scoped traversal. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+The [first executable checkpoint](PLAN.md#first-executable-checkpoint) has scalar behavior and real Core/native integration evidence. The separate [bounded host connector](tests/host-ordering/README.md) qualifies explicit whole inputs through runtime, editor/provider freshness, product preservation and mutation controls. The [Source-owned ordering policy](tests/host-ordering/algorithm/ablation/README.md) also passes independent behavior controls; its complete token comparison remains negative. Richer values, broader resource/concurrency and scoped traversal remain open. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+
+Private [checked projection groups](tests/projection-catalog/README.md) now reuse
+physical getter signatures from fresh Core metadata while retaining explicit
+Source domains, outcomes and payload guards. The group and exact-prototype forms
+pass the frozen 13-history Reference/native replay; two separate frozen public
+tool histories pass stale-provider and unreachable-import refusals. Broader
+signature shapes, editor/context qualification and cost measurement stay separate.
 
 Private scalar helpers can infer parameter contracts. Ordinary public declarations stay explicit; static forwarding reuses one imported closed contract. The [six-task source probe](authoring/README.md) measures the current syntax against handwritten Core; it remains below the required minimum and does not measure whole-agent cost.
 

@@ -47,11 +47,24 @@ reviewed `399b92509` boundary. Context retains group origins without an editable
 synthetic body. These are finite functional results, not native correctness,
 purity, performance, binary-size or complete-token acceptance.
 
-No source/HEAD guard is active. Root owns archives, specs, status and publication.
-A separate agent prepares only the two frozen tool/freshness histories; another
-reviews actual raw evidence read-only. Complete tool/edit qualification and cost
-measurement remain next. Preserve the previous negative complete-scope result,
-all independent controls and broader resource/concurrency/whole-agent gates.
+The two frozen public-tool histories separately pass at Source `a329020d1` /
+actual Core `e69828444`: 21 actors/125 guards, four provider admissions/four
+snapshots, two checks/four APIs/three inspections, one `E_STALE` and one
+whole-graph `S_VIEW`. The provider comment changes edit identity while preserving
+API; stale apply preserves exact Source bytes, modes and inventory. No native
+or Reference code runs. Nine synthetic and three retained tool groups pass
+normal and optimized Python. Broader editor/context qualification stays open.
+
+No source/HEAD guard is active. Root owns the released files, archives, paired
+readers and publication. Informed accounting packet `ad03ecaa8` freezes a compact
+handwritten Core control and ten extra boundary histories before qualification
+or counting. Reader checks pass 132 guide layouts and 85 exact downloads plus
+16 paired-spec layouts; the atlas has 491 pages and 87,271 local links. Linked
+Surface examples now remain available locally. These are selected Chromium and
+static checks, not a complete accessibility or cross-engine audit. Next qualify
+the control and all extra Source/control histories, then price complete files
+with equal setup/factoring. Preserve the previous negative result and broader
+resource/concurrency/whole-agent gates.
 
 ## Measured predecessor: boundary-contract duplication
 

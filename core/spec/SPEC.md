@@ -69,8 +69,10 @@ at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` now has its own
 [finite replay](../../surface/tests/projection-catalog/README.md): matching
 source/Core tools `7856338a35da40cf8fd55fe1b848b29c2759f520` pass 52 Reference
 and 104 native observations over group and explicit-prototype controls. All
-56 Rust outputs were retired. Tool/edit and cost gates remain separate; no
-Core semantic, ABI, proof or source-review change follows from these results.
+56 Rust outputs were retired. The two frozen public-tool histories separately
+pass 21 actors/125 guards at Source `a329020d1` and actual Core build `e69828444`.
+Broader tool/edit and cost gates remain separate; no Core semantic, ABI, proof
+or source-review change follows from these results.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

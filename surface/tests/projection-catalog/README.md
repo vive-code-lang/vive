@@ -98,11 +98,31 @@ also passes at matching feature source/Core tools `6ab7f9b03`. This development
 receipt has no full per-actor committed-source protection, Reference/native run
 or editor-freshness claim. It stays separate from the guarded runtime campaign.
 
-The frozen provider-comment stale edit and unreachable imported-resource
-refusal still require their own tool replay. Admission-only narrower-domain,
-Bool and imported-wrapper controls do not add native observations to the table.
-Getter call traces, broader binding shapes, generated field accessors, complete
-source costs and failure-inclusive whole-agent costs remain open.
+The two frozen public-tool histories now pass at Source `a329020d1` and actual
+Core build `e69828444`: 21 actors / 125 guards, four provider admissions/four
+checked snapshots, two Source checks/four APIs, three inspections, one stale-edit
+refusal and one whole-graph refusal. The exact provider comment changes the
+provider and combined edit revisions while the API remains unchanged. Applying
+the old revision returns `E_STALE`; Source bytes, modes and file inventory remain
+unchanged. An unreachable imported resource yields `S_VIEW` in checking and
+inspection. No provider procedure, Reference or native code executes. An
+independent read-only audit recomputed the edit identities and inspected every
+raw stream, guard and physical file; it found no finite-scope blocker.
+
+The [exact tools receipt](../../../docs/research/results/surface-projection-catalog/tools.json.gz)
+and [three retained integrity groups](../retained_evidence/test_projection_catalog_tools_evidence.py)
+keep this cohort separate; nine synthetic receiver groups and all three retained
+groups pass normal and optimized Python. Original canonical path components are
+retained solely to recompute the existing Git-blob edit revisions; normalized
+labels are not anonymization. Broader edit/context-origin qualification remains
+open. Admission-only narrower-domain, Bool and imported-wrapper controls do not
+add native observations to the table. Getter call traces, broader binding shapes,
+generated field accessors, complete source costs and failure-inclusive whole-agent
+costs remain open.
+
+The [next accounting contract](accounting/PLAN.md) and its informed handwritten
+Core control are frozen at `ad03ecaa8`; their extra boundary histories and cost
+measurements remain unrun.
 
 The [predecessor complete token scope](../host-ordering/algorithm/ablation/README.md)
 is still negative: compact A3 costs 1,541/1,558 tokens versus Core's

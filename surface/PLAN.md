@@ -135,8 +135,12 @@ and exact-prototype forms pass the original 13 literals through 52 Reference
 and 104 native observations, 373 actors and 1,545 guards. All 56 Rust outputs
 were retired. No Core instruction, ABI or review-pin change is required.
 
-Next qualify the two frozen tool/freshness histories, then count complete actual
-files against the explicit declaration form and an equally factored Core control.
+The two frozen public-tool histories now pass 21 actors/125 guards at Source
+`a329020d1` with actual Core build `e69828444`: stale provider-comment refusal
+and whole-graph resource-mixture refusal. Broader editor/context checks remain
+separate. Next qualify the compact handwritten Core control and ten extra
+boundary histories frozen at `ad03ecaa8`, then count complete actual files
+against the explicit declaration form and the equally factored Core control.
 Do not extrapolate isolated declaration savings to the full policy, add hidden
 setup, or relabel the predecessor negative scope. Incoming word policies,
 public adapters and generated getter bodies require separate contracts and

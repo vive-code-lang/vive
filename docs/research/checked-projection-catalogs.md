@@ -6,8 +6,9 @@ That experiment now has qualified behavior and exact counts, with a negative
 complete-scope result. Its proposed private host-only follow-up is implemented
 as [S-CATALOG-001](../../surface/tests/projection-catalog/README.md): 13 frozen
 histories pass 52 Reference/104 native observations at matching source/Core tools
-`7856338a35da40cf8fd55fe1b848b29c2759f520`. Separate tool/freshness qualification
-and complete costs remain open. Broader projection forms below stay proposals;
+`7856338a35da40cf8fd55fe1b848b29c2759f520`. The two frozen public-tool histories
+separately pass 21 actors/125 guards. Broader editor/context qualification and
+complete costs remain open. Broader projection forms below stay proposals;
 no speed, token-saving or backend commitment follows from the finite replay.
 
 Source review: `2e32be4ddd3533cb0b05dd11f57c64021ea4e85d`, specifically

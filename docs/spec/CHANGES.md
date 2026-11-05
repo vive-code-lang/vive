@@ -30,9 +30,11 @@ metadata refusals and freshness obligations. Its own matching-source/Core-tools
 replay at `7856338a35da40cf8fd55fe1b848b29c2759f520` passes 373 actors and
 1,545 guards: 52 Reference/104 native observations in 28 admitted units, with
 56 Rust builds over both declaration forms. All outputs were retired, reclaiming
-208,994,304 allocated bytes. Complete tool/edit qualification and cost measurement
-remain separate; earlier host/ablation receipts are not relabeled as evidence
-for this declaration form. [Receipt guide](../../surface/tests/projection-catalog/README.md)
+208,994,304 allocated bytes. The two frozen public-tool histories also pass
+21 actors/125 guards at Source `a329020d1` and actual Core build `e69828444`,
+with stale-comment and unreachable-import refusals separated from execution.
+Broader tool/edit qualification and cost measurement remain separate; earlier
+host/ablation receipts are not relabeled as evidence for this declaration form. [Receipt guide](../../surface/tests/projection-catalog/README.md)
 
 ## 0.1-draft.86 - bounded refutable scalar bindings
 

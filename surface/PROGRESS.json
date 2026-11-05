@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "projection-group-finite-native-pass-tools-next",
-    "summary": "Private checked host projection groups pass 13 frozen histories: 52 Reference / 104 native observations, 373 actors / 1,545 guards and 56 Rust builds at matching 7856338a35 source/tools. All binaries retired. Paired D87/C98 preserves Core ABI/review399; separate tools and complete-cost gates remain open.",
+    "status": "projection-runtime-and-frozen-tools-pass-control-next",
+    "summary": "Private projection groups pass 52 Reference / 104 native observations at matching 7856338a35 source/tools. Separate frozen tools pass 21 actors / 125 guards at Source a329020d1 / Core e69828444. All Rust outputs retired. Paired D87/C98 preserves Core ABI/review399; compact Core-control and complete cost qualification remain next.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Archive and independently audit exact projection replay; publish focused commits with paired reader/checkpoint updates.",
-      "Qualify the two frozen projection tool/freshness histories using matching actual Core tools.",
-      "Count complete qualified group/explicit/Core files with all setup and equal factoring; preserve predecessor negative results and broader whole-agent/resource/concurrency gates."
+      "Finish independent tool audit, paired readers and publication with verified push broadcast.",
+      "Qualify the informed compact Core dispatcher and ten extra Source/control histories frozen at ad03ecaa8 before loading a tokenizer.",
+      "Price complete actual files with equal provider/host setup and factoring; preserve negative predecessor results and broader resource/concurrency/whole-agent gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -329,11 +329,13 @@
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
     "qualified_source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
     "reader_validation": {
-      "git_base": "928bebed4c97fe9a7f57682a05b4cbe41a7a5b1d",
-      "chromium_layouts": 16,
-      "atlas_html_pages": 428,
-      "atlas_local_links": 76008,
-      "limits": "Selected real-browser reader/offline/keyboard/motion and static link/contrast checks;not a complete accessibility or Safari audit."
+      "git_base": "cdf2b6c85fba8f03fa77ec177ae49c98a079b092",
+      "guide_layouts": 132,
+      "exact_downloads": 85,
+      "paired_spec_layouts": 16,
+      "atlas_pages": 491,
+      "local_links": 87271,
+      "limits": "Selected Chromium light/dark mobile/tablet/desktop, reader/motion/offline/keyboard flows and exact downloads; static paths and selected contrast, not complete accessibility or cross-engine coverage."
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3317,12 +3319,12 @@
       }
     },
     "projection_catalog_trial": {
-      "status": "finite-runtime-qualified-tools-and-costs-open",
+      "status": "finite-runtime-and-two-tool-histories-qualified-costs-open",
       "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
       "guide": "surface/tests/projection-catalog/README.md",
       "unit_and_Source_groups": 14,
       "actual_development_check_API": "Actual Source check/API development pilot with uncommitted Source; superseded for runtime qualification by the separately guarded 7856338a35 replay.",
-      "next": "Qualify the frozen two tool controls, then complete source costs; no new efficiency or native theorem claim.",
+      "next": "Qualify frozen informed Core control and extra Source/control boundaries, then complete file costs; no efficiency or native theorem claim.",
       "python_regressions": {
         "status": "passed",
         "tests": 1551
@@ -3340,7 +3342,34 @@
       "builds": 56,
       "recovered_allocated_bytes": 208994304,
       "remaining_outputs": [],
-      "review": "Independent read-only raw/literal/provider/API/ABI/observer/artifact/map/guard/retirement review found no finite-scope blocker. All14 provider/style candidate/control pairs have identical Core, Rust and observer text."
+      "review": "Independent read-only raw/literal/provider/API/ABI/observer/artifact/map/guard/retirement review found no finite-scope blocker. All14 provider/style candidate/control pairs have identical Core, Rust and observer text.",
+      "tools": {
+        "source_revision": "a329020d1d0b8c4e76852199816e203ee82777ff",
+        "actual_core_build": "e69828444bd477e887a22edbef0c44a25e837ff0",
+        "actors": 21,
+        "Git_guards": 125,
+        "histories": 2,
+        "Reference": 0,
+        "native": 0,
+        "builds": 0,
+        "synthetic_groups_normal_and_optimized": 9,
+        "retained_groups_normal_and_optimized": 3,
+        "review": "Independent actual stream/closure/API/revision/mutation/preservation/inventory audit found no finite-scope blocker; Git-blob identities independently recomputed."
+      },
+      "accounting_contract": {
+        "freeze": "ad03ecaa8",
+        "guide": "surface/tests/projection-catalog/accounting/PLAN.md",
+        "status": "authored-control-and-extra-boundaries-unqualified-uncounted"
+      },
+      "reader_validation": {
+        "git_base": "cdf2b6c85fba8f03fa77ec177ae49c98a079b092",
+        "guide_layouts": 132,
+        "exact_downloads": 85,
+        "paired_spec_layouts": 16,
+        "atlas_pages": 491,
+        "local_links": 87271,
+        "limits": "Selected Chromium light/dark mobile/tablet/desktop, reader/motion/offline/keyboard flows and exact downloads; static paths and selected contrast, not complete accessibility or cross-engine coverage."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
