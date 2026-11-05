@@ -1,0 +1,51 @@
+{
+  "status": "passed-Source-host-tools-edits-and-freshness",
+  "source_revision": "3f66d20ce4eb8bbe8517642925d1caf35ad8fd6f",
+  "core_tools_built_from": "15e1c040f5ea4b4efc5a3e13b2aa172a73b0669e",
+  "raw": "tools.json.gz",
+  "first_failure": "failed-absolute-import.json.gz",
+  "receiver": "surface/tests/host-ordering/run_source_tools.py",
+  "validator": "surface/tests/host-ordering/source_tools_evidence.py",
+  "frozen_plan": "surface/tests/host-ordering/tools-plan.json",
+  "fixture_correction": "surface/tests/host-ordering/tools-corrections.json",
+  "coverage": {
+    "commands": 204,
+    "core_admissions": 18,
+    "snapshots": 20,
+    "source_checks": 6,
+    "source_apis": 14,
+    "contexts": 27,
+    "inspections": 13,
+    "direct_inspections": 4,
+    "successful_edits": 2,
+    "stale_refusals": 6,
+    "invalid_edit_refusals": 2,
+    "provider_free_controls": 3,
+    "schema_identity_controls": 1,
+    "core_units": 8,
+    "reference_observations": 24,
+    "rust_exports": 8,
+    "rust_builds": 16,
+    "native_observations": 48
+  },
+  "git_guards": 851,
+  "validated": {
+    "commands": 204,
+    "units": 8,
+    "Reference": 24,
+    "builds": 16,
+    "native": 48,
+    "stale": 6,
+    "invalid": 2,
+    "schema": 1,
+    "provider_free": 3
+  },
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "child_RUSTUP_AUTO_INSTALL": "0"
+  },
+  "artifacts_verified": true,
+  "recovered_allocated_bytes": 59719680,
+  "remaining_owned_binaries": 0,
+  "limits": "Finite informed host body edits, revision/refusal and ordered-schema controls only. Existing input/allocator observers are trusted. Canonical path-component bases retain non-secret origin metadata for existing Git-blob revision rules; label normalization is not anonymization. No credential, private configuration or board history is included. No arbitrary-provider authentication, general host lifetime/coherence/purity proof, Source-authored ordering algorithm or cost result."
+}
