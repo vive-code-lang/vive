@@ -1,0 +1,77 @@
+import provider.vive
+
+# Independently authored same-accessor control; admission and execution unrun.
+proc core_ordering in val order:Order val index:Index tag?:word payload?:word ok = tag payload err =
+  locals n:word i:word scratch:word direction:word polarity:word
+  set i 0
+  set scratch 0
+  set direction 0
+  set polarity 0
+  call host_order_count order n else count_error
+  le n 4294967295 else trap
+  eq n 0 -> ineligible index_count
+index_count:
+  drop scratch
+  call host_index_count index scratch else scratch_error
+  le scratch 4294967295 else trap
+  le n scratch else ineligible
+loop:
+  drop scratch
+  call host_order_path_length order i scratch else scratch_error
+  le scratch 4294967295 else trap
+  eq scratch 1 else ineligible
+  drop scratch
+  call host_names_equal order index i 0 i scratch else scratch_error
+  le scratch 1 else trap
+  eq scratch 1 else ineligible
+  drop direction
+  call host_order_desc order i direction else direction_error
+  le direction 1 else trap
+  drop scratch
+  call host_index_desc index i scratch else scratch_error
+  le scratch 1 else trap
+  xor direction direction scratch
+  select.eq polarity i 0 direction polarity
+  eq direction polarity else ineligible
+  add i i 1
+  lt i n -> loop ordered
+ordered:
+  set tag 1
+  add payload polarity 1
+  return ok
+ineligible:
+  set tag 1
+  set payload 0
+  return ok
+count_error:
+  set n 0
+  jump getter_error
+scratch_error:
+  set scratch 0
+  jump getter_error
+direction_error:
+  set direction 0
+  jump getter_error
+getter_error:
+  set tag 0
+  set payload 0
+  return ok
+trap:
+  return err
+end
+
+# Separate upper-Count-bound diagnostic; never run that bound as a policy loop.
+proc core_order_count in val order:Order tag?:word payload?:word ok = tag payload err =
+  locals value:word
+  call host_order_count order value else refused
+  le value 4294967295 else trap
+  set tag 1
+  set payload value
+  return ok
+refused:
+  set tag 0
+  set payload 0
+  return ok
+trap:
+  return err
+end
