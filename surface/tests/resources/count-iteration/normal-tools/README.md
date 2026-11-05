@@ -35,5 +35,12 @@ integrity ledger and frozen case bytes; they do not qualify tool execution.
 The callable cohort requires four Reference / 12 native observations and 12
 retired C builds across both query engines, call styles and native profiles.
 
+`python3 ../normal_audit.py --report /path/to/report.json --origin-root "$ORIGINAL_VIVE_ROOT"`
+independently checks the retained receipt and its complete physical artifact/work
+tree without rerunning targets. The origin argument is the original canonical
+repository path, used only to recompute path-bound editor revisions; it does
+not redirect current Git or file reads. Normalized labels alone cannot recover
+that original basis. The reader uses immutable historical helper Git objects.
+
 These cases add no source-only recheck implementation, generic editor atomicity
 proof, broader resource profile, native theorem, performance or token claim.
