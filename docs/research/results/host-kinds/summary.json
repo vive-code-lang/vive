@@ -21,5 +21,15 @@
   "surface_public_receipt": "surface-cli.json.gz",
   "full_python_tests_before_final_validator_regression": 1202,
   "full_python_skips": 0,
-  "existing_Core_declarations_benchmark": "passed with both query dependencies refreshed"
+  "existing_Core_declarations_benchmark": "passed with both query dependencies refreshed",
+  "reader": {
+    "source_revision": "28927ec6a326b082e6ad8d6a9a45d37d88add374",
+    "chromium_layouts": 30,
+    "exact_downloads": 9,
+    "atlas_pages": 475,
+    "local_links": 84318,
+    "errors": [],
+    "paired_layouts": 16,
+    "limits": "Selected Chromium mobile/tablet/desktop checks in both themes; not a full accessibility or cross-engine audit."
+  }
 }

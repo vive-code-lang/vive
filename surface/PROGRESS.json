@@ -2686,7 +2686,17 @@
       "corruption_groups_normal_and_optimized": 7,
       "full_python_before_final_validator_group": 1202,
       "source_admission": false,
-      "runtime_execution": false
+      "runtime_execution": false,
+      "reader": {
+        "source_revision": "28927ec6a326b082e6ad8d6a9a45d37d88add374",
+        "chromium_layouts": 30,
+        "exact_downloads": 9,
+        "atlas_pages": 475,
+        "local_links": 84318,
+        "errors": [],
+        "paired_layouts": 16,
+        "limits": "Selected Chromium mobile/tablet/desktop checks in both themes; not a full accessibility or cross-engine audit."
+      }
     },
     "source_host_trial": {
       "status": "informed-contract-frozen-baseline-unrun",
