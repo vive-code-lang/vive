@@ -1,0 +1,39 @@
+import ../../host-ordering/algorithm/provider.vive
+
+# Informed hand-authored control for checked-count dispatch.
+proc run in val mode:word val order:Order val index:Index tag?:word payload?:word ok = tag payload err =
+  locals n:word
+  le mode 3 else bad_mode
+  eq mode 1 -> read_index read_order
+read_order:
+  call host_order_count order n else getter_error
+  le n 4294967295 else trap
+  eq mode 0 -> result after_order
+after_order:
+  select.eq n mode 2 0 n
+  eq n 0 -> zero next
+next:
+  drop n
+read_index:
+  call host_index_count index n else getter_error
+  le n 4294967295 else trap
+result:
+  set tag 1
+  set payload n
+  return ok
+getter_error:
+  eq mode 2 else ordinary_error
+  set n 0
+zero:
+  set tag 1
+  set payload 0
+  return ok
+ordinary_error:
+  set tag 0
+  set payload 0
+  return ok
+trap:
+  return err
+bad_mode:
+  return err
+end
