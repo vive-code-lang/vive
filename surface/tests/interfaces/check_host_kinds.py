@@ -43,7 +43,7 @@ def main():
         return str(text).replace(str(out), '$RUN_ROOT').replace(str(ROOT), '$VIVE_ROOT')
     def save():
         tmp = out/'report.tmp'; tmp.write_text(norm(json.dumps(report, indent=2))+'\n'); tmp.replace(out/'report.json')
-    def run(label, argv, expected=0):
+    def run(label, argv, expected=0, decode=True):
         try:
             p = run_process(argv, cwd=CORE, timeout=180)
         except BaseException as error:
@@ -57,7 +57,7 @@ def main():
             require(not p.stdout and 'expected an import' in p.stderr, 'changed private-host refusal')
             return dict(returncode=p.returncode, diagnostic=norm(p.stderr))
         require(not p.stderr, label+': '+p.stderr)
-        return json.loads(p.stdout)
+        return json.loads(p.stdout) if decode else p.stdout
     def unchanged():
         require(git('rev-parse', 'HEAD')==revision, 'HEAD changed during query gate')
         require(not git('status', '--porcelain', '--', 'core', str(CONTRACT.relative_to(ROOT)),
@@ -67,6 +67,8 @@ def main():
     try:
         unchanged()
         require(not git('diff', report['core_tools_built_from'], revision, '--', 'core'), 'Core differs from actual tool build')
+        run('refresh-query-dependencies', [lake, 'build', 'declarations', 'Vive.Core.Declarations'], decode=False)
+        report['query_dependency_refresh_revision'] = revision
         baseline = json.loads(args.baseline.read_text()) if args.baseline else None
         if baseline:
             require(baseline['status']=='passed-baseline-host-kind-omission', 'missing complete baseline')

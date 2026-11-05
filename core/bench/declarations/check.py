@@ -31,7 +31,7 @@ def occupancy(formal):
 
 
 def main():
-    subprocess.run(["lake", "-q", "build", "declarations"], cwd=CORE, check=True)
+    subprocess.run(["lake", "-q", "build", "declarations", "Vive.Core.Declarations"], cwd=CORE, check=True)
     float_source = Path(__file__).with_name("finite-float.vive")
     public = query(float_source)["procedures"]
     family, *exports = query(float_source, "--within")["procedures"]
