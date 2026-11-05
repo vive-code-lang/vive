@@ -1,5 +1,21 @@
 # Specification changes
 
+## 0.1-draft.89 - borrowed variant payloads and copyable elements
+
+Contract 100 covers shared `case` and `match` in VC-003 and VC-005. A hit
+borrows each payload from the input variant. Both exits retain the input.
+VC-007 applies the element's static permissions to `dup` through a reference
+and to bulk buffer operations. Appending copies into vacant storage. Replacing
+initialized elements also requires permission to forget the old values.
+
+Use `vector_copy_from`, `vector_copy_within` and `vector_extend_copy_within`
+for every eligible element type. Replace the former word/float-specific names
+at the call site. Type arguments can be inferred from the vector.
+
+Surface retains its ordinary outcome masks, declaration visibility and host
+ABI. A Core provider can use these operations internally. Surface has no
+borrowed-variant payload connector.
+
 ## 0.1-draft.88 - checked serial count iteration
 
 Contract 99 adds S-ITER-001: `for i in 0..endpoint { body }` captures and guards
@@ -2129,3 +2145,9 @@ Interface review at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`: Reviewed optiona
 Interface review at `f22aa58bcc3c0d7627ca2788c057e9e15f75f45f`: Reviewed f22aa58bc host destination-only scalar footprint and reference slot-preservation proof; frozen 38377c6f2 host/read/writeback controls and input-only receiver. Existing Core implementation since 9ef5f6d is otherwise unchanged; Source grammar, host ABI, grants, numeric and outcome guards remain compatible. Executable qualification pending.
 
 Interface review at `399b925093b9a9c90461153f3d9a88c225d51051`: Reviewed host scalar preservation f22aa58bc and frozen38377c6f2 controls, plus test-only corrections00e21e8e9/399b92509 under existing live/copy-permission and writable-place rules. Focused18 Reference/4 named/8refusal and native C regressions pass with actual d1c compiler code; only check.py differs for that native run. Source grammar, ABI, grants and guards remain compatible; safe Rust ordering pending.
+
+Interface review at `13a8e1e5aaf14e72d87e4106f231248f366d8b12`: Reviewed VC-003/005/007 owned and borrowed case exits, payload origins and last use, typed reads, copy/forget requirements at concrete operations and generic calls, and the shared byte-window transfer, native construction and Reference bounds refinement. Surface retains its declared ABI and scalar outcome masks.
+
+Interface review at `e60bfe67695605b6af1c0f8769bed42e6843b023`: Reviewed VC-003/005/007 case payload ownership and loan origins, typed place reads, generic and concrete bulk copy/forget requirements, default resident cloning, shared byte-window construction, and Reference bounds refinement with the matching integration fixtures. Surface retains its existing ABI and ordinary outcome masks.
+
+Interface review at `a932be806c0bb39738e2c25871b08456bf87cef2`: Reviewed VC-003/005/007 borrowed case exits and loan origins, typed reads, concrete and generic copy/forget obligations, default resident cloning and byte-window bounds in C, safe Rust and Reference. Each projected query group carries an independent proof, including the wide-view controls. Surface keeps its declared host and outcome interfaces.
