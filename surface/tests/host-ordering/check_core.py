@@ -86,7 +86,9 @@ def main():
         try:
             p=run_process(argv,cwd=cwd,timeout=180)
         except BaseException as error:
-            report['commands'].append(dict(label=label,argv=list(map(norm,argv)),outcome=type(error).__name__));save();raise
+            report['commands'].append(dict(label=label,argv=list(map(norm,argv)),outcome=type(error).__name__,
+                stdout=norm(getattr(error,'stdout','') or ''),stderr=norm(getattr(error,'stderr','') or '')))
+            save();raise
         report['commands'].append(dict(label=label,argv=list(map(norm,argv)),returncode=p.returncode,stdout=norm(p.stdout),stderr=norm(p.stderr)));save()
         require(p.returncode==0 and not p.stderr,label+': '+p.stderr)
         return p.stdout
