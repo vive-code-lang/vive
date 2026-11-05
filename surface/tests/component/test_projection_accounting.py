@@ -41,11 +41,12 @@ class ProjectionAccounting(unittest.TestCase):
             current[str(e.ROOT / path)] = b'synthetic validator'
             gates[name] = dict(source_revision=source, core_tools_built_from='e' * 40,
                 validator=dict(path=path, git_blob=blob), receipt=dict(path=receipt_path, git_blob=archive_blob))
-            def validate(value, label=name):
+            def validate(value, frozen, label=name):
                 calls.append(label)
                 if edit == 'validator-failure' and label == 'joint23': raise ValueError('synthetic incomplete native gate')
                 return {'synthetic': label}
-            validators[module] = SimpleNamespace(validate_report=validate, __file__=str(e.ROOT / path))
+            validators[module] = SimpleNamespace(validate_report=validate, contracts=lambda: {},
+                                                 __file__=str(e.ROOT / path))
         binding = dict(format='projection-accounting-binding-1', gates=gates,
                        plan=dict(revision=e.PLAN_PIN, path=plan_path, git_blob='9' * 40))
         if edit == 'archive': gates['tools2']['receipt']['git_blob'] = 'f' * 40

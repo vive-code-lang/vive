@@ -122,7 +122,7 @@ def qualify(spec):
         module = import_module(module_name)
         same(str(Path(module.__file__).absolute()), str(ROOT / validator_path), 'validator module origin changed')
         same(str(Path(module.__file__).resolve()), str(ROOT / validator_path), 'validator module origin is aliased')
-        gates[name] = module.validate_report(receipt)
+        gates[name] = module.validate_report(receipt, module.contracts())
     return dict(binding=dict(revision=revision, path=path, git_blob=binding_blob), gates=gates)
 
 
