@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "projection-group-source-regressions-pass-runtime-next",
-    "summary": "Private checked host projection groups pass focused Source controls and1551Python regressions. PairedD87/C98 preservesCoreABI/review399; committed-source Core/Reference/native qualification is next. The predecessor complete token scope remains negative.",
+    "status": "projection-group-finite-native-pass-tools-next",
+    "summary": "Private checked host projection groups pass 13 frozen histories: 52 Reference / 104 native observations, 373 actors / 1,545 guards and 56 Rust builds at matching 7856338a35 source/tools. All binaries retired. Paired D87/C98 preserves Core ABI/review399; separate tools and complete-cost gates remain open.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Commit reviewed projection parser/helper/checker/context and paired references after static checks.",
-      "Build matching Core tools; review/freeze the runtime receiver and execute52Reference/104native observations over13literals and explicit-prototype controls.",
-      "Then qualify freshness/tool controls and complete costs; retain the previous negative comparison and all broader resource/concurrency/whole-agent gates."
+      "Archive and independently audit exact projection replay; publish focused commits with paired reader/checkpoint updates.",
+      "Qualify the two frozen projection tool/freshness histories using matching actual Core tools.",
+      "Count complete qualified group/explicit/Core files with all setup and equal factoring; preserve predecessor negative results and broader whole-agent/resource/concurrency gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3317,19 +3317,30 @@
       }
     },
     "projection_catalog_trial": {
-      "status": "implemented-source-checks-pass-runtime-unrun",
+      "status": "finite-runtime-qualified-tools-and-costs-open",
       "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
-      "guide": "surface/tests/projection-catalog/CONTRACT.md",
+      "guide": "surface/tests/projection-catalog/README.md",
       "unit_and_Source_groups": 14,
-      "actual_development_check_API": "passes uncommitted Source through fresh compiled provider metadata; no native claim",
-      "next": "Complete full regressions, paired D87/C98, commit compiler, then guarded real Core/Reference/native replay over13frozenhistories.",
+      "actual_development_check_API": "Actual Source check/API development pilot with uncommitted Source; superseded for runtime qualification by the separately guarded 7856338a35 replay.",
+      "next": "Qualify the frozen two tool controls, then complete source costs; no new efficiency or native theorem claim.",
       "python_regressions": {
         "status": "passed",
         "tests": 1551
       },
       "paired_edition": "0.1-draft.87",
       "contract_revision": 98,
-      "grammar_examples": 7
+      "grammar_examples": 7,
+      "source_revision": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+      "core_tools_built_from": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+      "summary": "docs/research/results/surface-projection-catalog/summary.json",
+      "actors": 373,
+      "Git_guards": 1545,
+      "Reference": 52,
+      "native": 104,
+      "builds": 56,
+      "recovered_allocated_bytes": 208994304,
+      "remaining_outputs": [],
+      "review": "Independent read-only raw/literal/provider/API/ABI/observer/artifact/map/guard/retirement review found no finite-scope blocker. All14 provider/style candidate/control pairs have identical Core, Rust and observer text."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

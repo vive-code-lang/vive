@@ -65,9 +65,12 @@ getter meaning, purity, snapshot stability or new host authority. The expansion
 uses existing host calls, word results, guards and outcome tags. It changes no
 Core instruction, checking rule, ABI, implementation or reviewed source pin;
 ordinary Core/backend admission remains required. The [frozen Source packet](../../surface/tests/projection-catalog/CONTRACT.md)
-at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` is under qualification. Its
-actual Core/Reference/native and tool/edit gates are unrun; earlier host and
-ordering receipts do not qualify this new declaration form.
+at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` now has its own
+[finite replay](../../surface/tests/projection-catalog/README.md): matching
+source/Core tools `7856338a35da40cf8fd55fe1b848b29c2759f520` pass 52 Reference
+and 104 native observations over group and explicit-prototype controls. All
+56 Rust outputs were retired. Tool/edit and cost gates remain separate; no
+Core semantic, ABI, proof or source-review change follows from these results.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

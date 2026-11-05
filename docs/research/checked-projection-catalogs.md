@@ -1,9 +1,14 @@
 # Checked projection catalogs: remove repeated facts, preserve new meaning
 
-Status: proposed follow-up, not implemented or qualified. This source review
-follows the six-arm [compression experiment](../../surface/tests/host-ordering/algorithm/ablation/PLAN.md).
-Complete its behavior and cost gates before choosing this next mechanism. No
-syntax, speed, token saving or backend commitment is established here.
+The original source review below follows the six-arm
+[compression experiment](../../surface/tests/host-ordering/algorithm/ablation/README.md).
+That experiment now has qualified behavior and exact counts, with a negative
+complete-scope result. Its proposed private host-only follow-up is implemented
+as [S-CATALOG-001](../../surface/tests/projection-catalog/README.md): 13 frozen
+histories pass 52 Reference/104 native observations at matching source/Core tools
+`7856338a35da40cf8fd55fe1b848b29c2759f520`. Separate tool/freshness qualification
+and complete costs remain open. Broader projection forms below stay proposals;
+no speed, token-saving or backend commitment follows from the finite replay.
 
 Source review: `2e32be4ddd3533cb0b05dd11f57c64021ea4e85d`, specifically
 `surface/compiler/{host_schemas,core_calls,host_views,modules}.py` and the

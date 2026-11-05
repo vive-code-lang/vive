@@ -20,35 +20,43 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: private projection groups pass Source regressions
+## Current: private projection groups pass finite native replay
 
-The independent packet `9bdabd7ed` precedes implementation of contextual
-`core {host_order_count,host_index_count}->CountRead;`. It derives one retained
-host input and one fresh success-only word signature from current checked
-metadata, while preserving explicit Source result/domain meaning. Names supply
-no meaning. Groups remain private; aliases, word inputs, owners, origins and
-generics remain outside this bounded profile. Normal call/tag/guard lowering is
-unchanged, with no Core implementation or ABI change.
+The independent packet `9bdabd7ed` precedes implementation `6ab7f9b03` of
+contextual `core {host_order_count,host_index_count}->CountRead;`. It derives
+one retained host input and one fresh success-only word signature from current
+checked metadata. Source still supplies result/domain meaning and every payload
+guard. Groups remain private; aliases, word inputs, owners, origins and generics
+remain outside the bounded profile. Existing lowering and Core ABI are unchanged.
 
-Fourteen focused helper/Source groups pass normal and optimized Python, including
-all frozen admission/parser/Source/metadata controls. The full Python suite
-passes 1,551 tests. A real compiled-provider development check and API query pass
-with uncommitted Source, separately from future committed-source qualification.
-D87/C98 and seven grammar examples pass static checks; reviewed Core remains
-`399b92509`. Context preserves group origins with no editable synthetic body.
+The first guarded campaign at matching source/Core tools `7856338a35` passes
+373 actors / 1,545 guards: seven provider histories, 28 admitted units,
+52 Reference / 104 native observations and 56 Rust builds. The 13 frozen literal
+histories run in group and exact-prototype forms, with both requested styles.
+All executable outputs were retired after their final consumers, reclaiming
+208,994,304 allocated bytes. The [receipt guide](tests/projection-catalog/README.md)
+links exact raw observations and the separate development Source-check receipt.
+Independent raw/literal/provider/API/ABI/observer/artifact/guard/retirement review
+found no finite-scope blocker. All 14 provider/style candidate/control pairs
+have byte-identical Core, Rust and observer text.
 
-Root owns the compiler, paired references and actual qualification. The runtime
-agent owns only new projection-catalog/runtime.py and its component receiver
-test. Its planned serial replay has 28 units, 52 Reference / 104 native
-observations and 56 Rust builds over the original 13 literals, catalog/control
-and inline/shared. No actual group native replay or new token claim yet.
-No HEAD/source guard is active. Commit the reviewed feature, build matching
-Core tools, review/freeze the receiver and execute its independent cases.
+Fourteen focused helper/Source groups pass normal and optimized Python; the
+full feature suite passes 1,551 tests. Three retained receipt-integrity groups
+pass in both modes. Paired D87/C98 and seven grammar examples preserve Core's
+reviewed `399b92509` boundary. Context retains group origins without an editable
+synthetic body. These are finite functional results, not native correctness,
+purity, performance, binary-size or complete-token acceptance.
+
+No source/HEAD guard is active. Root owns archives, specs, status and publication.
+A separate agent prepares only the two frozen tool/freshness histories; another
+reviews actual raw evidence read-only. Complete tool/edit qualification and cost
+measurement remain next. Preserve the previous negative complete-scope result,
+all independent controls and broader resource/concurrency/whole-agent gates.
 
 ## Measured predecessor: boundary-contract duplication
 
-Published main `7c94f21c6` has verified board receipt `1567892437995753547`.
-Local commits add the reviewed accountant and exact controlled raw/binding at
+Published main `342ba32bf` has verified board receipt `1567904553511428216`.
+It includes the reviewed accountant and exact controlled raw/binding at
 `d17f4e96f`. Both behavior gates passed and independently audited:
 
 - Main36 at matching `e8b27e4f5` source/Core tools: 979 actors / 3,993 guards,

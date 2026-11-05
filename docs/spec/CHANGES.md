@@ -26,10 +26,13 @@ establish getter meaning, purity or coherent host snapshots.
 
 The independent packet at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` precedes
 implementation and separates literal histories, Source controls, synthetic
-metadata refusals and freshness obligations. The frontend is under
-qualification. Actual feature Core/Reference/native replay, complete tool/edit
-qualification and cost measurement are unrun; earlier host/ablation results are
-not relabeled as evidence for this declaration form.
+metadata refusals and freshness obligations. Its own matching-source/Core-tools
+replay at `7856338a35da40cf8fd55fe1b848b29c2759f520` passes 373 actors and
+1,545 guards: 52 Reference/104 native observations in 28 admitted units, with
+56 Rust builds over both declaration forms. All outputs were retired, reclaiming
+208,994,304 allocated bytes. Complete tool/edit qualification and cost measurement
+remain separate; earlier host/ablation receipts are not relabeled as evidence
+for this declaration form. [Receipt guide](../../surface/tests/projection-catalog/README.md)
 
 ## 0.1-draft.86 - bounded refutable scalar bindings
 

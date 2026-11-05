@@ -2266,8 +2266,12 @@ provider behavior. Existing call, guard and tag lowering still requires separate
 Core admission and backend qualification. The [frozen packet](../tests/projection-catalog/CONTRACT.md)
 at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` separates literal histories,
 admission controls, synthetic malformed-metadata tests and freshness controls.
-The frontend trial is under qualification: actual group Core/Reference/native
-replay, complete tool/edit checks and cost measurement remain unrun.
+The [finite replay](../tests/projection-catalog/README.md) at matching source/Core
+tools `7856338a35da40cf8fd55fe1b848b29c2759f520` passes the 13 frozen histories
+in group and explicit-prototype forms: 52 Reference/104 native observations,
+373 actors and 1,545 Git guards. All 56 Rust executable outputs were retired.
+Complete tool/edit checks, observed getter traces and cost measurement remain
+separate; these finite observations establish no universal native theorem.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

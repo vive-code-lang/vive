@@ -127,17 +127,22 @@ negative baseline, module migration controls and equally factored Core. Do not
 hide setup or invent repeated identical clients to meet a ratio. Continue the
 broader independent corpus and failure-inclusive whole-agent gates.
 
-Next implement a bounded [checked signature-projection catalog](../docs/research/checked-projection-catalogs.md)
-trial: derive physical signatures from fresh checked Core metadata and author
-only additional Surface domains/outcome policy. Begin with the two private
-host-only count getters; freeze independent accepted/refused histories before
-parser/checker changes. Preserve produced guards, nominal identities, closed
-signatures, source/provider freshness and current module authority. The actual
-syntax and integration point require a reviewed contract first. Public adapter
-exports, word-input policies and generated getter paths are separate extensions.
-The catalog is not implemented or guaranteed to meet the token target. Qualify
-and count its actual complete files against the explicit form and compact Core
-before widening it; preserve error causes, scope and custody throughout.
+The bounded [checked signature-projection catalog](tests/projection-catalog/README.md)
+now derives two private host-only getter signatures from fresh checked metadata;
+Source still authors domains and outcomes. Frozen packet `9bdabd7ed` precedes
+implementation `6ab7f9b03`. At matching source/Core tools `7856338a35`, the group
+and exact-prototype forms pass the original 13 literals through 52 Reference
+and 104 native observations, 373 actors and 1,545 guards. All 56 Rust outputs
+were retired. No Core instruction, ABI or review-pin change is required.
+
+Next qualify the two frozen tool/freshness histories, then count complete actual
+files against the explicit declaration form and an equally factored Core control.
+Do not extrapolate isolated declaration savings to the full policy, add hidden
+setup, or relabel the predecessor negative scope. Incoming word policies,
+public adapters and generated getter bodies require separate contracts and
+qualification. Preserve guards, nominal identity, errors, source/provider
+freshness and module authority when considering those extensions. Broader
+independent corpus and failure-inclusive whole-agent gates remain open.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
