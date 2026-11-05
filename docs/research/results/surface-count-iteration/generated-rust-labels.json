@@ -1,0 +1,35 @@
+{
+  "format": "generated-rust-label-text-diagnostic-1",
+  "status": "text-only-observation-no-compiler-execution",
+  "source_revision": "376cc4d5115b839305af1cd0b219fe2cd7a99b8a",
+  "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+  "receipt": "runtime.json.gz",
+  "method": "Count lines exactly matching regex 'b[0-9]+: [{]; the longest adjacent sequence of such opening lines counts textual nesting. This is not measured parser/AST depth, compiler memory, wall time or native performance.",
+  "rows": [
+    {
+      "unit": "main-candidate-run-inline",
+      "rust_bytes": 52308,
+      "labeled_blocks": 1352,
+      "consecutive_open_label_lines": 1079
+    },
+    {
+      "unit": "main-candidate-run-shared",
+      "rust_bytes": 54331,
+      "labeled_blocks": 1417,
+      "consecutive_open_label_lines": 420
+    },
+    {
+      "unit": "main-while-run-inline",
+      "rust_bytes": 58975,
+      "labeled_blocks": 1518,
+      "consecutive_open_label_lines": 1135
+    },
+    {
+      "unit": "main-while-run-shared",
+      "rust_bytes": 60167,
+      "labeled_blocks": 1583,
+      "consecutive_open_label_lines": 420
+    }
+  ],
+  "limits": "Finite saved exports only. Shared output is not separately qualified for default-stack compilation. No renderer change, check elimination, timing or size conclusion."
+}

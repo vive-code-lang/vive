@@ -34,6 +34,25 @@ process. It does not add the variable globally or imply a stable public compiler
 configuration contract. Functional qualification under that explicit envelope
 would still leave the ordinary compilation limit open.
 
+The subsequent [complete count-loop replay](../../surface/tests/count-iteration/README.md)
+passes the finite corpus under that explicit setting, including a separate
+Source `9c49a7393` / actual Core `0e10d74fa` run. It does not close the
+default-stack issue. A [text-only inspection](results/surface-count-iteration/generated-rust-labels.json)
+of saved exports makes the layout lead concrete:
+
+| Saved unit | Rust bytes | Labeled blocks | Longest consecutive opening chain |
+| --- | ---: | ---: | ---: |
+| Count, inline | 52,308 | 1,352 | 1,079 |
+| Count, shared | 54,331 | 1,417 | 420 |
+| While control, inline | 58,975 | 1,518 | 1,135 |
+| While control, shared | 60,167 | 1,583 | 420 |
+
+These counts identify adjacent generated label-opening lines, rather than
+measuring compiler AST depth, time or memory. They do not establish that the
+shared case compiles with the default stack. Investigate layout that retains
+every guard before attempting more involved guard elimination; repeated label
+blocks around straight-line instructions need not reflect semantic nesting.
+
 ## Direction to evaluate
 
 | Approach | Possible benefit | Obligation and risk |
