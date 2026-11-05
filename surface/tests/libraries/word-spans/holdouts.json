@@ -1,0 +1,35 @@
+{
+  "format": "word-span-post-prototype-refusal-holdouts-1",
+  "provenance": "Informed additions from independent static review of07f7fd7ed,authored before this holdout receiver;not part of the original63-case freeze.",
+  "cases": [
+    {
+      "id": "static-import-forwarding-does-not-invent-view-access",
+      "files": {
+        "source.vive": "module word_forward;import lib.reader as r;pub run=r.keep();\n",
+        "lib/reader.vive": "module lib.reader;pub keep(view words:Words)->Bool{return true;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      }
+    },
+    {
+      "id": "block-local-scalar-cannot-substitute-for-root",
+      "files": {
+        "source.vive": "module word_shadow;pub domain N=0..9;inside(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{if true{input:N:=1;return inside(input);}return false;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      }
+    }
+  ],
+  "limits": "Source rejection controls only;no runtime/native or additional language capability is implied.",
+  "authoring_correction": {
+    "case": "block-local-scalar-cannot-substitute-for-root",
+    "original_source": "module word_shadow;pub domain N=0..9;inside(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{if true{input:N=1;return inside(input);}return false;}\n",
+    "observed": "S_SYNTAX:type annotation requires a binding,before the intended semantic control",
+    "correction": "Use the existing typed binding operator := after N;the intended S_VIEW expectation is unchanged.",
+    "compiler_changed": false
+  }
+}
