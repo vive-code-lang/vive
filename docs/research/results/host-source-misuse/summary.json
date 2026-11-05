@@ -1,0 +1,41 @@
+{
+  "format": "host-source-misuse-summary-1",
+  "status": "passed-three-binding-refusals-and-direct-Core-word-boundary",
+  "source_revision": "d45087c8bec2c3288bfd5cc042b0887fed8cce7b",
+  "core_tools_built_from": "b24eac0b4a44133902334111b2fce7d9c5b8615b",
+  "raw": "misuse.json.gz",
+  "frozen_plan": "surface/tests/host-ordering/algorithm/misuse-source-plan.json",
+  "coverage": {
+    "commands": 42,
+    "source_refusals": 24,
+    "core_admissions": 8,
+    "provider_snapshots": 8,
+    "reference_observations": 1,
+    "native_observations": 0,
+    "rust_builds": 0
+  },
+  "actors": 42,
+  "git_guards": 208,
+  "source_runtime_execution": false,
+  "native_execution": false,
+  "direct_reference": [
+    {
+      "words": [],
+      "owners_released": [],
+      "owners_created": 0,
+      "ok": false,
+      "id": "full-word-index-direct-core",
+      "fault": null,
+      "elements_held": 0,
+      "byte_regions": [
+        [
+          97
+        ]
+      ],
+      "allocations": 0
+    }
+  ],
+  "limits": "Three informed Core-valid binding variants, four Source operations and two publication states. Separate original direct-Core UINT64_MAX input observes ordinary error through Reference only. No native execution, Source-runtime observation, compiler refresh, semantic proof or performance claim. Git/checked snapshots and executable stats are trusted observations, not tool authentication or tracing. Paths in all retained streams are normalized to $VIVE_ROOT/$RUN_ROOT; no binary outputs are created.",
+  "independent_review": "Shahzad/Astra-Host-Misuse independently inspected raw commands, frozen source/provider/sibling bytes, exact schemas/masks, output/map bytes/modes/absence, tool observations and original full-word Reference input. No blocker for the finite claim; no compiler rerun.",
+  "cause_limit": "Direct-Core ordinary error and earlier Source Count-entry trap both publish false/[] with fault null. Their distinct causes follow from retained original getter versus pre-call guard code, not a distinct output shape or new call trace."
+}
