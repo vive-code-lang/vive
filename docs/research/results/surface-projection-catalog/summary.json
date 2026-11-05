@@ -55,5 +55,29 @@
     "Current provider metadata supplies physical signatures only. Source still declares semantic domains and outcomes; all ordinary payload guards remain.",
     "Synthetic metadata controls are not actual Core admission of malformed declarations. Source refusals and tool/freshness histories remain separate cohorts.",
     "No observed getter call trace, complete-cost token measurement, timing, deployment-size result, general async/resource admission or whole-agent gate is established by this replay."
-  ]
+  ],
+  "tools": {
+    "record": "tools.json.gz",
+    "status": "passed-projection-catalog-two-tool-histories",
+    "source_revision": "a329020d1d0b8c4e76852199816e203ee82777ff",
+    "core_tools_built_from": "e69828444bd477e887a22edbef0c44a25e837ff0",
+    "coverage": {
+      "commands": 21,
+      "histories": 2,
+      "provider_admissions": 4,
+      "provider_snapshots": 4,
+      "source_checks": 2,
+      "full_APIs": 2,
+      "selected_APIs": 2,
+      "inspections": 3,
+      "stale_edit_refusals": 1,
+      "whole_graph_refusals": 1,
+      "Reference_observations": 0,
+      "native_observations": 0,
+      "builds": 0
+    },
+    "Git_guards": 125,
+    "limits": "Two frozen public-tool histories only: provider-comment stale edit and unreachable imported-resource refusal. No Reference/native execution, build, context-origin qualification or general freshness theorem. Original canonical path components are retained to recompute the existing provider-bound Git-blob edit identities; label normalization is not anonymization.",
+    "independent_review": "Read-only audit independently recomputed Source/provider/combined Git-blob identities and checked all 21 actual streams, 125 guards, four checked closures, unchanged APIs, exact single comment mutation, E_STALE preservation, S_VIEW check/inspection and physical file inventories/modes without invoking the report validator. No finite-scope blocker."
+  }
 }
