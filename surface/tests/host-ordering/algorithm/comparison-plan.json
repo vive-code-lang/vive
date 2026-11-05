@@ -1,0 +1,42 @@
+{
+  "format": "host-ordering-comparison-plan-1",
+  "status": "frozen-informed-control-contract-before-Core-execution",
+  "provenance": "Codex freezes the existing literal requirements and accounting before execution of the independently authored Core control. The author inspected the original policy, Source/provider contracts and Core scalar-input rules; this is an informed development control, not a blind or held-out submission.",
+  "freezes": {
+    "behavior": {"path":"surface/tests/host-ordering/behavior.json","revision":"4dcb3af2d02ac2090bcb9884f1c1d957494a746a"},
+    "algorithm_contract": {"path":"surface/tests/host-ordering/algorithm/plan.json","revision":"9910aa9791f86adaaf333be6a3b71f49dc1c7ea0"},
+    "controlled": {"path":"surface/tests/host-ordering/algorithm/controlled-source-plan.json","revision":"d4a1f4cb11011ae44a72c6ca27b28fc623cf908f"},
+    "source": {"path":"surface/tests/host-ordering/algorithm/source.vive","revision":"871d511da16cdbb4324d32387585447828d2b322"},
+    "source_wrappers": {"path":"surface/tests/host-ordering/algorithm/accessor-wrappers.vive","revision":"2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "provider": {"path":"surface/tests/host-ordering/algorithm/provider.vive","revision":"c642f77a8de9e3138e9112d0a645eae759f83959"},
+    "host": {"path":"core/bench/defradb-ordering/host.vive","revision":"062c7bfb846537c8f4d7c13666584d65e45c7fb6"}
+  },
+  "control_A": {
+    "label": "same-six-fallible-word-accessors",
+    "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+    "policy_entry": "core_ordering",
+    "policy_inputs": [{"name":"order","type":"host-record.Order","val":true},{"name":"index","type":"host-record.Index","val":true}],
+    "wrapper_entry": "core_order_count",
+    "wrapper_inputs": [{"name":"order","type":"host-record.Order","val":true}],
+    "outputs": [{"name":"tag","type":"word","entry":false,"ok":true,"err":false},{"name":"payload","type":"word","entry":false,"ok":true,"err":false}],
+    "retention": "All inputs remain live and val on both exits; no origin, paired owner, generic, edit or take facts. Complete original public host schema remains authoritative. Authored formal names differ from generated Source vN names; ordered types, access, liveness and two-word carrier must match, not variable spellings.",
+    "algorithm_capabilities": "Call only the exact six frozen fallible word getters. No direct fields, historical ordering_host call, prepared input, cached policy, reordered selected read or weakened Count/Bool guard. Idiomatic Core scalar literals, repeated certified read-only actuals, reusable locals and common exits are allowed.",
+    "original_histories": "All 36 original behavior rows in their frozen order: actual public true/[1,expected.code], fault null, retained inputs, zero policy allocation.",
+    "controlled_histories": "All 14 controlled rows with exactly the earlier single-body substitution and import-only rebasing. Thirteen target core_ordering; count-upper-bound alone targets core_order_count. Expected public ok/words are copied unchanged from controlled.public, never learned from either implementation. Require Core admission before execution.",
+    "scope": "Fresh Core Reference and safe original-record native Rust execution at O0/O3; preserve complete checked metadata, input tapes, generated Rust and raw observations. Separate Source binding/publication and admitted argument mutants keep their existing receipts and cannot inflate this behavior count. Actual tool/source revisions and failed development repairs remain visible."
+  },
+  "control_B": {
+    "label": "direct-typed-host-with-queried-Count-guards",
+    "status": "deferred-unimplemented",
+    "requirements": "Original field/slice/string/Bool capabilities, selected Count checks and same public Reply carrier over stable original inputs. Typed bool projections need no erased-word bit guard, but lying word-getter substitutions are not applicable to this stronger boundary. Freeze its own materialization and qualifying cases before execution; do not pool A and B ratios."
+  },
+  "accounting": {
+    "tokenizers": ["cl100k_base","o200k_base"],
+    "source_A": "Complete frozen Source algorithm including all prototypes/types, plus complete shared provider and imported host file once per treatment; companion wrapper is a separately itemized diagnostic, never hidden in the policy source count.",
+    "Core_A": "Complete independently authored Core policy/control file including companion wrapper, plus the same complete shared provider and imported host file once per treatment. Also publish policy-only boundaries explicitly so a one-sided wrapper does not inflate a ratio.",
+    "cold_and_reuse": "Publish exact path/revision/token counts and cold totals. Reuse counts 1,10,100 charge dependency closure once and each authored client once; these are declared source-only scenarios, not observed whole-agent savings. No infinite-amortization headline.",
+    "generated_and_agent": "Generated Core/Rust are compiler artifacts, never direct-Core authoring baselines. Charge retrieval/inspection, teaching, queries, diagnostics, failures and repairs in any later whole-agent study; current manual component counts cannot establish that result.",
+    "performance": "Qualification observer binaries are instrumented and cannot establish deployment size or speed. A later cost run needs freshly matched Source/Core artifacts, identical target/tool/link settings, independent frozen workloads, cold/incremental compile CPU/wall/RSS and first/steady-call setup costs. Record required support/runtime objects. No timing or size ratio is authorized by this packet alone.",
+    "limits": "One disclosed development task. The minimum2x corpus and failure-inclusive whole-agent gates, improvement beyond that floor and established-language comparisons remain open regardless of a local ratio."
+  }
+}
