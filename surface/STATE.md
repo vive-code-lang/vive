@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: ordering integration gates pass; misuse and matched costs next
+## Current: ordering misuse passes; Core preservation and matched costs next
 
 Published checkpoint: `b24eac0b4`, with verified board receipt
 `1567822819629338737`. Controlled and role receivers/evidence are included.
@@ -54,10 +54,20 @@ Four earlier host cases remain admission-only. No native/lifetime/purity/no-copy
 proof or token/performance win follows from the finite receipts.
 
 Root owns shared sources/docs/state and real executions. The frozen binding
-misuse packet is `be1b6d445`; Astra-Host-Misuse owns only the new receiver,
-runner and component tests and holds real execution/commits for Root review.
-Codex-Ordering-Costs owns only the new `algorithm/COSTS.md` and independent
-`core-accessor-control.vive`, also holding real execution/commits. The fair
+misuse packet `be1b6d445` now passes at `d45087c8b` / actual build `b24eac0b4`:
+42 actors, 208 guards, 24 exact `S_LIBRARY` refusals, eight Core admissions and
+eight snapshots, plus one separate direct-Core full-word Reference ordinary
+error. Product/source bytes, modes, kinds and absence are preserved. No Source
+runtime, native execution or Rust build occurs in this gate. Thirteen synthetic
+and three actual-receipt groups pass normal/-O; independent raw review found no
+blocker for this finite claim. Direct error and prior Source entry trap share
+`false/[]` with null fault; distinct causes follow from retained code, not a trace.
+[Misuse receipt](../docs/research/results/host-source-misuse/summary.json)
+
+Astra reviews the raw receipt read-only. Codex-Scalar-Proof owns only the bounded
+Core footprint/proof and focused scalar-input controls, with expected cases frozen
+before applying the proof change. Root owns specs, source review, shared state
+and real qualification. The fair
 [comparison contract](tests/host-ordering/algorithm/comparison-plan.json) is
 frozen at `762f20aaf`. Compare the same six fallible word accessors first; keep
 direct typed-host capabilities separately labeled. All original literals and
@@ -73,8 +83,8 @@ independent Core policy check at `7f190c8f6` refuses repeated `i` through
 `host_names_equal`: host reads lack a scalar-preservation certificate. No
 Reference/native execution or matched ratio is claimed. A read-only proof review
 is in progress; preserve refusal for actual scalar writes. Core implementation, ABI, grants, reviewed interface and D84/C95
-semantic contracts remain unchanged. Next review and execute the misuse receiver,
-then qualify the independently authored Core baseline and count complete closures.
+semantic contracts remain unchanged. Next review the focused Core host-read preservation controls and proof repair,
+then qualify the unchanged Core baseline and count complete source closures.
 A checkpoint remains a recovery point, not an instruction to stop.
 
 ### Published bounded connector qualification

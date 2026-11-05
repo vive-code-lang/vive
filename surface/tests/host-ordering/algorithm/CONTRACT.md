@@ -184,8 +184,45 @@ Independent receipt review found no blocker. All 14 binaries are retired,
 recovering 52,142,080 allocated bytes. Twelve synthetic and three actual-receipt
 groups pass normal/-O. The one asymmetric ASCII input and five routing faults
 per mode are bounded checks, not exhaustive miscompilation detection or new
-Unicode evidence. Preserve the original cohort counts. Remaining binding and
-direct-Core boundary misuse, broader wrong-policy controls and complete matched
-costs stay open.
+Unicode evidence. Preserve the original cohort counts. Broader wrong-policy
+controls and complete matched costs stay open.
 No source/compiler syntax changed. The [component cost diagnostic](../../../RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 records the extra provider authoring cost before any efficiency comparison.
+
+
+## Binding misuse and the direct Core boundary
+
+The [frozen misuse packet](misuse-source-plan.json) passes its first guarded
+campaign at `d45087c8b`, using actual tools built at `b24eac0b4`.
+[Raw evidence and summary](../../../../docs/research/results/host-source-misuse/summary.json)
+retain 42 actors and 208 Git guards. All three copied providers admit before
+and after their Source checks: eight Core admissions and eight complete
+snapshots include the unchanged original provider. The variants change only a
+private Source formal name, a Core scalar input kind, or Core error-result arity.
+Other procedure bodies, original host imports and complete schemas remain intact.
+
+Each variant rejects `check`, selected `api` and both callable emission modes
+with exact `S_LIBRARY`, exit 2 and empty stdout, under existing and absent
+output/map states. All 24 refusals preserve product bytes, modes, kinds and
+absence, as well as protected source/provider trees. Thirteen synthetic and
+three retained-real-receipt groups pass normal/optimized Python. Independent raw
+inspection found no blocker for this finite claim.
+
+The separate original getter receives the unsigned maximum scalar index and
+returns ordinary error through Reference. It has the same `false/[]`, null-fault
+publication as the earlier Source Count-entry trap. Their different causes
+follow from the retained direct getter and pre-call Source guards; no new getter
+trace distinguishes them. This campaign adds one Reference observation and no
+Source-runtime, native execution or Rust build. Executable stat observations
+are stability checks, not tool authentication or a semantic theorem.
+
+## Fair cost controls
+
+The [comparison packet](comparison-plan.json) and [cost guide](COSTS.md) separate
+Core using the same six fallible word accessors from a future direct typed-host
+baseline. Charge complete providers/imports, companion wrappers and agent
+context/repairs rather than treating generated Core as an authoring control.
+The independent same-accessor policy is saved at `7f190c8f6`; its first
+Core development check refuses a repeated scalar through a host read. A bounded
+scalar-preservation footprint/proof review precedes qualification and token
+accounting. No matched efficiency or performance result follows yet.

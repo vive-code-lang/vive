@@ -86,8 +86,14 @@ entry boundary through 34 Reference/68 native observations and 24 builds.
 The separate controlled-provider campaign now passes all 14 domain/error histories
 through 28 Reference/56 native observations. Six asymmetric scalar-role cases
 pass 12 Reference/24 native observations; ten Core-admitted routing mutants
-separately pass their predicted wrong witnesses. Remaining binding/direct-Core
-misuse, broader wrong-policy and complete matched cost gates stay open. The
+separately pass their predicted wrong witnesses. Binding/publication misuse now
+passes 24 exact refusals with eight Core admissions/eight snapshots and one
+separate direct-Core full-word Reference ordinary error. This gate has no Source
+runtime or native observations. Broader wrong-policy and complete matched cost
+gates stay open. The [fair comparison](tests/host-ordering/algorithm/COSTS.md)
+keeps same-accessor and direct typed-host controls separate. Its first independent
+Core admission exposes a host-read scalar-preservation precision gap; review
+the bounded footprint/proof repair with real-writeback negatives before counting. The
 [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 make the handwritten boundary cost visible. Evaluate generated checked scalar
 projections and reusable ordinary-error handling after qualification, preserving

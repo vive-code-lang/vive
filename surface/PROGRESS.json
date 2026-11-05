@@ -3008,7 +3008,12 @@
           "histories": 6,
           "status": "qualified6 correct cases and separately scored10 admitted routing mutants; see role_qualification"
         },
-        "remaining": "Remaining binding/direct-Core boundary misuse, broader wrong-policy controls and complete matched source/provider/setup/compile/runtime/deployment/failure-inclusive task costs. No general host theorem, token gate or performance result.",
+        "remaining": [
+          "Broader admitted wrong-policy controls",
+          "Qualify same-accessor Core baseline after bounded scalar-preservation repair",
+          "Separately frozen direct typed-host control",
+          "Complete matched source/compile/runtime/artifact costs and held-out whole-agent gates"
+        ],
         "reader_validation": {
           "git_base": "a5b08f0c4",
           "guide_layouts": 42,
@@ -3071,7 +3076,7 @@
           "synthetic_orchestration_groups": 12,
           "actual_receipt_groups": 3
         },
-        "next": "Qualify the frozen three binding/publication misuse controls. Review the same-accessor Core read-only scalar certificate gap before matched source accounting; direct typed-host baseline stays separately deferred.",
+        "next": "Review and retain misuse qualification, then validate the bounded Core host-read scalar footprint/proof repair with focused positive/writeback controls before qualifying unchanged Core ordering.",
         "matched_cost_control": {
           "status": "development-Core-admission-refusal",
           "contract": "surface/tests/host-ordering/algorithm/comparison-plan.json",
@@ -3082,6 +3087,25 @@
           "actual_core_build": "b24eac0b4a44133902334111b2fce7d9c5b8615b",
           "observation": "Repeated i at host_names_equal refuses because current scalar preservation summary does not certify host reads. No runtime or ratio.",
           "next": "Review a bounded footprint/proof repair; preserve rejection for actual scalar writes. Independently qualify all original36/controlled14 before counting matched costs."
+        },
+        "misuse_qualification": {
+          "status": "passed-three-binding-refusals-and-direct-Core-word-boundary",
+          "source_revision": "d45087c8bec2c3288bfd5cc042b0887fed8cce7b",
+          "core_tools_built_from": "b24eac0b4a44133902334111b2fce7d9c5b8615b",
+          "summary": "docs/research/results/host-source-misuse/summary.json",
+          "actors": 42,
+          "git_guards": 208,
+          "Source_refusals": 24,
+          "Core_admissions": 8,
+          "provider_snapshots": 8,
+          "Reference_observations": 1,
+          "Source_runtime_observations": 0,
+          "native_observations": 0,
+          "rust_builds": 0,
+          "synthetic_groups": 13,
+          "actual_receipt_groups": 3,
+          "review": "Independent raw/source/provider/schema/product/tool audit found no blocker for finite claim; no compiler rerun.",
+          "limits": "Three Core-valid binding variants/four Source commands/two output states, plus separate direct-Core ordinary error at u64MAX. No native or Source-runtime observation."
         }
       }
     }
