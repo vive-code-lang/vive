@@ -113,6 +113,9 @@ Rust controls. With `--without PASS`, it also builds a normal Vive arm from
 the same checkout. The benchmark manifest records the disabled passes, and
 the prepared artifact includes each arm's emitted C.
 
-Use `./dev check --help` for the available focused suites. The benchmark
+Use `./dev check --help` for the available focused suites. For Surface,
+`./dev check surface --match process_groups` selects tests by name. The runner
+installs the authoring suite’s pinned dependencies into an ignored local environment.
+The benchmark
 runner's selection, diagnostics and measurement policy are in
 [the benchmark guide](../../benchmarks/README.md).

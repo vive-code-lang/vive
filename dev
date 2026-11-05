@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parent
 CORE = ROOT / 'core'
@@ -31,6 +32,7 @@ def main():
     commands.add_parser('build', help='build the Core CLI and C exporter')
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*TARGETS, 'optimizer'])
+    check.add_argument('--match', help='run only Surface unittest names matching this pattern')
     opt = commands.add_parser('opt', help='build the optimizer CLI and forward its arguments')
     opt.add_argument('args', nargs=argparse.REMAINDER)
     probe = commands.add_parser('probe', help='compare Reference and native host results')
@@ -62,8 +64,23 @@ def main():
         run([resolved, 'build', 'vive', 'nativeC'], CORE)
         return
     if args.command == 'check':
+        if args.match and args.layer != 'surface':
+            parser.error('--match filters Surface unittest names')
         if args.layer == 'surface':
+            # Receiver fixtures compare canonical paths, including their temporary roots.
+            env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
             (ROOT/'.local/object-model-research').mkdir(parents=True, exist_ok=True)
+            environment = ROOT/'.research-cache/dev/surface'
+            surface_python = environment/'bin/python'
+            if not surface_python.exists():
+                run([python, '-m', 'venv', environment])
+            run([surface_python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
+                 '-r', ROOT/'surface/authoring/requirements.txt'], stdout=sys.stderr)
+            python = str(surface_python)
+            if args.match:
+                run([python, '-m', 'unittest', 'discover', '-s', 'surface/tests', '-p', 'test_*.py',
+                     '-k', args.match])
+                return
         if args.layer == 'optimizer':
             run([resolved, 'build', 'vive', 'nativeC'], CORE)
             run([resolved, 'env', 'lean', '--run', 'tests/integration/checked_optimizer/Decisions.lean',
