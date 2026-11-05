@@ -22,6 +22,7 @@ SHAPE_FREEZE = '144130162'
 SOURCE_FREEZE = 'a90fe09f6'
 BEHAVIOR_FREEZE = '2d46327e5'
 EFFECT_FREEZE = 'c1a7a2bda'
+EFFECT_CORRECTION_FREEZE = 'c93018c91'
 SYMBOL = 'vive_words_runtime'
 MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
     '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']}
@@ -40,6 +41,20 @@ def same(actual, expected, message):
 
 def load(name):
     return json.loads((HERE/name).read_text())
+
+
+def load_effects():
+    effects = load('effects.json')
+    record = load('effect-corrections.json')
+    require(effects['format'] == 'word-span-effect-contract-1' and record['original_freeze'] == EFFECT_FREEZE,
+            'unreviewed effect correction contract')
+    correction = record['correction']
+    for receiver in ('native_provider','reference_provider'):
+        require(effects[receiver].count(correction['from']) == 1, 'ambiguous effect-provider correction')
+        original = effects[receiver]
+        effects[receiver] = original.replace(correction['from'], correction['to'])
+        require(len(original.splitlines()) == len(effects[receiver].splitlines()), 'effect Fault anchors moved')
+    return effects
 
 
 def project(observation, shape):
@@ -334,7 +349,7 @@ def main():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed during runtime receiver')
         fixtures = [str((HERE/name).relative_to(ROOT)) for name in (
             'run_runtime.py','runtime-shapes.json','source-cases.json','behavior.json',
-            'effects.json','provider.vive','SpanReference.lean')]
+            'effects.json','effect-corrections.json','provider.vive','SpanReference.lean')]
         require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools',
             'surface/vive', *fixtures, str(SCALAR_REFERENCE.relative_to(ROOT)),
             str(BASELINE.relative_to(ROOT)), 'surface/tests/cross_layer/processes.py'), 'guarded receiver dependencies dirty')
@@ -365,13 +380,15 @@ def main():
     try:
         unchanged(); require(not git('diff', build, revision, '--', 'core'), 'Core differs from recorded tool build')
         freezes = {SOURCE_FREEZE: ['source-cases.json'], BEHAVIOR_FREEZE: ['behavior.json', 'provider.vive'],
-                   EFFECT_FREEZE: ['effects.json'], SHAPE_FREEZE: ['runtime-shapes.json']}
+                   EFFECT_FREEZE: ['effects.json'], SHAPE_FREEZE: ['runtime-shapes.json'],
+                   EFFECT_CORRECTION_FREEZE: ['effect-corrections.json']}
         for freeze, names in freezes.items():
             for name in names:
                 path = HERE/name
                 require(subprocess.check_output(['git', 'show', freeze+':'+path.relative_to(ROOT).as_posix()],
                     cwd=ROOT) == path.read_bytes(), 'changed frozen fixture '+name)
-        contract, metadata, effects = load('source-cases.json'), load('runtime-shapes.json'), load('effects.json')
+        contract, metadata, effects = load('source-cases.json'), load('runtime-shapes.json'), load_effects()
+        report['effect_provider_correction'] = load('effect-corrections.json')
         by_id = {r['id']: r for r in load('behavior.json')['cases']}
         require(len(by_id) == 43, 'missing/duplicate behavior IDs')
         source_cases = {r['id']: r for r in contract['cases']}
