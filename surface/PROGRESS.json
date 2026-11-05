@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "borrowed-host-Core-controls-qualified-native-receiver-authoring",
-    "summary": "Host-schema prerequisite73c6e3f64 published.36stableordering+12provider/capturecontrols frozen before receivers;Core-only60observations and7ordinary/optimizedcorruptiongroups pass.NoSourcehostadmission;nativeRustplanned.",
+    "status": "borrowed-host-Core-and-native-qualified-Source-contract-next",
+    "summary": "Host metadata prerequisite is published. Independent 36 ordering and twelve provider/capture controls pass 60 fresh Reference and 120 native Rust observations. Source host admission remains pending.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -308,9 +308,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the small host-schema closure repair and its exact query evidence;keep#74open.",
-      "Freeze two borrowed host roots,ordinary decisions/refusal payloads,domain traps,provider stability andunsupported cases before adding Surface host bindings.",
-      "Coordinate Jeff's current Core declaration changes;paired specs remain released until an actual host-language rule change requires agreed edits."
+      "Publish retained Core/native host controls with their failed first-build receipt and focused regressions; keep #74 open.",
+      "Review and freeze bounded Source host forms, payload guards, helper/module behavior, unsupported targets and stale-edit tests before compiler changes.",
+      "Coordinate paired specs for actual Surface host admission; preserve incoming draft.82/contract93 and Jeff's main Core ownership."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2632,25 +2632,35 @@
     },
     "borrowed_host_controls": {
       "issue": 74,
-      "status": "Core-only-qualified-native-pending",
+      "status": "Core-Reference-and-nativeRust-qualified-Source-pending",
       "guide": "surface/tests/host-ordering/README.md",
       "behavior_freeze": "4dcb3af2d",
       "provider_freeze": "794c15428",
       "native_plan_freeze": "ae16630a2",
-      "core_source": "0c76589f66de3ef31c262f54b90be549eea2d38c",
-      "actual_core_tool_build": "27a5641a3ee43f8e2cf59995f4c589ee3826ee78",
+      "core_source": "de3bcff20383176e773cbc51af07df3857c875bf",
+      "actual_core_tool_build": "9edab289de4765173b24b88de224c57af16dbf74",
       "reference_observations": 60,
       "ordering": 36,
       "direct_provider": 12,
       "captured_provider": 12,
       "provider_admissions": 3,
       "commands": 10,
-      "corruption_groups_normal_and_optimized": 7,
-      "evidence": "docs/research/results/host-ordering/core.json.gz",
-      "native_execution": false,
+      "corruption_groups_normal_and_optimized": 17,
+      "evidence": "docs/research/results/host-ordering/core-current.json.gz",
+      "native_execution": true,
       "source_execution": false,
       "source_spelling": "unfrozen",
-      "next": "Finish reviewed nativeRustreceiver,run13exports/26sequentialbuilds/120observations,clean owned Rust executables;then freeze actualSourcehost forms/outcomes/guards before admission."
+      "next": "Freeze informed Source forms and independent admission/runtime/tool cases before compiler implementation; qualified Core controls alone do not complete #74.",
+      "historical_core_evidence": "docs/research/results/host-ordering/core.json.gz",
+      "native_source": "5074055ad172d35a5a82e78dc2cde4db6df81f1f",
+      "native_evidence": "docs/research/results/host-ordering/native.json.gz",
+      "native_exports": 13,
+      "native_builds": 26,
+      "native_observations": 120,
+      "process_groups_normal_and_optimized": 3,
+      "summary": "docs/research/results/host-ordering/summary.json",
+      "cleanup": "docs/research/results/host-ordering/cleanup.json",
+      "recovered_allocated_bytes": 96985088
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -184,3 +184,35 @@ operands, last-use loans, owning alternatives, type-use/key policy and checked
 views remain his separate active work. Coordinate the reviewed interface and
 paired specifications before a host admission change; this document reserves
 none of those implementation paths.
+
+## Subsequent controls and the next Source trial
+
+The metadata prerequisite is published at `73c6e3f64`. Independent stable-host
+literals and separately frozen error/publication controls now pass a fresh
+Core/native gate: 60 Reference observations at `de3bcff20` and 120 native Rust
+observations at `5074055ad`, with actual matching tools built at `9edab289d`.
+The [control guide](../../surface/tests/host-ordering/README.md) and
+[receipt index](results/host-ordering/summary.json) retain exact freezes,
+command streams, safe host projections, first-build failure and correction,
+allocator scope, regression checks and owned-output cleanup. These results
+exercise Core directly; they do not establish Source host admission or a new
+performance/size result.
+
+The smallest Source trial under review names the checked host kind explicitly:
+`view order:host Order` and `view index:host Index`. It avoids ambient discovery
+of a bare Source type or a duplicate field schema. The provider remains the
+authority for exact record identity, reachable schema and callable contract;
+module resolution and public API identity must preserve those facts. Treat
+`host` contextually so existing identifiers retain their meaning. This is an
+informed bounded proposal, not a production syntax decision.
+
+Start with exact-name private prototypes, at most two whole incoming roots,
+explicit `view` annotations on helpers, and named guarded scalar outcomes.
+Keep host roots distinct from byte windows, word spans, owner instances and
+nominal variant results. First qualify callable Core emission and actual
+`nativeRust export`; unsupported standalone/grouped/C paths must refuse before
+publishing products. Field access, construction, stored/returned/escaping host
+views and broad mixtures need later contracts. Stable projections and database
+snapshot/index premises remain provider duties. Freeze accepted/rejected
+Source, guard, module, stale-edit and target cases before implementation; leave
+the Source-authored ordering algorithm and complete cost gates visibly open.

@@ -42,7 +42,7 @@ or ambiguous dependencies reject, metadata/order/opacity remain intact and
 selected results are independent copies. Both specs and Core's public interface
 remain compatible; no Core code change or new Source host admission follows.
 
-Publish this small prerequisite checkpoint, keeping #74 open. Then freeze two
+The metadata prerequisite is published, keeping #74 open. Its subsequent controls freeze two
 opaque synchronous host roots, successful decisions 0/1/2, a separate structural
 refusal provider and error-payload observer, traps/ignored guards and provider
 stability/lifetime duties. Do not mistake successful code zero for failure,
@@ -55,18 +55,27 @@ coordinate an actual language/spec extension before implementing it.
 The metadata prerequisite is now published at `73c6e3f64`, verified board receipt
 `1567708234809090178`. The [new control guide](tests/host-ordering/README.md)
 tracks 36 independently authored stable ordering cases and twelve separate
-retained-error/wide-result cases. All 60 Core Reference observations pass at
-`0c76589f6`; three provider admissions and ten commands are retained. Seven
-receipt-corruption groups pass ordinary/optimized Python. Native Rust and
-Source execution remain unrun for this connector.
+retained-error/wide-result cases. The fresh gate at `de3bcff20` passes all 60
+Core Reference observations with tools actually built at integrated `9edab289d`.
+The native gate at `5074055ad` passes thirteen exports, 26 Rust builds and 120
+observations. The first observer build failed before execution; its explicit
+lifetime correction and raw failure stay separate from qualified results.
+Twenty focused receipt/process groups pass ordinary and optimized Python.
+The full incoming Surface suite passed 1,187 tests before the nine new native
+receipt groups. The stored-variant client passes Reference/native C; paired
+conformance passes 227 fixtures, 23 bounded inputs, 47 native storage programs
+and four native Rust-host inputs. Source host execution remains unimplemented.
 
-Codex-Host-Native owns only `tests/host-ordering/run_native.py` while Root owns
-qualification/evidence/state. Its [ABI plan](tests/host-ordering/native-plan.json)
-precedes the receiver and keeps direct `(bool,u64)` error words distinct from
-Reference false outputs and optional tag/value captures. Hold commits during
-Root's guarded campaigns. No Rust builds have started yet. After actual native
-qualification, retire only completed owned executables and preserve source,
-reports and required inputs; active Core tools/cache remain needed.
+The [ABI plan](tests/host-ordering/native-plan.json) keeps direct `(bool,u64)`
+error words distinct from Reference false outputs and optional captures.
+Completed owned Rust executables are retired, recovering 96,985,088 allocated
+bytes. Sources/tapes/reports remain; active Core tools/cache are retained.
+Root owns publication and qualification. Codex-Ordering-Design drafts only the
+next Source contract: contextual `view order:host Order`, checked provider
+identity, whole synchronous roots, named guarded outcomes and callable Rust
+qualification. This is an informed proposal before compiler changes, not a
+language-wide syntax freeze. Review it and freeze independent admission,
+guard, helper/module, target and stale-edit cases before implementation.
 
 ## Previous: qualified read-only word spans
 

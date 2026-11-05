@@ -587,7 +587,16 @@ The [qualified query receipt](../docs/research/results/host-schema-selection/can
 and [summary](../docs/research/results/host-schema-selection/summary.json) record
 seven actual commands through both engines, all 1,178 Python tests and separate
 focused/optimized checks. Unknown selections retain the existing tool-error
-protocol. Host execution remains unrun.
+protocol. That metadata-only run includes no host execution.
+
+The subsequent [borrowed-host controls](tests/host-ordering/README.md) exercise
+Core directly: 60 fresh Reference observations at `de3bcff20` and 120 native
+Rust observations at `5074055ad`, with matching Core tools built at `9edab289d`.
+Direct native false tuples preserve retained error words; public Reference
+false outputs remain empty. Explicit checked captures expose those internal
+fields. These controls do not admit host inputs into Surface or change either
+specification's semantics. Source forms, selected-output guards and helper
+forwarding require their own frozen contract and full-flow gate.
 
 ## Nominal variant results
 

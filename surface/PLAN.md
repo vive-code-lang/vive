@@ -41,9 +41,13 @@ normal tools must be reviewed before any frontend admission change.
 
 Next, continue [host-record ordering #74](../docs/research/host-ordering-contracts.md).
 The first metadata-only prerequisite now retains named host schemas through
-selected Core queries; it does not admit host records into Source. Freeze two
-opaque borrowed roots and independent success/refusal/trap/stability controls
-before choosing syntax or lowering. Reuse original host objects and exact
+selected Core queries; it does not admit host records into Source. The
+[host control gate](tests/host-ordering/README.md) now passes 60 fresh Reference
+and 120 native Rust observations on the independent literals. Its separately
+retained first-build failure required an observer lifetime correction, with no
+Core or answer change. Next freeze the explicit Source forms, selected payload
+guards, helper forwarding and rejected escape/mutation/target cases before
+compiler admission. Reuse original host objects and exact
 Core metadata; keep packed/prepared-token costs and the later Source-authored
 algorithm/token gate separate.
 
