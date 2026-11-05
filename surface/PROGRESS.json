@@ -217,8 +217,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.89",
-    "contract_revision": 100,
+    "edition": "0.1-draft.90",
+    "contract_revision": 101,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "resource-count-prerequisites-pass-implementation-next",
-    "summary": "Count C100 qualification is published at eb7fa2abe. R1 source/oracle cohorts are frozen before code. Twelve existing while controls now pass six actual provider checks/snapshots and twelve Source/full/selected API sets (48 actors/203 Git operations) at matching Source/tools2740fa23b; M1manualAPIs exact. Candidate resource/count admission, generated-client Core and all75runtime histories/45refusals remain unrun. Existing scalar-only language/spec admission remains unchanged.",
+    "status": "resource-count-development-implemented-qualification-next",
+    "summary": "Bounded R1 parsed-authority and exact-custody integration is implemented, independently reviewed and passes 1,643 Python tests. A limited dirty-tree native C replay passes 256 observations with all 24 binaries retired. The frozen 75 runtime histories / 45 refusals still need the committed Reference/native/sanitizer/stronger-observer gate, including the one-word cohorts. Normal tools and efficiency gates remain open. Core implementation and ABI are unchanged; paired D90/C101 describes this bounded admission.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
@@ -313,9 +313,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement bounded R1 parsed-authority and exact-custody checks against the frozen expectations; preserve the passing while-control baseline.",
-      "Implement complete parsed authority, R1 custody/one-owner budget and inherited acquisition context; keep failure scopes closed.",
-      "Qualify frozen Source/Core/Reference/native histories, paired specs and fair source/agent costs, preserving original old receipts."
+      "Publish the reviewed implementation/spec/test checkpoint, then verify all three stronger observer ABIs and negative controls.",
+      "Run the committed 75-history/45-refusal Source/Core/Reference/native gate with grants, sanitizers, physical identity and trap output checks.",
+      "Complete normal tool/edit/freshness controls and fair source/whole-agent accounting; keep R2 and broader profiles separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -5519,7 +5519,7 @@
     }
   },
   "resource_count_composition": {
-    "status": "existing-controls-pass-before-implementation",
+    "status": "development-implemented-committed-runtime-gate-pending",
     "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
     "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
     "base_runtime_histories": 69,
@@ -5551,6 +5551,19 @@
       "Reference": 0,
       "native": 0
     },
-    "proof_cost_performance": "Unrun; no native theorem, size, speed, source-token or whole-agent claim."
+    "proof_cost_performance": "Unrun; no native theorem, size, speed, source-token or whole-agent claim.",
+    "issue": "https://github.com/vive-code-lang/vive/issues/305",
+    "development": {
+      "python_tests": 1643,
+      "python_seconds": 517.732,
+      "snapshot": "Explicit six-file development snapshot; Source text unchanged during the full Python suite.",
+      "focused_optimized_groups": 45,
+      "Source_component_groups": 8,
+      "native_C_observations": 256,
+      "native_builds": 24,
+      "retired_outputs": 24,
+      "native_actors": 329,
+      "native_scope": "64 Reader histories, both call styles, O0/O2, unchanged historical real-file observer; no Reference/sanitizer/stronger-observer/one-word/full-gate claim."
+    }
   }
 }

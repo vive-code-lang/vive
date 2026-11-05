@@ -2,13 +2,20 @@
 
 Surface emits Core procedures with named slots, explicit call outcomes and the grants required by each operation. Core checks the linked module once. Its reference executor, optimizer and native lowering consume the same procedure graph. The [paired specifications](../docs/spec/README.md) and [reviewed sources](../docs/spec/sources.lock.json) identify the supported language and host boundaries.
 
-The current paired reference is D89/C100, reviewed at `a932be806`. A separate
+The current paired reference is D90/C101, reviewed at `a932be806`. A separate
 [count-loop replay](tests/count-iteration/README.md) at Source `9c49a7393` /
 actual Core `0e10d74fa` checks its bounded scalar/host bridge under the recorded
 Rust compiler envelope. Borrowed Core variant payloads and generic buffer-copy
 operations add no automatic Surface borrowed-payload connector. Newer optimizer
 snapshots/readmission are useful backend tools; they do not validate Surface
 numeric domains, immutable indices or revision-checked source edits.
+
+S-ITER-002 composes count loops with one ordinary synchronous Source owner using
+existing Core calls/slots/branches and selected finalizers. Exact continuing
+custody, terminal function returns and zero-trip cleanup remain distinct. There
+is no new Core instruction or ABI. The preimplementation while/provider/API
+controls pass; limited dirty-tree native development observations do not replace
+the pending committed Reference/sanitizer/stronger-observer gate.
 
 The bounded standalone marked-loop qualification used Core C82 and tools built from `a9a2756d`. The [qualification guide](tests/resources/failure-scope/loops/admission/README.md) retains those source and tool revisions. The broader Surface syntax remains a candidate.
 

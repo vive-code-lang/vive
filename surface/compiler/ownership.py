@@ -17,19 +17,20 @@ def check_ownership(checked, *, failure_site=None):
     owning = set(acquiring)
     for _ in checked.functions:
         owning |= {name for name, callees in checked.calls.items() if callees & owning}
+    count_resources = getattr(checked, 'count_resource_profile', False)
 
     def error(message, node):
         fail('S_RESOURCE', message, node.token)
 
-    def expression(node, live):
+    def expression(node, live, loop_entry=None):
         if node.kind == 'binary' and node.value in ('&&', '||'):
-            live = expression(node.children[0], live)
-            right = expression(node.children[1], live)
+            live = expression(node.children[0], live, loop_entry)
+            right = expression(node.children[1], live, loop_entry)
             if right != live:
                 error('short-circuit paths disagree about owner custody', node)
             return live
         for child in node.children:
-            live = expression(child, live)
+            live = expression(child, live, loop_entry)
         def pending_duty(binding):
             plan = checked.variant_bindings.get(binding)
             if plan is None:
@@ -40,13 +41,16 @@ def check_ownership(checked, *, failure_site=None):
                         (node.kind == 'binary' and node.value in ('+', '-', '*'))):
             error('a modeled trap cannot abandon a pending duty; consume it before this operation', node)
         if node.kind == 'call':
+            if count_resources and loop_entry is not None and node.value in owning:
+                error('acquisition inside an active loop requires a separate profile', node)
             plan = checked.externals.get(node.value)
             mode = plan.mode if isinstance(plan, OwnerCall) else None
             if pending and node.value not in checked.operation_sinks:
                 error('only the checked terminal may be called while this duty is pending', node)
             if mode == 'acquire':
-                if len(live) >= 2:
-                    error('at most two simultaneous owners are admitted', node)
+                limit = 1 if count_resources else 2
+                if len(live) >= limit:
+                    error(f'at most {limit} simultaneous Source owners are admitted', node)
             elif mode in ('edit', 'take', 'transition'):
                 arg = node.children[plan.inputs.index(plan.owner)]
                 if arg.binding not in live:
@@ -80,7 +84,7 @@ def check_ownership(checked, *, failure_site=None):
         for node in nodes:
             if node.kind in ('bind', 'assign', 'return'):
                 value = node.children[0]
-                live = expression(value, live)
+                live = expression(value, live, loop_entry)
                 if node.kind == 'bind' and node.binding in checked.variant_bindings and checked.owns(value.type.root().name):
                     if value.kind == 'name':
                         if not live or live[-1] != value.binding:
@@ -95,13 +99,13 @@ def check_ownership(checked, *, failure_site=None):
                                   'ordinary return must consume the live owner', node)
                     return None
             elif node.kind == 'if':
-                live = expression(node.children[0], live)
+                live = expression(node.children[0], live, loop_entry)
                 live = join([statements(branch, live, loop_entry) for branch in node.children[1:]], node)
                 if live is None:
                     return None
             elif node.kind in ('match', 'owner_match', 'transition_match'):
                 value = node.children[0]
-                live = expression(value, live)
+                live = expression(value, live, loop_entry)
                 kind = value.type.root().name
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
                 transition = isinstance(checked.externals.get(value.value), TransitionCall)
@@ -129,11 +133,19 @@ def check_ownership(checked, *, failure_site=None):
                 if live is None:
                     return None
             elif node.kind == 'while':
-                if expression(node.children[0], live) != live:
+                if expression(node.children[0], live, live) != live:
                     error('loop condition must preserve entry owner custody', node)
                 after = statements(node.children[1], live, live)
                 if after is not None and after != live:
                     error('loop back edge must preserve entry owner custody', node)
+            elif node.kind == 'for':
+                # The count preheader runs once in its enclosing context. An
+                # empty tuple is still an active enclosing loop, unlike None.
+                if expression(node.children[0], live, loop_entry) != live:
+                    error('count endpoint must preserve entry owner custody', node)
+                after = statements(node.children[1], live, live)
+                if after is not None and after != live:
+                    error('count back edge must preserve entry owner custody', node)
             elif node.kind in ('break', 'continue'):
                 if live != loop_entry:
                     error('loop control must preserve entry owner custody', node)

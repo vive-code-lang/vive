@@ -85,7 +85,7 @@ class CountIteration(unittest.TestCase):
         failures = [
             ('S_UNSUPPORTED', [subject, group([Node('failure_scope', token('using'))])], SourceProfile.CONTROL),
             ('S_SCOPE', [subject, group([Node('failure_scope', token('using'))], resources={'Owner': None})], NORMAL),
-            ('S_RESOURCE', [subject, group(annotations={'input': 'Words'}, resources={'Owner': None})], NORMAL),
+            ('S_OPERATION', [subject, group(annotations={'input': 'Words'}, resources={'Owner': None})], NORMAL),
             ('S_VIEW', [subject, group(annotations={'input': 'Words'})], NORMAL),
         ]
         for code, groups, profile in failures:
@@ -99,7 +99,7 @@ class CountIteration(unittest.TestCase):
             self.refused('S_VIEW', lambda: counts.preflight([group([loop()], result=name)], NORMAL))
             self.refused('S_VIEW', lambda: counts.preflight([group([loop(), Node('bind', token('x'), value=name)])], NORMAL))
         nested = Node('match', token('match'), value=[Node('arm', token('Ok'), children=[loop()])])
-        self.refused('S_RESOURCE', lambda: counts.preflight([group([nested], resources={'Owner': None})], NORMAL))
+        self.refused('S_OPERATION', lambda: counts.preflight([group([nested], resources={'Owner': None})], NORMAL))
 
     def test_endpoint_precedes_index_scope_and_immutability_is_binding_identity(self):
         old = Binding('i', token('i'), Type('N')); outer = {'i': old}
@@ -174,14 +174,22 @@ class CountIteration(unittest.TestCase):
         self.assertEqual({r['name'] for r in candidate.host_schemas}, {'Order', 'Condition'})
         self.assertEqual(candidate.count_loops[0].binding.type.root().name, 'Count')
 
-    def test_all35_frozen_refusals_including_host_and_raw_profile(self):
+    def test_preserve35_packet_with_explicit_R1_provider_migration(self):
         packet = json.loads((PACKET / 'rejections.json').read_text())
         self.assertEqual(len(packet['cases']), 35)
         for row in packet['cases']:
             library = host_library() if 'host_path' in row.get('provider', {}) else None
             profile = SourceProfile.CONTROL if row.get('actor') else NORMAL
             with self.subTest(case=row['id']):
-                self.refused(row['expected']['code'], lambda: source_group(row['files'], library, profile))
+                code = row['expected']['code']
+                if row['id'] == 'resource-composition':
+                    # The original packet remains immutable. R1 intentionally
+                    # admits this shape with a real provider (see its separate
+                    # preregistered M1 contract); omitting that provider is still
+                    # an invalid library binding, not an ownership witness.
+                    self.assertEqual(code, 'S_RESOURCE')
+                    code = 'S_LIBRARY'
+                self.refused(code, lambda: source_group(row['files'], library, profile))
 
     def test_profile_preflight_precedes_projection_provider_expansion(self):
         text = ('module preflight; domain N=0..4; sum Read {Err,Ok(N)} '

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.89 / contract 100<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a932be806c0bb39738e2c25871b08456bf87cef2">a932be8</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.90 / contract 101<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a932be806c0bb39738e2c25871b08456bf87cef2">a932be8</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -246,13 +246,13 @@ This local argument is not a proof of native translation.</p>
 recursion, source, call, slot and instruction limits apply. The compiler MUST
 NOT unroll proportional to the endpoint. Return analysis conservatively treats
 every count loop as nonterminal, including a known positive endpoint.</p>
-<p>Only the normal scalar and existing read-only-host Source profiles admit this
-statement. Before special-profile dispatch, the complete source graph,
-including unused imports/functions, rejects failure-scope mixtures with
-<code>S_SCOPE</code>, otherwise resource mixtures with <code>S_RESOURCE</code>, otherwise builtin
-Bytes/Words mixtures with <code>S_VIEW</code>. Nominal declarations named Bytes or Words
-retain their lexical identity. Raw CONTROL admission rejects with
-<code>S_UNSUPPORTED</code>. No resource cleanup, element view, parallelism or iterator
+<p>The normal scalar and existing read-only-host Source profiles admit this
+statement; S-ITER-002 separately composes it with bounded synchronous custody.
+The complete source graph, including unused imports/functions, is checked before
+special-profile dispatch or projection expansion. Failure-scope mixtures reject
+with <code>S_SCOPE</code>; builtin Bytes/Words remain excluded with <code>S_VIEW</code>. Nominal
+declarations named Bytes or Words retain their lexical identity. Raw CONTROL
+admission rejects with <code>S_UNSUPPORTED</code>. No element view, parallelism or iterator
 protocol is added. In particular, <code>i &lt; bound</code> establishes no host-storage bound,
 stability or purity fact; accessor refusal and selected payload guards remain.
 The <a href="../tests/count-iteration/CONTRACT.md">independent contract packet</a> and
@@ -262,8 +262,48 @@ records 60 distinct histories, 240 Reference and 480 native observations, and
 37 refusals at Source <code>9c49a7393</code> / actual Core build <code>0e10d74fa</code>. Rust compilation
 uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
 compilation remains unqualified. Earlier receipts and failures retain their own
-pins. Observable effectful endpoints and broader composition remain separately
-gated. No token, speed, deployment-size or native-theorem claim follows.</p>
+pins. That historical receipt does not qualify the later owner/count extension.
+No token, speed, deployment-size or native-theorem claim follows.</p>
+<p><a id="s-iter-002"></a>
+<strong>S-ITER-002 - Count loops preserve synchronous owner custody.</strong> The first
+composition profile permits one standalone module with at most one ordinary
+private, nongeneric, unanchored resource nominal and a checked consuming terminal.
+Zero or one Source owner may be live. Private <code>edit</code> helpers retain their exact
+input on either ordinary outcome; public boundaries remain scalar/copyable.</p>
+<p>Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
+preserve the exact ordered tuple of entry Binding identities. Function returns
+obey their function custody contract: an owning caller may consume then return,
+while an edit helper MUST retain its input. A terminal body path MUST NOT erase
+the separate zero-trip path's custody or modeled-trap cleanup. Count capture,
+nominal inference, immutable indices and latch behavior remain S-ITER-001.</p>
+<p>Source-visible acquisition, including transitive acquiring helpers, is excluded
+inside an active R1 loop even when no owner is currently live or a body already
+consumed its earlier owner. A while condition is active repeated loop context.
+A count endpoint runs once in its inherited enclosing context, before its own
+loop; a balanced acquiring helper may therefore run in an owner-free top-level
+preheader, but not inside an outer loop. This analysis neither establishes
+provider purity nor constrains all provider-internal allocation.</p>
+<p>Complete parsed authority MUST establish the profile before specialized dispatch.
+After the failure-scope check, pending/no-terminal/view duties and actual private
+operation units reject with <code>S_OPERATION</code>; owner/host, builtin span and currently
+host-only projection-group mixtures reject with <code>S_VIEW</code>. Imports, multiple
+resource nominals, public owner boundaries, owning stored sums/transitions and
+resource-role explicit CoreTarget instances reject with <code>S_RESOURCE</code>. Ordinary
+private acquisition Result prototypes and scalar-only explicit CoreTargets retain
+their existing roles. An imported scalar forwarder, including an alias named
+<code>core</code>, is not a provider-operation declaration after linking.</p>
+<p>The existing selected finalizer handles modeled Surface traps. A consuming call
+removes custody on both ordinary exits before guarding its payloads; a malformed
+selected payload MUST NOT finalize again. Modeled trap cleanup keeps its existing
+payload-discard policy. Ordinary error zero remains data. These rules add no
+cleanup after Core Fault, OS faults, process termination or foreign unwind.</p>
+<p>The <a href="../tests/resources/count-iteration/README.md">independent packet</a> precedes
+implementation: 75 intended runtime histories and 45 refusals, plus a separate
+representation admission control. Existing while/provider/API prerequisites
+pass. Python Source checks and a limited native development replay pass, while
+the committed Reference/sanitizer/extended-observer gate remains pending.
+Broader resource families, SSH, failure scopes, imports, pending operations,
+async/concurrency and native refinement retain their separate contracts.</p>
 <p><strong>Candidate sequence iteration.</strong> <code>for item in values</code> visits a sequence in
 order. <code>view</code> requests read access; <code>edit</code> requests exclusive element access;
 <code>take</code> consumes elements under the sequence's contract. An optional second
@@ -692,6 +732,9 @@ its owner and return from the body. That terminal path MUST NOT remove the
 cleanup responsibility from the separate zero-iteration or condition-false exit.
 After the loop, the entry owner and its selected modeled-trap handler remain
 available. Break and continue target the nearest enclosing loop.</p>
+<p>S-ITER-002 adds count loops under its narrower one-Source-owner profile. Its
+active-loop acquisition restriction also covers transitive helpers and repeated
+while conditions in that profile; it does not narrow older non-count profiles.</p>
 <p>Modeled condition and body traps use the active owner handler, or propagate from
 an <code>edit</code> helper to its owning caller. Ordinary errors and EOF/error zero remain
 data; they do not imply disposal. The existing finalizer policy, foreign authority

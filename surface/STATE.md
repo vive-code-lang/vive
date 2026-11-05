@@ -20,7 +20,38 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: count loops qualified at Core C100; resource composition next
+## Current: R1 owner/count development implementation; full gate next
+
+The four-file Surface integration checks complete parsed authority before
+profile dispatch and preserves exact owner tuples through count loops. It
+threads active-loop context, including empty custody, through Source-visible
+acquiring helpers. Top-level preheaders inherit only outer context. Scalar
+explicit targets and resolved imported aliases remain compatible. The emitter
+and Core implementation/ABI are unchanged.
+
+The independent freezes are `7a9aa1b85`, `faaf138b8` and `23f827771`: 75 intended
+runtime histories / 45 refusals plus one representation Source-admission control.
+Old while/provider/API prerequisites pass 48 actors / 203 Git operations at matching
+Source/tools `2740fa23b`. The passing baseline and frozen answers are unchanged.
+
+Full Python development validation passes 1,643 tests in 517.732s with exact six
+Source/test files unchanged during the run. Forty-five focused groups pass in
+optimized Python. A limited uncommitted C development replay passes 256 native
+observations through 12 admitted units, both call styles and O0/O2, with all 24 binaries
+retired. That uses the historical observer and is not the final R1 qualification.
+Independent review found and Root fixed a linked scalar forwarding/core-alias
+regression, with a retained pre-fix failure and exact regression test.
+
+Paired D90/C101 documents S-ITER-002, including diagnostic migrations, retaining
+Core review `a932be806`. Commit the tested implementation and source-aligned proof
+limits, validate all three stronger observer ABIs/negative controls, then run
+the committed Source/Core/scripted Reference/native/sanitizer gate. Fresh Core
+tools must match that checkpoint before a guarded replay. Normal tools/edit/
+freshness and fair complete-source/agent accounting remain later gates. Keep
+R2, general resource/SSH/concurrency profiles and native-refinement claims separate.
+No local HEAD/source hold remains; continue autonomous work after checkpoints.
+
+## Previous: count loops qualified at Core C100; resource composition next
 
 S-ITER-001 is implemented at `179578946`. A separate complete replay at Source
 `9c49a7393` / actual Core build `0e10d74fa` passes 60 frozen histories,

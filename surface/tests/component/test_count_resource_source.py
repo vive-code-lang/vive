@@ -1,0 +1,164 @@
+"""R1 Source checks against frozen cases and recorded provider metadata.
+
+The metadata is an input fixture from the preimplementation while baseline.
+These tests execute no Core query, Reference program or native product.
+"""
+from copy import deepcopy
+from dataclasses import replace
+import gzip
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler import count_iteration as counts
+from surface.compiler.model import Diagnostic
+from surface.compiler.modules import load
+from surface.compiler.parser import Parser
+from surface.compiler.profiles import SourceProfile
+
+
+ROOT = Path(__file__).resolve().parents[3]
+PACKET = ROOT / 'surface/tests/resources/count-iteration'
+RECEIPT = ROOT / 'docs/research/results/surface-count-resource/prerequisites.json.gz'
+
+
+class CountResourceSource(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.receipt = json.loads(gzip.decompress(RECEIPT.read_bytes()))
+        cls.snapshots = {row['label']: json.loads(row['stdout']) for row in cls.receipt['commands']
+                         if row['label'].endswith('-provider-snapshot')}
+
+    def library(self, label='legacy', path=None):
+        provider = path or PACKET / 'preserved/provider.vive'
+        return CoreLibrary.for_source(provider, deepcopy(self.snapshots[label + '-provider-snapshot']['interface']))
+
+    def checked_files(self, files, library):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            for name, text in files.items():
+                path = base / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            return load(base / 'source.vive', library)
+
+    def test_candidate_and_independent_while_APIs_preserve_exact_custody(self):
+        sources = [
+            ('legacy/candidate.vive', 'preserved/while.vive'),
+            ('bound/candidate.vive', 'bound/while.vive'),
+            *[(f'additional/{name}/candidate.vive', f'additional/{name}/while.vive')
+              for name in ('scalar-overflow', 'owning-zero-exit', 'nested')],
+            *[(f'acquirers/{name}/candidate.vive', f'acquirers/{name}/while.vive')
+              for name in ('top-level', 'after-loop')],
+        ]
+        for candidate, control in sources:
+            with self.subTest(candidate=candidate):
+                checked = load(PACKET / candidate, self.library())
+                while_checked = load(PACKET / control, self.library())
+                self.assertTrue(checked.count_resource_profile)
+                self.assertEqual(checked.api(), while_checked.api())
+
+    def test_base36_and_additional6_frozen_refusals(self):
+        packets = [PACKET / 'rejections/cases.json', PACKET / 'acquirers/refusals.json']
+        self.assertEqual([len(json.loads(p.read_text())['cases']) for p in packets], [36, 6])
+        for packet in packets:
+            for case in json.loads(packet.read_text())['cases']:
+                with self.subTest(case=case['id']):
+                    with self.assertRaises(Diagnostic) as caught:
+                        self.checked_files(case['files'], self.library())
+                    self.assertEqual(caught.exception.code, case['intended_R1']['code'])
+
+    def test_M1_safe_unused_resource_requires_real_binding_and_preserves_APIs(self):
+        provider = PACKET / 'migration/provider/owned/library.vive'
+        checked = load(PACKET / 'migration/M1.vive', self.library('M1', provider))
+        intended = json.loads((PACKET / 'migration/contract.json').read_text())['intended_R1']['API']
+        self.assertTrue(checked.count_resource_profile)
+        self.assertEqual(checked.api(), intended['full'])
+        self.assertEqual(checked.api('run'), intended['selected_run'])
+        with self.assertRaises(Diagnostic) as caught:
+            load(PACKET / 'migration/M1.vive')
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+
+    def test_explicit_resource_instances_stay_closed_and_scalar_target_stays_open(self):
+        cases = json.loads((PACKET / 'representations/cases.json').read_text())['cases']
+        paths = {
+            'X1': PACKET / 'representations/providers/reader.vive',
+            'X2': PACKET / 'representations/providers/reader-and-scalar.vive',
+            'X3': ROOT / 'core/std/owned_vector.vive',
+            'X4': ROOT / 'core/std/owned_deque.vive',
+        }
+        for case in cases:
+            label = case['id'].split('-')[0]
+            library = self.library(label, paths[label])
+            with self.subTest(case=case['id']):
+                # Every provider/while prerequisite was independently run before
+                # this feature, including the otherwise eligible physical types.
+                control = load(PACKET / 'representations' / case['control'], library)
+                if case['intended_R1']['status'] == 'checked':
+                    candidate = load(PACKET / 'representations' / case['candidate'], library)
+                    self.assertEqual(candidate.api(), control.api())
+                else:
+                    with self.assertRaises(Diagnostic) as caught:
+                        load(PACKET / 'representations' / case['candidate'], library)
+                    self.assertEqual(caught.exception.code, case['intended_R1']['code'])
+
+    def test_missing_parsed_authority_cannot_grant_owner_composition(self):
+        parser = Parser((PACKET / 'legacy/candidate.vive').read_text())
+        _, domains, functions = parser.parse()
+        group = counts.parsed_group(functions, domains, parser)
+        self.assertTrue(counts.preflight([group], SourceProfile.READONLY_BYTES))
+        for field in ('public', 'imports', 'projections'):
+            with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
+                counts.preflight([replace(group, **{field: None})], SourceProfile.READONLY_BYTES)
+            self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        with self.assertRaises(Diagnostic) as caught:
+            counts.preflight([(functions, parser.sums, parser.resources, group.declared)],
+                             SourceProfile.READONLY_BYTES)
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+    def test_scalar_forwarding_with_import_alias_core_survives_linking(self):
+        files = {
+            'dep.vive': 'module dep; pub domain N=0..3; pub value(n:N)->N {return n;}',
+            'source.vive': ('module client; import dep as core; pub forwarded=core.value(); '
+                            'pub run(n:core.N)->core.N {for i in 0..n {} return forwarded(n);}')}
+        checked = self.checked_files(files, None)
+        self.assertFalse(checked.count_resource_profile)
+        self.assertEqual(checked.api('run')['functions']['run']['result'], 'dep.N')
+
+    def test_host_projection_placeholder_rejects_before_missing_provider(self):
+        source = ('module placeholder; domain N=0..3; domain Done=0..0; '
+                  'resource X using close; close(take x:X)->Result[Done,Done]; '
+                  'sum Read {Err,Ok(N)} core {missing}->Read; '
+                  'pub run(n:N)->N {for i in 0..n {} return 0;}')
+        with self.assertRaises(Diagnostic) as caught:
+            self.checked_files({'source.vive': source}, None)
+        self.assertEqual(caught.exception.code, 'S_VIEW')
+
+    def test_consumption_does_not_end_the_active_loop_context(self):
+        seed = (PACKET / 'acquirers/top-level/candidate.vive').read_text()
+        prefix = seed[:seed.index('pub run(')]
+        source = prefix + '''pub run(limit:Count,mode:Mode,value:Byte)->Total {
+          match open_reader() {
+            Err(_) => {return 0;}
+            Ok(h) => {
+              for i in 0..limit {
+                final := close_reader(h);
+                ignored := acquire_count();
+                return 0;
+              }
+              final := close_reader(h);
+              return 0;
+            }
+          }
+        }'''
+        # Balanced reacquisition after consumption could obey the budget, but
+        # remains outside this deliberately bounded active-loop profile.
+        with self.assertRaises(Diagnostic) as caught:
+            self.checked_files({'source.vive': source}, self.library())
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+
+if __name__ == '__main__':
+    unittest.main()

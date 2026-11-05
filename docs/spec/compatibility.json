@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.89",
+  "edition": "0.1-draft.90",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 100,
+  "contract_revision": 101,
   "core_reviewed_commit": "a932be806c0bb39738e2c25871b08456bf87cef2",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -54,7 +54,18 @@
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
         "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
       },
-      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
+      }
     },
     {
       "id": "VC-003",
@@ -136,6 +147,17 @@
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
         "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -214,6 +236,17 @@
         "records": "docs/research/results/module-failure-loops/normal",
         "prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
         "qualification": "116 Reference/348 native normal observations;80/240 explicit controls;12/36 admitted wrong-program observations;96 public tool commands and68 freshness/grant commands;8 matched artifacts with no text regression and unchanged16336-byte ELF files. Individual receipts retain their actual source/tool revisions."
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -566,6 +599,17 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -687,6 +731,17 @@
         "limits": "No public groups, member aliases/qualification/wildcards, generic selection, scalar inputs, additional roots/results, error payloads, origins, field syntax or host construction. Metadata does not prove getter meaning, purity or snapshot stability; existing module/profile/target restrictions remain.",
         "evidence": "docs/research/results/surface-projection-catalog/summary.json",
         "cost_guide": "surface/tests/projection-catalog/accounting/README.md"
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -772,6 +827,17 @@
         "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
         "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
         "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -855,7 +921,18 @@
         "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
         "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
       },
-      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
+      }
     },
     {
       "id": "VC-016",
@@ -871,7 +948,18 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-016",
       "core": "core/spec/SPEC.md#vc-016",
-      "evidence": "docs/spec/results/surface-scalar.json"
+      "evidence": "docs/spec/results/surface-scalar.json",
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
+      }
     },
     {
       "id": "VC-017",
@@ -942,6 +1030,17 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     },
     {
@@ -998,7 +1097,18 @@
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
       },
-      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
+      }
     },
     {
       "id": "VC-020",
@@ -1027,6 +1137,17 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+      },
+      "resource_count_composition": {
+        "rule": "S-ITER-002",
+        "status": "development-source-implementation-full-flow-pending",
+        "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+        "guide": "surface/tests/resources/count-iteration/README.md",
+        "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+        "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+        "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
       }
     }
   ],
@@ -4238,6 +4359,17 @@
       "companion_review": "Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
       "runtime_evidence": "docs/research/results/surface-count-iteration/summary.json",
       "runtime": "60 histories; 240 Reference/480 native observations;80 Rust builds;37 refusals;Source9c49a7393/actualCore0e10d74fa; explicit RUST_MIN_STACK=16777216. Earlier receipts/failures retain their own pins."
+    },
+    "resource_count_composition": {
+      "rule": "S-ITER-002",
+      "status": "development-source-implementation-full-flow-pending",
+      "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+      "guide": "surface/tests/resources/count-iteration/README.md",
+      "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
+      "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
+      "validation": "1,643 development Python tests; 45 focused optimized groups; limited dirty-tree native C development replay: 256 observations / 24 retired outputs. Committed Reference/sanitizer/stronger-observer gate pending.",
+      "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+      "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change."
     }
   }
 }

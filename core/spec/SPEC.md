@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.89 / contract 100.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a932be806c0bb39738e2c25871b08456bf87cef2`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.90 / contract 101.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a932be806c0bb39738e2c25871b08456bf87cef2`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -17,16 +17,29 @@ uses ordinary Core slots, comparisons, checked domain guards, branches and word
 addition. Its fresh endpoint snapshot and separate continue latch require no
 new Core instruction, calling convention or ABI. A nominal zero-based count
 does not authorize a host-storage access: the called accessor retains its own
-checked bounds and ordinary refusal. Surface excludes resource/failure-scope
-and builtin byte/word mixtures in this initial profile. Existing Core resource,
+checked bounds and ordinary refusal. Surface's original scalar profile excludes
+failure scopes and builtin byte/word mixtures; S-ITER-002 separately adds bounded
+synchronous owner composition. Existing Core resource,
 storage and theorem boundaries remain unchanged; the source-level increment
 argument does not establish native refinement. A separate
 [finite Source-to-Core replay](../../surface/tests/count-iteration/README.md)
 passes 60 histories, 240 Reference / 480 native observations and 37 refusals at
 Source `9c49a7393` / actual Core build `0e10d74fa`, with an explicit 16 MiB Rust
-compiler-thread stack setting. Default-stack compilation and broader resource
-composition remain open. These recorded pins do not qualify later Core changes
+compiler-thread stack setting. Default-stack compilation remains open. These
+recorded pins do not qualify the later owner/count extension or Core changes
 automatically or expand any theorem's scope.
+
+Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
+count AST with one ordinary synchronous Source owner and a selected consuming
+terminal. Exact continuing custody, terminal function exits, zero-trip cleanup
+and inherited acquisition context lower through existing Core calls, slots,
+branches and finalizers. Core admission and both ordinary exit masks remain
+required. Source-visible acquisition analysis grants no provider purity or
+general native lifecycle proof. No Core instruction, ABI or implementation
+changes; the existing source review remains applicable to this boundary.
+The [preimplementation controls](../../surface/tests/resources/count-iteration/README.md)
+pass their Source/provider/API prerequisites. Limited native development results
+do not replace the pending committed Reference/sanitizer/extended-observer gate.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

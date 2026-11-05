@@ -1,5 +1,32 @@
 # Specification changes
 
+## 0.1-draft.90 - synchronous owner custody in count loops
+
+Contract 101 adds S-ITER-002 over the existing count AST and owner connector.
+One standalone ordinary private resource family may have zero or one live Source
+owner. Continuing endpoints/backedges/break/continue retain exact Binding tuples;
+terminal returns follow the function contract and leave zero-trip cleanup intact.
+Active-loop checks cover transitive Source acquirers even with empty custody;
+count preheaders inherit their enclosing context and while conditions are active.
+Provider purity and internal allocation are separate from that Source analysis.
+
+Whole-graph parsed authority precedes special dispatch and projection expansion.
+R2 stays closed. Pending/operation mixtures now report `S_OPERATION`, host/span
+mixtures `S_VIEW`, and eligible programs reach ordinary type/name/custody checks.
+The original scalar-only M1 negative becomes a safe admission with its checked
+provider; omitting that provider reports `S_LIBRARY`. Preserve the old packet and
+receipts. Diagnostic consumers must handle these refined categories instead of
+classifying every owner/count source as `S_RESOURCE`. Older accepted scalar and
+non-count owner profiles remain compatible. Scalar explicit targets and resolved
+imported `core` aliases retain their existing behavior.
+
+Both references retain all VC/SF/RP guarantees, including SSH. Core instructions,
+implementation, word ABI and reviewed source pin are unchanged. The independent
+75-history/45-refusal packet and separate representation admission control precede
+code. Twelve old while/provider/API controls pass 48 actors / 203 Git operations.
+Python regressions and limited native development checks pass; the committed
+Reference/sanitizer/stronger-observer and efficiency gates remain pending.
+
 ## 0.1-draft.89 - borrowed variant payloads and copyable elements
 
 Contract 100 covers shared `case` and `match` in VC-003 and VC-005. A hit

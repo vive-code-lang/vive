@@ -1,5 +1,7 @@
 """Bounded serial count-loop admission and deferred nominal obligations."""
-from .model import Binding, HostType, MAX_DOMAIN, OutcomeType, fail
+from dataclasses import dataclass
+
+from .model import Binding, HostType, MAX_DOMAIN, OutcomeType, ResultType, fail
 from .pattern_bindings import nodes
 from .profiles import SourceProfile
 
@@ -12,14 +14,65 @@ def _carrier(kind, declared):
     return False
 
 
-def preflight(groups, profile):
-    """Check complete lexical (functions, sums, resources, declared-names) groups.
+@dataclass(frozen=True)
+class Group:
+    """Lexical declarations and their original parsed authority, before linking."""
+    functions: dict
+    sums: dict
+    resources: dict
+    declared: set
+    public: frozenset | None = None
+    imports: frozenset | None = None
+    projections: tuple | None = None
 
-    This runs before resource/profile dispatch, including unreachable modules.
-    No count loop means existing profiles retain their admission rules.
+
+def parsed_group(functions, domains, parser):
+    """Shared direct/graph projection; missing authority never grants R1."""
+    return Group(functions, parser.sums, parser.resources,
+        set(domains) | set(parser.sums) | set(parser.resources),
+        frozenset(parser.public) if hasattr(parser, 'public') else None,
+        frozenset(alias.text for _, alias in parser.imports) if hasattr(parser, 'imports') else None,
+        tuple(parser.core_projection_groups) if hasattr(parser, 'core_projection_groups') else None)
+
+
+def _annotations(group):
+    kinds = [kind for fn in group.functions.values() for kind in (*fn.annotations.values(), fn.result)]
+    kinds.extend(group.sums.values())
+    kinds.extend(node.value for fn in group.functions.values() for node in nodes(fn.body) if node.kind == 'bind')
+    return kinds
+
+
+def _has(kind, predicate):
+    if predicate(kind):
+        return True
+    return isinstance(kind, OutcomeType) and any(
+        _has(field, predicate) for _, fields in kind.variants() for field in fields)
+
+
+def _operation(group):
+    for fn in group.functions.values():
+        forwarding = getattr(fn, 'forwarding', None)
+        if getattr(fn, 'lexical', None) is not None:
+            return True
+        if forwarding is not None and (forwarding.branches is not None or
+                # Linking retains source-origin metadata on a resolved scalar
+                # forwarder. Its generated body is no longer a raw operation
+                # declaration, even when the original import alias was core.
+                (fn.body is None and forwarding.target.text.startswith('core.') and
+                 (group.imports is None or 'core' not in group.imports))):
+            return True
+    return False
+
+
+def preflight(groups, profile):
+    """Check complete lexical groups before expansion or profile dispatch.
+
+    Return whether the bounded R1 owner/count profile was selected. Legacy
+    four-tuples suffice only for scalar callers; they cannot establish authority
+    for resource composition. No count means all older profiles stay unchanged.
     """
-    groups = tuple(groups)
-    syntax = list(nodes([fn.body for functions, _, _, _ in groups for fn in functions.values()]))
+    groups = tuple(group if isinstance(group, Group) else Group(*group) for group in groups)
+    syntax = list(nodes([fn.body for group in groups for fn in group.functions.values()]))
     loop = next((node for node in syntax if node.kind == 'for'), None)
     if loop is None:
         return
@@ -27,14 +80,38 @@ def preflight(groups, profile):
         fail('S_UNSUPPORTED', 'count iteration requires the normal checked Source profile', loop.token)
     if any(node.kind == 'failure_scope' for node in syntax):
         fail('S_SCOPE', 'count iteration cannot yet mix with failure scopes in the Source graph', loop.token)
-    if any(resources for _, _, resources, _ in groups):
-        fail('S_RESOURCE', 'count iteration cannot yet mix with resources in the Source graph', loop.token)
-    for functions, sums, _, declared in groups:
-        annotations = [kind for fn in functions.values() for kind in (*fn.annotations.values(), fn.result)]
-        annotations.extend(sums.values())
-        annotations.extend(node.value for fn in functions.values() for node in nodes(fn.body) if node.kind == 'bind')
-        if any(_carrier(kind, declared) for kind in annotations):
+    resource_groups = [group for group in groups if group.resources]
+    if any(terminal is None for group in resource_groups for terminal in group.resources.values()) or any(
+            _operation(group) for group in groups):
+        fail('S_OPERATION', 'count iteration excludes pending duties and private operation units', loop.token)
+    for group in groups:
+        annotations = _annotations(group)
+        if any(_carrier(kind, group.declared) for kind in annotations):
             fail('S_VIEW', 'count iteration excludes builtin Bytes and Words across the Source graph', loop.token)
+        if resource_groups and (group.projections or any(
+                _has(kind, lambda ty: isinstance(ty, HostType)) for kind in annotations)):
+            fail('S_VIEW', 'owner/count composition excludes host and projection-group mixtures', loop.token)
+    if not resource_groups:
+        return False
+    if (len(groups) != 1 or len(resource_groups[0].resources) != 1 or any(
+            group.public is None or group.imports is None or group.projections is None or group.imports
+            for group in groups)):
+        fail('S_RESOURCE', 'owner/count composition requires one standalone parsed resource family', loop.token)
+    group = groups[0]
+    if group.public & group.resources.keys():
+        fail('S_RESOURCE', 'owner/count resource declarations must remain private', loop.token)
+    owns = lambda kind: isinstance(kind, str) and kind in group.resources
+    if any(_has(kind, owns) for kind in group.sums.values()):
+        fail('S_RESOURCE', 'owner/count composition excludes stored owning sums and transitions', loop.token)
+    for fn in group.functions.values():
+        roles = (*fn.annotations.values(), fn.result)
+        owner_role = any(_has(kind, owns) for kind in roles)
+        if owner_role and (fn.public or fn.core_target is not None):
+            fail('S_RESOURCE', 'owner/count boundaries exclude public owners and explicit resource instances', loop.token)
+        if _has(fn.result, owns) and not (isinstance(fn.result, ResultType) and
+                owns(fn.result.ok) and not owns(fn.result.err) and fn.body is None):
+            fail('S_RESOURCE', 'owner/count results require a private ordinary acquisition prototype', loop.token)
+    return True
 
 
 def check(checked, node, scopes, loop_depth):

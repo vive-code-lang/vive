@@ -53,6 +53,7 @@ class Checked:
         self.domains, self.functions = domains, functions
         self.sums, self.resources = sums, resources
         self.source_profile = source_profile
+        self.count_resource_profile = False
         self.externals, self.api_resource_names = {}, set()
         self.host_schemas = []
         self.resource_core_names = dict(library.resources) if library is not None else {}
@@ -65,14 +66,13 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
-        from .count_iteration import preflight as preflight_counts
-        preflight_counts([(functions, parser.sums, parser.resources,
-                           set(domains) | set(parser.sums) | set(parser.resources))],
-                         source_profile)
+        from .count_iteration import parsed_group, preflight as preflight_counts
+        count_resources = preflight_counts([parsed_group(functions, domains, parser)], source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
+        self.count_resource_profile = bool(count_resources)
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.89 / contract 100.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a932be806c0bb39738e2c25871b08456bf87cef2`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.90 / contract 101.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a932be806c0bb39738e2c25871b08456bf87cef2`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -296,13 +296,13 @@ recursion, source, call, slot and instruction limits apply. The compiler MUST
 NOT unroll proportional to the endpoint. Return analysis conservatively treats
 every count loop as nonterminal, including a known positive endpoint.
 
-Only the normal scalar and existing read-only-host Source profiles admit this
-statement. Before special-profile dispatch, the complete source graph,
-including unused imports/functions, rejects failure-scope mixtures with
-`S_SCOPE`, otherwise resource mixtures with `S_RESOURCE`, otherwise builtin
-Bytes/Words mixtures with `S_VIEW`. Nominal declarations named Bytes or Words
-retain their lexical identity. Raw CONTROL admission rejects with
-`S_UNSUPPORTED`. No resource cleanup, element view, parallelism or iterator
+The normal scalar and existing read-only-host Source profiles admit this
+statement; S-ITER-002 separately composes it with bounded synchronous custody.
+The complete source graph, including unused imports/functions, is checked before
+special-profile dispatch or projection expansion. Failure-scope mixtures reject
+with `S_SCOPE`; builtin Bytes/Words remain excluded with `S_VIEW`. Nominal
+declarations named Bytes or Words retain their lexical identity. Raw CONTROL
+admission rejects with `S_UNSUPPORTED`. No element view, parallelism or iterator
 protocol is added. In particular, `i < bound` establishes no host-storage bound,
 stability or purity fact; accessor refusal and selected payload guards remain.
 The [independent contract packet](../tests/count-iteration/CONTRACT.md) and
@@ -312,8 +312,54 @@ records 60 distinct histories, 240 Reference and 480 native observations, and
 37 refusals at Source `9c49a7393` / actual Core build `0e10d74fa`. Rust compilation
 uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
 compilation remains unqualified. Earlier receipts and failures retain their own
-pins. Observable effectful endpoints and broader composition remain separately
-gated. No token, speed, deployment-size or native-theorem claim follows.
+pins. That historical receipt does not qualify the later owner/count extension.
+No token, speed, deployment-size or native-theorem claim follows.
+
+<a id="s-iter-002"></a>
+**S-ITER-002 - Count loops preserve synchronous owner custody.** The first
+composition profile permits one standalone module with at most one ordinary
+private, nongeneric, unanchored resource nominal and a checked consuming terminal.
+Zero or one Source owner may be live. Private `edit` helpers retain their exact
+input on either ordinary outcome; public boundaries remain scalar/copyable.
+
+Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
+preserve the exact ordered tuple of entry Binding identities. Function returns
+obey their function custody contract: an owning caller may consume then return,
+while an edit helper MUST retain its input. A terminal body path MUST NOT erase
+the separate zero-trip path's custody or modeled-trap cleanup. Count capture,
+nominal inference, immutable indices and latch behavior remain S-ITER-001.
+
+Source-visible acquisition, including transitive acquiring helpers, is excluded
+inside an active R1 loop even when no owner is currently live or a body already
+consumed its earlier owner. A while condition is active repeated loop context.
+A count endpoint runs once in its inherited enclosing context, before its own
+loop; a balanced acquiring helper may therefore run in an owner-free top-level
+preheader, but not inside an outer loop. This analysis neither establishes
+provider purity nor constrains all provider-internal allocation.
+
+Complete parsed authority MUST establish the profile before specialized dispatch.
+After the failure-scope check, pending/no-terminal/view duties and actual private
+operation units reject with `S_OPERATION`; owner/host, builtin span and currently
+host-only projection-group mixtures reject with `S_VIEW`. Imports, multiple
+resource nominals, public owner boundaries, owning stored sums/transitions and
+resource-role explicit CoreTarget instances reject with `S_RESOURCE`. Ordinary
+private acquisition Result prototypes and scalar-only explicit CoreTargets retain
+their existing roles. An imported scalar forwarder, including an alias named
+`core`, is not a provider-operation declaration after linking.
+
+The existing selected finalizer handles modeled Surface traps. A consuming call
+removes custody on both ordinary exits before guarding its payloads; a malformed
+selected payload MUST NOT finalize again. Modeled trap cleanup keeps its existing
+payload-discard policy. Ordinary error zero remains data. These rules add no
+cleanup after Core Fault, OS faults, process termination or foreign unwind.
+
+The [independent packet](../tests/resources/count-iteration/README.md) precedes
+implementation: 75 intended runtime histories and 45 refusals, plus a separate
+representation admission control. Existing while/provider/API prerequisites
+pass. Python Source checks and a limited native development replay pass, while
+the committed Reference/sanitizer/extended-observer gate remains pending.
+Broader resource families, SSH, failure scopes, imports, pending operations,
+async/concurrency and native refinement retain their separate contracts.
 
 **Candidate sequence iteration.** `for item in values` visits a sequence in
 order. `view` requests read access; `edit` requests exclusive element access;
@@ -838,6 +884,10 @@ its owner and return from the body. That terminal path MUST NOT remove the
 cleanup responsibility from the separate zero-iteration or condition-false exit.
 After the loop, the entry owner and its selected modeled-trap handler remain
 available. Break and continue target the nearest enclosing loop.
+
+S-ITER-002 adds count loops under its narrower one-Source-owner profile. Its
+active-loop acquisition restriction also covers transitive helpers and repeated
+while conditions in that profile; it does not narrow older non-count profiles.
 
 Modeled condition and body traps use the active owner handler, or propagate from
 an `edit` helper to its owning caller. Ordinary errors and EOF/error zero remain
