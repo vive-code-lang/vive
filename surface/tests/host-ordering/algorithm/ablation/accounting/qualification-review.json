@@ -1,0 +1,133 @@
+{
+  "format": "ablation-fixed-receipt-review-1",
+  "status": "explicit-compatibility-review-for-authored-source-counting-only",
+  "source_accounting_manifest": {
+    "path": "surface/tests/host-ordering/algorithm/ablation/accounting/manifest.json",
+    "revision": "01ee8122fcb7c94ddbfb14a5ab9b9c2a8f1d8444"
+  },
+  "before": {
+    "receipt": "docs/research/results/host-core-comparison/runtime.json.gz",
+    "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+    "core_tools_built_from": "d5955dc88076a304bf4530508893095a1c038018"
+  },
+  "after": {
+    "receipt": "docs/research/results/host-ordering-ablation/main36.json.gz",
+    "source_revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+    "core_tools_built_from": "e8b27e4f51ed7b3865a03045a8f2296c6451b600"
+  },
+  "shared_dependency_count": 26,
+  "unchanged_shared_objects": {
+    "core/bench/defradb-ordering/host.vive": "6eaa57a5b82a1c3b4f488f168ac077842a215f06",
+    "surface/tests/cross_layer/processes.py": "ddd40087552bb2fb01e6e4b04b5e2d5101b71bbc",
+    "surface/tests/host-ordering/HostReference.lean": "27a85a8908da0164aee4356503c17ee45600874b",
+    "surface/tests/host-ordering/algorithm/accessor-source-plan.json": "b2b1e2aae87d1c42f7999f1f8505235ccccf7f7e",
+    "surface/tests/host-ordering/algorithm/accessor-wrappers.vive": "11e6279bac3d664dfca5be776da0897507eac43c",
+    "surface/tests/host-ordering/algorithm/accessor_observer.py": "437f625881d1d735db5c2524b4441eba786c8a93",
+    "surface/tests/host-ordering/algorithm/comparison_evidence.py": "fa3eaacaca0c44f90be629510c0f26e747f77d4c",
+    "surface/tests/host-ordering/algorithm/controlled-source-plan.json": "64b0937c606e960217ff7d2346614d1367e03f6b",
+    "surface/tests/host-ordering/algorithm/controlled_evidence.py": "9666f1add926e3f30beee4f9418ebb7d33386105",
+    "surface/tests/host-ordering/algorithm/evidence.py": "0480ad4b96c648aea393fc8f39fb95e01807ef4b",
+    "surface/tests/host-ordering/algorithm/plan.json": "83452c0cdfeb5e3dd397b7a261c147db46ea19a8",
+    "surface/tests/host-ordering/algorithm/provider.vive": "11730e8876b479a5a39da7f6915e2cae65519a12",
+    "surface/tests/host-ordering/algorithm/run_algorithm.py": "425ad2967563e66c441ea719329b28bc7195cf48",
+    "surface/tests/host-ordering/algorithm/run_comparison.py": "267f07a9e5b7df44a294975f24f89865016d4f37",
+    "surface/tests/host-ordering/algorithm/source.vive": "3b64fb246a249e17d4226310d9528b5a84660b29",
+    "surface/tests/host-ordering/behavior.json": "2d557bc5c145135fc15ff57b94e70f81b35dc7dc",
+    "surface/tests/host-ordering/check_core.py": "bcccd54a2f6533a8f787fbc23d248e1e107706d8",
+    "surface/tests/host-ordering/evidence.py": "41b9fefa65008271f716e61718c7e88b88bcf9c6",
+    "surface/tests/host-ordering/run_native.py": "2c13508a34f8a5dff700f3c545d59d1327eee8ef",
+    "surface/tests/host-ordering/run_source_runtime.py": "dd9c8f4fbee394310c282df32f29b0e9f55e471b",
+    "surface/tests/host-ordering/source-plan.json": "6f808eac3985dda0b6c3f8f7c08e166fa4a97bce",
+    "surface/tools": "487da7bbc28268bfd1694efe6f05fdd04b700fab",
+    "surface/vive": "879891dd94dab531f103dd6b57a1201237e751a7"
+  },
+  "changed_shared_objects": [
+    {
+      "path": "core",
+      "before": "1ed7eb89509c53130bebfee87707c5f8cccda2b9",
+      "after": "cf4e241b432f4bac2a9af77624aa0736df757c1d"
+    },
+    {
+      "path": "surface/compiler",
+      "before": "7512771675b7af5c129dada551cdd977c45a75f0",
+      "after": "3f03c1c6a990485cf2fce4fffd90e726cf65953c"
+    },
+    {
+      "path": "surface/tests/host-ordering/algorithm/run_controlled.py",
+      "before": "5b8f6bf12a9f3d692d2552a958745d0d7a5873c1",
+      "after": "cb8aef173de6a666f97a1ace9dbb81fc0878aeec"
+    }
+  ],
+  "exact_Core_changes": [
+    {
+      "path": "core/bench/scalar-inputs/host-reads/README.md",
+      "before": "e61b0f65eada7a9c253cfced0c0d398addcfeaef",
+      "after": "56ee9677d73c3dddbafb46b001a079627124e455"
+    },
+    {
+      "path": "core/spec/SPEC.html",
+      "before": "9c9f27f9d2da4568e42752a2ef0e49809e1bf0fc",
+      "after": "ac3e862f32713409bb887f68dc4daf7ddfe9fba2"
+    },
+    {
+      "path": "core/spec/SPEC.md",
+      "before": "8dd806b9e983e86cd13b4ad4d57d7e3b2d88f165",
+      "after": "b8c58ef5124e4d04eaad98831093768ec6720066"
+    }
+  ],
+  "dispositions": {
+    "core": "The exhaustive three-file change set updates reader edition metadata, Surface normalization explanation and recorded qualification evidence. Root and independent reviewer read the exact diffs. No Core source, parser, proof implementation, native renderer, adapter or build input changes; these three documents are not embedded by inspected Core Lean/build sources.",
+    "surface/compiler": "Real pattern-binding/parser/checker/inference/module changes are exercised by Main36. Old Core A executes zero Surface CLI actors and its exact run_comparison/comparison_evidence/controlled_evidence/run_algorithm/run_source_runtime/check_core import chain imports no Surface compiler module. This is guard-only in that historical receipt, not a documentation exemption.",
+    "surface/tests/host-ordering/algorithm/run_controlled.py": "Guard-only in old Core A: run_comparison does not import it and owns its orchestration. Main36 executes the new journal helpers. Literal/provider-construction controlled_evidence.py is unchanged. Source fixes are not retroactively attributed to Core A."
+  },
+  "identities": {
+    "lean-version": {
+      "argv": [
+        "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+        "env",
+        "lean",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "returncode": 0,
+      "stdout": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)\n",
+      "stderr": ""
+    },
+    "rustc-version": {
+      "argv": [
+        "/usr/sbin/rustc",
+        "-vV"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "returncode": 0,
+      "stdout": "rustc 1.87.0 (17067e9ac 2025-05-09)\nbinary: rustc\ncommit-hash: 17067e9ac6d7ecb70e50f92c1944e545188d2359\ncommit-date: 2025-05-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.87.0\nLLVM version: 20.1.1\n",
+      "stderr": ""
+    },
+    "rustc-target-cfg": {
+      "argv": [
+        "/usr/sbin/rustc",
+        "--print",
+        "cfg",
+        "--target",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "returncode": 0,
+      "stdout": "debug_assertions\npanic=\"unwind\"\ntarget_abi=\"\"\ntarget_arch=\"x86_64\"\ntarget_endian=\"little\"\ntarget_env=\"gnu\"\ntarget_family=\"unix\"\ntarget_feature=\"fxsr\"\ntarget_feature=\"sse\"\ntarget_feature=\"sse2\"\ntarget_has_atomic=\"16\"\ntarget_has_atomic=\"32\"\ntarget_has_atomic=\"64\"\ntarget_has_atomic=\"8\"\ntarget_has_atomic=\"ptr\"\ntarget_os=\"linux\"\ntarget_pointer_width=\"64\"\ntarget_vendor=\"unknown\"\nunix\n",
+      "stderr": ""
+    }
+  },
+  "K_P_H": {
+    "surface/tests/host-ordering/algorithm/core-accessor-control.vive": "c7ab1c0217aaa9bdeaefcefdc48bcfe76e4be397",
+    "surface/tests/host-ordering/algorithm/provider.vive": "11730e8876b479a5a39da7f6915e2cae65519a12",
+    "core/bench/defradb-ordering/host.vive": "6eaa57a5b82a1c3b4f488f168ac077842a215f06"
+  },
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "python_driver_identity": "Unknown in old Core A; no equality or version assertion.",
+  "controlled_prerequisite": "Still mandatory and unrun. Its receipt must strictly validate this fixed Main36 prerequisite and exact shared objects/closures/tool identities. Bind its actual source/build/validator before counting.",
+  "review": "Independent read-only exact object/source/import/raw/tool audit plus Root independent Git diff and strict Core A/Main36 receipt validation. No compiler/native/tokenizer rerun.",
+  "limits": "Applies only to these full revisions and exact object pairs, for authored-file counts. New differences require another explicit frozen review or affected qualification. No automatic docs exemption, matched timing, Python equality, identical binaries or native-refinement claim. Historical Core A remains labeled historical."
+}
