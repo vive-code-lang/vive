@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .model import PROFILE, OutcomeType, fail
+from .model import PROFILE, HostType, OutcomeType, fail
 from .checking import is_byte_type
 from .readonly_views import is_word_span_type, readonly_core_kind
 from .lowering import Emitter, export_target
@@ -21,7 +21,7 @@ class ProcedureEmitter(Emitter):
             if is_byte_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 actuals.append(actual(self,child,env));continue
-            if is_word_span_type(self.checked, child.type.root().name):
+            if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
                 actuals.append(env[child.binding]); continue
             if child.type.root().name in self.checked.resources:
                 actuals.append(env[child.binding]); continue
@@ -66,7 +66,10 @@ class ProcedureEmitter(Emitter):
             for slot in outputs:
                 self.emit(f'drop {slot}')
         self.emit('return err')
-        formal = [*[f'{slot}:{self.slot_types[slot]}' for slot in values], *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
+        host_slots = {slot for slot, kind in zip(arguments, fn.parameter_types)
+                      if isinstance(kind.root().name, HostType)}
+        formal = [*[f'{"val " if slot in host_slots else ""}{slot}:{self.slot_types[slot]}' for slot in values],
+                  *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
         success = ' '.join([*values, *outputs])
         failure = ' '.join(values if entry else [*values, *outputs]) or '-'
         visibility = 'private ' if private else ''
@@ -94,7 +97,7 @@ def emit_shared(checked, entry, *, export_name=None, temporary_outputs=False, la
     if len(reachable) > 128:
         fail('S_LIMIT', 'shared procedure budget exceeds 128', fn.token)
     order = [entry, *sorted(reachable - {entry} - set(checked.externals))]
-    reserved = (checked.library.names if checked.externals else set()) | {target}
+    reserved = (checked.library.names if checked.externals or checked.host_schemas else set()) | {target}
     names, serial = {entry: target}, 1
     for name in order[1:]:
         while f'surface_fn_{serial}' in reserved:

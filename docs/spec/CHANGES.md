@@ -1,5 +1,23 @@
 # Specification changes
 
+## 0.1-draft.84 - bounded explicit Source host inputs
+
+Contract95 adds S-LIBRARY-005: explicit whole `view input:host Record` inputs,
+checked public transitive schema identity, exact retained provider bindings,
+closed API/context metadata and both callable Core emission strategies. The
+first profile excludes host storage/escape, implicit inputs, repeated actual
+roots, builtin byte/word/resource mixtures, generic aliases and standalone or
+grouped C targets. Existing scalar/byte/word contracts and raw-control refusal
+codes remain unchanged; no existing supported program needs migration.
+
+Core's companion remains compatible without implementation or ABI changes:
+checked host records, public schema visibility, retained val inputs and selected
+native admission already supply the required boundary. The reviewed Core pin
+remains9ef5f6d47. This is an implemented development frontend path; full guarded
+Source/Reference/Rust execution, editor and target-publication qualification
+remain pending. Earlier Core-only controls and the preimplementation Source
+baseline do not establish that new qualification.
+
 ## 0.1-draft.83 - checked host declaration identity
 
 Editorial implementation note: the Source parser now represents explicit host

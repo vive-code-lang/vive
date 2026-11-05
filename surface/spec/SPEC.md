@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.83 / contract 94.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.84 / contract 95.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -46,17 +46,19 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, general host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
 adds explicit private word instances with finalizer-derived buffer or opaque
 nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
-The development parser additionally represents explicit `host Order` type
-references as preparation for the [borrowed-host trial](../tests/host-ordering/README.md).
-Temporary checking/module gates still reject their binding. Parsing alone adds
-no supported Source input, output, construction or host execution capability;
-the current normative admission and ABI remain unchanged.
+S-LIBRARY-005 adds a bounded development host-input profile through explicit
+`view order:host Order` parameters and one checked Core provider. Source
+checking, closed API/context retrieval and callable Core emission are implemented;
+full Source/Reference/native qualification remains pending. Parsing or checking
+does not grant construction, field access or native target authority. The
+[frozen trial and baseline](../tests/host-ordering/README.md) remain distinct from
+this implementation and from the earlier Core-only runtime controls.
 
 The [test plan](../TESTING.md) requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. [Standalone scalar evidence](../../docs/spec/results/surface-scalar.json), [direct export evidence](../../docs/spec/results/surface-exports.json) and [named-outcome evidence](../../docs/spec/results/surface-structured.json) retain their actual source, Core, toolchain, inputs and results. They are finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; supported scalar, Result and named-outcome corpora have separate semantic and execution evidence.
 
@@ -1394,7 +1396,7 @@ Imports MUST precede declarations. A qualifier is unique within its module;
 public function.
 Private declarations remain module-local even when another module has the same
 spelling. Ordinary public function declarations MUST have explicit scalar, Bool or
-S-OUTCOME-006 copyable input contracts and an explicit scalar, scalar-payload
+S-OUTCOME-006 copyable or S-LIBRARY-005 explicit host input contracts and an explicit scalar, scalar-payload
 Result or S-MODULE-002 named output. S-MODULE-004 forwarding declarations derive these closed contracts from
 one imported public target. Every
 nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
@@ -2052,6 +2054,69 @@ refusals and admitted mutation controls under both call strategies and native
 compilers. It is finite connector evidence, not a native-refinement theorem or
 an efficiency guarantee.
 
+
+**S-LIBRARY-005 - Explicit synchronous host roots.** The normal development
+profile admits `view input:host Record` through exactly one checked Core
+provider. `host` is contextual in a type expression; an ordinary Source domain
+named `Record` and `host Record` remain distinct. Public functions and private
+helpers MUST declare every host parameter and its `view` access explicitly.
+Host-input inference, host construction, projection, conversion, local storage,
+rebinding, returns and host payloads in outcomes are unsupported.
+
+Each function admits at most two whole incoming host roots. A call MUST name
+the incoming bindings directly and MUST NOT repeat one binding for two host
+formals. Windows and derived views are unsupported. The complete loaded Source
+graph, including unreachable imports and prototypes, MUST exclude builtin
+`Bytes`, builtin `Words` and resource declarations when host roots occur.
+Ordinary declared domains with those names remain ordinary domains. This is a
+bounded-profile restriction, not the general S0 composition rule.
+
+Every root and transitive host-record schema MUST carry exact checked JSON
+Boolean `hostView: true`, be nongeneric, and expose its complete available public
+fields. Missing, false or malformed old-tool markers MUST NOT grant authority.
+Ordinary or opaque nominals do not become host records through structural
+matching. Supported fields are Core word, Bool, text, host records and read-only
+slices of text or host records. Field and provider declaration order are kept.
+Neither `constructible` nor the host marker grants Source packing or field
+access. Metadata validation does not authenticate an arbitrary forged reply.
+
+A private exact-name provider prototype may return a named scalar `Ok`/`Err`
+outcome with zero to three payloads on each exit. Host input names and exact
+Core host-record kinds MUST match its checked formals. Each host formal MUST
+have `valueInput: true`, remain present on entry and both ordinary exits, and
+have no loan or paired-origin annotation. Generics, explicit Core instances and
+nominal variant-provider results are outside this first host binding. Other
+inputs and selected outputs remain ordinary words. Payload guards apply after
+the selected output is preserved, even when the Source caller discards it.
+Success code zero is an ordinary value; a retained error word is captured before
+publishing a named `Err`. Named tags keep declaration order.
+
+```vive
+pub domain Code = 0..2;
+pub sum Reply { Err(Code), Ok(Code) }
+ordering_host(view order:host Order, view index:host Index)->Reply;
+pub run(view order:host Order, view index:host Index)->Reply {
+  return ordering_host(order, index);
+}
+```
+
+API host parameters use `{"host":"Record"}` and explicit access metadata. The
+`hosts` catalogue contains the complete public transitive schema of the returned
+signatures and participates in the portable fingerprint. Selected structured
+context retains its needed closure; a full-source context includes every host
+schema advertised by those files. Absolute paths and private provider bodies
+are excluded. Provider-bound edit revisions separately cover source closure
+and provider identity, including interface-equivalent retargeting.
+
+Both callable emission strategies preserve host roots in typed Core `val`
+slots and forward them without scalar initialization, copying or destruction.
+Even unused roots require the provider schema import. The first target handoff
+is `emit-core-export` followed by actual Core checking and `nativeRust export`.
+Standalone emission/execution/build and grouped C export reject before product
+publication. Core's independent C host profiles are unchanged. Core checking,
+selected backend admission and real execution remain separate requirements;
+Source checking does not establish getter purity, snapshot stability, native
+correctness or a performance/token-efficiency result.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

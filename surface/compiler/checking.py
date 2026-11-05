@@ -54,6 +54,7 @@ class Checked:
         self.sums, self.resources = sums, resources
         self.source_profile = source_profile
         self.externals, self.api_resource_names = {}, set()
+        self.host_schemas = []
         self.resource_core_names = dict(library.resources) if library is not None else {}
 
     def _prepare(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL):
@@ -64,13 +65,11 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
-        for fn in functions.values():
-            for param, _ in fn.params:
-                if isinstance(fn.annotations.get(param.text), HostType):
-                    fail('S_UNSUPPORTED', 'host type references require separately checked Source admission', param)
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
         self.core_instances, self.resource_core_types = {}, {}
+        from .host_views import prepare as prepare_hosts
+        prepare_hosts(self, parser)
         prepare_word_spans(self, parser)
         from .byte_calls import prepare as prepare_bytes
         prepare_bytes(self,parser)
@@ -156,8 +155,12 @@ class Checked:
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))
                 else:
+                    if mode == 'view' and kind is None and self.host_schemas:
+                        fail('S_SIGNATURE', 'incoming views require an explicit type and view signature', param)
                     if mode == 'view' and kind is None and self.has_word_spans:
                         fail('S_VIEW', 'Words roots require an explicit Words/view signature', param)
+                    if self.host_schemas and mode == 'view' and kind is not None and annotation != 'Bool' and annotation not in self.domains:
+                        self.scalar_type(annotation, kind)
                     if mode:
                         fail('S_RESOURCE', 'access modes require an opaque owner input', param)
                     fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
@@ -193,7 +196,11 @@ class Checked:
                         span_inputs=[token.text for (token,_),kind in zip(fn.params,fn.parameter_types)
                                      if is_word_span_type(self,kind.root().name)]
                         counts=(len(fn.result.payloads('Ok')),len(fn.result.payloads('Err')))
-                        self.externals[fn.name] = (library.bind_word_span_outcome(fn.name,parameters,span_inputs[0],*counts)
+                        host_inputs = [(token.text, kind.root().name.name)
+                                       for (token, _), kind in zip(fn.params, fn.parameter_types)
+                                       if isinstance(kind.root().name, HostType)]
+                        self.externals[fn.name] = (library.bind_host_outcome(fn.name,parameters,host_inputs,*counts)
+                            if host_inputs else library.bind_word_span_outcome(fn.name,parameters,span_inputs[0],*counts)
                             if span_inputs else library.bind_byte_outcome(fn.name,parameters,byte_inputs[0],*counts)
                             if byte_inputs else library.bind_outcome(fn.name,parameters,*counts))
                         continue
@@ -283,6 +290,9 @@ class Checked:
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
+                if isinstance(kind.root().name, HostType) and (
+                        fn.annotations.get(token.text) != kind.root().name or fn.modes.get(token.text) != 'view'):
+                    fail('S_SIGNATURE', 'host inputs require an explicit host type and view signature', token)
                 if is_byte_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Bytes' or fn.modes.get(token.text)!='view'):
                     fail('S_VIEW','byte roots require an explicit Bytes/view signature',token)
                 if is_word_span_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Words' or fn.modes.get(token.text)!='view'):
@@ -412,7 +422,10 @@ class Checked:
             fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
         for arg, kind in zip(node.children, fn.parameter_types):
             expected = kind.root().name
-            if isinstance(expected, OutcomeType):
+            if isinstance(expected, HostType):
+                from .host_views import argument
+                argument(self, arg, expected, scopes)
+            elif isinstance(expected, OutcomeType):
                 self.result_value(arg, scopes, expected)
             elif is_byte_type(self,expected):
                 from .byte_calls import argument
@@ -427,12 +440,18 @@ class Checked:
                 if actual is not None and actual != expected:
                     fail('S_TYPE', f'{fn.name} requires {expected}; {arg.value} holds {actual}', arg.token)
             else:
+                if expected is None and arg.kind == 'name' and isinstance(self.lookup(scopes, arg).type.root().name, HostType):
+                    fail('S_SIGNATURE', 'host helper inputs require explicit host annotations', arg.token)
                 if expected is None and self.is_result_value(arg, scopes):
                     if arg.kind == 'call' and arg.constructor_name in self.constructor_names and arg.value not in self.functions:
                         fail('S_INFERENCE', 'constructor needs a determined private outcome contract; add an annotation', arg.token)
                     fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
                 self.expression(arg, scopes, depth)
             unify(arg.type, kind, arg.token); self.stored.append(arg)
+        host_roots = [arg.binding for arg, kind in zip(node.children, fn.parameter_types)
+                      if isinstance(kind.root().name, HostType)]
+        if len(host_roots) != len(set(host_roots)):
+            fail('S_VIEW', 'the first host profile requires distinct incoming roots per call', node.token)
         from .operation_units import check_call
         check_call(self, node, fn)
         self.calls[self.current.name].add(fn.name)
@@ -501,8 +520,8 @@ class Checked:
                 if node.kind == 'bind':
                     if node.token.text in scopes[-1]:
                         fail('S_DUPLICATE', 'duplicate local binding', node.token)
-                    if is_word_span_type(self, node.value):
-                        fail('S_VIEW', 'an incoming word span cannot be stored as a local', node.token)
+                    if is_word_span_type(self, node.value) or isinstance(node.value, HostType):
+                        fail('S_VIEW', 'an incoming view cannot be stored as a local', node.token)
                     kind = self.named_type(node.value, node.token) if node.value else Type()
                     node.binding = Binding(node.token.text, node.token, kind)
                 else:
@@ -639,6 +658,8 @@ class Checked:
 
     def interface_profile(self, functions):
         functions = tuple(functions)
+        if any(isinstance(kind.root().name, HostType) for fn in functions for kind in fn.parameter_types):
+            return 'scalar-0-readonly-host'
         if any(is_word_span_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
             return 'scalar-0-readonly-words'
         if any(is_byte_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
@@ -672,7 +693,7 @@ class Checked:
             resources = resources & used
         contract = {'profile': self.interface_profile(functions.values()), 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
-                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, OutcomeType) else k.root().name]
+                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, (OutcomeType, HostType)) else k.root().name]
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
                                       'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
                                   for n, f in sorted(functions.items())}}
@@ -688,5 +709,10 @@ class Checked:
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
                                 for name, kind in sorted(sums.items())}
+        roots = [kind.root().name.name for fn in functions.values() for kind in fn.parameter_types
+                 if isinstance(kind.root().name, HostType)]
+        if roots:
+            from .host_schemas import build_host_schemas
+            contract['hosts'] = build_host_schemas(self.library.provider.interface, roots)
         fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         return {**contract, 'fingerprint': fingerprint}

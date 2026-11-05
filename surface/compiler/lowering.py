@@ -6,7 +6,7 @@ from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_k
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import variant_values
-from .model import OutcomeType, PROFILE, Token, fail
+from .model import HostType, OutcomeType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
 EXPORT_ENTRY = 'surface_export'
@@ -14,6 +14,8 @@ EXPORT_ENTRY = 'surface_export'
 
 def export_target(checked, requested):
     if requested is None:
+        if checked.host_schemas and EXPORT_ENTRY in checked.library.names:
+            raise ValueError('default export name collides with a public Core provider procedure')
         return EXPORT_ENTRY
     if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', requested):
         raise ValueError('--export-name requires one ASCII identifier')
@@ -167,7 +169,7 @@ class Emitter:
             if is_byte_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 args.append(actual(self,child,env));continue
-            if is_word_span_type(self.checked, child.type.root().name):
+            if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
                 args.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
                 values = self.result_value(child, env)
@@ -398,7 +400,7 @@ class Emitter:
         return falls
 
     def import_prefix(self):
-        return [f'import {self.checked.library.import_path}', ''] if self.checked.externals else []
+        return [f'import {self.checked.library.import_path}', ''] if self.checked.externals or self.checked.host_schemas else []
 
     def result_value(self, node, env, outputs=None):
         if node.kind == 'name':
@@ -573,6 +575,8 @@ class Emitter:
             self.mark(done)
 
     def program(self, entry, args):
+        if self.checked.host_schemas:
+            fail('S_VIEW', 'host roots require a checked callable export', Token('', 1, 1))
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.host_entry(entry)
@@ -646,7 +650,9 @@ class Emitter:
         for slot in outputs:
             self.emit(f'drop {slot}')
         self.emit('return err')
-        inputs = ' '.join([*[f'val {slot}:word' if self.slot_types[slot] == 'word'
+        host_slots = {slot for slot, kind in zip(arguments, fn.parameter_types)
+                      if isinstance(kind.root().name, HostType)}
+        inputs = ' '.join([*[f'val {slot}:{self.slot_types[slot]}' if self.slot_types[slot] == 'word' or slot in host_slots
                              else f'{slot}:{self.slot_types[slot]}' for slot in values],
                            *[f'{slot}?:word' for slot in outputs]])
         success = ' '.join(outputs)

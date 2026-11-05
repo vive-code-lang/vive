@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
+from surface.compiler.model import HostType
 from surface.compiler.core_interface import CoreSourceRejected
 from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
 
@@ -106,7 +107,7 @@ def describe(checked, entry, expand=(), dependencies=False):
         parameters = []
         for (token, _), kind in zip(fn.params, fn.parameter_types):
             kind = kind.root().name; use(kind)
-            parameter = [token.text, str(kind)]
+            parameter = [token.text, kind.api() if isinstance(kind, HostType) else str(kind)]
             if token.text in fn.modes:
                 parameter.append(fn.modes[token.text])
             parameters.append(parameter)
@@ -144,13 +145,18 @@ def describe(checked, entry, expand=(), dependencies=False):
             record['body'] = 'omitted; use --expand ' + name
         records[name] = record
         pending.update(functions - seen)
-    return dict(module=checked.module, entry=entry,
+    result = dict(module=checked.module, entry=entry,
         domains=dict(sorted(domains.items())), sums=dict(sorted(sums.items())),
         resources=dict(sorted(resources.items())), functions=dict(sorted(records.items())),
         callers=sorted(name for name, calls in checked.calls.items() if entry in calls),
         omitted_functions=len(checked.functions.keys() - functions),
         boundaries=dict(signatures='not behavior summaries', custody='no flow-sensitive obligation map',
                         core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
+    hosts = [kind.name for kind in types if isinstance(kind, HostType)]
+    if hosts:
+        from surface.compiler.host_schemas import build_host_schemas
+        result['hosts'] = build_host_schemas(checked.library.provider.interface, hosts)
+    return result
 
 
 def serialized(value):
@@ -180,6 +186,11 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     # when returning every source file; a size fallback cannot conceal an error.
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root))
+    if checked.host_schemas:
+        # Full-source replies advertise every declaration, including functions
+        # omitted from the selected structured context. Their host schema is
+        # provider metadata and cannot be recovered from the Source files.
+        source['hosts'] = checked.host_schemas
     if hasattr(checked, 'failure_scope_report'):
         source.update({key: checked.failure_scope_report[key]
                        for key in ('experimental', 'public_admission')})

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.83 / contract 94<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239">9ef5f6d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.84 / contract 95<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239">9ef5f6d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -39,15 +39,17 @@ outside this bounded connector.</p>
 <p><code>emit-core-export --calls shared</code> optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the <a href="../CALL_SHARING.md">experiment and evidence</a>.</p>
 <p>The bounded Result extension admits <code>Result[A,B]</code> results when both payloads are scalar contracts. <code>check</code>, <code>api</code> and <code>emit-core-export</code> support it; standalone <code>emit-core</code>, <code>run</code> and <code>build</code> reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with <code>return helper(args);</code> for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in <strong>tag, payload</strong> order: true publishes <code>0,value</code> for <code>Ok(value)</code> or <code>1,error</code> for <code>Err(error)</code>. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The <a href="../tests/results/README.md">independent corpora</a> exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.</p>
 <p>The named-outcome extension implements closed nominal <code>sum</code> declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including <code>Ok</code> or <code>Err</code> for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.</p>
-<p>Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
+<p>Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, general host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
 adds explicit private word instances with finalizer-derived buffer or opaque
 nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.</p>
 <p><code>api FILE</code> reports public contracts and declared named sums. <code>api FILE --entry NAME</code> selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered <code>sums</code> definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.</p>
-<p>The development parser additionally represents explicit <code>host Order</code> type
-references as preparation for the <a href="../tests/host-ordering/README.md">borrowed-host trial</a>.
-Temporary checking/module gates still reject their binding. Parsing alone adds
-no supported Source input, output, construction or host execution capability;
-the current normative admission and ABI remain unchanged.</p>
+<p>S-LIBRARY-005 adds a bounded development host-input profile through explicit
+<code>view order:host Order</code> parameters and one checked Core provider. Source
+checking, closed API/context retrieval and callable Core emission are implemented;
+full Source/Reference/native qualification remains pending. Parsing or checking
+does not grant construction, field access or native target authority. The
+<a href="../tests/host-ordering/README.md">frozen trial and baseline</a> remain distinct from
+this implementation and from the earlier Core-only runtime controls.</p>
 <p>The <a href="../TESTING.md">test plan</a> requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. <a href="../../docs/spec/results/surface-scalar.json">Standalone scalar evidence</a>, <a href="../../docs/spec/results/surface-exports.json">direct export evidence</a> and <a href="../../docs/spec/results/surface-structured.json">named-outcome evidence</a> retain their actual source, Core, toolchain, inputs and results. They are finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; supported scalar, Result and named-outcome corpora have separate semantic and execution evidence.</p>
 </section><section class="chapter"><h2 id="a-complete-source-example">A complete source example</h2>
 <p>This S0 module computes the triangular number of a bounded count. It contains no machine-width choice and no low-level branch labels. <code>:=</code> introduces a binding; <code>=</code> updates an existing place. These spellings form this candidate, subject to the authoring comparison.</p>
@@ -1093,7 +1095,7 @@ automatic installation, implicit prelude or runtime module loader.</p>
 public function.
 Private declarations remain module-local even when another module has the same
 spelling. Ordinary public function declarations MUST have explicit scalar, Bool or
-S-OUTCOME-006 copyable input contracts and an explicit scalar, scalar-payload
+S-OUTCOME-006 copyable or S-LIBRARY-005 explicit host input contracts and an explicit scalar, scalar-payload
 Result or S-MODULE-002 named output. S-MODULE-004 forwarding declarations derive these closed contracts from
 one imported public target. Every
 nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
@@ -1655,6 +1657,61 @@ retains vector allocation histories, FIFO behavior, source/module identity,
 refusals and admitted mutation controls under both call strategies and native
 compilers. It is finite connector evidence, not a native-refinement theorem or
 an efficiency guarantee.</p>
+<p><strong>S-LIBRARY-005 - Explicit synchronous host roots.</strong> The normal development
+profile admits <code>view input:host Record</code> through exactly one checked Core
+provider. <code>host</code> is contextual in a type expression; an ordinary Source domain
+named <code>Record</code> and <code>host Record</code> remain distinct. Public functions and private
+helpers MUST declare every host parameter and its <code>view</code> access explicitly.
+Host-input inference, host construction, projection, conversion, local storage,
+rebinding, returns and host payloads in outcomes are unsupported.</p>
+<p>Each function admits at most two whole incoming host roots. A call MUST name
+the incoming bindings directly and MUST NOT repeat one binding for two host
+formals. Windows and derived views are unsupported. The complete loaded Source
+graph, including unreachable imports and prototypes, MUST exclude builtin
+<code>Bytes</code>, builtin <code>Words</code> and resource declarations when host roots occur.
+Ordinary declared domains with those names remain ordinary domains. This is a
+bounded-profile restriction, not the general S0 composition rule.</p>
+<p>Every root and transitive host-record schema MUST carry exact checked JSON
+Boolean <code>hostView: true</code>, be nongeneric, and expose its complete available public
+fields. Missing, false or malformed old-tool markers MUST NOT grant authority.
+Ordinary or opaque nominals do not become host records through structural
+matching. Supported fields are Core word, Bool, text, host records and read-only
+slices of text or host records. Field and provider declaration order are kept.
+Neither <code>constructible</code> nor the host marker grants Source packing or field
+access. Metadata validation does not authenticate an arbitrary forged reply.</p>
+<p>A private exact-name provider prototype may return a named scalar <code>Ok</code>/<code>Err</code>
+outcome with zero to three payloads on each exit. Host input names and exact
+Core host-record kinds MUST match its checked formals. Each host formal MUST
+have <code>valueInput: true</code>, remain present on entry and both ordinary exits, and
+have no loan or paired-origin annotation. Generics, explicit Core instances and
+nominal variant-provider results are outside this first host binding. Other
+inputs and selected outputs remain ordinary words. Payload guards apply after
+the selected output is preserved, even when the Source caller discards it.
+Success code zero is an ordinary value; a retained error word is captured before
+publishing a named <code>Err</code>. Named tags keep declaration order.</p>
+<pre><code class="language-vive">pub domain Code = 0..2;
+pub sum Reply { Err(Code), Ok(Code) }
+ordering_host(view order:host Order, view index:host Index)-&gt;Reply;
+pub run(view order:host Order, view index:host Index)-&gt;Reply {
+  return ordering_host(order, index);
+}
+</code></pre>
+<p>API host parameters use <code>{"host":"Record"}</code> and explicit access metadata. The
+<code>hosts</code> catalogue contains the complete public transitive schema of the returned
+signatures and participates in the portable fingerprint. Selected structured
+context retains its needed closure; a full-source context includes every host
+schema advertised by those files. Absolute paths and private provider bodies
+are excluded. Provider-bound edit revisions separately cover source closure
+and provider identity, including interface-equivalent retargeting.</p>
+<p>Both callable emission strategies preserve host roots in typed Core <code>val</code>
+slots and forward them without scalar initialization, copying or destruction.
+Even unused roots require the provider schema import. The first target handoff
+is <code>emit-core-export</code> followed by actual Core checking and <code>nativeRust export</code>.
+Standalone emission/execution/build and grouped C export reject before product
+publication. Core's independent C host profiles are unchanged. Core checking,
+selected backend admission and real execution remain separate requirements;
+Source checking does not establish getter purity, snapshot stability, native
+correctness or a performance/token-efficiency result.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
 <p>Core separately supports native module selection and private typed assembly

@@ -43,6 +43,10 @@ class ModuleLibrary:
         return self.library.bind_word_span_outcome(self.bindings[name], parameters, readonly_input,
                                                   success_count, error_count)
 
+    def bind_host_outcome(self, name, parameters, host_inputs, success_count, error_count):
+        return self.library.bind_host_outcome(self.bindings[name], parameters, host_inputs,
+                                             success_count, error_count)
+
     def bind_owner(self, name, parameters, nominal, mode, owner, singletons):
         plan = self.library.bind_owner(self.bindings[name], parameters,
                                        self.resources[nominal], mode, owner, singletons)
@@ -154,6 +158,10 @@ class Graph:
         return True
 
     def check(self, entry, library=None):
+        from .host_views import preflight
+        preflight(((module.functions, module.parser.sums, module.parser.resources,
+                    set(module.domains) | set(module.parser.sums) | set(module.parser.resources))
+                   for module in self.modules.values()), self.source_profile)
         # A cached dependency still contributes its full depth to every importer.
         # Checking only recursive read calls makes the bound depend on import order.
         depths = {}
@@ -296,7 +304,7 @@ class Graph:
 
         def kind(module, value, token):
             if isinstance(value, HostType):
-                fail('S_UNSUPPORTED', 'host type references require separately checked Source admission', token)
+                return value
             if value is None or value == 'Bool':
                 return value
             if (value in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES and
@@ -333,7 +341,7 @@ class Graph:
             for field in fields:
                 if field in resources and field not in visible:
                     fail('S_VISIBILITY', f'public module signature exposes private resource {field}', token)
-            if any(field != 'Bool' and not (field in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES)
+            if any(not isinstance(field, HostType) and field != 'Bool' and not (field in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES)
                    and field not in visible for field in fields):
                 fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
 

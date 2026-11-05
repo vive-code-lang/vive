@@ -107,25 +107,23 @@ pub run(value:host.N)->host.Reply { return host.choose(value); }
             self.assertEqual(checked.api('run')['functions']['run']['result'], 'lib.types.Reply')
             self.assertEqual(checked.api('run')['profile'], 'scalar-0')
 
-    def test_imported_host_nodes_have_an_explicit_unsupported_boundary(self):
-        # This temporary guard prevents a Python membership TypeError until the
-        # separately reviewed checked-host admission layer replaces it.
+    def test_imported_host_nodes_require_provider_and_forbid_stored_types(self):
         forms = [
-            'pub run(view input:host Order)->Bool { return true; }',
-            'pub run()->host Order { return true; }',
-            'sum Held { Empty, Borrowed(host Order) } pub run()->Bool { return true; }',
+            ('pub run(view input:host Order)->Bool { return true; }', 'S_LIBRARY'),
+            ('pub run()->host Order { return true; }', 'S_UNSUPPORTED'),
+            ('sum Held { Empty, Borrowed(host Order) } pub run()->Bool { return true; }', 'S_UNSUPPORTED'),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root/'lib').mkdir()
             (root/'lib/types.vive').write_text('module lib.types; pub domain N=0..9;')
-            for form in forms:
+            for form, code in forms:
                 with self.subTest(form=form):
                     source = root/'source.vive'
                     source.write_text('module client; import lib.types as types;\n'+form)
                     with self.assertRaises(Diagnostic) as caught:
                         load(source)
-                    self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                    self.assertEqual(caught.exception.code, code)
 
 
 if __name__ == '__main__':

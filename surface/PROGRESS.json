@@ -217,8 +217,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.83",
-    "contract_revision": 94,
+    "edition": "0.1-draft.84",
+    "contract_revision": 95,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,20 +297,29 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "host-baseline-qualified-parser-prepared",
-    "summary": "Host metadata prerequisite is published; the actual 41-case preimplementation Source baseline passes. Explicit HostType parsing is prepared behind unsupported gates. Checked Source host admission and execution remain unimplemented.",
+    "status": "host-source-development-awaiting-full-flow",
+    "summary": "Bounded explicit host checking, public schema/API/context closure and typed callable emission implemented locally; frozen Source expectations and both Core admission strategies pass a development pilot. Guarded Source/Reference/Rust, editor, target-publication and mutation qualification remain pending.",
     "paths": [
-      "tests/value_contracts/",
-      "tests/test_pinning_contracts.py",
-      "tests/test_duty_contracts.py",
-      "docs/research/pinning-and-duty-controls.md",
+      "surface/compiler/host_schemas.py",
+      "surface/compiler/host_views.py",
+      "surface/compiler/core_calls.py",
+      "surface/compiler/checking.py",
+      "surface/compiler/modules.py",
+      "surface/compiler/lowering.py",
+      "surface/compiler/shared.py",
+      "surface/tools/context.py",
+      "surface/tests/host-ordering/",
+      "surface/tests/component/test_host_source.py",
+      "surface/spec/",
+      "core/spec/",
+      "docs/spec/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Keep the actual Source baseline and preparatory parser checkpoint recoverable, with their exact scope and source/tool pins.",
-      "Implement the explicit checked host catalogue, prototype binder, module/API identity and typed emitter routes before removing temporary unsupported gates.",
-      "Qualify actual Surface/Core/reference/Rust behavior, target/publication refusals, editor freshness and mutations; keep #74 open for authored ordering and complete costs."
+      "Retain frozen062c expectations and baseline77 unchanged; publish focused catalogue/binder and checked Source integration checkpoints after relevant regression/spec checks.",
+      "Qualify actual public Source CLI emission through checked Core Reference and native Rust under both call strategies; keep exact source/tool pins, source maps and authored ABI observers.",
+      "Finish editor/provider freshness, target product preservation, counterexample and complete-cost gates before calling the connector qualified; keep issue74 open for authored ordering."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2718,6 +2727,32 @@
       "baseline_receipt_groups_normal_and_optimized": 7,
       "parser_preparation": "27cc9c3159a287612e09736d1316980d34b223d3",
       "parser_focused_groups_normal_and_optimized": 27
+    },
+    "host_source_candidate": {
+      "catalogue_revision": "e56e6fb79",
+      "binder_revision": "20f607256",
+      "source_corpus": "surface/tests/host-ordering/source-plan.json",
+      "source_freeze": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "source_test": "surface/tests/component/test_host_source.py",
+      "status": "implemented-development-checking-and-callable-emission",
+      "frontend_cases": 41,
+      "expected_accepted": 19,
+      "expected_refused": 22,
+      "core_admission_pilot": 38,
+      "pilot_limits": "Explicitly dirty development inputs; separate from guarded qualification. No Source runtime observation yet.",
+      "raw_capabilities": "word/byte/span flags grant no Source host authority",
+      "extra_alias_control": "Informed additional refusal of one incoming binding repeated for two host formals; original frozen corpus unchanged.",
+      "review_repairs": [
+        "Restrict unknown-view diagnostics to host contexts, preserving raw Words refusal codes.",
+        "Full-source/auto context includes every advertised host schema; selected structured context retains only its needed closure."
+      ],
+      "validation": {
+        "python_tests": 1253,
+        "python_skips": 0,
+        "optimized_focused": "passed",
+        "paired_specification": "20 contracts/42 features/24 resource profiles/782 reviewed Core paths/5 candidate grammar examples",
+        "runtime": "pending guarded Source/Reference/Rust receiver"
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

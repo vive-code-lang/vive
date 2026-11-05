@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.83",
+  "edition": "0.1-draft.84",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 94,
+  "contract_revision": 95,
   "core_reviewed_commit": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -337,6 +337,16 @@
         "scope": "One synchronous whole-root raw unsigned64 Core span;Source scalars remain capped32;no Source graph mixedbuiltinBytes/Words,resource/generic/stored/returned/mutableviews;nominalshadowing preserved.",
         "core_interface_change": false,
         "evidence": "docs/research/results/readonly-word-spans/summary.json"
+      },
+      "source_host_views": {
+        "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
+        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "source_corpus": "surface/tests/host-ordering/source-plan.json",
+        "source_tests": "surface/tests/component/test_host_source.py",
+        "schema_validator": "surface/compiler/host_schemas.py",
+        "target": "callable Core followed by separate Core check and nativeRust admission",
+        "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
       }
     },
     {
@@ -618,7 +628,17 @@
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
       },
       "host_view_classification": "Optional exact Boolean true on actual checked host declarations; absence from older tools is unknown and cannot grant new Surface host admission.",
-      "host_kind_evidence": "docs/research/results/host-kinds/summary.json"
+      "host_kind_evidence": "docs/research/results/host-kinds/summary.json",
+      "source_host_views": {
+        "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
+        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "source_corpus": "surface/tests/host-ordering/source-plan.json",
+        "source_tests": "surface/tests/component/test_host_source.py",
+        "schema_validator": "surface/compiler/host_schemas.py",
+        "target": "callable Core followed by separate Core check and nativeRust admission",
+        "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+      }
     },
     {
       "id": "VC-013",
@@ -691,7 +711,17 @@
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
       },
       "native_assembly_evidence": "core/tests/integration/native_assembly/check.py",
-      "ambient_floating_evidence": "core/tests/integration/ambient_f32/check.py"
+      "ambient_floating_evidence": "core/tests/integration/ambient_f32/check.py",
+      "source_host_views": {
+        "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
+        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "source_corpus": "surface/tests/host-ordering/source-plan.json",
+        "source_tests": "surface/tests/component/test_host_source.py",
+        "schema_validator": "surface/compiler/host_schemas.py",
+        "target": "callable Core followed by separate Core check and nativeRust admission",
+        "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
+      }
     },
     {
       "id": "VC-014",
@@ -761,6 +791,16 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+      },
+      "source_host_views": {
+        "scope": "S-LIBRARY-005: at most two explicit whole synchronous host roots per function; one checked provider; exact retained val formals; scalar named Ok/Err outputs",
+        "status": "development-Source-checking-and-callable-emission; full-flow-qualification-pending",
+        "source_corpus": "surface/tests/host-ordering/source-plan.json",
+        "source_tests": "surface/tests/component/test_host_source.py",
+        "schema_validator": "surface/compiler/host_schemas.py",
+        "target": "callable Core followed by separate Core check and nativeRust admission",
+        "limits": "No Source construction/projection/storage/escaping hosts, input inference, builtin byte/word/resource mixtures, generic/explicit-instance binding, standalone or grouped C target; no native theorem or efficiency claim.",
+        "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged."
       }
     },
     {

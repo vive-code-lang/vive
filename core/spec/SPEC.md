@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.83 / contract 94.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.84 / contract 95.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -27,6 +27,16 @@ now records Source/Core/Reference/native, host, editor and counterexample gates
 separately from the earlier Core-only controls. The existing Core operation/ABI
 and proof boundaries remain unchanged; finite integration is not a new native
 refinement theorem or production syntax freeze.
+
+Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
+inputs from the checked public `hostView` schema catalogue. It emits existing
+Core host-record types and retained `val` inputs, including in shared helpers;
+no Core operation, visibility rule, target grant, ABI or theorem changes.
+Source's bounded exclusions and public schema/fingerprint rules belong to its
+[host-input rule](../../surface/spec/SPEC.md#host-data-and-foreign-calls).
+Source checking and emission are implemented; complete Source/Reference/Rust
+qualification is a separate pending gate. Earlier Core-only host runtime
+receipts keep their actual source/tool pins and do not qualify this connector.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

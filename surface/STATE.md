@@ -20,7 +20,30 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: host-schema selection for ordering
+## Current: bounded Source host integration
+
+Catalogue `e56e6fb79` and exact retained binder `20f607256` are locally
+committed. Explicit host checking, lexical identity, API/context closure and
+both callable emitters are implemented in the working tree. The frozen062c
+cohort matches 19 admissions and 22 specific refusal categories; a development
+pilot admits all 38 inline/shared Core clients. This pilot used explicitly dirty
+Source inputs and is not the guarded full-flow qualification.
+
+Review caught and repaired an unconditional diagnostic change to legacy raw
+Words and a missing host catalogue in full-source/auto context. Preserve those
+regressions. An additional informed control conservatively rejects one host
+binding repeated for two formals; it does not rewrite the frozen trial.
+
+All 1,253 Surface Python tests pass without skips, and the focused new/legacy
+controls pass under optimized Python. Paired draft.84/contract95 documents S-LIBRARY-005. Existing Core host types,
+checked public schema metadata and retained val formals suffice; Core source,
+ABI, grants and reviewed9ef pin are unchanged. Complete Source/Reference/Rust,
+provider/editor freshness, target product preservation and mutations remain
+pending. Do not describe prior Core-only runtime controls as Source execution.
+Codex-Host-Runtime authors only its new receiver; Root owns integration,
+validation, specs and publication. No source/HEAD qualification guard is active.
+
+### Previous host intake checkpoint
 
 Word-span release `8b93c3659` is pushed; #303 is closed with
 [acceptance evidence](https://github.com/vive-code-lang/vive/issues/303#issuecomment-6646535805).
