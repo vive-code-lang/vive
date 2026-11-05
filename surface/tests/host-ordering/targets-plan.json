@@ -1,0 +1,95 @@
+{
+  "format": "host-source-target-preservation-plan-1",
+  "status": "proposed-informed-unrun-before-receiver",
+  "provenance": "Authored after the first Source host runtime campaign and source review of existing publication paths. No target command, fixture experiment or new receiver was executed to choose these expectations. This packet does not alter the earlier Source plan or corpora.",
+  "freezes": {
+    "source_plan": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+    "source_runtime_receiver": "3ab05992913be7dc629f82ffccf05a1a5c09d48e"
+  },
+  "scope": "Eight ordinary Surface standalone/grouped product-preservation controls. The five backend leads below are a separate unqualified extension and contribute no primary control, admission or runtime count.",
+  "source": {
+    "source_case": "unused-two-host-roots",
+    "files": {
+      "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\n"
+    },
+    "provider": "core/bench/defradb-ordering/host.vive",
+    "provider_source_freeze": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+    "expected_profile": "scalar-0-readonly-host",
+    "expected_callable_shape": {
+      "incoming_roots": ["Order", "Index"],
+      "access": ["view", "view"],
+      "ordinary_success_words": 1,
+      "ordinary_failure_words": 0
+    },
+    "prerequisite": "Fresh public check/API with the checked provider must establish the already qualified unused-root host profile. These target refusals do not repeat the functional runtime gate."
+  },
+  "arguments": {
+    "expansion": "Replace named path/tool tokens in each argv element directly; do not execute a shell or interpolate source text. Each case uses its own isolated directory under an ignored run root.",
+    "provider_options": ["--core-library", "$VIVE_ROOT/core/bench/defradb-ordering/host.vive", "--core-query", "compiled", "--lake", "$LAKE"],
+    "standalone_argv": ["$PYTHON", "$VIVE_ROOT/surface/vive", "$OPERATION", "$CASE_ROOT/source.vive", "--entry", "run", "--output", "$CASE_ROOT/product.keep", "--map", "$CASE_ROOT/product.map", "$PROVIDER_OPTIONS"],
+    "grouped_argv": ["$PYTHON", "$VIVE_ROOT/surface/vive", "emit-core-exports", "$CASE_ROOT/source.vive", "--entry", "run", "--output-dir", "$CASE_ROOT/products"],
+    "provider_options_expansion": "Only the final standalone token expands to the explicit provider-options array. Grouped export has no provider option."
+  },
+  "protected_states": {
+    "existing_files": {
+      "product.keep": {"kind": "regular-file", "utf8": "vive-preserve-output\n", "mode": "0640"},
+      "product.map": {"kind": "regular-file", "utf8": "vive-preserve-map\n", "mode": "0640"}
+    },
+    "absent_files": {
+      "product.keep": {"kind": "absent"},
+      "product.map": {"kind": "absent"}
+    },
+    "existing_group": {
+      "products": {"kind": "directory", "mode": "0750"},
+      "products/keep.txt": {"kind": "regular-file", "utf8": "vive-preserve-group\n", "mode": "0640"},
+      "products/empty": {"kind": "directory", "mode": "0700"}
+    },
+    "absent_group": {
+      "products": {"kind": "absent"}
+    }
+  },
+  "cases": [
+    {"id": "emit-core-existing", "operation": "emit-core", "argv": "standalone_argv", "before": "existing_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "emit-core-absent", "operation": "emit-core", "argv": "standalone_argv", "before": "absent_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "run-existing", "operation": "run", "argv": "standalone_argv", "before": "existing_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "run-absent", "operation": "run", "argv": "standalone_argv", "before": "absent_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "build-existing", "operation": "build", "argv": "standalone_argv", "before": "existing_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "build-absent", "operation": "build", "argv": "standalone_argv", "before": "absent_files", "expected": {"exit_code": 2, "status": "rejected", "diagnostic_code": "S_VIEW", "stdout": "", "products": "identical-to-before"}},
+    {"id": "grouped-existing", "operation": "emit-core-exports", "argv": "grouped_argv", "before": "existing_group", "expected": {"exit_code": 2, "status": "rejected-core-exports", "diagnostic_code": "S_OUTPUT_EXISTS", "stdout": "", "products": "identical-to-before"}, "meaning": "The existing-destination preflight runs before Source planning. This is publication safety, not host-kind admission evidence."},
+    {"id": "grouped-absent", "operation": "emit-core-exports", "argv": "grouped_argv", "before": "absent_group", "expected": {"exit_code": 2, "status": "rejected-core-exports", "diagnostic_code": "S_LIBRARY", "stdout": "", "products": "identical-to-before"}, "meaning": "The grouped route has no checked provider option. A host Source therefore fails provider-free Source checking before the later pure-export-group gate; do not substitute the Words S_EXPORT_GROUP expectation."}
+  ],
+  "coverage": {
+    "standalone_refusals": 6,
+    "grouped_refusals": 2,
+    "primary_refusals": 8,
+    "reference_observations": 0,
+    "native_observations": 0,
+    "rust_builds": 0
+  },
+  "preservation_requirements": [
+    "Snapshot all protected Source/provider bytes, permission modes, file kinds and logical symlink targets immediately before each command; every refusal preserves that state.",
+    "Compare existing product trees recursively, including empty directories, contents and modes. Absent outputs/maps/directories remain absent.",
+    "Retain the exact argv, cwd, exit status and both streams. Decode the documented diagnostic object from stderr; a timeout, crash, tool error, usage error or different refusal is not the expected detection.",
+    "Reject leaked .edit-* files, .manifest.pending files and new output siblings. A direct S_VIEW refusal precedes the native-driver branch by the reviewed CLI control flow; product checks alone are not a process-tracing audit.",
+    "Use a fresh empty ignored artifact root, immutable source/tool pins, exact Core build-tree equality and unchanged HEAD/dependency guards. Never write the tracked provider or Core source."
+  ],
+  "source_limits": [
+    "The Surface CLI has no C/Rust target-selection option. Do not invent --target c or pass unsupported provider options to grouped export and count argparse rejection as semantic target evidence.",
+    "The Surface Rust-only callable trial does not prohibit Core's independently supported C host ABI.",
+    "No returned values or allocator observations are scored in these eight controls."
+  ],
+  "backend_extension": {
+    "status": "proposed-unqualified-separate-extension-fixtures-not-authored",
+    "included_in_primary_coverage": false,
+    "scope": "Four prospective host-shaped provider-body target refusals and one existing separate owner-store Core profile. No complete new Core fixtures are supplied or admitted by this packet.",
+    "cases": [
+      {"id": "recursive-host-provider", "proposed_boundary": "A same-shaped public host provider reaches a recursive Core call graph.", "expected_nativeRust_refusal": "borrowed Rust export needs acyclic procedure calls", "execution": "Never execute the recursive body; independently freeze and Core-admit its source before any target control."},
+      {"id": "foreign-host-provider", "proposed_boundary": "A same-shaped public host provider reaches a private foreign scalar leaf.", "expected_nativeRust_refusal": "borrowed Rust export cannot call a foreign procedure", "execution": "No foreign implementation, trust grant or invocation is authorized by this packet; freeze exact declaration and source authority first."},
+      {"id": "faulting-host-provider", "proposed_boundary": "A checked host provider contains a reachable or statically dead Fault before optimizer pruning.", "expected_nativeRust_refusal": "borrowed Rust export cannot lower a faulting instruction", "execution": "Do not execute Fault; freeze source and exact declaration/target control first."},
+      {"id": "allocating-host-provider", "proposed_boundary": "A same-shaped public host provider allocates/releases an owner in its private implementation.", "expected_nativeRust_refusal_category": "unsupported borrowed Rust local/body profile", "execution": "The first refusal can be the owner-local ABI gate rather than the allocation primitive. Freeze the complete valid fixture and the reviewed first diagnostic before implementation; no allocation observation is claimed."},
+      {"id": "owner-store-readonly-target", "existing_source_lead": "core/bench/defradb-ordering/rust_export_check.py", "proposed_boundary": "Its already authored valid Core owner-store variant refuses the read-only Rust target.", "expected_nativeRust_refusal": "borrowed Rust export needs read-only byte and word operations", "profile": "Separate Core owner input, not a new Surface host admission."}
+    ],
+    "future_product_control": "After separate fixture freeze/admission, nativeRust export-many can pair a valid first export with each refused export in existing/absent destination states. Both outputs must retain their initial state. These future cases are not among the eight above."
+  },
+  "limits": "Proposed finite publication/refusal histories only. No Source-authored ordering algorithm, alias expansion, getter purity, host coherence, snapshot validity, lifetime theorem, matched costs or performance result."
+}
