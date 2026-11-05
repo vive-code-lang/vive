@@ -15,7 +15,7 @@ def validate_interface(interface):
 def select_declarations(interface, names):
     """Select checked metadata without widening visibility or granting admission.
 
-    Preserve provider order, all fields and transitive nominal dependencies.
+    Preserve provider order, all fields and transitive named-type dependencies.
     Call only after a fresh successful query; this is not a cache or checker.
     """
     if isinstance(names, str):
@@ -47,7 +47,7 @@ def select_declarations(interface, names):
         while pending:
             item = pending.pop()
             if isinstance(item, dict):
-                if item.get('kind') == 'nominal':
+                if item.get('kind') in ('nominal', 'host-record'):
                     name = item.get('name')
                     if not isinstance(name, str) or not name:
                         raise ValueError('malformed nominal dependency')

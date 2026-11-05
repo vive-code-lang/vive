@@ -559,3 +559,26 @@ Both query engines now preserve `u8` and nested `slice<u8>` metadata, while
 Surface word binding rejects both. The pre-repair tool failure preserved prior
 Core/map artifacts. A tool failure must not become a source rejection, a stale
 metadata fallback or an implicit grant of Surface octet support.
+
+## Selected host-schema metadata
+
+`./surface/vive core-api PROVIDER --select ENTRY` retains named host-record
+schemas transitively, including records beneath host-slice elements and retained
+envelope facts. Provider order and every selected metadata field remain intact;
+missing, ambiguous or malformed visible dependencies refuse. An opaque schema
+stays opaque. The selector does not infer dependencies from arbitrary unknown
+name-shaped fields.
+
+This repairs metadata completeness under existing VC-012 query preservation.
+Both language specifications and Core's projection, visibility, host ABI and
+execution rules remain compatible; no language rule changes. Core's
+`constructible`, `valueInput` and field metadata do not grant Surface host-object
+construction, ownership or execution authority. Host-record language admission
+and the original-object ordering connector remain separate work in
+[#74](https://github.com/vive-code-lang/vive/issues/74).
+
+The [independent selection contract](tests/interfaces/host-selection.json) and
+[pre-fix checked query](../docs/research/results/host-schema-selection/baseline.json.gz)
+retain the four-record omission. The repair preserves ordinary nominal/scalar
+selection and existing declaration facts. It is query-only evidence, not a
+Surface-authored ordering algorithm or a runtime/copy-cost result.
