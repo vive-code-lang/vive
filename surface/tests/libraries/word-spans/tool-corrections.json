@@ -1,0 +1,18 @@
+{
+  "format": "word-span-tool-target-correction-1",
+  "receiver_before": "a4cf04521",
+  "failed_receipt": "docs/research/results/readonly-word-spans/tools-failed-02.json.gz",
+  "scope": "Grouped export with a pre-existing destination only",
+  "original_expected_code": "S_EXPORT_GROUP",
+  "corrected_expected_codes": {
+    "existing": "S_OUTPUT_EXISTS",
+    "absent": "S_EXPORT_GROUP"
+  },
+  "reason": "The established grouped-export CLI refuses an existing directory before source planning. This preserves publication safety and existing public behavior. The absent-destination case must separately reject Words with S_EXPORT_GROUP. Do not change the compiler or weaken any value/effect oracle.",
+  "reviewed_contracts": [
+    "surface/tools/export_groups.py:main",
+    "surface/tests/component/test_export_groups.py",
+    "surface/tests/export-groups/refusals.py"
+  ],
+  "limits": "The existing-destination check is an output preflight only,not a Source-kind admission result. All64Reference/384native and8stale/3invalid observations in the failed run remain partial evidence until the whole gate passes."
+}
