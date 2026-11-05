@@ -271,6 +271,12 @@ fn input(selected: usize) -> @INPUT_TYPE@ {
         _ => panic!("input row outside frozen observer"),
     }
 }
+fn checked_evaluate<'call>(@PARAMETER_DECLARATIONS@) -> @CARRIER@ {
+    // The renderer's associated-type outlives bounds make its lifetime early
+    // bound. Check its exact signature at this chosen borrow lifetime.
+    let evaluate: fn(@ARGUMENT_TYPES@) -> @CARRIER@ = generated::evaluate::<Binding>;
+    evaluate(@PARAMETER_NAMES@)
+}
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len()!=2 { std::process::exit(2); }
@@ -278,8 +284,7 @@ fn main() {
     if selected>=@ROW_COUNT@ { std::process::exit(2); }
     // Input construction and exact snapshots precede the measured call.
 @SETUP@
-    let evaluate: for<'call> fn(@ARGUMENT_TYPES@) -> @CARRIER@ = generated::evaluate::<Binding>;
-    let (result,counts) = measure(|| evaluate(@ARGUMENTS@));
+    let (result,counts) = measure(|| checked_evaluate(@ARGUMENTS@));
     let unchanged = @UNCHANGED@;
 @PUBLISH@
 }
@@ -301,6 +306,7 @@ def render_observer(unit,rows):
     replacements = dict(INPUT_ROWS='\n'.join(inputs),ROW_COUNT=str(len(rows)),CARRIER=unit['result_carrier'])
     if ordering:
         replacements.update(INPUT_TYPE='(Order,Index)',ARGUMENT_TYPES="&'call Order,&'call Index",
+            PARAMETER_DECLARATIONS="order: &'call Order,index: &'call Index",PARAMETER_NAMES='order,index',
             SETUP='    let (order,index) = input(selected);\n    let before_order = order.clone();\n    let before_index = index.clone();',
             ARGUMENTS='std::hint::black_box(&order),std::hint::black_box(&index)',
             UNCHANGED='order==before_order && index==before_index',INDEX_BINDING='''    type Index = Index;
@@ -310,6 +316,7 @@ def render_observer(unit,rows):
     fn indexfield_desc<'call>(x: &'call Self::IndexField) -> bool { x.desc }''')
     else:
         replacements.update(INPUT_TYPE='Order',ARGUMENT_TYPES="&'call Order",INDEX_BINDING='',
+            PARAMETER_DECLARATIONS="order: &'call Order",PARAMETER_NAMES='order',
             SETUP='    let order = input(selected);\n    let before_order = order.clone();',
             ARGUMENTS='std::hint::black_box(&order)',UNCHANGED='order==before_order')
     replacements['PUBLISH'] = '''    match result {

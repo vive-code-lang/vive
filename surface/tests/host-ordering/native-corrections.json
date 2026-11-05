@@ -1,0 +1,16 @@
+{
+  "format": "host-ordering-native-corrections-1",
+  "failed_source": "de3bcff20383176e773cbc51af07df3857c875bf",
+  "failed_attempt": "host-ordering-native-01",
+  "stage": "first Rust compilation; zero successful builds and native observations",
+  "diagnostic": "E0308: generated evaluate has an early-bound lifetime through associated-type outlives bounds, so it cannot coerce to the observer's for<'call> function pointer",
+  "repair": "Use a generic checked_evaluate forwarder. Inside its chosen borrow lifetime, require an exact fn(&'call Order[, &'call Index]) pointer with the independently frozen result carrier, then invoke that pointer. Rust still checks reference and return shapes.",
+  "unchanged": [
+    "all 36 independent ordering literals",
+    "all twelve provider and checked-capture literals",
+    "all five original freeze bindings and native-plan.json",
+    "Core source, generated Rust, checked host schemas and ABI carrier table",
+    "safe original-object projections, allocation observation scope and input equality checks"
+  ],
+  "limits": "Receiver correction only. The failed attempt is retained separately and never counted as native qualification. No performance claim follows from the additional observer forwarder."
+}
