@@ -1,0 +1,61 @@
+module host_algorithm;
+
+domain Count = 0..4294967295;
+pub domain Code = 0..2;
+sum CountRead { Err, Ok(Count) }
+sum BitRead { Err, Ok(Bool) }
+pub sum Reply { Err(Code), Ok(Code) }
+
+host_order_count(view order:host Order)->CountRead;
+host_index_count(view index:host Index)->CountRead;
+host_order_path_length(view order:host Order, condition:Count)->CountRead;
+host_names_equal(view order:host Order, view index:host Index, condition:Count, segment:Count, field:Count)->BitRead;
+host_order_desc(view order:host Order, condition:Count)->BitRead;
+host_index_desc(view index:host Index, field:Count)->BitRead;
+
+pub run(view order:host Order, view index:host Index)->Reply {
+  n := 0;
+  match host_order_count(order) {
+    Ok(count) => { n = count; }
+    Err => { return Err(0); }
+  }
+  if n == 0 { return Ok(0); }
+  m := 0;
+  match host_index_count(index) {
+    Ok(count) => { m = count; }
+    Err => { return Err(0); }
+  }
+  if n > m { return Ok(0); }
+  i := 0;
+  polarity := false;
+  while i < n {
+    length := 0;
+    match host_order_path_length(order, i) {
+      Ok(count) => { length = count; }
+      Err => { return Err(0); }
+    }
+    if length != 1 { return Ok(0); }
+    same := false;
+    match host_names_equal(order, index, i, 0, i) {
+      Ok(equal) => { same = equal; }
+      Err => { return Err(0); }
+    }
+    if !same { return Ok(0); }
+    a := false;
+    match host_order_desc(order, i) {
+      Ok(desc) => { a = desc; }
+      Err => { return Err(0); }
+    }
+    b := false;
+    match host_index_desc(index, i) {
+      Ok(desc) => { b = desc; }
+      Err => { return Err(0); }
+    }
+    delta := a != b;
+    if i == 0 { polarity = delta; }
+    else { if delta != polarity { return Ok(0); } }
+    i = i + 1;
+  }
+  if polarity { return Ok(2); }
+  return Ok(1);
+}
