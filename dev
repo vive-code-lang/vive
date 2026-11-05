@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+CORE = ROOT / 'core'
+sys.path.insert(0, str(ROOT))
+from benchmarks.build import lake_for
+
+TARGETS = {
+    'bounds': ['test-core-byte-unit', 'test-core-byte-integration'],
+    'words': ['test-core-word-unit'],
+    'loops': ['test-core-loops'],
+    'calls': ['test-core-linked-calls'],
+    'source': ['test-core-source-forms'],
+    'host': ['test-core-host-integration'],
+    'stdlib': ['test-stdlib-collections'],
+    'surface': ['test-surface-python'],
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lake', help='explicit Lake executable')
+    commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('build', help='build the Core CLI and C exporter')
+    check = commands.add_parser('check', help='run a focused development suite')
+    check.add_argument('layer', choices=[*TARGETS, 'optimizer'])
+    opt = commands.add_parser('opt', help='build the optimizer CLI and forward its arguments')
+    opt.add_argument('args', nargs=argparse.REMAINDER)
+    probe = commands.add_parser('probe', help='compare Reference and native host results')
+    probe.add_argument('file')
+    probe.add_argument('root')
+    probe.add_argument('words', nargs='*')
+    probe.add_argument('--without', action='append', default=[])
+    probe.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
+    args = parser.parse_args()
+    lake = Path(lake_for(CORE, args.lake))
+    resolved = shutil.which(str(lake)) or str(lake)
+    env = os.environ.copy()
+    env['PATH'] = str(Path(resolved).absolute().parent) + os.pathsep + env['PATH']
+    env['PYTHONPATH'] = os.pathsep.join([str(ROOT / 'scripts'), str(ROOT), env.get('PYTHONPATH', '')])
+    env.pop('PYTHONSAFEPATH', None)
+    if sys.platform == 'darwin':
+        env.setdefault('MACOSX_DEPLOYMENT_TARGET', '14.0')
+    env.setdefault('CC', shutil.which('clang') or 'cc')
+    env.setdefault('CXX', shutil.which('clang++') or 'c++')
+    common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                     cwd=ROOT, text=True).strip()
+    python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
+                   if p.is_file()), sys.executable)
+
+    def run(argv, cwd=ROOT, *, stdout=None):
+        subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
+
+    if args.command == 'build':
+        run([resolved, 'build', 'vive', 'nativeC'], CORE)
+        return
+    if args.command == 'check':
+        if args.layer == 'surface':
+            (ROOT/'.local/object-model-research').mkdir(parents=True, exist_ok=True)
+        if args.layer == 'optimizer':
+            run([resolved, 'build', 'vive', 'nativeC'], CORE)
+            run([resolved, 'env', 'lean', '--run', 'tests/integration/checked_optimizer/Decisions.lean',
+                 'tests/integration/checked_optimizer/accesses.vive'], CORE)
+            run([python, CORE/'tests/integration/optimizer_tools.py'])
+        else:
+            run(['make', *TARGETS[args.layer], f'PYTHON={python}'])
+        return
+    run([resolved, 'build', 'vive'], CORE, stdout=sys.stderr)
+    binary = CORE/'.lake/build/bin/vive'
+    if args.command == 'opt':
+        run([binary, 'opt', *args.args], Path.cwd())
+    else:
+        flags = [item for name in args.without for item in ('--without', name)]
+        run([binary, 'opt', 'probe', args.file, args.root, *flags, '--', *args.words], Path.cwd())
+        if args.benchmark:
+            experiment = [item for name in args.without for item in ('--after-without', name)]
+            baseline = ['--before', ROOT] if experiment else []
+            run([ROOT/'benchmarks/bench', 'run', args.benchmark, '--after', ROOT, '--lake', resolved,
+                 *baseline, *experiment])
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)

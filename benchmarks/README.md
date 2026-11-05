@@ -1,5 +1,11 @@
 # Vive performance suite
 
+To measure an optimizer decision on one compiler revision, run
+`./benchmarks/bench run CASE --before . --after . --after-without PASS`.
+The before arm uses the normal pipeline. The after arm disables the named pass.
+Both use the same workload and native controls. See the
+[Core optimizer guide](../core/tools/optimizer.md) for pass names and IR replay.
+
 The default run measures 36 native cases across 27 workloads. Each case checks its result and times the same operation in Vive, Clang++ and Rust. Supply two Vive checkouts to measure the effect of a compiler change on the same inputs. The maintained cases and optional studies are listed in [suite.toml](suite.toml).
 
 ```sh

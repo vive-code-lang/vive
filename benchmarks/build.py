@@ -109,7 +109,7 @@ def freeze_kernel(kernel, dest, source_dir, *, lake=None):
     return entry
 
 
-def prepare(out, kernels, cases, after, before, lake, jobs=4):
+def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
@@ -128,7 +128,9 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
         meta["compilers"][arm] = {"revision": revision(checkout), "storage_directive": directive,
                                   "core_tree": command(["git", "-C", checkout, "rev-parse", "HEAD:core"]).strip(),
                                   "core_dirty": bool(command(["git", "-C", checkout, "status", "--porcelain", "--", "core"]))}
-        compilers[arm] = (compiler, directive)
+        disabled = after_without if arm == "after" else ()
+        meta["compilers"][arm]["disabled_passes"] = list(disabled)
+        compilers[arm] = (compiler, directive, [arg for p in disabled for arg in ("--without", p)])
         runtime = out / "runtime" / arm
         runtime.mkdir(parents=True, exist_ok=True)
         for source in (core / "runtime").iterdir():
@@ -142,12 +144,12 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
             trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
             trusted += [arg for p in k.assembly for arg in ("--trust-asm-module", ROOT / p)]
             choices = [arg for src, dst in k.module_choices for arg in ("--use-module", ROOT / src, ROOT / dst)]
-            for arm, (compiler, directive) in compilers.items():
+            for arm, (compiler, directive, options) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:
                     unit = directory / (arm + "-entry.vive")
                     unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
-                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *choices, *trusted])
+                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *choices, *trusted, *options])
                 (dest / (arm + ".c")).write_text(code)
             return key, {"source": k.source, "module_choices": dict(k.module_choices), "procedure": k.procedure, "description": k.description,
                          "evidence": k.evidence, "support": [p.name for p in k.support],
