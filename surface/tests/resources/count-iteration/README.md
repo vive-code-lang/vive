@@ -35,3 +35,31 @@ retain the first failed cleanup attempt and its focused correction. These
 controls qualify the observer, not generated Surface/Core clients. Preserve all resource
 profiles, including SSH, and keep failure-scope
 composition outside this first stage.
+
+## Run the frozen full-flow gate
+
+Build Core's pinned tools and record the actual source revision before running:
+
+```sh
+VIVE_CHECKPOINT=$(git rev-parse HEAD)
+(cd core && lake build vive nativeC nativeRust nativeOwn declarations)
+python3 surface/tests/resources/count-iteration/runtime.py \
+  --artifacts "$PWD/.local/count-resource-R1-01" \
+  --source-revision "$VIVE_CHECKPOINT" \
+  --core-tools-built-from "$VIVE_CHECKPOINT" \
+  --lake "$(command -v lake)"
+```
+
+Use a fresh ignored directory and a clean guarded source tree. Keep the local
+HEAD, tools and protected inputs unchanged until the process exits. The driver
+records every stage and preserves incomplete or failed runs. It requires all
+300 client Reference observations, three separate adapter controls, 900 native
+observations at O0/O2/fatal sanitizers, 108 C builds and 45 Source refusals before
+sealing. The Reference clients are reversible import-only projections of the
+36 fresh Source emissions; they are not 300 additional Source compilations.
+All native outputs retire after their final consumers.
+
+The driver and its pure contract/ABI/projection/Fault tests are implemented.
+Its full target execution remains pending. An eventual passing receipt still
+does not close the independent translation/product, normal-editor, broader
+resource or complete-agent efficiency gates.
