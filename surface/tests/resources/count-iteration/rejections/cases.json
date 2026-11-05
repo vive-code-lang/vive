@@ -1,0 +1,816 @@
+{
+  "format": "count-resource-R1-refusals-authored-1",
+  "status": "authored-unrun-before-R1",
+  "profile_precedence": [
+    "using marker anywhere -> S_SCOPE",
+    "pending/no-terminal/private-operation family -> S_OPERATION",
+    "owner plus readonly-host or builtin-span mixture -> S_VIEW",
+    "initial standalone/one-family/private-owner/no-owning-sum eligibility -> S_RESOURCE",
+    "ordinary type/name/count and exact custody checking"
+  ],
+  "case_count": 36,
+  "cases": [
+    {
+      "id": "consume-backedge",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { gone:=close_reader(h); }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Fallthrough must retain the exact loop-entry owner tuple; close consumes on both ordinary outcomes."
+    },
+    {
+      "id": "consume-before-break",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { gone:=close_reader(h); break; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Break is a continuing loop exit and cannot remove the input duty."
+    },
+    {
+      "id": "consume-before-continue",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { gone:=close_reader(h); continue; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Continue cannot enter the latch without its entry owner."
+    },
+    {
+      "id": "consume-continuing-endpoint",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..count_closed(close_reader(h)) {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\ncount_closed(done:Result[Done,Code])->Count { return 0; }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "The typed endpoint returns Count0 but its continuing evaluation already consumed h; it must be rejected even without trips."
+    },
+    {
+      "id": "edit-helper-consume-return",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nbad(edit h:Reader,limit:Count)->Report { for i in 0..limit { return join(Ok(0),close_reader(h)); } return Ok(0); }\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total { for i in 0..limit {} return 0; }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Unused private edit helper ordinary returns must retain h. An owning caller's consuming-return privilege does not apply."
+    },
+    {
+      "id": "edit-helper-zero-consume-return",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nbad(edit h:Reader)->Report { for i in 0..Count(0) { return join(Ok(0),close_reader(h)); } return Ok(0); }\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Total { for i in 0..limit {} return 0; }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Compile-time zero cannot exempt the retained helper body from custody checking."
+    },
+    {
+      "id": "owner-copy",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { copy:=h; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Opaque Reader duty is not an ordinary scalar copy."
+    },
+    {
+      "id": "owner-assignment",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { h=0; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "The existing owner Binding cannot be replaced by scalar assignment."
+    },
+    {
+      "id": "acquire-inside-live-loop",
+      "classification": "bounded-loop-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { match open_reader() { Ok(other)=>{done:=close_reader(other);} Err(_)=>{} } }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Acquisition is forbidden within a loop, even if the new owner is closed in its match arm."
+    },
+    {
+      "id": "acquire-inside-zero-loop",
+      "classification": "bounded-loop-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..Count(0) { match open_reader() { Ok(other)=>{done:=close_reader(other);} Err(_)=>{} } }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Zero-trip admission still checks acquisition and complete body custody."
+    },
+    {
+      "id": "acquire-without-entry-owner-in-loop",
+      "classification": "bounded-loop-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n for i in 0..limit { match open_reader() { Ok(other)=>{done:=close_reader(other);} Err(_)=>{} } }\n return Ok(0);\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "The initial scope excludes all acquisitions in loops, not only a second simultaneous owner."
+    },
+    {
+      "id": "abandon-owning-caller-return",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() { Err(e)=>{return Open(e);} Ok(h)=>{\n   for i in 0..limit { return Ok(0); }\n   return join(Ok(0),close_reader(h));\n } }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "An owning caller may return only after consuming h; zero-trip finalization does not repair its positive-trip leak."
+    },
+    {
+      "id": "abandon-owning-caller-propagation",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n match open_reader() { Err(e)=>{return Err(e);} Ok(h)=>{\n   for i in 0..limit { value:=read_reader(h)?; }\n   final:=close_reader(h);\n   match final { Ok(_)=>{return Ok(0);} Err(e)=>{return Err(e);} }\n } }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Result propagation inside the owning caller is type-correct but its ordinary Err edge would abandon h."
+    },
+    {
+      "id": "unused-helper-closes-entry-owner",
+      "classification": "genuine-custody",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { copy:=i; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nunused(edit h:Reader)->Result[Total,Code] { done:=close_reader(h); return Ok(0); }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "R1 still checks every body, including a non-loop helper unused by the entry."
+    },
+    {
+      "id": "index-write",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit { i=0; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "The actual count-index Binding remains immutable; resource composition changes no index rule."
+    },
+    {
+      "id": "zero-trip-index-write",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..Count(0) { i=0; }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Immutable Binding checks apply even for zero trips."
+    },
+    {
+      "id": "index-lexical-escape",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte)->Result[Total,Code] { for i in 0..limit {} return Ok(Total(i)); }\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "Index name is absent after its body; copying a scalar while in scope is a different allowed operation."
+    },
+    {
+      "id": "wrong-nominal-index-use",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\ndomain Other=0..3; use(i:Other)->Total{return 0;}\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {for i in 0..limit {copy:=use(i);}return Ok(0);}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Equal numeric ranges do not merge Count and Other nominal identities."
+    },
+    {
+      "id": "using-marker-R2-stays-closed",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n using replace h:=open_reader();\n for i in 0..limit {value:=read_reader(h)?;}\n done:=close_reader(h)?;\n return Ok(0);\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_SCOPE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_SCOPE"
+      },
+      "reason": "R2 is not part of R1, even when its using marker is outside the For body."
+    },
+    {
+      "id": "missing-explicit-terminal",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_OPERATION"
+      },
+      "reason": "A resource/view/duty without a selected explicit terminal is outside ordinary R1; this is not a custody counterexample."
+    },
+    {
+      "id": "unused-pending-declaration",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nresource Pending;\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_OPERATION"
+      },
+      "reason": "An unused pending/view nominal cannot bypass the bounded ordinary-resource eligibility check."
+    },
+    {
+      "id": "private-operation-unit",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    return close_ready(slot,ready);\n}\n\ndomain Count=0..3; pub probe(limit:Count)->Count {for i in 0..limit {} return 0;}\n"
+      },
+      "provider": {
+        "path": "core/bench/resource/owned-read/protocol.vive",
+        "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+        "source_seed": "surface/tests/operations/retire/candidate.vive"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_OPERATION"
+      },
+      "reason": "Exact existing view/take-dutty retire unit plus a count entry; operation dispatch must not hide that count body."
+    },
+    {
+      "id": "multiple-resource-families",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nresource Other using close_other; close_other(take other:Other)->Result[Done,Code];\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "R1 initially admits at most one ordinary resource nominal; the unsupported extra family must be rejected before provider binding."
+    },
+    {
+      "id": "public-resource-declaration",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\npub resource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Ordinary owner identity remains opaque/private at the public Surface boundary."
+    },
+    {
+      "id": "public-owner-input",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\npub exposed(edit h:Reader,limit:Count)->Result[Total,Code] {for i in 0..limit {} return Ok(0);}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "No public owner ABI is admitted by R1."
+    },
+    {
+      "id": "owning-sum",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nsum Carried {Ok(Reader,Byte),Err(Reader,Code)}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "Resource-bearing stored alternatives/transitions remain outside R1, including unused sums."
+    },
+    {
+      "id": "owner-host-mixture",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nunused(view order:host Order)->Bool{return true;}\n"
+      },
+      "provider": {
+        "packet_path": "providers/reader-with-host.vive",
+        "reader_seed": {
+          "path": "surface/tests/resources/loops/provider.vive",
+          "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+          "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+        },
+        "host_import": {
+          "path": "core/bench/defradb-ordering/host.vive",
+          "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+        },
+        "import_rebase": "Authored exact relative path from this private packet; record an explicit relative-path-only rebase before future promotion/execution."
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Readonly host authority may be valid in the attached provider but its mixture with an ordinary owner is outside R1."
+    },
+    {
+      "id": "owner-builtin-bytes-mixture",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nunused(view input:Bytes)->Bool{return true;}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Builtin Bytes view in an unused helper still excludes this R1 owner/count Source graph."
+    },
+    {
+      "id": "owner-builtin-words-mixture",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nunused(view input:Words)->Bool{return true;}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Builtin Words view in an unused helper still excludes this R1 owner/count Source graph."
+    },
+    {
+      "id": "unused-import-in-owner-count-graph",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection; import lib.extra;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n",
+        "lib/extra.vive": "module lib.extra; pub domain Marker=0..0; pub marker()->Marker{return 0;}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "R1 is explicitly standalone even when its unused import is a scalar module."
+    },
+    {
+      "id": "unused-using-marker",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  for i in 0..limit {  }\n  return Ok(0);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\n\nmarked()->Result[Total,Code] {using keep h:=open_reader(); done:=close_reader(h)?; return Ok(0);}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_SCOPE",
+        "basis": "Intended from the whole-graph preflight at reviewed Core0e/Source9c, not executed here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_SCOPE"
+      },
+      "reason": "Using is excluded anywhere in the complete Source graph, including unused bodies."
+    },
+    {
+      "id": "unresolved-count-domain",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {for i in 0..3 {} return Ok(0);}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() {Err(e)=>{return Open(e);} Ok(h)=>{\n  work:=scan(h,limit,mode,value); return join(work,close_reader(h));\n } }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "reason": "An unused literal endpoint has no exact nominal Type; R1 must not create an integer default."
+    },
+    {
+      "id": "bool-count-domain",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {for i in 0..(mode==0) {} return Ok(0);}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() {Err(e)=>{return Open(e);} Ok(h)=>{\n  work:=scan(h,limit,mode,value); return join(work,close_reader(h));\n } }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Bool does not become a numeric count domain when an ordinary owner is live."
+    },
+    {
+      "id": "positive-lower-count-domain",
+      "classification": "ordinary-count-semantics",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\ndomain Positive=1..3;\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {for i in 0..Positive(limit) {} return Ok(0);}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() {Err(e)=>{return Open(e);} Ok(h)=>{\n  work:=scan(h,limit,mode,value); return join(work,close_reader(h));\n } }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "The endpoint nominal excludes zero; an explicit conversion does not admit that nominal as an iteration index."
+    },
+    {
+      "id": "two-simultaneous-owners-one-family",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() {\n  Err(e)=>{return Open(e);}\n  Ok(h)=>{\n   match open_reader() {\n    Err(e)=>{return join(Err(e),close_reader(h));}\n    Ok(other)=>{\n     for i in 0..limit {}\n     final_other:=close_reader(other);\n     return join(Ok(0),close_reader(h));\n    }\n   }\n  }\n }\n}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "The initial R1 live-owner budget is one, even for two acquisitions of the same ordinary resource nominal outside all loops."
+    },
+    {
+      "id": "public-owner-result",
+      "classification": "unsupported-profile",
+      "files": {
+        "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\npub give()->Result[Reader,Code] {return open_reader();}\npub run(limit:Count,mode:Mode,value:Byte)->Total {for i in 0..limit {} return 0;}\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+      },
+      "old_scalar_only_expectation": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "R1 does not add a public owner-return ABI, including an unused public neighbor."
+    }
+  ],
+  "limits": "All diagnostics are design predictions, not observed compiler replies. Old scalar-only expectations remain separately recorded; immutable original35 packet is not edited. Genuine-custody fixtures supply ordinary Reader declarations/provider and are not missing-terminal or missing-provider proxies. Unsupported family cases demand whole-graph rejection before special dispatch and are deliberately not custody proofs."
+}

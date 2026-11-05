@@ -1,0 +1,1 @@
+module lib.extra; pub domain Marker=0..0; pub marker()->Marker{return 0;}
