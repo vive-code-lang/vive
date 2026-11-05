@@ -5,15 +5,19 @@ outputs below are explicitly artificial and never qualify a mutation campaign.
 No Source/Core/Rust compiler or Reference/native program is invoked.
 """
 from copy import deepcopy
+from contextlib import redirect_stderr
 import gzip
 from importlib import import_module
+import io
 import json
 from pathlib import Path
 import posixpath
+import tempfile
 import unittest
 from unittest.mock import patch
 
 evidence = import_module('surface.tests.host-ordering.source_mutation_evidence')
+runner = import_module('surface.tests.host-ordering.run_source_mutations')
 ROOT = Path(__file__).resolve().parents[3]
 REVISION, BUILD = '1' * 40, '2' * 40
 
@@ -284,6 +288,31 @@ class HostMutationReceiver(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError): self.validate(data)
         with self.assertRaises(ValueError): evidence.decode('{"status":"failed","status":"passed"}')
 
+    def test_startup_and_interruption_streams_survive_in_failed_reports(self):
+        # An artificial process failure exercises orchestration only; no child runs.
+        for exception in (OSError('synthetic startup failure'), KeyboardInterrupt('synthetic interrupt')):
+            exception.stdout, exception.stderr = 'partial stdout\n', 'partial stderr\n'
+            with self.subTest(exception=type(exception).__name__), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); output = root / '.local' / 'attempt'
+                argv = ['run_source_mutations.py', '--functional-report', str(root / 'unused.json'), '--lake', '/synthetic/lake',
+                        '--core-tools-built-from', BUILD, '--artifacts', str(output)]
+                with patch.object(runner, 'ROOT', root), patch.object(runner.sys, 'argv', argv), \
+                     patch.object(evidence, 'load_contracts', return_value=self.contracts), \
+                     patch.object(runner, 'read_functional', return_value=(b'synthetic', self.functional)), \
+                     patch.object(evidence, 'validate_functional', return_value=self.receipt['functional_validation']), \
+                     patch.object(runner, 'run_process', side_effect=exception) as process, \
+                     patch.dict(runner.os.environ, {}, clear=True), redirect_stderr(io.StringIO()):
+                    if isinstance(exception, KeyboardInterrupt):
+                        with self.assertRaises(KeyboardInterrupt): runner.main()
+                    else:
+                        self.assertEqual(runner.main(), 1)
+                saved = json.loads((output / 'report.json').read_text())
+                self.assertEqual(saved['status'], 'failed')
+                self.assertEqual(saved['git_commands'][0]['outcome'], type(exception).__name__)
+                self.assertEqual(saved['git_commands'][0]['stdout'], 'partial stdout\n')
+                self.assertEqual(saved['git_commands'][0]['stderr'], 'partial stderr\n')
+                self.assertEqual(saved['commands'], [])
+                self.assertEqual(process.call_args.kwargs['env']['RUSTUP_AUTO_INSTALL'], '0')
 
 
 if __name__ == '__main__':
