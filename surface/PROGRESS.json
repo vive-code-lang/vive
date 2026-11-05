@@ -2790,7 +2790,15 @@
         "ordinary_and_optimized_python": "passed",
         "recovered_allocated_bytes": 224002048,
         "remaining_owned_binaries": 0,
-        "limits": "Four admitted Source cases remain admission-only. Trusted observers; no universal no-copy/purity/lifetime/native theorem or performance/minimum2x claim. Provider/editor, target and mutation gates pending."
+        "limits": "Four admitted Source cases remain admission-only. Trusted observers; no universal no-copy/purity/lifetime/native theorem or performance/minimum2x claim. Provider/editor, target and mutation gates pending.",
+        "reader_validation": {
+          "guide_layouts": 30,
+          "exact_downloads": 13,
+          "paired_layouts": 16,
+          "atlas_pages": 475,
+          "local_links": 84338,
+          "limits": "Selected Chromium checks; not a complete accessibility or cross-engine audit."
+        }
       }
     }
   },
