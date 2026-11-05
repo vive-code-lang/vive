@@ -133,6 +133,8 @@ def build():
     shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
     shutil.copy(ROOT / 'docs/project-brief.txt', SITE / 'docs/project-brief.txt')
     shutil.copytree(SPEC_DOCS, SITE / 'docs/spec', ignore=shutil.ignore_patterns('*.md'))
+    shutil.copytree(ROOT / 'docs/artifacts', SITE / 'docs/artifacts',
+                    ignore=shutil.ignore_patterns('*.md'))
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
     (SITE / 'docs/surface').mkdir(parents=True, exist_ok=True)
@@ -169,6 +171,7 @@ def build():
                 ROOT / 'tests/value_contracts/duties/README.md']
     sources += sorted((ROOT / 'docs').glob('*.md'))
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
+    sources += sorted((ROOT / 'docs/artifacts').glob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
     # Cross-layer research links to the canonical Core plan and its companion.
     sources += [ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
