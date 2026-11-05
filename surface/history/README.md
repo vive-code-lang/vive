@@ -1,0 +1,28 @@
+# Surface checkpoint history
+
+Current recovery instructions live in [STATE.md](../STATE.md) and the
+[machine-readable checkpoint](../PROGRESS.json). Detailed language plans,
+feature/resource ledgers, tests, specifications and qualification guides remain
+at their existing paths.
+
+The earlier chronological state is retained exactly at Git revision
+`3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145`:
+
+| Snapshot | Retrieve exact contents |
+| --- | --- |
+| [Historical state](https://github.com/vive-code-lang/vive/blob/3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145/surface/STATE.md) | `git show 3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145:surface/STATE.md` |
+| [Historical JSON](https://github.com/vive-code-lang/vive/blob/3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145/surface/PROGRESS.json) | `git show 3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145:surface/PROGRESS.json` |
+
+This is a source-history index, not a new run or a copy of release evidence.
+All former fields remain in that exact JSON, including the nested `active_work`
+qualifications. Their original commands, source/tool revisions, receipts,
+failures and limits remain authoritative for those runs. The current schema 2
+checkpoint lists archived top-level and `active_work` keys under `history`.
+To migrate a reader of a historical field, load the indexed snapshot; current
+work uses the compact `active_work` and current named qualification records.
+
+Keep current resume files bounded. Replace superseded next steps instead of
+appending a second current status or whole run histories. Link compact result
+summaries and their immutable release assets. Preserve required fixtures and
+Git-bound metadata in their owning tests; this cleanup moves none of them and
+changes no VC/SF/RP contract or proof boundary.
