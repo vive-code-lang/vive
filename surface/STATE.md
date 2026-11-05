@@ -20,27 +20,37 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: checked count iteration in development
+## Current: checked count iteration; callable native qualification pending
 
-Published `b8998d33d` retains the projection results below. The next independent
-packet is frozen at `d577ad32a`; `5786c00c5` explicitly corrects an unsupported
-division fixture without changing the original answers. The corrected
-existing-while prerequisite passes 21 Source/API commands. Sixty supported
-histories and 35 refusals are specified; three original division predictions
-are deferred. These counts describe the packet, not executed For results.
+Published `b8998d33d` retains the projection results below. The independent count
+packet is frozen at `d577ad32a`; `5786c00c5` preserves the unsupported division
+pilot and adds supported endpoint arithmetic. Corrected existing-while
+prerequisites pass 21 Source/API commands. Feature `179578946` implements the
+captured bound, exact zero-based nominal domain, immutable lexical index and
+continue latch. Eleven focused groups pass normal/-O. The full Python suite
+passes 1,627 tests with compiler `179578946` and initial receiver `2770a4b29`. Current receiver
+review and fixture-migration regressions separately pass 12 groups normal/-O.
 
-The parser/checker/inference/lowering implement the captured endpoint, exact
-zero-based nominal domain, immutable lexical index and dedicated continue
-latch under S-ITER-001. Eleven focused groups pass normal/-O, and the unit
-suite passes 76 tests. Paired D88/C99 static checks pass. The full-flow receiver
-is still under preparation. Whole-graph resource,
-failure-scope and builtin span mixtures remain excluded. Core code/ABI and
-reviewed `399b92509` stay unchanged. Actual Core tools were built at `b8998d33d`.
-No guarded count-iteration runtime/native or token gate has run. A development
-interpreted Reference batch timed out at 180 seconds; the isolated empty case
-and tiny endpoints zero/four pass. The compiled scalar Reference route is being
-reviewed without changing any answer. Commit the feature and then run the
-independent candidate/while full flow. Preserve the first failing receipt.
+Paired D88/C99 retains reviewed Core `399b92509`, 788 paths and eight grammar examples.
+Core code/ABI is unchanged. Fresh actual Core tools were built at `179578946`;
+their whole Core tree equals current receiver `286941f5f`. Browser 16 layouts and
+static 494 pages/87,806 links pass. These are selected checks, not accessibility
+or native proofs. A private interpreted Reference batch timed out at 180 seconds;
+its streams were not preserved by that development caller. Forty frozen main
+histories pass through existing compiled Core Reference. Five public run/build
+histories separately pass 10 native C O0/O2 observations; all outputs retired.
+
+The first actual callable prerequisite at `c9a99ead0` stopped before any actor:
+the frozen resource fixture included retired `import storage`. Its zero-actor
+receipt stays archived. The explicit dependency review at `acd628b19` pins the
+published marker-only migration and verifies every body byte remains unchanged.
+All 60 supported histories, 37 refusals and three deferred division predictions
+remain unchanged. Actual callable Reference/native qualification is still
+pending. Run the committed receiver at its exact HEAD with actual Core `179578946`,
+preserve any failure and retire all 80 planned Rust outputs after their users.
+No HEAD/source guard is active at this checkpoint. Resource/span/failure-scope
+composition, effectful endpoint traces, source costs and whole-agent 2× remain
+open. Continue after publication; no token, speed or deployment-size win follows.
 
 ## Previous: private projection groups pass finite native replay
 

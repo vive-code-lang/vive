@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "count-iteration-qualification-preparation",
-    "summary": "Count syntax/checker/inference/lowering implemented with 11 focused groups normal/-O and 76 unit tests. Paired D88/C99 static checks pass. Large interpreted Reference development pilot timed out180seconds; tiny0/4 and isolated empty big case pass; compiled Core scalar Reference route under review for the same frozen literals. Full guarded/native gate has not run.",
+    "status": "count-iteration-native-retry-ready",
+    "summary": "S-ITER-001 implemented; full Python suite1627 tests passes at initial receiver277 with compiler179 unchanged. Current receiver12 groups pass normal/-O after snapshot/guard review and explicit retired-import fixture migration. Initial actual prerequisite stopped before actors and is archived. Fresh full Core tools179 are ready;60-history callable native qualification is still pending.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish checked count iteration and focused semantic/refusal tests.",
-      "Commit the feature with paired D88/C99 contracts, then qualify frozen candidate/while histories through real Core/reference/native paths.",
-      "Retain failures and cleanup receipts, publish focused commits with verified board receipt, then continue useful body/context work; minimum2x and whole-agent gates remain open."
+      "Publish this tested development checkpoint with native qualification explicitly pending.",
+      "Run guarded1064-actor count iteration qualification at current committed receiver and actual Core build179; preserve failures and retire all owned outputs.",
+      "Audit/archive the real report, update paired readers and issue76, then continue useful body/context work and the unmeasured whole-agent minimum2x gate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -5420,19 +5420,52 @@
     "public_abi": "existing scalar word exports"
   },
   "count_iteration": {
-    "status": "implemented-source-checks-full-flow-pending",
+    "status": "source-implemented-native-retry-ready",
     "packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
     "correction": "5786c00c523fce38f30f35e211c01bfe0507ea26",
-    "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
     "effective_histories": 60,
     "original_division_histories_deferred": 3,
-    "planned_refusals": 35,
-    "full_flow": "not-run",
+    "planned_refusals": 37,
+    "full_flow": "pending-retry-after-zero-actor-prerequisite",
     "source_costs": "not-run",
     "focused_tests": {
       "normal_and_optimized_groups": 11,
       "unit_suite": 76,
       "scope": "Python semantics/synthetic metadata; not native qualification"
+    },
+    "receiver": "surface/tests/count-iteration/runtime.py",
+    "receiver_revision": "286941f5f5f358275f7eda61bdf3d772d007f151",
+    "full_python_suite": {
+      "tests": 1627,
+      "receiver_snapshot": "2770a4b29655b7c47bcee06e3c7bb6bf5717267d",
+      "compiler_revision": "179578946cf9074a283773a67e0926e39afc8b2d",
+      "status": "passed"
+    },
+    "latest_receiver_groups": {
+      "normal": 12,
+      "optimized": 12,
+      "status": "passed"
+    },
+    "resource_dependency_correction": "acd628b19dab4bad81c7cfaf987d2c1243207505",
+    "first_runtime_prerequisite": "docs/research/results/surface-count-iteration/first-runtime-prerequisite.json.gz",
+    "planned_actors": 1064,
+    "planned_reference_observations": 240,
+    "planned_native_observations": 480,
+    "planned_Rust_builds": 80,
+    "standalone_development": {
+      "histories": 5,
+      "commands": 25,
+      "native_C_observations": 10,
+      "retired_outputs": 10,
+      "status": "passed-targeted-development",
+      "limits": "Public JSON Bool transport usesfalse/true; callable word literals stay unchanged. Separate from sealed runtime qualification."
+    },
+    "reader_validation": {
+      "spec_layouts": 16,
+      "atlas_pages": 494,
+      "local_links": 87806,
+      "status": "passed-selected-checks"
     }
   }
 }
