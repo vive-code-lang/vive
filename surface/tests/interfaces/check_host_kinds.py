@@ -83,9 +83,10 @@ def main():
                     same([row['name'] for row in interface['nominals']], contract['nominal_order'], 'changed nominal order')
                     for row in interface['nominals']:
                         name = row['name']
-                        fields = contract['defining_private_fields'] if fixture=='definitions' and mode=='within' and name=='Hidden' else contract['public_fields'][name]
+                        local = fixture=='definitions' and mode=='within' and name in contract['defining_module_fields']
+                        fields = contract['defining_module_fields'][name] if local else contract['public_fields'][name]
                         same(row['fields'], fields, 'changed field visibility: '+label+'/'+name)
-                        constructible = True if fixture=='definitions' and mode=='within' and name=='Hidden' else contract['public_constructible'][name]
+                        constructible = True if local else contract['public_constructible'][name]
                         same(row['constructible'], constructible, 'changed construction visibility')
                         same(row['resource'], name in contract['resource_names'], 'changed resource kind')
                         same(row['hostOwned'], name in contract['host_owned_names'], 'changed host-owned kind')

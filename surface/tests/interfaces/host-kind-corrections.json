@@ -5,5 +5,7 @@
   "failed_attempt": "host-kind-baseline-01",
   "observed": "The existing frontend rejects private host Hidden at line3 before the first checked query completes; recordHeader supports the flag but source dispatch does not admit private host declarations.",
   "correction": "Keep private host as an explicit negative fixture. Use an admitted private ordinary record Hidden to check existing field filtering, and only Empty/Flat as actual host declarations. The original fixture and expected marker list remain available at the original Git pin.",
-  "scope": "Fixture authoring correction before the projection patch. Do not extend Core private-host admission to make this metadata control pass. No successful baseline, Source admission or execution is claimed for the failed first attempt."
+  "second_failed_attempt": "host-kind-baseline-02 at11895005d completed its first checked query, then refused the authored resource visibility expectation.",
+  "resource_visibility_correction": "Record.canOpenFrom in Core/IR/Declarations.lean restricts resources to their declaring module, even without private. Preserve no public Lease fields/packing, and visible fields/packing only for --within definitions. No production code change is needed.",
+  "scope": "Fixture authoring corrections before the projection patch. Do not extend Core syntax or visibility to make these metadata controls pass. No complete baseline, Source admission or execution is claimed for either failed attempt."
 }

@@ -15,11 +15,14 @@
     "Flat": [{"name": "value", "ty": {"kind": "word"}}],
     "Hidden": [],
     "Plain": [{"name": "value", "ty": {"kind": "word"}}],
-    "Lease": [{"name": "value", "ty": {"kind": "word"}}],
+    "Lease": [],
     "Handle": []
   },
-  "defining_private_fields": [{"name": "secret", "ty": {"kind": "word"}}],
-  "public_constructible": {"Empty": true, "Flat": true, "Hidden": false, "Plain": true, "Lease": true, "Handle": false},
+  "defining_module_fields": {
+    "Hidden": [{"name": "secret", "ty": {"kind": "word"}}],
+    "Lease": [{"name": "value", "ty": {"kind": "word"}}]
+  },
+  "public_constructible": {"Empty": true, "Flat": true, "Hidden": false, "Plain": true, "Lease": false, "Handle": false},
   "resource_names": ["Lease"],
   "host_owned_names": ["Handle"],
   "baseline": "All six nominal rows omit hostView; unused host Flat and ordinary Plain have equal scalar field schemas. Record observed baseline before changing Projection.lean.",
