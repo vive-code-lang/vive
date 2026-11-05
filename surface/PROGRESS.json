@@ -47,7 +47,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f22aa58bcc3c0d7627ca2788c057e9e15f75f45f",
+  "reviewed_core_revision": "399b925093b9a9c90461153f3d9a88c225d51051",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -225,7 +225,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "f22aa58bcc3c0d7627ca2788c057e9e15f75f45f",
+    "reviewed_core_revision": "399b925093b9a9c90461153f3d9a88c225d51051",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -3108,7 +3108,7 @@
           "limits": "Three Core-valid binding variants/four Source commands/two output states, plus separate direct-Core ordinary error at u64MAX. No native or Source-runtime observation."
         },
         "host_scalar_repair": {
-          "status": "proof-built-executable-qualification-pending",
+          "status": "focused-Reference-and-existing-native-C-pass-ordering-pending",
           "implementation": "f22aa58bcc3c0d7627ca2788c057e9e15f75f45f",
           "frozen_cases": "38377c6f28599606b15a024901defc05e605b394",
           "guide": "core/bench/scalar-inputs/host-reads/README.md",
@@ -3118,7 +3118,19 @@
             "Classical.choice",
             "Quot.sound"
           ],
-          "limits": "Core model theorems, separate from the Lean4.35 Turing model. Focused Reference, native C regressions and ordering native qualifications remain pending."
+          "limits": "Core reference preservation plus finite Reference and existing native C tests. No Bag native campaign or native theorem. Safe Rust Source/Core ordering campaigns and complete costs remain pending.",
+          "focused_source": "9b566daae88edc686929ea9d267c75de5ece6a38",
+          "actual_core_tools": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+          "focused_actors": 16,
+          "focused_git_guards": 73,
+          "Reference_observations": 18,
+          "named_admissions": 4,
+          "writeback_refusals": 8,
+          "native_C_regression_source": "399b925093b9a9c90461153f3d9a88c225d51051",
+          "native_C_compiler_code": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+          "native_C_test_only_difference": "core/bench/scalar-inputs/check.py",
+          "earlier_native_attempts": "01 retired live-word diagnostic;02 writable owned-field negative;both retained separately without changing original behavior literals",
+          "unchanged_Core_A_development_admission": true
         }
       }
     }

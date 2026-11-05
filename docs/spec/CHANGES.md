@@ -13,7 +13,12 @@ Surface grammar, value snapshots, numeric domains, payload guards, host schema,
 public ABI and grants are compatible without migration. Both references review
 VC-002 and the linked typed-storage rule; no new Surface connector or native
 proof follows. Targeted proof build and exact standard-axiom reports pass;
-fresh executable qualification is pending at this checkpoint. Keep those
+the focused first executable run now passes 18 Reference histories, four named
+admissions and eight writeback refusals. Existing scalar native C regressions
+also pass after two separately recorded stale-fixture repairs; original
+behavior literals remain unchanged. Existing copy-permission rules, not a
+retired word-only diagnostic, govern non-word val inputs. Safe Rust ordering
+qualification remains pending. Keep those
 results separate from the Lean4.35 Turing model.
 
 The separate host misuse receipt at d45087c8b / actual tools b24eac0b4 passes
@@ -2034,3 +2039,5 @@ Interface review at `19c22c64f69e18d2a05ac0156e7523279ef54b34`: Reviewed place o
 Interface review at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`: Reviewed optional hostView classification at 9ef5f6d47, both query serializers, existing visibility rules and the new unused/empty/ordinary/private-resource fixtures. Fourteen baseline and fourteen candidate queries preserve all facts except the positive host marker; no checker, ABI, layout or Source admission change.
 
 Interface review at `f22aa58bcc3c0d7627ca2788c057e9e15f75f45f`: Reviewed f22aa58bc host destination-only scalar footprint and reference slot-preservation proof; frozen 38377c6f2 host/read/writeback controls and input-only receiver. Existing Core implementation since 9ef5f6d is otherwise unchanged; Source grammar, host ABI, grants, numeric and outcome guards remain compatible. Executable qualification pending.
+
+Interface review at `399b925093b9a9c90461153f3d9a88c225d51051`: Reviewed host scalar preservation f22aa58bc and frozen38377c6f2 controls, plus test-only corrections00e21e8e9/399b92509 under existing live/copy-permission and writable-place rules. Focused18 Reference/4 named/8refusal and native C regressions pass with actual d1c compiler code; only check.py differs for that native run. Source grammar, ABI, grants and guards remain compatible; safe Rust ordering pending.

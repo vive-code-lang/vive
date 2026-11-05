@@ -31,8 +31,9 @@ footprint contains only the declared destination on both ordinary edges. The
 reference proof preserves complete scalar value and occupancy; actual non-val
 writeback stays excluded, while edits to a private val copy are separate.
 The [focused controls](../core/bench/scalar-inputs/host-reads/README.md) were
-frozen before this bounded repair. Fresh executable/native qualification is
-pending at this checkpoint. Source grammar, value snapshots, payload guards,
+frozen before this bounded repair. The first focused 18-history Reference
+qualification and existing scalar native C regressions pass; separate safe
+Rust ordering qualification remains pending. Source grammar, value snapshots, payload guards,
 public host schemas and ABI remain compatible; no direct Surface field syntax
 or host purity/lifetime/native theorem follows.
 

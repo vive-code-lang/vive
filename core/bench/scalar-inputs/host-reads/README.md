@@ -19,8 +19,16 @@ The targeted ScalarForwarding build and the three theorem axiom reports pass:
 `Classical.choice` and `Quot.sound`. These are Core model results under Lean
 4.19, separate from the minimal Lean4.35 Turing-model project.
 
-Fresh compiler/Reference qualification and existing scalar-input native C
-regressions remain pending at this checkpoint. The unchanged Source ordering
+The first focused run at `9b566daae` / actual tools `d1c1d7094` passes all
+16 actors: 18 Reference histories, four named admissions and eight writeback
+refusals, with 73 source guards. The existing scalar-input native C suite
+passes at `399b92509` with the same actual compiler code. Its first two attempts
+exposed stale diagnostic and writable-field negative expectations; focused
+repairs preserve the original behavior literals and exercise a real shared
+field reference before its rejected write. Both earlier failed logs are
+retained separately. No Bag native run is added by the focused receiver.
+[Exact Reference/native-attempt/axiom evidence](../../../../docs/research/results/host-scalar-preservation/summary.json)
+retains those distinct pins and all earlier failures. The unchanged Source ordering
 and independently authored Core ordering policies require their separate safe
 Rust qualification. No new native, performance or size result is claimed here.
 
