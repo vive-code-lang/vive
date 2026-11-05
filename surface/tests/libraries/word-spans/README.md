@@ -1,11 +1,20 @@
 # Word-span connector preparation
 
-This is preimplementation evidence for
-[#303](https://github.com/vive-code-lang/vive/issues/303). The
-[entry study](../../../../docs/research/readonly-word-spans.md) recommends one
-whole-root, read-only Core word carrier. The explicit `view input:Words` development trial is selected; admission
-remains unimplemented and production syntax remains open. Raw unsigned-64 contents do not widen Source's current scalar domains.
+This guide tracks [#303](https://github.com/vive-code-lang/vive/issues/303).
+The explicit `view input:Words` trial is implemented locally at `07f7fd7ed`:
+one synchronous read-only whole-root Core span, with raw unsigned-64 elements
+and element counts. Source scalar domains remain bounded by `2^32-1`.
+Production syntax and broader view composition remain open.
 
+The initial candidate passes 72 Source/provider jobs, 82 emitted Core admissions
+and 23 unchanged raw refusal codes. All 1,152 then-current Python tests pass.
+These admission/component results do not complete runtime qualification.
+Jeff's shared-borrow lowering is now integrated; fresh combined tools and the
+runtime, physical host, editor/freshness and mutation gates remain pending.
+Two failed runtime attempts retain their reports: provider mask admission
+before execution, then imported Fault-name projection after 64 Reference/384
+native observations. The explicit repairs preserve all independent value and
+trace expectations.
 The [contract](CONTRACT.md) and literal [behavior tape](behavior.json) were frozen
 at `2d46327e5`. The [host-boundary tape](host-boundary.json) is prospective,
 unexecuted input to later physical tests. No Source or native execution is

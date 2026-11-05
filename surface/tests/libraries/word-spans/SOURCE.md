@@ -3,9 +3,10 @@
 This is an **informed Source contract before compiler changes**, following
 the [Core-independent behavior](behavior.json), its
 [host-publication correction](observation-corrections.json) and Core-only
-qualification at `ef98abfe5`. It is not blinded evidence, implemented admission
-or a production syntax freeze. Candidate Source checking, lowering, Reference
-and native execution have not run.
+qualification at `ef98abfe5`, frozen at `a90fe09f6`. This section records the
+preimplementation contract, rather than the current implementation status. It
+is not blinded evidence or a production syntax freeze. See the
+[current qualification](README.md) for later admission and execution receipts.
 
 The selected trial uses `view input:Words` for one incoming synchronous,
 read-only **whole-root Core span**. Its carrier contains all unsigned 64-bit

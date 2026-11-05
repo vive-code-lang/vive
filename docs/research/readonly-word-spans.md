@@ -1,14 +1,20 @@
 # Read-only word spans at the Surface boundary
 
-**Proposal, not implemented Surface admission.** Tracked by
-[#303](https://github.com/vive-code-lang/vive/issues/303). Recommend qualifying one
-incoming read-only Core word span before adding domain-indexed spans or
-collection loans. Source spelling, profile name and final admission remain open.
-This is an S2/S5 connector candidate, not a new numeric default or generic type
-system. Inspected sources are pinned at
-`4dc16eb0873ddb206ccdc9f9f693b95c2c6ec165`; read-only declaration inspection used
-existing Core tools, without rebuilding or executing a Surface span program.
+**Development connector implemented; full-flow qualification pending.** Tracked
+by [#303](https://github.com/vive-code-lang/vive/issues/303). The selected trial is
+`view input:Words`, forwarding one whole synchronous Core span. Implementation
+`07f7fd7ed` passes the frozen Source admission controls and all 1,152 then-current
+Python tests. Runtime, host, editors and admitted counterexamples still need a
+complete passing replay against integrated Core borrow lowering `3599b2de7`.
+The [qualification guide](../../surface/tests/libraries/word-spans/README.md)
+retains exact gates and failures. Production syntax, domain-indexed spans and
+collection loans remain open; this does not choose numeric defaults or add a
+generic type system.
 
+The initial source inspection was pinned at
+`4dc16eb0873ddb206ccdc9f9f693b95c2c6ec165`. That inspection used existing Core
+declarations and was not Surface execution. The following design rationale and
+original acceptance requirements remain intact.
 ## Start with an honest carrier contract
 
 The first candidate borrows one synchronous whole-root span carrying **every
@@ -93,8 +99,10 @@ not Source qualification. The [search library](../../core/std/search.vive) can
 follow later, with sortedness addressed explicitly rather than inferred from
 span validity.
 
-Surface currently admits exactly `kind:bytes` in
-[`bind_byte_outcome`](../../surface/compiler/core_calls.py). Explicit
+The original Surface boundary admitted exactly `kind:bytes` in
+[`bind_byte_outcome`](../../surface/compiler/core_calls.py). The new separate
+`bind_word_span_outcome` keeps `kind:span`, element counts and explicit Source
+availability distinct; raw/internal byte flags cannot authorize it. Explicit
 [collection instances](../../surface/compiler/core_instances.py) also exclude
 span/reference/slice shapes. Shared implementation machinery may be useful,
 but keep source identity, physical representation and count units exact.
@@ -136,7 +144,8 @@ and Core Fault. Source checking and rejected mutations are not runtime evidence.
   actual Core admission and an independent behavioral difference. A tool error
   or native crash is not a semantic witness.
 
-The exact tape and mutation sites remain to be authored. New receivers should
+The behavior, Source, effect and later informed editor/mutation tapes are now
+[frozen separately](../../surface/tests/libraries/word-spans/SOURCE.md). Receivers must
 use explicit checked failures, including an optimized-Python false-pass control,
 and retain source, tool and fixture pins. Runtime qualification must exercise
 real Source → Core → Reference/native paths at O0/O2 and under sanitizers.
@@ -185,5 +194,5 @@ Coordinate with these existing owners and outcomes:
    stability and complete-cost decision. General records, collection loans and
    mutable traversal remain independent milestones.
 
-This proposal adds no current Source guarantee, native theorem, performance
-result or default object/numeric policy.
+The bounded development admission does not establish a native theorem,
+performance result, production syntax or default object/numeric policy.

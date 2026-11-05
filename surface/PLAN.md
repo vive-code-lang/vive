@@ -24,13 +24,16 @@ boundary, while Source scalar domains keep their `2**32-1` limit. Do not infer
 whole-span element validity from selected scalar output guards or add an
 unmeasured entry scan. A future semantic-domain span needs an explicit scan or
 certification contract. Result alignment/liveness are host duties, not invented
-checked refusals. The explicit `view input:Words` development trial is selected; actual admission
-remains unimplemented and production syntax remains open.
+checked refusals. The explicit `view input:Words` development trial is implemented locally at
+`07f7fd7ed`. Frozen admission checks pass; full-flow release gates are pending
+against integrated Core `3599b2de7`. Production syntax remains open.
 
 The [first behavior freeze](tests/libraries/word-spans/CONTRACT.md) separates
-direct Core observations from prospective Source outcomes. Qualify the existing
-Core controls and the explicit error-field adapter before freezing actual
-Source forms/current refusals. Preserve Core host-record/traversal and #34
+direct Core observations from prospective Source outcomes. Core preparation
+and the explicit error-field adapter pass. The separate 63-case Source freeze
+now passes 72 admission jobs, 82 emitted Core admissions and 23 unchanged raw
+refusals at the initial implementation. Preserve those earlier pins while
+qualifying the incoming Core, native behavior, hosts and editors. Preserve Core host-record/traversal and #34
 search ownership; no new Core operation is currently required. Shared specs and
 normal tools must be reviewed before any frontend admission change.
 
