@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "normal-borrowed-byte-admission",
+  "phase": "borrowed-host-source-contract",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -47,7 +47,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "19c22c64f69e18d2a05ac0156e7523279ef54b34",
+  "reviewed_core_revision": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -217,15 +217,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.82",
-    "contract_revision": 93,
+    "edition": "0.1-draft.83",
+    "contract_revision": 94,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "19c22c64f69e18d2a05ac0156e7523279ef54b34",
+    "reviewed_core_revision": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "borrowed-host-Core-and-native-qualified-Source-contract-next",
-    "summary": "Host metadata prerequisite is published. Independent 36 ordering and twelve provider/capture controls pass 60 fresh Reference and 120 native Rust observations. Source host admission remains pending.",
+    "status": "host-source-baseline-preparation",
+    "summary": "Published Core/native host controls. The optional checked Core hostView marker passes independent baseline/candidate and public queries; Source host forms are frozen as an informed trial, with compiler admission still unimplemented.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -308,13 +308,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish retained Core/native host controls with their failed first-build receipt and focused regressions; keep #74 open.",
-      "Review and freeze bounded Source host forms, payload guards, helper/module behavior, unsupported targets and stale-edit tests before compiler changes.",
-      "Coordinate paired specs for actual Surface host admission; preserve incoming draft.82/contract93 and Jeff's main Core ownership."
+      "Publish the query-only hostView prerequisite and paired draft.83/contract94 with exact evidence and the verified push receipt.",
+      "Run the frozen 41-case Source baseline before changing parser, checker or lowering; preserve both legacy scalar identifier controls.",
+      "Implement the bounded host Source trial with selected-field guards, helpers/modules and prepublication target refusals, then qualify actual Surface/Core/native paths; keep #74 open for authored ordering and costs."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "73c6e3f64db046975809ae21ec116d3c48148249",
+    "published_checkpoint": "69e83acc34d76df5f55b5ed4512586d08acefb29",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2670,7 +2670,33 @@
         "local_links": 84132,
         "paired_reader_layouts": 16,
         "limits": "Selected Chromium checks;not a full accessibility or cross-engine audit."
-      }
+      },
+      "published_checkpoint": "69e83acc34d76df5f55b5ed4512586d08acefb29",
+      "push_receipt": "1567721811112632512"
+    },
+    "host_kind_metadata": {
+      "status": "query-only-qualified",
+      "implementation": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
+      "guide": "docs/research/host-kind-metadata.md",
+      "summary": "docs/research/results/host-kinds/summary.json",
+      "baseline_source": "5dc082b6d085c75b2becca81c8b02005a7f87963",
+      "checked_queries_per_phase": 12,
+      "refusals_per_phase": 2,
+      "surface_public_queries": 6,
+      "corruption_groups_normal_and_optimized": 7,
+      "full_python_before_final_validator_group": 1202,
+      "source_admission": false,
+      "runtime_execution": false
+    },
+    "source_host_trial": {
+      "status": "informed-contract-frozen-baseline-unrun",
+      "contract": "surface/tests/host-ordering/source-plan.json",
+      "freeze": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "source_cases": 41,
+      "authority_controls": 13,
+      "compiler_admission": false,
+      "source_execution": false,
+      "next": "Finish reviewed pre-implementation baseline receiver, execute it on clean frozen inputs, then implement bounded admission separately."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

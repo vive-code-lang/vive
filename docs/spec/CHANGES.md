@@ -1,5 +1,21 @@
 # Specification changes
 
+## 0.1-draft.83 - checked host declaration identity
+
+Contract94 extends VC-012's query metadata with optional `hostView: true` on
+actual borrowed host declarations, including empty and unused schemas. Ordinary,
+resource and opaque host-owned rows keep their previous JSON. Both references
+preserve existing fields, order, visibility and `constructible` semantics;
+the marker grants no construction or execution authority. Missing old-tool
+metadata cannot authorize a new host connector.
+
+This is a backwards-compatible metadata addition. Existing Source, checking,
+storage, native ABI and runtime behavior need no migration. Broader Surface
+host admission remains pending. Direct interpreted-query replays refresh both
+the compiled projection and its `ToJson` wrapper so stale compiler metadata is
+never treated as a valid alternative classification. The independent controls
+retain the pre-patch baseline, candidate and all failed authoring/setup attempts.
+
 ## 0.1-draft.82 - field places, variants and checked byte windows
 
 Core checks field occupancy and last-use loans on each edge. Named variants support immediate dispatch and stored ownership. Structural copy and forget duties participate in generic inference. Byte windows can return with their backing and retain proven extents. Surface binds visible provider cases, including owning payloads, through its existing normal tools.
@@ -1941,3 +1957,5 @@ Interface review at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`: Reviewed VC-007,
 Interface review at `4f3123a1fca496732547c0f283c8ba7db902e6f7`: Reviewed shared-borrow lowering3599b2de7: source ref.local/ref.field resolution, loan-origin checks, value-at-place Reference reads, borrowed-use optimizer and native projections preserve VC-002/005/013/016 and existing Surface span/byte signatures. Incoming shared references pass their pointer by value; public C entry admission and runtime span guards are unchanged. Added Optimize/Borrows to the reviewed inventory. Finite conformance and fresh Surface qualification remain separate evidence.
 
 Interface review at `19c22c64f69e18d2a05ac0156e7523279ef54b34`: Reviewed place occupancy and last-use loans, named alternatives and their active payloads, static type-use and key-policy selection, checked byte-window roots and extents, both native emitters and the Surface provider binding.
+
+Interface review at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`: Reviewed optional hostView classification at 9ef5f6d47, both query serializers, existing visibility rules and the new unused/empty/ordinary/private-resource fixtures. Fourteen baseline and fourteen candidate queries preserve all facts except the positive host marker; no checker, ABI, layout or Source admission change.
