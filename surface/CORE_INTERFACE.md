@@ -577,6 +577,13 @@ construction, ownership or execution authority. Host-record language admission
 and the original-object ordering connector remain separate work in
 [#74](https://github.com/vive-code-lang/vive/issues/74).
 
+The subsequent [checked host-kind addition](../docs/research/host-kind-metadata.md)
+reports optional `hostView: true` directly from actual host declarations,
+including empty or unused ones. New host admission requires that exact checked
+marker and the complete public schema; ordinary shapes, `constructible` and
+old-tool omissions confer no host authority. Paired draft.83/contract94 records
+this query-only extension without changing checking, layout or native ABI.
+
 The [independent selection contract](tests/interfaces/host-selection.json) and
 [pre-fix checked query](../docs/research/results/host-schema-selection/baseline.json.gz)
 retain the four-record omission. The repair preserves ordinary nominal/scalar
