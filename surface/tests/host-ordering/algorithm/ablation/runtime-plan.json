@@ -1,0 +1,128 @@
+{
+  "format": "host-ordering-compression-runtime-plan-1",
+  "status": "informed unrun plan; receiver and execution require separate review",
+  "provenance": "Authored after the retained A2 legacy API failure and independently reviewed module-profile amendment. Counts follow explicit actor templates below. No compiler, Reference, native program or tokenizer was run to author this packet; all answers remain in earlier frozen corpora.",
+  "base": "surface/tests/host-ordering/algorithm/",
+  "freezes": {
+    "design": {"path": "ablation/manifest.json", "revision": "0a355880db014a350e47f7049003d222ea753e61"},
+    "materialization": {"path": "ablation/candidates/materialization.json", "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589"},
+    "module_amendment": {"path": "ablation/module-profile/AMENDMENT.md", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "module_api": {"path": "ablation/module-profile/api.json", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "algorithm": {"path": "plan.json", "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0"},
+    "controlled": {"path": "controlled-source-plan.json", "revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f"},
+    "wrappers": {"path": "accessor-source-plan.json", "revision": "8151c063337ddf4ce80d449cad6d1de76431e447"},
+    "behavior": {"path": "surface/tests/host-ordering/behavior.json", "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a", "repository_relative": true},
+    "host_schema": {"path": "surface/tests/host-ordering/source-plan.json", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6", "repository_relative": true},
+    "legacy_selected_api_basis": {"path": "evidence.py", "revision": "dd7e4f7f293e1af0a38e4deb8a3849825da43fdf", "symbol": "expected_api"}
+  },
+  "files": {
+    "L0": {"path": "source.vive", "revision": "871d511da16cdbb4324d32387585447828d2b322"},
+    "L1": {"path": "ablation/candidates/A1/source.vive", "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589"},
+    "L2": {"path": "ablation/candidates/A2/source.vive", "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589"},
+    "L3": {"path": "ablation/candidates/A3/source.vive", "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589"},
+    "L0M": {"path": "ablation/module-profile/A0M/source.vive", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "L1M": {"path": "ablation/module-profile/A1M/source.vive", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "Q0": {"path": "ablation/module-profile/A0M/q.vive", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "Q1": {"path": "ablation/module-profile/A1M/q.vive", "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"},
+    "W": {"path": "accessor-wrappers.vive", "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "P": {"path": "provider.vive", "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"},
+    "H": {"path": "core/bench/defradb-ordering/host.vive", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6", "repository_relative": true}
+  },
+  "arms": [
+    {"id": "A0", "stratum": "legacy", "root": "L0", "adjacent": {}, "entry": "run"},
+    {"id": "A1", "stratum": "legacy", "root": "L1", "adjacent": {}, "entry": "run"},
+    {"id": "A0M", "stratum": "module", "root": "L0M", "adjacent": {"q.vive": "Q0"}, "entry": "run"},
+    {"id": "A1M", "stratum": "module", "root": "L1M", "adjacent": {"q.vive": "Q1"}, "entry": "run"},
+    {"id": "A2", "stratum": "module", "root": "L2", "adjacent": {"host_accessor_wrappers.vive": "W"}, "entry": "run"},
+    {"id": "A3", "stratum": "module", "root": "L3", "adjacent": {"host_accessor_wrappers.vive": "W"}, "entry": "run"}
+  ],
+  "api_oracles": {
+    "legacy_selected": "Use the independently authored legacy_selected_api_basis contract: Code/Reply/run and all four host schemas; expected fingerprint 60ad66be11250e1b6e70467af41535c793fca78f714318e0a8402b36cbb96f68.",
+    "legacy_full": {"basis": "legacy_selected without fingerprint", "add_domains": {"Count": [0, 4294967295]}, "add_sums": {"CountRead": [["Err", []], ["Ok", ["Count"]]], "BitRead": [["Err", []], ["Ok", ["Bool"]]]}, "functions": "Only the same public run; private Core prototypes are not API functions.", "fingerprint": "Recompute standard canonical API fingerprint from this independent construction, never observed output."},
+    "module_full_and_selected": "Exact frozen module_api.expected_api.full/selected; qualified Code/Reply, same root run and host identities. Expected fingerprint 599acab08df482ecdda432d9b9ac3216ea9e9ec2e327c107ddf1e5a7f2b50b82.",
+    "common_full_and_selected": "Exact frozen wrappers.api_common and wrappers row entry=read_order_count: full six functions/all four host schemas; selected Order/Condition, Count, CountRead and read_order_count only. Existing canonical API fingerprints are constructed from those authored fields.",
+    "prohibition": "Do not weaken the failed legacy gate for A2/A3, infer expected fields from actual output, compare full against selected queries, or add another compatibility hash. Keep the failed pilot separate."
+  },
+  "cohorts": {
+    "main36": {"arms": ["A0", "A1", "A0M", "A1M", "A2", "A3"], "provider": "P", "ids": "algorithm.original_behavior.ids, exactly equal to behavior.cases IDs in order", "histories_per_context": 36, "oracle": "Each original expected.code unchanged: ok=true, words=[1,code], fault=null."},
+    "controlled_policy13": {"arms": ["A0", "A1", "A0M", "A1M", "A2", "A3"], "histories_per_context": 1, "ids": ["count-overflow", "queried-index-overflow", "empty-skips-index-overflow", "queried-path-overflow", "invalid-bit", "nested-skips-name-read", "name-mismatch-skips-direction", "ordinary-error-host_order_count", "ordinary-error-host_index_count", "ordinary-error-host_order_path_length", "ordinary-error-host_names_equal", "ordinary-error-host_order_desc", "ordinary-error-host_index_desc"], "oracle": "Copy the complete matching frozen controlled history, original named host inputs, replacement body and public.ok/public.words. fault=null; do not recompute policy answers."},
+    "common_count": {"id": "count-upper-bound", "root": "W", "entry": "read_order_count", "input": "empty-both", "input_roots": ["order"], "public": {"ok": true, "words": [1, 4294967295], "fault": null}, "scope": "One shared unchanged companion context across all arms, both styles. Never invoke the ordering policy with this count."}
+  },
+  "checkpoints": [
+    {"id": "main36", "order": "One original-provider group: arms order, then inline/shared, then O0/O3 and original history order", "provider_groups": 1, "contexts": 6, "units": 12, "Reference_observations": 432, "native_observations": 864, "rust_builds": 24, "actors": 979},
+    {"id": "controlled", "requires": "Completed strict Main36 receipt with matching executed dependency objects, source closures and tool identities", "order": "controlled_policy13 IDs, then arms order, inline/shared and O0/O3; finally common_count inline/shared and O0/O3. Provider before/after actors bracket each history's complete group.", "provider_groups": 14, "contexts": 79, "units": 158, "Reference_observations": 158, "native_observations": 316, "rust_builds": 316, "actors": 1797}
+  ],
+  "totals": {"provider_groups": 15, "contexts": 85, "units": 170, "Source_checks": 85, "full_APIs": 85, "selected_APIs": 85, "structured_contexts": 85, "provider_admissions": 30, "provider_snapshots": 30, "Core_admissions": 170, "unit_snapshots": 170, "Reference_processes": 170, "Reference_observations": 590, "Rust_exports": 170, "Rust_builds": 340, "native_processes": 1180, "native_observations": 1180, "tool_identity_actors": 6, "actors": 2776},
+  "commands": {
+    "notation": "Arrays are argv, never shell strings. Expand immutable absolute paths; normalize only retained path display. Each checkpoint has its own fresh RUN_ROOT. SOURCE is the selected arm's regular-file isolated entry; PROVIDER is exact P or the selected one-body fixture. UNIT and BINARY are unique per context/style/profile. Unless marked CORE_CWD, cwd=VIVE_ROOT.",
+    "options": ["--core-library", "PROVIDER", "--core-query", "compiled", "--lake", "LAKE"],
+    "checkpoint_prefix": [
+      {"label": "lean-version", "cwd": "CORE_CWD", "argv": ["LAKE", "env", "lean", "--version"]},
+      {"label": "rustc-version", "argv": ["RUSTC", "-vV"]},
+      {"label": "rustc-target-cfg", "argv": ["RUSTC", "--print", "cfg", "--target", "TARGET"]}
+    ],
+    "provider_group_prefix": [
+      {"label": "provider-admit-before", "argv": ["CORE_VIVE", "check", "PROVIDER"]},
+      {"label": "provider-before", "argv": ["DECLARATIONS", "--snapshot", "PROVIDER"]}
+    ],
+    "context_prefix": [
+      {"label": "source-check", "argv": ["PYTHON", "SURFACE_VIVE", "check", "SOURCE", "EXPAND_OPTIONS"]},
+      {"label": "full-api", "argv": ["PYTHON", "SURFACE_VIVE", "api", "SOURCE", "EXPAND_OPTIONS"]},
+      {"label": "selected-api", "argv": ["PYTHON", "SURFACE_VIVE", "api", "SOURCE", "--entry", "ENTRY", "EXPAND_OPTIONS"]},
+      {"label": "context", "argv": ["PYTHON", "CONTEXT_PY", "SOURCE", "--entry", "ENTRY", "--format", "structured", "EXPAND_OPTIONS"]}
+    ],
+    "each_unit": [
+      {"label": "emit", "argv": ["PYTHON", "SURFACE_VIVE", "emit-core-export", "SOURCE", "--entry", "ENTRY", "--calls", "STYLE", "--export-name", "surface_export", "--output", "UNIT/generated.vive", "--map", "UNIT/source-map.json", "EXPAND_OPTIONS"]},
+      {"label": "admit", "argv": ["CORE_VIVE", "check", "UNIT/generated.vive"]},
+      {"label": "snapshot", "argv": ["DECLARATIONS", "--snapshot", "UNIT/generated.vive"]},
+      {"label": "reference", "cwd": "CORE_CWD", "argv": ["LAKE", "env", "lean", "--run", "HOST_REFERENCE_LEAN", "UNIT/generated.vive", "UNIT/inputs.json"]},
+      {"label": "export", "cwd": "CORE_CWD", "argv": ["NATIVE_RUST", "export", "UNIT/generated.vive", "surface_export"]}
+    ],
+    "each_profile": [
+      {"label": "build", "argv": ["RUSTC", "--edition=2021", "--target", "TARGET", "-C", "opt-level=LEVEL", "-Dwarnings", "UNIT/observer.rs", "-o", "BINARY"]},
+      {"label": "native-HISTORY_ID", "repeat": "Every history in the frozen unit order; H invocations, one observation each", "argv": ["BINARY", "ZERO_BASED_HISTORY_INDEX"]},
+      {"local_action": "Validate and journal this profile's full raw observations; check active consumers and retire BINARY before the next build. This is not a subprocess actor."}
+    ],
+    "provider_group_suffix": [
+      {"label": "provider-admit-after", "argv": ["CORE_VIVE", "check", "PROVIDER"]},
+      {"label": "provider-after", "argv": ["DECLARATIONS", "--snapshot", "PROVIDER"]}
+    ],
+    "profiles": [{"id": "O0", "LEVEL": 0}, {"id": "O3", "LEVEL": 3}],
+    "styles": ["inline", "shared"],
+    "count_derivation": "Each context: 4 outer actors + 2*(5 unit actors + 2 builds + 2*H native actors) = 18+4H. Each provider group has four before/after actors. Main: 3+4+6*(18+4*36)=979. Controlled: 3+14*4+79*(18+4)=1797. Provider metadata setup is shared only within its explicit group; runtime units/processes are never pooled. Git guards are separate.",
+    "timeouts": {"tool_identity_seconds": 30, "check_api_context_emit_snapshot_reference_export_seconds": 180, "rust_build_seconds": 300, "native_seconds": 30, "meaning": "Qualification bounds, not timing benchmarks. Any timeout stops and fails that checkpoint; retain partial streams and process-group cleanup."}
+  },
+  "materialization_and_semantics": {
+    "sources": "Copy each root and exact adjacent modules from files; enforce regular kind, authored bytes, modes, canonical root containment and exact module import resolution. No path rewriting inside Source. Bind W copies to the frozen original and Q bytes to module q; plus newline.",
+    "providers": "Use controlled_evidence.provider_fixture for exactly14 frozen substitutions, plus unchanged P. Preserve six exact headers, other five bodies, complete schema and one relative import resolved to frozen H. Record original/replacement bodies and import path transformation. Before/after each provider group, provider admission and complete ordered snapshots must agree; protect the same fixture bytes throughout every enclosed arm actor.",
+    "Core_closure": "Exact ordered generated entry, selected provider, H with their complete bytes. Preserve actual source maps and every Source/module/provider path; do not confuse Source-module closure with Core import closure.",
+    "public_Core_ABI": {"symbol": "surface_export", "policy_inputs": [["Order", "retained val"], ["Index", "retained val"]], "companion_inputs": [["Order", "retained val"]], "outputs": [["word", "tag", "fresh", "ok-only"], ["word", "payload", "fresh", "ok-only"]], "generic_lists": [], "origins": "No loanFrom, loanFromAny or pairedFrom; no host or owner outputs. Check formal order, kinds, entry/ok/err masks, unique names and exact host val mode from metadata; retain actual rendered header."},
+    "schemas": "Every checked provider/emitted snapshot contains the original complete four host schemas and hostView/kind/availability metadata. Selected API/native companion roots contain Order/Condition only. Neither nominal shape nor constructible grants Source construction authority.",
+    "call_graph": "Source roots and imported wrappers may call their exact local helpers/six accessors only. All generated calls must target generated local procedures or those six accessors. No Source/provider/generated call to ordering_host; its unchanged imported declaration may exist. Preserve getter roles/order and domain guards; no stronger typed-host B.",
+    "correspondence": "Use original host records, slices and exact UTF-8 strings without normalization, IDs, packing or cached policy. Stable backing for the complete evaluate call remains an adapter duty. Controlled providers are lying diagnostic fixtures, not production projection implementations. Short-circuit results are not instrumented call traces."
+  },
+  "observers": {
+    "policy": "Reuse run_source_runtime.render_observer with authored Order,Index roots and Option<(u64,u64)> carrier; expectations are outside generated Rust.",
+    "companion": "Reuse accessor_observer.render_observer for frozen read_order_count, only Order root and no scalar parameters; same Option<(u64,u64)> carrier.",
+    "lifetime": "Concrete checked_evaluate<'call> with local fn(&'call Order[, &'call Index])->Option<(u64,u64)>; no higher-ranked coercion or ABI cast.",
+    "Reference": "Actual HostReference.lean, procedure surface_export; exact IDs/order, strict ok, words, fault=null, allocations=0, owners_created=0, owners_released=[], elements_held=0 and original input-derived byte_regions. Host construction derives inputs, never expected answers.",
+    "native": "One original input index per process; exact public ok/words, unchanged_input=true, alloc/alloc_zeroed/realloc/dealloc all0 around evaluate only. Construct/clone/serialize inputs outside the watch. No native diagnostic ABI or universal no-copy claim.",
+    "style_reporting": "Retain and compare both requested styles' generated Core/Rust bytes after normalizing only disclosed path displays. Equality is a result, not a prerequisite or evidence of independent compilers."
+  },
+  "execution_guards": {
+    "before_first_actor": "Require reviewed frozen plan/receiver, exclusive ignored RUN_ROOT, full source/build commit IDs, actual fresh Core build provenance, clean source dependencies and exact Core tree equality to the build. Capture exact tool paths, Python version, environment and source/provider protection. TARGET must equal rustc -vV's native host and its cfg must match the supported Linux execution host; this is not cross-compilation. No installs or rebuilds hidden in the receiver.",
+    "objects": ["core", "surface/compiler", "surface/tools", "surface/vive", "surface/tests/cross_layer/processes.py", "all frozen plan/source/provider/host/API files listed here", "surface/tests/host-ordering/HostReference.lean", "surface/tests/host-ordering/check_core.py", "surface/tests/host-ordering/evidence.py", "surface/tests/host-ordering/run_native.py", "surface/tests/host-ordering/run_source_runtime.py", "surface/tests/host-ordering/algorithm/evidence.py", "surface/tests/host-ordering/algorithm/controlled_evidence.py", "surface/tests/host-ordering/algorithm/run_controlled.py", "surface/tests/host-ordering/algorithm/accessor_observer.py", "new receiver/validator files and their exact transitive Python leaf imports"],
+    "closure_gate": "Receiver review must enumerate actual imported leaves and relevant package initializer presence/absence before execution. Resolve every symbolic dependency to a concrete pinned path; refuse extra untracked executable modules. Exclude unrelated reports/drafts, never an executed helper. Use Git objects, no custom source hashes.",
+    "per_actor": "Before and after every actor, record unchanged HEAD and clean protected Git paths. Keep ordered argv/cwd/streams/returncode, attempted record before launch, strict process outcome and grouped descendant termination. Bind initial/final source/provider text, modes, kind and canonical resolution; also verify context fixtures before/after their actors.",
+    "environment": {"VIVE_LOOP_PROFILE": null, "RUSTUP_AUTO_INSTALL": "0"},
+    "cross_checkpoint": "Validate complete Main36 raw receipt and artifacts before controlled work. Match exercised source/dependency Git objects and tool identities; any difference stops unless a separate frozen review or fresh qualification establishes the required scope. No automatic documentation exemption or retroactive environment assertion.",
+    "git_counts": "Enumerate exact ordered startup/freeze/object guards after the receiver leaf dependency list is frozen; four HEAD/status guard actors per subprocess plus final boundary are not a substitute for that full sequence. Do not claim a guard total from historical multipliers."
+  },
+  "receipts_and_cleanup": {
+    "journal": "Reuse run_controlled.CheckpointJournal, flushed append-only operations and small progress.json. Strict sequences/duplicates/types, exclusive paths, no full growing report rewrite per actor. Final sealed report only after complete semantic/artifact/guard/cleanup validation; recovery is inspection, never automatic resume or pass.",
+    "validation": "Exact ordered unique actor and artifact sets, argv/cwd, strings for both streams, integer returncodes excluding booleans, strict JSON booleans/integers and no duplicate fields. Compare all API fields, inputs and independent literal observations. Reject omitted classes, stale outputs, unexpected warnings, coercions, failed/partial actors and cleanup gaps under normal Python and -O.",
+    "cleanup": "One owned Rust binary at a time. After its last native row and evidence consumer, retain all text/raw evidence, inspect /proc active consumers, record logical/allocated bytes, remove only verified inactive owned outputs, and require absence before the next build. Active consumers defer cleanup and prevent success. Final inventory must be empty; shared tools/caches remain untouched.",
+    "failure": "Stop on the first actor or validation failure; retain all attempted command records, timeout/interrupt exception classes and collected streams, partial artifacts and unsealed journal. Clean verified inactive owned binaries without erasing evidence; failed attempts never become successful through missing-row repair."
+  },
+  "limits": ["Exactly49 histories per policy arm plus one separate unchanged companion history; prior receipts are not additional independent algorithms.", "No new literal oracle, broader misuse/editor/freshness qualification, instrumented call trace or native refinement proof.", "No compiler/runtime timing, binary-size, whole-agent, tokenizer or 2x claim from this plan.", "Charge complete real Q/W/provider/host/source scopes and unmeasured setup/query/repair work honestly; preserve the original equal-Core-factoring rules before any reuse ratio.", "Conventional prospective subject: test(surface): freeze compression replay cohorts"]
+}
