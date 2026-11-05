@@ -121,3 +121,30 @@ These reinforce existing PRO-017/018/024/033/039/040/043/047 and CON-007/015/018
 The [2026-10-26 authoring and deployment review](../docs/research/agent-authoring-and-deployment.md) adds primary precedents from Hazel, MPS's agent toolkit, Unison, Synquid, Granule and LLVM. It proposes three bounded authoring experiments and contract-aware sharing, with explicit negative-result criteria. It does not establish unprecedented syntax or a new performance result. Its binary arithmetic reuses the pinned historical evidence above and is labeled accordingly.
 
 The [translation-validation follow-up](../docs/research/agent-authoring-and-deployment.md#follow-up-validate-the-translation-not-just-its-endpoints) adds Alive2 as scoped prior art for checking compiler transformations. Keep bounded LLVM validation separate from a Surface/Core translation proof. The first scalar path now has [independent semantic and native integration evidence](../docs/spec/results/surface-scalar.json); it remains finite testing, not translation validation or a compiler proof. The [plan's current checkpoint](PLAN.md#current-checkpoint-and-immediate-priority) orders further experiments by their actual prerequisites and makes explicit when an idea should be dropped.
+
+## Host policy authoring: measure the boundary ceremony
+
+The [Source-owned ordering client](tests/host-ordering/algorithm/source.vive)
+at `871d511da` uses six transparent accessors from provider `c642f77a8`.
+Its initial component counts, using tiktoken 0.12.0 on the complete UTF-8 files,
+are:
+
+| Authored component | cl100k_base | o200k_base |
+| --- | ---: | ---: |
+| Source client, including types and six prototypes | 529 | 538 |
+| New Core accessor provider, including its import | 489 | 490 |
+
+These static counts exclude the imported schema/control file, discovery,
+contexts, generated artifacts and repairs. The development admission/Reference
+pilot precedes guarded/native qualification. There is no matched Core cost
+control or whole-agent result for this client yet; do not convert this table
+into an efficiency ratio.
+
+The provider adds substantial cold authoring cost. Two follow-up hypotheses
+deserve a bounded comparison after qualification: checked scalar projections
+whose Core field/get plumbing is generated, and reusable typed handling of a
+common ordinary-error policy. Preserve bounds, exact names, evaluation order,
+selected-result guards and the distinction between ordinary error and trap.
+Direct projections also need explicit nonescape and stable-backing rules.
+Choose their concrete syntax through independent cases and complete costs;
+these hypotheses authorize no new admission, shorthand or implicit conversion.
