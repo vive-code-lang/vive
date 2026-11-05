@@ -1,14 +1,22 @@
 # Ordering cost controls
 
 The frozen [comparison packet](comparison-plan.json) defines the executable
-requirements and source accounting. This note explains the two comparisons. The independently authored
-[Core accessor control](core-accessor-control.vive) is an **unadmitted,
-unexecuted candidate**. Its first development check at `7f190c8f6`, using
-actual Core tools built at `b24eac0b4`, rejects repeated `i` in the name getter.
-The current scalar-preservation summary conservatively refuses host reads.
-A bounded footprint/proof review precedes any scaffolding change; the original
-Source/provider contracts and all answers remain unchanged. The direct-host control is not implemented here.
-No new source count, timing, deployment size or efficiency ratio is reported.
+requirements and source accounting. This note explains the two comparisons.
+The independently authored
+[Core accessor control](core-accessor-control.vive) is now qualified against
+all 36 original and 14 controlled literals at matching `d5955dc88` source/tools:
+50 Reference and 100 O0/O3 native observations. All 30 executables are retired.
+[Exact Core receipt](../../../../docs/research/results/host-core-comparison/summary.json)
+
+The unchanged Source main also repeats its original 36 histories on those tools:
+72 Reference/144 native observations across the two requested styles.
+[Fresh Source receipt](../../../../docs/research/results/host-post-scalar-source/summary.json)
+The fresh Source-controlled replay remains pending; earlier controlled results
+retain their original source/tool pins. The Core file's frozen unrun comment
+records authoring-time status and is deliberately preserved. The initial
+repeated-input refusal led to the bounded scalar-preservation repair, which
+admits repeated indices and literal inputs directly. No new source count, timing, deployment-size or
+efficiency ratio is reported. Direct typed-host control B remains unimplemented.
 
 The references are Source policy `871d511da16cdbb4324d32387585447828d2b322`,
 provider `c642f77a8de9e3138e9112d0a645eae759f83959`,

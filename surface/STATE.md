@@ -20,11 +20,33 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: ordering misuse passes; Core preservation and matched costs next
+## Current: Core repair and fresh ordering pass; controlled replay next
 
-Published checkpoint: `b24eac0b4`, with verified board receipt
-`1567822819629338737`. Controlled and role receivers/evidence are included.
-No source/HEAD guard is active; all owned executables are retired.
+Last published checkpoint: `b24eac0b4`, verified board receipt
+`1567822819629338737`. Local focused commits retain the completed Core repair,
+paired D85/C96 review, misuse gate and fresh Source/Core ordering evidence.
+No source/HEAD guard is active; all owned Rust executables are retired.
+
+At matching `d5955dc88` source/tools, the unchanged Source main passes its same
+36 histories through 72 Reference/144 native observations (167 actors/699 guards,
+four builds). Core A independently passes all 36+14 frozen histories through
+50 Reference/100 native observations (253 actors/1,060 guards, thirty builds).
+Independent raw audits found no blocker. All 34 binaries are removed, recovering
+127,401,984 allocated bytes. Public ABI and emitted Source Core are unchanged;
+four private getter workers and callers omit scalar copy-back tuple values.
+This is an export difference, not a measured size/performance win.
+[Source receipt](../docs/research/results/host-post-scalar-source/summary.json) ·
+[Core receipt](../docs/research/results/host-core-comparison/summary.json)
+
+The fresh fourteen-case Source-controlled replay remains pending. The current
+full-JSON checkpoint rewrites are costly test-runner overhead, not compiler
+latency. Codex-Crash-Journal owns only `algorithm/run_controlled.py` and its new
+journal tests. Keep actor/guard/dependency programs, raw evidence and the final
+validator/report schema unchanged; old receipts must continue passing. Root
+reviews before real execution. A sealed/reconstructed journal must pass the
+unchanged validator; incomplete recovery never becomes a pass.
+
+### Preserved earlier qualification pins
 
 Controlled campaign `0813a4507` / actual Core build `78f0354d7` passes eight
 selected-domain/short-circuit and six ordinary-error histories: 14 exact fixtures,
@@ -64,35 +86,26 @@ blocker for this finite claim. Direct error and prior Source entry trap share
 `false/[]` with null fault; distinct causes follow from retained code, not a trace.
 [Misuse receipt](../docs/research/results/host-source-misuse/summary.json)
 
-Astra reviews the raw receipt read-only. Codex-Scalar-Proof owns only the bounded
-Core footprint/proof and focused scalar-input controls, with expected cases frozen
-before applying the proof change. Root owns specs, source review, shared state
-and real qualification. The fair
-[comparison contract](tests/host-ordering/algorithm/comparison-plan.json) is
-frozen at `762f20aaf`. Compare the same six fallible word accessors first; keep
-direct typed-host capabilities separately labeled. All original literals and
-Source/provider bytes remain frozen. Parser-only diagnostic `a90d63ed2`
-preserves accepted grammar. Initial component counts are 529/538 Source tokens
-plus 489/490 provider tokens, excluding setup and without a matched denominator.
+The fair [comparison contract](tests/host-ordering/algorithm/comparison-plan.json)
+was frozen at `762f20aaf`. Keep the same six fallible word accessors separate from
+future direct typed-host capabilities. Original source/provider/literal bytes
+remain frozen. Component counts 529/538 Source tokens plus 489/490 provider
+tokens exclude setup; complete matched accounting remains unmeasured.
 
-Readers pass 42 guide layouts, 16 paired spec layouts and 38 byte-exact downloads;
-static checks cover 476 pages / 84,550 local links. These are selected Chromium
-and static checks, not a complete accessibility or cross-engine audit.
-Fresh Core tools and declarations built successfully at `b24eac0b4`. The first
-independent Core policy check at `7f190c8f6` refuses repeated `i` through
-`host_names_equal`: host reads lack a scalar-preservation certificate. No
-Reference/native execution or matched ratio is claimed. The bounded repair at `f22aa58bc` now passes targeted proof build and exact
-standard-axiom reports. First focused qualification at `9b566daae` / actual
-build `d1c1d7094` passes 18 Reference histories, four named admissions and eight
-writeback refusals. Existing native C scalar regressions pass after two stale
-fixture repairs at `399b92509`; both failed attempts remain retained. The
-unchanged Core ordering control now admits in a development check. Separate
-Source/Core safe Rust ordering qualification is pending. D85/C96
-reviews that implementation and frozen host scalar controls. Public ABI, grants,
-host schemas, Source grammar and value snapshots remain compatible; preserve
-refusal for actual non-val scalar writes. Next review the focused Core host-read preservation controls and proof repair,
-then qualify the unchanged Core baseline and count complete source closures.
-A checkpoint remains a recovery point, not an instruction to stop.
+The first Core control check at `7f190c8f6` refused repeated `i`. The bounded
+repair `f22aa58bc` passes targeted proof build and three exact standard-axiom
+reports. Focused qualification at `9b566daae` / actual build `d1c1d7094` passes
+18 Reference histories, four named admissions and eight writeback refusals.
+Existing native C regressions pass after two separately retained stale-fixture
+repairs. [Exact proof/regression evidence](../docs/research/results/host-scalar-preservation/summary.json)
+D85/C96 reviews the implementation and frozen controls. Public ABI, grants,
+host schemas, Source grammar and value snapshots remain compatible.
+
+The last published readers passed 42 guide and 16 paired layouts, 38 exact
+downloads and static checks over 476 pages / 84,550 links. The newly added
+cost/Core guides need their publication reader checks. These are selected
+Chromium/static checks, not a complete accessibility or cross-engine audit.
+Continue the current journal/replay/cost step above after the next publication.
 
 ### Published bounded connector qualification
 

@@ -71,6 +71,16 @@ Source controls keep their earlier rules. [Surface endpoint contract](../../surf
 
 ![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
 
+Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
+through 72 Reference/144 native observations and qualify the independently
+authored Core accessor policy on 36 original and 14 controlled histories through
+50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
+[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
+Private getter tuples/callers omit scalar copy-back values; public ABI and
+emitted Source Core remain unchanged. This repeats earlier Source cases rather
+than adds new distinct histories. Fresh Source-controlled replay, complete
+costs and the independent typed-host baseline remain open.
+
 ## Scope, status and notation
 
 **MUST**, **MUST NOT**, **SHOULD** and **MAY** express the requirements of a conforming implementation of the named profile. Stable `VC-` identifiers match the companion Surface rule. `C-` identifiers define Core-specific details. Examples are executable only when listed as such in the conformance manifest. A library/model theorem applies under its stated assumptions; it is not a theorem about arbitrary generated native code.

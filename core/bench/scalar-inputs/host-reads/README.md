@@ -28,9 +28,11 @@ repairs preserve the original behavior literals and exercise a real shared
 field reference before its rejected write. Both earlier failed logs are
 retained separately. No Bag native run is added by the focused receiver.
 [Exact Reference/native-attempt/axiom evidence](../../../../docs/research/results/host-scalar-preservation/summary.json)
-retains those distinct pins and all earlier failures. The unchanged Source ordering
-and independently authored Core ordering policies require their separate safe
-Rust qualification. No new native, performance or size result is claimed here.
+retains those distinct pins and all earlier failures. The unchanged Source main and independently authored Core accessor ordering
+policy now pass their separate safe Rust qualifications at `d5955dc88`: the
+same36 Source histories and original36+controlled14 Core histories.
+[Ordering evidence](../../../../docs/research/results/host-core-comparison/summary.json)
+Fresh Source-controlled replay remains pending. No new native, performance or size result is claimed here.
 
 From the repository root, after building matching actual Core tools:
 

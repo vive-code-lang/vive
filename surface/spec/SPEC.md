@@ -12,6 +12,16 @@ Surface raises the level of expression while preserving the work and guarantees 
 
 ![Surface, admission and Core execution, with separate native trust boundaries](../../assets/spec/layers.svg)
 
+Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
+through 72 Reference/144 native observations and qualify the independently
+authored Core accessor policy on 36 original and 14 controlled histories through
+50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
+[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
+Private getter tuples/callers omit scalar copy-back values; public ABI and
+emitted Source Core remain unchanged. This repeats earlier Source cases rather
+than adds new distinct histories. Fresh Source-controlled replay, complete
+costs and the independent typed-host baseline remain open.
+
 ## Reading this specification
 
 **MUST**, **MUST NOT**, **SHOULD** and **MAY** describe requirements for an implementation claiming this edition. A rule marked **candidate** has no implemented Surface conformance claim. An **implemented Core target** supplies part of a future lowering; it is not an implemented connector. Examples explain rules unless the conformance manifest separately identifies an executable test.

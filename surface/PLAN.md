@@ -92,8 +92,11 @@ separate direct-Core full-word Reference ordinary error. This gate has no Source
 runtime or native observations. Broader wrong-policy and complete matched cost
 gates stay open. The [fair comparison](tests/host-ordering/algorithm/COSTS.md)
 keeps same-accessor and direct typed-host controls separate. Its first independent
-Core admission exposes a host-read scalar-preservation precision gap; review
-the bounded footprint/proof repair with real-writeback negatives before counting. The
+Core admission exposed a host-read scalar-preservation precision gap. The bounded
+repair now passes its model proof, eighteen focused Reference histories and
+existing native scalar regressions. Fresh Source main and Core A safe Rust
+qualifications pass with unchanged literals/public ABI; fresh Source-controlled
+replay and complete source/agent cost accounting stay next. The
 [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 make the handwritten boundary cost visible. Evaluate generated checked scalar
 projections and reusable ordinary-error handling after qualification, preserving
