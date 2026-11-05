@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "resource-count-development-implemented-qualification-next",
-    "summary": "R1 implementation ee1412834 is published at a60355743 with paired D90/C101 and all 1,643 development Python tests passing. Evidence storage migration is reconciled and research inputs restored. Three-ABI observer development controls and actual finite Reference-adapter probes pass separately; committed 75-history / 45-refusal generated-client qualification remains next. Core implementation and ABI are unchanged.",
+    "status": "owner-count-finite-replay-pass-supplements-next",
+    "summary": "R1 bounded owner/count implementation is published and its committed frozen replay passes 75 histories, 300 client Reference / 900 native observations, 108 builds/retirements and 45 refusals at Source df1622d50 / actual Core a60355743. Independent normal/optimized audits check all 643 artifacts and reject 23 corruptions each. Four informed high-bit cases are separately frozen; immediate-guard, wrong-translation, normal editor/freshness and complete-agent gates remain open.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
@@ -313,9 +313,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish reproducible observer controls and the guarded full-flow receiver after review, preserving the first development failures.",
-      "Run the committed 75-history/45-refusal Source/Core/Reference/native gate with grants, fatal sanitizers, physical identity and raw trap-output checks.",
-      "Complete independent product/guard-order, admitted-translation and normal tool/edit/freshness controls before fair complete-source and whole-agent accounting; keep R2 and broader profiles separate."
+      "Qualify the four separately informed transport-alias rows using verified sealed primary products and a reviewed supplemental receiver.",
+      "Freeze and execute admitted wrong-Source/wrong-Core sensitivity controls; promote the bounded first-payload-guard assertion and preserve original75/45.",
+      "Qualify normal tool/editor/freshness behavior, update paired evidence and fair complete-source/whole-agent accounting. Keep R2, broad resources/SSH, concurrency and performance/size gates distinct."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -5519,7 +5519,7 @@
     }
   },
   "resource_count_composition": {
-    "status": "development-implemented-committed-runtime-gate-pending",
+    "status": "finite-frozen-runtime-pass-integration-gates-open",
     "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
     "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
     "base_runtime_histories": 69,
@@ -5597,6 +5597,31 @@
         "nativeOwn",
         "declarations"
       ]
+    },
+    "runtime": {
+      "status": "passed-count-resource-R1-75-and-explicit-while",
+      "source_revision": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+      "Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "summary": "docs/research/results/surface-count-resource/runtime-summary.json",
+      "distinct_histories": 75,
+      "Reference": 300,
+      "adapter_Reference": 3,
+      "native": 900,
+      "C_builds": 108,
+      "Source_refusals": 45,
+      "actors": 2553,
+      "Git_operations": 10342,
+      "retired_outputs": 108,
+      "recovered_allocated_bytes": 77914112,
+      "remaining_outputs": [],
+      "independent_audit": "Normal/optimized equal; all 23 corrupted receipts rejected per mode; 643 physical artifacts and 336 callable ABIs checked."
+    },
+    "informed_aliases": {
+      "status": "frozen-unrun",
+      "freeze_revision": "a133bce58712f97ea662746537b35e6d894a0159",
+      "contract": "surface/tests/resources/count-iteration/supplement/aliases.json",
+      "rows": 4,
+      "scope": "Postimplementation informed high-bit inputs; not part of original75/45."
     }
   }
 }

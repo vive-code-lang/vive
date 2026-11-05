@@ -24,8 +24,11 @@ cohorts and explicit corrections retain their own identity. The [existing while/
 pass at Source/tools `2740fa23b`: 12 controls, six providers, 48 commands and
 203 Git operations, with exact manual M1 APIs. Bounded candidate admission is
 implemented at `ee1412834`, with 1,643 Python tests and paired D90/C101. The
-committed generated-client Reference/native/sanitizer and cost gates remain
-pending; the limited earlier C development replay does not replace them.
+committed generated-client gate now passes at Source `df1622d50` / actual Core
+`a60355743`: 300 client Reference / 900 native observations, three separate
+adapter controls, 108 builds/retirements and 45 refusals. Independent normal and
+optimized audits verify all 643 artifacts and reject 23 corruptions each.
+[Scope and exact evidence](../../../../docs/research/results/surface-count-resource/runtime-summary.json)
 The [scripted input adapter](REFERENCE.md) keeps attempts and read position
 separate and faults when its finite limits are exceeded. The [native observer](NATIVE.md)
 passes its separate committed C-stub controls: 278 ordinary observations and
@@ -59,7 +62,13 @@ sealing. The Reference clients are reversible import-only projections of the
 36 fresh Source emissions; they are not 300 additional Source compilations.
 All native outputs retire after their final consumers.
 
-The driver and its pure contract/ABI/projection/Fault tests are implemented.
-Its full target execution remains pending. An eventual passing receipt still
-does not close the independent translation/product, normal-editor, broader
-resource or complete-agent efficiency gates.
+The driver and its pure contract/ABI/projection/Fault tests are implemented and
+the finite primary replay passes. To audit its sealed raw report with its original
+physical artifacts, run `python3 audit.py --report /absolute/path/to/report.json`
+from this directory. The auditor binds the original validator/helper sources to
+their immutable Git objects and never reruns targets.
+
+The finite pass does not close the independent translation/product, normal-editor,
+broader resource or complete-agent efficiency gates. The
+[four informed high-bit aliases](supplement/README.md) remain separate from the
+original 75 histories.

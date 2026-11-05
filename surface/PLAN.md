@@ -19,9 +19,13 @@ against the independent contract before treating the composition as accepted. Th
 [preregistered R1 contract](tests/resources/count-iteration/CONTRACT.md) binds
 69 intended histories / 36 refusals at `7a9aa1b85`, with separate preheader
 6-history / 6-refusal and representation 4-case cohorts. Existing while/provider/API
-prerequisites passed before implementation; Source checks now admit the intended
-bounded cases and reject the 45 frozen refusals. The committed 75-history
-Reference/native/sanitizer gate remains pending. Preserve exact entry
+prerequisites passed before implementation. The committed 75-history replay now
+passes 300 client Reference / 900 native observations, 108 builds/retirements and
+45 Source refusals at Source `df1622d50` / actual Core `a60355743`. Independent
+normal/optimized audits reject 23 corruptions per mode. The
+[receipt](../docs/research/results/surface-count-resource/runtime-summary.json)
+does not close first-guard/product, wrong-translation, normal-editor or efficiency
+gates. Four informed transport aliases are separately frozen. Preserve exact entry
 custody across continuing endpoints/backedges/break/continue, separate terminal
 function returns from zero-trip exits, and check transitive acquiring helpers
 inside active loops even when the entry owner tuple is empty. Preregister safe

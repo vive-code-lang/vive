@@ -20,7 +20,22 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: R1 owner/count development implementation; full gate next
+## Current: finite R1 replay passes; supplemental and tool gates next
+
+The frozen runtime gate now passes at Source `df1622d50` / actual Core build
+`a60355743`: 75 histories, 300 client Reference observations, three adapter
+controls, 900 native observations, 108 C builds and 45 refusals. All 108 outputs
+were retired, recovering 77,914,112 allocated bytes. Independent normal/optimized
+audits agree, check all 643 physical artifacts and reject 23 corruptions per mode.
+[Exact scope and release-backed evidence](../docs/research/results/surface-count-resource/runtime-summary.json)
+
+No execution hold remains. Four informed high-bit alias rows are frozen separately
+at `a133bce58`; they are outside the original 75/45 and still unrun. Their producer
+reuses the exact primary products, so keep the original runtime/helper bytes and
+Core tree unchanged through its reviewed intake. Product/first-guard, admitted
+wrong-translation and normal editor/freshness gates remain next, followed by fair
+complete-source/whole-agent accounting. Finite agreement is not a native theorem,
+general resource guarantee or performance/size result.
 
 The four-file Surface integration checks complete parsed authority before
 profile dispatch and preserves exact owner tuples through count loops. It
@@ -67,8 +82,8 @@ its original failure and later no-consumer retirement remain separate. The
 links immutable release-backed inputs and raw reports. These remain observer
 controls, not generated-client qualification.
 
-Finish review of the guarded receiver, then run the committed
-Source/Core/scripted Reference/native/sanitizer gate. Normal tools/edit/
+The completed primary receiver retains its original pins. Continue the separate
+supplemental and normal tools/edit/
 freshness and fair complete-source/agent accounting remain later gates. Keep
 R2, general resource/SSH/concurrency profiles and native-refinement claims separate.
 No local HEAD/source hold remains; continue autonomous work after checkpoints.
