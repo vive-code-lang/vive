@@ -1,0 +1,35 @@
+{
+  "format": "surface-pattern-binding-setup-corrections-1",
+  "status": "frozen supplemental resource setup before corrected execution",
+  "original_freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+  "reason": "The original no-finalizer declaration selected the existing pending-duty profile and stopped with S_LIBRARY. The first development attempt is retained; neither compiler admission nor expected custody outcomes is weakened.",
+  "corrections": [
+    {
+      "id": "resource-in-other-alternative",
+      "original_packet": "rejections.json",
+      "original_declaration": "resource Ticket;",
+      "source": "module reject; domain N = 0..10; domain E = 0..2; sum Read { Err, Ok(N) } sum Pair { Miss, Hit(N,Bool) }\nresource ExitResource using close_owner; close_owner(take owner:ExitResource)->Result[N,E]; sum Owned { Ok(N), Err(ExitResource) } pub run()->N { r:Owned := Ok(0); Ok(n) := r else { return 0; } return n; }\n",
+      "provider_fixture": "surface/tests/resources/owned/library.vive",
+      "expected": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "original_observation": "S_LIBRARY before the intended candidate/ownership check",
+      "correction": "Provide an ordinary finalizer-bound resource and the existing checked Core provider; expected behavior is unchanged.",
+      "limits": "The owning-sum negative may still reject at the existing declaration restriction, before the pattern-binding rule. Admission-only, not resource runtime evidence."
+    },
+    {
+      "id": "ambient-retained-owner-and-explicit-owner-context",
+      "original_packet": "cases.json",
+      "original_declaration": "resource Ticket;",
+      "source": "module retained; domain N = 0..10; domain E = 0..2; resource ExitResource using close_owner; close_owner(take owner:ExitResource)->Result[N,E]; helper(x:N)->Result[N,E] { return Ok(x); } hold(edit owner:ExitResource, x:N)->N { Ok(n) := helper(x) else { return 0; } return n; } hold_match(edit owner:ExitResource, x:N)->N { match helper(x) { Ok(n) => { return n; } Err(_) => { return 0; } } } pub run(n:N)->N { return n; }",
+      "provider_fixture": "surface/tests/resources/owned/library.vive",
+      "expected": {
+        "status": "accepted"
+      },
+      "original_observation": "S_LIBRARY before the intended candidate/ownership check",
+      "correction": "Provide an ordinary finalizer-bound resource and the existing checked Core provider; expected behavior is unchanged.",
+      "limits": "The owning-sum negative may still reject at the existing declaration restriction, before the pattern-binding rule. Admission-only, not resource runtime evidence."
+    }
+  ]
+}

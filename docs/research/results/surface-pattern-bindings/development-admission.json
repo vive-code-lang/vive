@@ -1,0 +1,188 @@
+{
+  "format": "surface-pattern-binding-development-attempt-1",
+  "source_base": "52a2acb3072cd7e81cd69706e3f7a920423a5b3f",
+  "source_state": "uncommitted development implementation; not a committed-source qualification",
+  "rows": [
+    {
+      "id": "empty-fallback",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "assignment-is-not-terminal",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "partial-if-fallback",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "while-true-is-not-terminal",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "break-outside-loop",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "continue-outside-loop",
+      "expected": "S_CONTROL",
+      "actual": "S_CONTROL",
+      "agrees": true
+    },
+    {
+      "id": "fallback-cannot-see-new-binding",
+      "expected": "S_NAME",
+      "actual": "S_NAME",
+      "agrees": true
+    },
+    {
+      "id": "rhs-cannot-see-new-binding",
+      "expected": "S_NAME",
+      "actual": "S_NAME",
+      "agrees": true
+    },
+    {
+      "id": "same-block-duplicate",
+      "expected": "S_DUPLICATE",
+      "actual": "S_DUPLICATE",
+      "agrees": true
+    },
+    {
+      "id": "duplicate-pattern-payload",
+      "expected": "S_DUPLICATE",
+      "actual": "S_DUPLICATE",
+      "agrees": true
+    },
+    {
+      "id": "unknown-alternative",
+      "expected": "S_MATCH",
+      "actual": "S_MATCH",
+      "agrees": true
+    },
+    {
+      "id": "too-few-payload-bindings",
+      "expected": "S_MATCH",
+      "actual": "S_MATCH",
+      "agrees": true
+    },
+    {
+      "id": "nullary-pattern-with-payload",
+      "expected": "S_MATCH",
+      "actual": "S_MATCH",
+      "agrees": true
+    },
+    {
+      "id": "nested-pattern",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "annotated-pattern",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "qualified-pattern",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "nullary-parentheses",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "trailing-block-semicolon",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "payload-pattern-without-else",
+      "expected": "S_SYNTAX",
+      "actual": "S_SYNTAX",
+      "agrees": true
+    },
+    {
+      "id": "single-alternative",
+      "expected": "S_MATCH",
+      "actual": "S_MATCH",
+      "agrees": true
+    },
+    {
+      "id": "scalar-rhs",
+      "expected": "S_MATCH",
+      "actual": "S_MATCH",
+      "agrees": true
+    },
+    {
+      "id": "unclosed-constructor-rhs",
+      "expected": "S_INFERENCE",
+      "actual": "S_INFERENCE",
+      "agrees": true
+    },
+    {
+      "id": "inner-binding-does-not-escape",
+      "expected": "S_NAME",
+      "actual": "S_NAME",
+      "agrees": true
+    },
+    {
+      "id": "resource-in-other-alternative",
+      "expected": "S_RESOURCE",
+      "actual": "S_LIBRARY",
+      "agrees": false
+    },
+    {
+      "id": "borrowed-bytes-payload",
+      "expected": "S_TYPE",
+      "actual": "S_TYPE",
+      "agrees": true
+    },
+    {
+      "id": "cumulative-clone-budget",
+      "expected": "S_LIMIT",
+      "actual": "S_LIMIT",
+      "agrees": true
+    },
+    {
+      "id": "bare-name-without-else-is-ordinary-binding",
+      "expected": "accepted",
+      "actual": "accepted",
+      "agrees": true
+    },
+    {
+      "id": "ambient-retained-owner-and-explicit-owner-context",
+      "expected": "accepted",
+      "actual": "S_LIBRARY",
+      "agrees": false
+    },
+    {
+      "id": "terminal-match-fallback",
+      "expected": "accepted",
+      "actual": "accepted",
+      "agrees": true
+    },
+    {
+      "id": "fresh-locals-in-multiple-mismatch-arms",
+      "expected": "accepted",
+      "actual": "accepted",
+      "agrees": true
+    }
+  ],
+  "limits": "Only direct Python Source admission; two provider-dependent cases not executed; no Core/native results."
+}
