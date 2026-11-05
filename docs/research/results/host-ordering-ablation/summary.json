@@ -1,6 +1,6 @@
 {
   "format": "host-ordering-ablation-preflight-1",
-  "status": "main36-and-controlled-pass-new-counts-unrun",
+  "status": "qualified-behavior-and-source-counts-pass-full-scope-target-not-met",
   "source_revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
   "actual_core_build": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
   "legacy_api_failure": "first-legacy-api-pilot.json.gz",
@@ -124,5 +124,44 @@
         "common_Count_MAX": 4
       }
     }
+  },
+  "accounting": {
+    "record": "source-tokens.json",
+    "status": "passed-qualified-authored-source-accounting",
+    "source_revision": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c",
+    "implementation": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/accounting/account.py",
+      "git_blob": "5c67c8c77bfc563279610b8748cda14f440cca15"
+    },
+    "manifest_revision": "01ee8122fcb7c94ddbfb14a5ab9b9c2a8f1d8444",
+    "review_revision": "5f32234f5b2b0a480850f1b6ae729714b1239114",
+    "controlled_binding": {
+      "revision": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c",
+      "path": "surface/tests/host-ordering/algorithm/ablation/accounting/controlled-binding.json",
+      "git_blob": "5d981a680671c7163797cb2f41606d40459c23c7"
+    },
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "A0_root": [
+      529,
+      538
+    ],
+    "A3_root": [
+      303,
+      305
+    ],
+    "A3_paired": [
+      1541,
+      1558
+    ],
+    "Core_A_paired": [
+      1466,
+      1471
+    ],
+    "finding": "Combined form reduces client text but remains larger in the complete paired actual-file scope. Root/prefix ratios are diagnostic; no 2x or whole-agent attainment.",
+    "next": "Implement a bounded checked signature-projection experiment after independent review; preserve explicit Source domains/outcomes, fresh metadata, guards, nominal identity and equal Core factoring.",
+    "review": "Independent exact Git/tokenizer/scope/fraction audit pending."
   }
 }

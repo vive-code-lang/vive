@@ -1,0 +1,1511 @@
+{
+  "format": "ordering-ablation-source-accounting-result-1",
+  "status": "passed-qualified-authored-source-accounting",
+  "measurements_released": true,
+  "requested": {
+    "main": "docs/research/results/host-ordering-ablation/main36.json.gz",
+    "controlled": "docs/research/results/host-ordering-ablation/controlled.json.gz",
+    "core_a": "docs/research/results/host-core-comparison/runtime.json.gz",
+    "controlled_binding": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c:surface/tests/host-ordering/algorithm/ablation/accounting/controlled-binding.json"
+  },
+  "source_revision": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c",
+  "stage": "final-HEAD-and-input-retention",
+  "qualifications": {
+    "validators": {
+      "main36": {
+        "arms": 6,
+        "styles": 2,
+        "Reference": 432,
+        "native": 864,
+        "builds": 24,
+        "commands": 979,
+        "controlled_policy13": "unrun-in-this-checkpoint",
+        "common_count": "unrun-in-this-checkpoint"
+      },
+      "controlled": {
+        "policy_histories": 13,
+        "policy_arms": 6,
+        "common_histories": 1,
+        "units": 158,
+        "Reference": 158,
+        "native": 316,
+        "builds": 316,
+        "commands": 1797
+      },
+      "Core_A": {
+        "commands": 253,
+        "core_units": 15,
+        "original_histories": 36,
+        "controlled_histories": 14,
+        "provider_admissions": 30,
+        "provider_snapshots": 30,
+        "core_admissions": 15,
+        "unit_snapshots": 15,
+        "Reference_observations": 50,
+        "rust_exports": 15,
+        "rust_builds": 30,
+        "native_observations": 100
+      }
+    },
+    "compatibility": {
+      "review_revision": "5f32234f5b2b0a480850f1b6ae729714b1239114",
+      "shared_objects": 26,
+      "changed_objects": 3,
+      "Core_paths": [
+        "core/bench/scalar-inputs/host-reads/README.md",
+        "core/spec/SPEC.html",
+        "core/spec/SPEC.md"
+      ],
+      "python_driver_identity": "unknown in historical Core A; no equality asserted"
+    },
+    "controlled_binding": {
+      "revision": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c",
+      "path": "surface/tests/host-ordering/algorithm/ablation/accounting/controlled-binding.json",
+      "git_blob": "5d981a680671c7163797cb2f41606d40459c23c7"
+    }
+  },
+  "measurements": {
+    "files": {
+      "L0": {
+        "utf8_bytes": 1774,
+        "unicode_codepoints": 1774,
+        "lf_lines": 61,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 529,
+          "o200k_base": 538
+        }
+      },
+      "L1": {
+        "utf8_bytes": 1420,
+        "unicode_codepoints": 1420,
+        "lf_lines": 37,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 419,
+          "o200k_base": 428
+        }
+      },
+      "L0M": {
+        "utf8_bytes": 1784,
+        "unicode_codepoints": 1784,
+        "lf_lines": 62,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 532,
+          "o200k_base": 541
+        }
+      },
+      "L1M": {
+        "utf8_bytes": 1430,
+        "unicode_codepoints": 1430,
+        "lf_lines": 38,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 422,
+          "o200k_base": 431
+        }
+      },
+      "L2": {
+        "utf8_bytes": 1301,
+        "unicode_codepoints": 1301,
+        "lf_lines": 53,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 413,
+          "o200k_base": 415
+        }
+      },
+      "L3": {
+        "utf8_bytes": 947,
+        "unicode_codepoints": 947,
+        "lf_lines": 29,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 303,
+          "o200k_base": 305
+        }
+      },
+      "Q0": {
+        "utf8_bytes": 10,
+        "unicode_codepoints": 10,
+        "lf_lines": 1,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 3,
+          "o200k_base": 3
+        }
+      },
+      "Q1": {
+        "utf8_bytes": 10,
+        "unicode_codepoints": 10,
+        "lf_lines": 1,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 3,
+          "o200k_base": 3
+        }
+      },
+      "W": {
+        "utf8_bytes": 1304,
+        "unicode_codepoints": 1304,
+        "lf_lines": 36,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 302,
+          "o200k_base": 316
+        }
+      },
+      "W2": {
+        "utf8_bytes": 1304,
+        "unicode_codepoints": 1304,
+        "lf_lines": 36,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 302,
+          "o200k_base": 316
+        }
+      },
+      "W3": {
+        "utf8_bytes": 1304,
+        "unicode_codepoints": 1304,
+        "lf_lines": 36,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 302,
+          "o200k_base": 316
+        }
+      },
+      "K": {
+        "utf8_bytes": 1962,
+        "unicode_codepoints": 1962,
+        "lf_lines": 77,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 530,
+          "o200k_base": 534
+        }
+      },
+      "P": {
+        "utf8_bytes": 2194,
+        "unicode_codepoints": 2194,
+        "lf_lines": 68,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 489,
+          "o200k_base": 490
+        }
+      },
+      "H": {
+        "utf8_bytes": 1677,
+        "unicode_codepoints": 1677,
+        "lf_lines": 70,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 447,
+          "o200k_base": 447
+        }
+      },
+      "K_primary": {
+        "utf8_bytes": 1576,
+        "unicode_codepoints": 1576,
+        "lf_lines": 61,
+        "final_lf": true,
+        "tokens": {
+          "cl100k_base": 423,
+          "o200k_base": 427
+        }
+      }
+    },
+    "scopes": {
+      "root_component_diagnostic": {
+        "totals": {
+          "A0": {
+            "files": [
+              "L0"
+            ],
+            "tokens": {
+              "cl100k_base": 529,
+              "o200k_base": 538
+            }
+          },
+          "A1": {
+            "files": [
+              "L1"
+            ],
+            "tokens": {
+              "cl100k_base": 419,
+              "o200k_base": 428
+            }
+          },
+          "A0M": {
+            "files": [
+              "L0M"
+            ],
+            "tokens": {
+              "cl100k_base": 532,
+              "o200k_base": 541
+            }
+          },
+          "A1M": {
+            "files": [
+              "L1M"
+            ],
+            "tokens": {
+              "cl100k_base": 422,
+              "o200k_base": 431
+            }
+          },
+          "A2": {
+            "files": [
+              "L2"
+            ],
+            "tokens": {
+              "cl100k_base": 413,
+              "o200k_base": 415
+            }
+          },
+          "A3": {
+            "files": [
+              "L3"
+            ],
+            "tokens": {
+              "cl100k_base": 303,
+              "o200k_base": 305
+            }
+          },
+          "Core_A": {
+            "files": [
+              "K_primary"
+            ],
+            "tokens": {
+              "cl100k_base": 423,
+              "o200k_base": 427
+            }
+          }
+        },
+        "fractions": {
+          "A0": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 529,
+                "reduced_numerator": 423,
+                "reduced_denominator": 529
+              },
+              "Surface_over_Core": {
+                "numerator": 529,
+                "denominator": 423,
+                "reduced_numerator": 529,
+                "reduced_denominator": 423
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 538,
+                "reduced_numerator": 427,
+                "reduced_denominator": 538
+              },
+              "Surface_over_Core": {
+                "numerator": 538,
+                "denominator": 427,
+                "reduced_numerator": 538,
+                "reduced_denominator": 427
+              }
+            }
+          },
+          "A1": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 419,
+                "reduced_numerator": 423,
+                "reduced_denominator": 419
+              },
+              "Surface_over_Core": {
+                "numerator": 419,
+                "denominator": 423,
+                "reduced_numerator": 419,
+                "reduced_denominator": 423
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 428,
+                "reduced_numerator": 427,
+                "reduced_denominator": 428
+              },
+              "Surface_over_Core": {
+                "numerator": 428,
+                "denominator": 427,
+                "reduced_numerator": 428,
+                "reduced_denominator": 427
+              }
+            }
+          },
+          "A0M": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 532,
+                "reduced_numerator": 423,
+                "reduced_denominator": 532
+              },
+              "Surface_over_Core": {
+                "numerator": 532,
+                "denominator": 423,
+                "reduced_numerator": 532,
+                "reduced_denominator": 423
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 541,
+                "reduced_numerator": 427,
+                "reduced_denominator": 541
+              },
+              "Surface_over_Core": {
+                "numerator": 541,
+                "denominator": 427,
+                "reduced_numerator": 541,
+                "reduced_denominator": 427
+              }
+            }
+          },
+          "A1M": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 422,
+                "reduced_numerator": 423,
+                "reduced_denominator": 422
+              },
+              "Surface_over_Core": {
+                "numerator": 422,
+                "denominator": 423,
+                "reduced_numerator": 422,
+                "reduced_denominator": 423
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 431,
+                "reduced_numerator": 427,
+                "reduced_denominator": 431
+              },
+              "Surface_over_Core": {
+                "numerator": 431,
+                "denominator": 427,
+                "reduced_numerator": 431,
+                "reduced_denominator": 427
+              }
+            }
+          },
+          "A2": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 413,
+                "reduced_numerator": 423,
+                "reduced_denominator": 413
+              },
+              "Surface_over_Core": {
+                "numerator": 413,
+                "denominator": 423,
+                "reduced_numerator": 413,
+                "reduced_denominator": 423
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 415,
+                "reduced_numerator": 427,
+                "reduced_denominator": 415
+              },
+              "Surface_over_Core": {
+                "numerator": 415,
+                "denominator": 427,
+                "reduced_numerator": 415,
+                "reduced_denominator": 427
+              }
+            }
+          },
+          "A3": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 423,
+                "denominator": 303,
+                "reduced_numerator": 141,
+                "reduced_denominator": 101
+              },
+              "Surface_over_Core": {
+                "numerator": 303,
+                "denominator": 423,
+                "reduced_numerator": 101,
+                "reduced_denominator": 141
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 427,
+                "denominator": 305,
+                "reduced_numerator": 7,
+                "reduced_denominator": 5
+              },
+              "Surface_over_Core": {
+                "numerator": 305,
+                "denominator": 427,
+                "reduced_numerator": 5,
+                "reduced_denominator": 7
+              }
+            }
+          }
+        },
+        "scope": "component diagnostic; omitted closure is charged elsewhere",
+        "cross_language_ratios_released": true
+      },
+      "actual_primary_loaded_closure": {
+        "totals": {
+          "A0": {
+            "files": [
+              "L0",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1465,
+              "o200k_base": 1475
+            }
+          },
+          "A1": {
+            "files": [
+              "L1",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1355,
+              "o200k_base": 1365
+            }
+          },
+          "A0M": {
+            "files": [
+              "L0M",
+              "Q0",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1471,
+              "o200k_base": 1481
+            }
+          },
+          "A1M": {
+            "files": [
+              "L1M",
+              "Q1",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1361,
+              "o200k_base": 1371
+            }
+          },
+          "A2": {
+            "files": [
+              "L2",
+              "W2",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1651,
+              "o200k_base": 1668
+            }
+          },
+          "A3": {
+            "files": [
+              "L3",
+              "W3",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1541,
+              "o200k_base": 1558
+            }
+          },
+          "Core_A": {
+            "files": [
+              "K",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1466,
+              "o200k_base": 1471
+            }
+          }
+        },
+        "fractions": {},
+        "scope": "actual complete files; no target-attainment verdict",
+        "cross_language_ratios_released": false
+      },
+      "paired_policy_and_Count_actual_files": {
+        "totals": {
+          "A0": {
+            "files": [
+              "L0",
+              "W",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1767,
+              "o200k_base": 1791
+            }
+          },
+          "A1": {
+            "files": [
+              "L1",
+              "W",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1657,
+              "o200k_base": 1681
+            }
+          },
+          "A0M": {
+            "files": [
+              "L0M",
+              "Q0",
+              "W",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1773,
+              "o200k_base": 1797
+            }
+          },
+          "A1M": {
+            "files": [
+              "L1M",
+              "Q1",
+              "W",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1663,
+              "o200k_base": 1687
+            }
+          },
+          "A2": {
+            "files": [
+              "L2",
+              "W2",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1651,
+              "o200k_base": 1668
+            }
+          },
+          "A3": {
+            "files": [
+              "L3",
+              "W3",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1541,
+              "o200k_base": 1558
+            }
+          },
+          "Core_A": {
+            "files": [
+              "K",
+              "P",
+              "H"
+            ],
+            "tokens": {
+              "cl100k_base": 1466,
+              "o200k_base": 1471
+            }
+          }
+        },
+        "fractions": {
+          "A0": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1767,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1767
+              },
+              "Surface_over_Core": {
+                "numerator": 1767,
+                "denominator": 1466,
+                "reduced_numerator": 1767,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1791,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1791
+              },
+              "Surface_over_Core": {
+                "numerator": 1791,
+                "denominator": 1471,
+                "reduced_numerator": 1791,
+                "reduced_denominator": 1471
+              }
+            }
+          },
+          "A1": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1657,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1657
+              },
+              "Surface_over_Core": {
+                "numerator": 1657,
+                "denominator": 1466,
+                "reduced_numerator": 1657,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1681,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1681
+              },
+              "Surface_over_Core": {
+                "numerator": 1681,
+                "denominator": 1471,
+                "reduced_numerator": 1681,
+                "reduced_denominator": 1471
+              }
+            }
+          },
+          "A0M": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1773,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1773
+              },
+              "Surface_over_Core": {
+                "numerator": 1773,
+                "denominator": 1466,
+                "reduced_numerator": 1773,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1797,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1797
+              },
+              "Surface_over_Core": {
+                "numerator": 1797,
+                "denominator": 1471,
+                "reduced_numerator": 1797,
+                "reduced_denominator": 1471
+              }
+            }
+          },
+          "A1M": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1663,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1663
+              },
+              "Surface_over_Core": {
+                "numerator": 1663,
+                "denominator": 1466,
+                "reduced_numerator": 1663,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1687,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1687
+              },
+              "Surface_over_Core": {
+                "numerator": 1687,
+                "denominator": 1471,
+                "reduced_numerator": 1687,
+                "reduced_denominator": 1471
+              }
+            }
+          },
+          "A2": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1651,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1651
+              },
+              "Surface_over_Core": {
+                "numerator": 1651,
+                "denominator": 1466,
+                "reduced_numerator": 1651,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1668,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1668
+              },
+              "Surface_over_Core": {
+                "numerator": 1668,
+                "denominator": 1471,
+                "reduced_numerator": 1668,
+                "reduced_denominator": 1471
+              }
+            }
+          },
+          "A3": {
+            "cl100k_base": {
+              "Core_over_Surface": {
+                "numerator": 1466,
+                "denominator": 1541,
+                "reduced_numerator": 1466,
+                "reduced_denominator": 1541
+              },
+              "Surface_over_Core": {
+                "numerator": 1541,
+                "denominator": 1466,
+                "reduced_numerator": 1541,
+                "reduced_denominator": 1466
+              }
+            },
+            "o200k_base": {
+              "Core_over_Surface": {
+                "numerator": 1471,
+                "denominator": 1558,
+                "reduced_numerator": 1471,
+                "reduced_denominator": 1558
+              },
+              "Surface_over_Core": {
+                "numerator": 1558,
+                "denominator": 1471,
+                "reduced_numerator": 1558,
+                "reduced_denominator": 1471
+              }
+            }
+          }
+        },
+        "scope": "actual complete files; no target-attainment verdict",
+        "cross_language_ratios_released": true
+      }
+    },
+    "contrasts": {
+      "legacy": {
+        "root_component_diagnostic": [
+          {
+            "treatment": "A1",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 419,
+                  "denominator": 529,
+                  "reduced_numerator": 419,
+                  "reduced_denominator": 529
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 428,
+                  "denominator": 538,
+                  "reduced_numerator": 214,
+                  "reduced_denominator": 269
+                }
+              }
+            }
+          }
+        ],
+        "actual_primary_loaded_closure": [
+          {
+            "treatment": "A1",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1355,
+                  "denominator": 1465,
+                  "reduced_numerator": 271,
+                  "reduced_denominator": 293
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1365,
+                  "denominator": 1475,
+                  "reduced_numerator": 273,
+                  "reduced_denominator": 295
+                }
+              }
+            }
+          }
+        ],
+        "paired_policy_and_Count_actual_files": [
+          {
+            "treatment": "A1",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1657,
+                  "denominator": 1767,
+                  "reduced_numerator": 1657,
+                  "reduced_denominator": 1767
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1681,
+                  "denominator": 1791,
+                  "reduced_numerator": 1681,
+                  "reduced_denominator": 1791
+                }
+              }
+            }
+          }
+        ]
+      },
+      "module": {
+        "root_component_diagnostic": [
+          {
+            "treatment": "A1M",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 422,
+                  "denominator": 532,
+                  "reduced_numerator": 211,
+                  "reduced_denominator": 266
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 431,
+                  "denominator": 541,
+                  "reduced_numerator": 431,
+                  "reduced_denominator": 541
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A2",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -119,
+                "treatment_over_baseline": {
+                  "numerator": 413,
+                  "denominator": 532,
+                  "reduced_numerator": 59,
+                  "reduced_denominator": 76
+                }
+              },
+              "o200k_base": {
+                "delta": -126,
+                "treatment_over_baseline": {
+                  "numerator": 415,
+                  "denominator": 541,
+                  "reduced_numerator": 415,
+                  "reduced_denominator": 541
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A2",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 303,
+                  "denominator": 413,
+                  "reduced_numerator": 303,
+                  "reduced_denominator": 413
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 305,
+                  "denominator": 415,
+                  "reduced_numerator": 61,
+                  "reduced_denominator": 83
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A1M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -119,
+                "treatment_over_baseline": {
+                  "numerator": 303,
+                  "denominator": 422,
+                  "reduced_numerator": 303,
+                  "reduced_denominator": 422
+                }
+              },
+              "o200k_base": {
+                "delta": -126,
+                "treatment_over_baseline": {
+                  "numerator": 305,
+                  "denominator": 431,
+                  "reduced_numerator": 305,
+                  "reduced_denominator": 431
+                }
+              }
+            }
+          }
+        ],
+        "actual_primary_loaded_closure": [
+          {
+            "treatment": "A1M",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1361,
+                  "denominator": 1471,
+                  "reduced_numerator": 1361,
+                  "reduced_denominator": 1471
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1371,
+                  "denominator": 1481,
+                  "reduced_numerator": 1371,
+                  "reduced_denominator": 1481
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A2",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 180,
+                "treatment_over_baseline": {
+                  "numerator": 1651,
+                  "denominator": 1471,
+                  "reduced_numerator": 1651,
+                  "reduced_denominator": 1471
+                }
+              },
+              "o200k_base": {
+                "delta": 187,
+                "treatment_over_baseline": {
+                  "numerator": 1668,
+                  "denominator": 1481,
+                  "reduced_numerator": 1668,
+                  "reduced_denominator": 1481
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A2",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1541,
+                  "denominator": 1651,
+                  "reduced_numerator": 1541,
+                  "reduced_denominator": 1651
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1558,
+                  "denominator": 1668,
+                  "reduced_numerator": 779,
+                  "reduced_denominator": 834
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A1M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 180,
+                "treatment_over_baseline": {
+                  "numerator": 1541,
+                  "denominator": 1361,
+                  "reduced_numerator": 1541,
+                  "reduced_denominator": 1361
+                }
+              },
+              "o200k_base": {
+                "delta": 187,
+                "treatment_over_baseline": {
+                  "numerator": 1558,
+                  "denominator": 1371,
+                  "reduced_numerator": 1558,
+                  "reduced_denominator": 1371
+                }
+              }
+            }
+          }
+        ],
+        "paired_policy_and_Count_actual_files": [
+          {
+            "treatment": "A1M",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1663,
+                  "denominator": 1773,
+                  "reduced_numerator": 1663,
+                  "reduced_denominator": 1773
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1687,
+                  "denominator": 1797,
+                  "reduced_numerator": 1687,
+                  "reduced_denominator": 1797
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A2",
+            "baseline": "A0M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -122,
+                "treatment_over_baseline": {
+                  "numerator": 1651,
+                  "denominator": 1773,
+                  "reduced_numerator": 1651,
+                  "reduced_denominator": 1773
+                }
+              },
+              "o200k_base": {
+                "delta": -129,
+                "treatment_over_baseline": {
+                  "numerator": 1668,
+                  "denominator": 1797,
+                  "reduced_numerator": 556,
+                  "reduced_denominator": 599
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A2",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1541,
+                  "denominator": 1651,
+                  "reduced_numerator": 1541,
+                  "reduced_denominator": 1651
+                }
+              },
+              "o200k_base": {
+                "delta": -110,
+                "treatment_over_baseline": {
+                  "numerator": 1558,
+                  "denominator": 1668,
+                  "reduced_numerator": 779,
+                  "reduced_denominator": 834
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A3",
+            "baseline": "A1M",
+            "tokens": {
+              "cl100k_base": {
+                "delta": -122,
+                "treatment_over_baseline": {
+                  "numerator": 1541,
+                  "denominator": 1663,
+                  "reduced_numerator": 1541,
+                  "reduced_denominator": 1663
+                }
+              },
+              "o200k_base": {
+                "delta": -129,
+                "treatment_over_baseline": {
+                  "numerator": 1558,
+                  "denominator": 1687,
+                  "reduced_numerator": 1558,
+                  "reduced_denominator": 1687
+                }
+              }
+            }
+          }
+        ]
+      },
+      "profile_migration": {
+        "root_component_diagnostic": [
+          {
+            "treatment": "A0M",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 3,
+                "treatment_over_baseline": {
+                  "numerator": 532,
+                  "denominator": 529,
+                  "reduced_numerator": 532,
+                  "reduced_denominator": 529
+                }
+              },
+              "o200k_base": {
+                "delta": 3,
+                "treatment_over_baseline": {
+                  "numerator": 541,
+                  "denominator": 538,
+                  "reduced_numerator": 541,
+                  "reduced_denominator": 538
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A1M",
+            "baseline": "A1",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 3,
+                "treatment_over_baseline": {
+                  "numerator": 422,
+                  "denominator": 419,
+                  "reduced_numerator": 422,
+                  "reduced_denominator": 419
+                }
+              },
+              "o200k_base": {
+                "delta": 3,
+                "treatment_over_baseline": {
+                  "numerator": 431,
+                  "denominator": 428,
+                  "reduced_numerator": 431,
+                  "reduced_denominator": 428
+                }
+              }
+            }
+          }
+        ],
+        "actual_primary_loaded_closure": [
+          {
+            "treatment": "A0M",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1471,
+                  "denominator": 1465,
+                  "reduced_numerator": 1471,
+                  "reduced_denominator": 1465
+                }
+              },
+              "o200k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1481,
+                  "denominator": 1475,
+                  "reduced_numerator": 1481,
+                  "reduced_denominator": 1475
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A1M",
+            "baseline": "A1",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1361,
+                  "denominator": 1355,
+                  "reduced_numerator": 1361,
+                  "reduced_denominator": 1355
+                }
+              },
+              "o200k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1371,
+                  "denominator": 1365,
+                  "reduced_numerator": 457,
+                  "reduced_denominator": 455
+                }
+              }
+            }
+          }
+        ],
+        "paired_policy_and_Count_actual_files": [
+          {
+            "treatment": "A0M",
+            "baseline": "A0",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1773,
+                  "denominator": 1767,
+                  "reduced_numerator": 591,
+                  "reduced_denominator": 589
+                }
+              },
+              "o200k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1797,
+                  "denominator": 1791,
+                  "reduced_numerator": 599,
+                  "reduced_denominator": 597
+                }
+              }
+            }
+          },
+          {
+            "treatment": "A1M",
+            "baseline": "A1",
+            "tokens": {
+              "cl100k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1663,
+                  "denominator": 1657,
+                  "reduced_numerator": 1663,
+                  "reduced_denominator": 1657
+                }
+              },
+              "o200k_base": {
+                "delta": 6,
+                "treatment_over_baseline": {
+                  "numerator": 1687,
+                  "denominator": 1681,
+                  "reduced_numerator": 1687,
+                  "reduced_denominator": 1681
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "reuse_extrapolation": "not-performed",
+    "target_attainment": "not-assessed"
+  },
+  "input_provenance": {
+    "L0": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322",
+      "git_blob": "3b64fb246a249e17d4226310d9528b5a84660b29",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1774
+    },
+    "L1": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A1/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "40e3d15f679bafc1f1c8315df73275bc0bdeedfa",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1420
+    },
+    "L0M": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/source.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "8a828427247922351bf37f4405ada9b5d8ea3e19",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1784
+    },
+    "L1M": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/source.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "e18afc7f8f30c970f0d2578434fbfc4a99b56730",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1430
+    },
+    "L2": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "3a2b58dd23251b292615b6b44f864ae665aee523",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1301
+    },
+    "L3": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "a0795480e7c753710f181d4bb15ce2242fa14c2c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 947
+    },
+    "Q0": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/q.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "c6aa33531a9e54d2c822d23aa1596890e86d8b00",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 10
+    },
+    "Q1": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/q.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "c6aa33531a9e54d2c822d23aa1596890e86d8b00",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 10
+    },
+    "W": {
+      "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+      "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "W2": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/host_accessor_wrappers.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "W3": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/host_accessor_wrappers.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "K": {
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+      "git_blob": "c7ab1c0217aaa9bdeaefcefdc48bcfe76e4be397",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1962
+    },
+    "P": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "git_blob": "11730e8876b479a5a39da7f6915e2cae65519a12",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 2194
+    },
+    "H": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "git_blob": "6eaa57a5b82a1c3b4f488f168ac077842a215f06",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1677
+    }
+  },
+  "manifest_revision": "01ee8122fcb7c94ddbfb14a5ab9b9c2a8f1d8444",
+  "review_revision": "5f32234f5b2b0a480850f1b6ae729714b1239114",
+  "controlled_binding": {
+    "format": "ablation-controlled-accounting-binding-1",
+    "source_revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "core_tools_built_from": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "validator": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/controlled_evidence.py",
+      "revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+      "git_blob": "42613a2160625b6e4ad5e4f85636535ecf6556fd"
+    },
+    "receipt": {
+      "path": "docs/research/results/host-ordering-ablation/controlled.json.gz",
+      "git_blob": "d494b8faa6aaeccf9632556c328946d260b76be6"
+    }
+  },
+  "implementation": {
+    "path": "surface/tests/host-ordering/algorithm/ablation/accounting/account.py",
+    "git_blob": "5c67c8c77bfc563279610b8748cda14f440cca15"
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary"
+  },
+  "limits": "Source-only exact files and diagnostic prefix; no N>1, API-query savings, performance, whole-agent or target-attainment claim."
+}
