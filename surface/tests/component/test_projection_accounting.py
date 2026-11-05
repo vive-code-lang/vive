@@ -2,6 +2,7 @@
 from copy import deepcopy
 from contextlib import ExitStack
 import gzip
+from functools import partial
 from importlib import import_module
 import io
 import json
@@ -57,6 +58,8 @@ class ProjectionAccounting(unittest.TestCase):
         elif edit == 'wrong-plan': binding['plan']['revision'] = 'f' * 40
         elif edit == 'module-origin': validators[e.MODULES['runtime13'][1]].__file__ = '/another/validator.py'
         table[binding_pin, 'binding.json'] = '7' * 40, json.dumps(binding).encode()
+        # This fixture supplies live validator modules and worktree bytes.
+        stack.enter_context(patch.object(e, 'qualify', partial(e.qualify, archived=False)))
         stack.enter_context(patch.object(e, 'frozen_file', side_effect=lambda rev, path: table[rev, path]))
         stack.enter_context(patch.object(e.shared, 'read_regular', side_effect=lambda path: current[str(path)]))
         def git(*argv):
