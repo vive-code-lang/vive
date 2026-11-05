@@ -32,7 +32,7 @@ structure Dependencies where
   homes : Std.HashMap Dependency (List Nat) := {}
   neighbors : Std.HashMap Dependency (List Dependency) := {}
   measured : List Dependency := []
-  measuredHomes : List Nat := []
+  measuredHomes : Array Nat := #[]
 
 private def Dependencies.connect (s : Dependencies) (operands : List (Option (Dependency × Nat))) :=
   Id.run do
@@ -55,7 +55,7 @@ def Dependencies.build (g : Graph) (extents : Std.HashSet Nat) : Dependencies :=
     for (_,input) in p.incoming do
       graph := graph.connect [out, (name? input).map (·,input.home?.getD home)]
   let observe := fun (state : Dependencies) (home : Nat) (v : Option (Dependency × Nat)) =>
-    {(state.connect [v]) with measuredHomes := home :: state.measuredHomes
+    {(state.connect [v]) with measuredHomes := state.measuredHomes.push home
                               measured := v.elim state.measured fun x => x.1 :: state.measured}
   for site in g.sites do
     match site.instruction with
@@ -72,22 +72,33 @@ def Dependencies.build (g : Graph) (extents : Std.HashSet Nat) : Dependencies :=
     | _ => pure ()
   return graph
 
-/-- Return the allocated homes of the demanded values. The difference
-    certificate then checks the actual frame transfers at the original PCs. -/
+private def addHomes (limit : Nat) (initial : Std.HashSet Nat) (homes : List Nat) :
+    Std.HashSet Nat × Bool := Id.run do
+  let mut words := initial
+  for i in homes do
+    if words.size >= limit && !words.contains i then return (words,false)
+    words := words.insert i
+  return (words,true)
+
+/-- Project SSA names onto their allocated homes. Keep the usable prefix
+    when the projection fills up. Facts about omitted homes remain unknown. -/
 def Dependencies.slice (s : Dependencies) (roots : List Dependency) (homes : Std.HashSet Nat)
-    (limit : Nat) : Option (Std.HashSet Nat) := Id.run do
-  let mut words := homes
+    (limit : Nat) : Std.HashSet Nat × Bool := Id.run do
+  if homes.size > limit then return (homes,false)
+  let (measured,complete) := addHomes limit homes s.measuredHomes.toList
+  unless complete do return (measured,false)
+  let mut words := measured
   let mut seen : Std.HashSet Dependency := {}
   let mut todo := s.measured ++ roots
-  for i in s.measuredHomes do words := words.insert i
   while !todo.isEmpty do
     let v :: rest := todo | break
     todo := rest
     unless seen.contains v do
       seen := seen.insert v
-      for i in s.homes.getD v [] do words := words.insert i
-      if words.size > limit then return none
+      let (next,covered) := addHomes limit words (s.homes.getD v [])
+      unless covered do return (next,false)
+      words := next
       todo := s.neighbors.getD v [] ++ todo
-  return some words
+  return (words,true)
 
 end Vive.Core.SSA

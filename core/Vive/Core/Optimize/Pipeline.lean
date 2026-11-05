@@ -76,7 +76,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     let full := guarded || ((ins matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index))
     return ⟨plain,guarded,full⟩
   let gaps := GapPlan.planAccesses p fun pc => localBounds[pc]!.ordinary
-  let bounds := if gaps.certificate.isNone then localBounds else localBounds.mapIdx fun pc b =>
+  let bounds := if gaps.certificates.isEmpty then localBounds else localBounds.mapIdx fun pc b =>
     if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then ⟨true,true,true⟩ else b
   let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none

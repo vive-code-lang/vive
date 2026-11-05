@@ -28,9 +28,12 @@ structure Slice where
   words : Std.HashSet Nat
   extents : Std.HashSet Nat
 
+private structure Projection extends Slice where
+  complete : Bool
+
 /-- Trace queried indices, extents, guards and join arguments through the
     checked SSA body. The certificate is stated over its frame allocation. -/
-private def slice (p : CheckedProc) (uses : Array Demand) : Option Slice := Id.run do
+private def slice (p : CheckedProc) (uses : Array Demand) : Option Projection := Id.run do
   let mut extents : Std.HashSet Nat := {}
   let mut words : Std.HashSet Nat := {}
   let mut roots := []
@@ -48,8 +51,8 @@ private def slice (p : CheckedProc) (uses : Array Demand) : Option Slice := Id.r
       | .step (.len _ b) .. | .step (.openWindow b ..) .. => extents.contains b.home
       | _ => false) do return none
   let dependencies := SSA.Dependencies.build p.graph extents
-  let some tracked := dependencies.slice roots words (Analysis.factLimit - extents.size) | return none
-  return some ⟨tracked,extents⟩
+  let (tracked,complete) := dependencies.slice roots words (Analysis.factLimit - extents.size)
+  return some ⟨⟨tracked,extents⟩,complete⟩
 
 def Slice.tracks (s : Slice) : Value → Bool
   | .zero => true | .word i => s.words.contains i | .extent i => s.extents.contains i
@@ -96,20 +99,17 @@ structure Certificate (p : CheckedProc) where
   closed : Analysis.closed {} meet (propagate (basis.project p)) table = true
 
 structure Plan (p : CheckedProc) where
-  certificate : Option (Certificate p) := none
+  certificates : List (Certificate p) := []
   projectedEdges : Nat := 0
   visits : Nat := 0
 
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
-  plan.certificate.any fun c => c.basis.tracks low && c.basis.tracks high &&
+  plan.certificates.any fun c => c.basis.tracks low && c.basis.tracks high &&
     c.table[pc]?.join.any (fun f => (f.bound low high).any (width ≤ ·))
 
 def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
 
-/-- Solve all requested mathematical gaps together at the checked procedure's PCs. -/
-def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
-  if uses.isEmpty then return {}
-  let some basis := slice p uses | return {}
+private def solve (p : CheckedProc) (uses : Array Demand) (basis : Slice) : Plan p := Id.run do
   let graph := basis.project p
   let edges := graph.foldl (fun n row => n+row.length) 0
   let transfer := propagate graph
@@ -118,8 +118,40 @@ def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
   let (visits,solution) := Analysis.iterate p.code.size {} merge transfer Analysis.inSourceOrder
   let some table := solution | return {projectedEdges := edges, visits}
   if closed : Analysis.closed {} meet transfer table then
-    return ⟨some ⟨basis,table,closed⟩,edges,visits⟩
+    return ⟨[⟨basis,table,closed⟩],edges,visits⟩
   return {projectedEdges := edges, visits}
+
+/-- Keep every width and use of an endpoint pair together. -/
+private def splitDemands (uses : Array Demand) : Option (Array Demand × Array Demand) := Id.run do
+  let key := fun (u : Demand) => (u.high,u.low)
+  let mut keys := #[]
+  let mut seen : Std.HashSet (Value × Value) := {}
+  for u in uses do
+    unless seen.contains (key u) do
+      seen := seen.insert (key u)
+      keys := keys.push (key u)
+  if keys.size < 2 then return none
+  let left := (keys.extract 0 (keys.size / 2)).foldl (·.insert ·) ({} : Std.HashSet (Value × Value))
+  return some (uses.partition (fun u => left.contains (key u)))
+
+/-- Share the solve across a procedure. Split demands only when their joint
+    SSA projection is too wide. Each resulting table certifies its own facts. -/
+def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
+  if uses.isEmpty then return {}
+  let mut pending := [uses]
+  let mut result : Plan p := {}
+  while !pending.isEmpty do
+    let batch :: rest := pending | break
+    pending := rest
+    let some basis := slice p batch | continue
+    unless basis.complete do
+      if let some (a,b) := splitDemands batch then
+        pending := a :: b :: pending
+        continue
+    let part := solve p batch basis.toSlice
+    result := ⟨part.certificates ++ result.certificates,
+      result.projectedEdges + part.projectedEdges, result.visits + part.visits⟩
+  return result
 
 def planAccesses (p : CheckedProc) (resolved : Nat → Bool := fun _ => false) : Plan p := Id.run do
   let mut uses := #[]

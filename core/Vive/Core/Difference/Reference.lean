@@ -197,7 +197,7 @@ private theorem edge_valid (b : Slice) (valid : Valid (projected b s) f)
 theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
-  obtain ⟨cert,_,conditions⟩ := of_any admit
+  obtain ⟨cert,_,conditions⟩ := List.any_eq_true.mp admit
   obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
   obtain ⟨facts,hf,hit⟩ := of_any found
   have init : Valid (projected cert.basis start) {} := ⟨by simp,by simp⟩

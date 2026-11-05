@@ -61,3 +61,18 @@ def main (args : List String) : IO Unit := do
   let q : GapPlan.Demand := ⟨pc,.word 1,.word 0,4⟩
   let gaps := GapPlan.analyze p #[q]
   unless gaps.proveGap pc q.high q.low q.width do throw (IO.userError "scalar difference at return")
+
+  -- Independent views and repeated measurements of one extent can each
+  -- outgrow a joint projection. The trailing unguarded read still needs a check.
+  let names := (List.range 40).map fun i => s!"v{i}"
+  for reads in [names.map (·,"n"), names.map ("input",·)] do
+    let views := (reads.map Prod.fst).eraseDups.map (· ++ ":bytes")
+    let words := (reads.map Prod.snd).eraseDups.map (· ++ ":word")
+    let guarded := reads.flatMap fun (v,n) => [s!"bytes.len {n} {v}", s!"le 4 {n} ?",
+      s!"bytes.load x {v} 3 ?", "add sum sum x"]
+    let many := String.intercalate "\n" ([s!"proc many in {String.intercalate " " views} tail:bytes out?:word ok = out err =",
+      s!"locals {String.intercalate " " words} sum:word x:word", "set sum 0"] ++ guarded ++
+      ["bytes.load x tail 3 ?", "add out sum x","return ok","end"])
+    let source ← IO.ofExcept (Vive.Compiler.fromSource many)
+    let decisions ← IO.ofExcept (bounds source "many")
+    unless decisions == List.replicate reads.length true ++ [false] do throw (IO.userError "lost a view bound")
