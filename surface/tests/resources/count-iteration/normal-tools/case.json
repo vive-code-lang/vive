@@ -1,0 +1,376 @@
+{
+  "format": "informed-count-resource-normal-tools-1",
+  "status": "authored-after-implementation-unrun",
+  "classification": "normal-tool-qualification-and-informed-changed-program",
+  "original75_45_unchanged": true,
+  "base_revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+  "source_path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+  "provider_path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+  "scope": "Normal CLI checked default; interpreted and compiled declaration queries. Not a new recheck implementation or direct internal API parity result.",
+  "engines": [
+    "interpreted",
+    "compiled"
+  ],
+  "entries": [
+    "run",
+    "scan"
+  ],
+  "formats": [
+    "structured",
+    "source",
+    "auto"
+  ],
+  "body_before": "{\n  total:Total := 0;\n  for i in 0..limit {\n    if !ready(value,mode) { break; }\n    if mode == 1 && i == 0 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 1 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 1 { return Ok(total); }\n  }\n  return Ok(total);\n}",
+  "run_body": "{\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}",
+  "body_after": "{ return Ok(7); }",
+  "body_stale": "{ return Ok(8); }",
+  "bad_bodies": [
+    {
+      "id": "index-write",
+      "body": "{ for i in 0..limit { i = 0; } return Ok(0); }",
+      "diagnostic": "S_CONTROL"
+    },
+    {
+      "id": "close-continue",
+      "body": "{ for i in 0..limit { done := close_reader(h); continue; } return Ok(0); }",
+      "diagnostic": "S_RESOURCE"
+    }
+  ],
+  "source_comment": "\n// normal-tool stale Source control outside selected body\n",
+  "provider_comment": "\n# normal-tool provider freshness comment; declarations unchanged\n",
+  "inspect_boundary": {
+    "profile": "scalar-0",
+    "experiment": "provider-bound-edit-v1",
+    "revision_scope": "surface-source-graph-and-core-provider-closure",
+    "core_admission": "not-run",
+    "boundaries": {
+      "public_editor": "unchanged",
+      "source": "one root body only",
+      "provider": "checked source declarations; no provider operation executed",
+      "unbound": "compiler, foreign implementations, tests and intent",
+      "publication": "single-file replace; noncooperating writers may race final checks"
+    }
+  },
+  "context_boundary": {
+    "signatures": "not behavior summaries",
+    "custody": "no flow-sensitive obligation map",
+    "core_admission": "not-run",
+    "revision": "source bytes only; compiler and libraries unbound"
+  },
+  "signatures": {
+    "run": {
+      "parameters": [
+        [
+          "limit",
+          "Count"
+        ],
+        [
+          "mode",
+          "Mode"
+        ],
+        [
+          "value",
+          "Byte"
+        ]
+      ],
+      "result": "Report",
+      "public": true
+    },
+    "scan": {
+      "parameters": [
+        [
+          "h",
+          "Reader",
+          "edit"
+        ],
+        [
+          "limit",
+          "Count"
+        ],
+        [
+          "mode",
+          "Mode"
+        ],
+        [
+          "value",
+          "Byte"
+        ]
+      ],
+      "result": "Result[Total,Code]",
+      "public": false
+    },
+    "ready": {
+      "parameters": [
+        [
+          "value",
+          "Byte"
+        ],
+        [
+          "mode",
+          "Mode"
+        ]
+      ],
+      "result": "Bool",
+      "public": false
+    },
+    "open_reader": {
+      "parameters": [],
+      "result": "Result[Reader,Code]",
+      "public": false
+    },
+    "read_reader": {
+      "parameters": [
+        [
+          "reader",
+          "Reader",
+          "edit"
+        ]
+      ],
+      "result": "Result[Byte,Code]",
+      "public": false
+    },
+    "close_reader": {
+      "parameters": [
+        [
+          "reader",
+          "Reader",
+          "take"
+        ]
+      ],
+      "result": "Result[Done,Code]",
+      "public": false
+    },
+    "join": {
+      "parameters": [
+        [
+          "work",
+          "Result[Total,Code]"
+        ],
+        [
+          "final",
+          "Result[Done,Code]"
+        ]
+      ],
+      "result": "Report",
+      "public": false
+    }
+  },
+  "context_functions": {
+    "run": [
+      "close_reader",
+      "join",
+      "open_reader",
+      "run",
+      "scan"
+    ],
+    "scan_before": [
+      "close_reader",
+      "read_reader",
+      "ready",
+      "scan"
+    ],
+    "scan_after": [
+      "close_reader",
+      "scan"
+    ]
+  },
+  "context_calls": {
+    "run": [
+      "close_reader",
+      "join",
+      "open_reader",
+      "scan"
+    ],
+    "scan_before": [
+      "read_reader",
+      "ready"
+    ],
+    "scan_after": []
+  },
+  "context_callers": {
+    "run": [],
+    "scan": [
+      "run"
+    ]
+  },
+  "domains": {
+    "Byte": [
+      0,
+      63
+    ],
+    "Code": [
+      0,
+      63
+    ],
+    "Count": [
+      0,
+      3
+    ],
+    "Done": [
+      0,
+      0
+    ],
+    "Mode": [
+      0,
+      5
+    ],
+    "Small": [
+      0,
+      3
+    ],
+    "Total": [
+      0,
+      255
+    ]
+  },
+  "report_variants": [
+    [
+      "Ok",
+      [
+        "Total"
+      ]
+    ],
+    [
+      "Read",
+      [
+        "Code"
+      ]
+    ],
+    [
+      "Cleanup",
+      [
+        "Code"
+      ]
+    ],
+    [
+      "Both",
+      [
+        "Code",
+        "Code"
+      ]
+    ],
+    [
+      "Open",
+      [
+        "Code"
+      ]
+    ]
+  ],
+  "runtime": {
+    "inputs": [
+      3,
+      0,
+      0
+    ],
+    "provider": {
+      "bytes": [
+        2,
+        3,
+        5
+      ],
+      "open_refused": false,
+      "open_code": 0,
+      "read_error_at": 0,
+      "read_code": 0,
+      "close_refused": false,
+      "close_code": 0
+    },
+    "expected_public": {
+      "ok": true,
+      "words": [
+        0,
+        7,
+        0
+      ],
+      "fault": null
+    },
+    "expected_Reference": {
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        7,
+        0
+      ],
+      "fault": null
+    },
+    "expected_native": {
+      "ok": true,
+      "words": [
+        0,
+        7,
+        0
+      ],
+      "outputs_before": [
+        91,
+        92,
+        93
+      ],
+      "outputs_after": [
+        0,
+        7,
+        0
+      ],
+      "events": [
+        "open:ok",
+        "close:ok"
+      ],
+      "acquisitions": 1,
+      "read_attempts": 0,
+      "close_attempts": 1,
+      "finalizations": 1,
+      "live": 0,
+      "physical": {
+        "live_before_open": 0,
+        "live_after_open": 1,
+        "live_at_each_read": [],
+        "live_before_close": 1,
+        "live_after_close": 0,
+        "read_and_close_use_exact_opened_file": true,
+        "logical_native_token": 1
+      }
+    },
+    "styles": [
+      "inline",
+      "shared"
+    ],
+    "native_profiles": [
+      "O0",
+      "O2",
+      "sanitized"
+    ]
+  },
+  "unsupported": [
+    {
+      "id": "rich-run",
+      "command": "run",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "rich-build",
+      "command": "build",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "private-api",
+      "command": "api",
+      "entry": "scan",
+      "diagnostic": "S_ENTRY"
+    },
+    {
+      "id": "provider-free-context",
+      "entry": "run",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "source-context-invalid-expand",
+      "entry": "run",
+      "diagnostic": "E_ENTRY"
+    }
+  ],
+  "expectation_method": "Literal domain/signature/brace-body facts from frozen Source and read tool contracts. Ok7/events/sentinels were authored from the retained-edit/caller-close contract, not candidate output or a model run."
+}
