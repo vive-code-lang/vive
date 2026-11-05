@@ -1,0 +1,484 @@
+{
+  "format": "count-resource-R1-owning-zero6-authored-1",
+  "status": "authored-unrun-before-R1",
+  "source": "candidate.vive",
+  "control": "while.vive",
+  "entry": "early",
+  "cases": [
+    {
+      "id": "Z1-positive-consumes-and-returns",
+      "entry": "early",
+      "inputs": [
+        1,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          1,
+          0,
+          7
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "Z2-empty-retains-cleanup-on-trap",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "Z3-empty-normal-settlement",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 3,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          3
+        ],
+        "ok": true,
+        "words": [
+          0,
+          3,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          3,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            3,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "Z4-positive-close-error-zero",
+      "entry": "early",
+      "inputs": [
+        1,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          1,
+          0,
+          7
+        ],
+        "ok": true,
+        "words": [
+          2,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          2,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            2,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "Z5-empty-normal-close-nine",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 9,
+        "events": [
+          "open:ok",
+          "close:err:9"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          3
+        ],
+        "ok": true,
+        "words": [
+          2,
+          9,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          2,
+          9,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            2,
+            9,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "Z6-empty-trap-ignores-close64",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:err:64"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    }
+  ],
+  "helper_contrast": "A private edit helper returning after consuming its input remains rejected, including a constant-zero loop body. See genuine custody refusals."
+}
