@@ -1,0 +1,22 @@
+{
+  "status": "qualified-preimplementation-check-and-API-baseline-only",
+  "source_revision": "77e74ffcb70a5d10e610c06c6b5063c3dabb2ce4",
+  "core_tools_built_from": "f6e21ba06a6e03965b89f860b20ca07a723adbf0",
+  "source_freeze": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+  "cases": 41,
+  "legacy_checked": 2,
+  "prospective_refused": 39,
+  "source_checks": 41,
+  "source_apis": 41,
+  "provider_admissions": 2,
+  "provider_snapshots": 4,
+  "commands": 89,
+  "git_guards": 174,
+  "receipt": "baseline.json.gz",
+  "candidate_execution": false,
+  "Core_emission": false,
+  "native_execution": false,
+  "authority_controls_qualification": false,
+  "limits": "Actual preimplementation public Source behavior only. Recorded refusal diagnostics do not qualify intended host semantics, selected payload guards, targets, edits or runtime. Legacy API fingerprints are captured for comparison; canonical hash correctness is not separately proved.",
+  "receipt_regression_groups_normal_and_optimized": 7
+}
