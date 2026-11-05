@@ -1,6 +1,6 @@
 {
   "format": "host-ordering-ablation-preflight-1",
-  "status": "main36-pass-controlled-and-source-counts-unrun",
+  "status": "main36-and-controlled-pass-new-counts-unrun",
   "source_revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
   "actual_core_build": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
   "legacy_api_failure": "first-legacy-api-pilot.json.gz",
@@ -60,6 +60,69 @@
       "A1M": true,
       "A2": false,
       "A3": false
+    }
+  },
+  "controlled": {
+    "status": "passed-ablation-controlled13-and-common-Count",
+    "record": "controlled.json.gz",
+    "source_revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "core_tools_built_from": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "coverage": {
+      "commands": 1797,
+      "provider_groups": 14,
+      "contexts": 79,
+      "policy_contexts": 78,
+      "common_contexts": 1,
+      "source_checks": 79,
+      "full_APIs": 79,
+      "selected_APIs": 79,
+      "contexts_checked": 79,
+      "provider_admissions": 28,
+      "provider_snapshots": 28,
+      "core_units": 158,
+      "core_admissions": 158,
+      "unit_snapshots": 158,
+      "Reference_processes": 158,
+      "Reference_observations": 158,
+      "rust_exports": 158,
+      "rust_builds": 316,
+      "native_observations": 316
+    },
+    "Git_guards": 7267,
+    "recovered_allocated_bytes": 1181085696,
+    "remaining_outputs": [],
+    "prerequisite": {
+      "file": "$RUN_ROOT/prerequisite-main.json",
+      "source_revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "core_tools_built_from": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "artifacts_relative": ".local/object-model-research/ablation-main36-01",
+      "validated": {
+        "arms": 6,
+        "styles": 2,
+        "Reference": 432,
+        "native": 864,
+        "builds": 24,
+        "commands": 979,
+        "controlled_policy13": "unrun-in-this-checkpoint",
+        "common_count": "unrun-in-this-checkpoint"
+      },
+      "retained_files_verified": true
+    },
+    "review": "Independent read-only audit rebuilt all14 one-body fixtures, checked all79 full/selected contexts,158 Core closures/ABIs and every original Reference/native observation, Main36 sidecar/shared objects/fresh identities,7267 guards and316 immediate retirements; no finite-scope blocker. Strict validator supplements the audit.",
+    "limits": "Thirteen diagnostic policy histories per arm and one shared Count companion; Main36 remains separate. Not a call trace, provider-purity, editor/misuse, speed/size, whole-agent or minimum-2x result.",
+    "independent_distribution": {
+      "Reference": {
+        "trap": 48,
+        "Ok0": 36,
+        "ordinary_Err0": 72,
+        "common_Count_MAX": 2
+      },
+      "native": {
+        "trap": 96,
+        "Ok0": 72,
+        "ordinary_Err0": 144,
+        "common_Count_MAX": 4
+      }
     }
   }
 }

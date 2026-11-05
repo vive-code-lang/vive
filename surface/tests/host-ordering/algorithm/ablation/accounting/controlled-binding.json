@@ -1,0 +1,14 @@
+{
+  "format": "ablation-controlled-accounting-binding-1",
+  "source_revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+  "core_tools_built_from": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+  "validator": {
+    "path": "surface/tests/host-ordering/algorithm/ablation/controlled_evidence.py",
+    "revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "git_blob": "42613a2160625b6e4ad5e4f85636535ecf6556fd"
+  },
+  "receipt": {
+    "path": "docs/research/results/host-ordering-ablation/controlled.json.gz",
+    "git_blob": "d494b8faa6aaeccf9632556c328946d260b76be6"
+  }
+}
