@@ -113,8 +113,8 @@ entries have different extra wrappers, so keep their totals distinct. This is
 a disclosed development diagnostic and does not replace the preregistered
 minimum 2x source and whole-agent gates.
 
-The bounded refutable-binding packet is now frozen at `a320a980c` and its
-Source implementation is under qualification; see S-OUTCOME-007. The existing
+The refutable-binding packet frozen at `a320a980c` now has a published
+Source implementation and finite scalar/provider qualification; see S-OUTCOME-007. The existing
 same-accessor comparison remains the unchanged negative control. The frozen
 [A0/A1/A2/A3 ablation plan](tests/host-ordering/algorithm/ablation/PLAN.md) separates
 syntax from existing module reuse and charges complete closures on both sides. Actual native,
@@ -129,6 +129,15 @@ before any parser/checker/lowering change, compare actual code and diagnostics,
 and retain the full provider/host/setup costs. Keep stronger direct typed-host
 capabilities separate from the same-accessor control. No syntax is selected by
 these component counts alone.
+
+The next proposed boundary mechanism is a [checked signature projection catalog](../docs/research/checked-projection-catalogs.md):
+derive physical signatures from current checked Core metadata and author only
+additional Surface domains/outcome policy. Begin with the two count getters;
+preserve guards, nominal identity, private module binding and checked freshness.
+This is unimplemented. Qualify the six current arms and complete accounting
+first; compare the catalog against compact Core A without imposing extra setup
+on Core. Public adapter declarations and generated getter paths remain separate
+alternatives with additional proof/testing and complete-cost obligations.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source

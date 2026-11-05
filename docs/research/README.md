@@ -22,6 +22,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
 | [Read-only word-span entry](readonly-word-spans.md) | Qualified bounded Source/Core/Reference/native connector; raw carrier versus element-domain validity, scalar limits, host duties and retained independent evidence |
 | [Borrowed host contracts for ordering](host-ordering-contracts.md) | Separate S2/S5 host-schema, outcome, lifetime/stability and original-object connector plan; metadata completeness does not admit host objects into Source |
+| [Checked projection catalogs](checked-projection-catalogs.md) | Proposed reuse of checked physical signatures with explicit Surface domains/outcomes; private two-count-getter trial follows current qualification, no implementation or savings claim |
 
 ## Retained research and evidence
 
