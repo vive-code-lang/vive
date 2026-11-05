@@ -20,7 +20,7 @@ def tape(rows):return "".join(" ".join(map(str,r))+"\n" for r in rows)
 def observe(unit,src,kind):
     specs=[("vector_swap_with_slice","open_range(a0,*a1,*a2,a3,*a4,*a5,0);","a0,a3"),
            ("vector_swap_disjoint_slices","open_range(a0,*a1,*a2,NULL,*a3,*a4,1);","a0,NULL")]
-    if kind=="word":specs.append(("vector_copy_within_words","open_range(a0,*a1,*a2,NULL,*a3,0,2);","a0,NULL"))
+    if kind=="word":specs.append(("vector_copy_within","open_range(a0,*a1,*a2,NULL,*a3,0,2);","a0,NULL"))
     header='#include "observe.inc"\n'
     unit,n=re.subn(r"(?m)^(?=static inline (?:bool|int) vv_p_0\()",lambda _:header,unit,count=1);assert n==1
     symbols={}

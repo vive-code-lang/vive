@@ -11,7 +11,7 @@ fill:
   add i i 1
   jump fill
 extend:
-  call vector_extend_words_within vec first stop -> full unchanged
+  call vector_extend_copy_within vec first stop -> full unchanged
 full:
   set phase 1
   jump observe

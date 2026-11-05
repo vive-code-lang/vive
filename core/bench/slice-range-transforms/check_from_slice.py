@@ -36,7 +36,7 @@ for kind,bits in patterns.items():
     path=out/kind;path.mkdir()
     src=path/'copy.vive'
     lib=os.path.relpath(here.parents[1]/'std/slice_range_transfer.vive',path)
-    tail=(here/'copy_from.vive.in').read_text().replace('@COPY@','vector_copy_from_'+('words' if kind=='word' else kind))
+    tail=(here/'copy_from.vive.in').read_text().replace('@COPY@','vector_copy_from')
     convert={'word':'set item bits','f32':'fp.from_bits item bits else discard','f64':'fp.from_bits item bits'}[kind]
     src.write_text(('import '+lib+'\n'+fixture+'\n'+tail).replace('@T@',kind).replace('@FROM_BITS@',convert)
                    .replace('@TO_BITS@','set bits item' if kind=='word' else 'fp.bits bits item'))
@@ -82,7 +82,7 @@ def reject(name,source,reason):
         assert p.returncode==1 and reason in p.stderr,(name,mode,p.stderr)
         summary.setdefault('rejected',{})[name+'/'+mode]=p.stderr.strip()
 
-for item,source,reason in [('owner','owner','scalar elements'),('f32','word','same scalar type')]:
+for item,source,reason in [('owner','owner','does not permit copying'),('f32','word','same element type')]:
     reject(item,'proc bad in dst:buffer<'+item+'> src:slice<'+source+'> ok = err =\n  buffer.copy_from_slice dst 0 0 src ?\n  return ok\nend',reason)
 aliased='''proc bad in dst:buffer<word> ok = err =
   locals root:ref<buffer<word>> src:slice<word>

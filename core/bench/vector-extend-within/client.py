@@ -27,7 +27,7 @@ refused:
 done:
   return ok"""
 
-direct = """  call vector_extend_words_within vec first stop ?
+direct = """  call vector_extend_copy_within vec first stop ?
   return ok"""
 
 def fixture(directory, payload, *, direct_words=False):

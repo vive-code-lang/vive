@@ -34,9 +34,9 @@ def build():
             bindings[role]=perf.native(issuer,target,"word","checked")
         elif role=="checked":
             source=(library/"std/vector_extend_within.vive").read_text()
-            head, _ = source.split("proc vector_extend_words_within in ",maxsplit=1)
+            head, _ = source.rsplit("\nproc ",maxsplit=1)
             head=head.replace("import owned_vector.vive","import "+os.path.relpath(library/"std/owned_vector.vive",target))
-            (target/"trial.vive").write_text(head+(here/"vector.vive.in").read_text())
+            (target/"trial.vive").write_text(head+"\n"+(here/"vector.vive.in").read_text())
             trace=perf.fixture(target,"word",direct_words=True)
             _,_,rest=trace.read_text().partition("\n")
             trace.write_text("import trial.vive\n"+rest)

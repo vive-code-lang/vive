@@ -41,17 +41,17 @@ for c,line in zip(cases,raw,strict=True):
 (out/'full-width.json').write_text(json.dumps(references)+'\n')
 lib=os.path.relpath(core/'std/slice_range_transfer.vive',out)
 invalid={
-    'owning':("needs a buffer of scalar elements",'''resource Duty payload:owner
+    'owning':("does not permit copying",'''resource Duty payload:owner
 proc bad in vec:Vector<Duty> first:word stop:word dest:word ok = err =
   buffer.copy_within vec first stop dest ?
   return ok
 end'''),
-    'aggregate':("needs a buffer of scalar elements", """record Pair x:word y:word
+    'aggregate':("does not permit copying", """record Pair x:word y:word
 proc bad in vec:Vector<Pair> first:word stop:word dest:word ok = err =
   buffer.copy_within vec first stop dest ?
   return ok
 end"""),
-    'direct_owner':("needs a buffer of scalar elements", """proc bad in vec:Vector<owner> first:word stop:word dest:word ok = err =
+    'direct_owner':("does not permit copying", """proc bad in vec:Vector<owner> first:word stop:word dest:word ok = err =
   buffer.copy_within vec first stop dest ?
   return ok
 end"""),

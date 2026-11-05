@@ -91,7 +91,7 @@ end
 def scalar_copy(root, directory, kind):
     history = root / "core/bench/slice-range-transforms"
     helpers = (root / "core/bench/slice-join/bulk/case.vive.in").read_text().split("proc append_case")[0]
-    operation = "vector_copy_from_" + ("words" if kind == "word" else kind)
+    operation = "vector_copy_from"
     worker = f"""
 private proc measured_copy in dst:buffer<{kind}> val first:word val stop:word src:slice<{kind}> ok = err =
   call slice_begin first ?

@@ -2,11 +2,8 @@ import ../../std/slice_clone_by.vive
 
 record Cloner count:word
 private proc clone_word in policy:Cloner src:ref<word> dst:word ok = err =
-  locals count:word
-  unpack policy count
-  add count count 1
-  ref.word dst src
-  pack policy count
+  add policy.count policy.count 1
+  dup dst src
   return ok
 end
 bind clone_resident_from<Cloner,word> clone_word

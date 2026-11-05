@@ -4,12 +4,8 @@ import btree.vive
 private record BTreeSet<K> map:BTreeMap<K,word>
 
 proc btree_set_init<K> in set?:BTreeSet<K> reserve:word ok set reserve err reserve
-  locals map:BTreeMap<K,word>
-  call btree_init<K,word> map reserve else refused
-  pack set map
+  call btree_init<K,word> set.map reserve ?
   return ok
-refused:
-  return err
 end
 
 proc btree_set_len<K> in set:BTreeSet<K> n?:word ok set n err set
@@ -60,39 +56,24 @@ proc btree_set_contains<K> in set:BTreeSet<K> query:K found?:word ok set query f
 end
 
 proc btree_set_take<K> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
-  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
-  unpack set map
-  call btree_take<K,word> map query pair else absent
-  unpack pair stored unit
-  pack set map
+  locals pair:KeyValue<K,word>
+  call btree_take<K,word> set.map query pair ?
+  move pair.key stored
   return ok
-absent:
-  pack set map
-  return err
 end
 
 proc btree_set_pop_first<K> in set:BTreeSet<K> key?:K ok set key err set
-  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
-  unpack set map
-  call btree_pop_first<K,word> map pair else empty
-  unpack pair key unit
-  pack set map
+  locals pair:KeyValue<K,word>
+  call btree_pop_first<K,word> set.map pair ?
+  move pair.key key
   return ok
-empty:
-  pack set map
-  return err
 end
 
 proc btree_set_pop_last<K> in set:BTreeSet<K> key?:K ok set key err set
-  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
-  unpack set map
-  call btree_pop_last<K,word> map pair else empty
-  unpack pair key unit
-  pack set map
+  locals pair:KeyValue<K,word>
+  call btree_pop_last<K,word> set.map pair ?
+  move pair.key key
   return ok
-empty:
-  pack set map
-  return err
 end
 
 proc btree_set_drop<K> in set:BTreeSet<K> ok - err -
@@ -106,69 +87,41 @@ private record BTreeSetCursor<K> inner:BTreeCursor<K,word>
 private record BTreeSetVisit<K> read entry:BTreeVisit<K,word>
 
 proc btree_set_cursor<K> in set:BTreeSet<K> reverse:word cur?:BTreeSetCursor<K> ok reverse cur err set reverse
-  locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
-  unpack set tree
   eq reverse 0 -> first last
 first:
-  call btree_cursor_start<K,word> tree inner -> opened refused
-last:
-  call btree_cursor_last<K,word> tree inner -> opened refused
-opened:
-  pack cur inner
+  call btree_cursor_start<K,word> set.map cur.inner ?
   return ok
-refused:
-  pack set tree
-  return err
+last:
+  call btree_cursor_last<K,word> set.map cur.inner ?
+  return ok
 end
 
 proc btree_set_cursor_bound<K> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err =
-  locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
-  unpack set tree
-  eq reverse 0 -> lower upper
-lower:
-  call btree_cursor_seek<K,word> tree query exclusive inner -> opened refused
-upper:
-  call btree_cursor_seek_back<K,word> tree query exclusive inner -> opened refused
-opened:
-  pack cur inner
+  eq reverse 0 -> first last
+first:
+  call btree_cursor_seek<K,word> set.map query exclusive cur.inner ?
   return ok
-refused:
-  pack set tree
-  return err
+last:
+  call btree_cursor_seek_back<K,word> set.map query exclusive cur.inner ?
+  return ok
 end
 
 proc btree_set_cursor_next<K> in cur:BTreeSetCursor<K> visit?:BTreeSetVisit<K> ok visit err cur
-  locals inner:BTreeCursor<K,word> entry:BTreeVisit<K,word> unit:word
-  unpack cur inner
-  call btree_cursor_next<K,word> inner entry unit else exhausted
-  pack visit entry
+  locals unit:word
+  call btree_cursor_next<K,word> cur.inner visit.entry unit ?
   return ok
-exhausted:
-  pack cur inner
-  return err
 end
 
 proc btree_set_visit_close<K> in visit:BTreeSetVisit<K> cur?:BTreeSetCursor<K> ok cur err visit
-  locals inner:BTreeCursor<K,word> entry:BTreeVisit<K,word> unit:word
-  unpack visit entry
+  locals unit:word
   set unit 0
-  call btree_visit_close<K,word> entry unit inner else retained
-  pack cur inner
+  call btree_visit_close<K,word> visit.entry unit cur.inner ?
   return ok
-retained:
-  pack visit entry
-  return err
 end
 
 proc btree_set_cursor_close<K> in cur:BTreeSetCursor<K> set?:BTreeSet<K> ok set err cur
-  locals inner:BTreeCursor<K,word> tree:BTreeMap<K,word>
-  unpack cur inner
-  call btree_cursor_close<K,word> inner tree else retained
-  pack set tree
+  call btree_cursor_close<K,word> cur.inner set.map ?
   return ok
-retained:
-  pack cur inner
-  return err
 end
 
 proc btree_set_get<K> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query

@@ -46,7 +46,7 @@ refused:
   return err
 end"""),
     "copy-owner":("word","""proc bad in v:Vector<owner> a:word b:word d:word ok = err =
-  call vector_copy_within_words v a b d ?
+  call vector_copy_within v a b d ?
   return ok
 end"""),
 }

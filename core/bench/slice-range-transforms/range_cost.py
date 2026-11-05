@@ -24,7 +24,7 @@ flags = ["-O3", "-march=x86-64-v3"]
 symbols = [
     ("vector_swap_with_slice", "xatu_separate"),
     ("vector_swap_disjoint_slices", "xatu_disjoint"),
-    ("vector_copy_within_words", "xatu_copy"),
+    ("vector_copy_within", "xatu_copy"),
 ]
 
 def run(argv):

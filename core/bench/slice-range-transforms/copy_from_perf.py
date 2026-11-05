@@ -46,7 +46,7 @@ refused:
 end
 '''
 for kind in kinds:
-    name='vector_copy_from_'+('words' if kind=='word' else kind)
+    name='vector_copy_from'
     convert={'word':'set item bits','f32':'fp.from_bits item bits else discard','f64':'fp.from_bits item bits'}[kind]
     source=('import '+lib+'\n'+template+'\n'+measured.replace('@LIBRARY@',name)+'\n'+
             (here/'copy_from.vive.in').read_text().replace('@COPY@','measured'))

@@ -3,29 +3,18 @@ import slice_edit.vive
 
 private record SliceTakeBounds first:word end:word
 resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
-private record SliceOneSided at:word kind:word
-
-private proc one_sided in val at:word val kind:word range?:SliceOneSided ok = range err =
-  locals index:word tag:word
-  set index at
-  set tag kind
-  pack range index tag
-  return ok
-end
+private variant SliceOneSided = To stop:word | Through last:word | From first:word
 
 proc slice_range_to in val at:word range?:SliceOneSided ok = range err =
-  call one_sided at 0 range ?
-  return ok
+  return range To at
 end
 
 proc slice_range_to_inclusive in val at:word range?:SliceOneSided ok = range err =
-  call one_sided at 1 range ?
-  return ok
+  return range Through at
 end
 
 proc slice_range_from in val at:word range?:SliceOneSided ok = range err =
-  call one_sided at 2 range ?
-  return ok
+  return range From at
 end
 
 proc slice_take_mut_range<T> in data:buffer<T> val first:word val end:word cursor?:SliceTakeMut<T> ok first end cursor err =
@@ -52,45 +41,31 @@ proc slice_take_mut<T> in data:buffer<T> cursor?:SliceTakeMut<T> ok cursor err =
 end
 
 proc slice_take_mut_len<T> in cursor:SliceTakeMut<T> len?:word ok = len err =
-  locals data:buffer<T> bounds:SliceTakeBounds first:word end:word
-  unpack cursor data bounds
-  unpack bounds first end
-  sub len end first
-  pack bounds first end
-  pack cursor data bounds
+  sub len cursor.bounds.end cursor.bounds.first
   return ok
 end
 
 private proc take_bounds in bounds:SliceTakeBounds range:SliceOneSided start?:word size?:word ok bounds start size err bounds
-  locals first:word end:word at:word kind:word span:word cut:word
-  unpack bounds first end
-  unpack range at kind
-  sub span end first
-  eq kind 1 -> through exclusive
-through:
-  lt at span else invalid
+  locals at:word span:word
+  sub span bounds.end bounds.first
+  match range To at -> prefix | Through at -> inclusive | From at -> suffix
+inclusive:
+  lt at span ?
   add at at 1
-  jump split
-exclusive:
-  lt span at -> invalid split
-split:
-  add cut first at
-  eq kind 2 -> suffix prefix
+  jump cut_prefix
 prefix:
-  set start first
+  le at span ?
+cut_prefix:
+  set start bounds.first
   set size at
-  set first cut
-  jump ready
-suffix:
-  set start cut
-  sub size end cut
-  set end cut
-ready:
-  pack bounds first end
+  add bounds.first start at
   return ok
-invalid:
-  pack bounds first end
-  return err
+suffix:
+  le at span ?
+  add start bounds.first at
+  sub size bounds.end start
+  set bounds.end start
+  return ok
 end
 
 proc slice_split_off_mut<P,T> in cursor:SliceTakeMut<T> range:SliceOneSided visitor:P ok cursor visitor err cursor visitor

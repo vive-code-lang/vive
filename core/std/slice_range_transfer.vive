@@ -79,35 +79,13 @@ invalid:
   return err
 end
 
-# Each representation has the same exclusive-buffer operation and checked
-# half-open extents. Floating copies preserve bits, including NaN payloads.
-proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
+# Overwriting an initialized element requires both copying and forgetting it.
+proc vector_copy_within<T> in vec:Vector<T> first:word end:word dst:word ok = err =
   buffer.copy_within vec first end dst ?
   return ok
 end
 
-proc vector_copy_within_f32 in vec:Vector<f32> first:word end:word dst:word ok = err =
-  buffer.copy_within vec first end dst ?
-  return ok
-end
-
-proc vector_copy_within_f64 in vec:Vector<f64> first:word end:word dst:word ok = err =
-  buffer.copy_within vec first end dst ?
-  return ok
-end
-
-# Copy the complete source into an equal-length initialized destination range.
-proc vector_copy_from_words in vec:Vector<word> val first:word val stop:word source:slice<word> ok = err =
-  buffer.copy_from_slice vec first stop source ?
-  return ok
-end
-
-proc vector_copy_from_f32 in vec:Vector<f32> val first:word val stop:word source:slice<f32> ok = err =
-  buffer.copy_from_slice vec first stop source ?
-  return ok
-end
-
-proc vector_copy_from_f64 in vec:Vector<f64> val first:word val stop:word source:slice<f64> ok = err =
+proc vector_copy_from<T> in vec:Vector<T> val first:word val stop:word source:slice<T> ok = err =
   buffer.copy_from_slice vec first stop source ?
   return ok
 end

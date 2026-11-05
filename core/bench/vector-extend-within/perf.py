@@ -28,6 +28,8 @@ def native(issuer, directory, payload, role, source=None):
     src = fixture(directory, payload, direct_words=payload == "word" and role == "checked")
     if source is not None:
         _, _, body = src.read_text().partition("\n")
+        if "proc vector_extend_words_within " in source.read_text():
+            body = body.replace("call vector_extend_copy_within ", "call vector_extend_words_within ")
         src.write_text("import " + os.path.relpath(source, directory) + "\n" + body)
     bins = issuer/".lake/build/bin"
     checked = run([bins/"vive", "check", src]).strip()
