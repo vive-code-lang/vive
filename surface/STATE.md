@@ -20,37 +20,45 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: checked count iteration; callable native qualification pending
+## Current: count loops qualified; D89 reconciliation in progress
 
-Published `b8998d33d` retains the projection results below. The independent count
-packet is frozen at `d577ad32a`; `5786c00c5` preserves the unsupported division
-pilot and adds supported endpoint arithmetic. Corrected existing-while
-prerequisites pass 21 Source/API commands. Feature `179578946` implements the
-captured bound, exact zero-based nominal domain, immutable lexical index and
-continue latch. Eleven focused groups pass normal/-O. The full Python suite
-passes 1,627 tests with compiler `179578946` and initial receiver `2770a4b29`. Current receiver
-review and fixture-migration regressions separately pass 12 groups normal/-O.
+The count implementation and independent qualification are saved. Feature
+`179578946` implements S-ITER-001; the complete run at Source `376cc4d51` and
+actual Core build `179578946` passes 60 frozen histories, 240 Reference and
+480 native observations, 37 refusals, 1,064 actors and 6,402 Git operations.
+Independent review checks every raw result/API/ABI/source closure, observer,
+map, physical file and retirement. All 80 binaries were retired, recovering
+297,394,176 allocated bytes. Three retained/corruption groups pass normal/-O.
+[Guide and exact evidence](tests/count-iteration/README.md)
 
-Paired D88/C99 retains reviewed Core `399b92509`, 788 paths and eight grammar examples.
-Core code/ABI is unchanged. Fresh actual Core tools were built at `179578946`;
-their whole Core tree equals current receiver `286941f5f`. Browser 16 layouts and
-static 494 pages/87,806 links pass. These are selected checks, not accessibility
-or native proofs. A private interpreted Reference batch timed out at 180 seconds;
-its streams were not preserved by that development caller. Forty frozen main
-histories pass through existing compiled Core Reference. Five public run/build
-histories separately pass 10 native C O0/O2 observations; all outputs retired.
+Rust compilation explicitly uses `RUST_MIN_STACK=16777216`. The original
+parser-stack failure, same-input probe, legacy-import prerequisite and division
+fixture correction remain retained separately. Default-stack compilation is
+unqualified; Core issue #304 tracks a bounded-depth remedy. The first failed
+and successful units have byte-identical Core/map/Rust/observer. No literal,
+warning or timeout was weakened. MAX32 tests only entry/first trip; effectful
+endpoint traces, resource/span/failure-scope composition and native proofs remain
+open. No token, speed or deployment-size result follows from this gate.
 
-The first actual callable prerequisite at `c9a99ead0` stopped before any actor:
-the frozen resource fixture included retired `import storage`. Its zero-actor
-receipt stays archived. The explicit dependency review at `acd628b19` pins the
-published marker-only migration and verifies every body byte remains unchanged.
-All 60 supported histories, 37 refusals and three deferred division predictions
-remain unchanged. Actual callable Reference/native qualification is still
-pending. Run the committed receiver at its exact HEAD with actual Core `179578946`,
-preserve any failure and retire all 80 planned Rust outputs after their users.
-No HEAD/source guard is active at this checkpoint. Resource/span/failure-scope
-composition, effectful endpoint traces, source costs and whole-agent 2× remain
-open. Continue after publication; no token, speed or deployment-size win follows.
+The Linux full Python suite passed 1,627 tests with compiler179/receiver277;
+the latest receiver separately passes 12 groups normal/-O. Five development
+public run/build histories additionally pass ten native C observations, with
+all outputs retired. Source JSON uses false/true where the callable word ABI
+uses Bool words. These are distinct transports and evidence scopes.
+
+Jeff's `0e10d74fa` was pulled after the local qualification guard released.
+Paired D89/C100 reviews Core `a932be806` and 786 paths. Borrowed variant cases,
+generic buffer-copy helpers and difference-query fixes require fresh tools and
+an affected Source integration replay. The new Core build is in progress. Do
+not relabel the completed 376/Core179 receipt as a current-Core run. No local
+HEAD/source guard is active yet; Root owns archive, paired readers and replay.
+Preserve peer work and coordinate subsequent shared-interface changes.
+
+Next freeze ordinary single-owner count composition with observable endpoint,
+error and cleanup histories, then implement it. Keep failure scopes a separate
+stage, preserve all resource profiles including SSH, and preregister intentional
+admission changes rather than silently editing historical negative expectations.
+The minimum 2× source/whole-agent gate remains open. Continue after publication.
 
 ## Previous: private projection groups pass finite native replay
 

@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "count-iteration-native-retry-ready",
-    "summary": "S-ITER-001 implemented; full Python suite1627 tests passes at initial receiver277 with compiler179 unchanged. Current receiver12 groups pass normal/-O after snapshot/guard review and explicit retired-import fixture migration. Initial actual prerequisite stopped before actors and is archived. Fresh full Core tools179 are ready;60-history callable native qualification is still pending.",
+    "status": "count-native-qualified-reconcile-D89",
+    "summary": "The finite 376/Core179 count gate passes 1,064 actors, 240 Reference / 480 native observations, 37 refusals and independent audit under the disclosed 16 MiB rustc setting. All 80 binaries were retired. Exact raw and three retained groups are saved. D89/C100 is pulled; fresh tools and interface replay are in progress. Efficiency, default-stack and broader composition remain open.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish this tested development checkpoint with native qualification explicitly pending.",
-      "Run guarded1064-actor count iteration qualification at current committed receiver and actual Core build179; preserve failures and retire all owned outputs.",
-      "Audit/archive the real report, update paired readers and issue76, then continue useful body/context work and the unmeasured whole-agent minimum2x gate."
+      "Finish building actual Core0e10 tools and repeat affected Source/Core/native integration with compact atomic checkpoints.",
+      "Update paired refs/readers and publish finite results with verified push receipt; keep historical source/tool pins distinct.",
+      "Freeze independent ordinary-owner count composition before code, preserving old profile history and genuine custody refusals."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -5420,14 +5420,14 @@
     "public_abi": "existing scalar word exports"
   },
   "count_iteration": {
-    "status": "source-implemented-native-retry-ready",
+    "status": "finite-native-qualified-current-core-reconciliation",
     "packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
     "correction": "5786c00c523fce38f30f35e211c01bfe0507ea26",
     "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
     "effective_histories": 60,
     "original_division_histories_deferred": 3,
     "planned_refusals": 37,
-    "full_flow": "pending-retry-after-zero-actor-prerequisite",
+    "full_flow": "passed-at-376cc4d51-with-Core179",
     "source_costs": "not-run",
     "focused_tests": {
       "normal_and_optimized_groups": 11,
@@ -5466,6 +5466,43 @@
       "atlas_pages": 494,
       "local_links": 87806,
       "status": "passed-selected-checks"
-    }
+    },
+    "latest_runtime": "docs/research/results/surface-count-iteration/runtime.json.gz",
+    "runtime_source_revision": "376cc4d5115b839305af1cd0b219fe2cd7a99b8a",
+    "runtime_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+    "independent_audit": "No finite-scope blocker; all literals/streams/APIs/ABIs/source closures/observers/maps/guards/files/retirements checked.",
+    "retained_receipt_groups": {
+      "normal": 3,
+      "optimized": 3,
+      "status": "passed"
+    },
+    "native_tool_envelope": {
+      "rustc": "1.87.0",
+      "RUST_MIN_STACK": "16777216",
+      "default_stack_qualified": false
+    },
+    "runtime_coverage": {
+      "distinct_histories": 60,
+      "actors": 1064,
+      "Git_operations": 6402,
+      "Reference": 240,
+      "native": 480,
+      "Rust_builds": 80,
+      "refusals": 37
+    },
+    "cleanup": {
+      "retired": 80,
+      "remaining": [],
+      "recovered_allocated_bytes": 297394176,
+      "recovered_bytes": 297126872
+    },
+    "current_core_reconciliation": {
+      "source": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+      "edition": "0.1-draft.89",
+      "contract_revision": 100,
+      "reviewed_core": "a932be806",
+      "status": "fresh-Core-build-in-progress; no historical receipt relabeling"
+    },
+    "next_scope": "Preregister ordinary single-owner count composition and observable endpoint/cleanup histories; keep failure scopes separately gated."
   }
 }
