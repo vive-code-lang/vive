@@ -1,4 +1,4 @@
-"""Internal resource-edit experiment; not exposed by the ordinary edit CLI."""
+"""Provider-bound one-body edits with checked Source/provider revalidation."""
 import json
 from pathlib import Path
 

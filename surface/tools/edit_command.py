@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provider-aware edit command experiment; public entry admission is pending."""
+"""Provider-aware function-body edits for the ordinary Surface CLI."""
 import argparse
 import json
 from pathlib import Path
