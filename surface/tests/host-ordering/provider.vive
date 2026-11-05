@@ -1,0 +1,45 @@
+import ../../../core/bench/defradb-ordering/host.vive
+
+proc first_desc7 in val order:Order result?:word ok result:word err result:word
+  locals conditions:slice.Condition condition:Condition descending:bool
+  set result 7
+  field conditions order Order.conditions
+  get condition conditions 0 else refused
+  field descending condition Condition.desc
+  bool-word result descending
+  return ok
+refused:
+  return err
+end
+
+proc first_desc0 in val order:Order result?:word ok result:word err result:word
+  locals conditions:slice.Condition condition:Condition descending:bool
+  set result 0
+  field conditions order Order.conditions
+  get condition conditions 0 else refused
+  field descending condition Condition.desc
+  bool-word result descending
+  return ok
+refused:
+  return err
+end
+
+proc success_wide in val order:Order result?:word ok result:word err result:word
+  set result 256
+  return ok
+end
+
+proc error_wide in val order:Order result?:word ok result:word err result:word
+  set result 256
+  return err
+end
+
+proc success_max in val order:Order result?:word ok result:word err result:word
+  set result 18446744073709551615
+  return ok
+end
+
+proc error_max in val order:Order result?:word ok result:word err result:word
+  set result 18446744073709551615
+  return err
+end

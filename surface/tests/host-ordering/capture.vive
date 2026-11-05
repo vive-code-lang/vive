@@ -1,0 +1,61 @@
+import ./provider.vive
+
+proc capture_first_desc7 in val order:Order tag?:word value?:word ok tag value err -
+  call first_desc7 order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
+
+proc capture_first_desc0 in val order:Order tag?:word value?:word ok tag value err -
+  call first_desc0 order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
+
+proc capture_success_wide in val order:Order tag?:word value?:word ok tag value err -
+  call success_wide order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
+
+proc capture_error_wide in val order:Order tag?:word value?:word ok tag value err -
+  call error_wide order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
+
+proc capture_success_max in val order:Order tag?:word value?:word ok tag value err -
+  call success_max order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
+
+proc capture_error_max in val order:Order tag?:word value?:word ok tag value err -
+  call error_max order value -> success refused
+success:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  return ok
+end
