@@ -1,0 +1,158 @@
+{
+  "format": "host-source-ordering-accessor-proposal-1",
+  "status": "frozen-informed-contract-before-implementation",
+  "provenance": "Astra authored the expectations after reading the existing Core ordering body, current Source binder/control flow and earlier literal corpora; Codex reviewed all 16 new accessor literals against the original inputs and the complete 36-ID ordering. No compiler, Reference/native program, accessor or proposed Source algorithm was executed to choose these expectations. This commit freezes the informed contract; no implementation or qualification is claimed.",
+  "existing_references": {
+    "behavior_path": "surface/tests/host-ordering/behavior.json",
+    "behavior_revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+    "source_plan_path": "surface/tests/host-ordering/source-plan.json",
+    "source_plan_revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+    "functional_receiver_revision": "3ab05992913be7dc629f82ffccf05a1a5c09d48e"
+  },
+  "source_contract": {
+    "entry": "pub run(view order:host Order, view index:host Index)->Reply",
+    "declarations": ["domain Count = 0..4294967295;", "pub domain Code = 0..2;", "sum CountRead { Err, Ok(Count) }", "sum BitRead { Err, Ok(Bool) }", "pub sum Reply { Err(Code), Ok(Code) }"],
+    "tag_order": ["Err", "Ok"],
+    "ordinary_accessor_error": {"outcome": "err", "payload": [0], "public_core": {"ok": true, "words": [0, 0]}},
+    "domain_trap": {"public_core": {"ok": false, "words": []}, "fault": null},
+    "scope": "Whole incoming roots and scalar control only; no Source field/index syntax, borrowed child storage, inference of host kinds, broad mixtures or implicit preparation."
+  },
+  "accessor_common": {
+    "schema": "Exact complete four-record public host_schema from the earlier Source plan, checked anew against the actual provider.",
+    "inputs": "Exact named host-record roots and ordinary words only. All are val, entry/ok/err live, and have no loanFrom, loanFromAny or pairedFrom origin. Generic parameter lists are empty.",
+    "output": {"name": "result", "type": "word", "entry": false, "ok": true, "err": false},
+    "ordinary_refusal": "An indexed access outside its selected slice returns err without a result. Length accessors are total for valid stable hosts; controlled refusal providers are separate diagnostic fixtures.",
+    "representation": "Original host records, slices and strings; no packing, name IDs, normalization, deduplication, caching or ordering-policy decisions.",
+    "stability": "Field-only projections and live backing must describe the same snapshot for the complete exported Source invocation, not merely each leaf call. This is an adapter obligation, not a theorem inferred from view or shared references."
+  },
+  "accessors": [
+    {
+      "id": "host_order_count",
+      "core_header": "proc host_order_count in val order:Order result?:word ok = result err =",
+      "source_prototype": "host_order_count(view order:host Order)->CountRead;",
+      "meaning": "Return the exact length of Order.conditions."
+    },
+    {
+      "id": "host_index_count",
+      "core_header": "proc host_index_count in val index:Index result?:word ok = result err =",
+      "source_prototype": "host_index_count(view index:host Index)->CountRead;",
+      "meaning": "Return the exact length of Index.fields, including any unused suffix."
+    },
+    {
+      "id": "host_order_path_length",
+      "core_header": "proc host_order_path_length in val order:Order val condition:word result?:word ok = result err =",
+      "source_prototype": "host_order_path_length(view order:host Order, condition:Count)->CountRead;",
+      "meaning": "Check condition < length(Order.conditions); return the exact length of that Condition.fields, otherwise err. Empty/multisegment paths are successful length observations."
+    },
+    {
+      "id": "host_names_equal",
+      "core_header": "proc host_names_equal in val order:Order val index:Index val condition:word val segment:word val field:word result?:word ok = result err =",
+      "source_prototype": "host_names_equal(view order:host Order, view index:host Index, condition:Count, segment:Count, field:Count)->BitRead;",
+      "meaning": "Check the condition, its selected segment, and the index field bounds in that order. Return 0/1 for exact UTF-8 string equality; any missing element is err. Do not require a one-segment path or compare directions."
+    },
+    {
+      "id": "host_order_desc",
+      "core_header": "proc host_order_desc in val order:Order val condition:word result?:word ok = result err =",
+      "source_prototype": "host_order_desc(view order:host Order, condition:Count)->BitRead;",
+      "meaning": "Check the condition bound and return its desc Boolean as word 0/1, otherwise err."
+    },
+    {
+      "id": "host_index_desc",
+      "core_header": "proc host_index_desc in val index:Index val field:word result?:word ok = result err =",
+      "source_prototype": "host_index_desc(view index:host Index, field:Count)->BitRead;",
+      "meaning": "Check the index field bound and return its desc Boolean as word 0/1, otherwise err."
+    }
+  ],
+  "source_policy": [
+    "For every selected accessor result, use the declared Count/Bool guard. On Err(), return Reply.Err(0); a failed domain guard remains a trap.",
+    "n := host_order_count(order). If n == 0, return Reply.Ok(0) without calling host_index_count.",
+    "m := host_index_count(index). If n > m, return Reply.Ok(0).",
+    "Initialize Count i = 0 and Bool polarity = false. While i < n: read host_order_path_length(order,i); if it is not 1, return Reply.Ok(0).",
+    "Read host_names_equal(order,index,i,0,i); false returns Reply.Ok(0). Only then read host_order_desc(order,i), followed by host_index_desc(index,i).",
+    "delta is Boolean inequality of those two direction bits. For i == 0 set polarity = delta; for later positions a different delta returns Reply.Ok(0).",
+    "Increment i only from i < n, so i + 1 <= n <= 4294967295. After the loop return Reply.Ok(2) when polarity is true, otherwise Reply.Ok(1)."
+  ],
+  "correspondence_limits": [
+    "Reuse the earlier stable-input decision only when all counts actually queried by this algorithm fit Count. Do not imply full unsigned-word parity.",
+    "A queried oversized Index suffix length or oversized non-simple path length traps even where the monolithic Core algorithm could return a decision. No clamping or saturation is permitted.",
+    "Early empty-Order return deliberately omits Index count. Getter-call traces need not match the monolithic Core body. No pre-scan of every path or unused backing is required.",
+    "Schema validity is not a Sorted, index-coherence, snapshot-authentication or arbitrary-getter-purity certificate."
+  ],
+  "original_behavior": {
+    "answers": "Read the existing expected.code for each listed ID unchanged; expected Source result is Reply.Ok(code), public Core true/[1,code]. Do not regenerate codes from either algorithm.",
+    "ids": [
+      "empty-both", "empty-order-nonempty-index", "missing-index-fields", "order-longer-than-index",
+      "empty-requested-path", "nested-requested-path", "one-ascending-forward", "ascending-request-descending-index",
+      "one-descending-forward", "descending-request-ascending-index", "mixed-absolute-directions-forward", "mixed-absolute-directions-reverse",
+      "three-field-uniform-forward", "three-field-uniform-reverse", "mixed-relative-polarity", "late-relative-polarity-mismatch",
+      "first-name-missing", "late-name-mismatch", "forward-ignores-index-suffix", "reverse-ignores-index-suffix",
+      "duplicate-names-forward", "duplicate-names-reverse", "duplicate-name-second-position-mismatch", "duplicate-name-mixed-polarity",
+      "empty-name-one-segment-match", "empty-name-mismatch", "dotted-single-segment-match", "dotted-name-not-first-component",
+      "nested-path-not-dotted-field", "embedded-nul-exact-match", "embedded-nul-late-mismatch", "composed-unicode-exact-reverse",
+      "decomposed-unicode-exact-forward", "composed-decomposed-unicode-mismatch", "case-sensitive-name-mismatch", "late-nested-path-rejection"
+    ]
+  },
+  "accessor_literals": {
+    "input_rule": "Use only the named earlier behavior row's host values and the explicit word arguments below. Expected read outcomes are new authored literals; missing elements are valid safe host inputs, not forged pointers.",
+    "cases": [
+      {"id":"count-empty-order","accessor":"host_order_count","input":"empty-both","words":{},"expected":{"outcome":"ok","payload":[0]}},
+      {"id":"count-index-one","accessor":"host_index_count","input":"one-ascending-forward","words":{},"expected":{"outcome":"ok","payload":[1]}},
+      {"id":"empty-path-is-length-zero","accessor":"host_order_path_length","input":"empty-requested-path","words":{"condition":0},"expected":{"outcome":"ok","payload":[0]}},
+      {"id":"nested-path-is-length-two","accessor":"host_order_path_length","input":"nested-requested-path","words":{"condition":0},"expected":{"outcome":"ok","payload":[2]}},
+      {"id":"missing-condition-length","accessor":"host_order_path_length","input":"empty-both","words":{"condition":0},"expected":{"outcome":"err","payload":[]}},
+      {"id":"names-nul-equal","accessor":"host_names_equal","input":"embedded-nul-exact-match","words":{"condition":0,"segment":0,"field":0},"expected":{"outcome":"ok","payload":[true]}},
+      {"id":"names-after-nul-differ","accessor":"host_names_equal","input":"embedded-nul-late-mismatch","words":{"condition":0,"segment":0,"field":0},"expected":{"outcome":"ok","payload":[false]}},
+      {"id":"names-unicode-is-exact","accessor":"host_names_equal","input":"composed-decomposed-unicode-mismatch","words":{"condition":0,"segment":0,"field":0},"expected":{"outcome":"ok","payload":[false]}},
+      {"id":"nested-first-name-can-equal","accessor":"host_names_equal","input":"nested-requested-path","words":{"condition":0,"segment":0,"field":0},"expected":{"outcome":"ok","payload":[true]}},
+      {"id":"missing-segment","accessor":"host_names_equal","input":"one-ascending-forward","words":{"condition":0,"segment":1,"field":0},"expected":{"outcome":"err","payload":[]}},
+      {"id":"missing-index-name","accessor":"host_names_equal","input":"one-ascending-forward","words":{"condition":0,"segment":0,"field":1},"expected":{"outcome":"err","payload":[]}},
+      {"id":"order-desc-false","accessor":"host_order_desc","input":"one-ascending-forward","words":{"condition":0},"expected":{"outcome":"ok","payload":[false]}},
+      {"id":"order-desc-true","accessor":"host_order_desc","input":"one-descending-forward","words":{"condition":0},"expected":{"outcome":"ok","payload":[true]}},
+      {"id":"order-desc-one-past","accessor":"host_order_desc","input":"one-ascending-forward","words":{"condition":1},"expected":{"outcome":"err","payload":[]}},
+      {"id":"index-desc-true","accessor":"host_index_desc","input":"ascending-request-descending-index","words":{"field":0},"expected":{"outcome":"ok","payload":[true]}},
+      {"id":"index-desc-missing","accessor":"host_index_desc","input":"empty-both","words":{"field":0},"expected":{"outcome":"err","payload":[]}}
+    ]
+  },
+  "controlled_provider_cases": {
+    "rule": "Future separately authored, Core-admitted same-signature providers replace only the named accessor with a constant success or nullary error. Other accessors remain field-only. No huge allocation, impure getter, foreign effect or invalid memory is needed. These controls do not certify that a lying provider implements a projection.",
+    "cases": [
+      {"id":"count-upper-bound","subject":"CountRead-wrapper","input":"empty-both","accessor":"host_order_count","replace":{"ok_word":4294967295},"expected":{"outcome":"ok","payload":[4294967295]}},
+      {"id":"count-overflow","subject":"algorithm","input":"one-ascending-forward","accessor":"host_order_count","replace":{"ok_word":4294967296},"expected":{"outcome":"domain-trap","payload":[]}},
+      {"id":"queried-index-overflow","subject":"algorithm","input":"one-ascending-forward","accessor":"host_index_count","replace":{"ok_word":4294967296},"expected":{"outcome":"domain-trap","payload":[]}},
+      {"id":"empty-skips-index-overflow","subject":"algorithm","input":"empty-both","accessor":"host_index_count","replace":{"ok_word":4294967296},"expected":{"outcome":"ok","payload":[0]}},
+      {"id":"queried-path-overflow","subject":"algorithm","input":"one-ascending-forward","accessor":"host_order_path_length","replace":{"ok_word":4294967296},"expected":{"outcome":"domain-trap","payload":[]}},
+      {"id":"invalid-bit","subject":"algorithm","input":"one-ascending-forward","accessor":"host_names_equal","replace":{"ok_word":2},"expected":{"outcome":"domain-trap","payload":[]}},
+      {"id":"nested-skips-name-read","subject":"algorithm","input":"nested-requested-path","accessor":"host_names_equal","replace":{"ok_word":2},"expected":{"outcome":"ok","payload":[0]}},
+      {"id":"name-mismatch-skips-direction","subject":"algorithm","input":"embedded-nul-late-mismatch","accessor":"host_order_desc","replace":{"ok_word":2},"expected":{"outcome":"ok","payload":[0]}}
+    ],
+    "ordinary_error_family": {
+      "id_prefix": "ordinary-error-",
+      "input": "one-ascending-forward",
+      "one_separate_case_per_accessor": ["host_order_count","host_index_count","host_order_path_length","host_names_equal","host_order_desc","host_index_desc"],
+      "replace": {"ordinary_error": true, "fresh_words": []},
+      "expected_algorithm": {"outcome":"err","payload":[0],"public_core":{"ok":true,"words":[0,0]}},
+      "count": 6
+    }
+  },
+  "misuse_controls": [
+    {"id":"wrong-scalar-formal-name","change":"Rename the Source prototype's condition formal to position while Core still declares condition.","expected":"Source S_LIBRARY binding refusal before emission."},
+    {"id":"wrong-word-input-kind","change":"Declare an accessor index as a Core bool formal instead of word, preserving otherwise complete host metadata.","expected":"Source S_LIBRARY binding refusal; bool metadata is not an ordinary word input."},
+    {"id":"unexpected-error-word","change":"Make the Core result live on err while the Source CountRead/BitRead still declares nullary Err.","expected":"Source S_LIBRARY exit-arity refusal."},
+    {"id":"full-word-index","accessor":"host_order_desc","input":"one-ascending-forward","words":{"condition":18446744073709551615},"expected_direct_core":{"ok":false,"words":[]},"expected_source_wrapper":"Count entry-domain trap before the provider call; not an admitted Count value."}
+  ],
+  "qualification": {
+    "source_algorithm": "Fresh public checks/API/context, exact complete provider snapshots, inline and shared Core emission/admission, and original-record Reference plus safe native Rust calls. Never call ordering_host from the proposed algorithm or any reachable accessor.",
+    "accessor_native_ABI": "Direct accessors: authored fn(host references, ordinary u64 indices)->Option<u64>. Source CountRead/BitRead/Reply exports: Option<(u64,u64)>; author each scalar-argument signature independently of emitted declarations.",
+    "publication": "Source tag0 is Err, tag1 Ok. Nullary Read.Err() pads the word payload with zero. Reply.Err(0) publishes true/[0,0], Reply.Ok(0) true/[1,0], domain trap false/[]. Reference fault is null for these ordinary controls.",
+    "inputs": "Same frozen host values and actual original Rust record/string/slice fields. Setup and snapshot clones are separately visible; no packed/prepared cache replaces original objects.",
+    "counts": "36 reused algorithm histories, 16 new accessor literals, 8 controlled-provider literals, and 6 ordinary-error substitutions. Misuse controls are separate; no total command/build/observation count is qualified or frozen by this proposal.",
+    "future_mutations": "Before a receiver, separately author discriminating wrong-policy controls: treat empty path as one segment; normalize names; reverse polarity; skip a later-field check; ignore accessor Err; remove a selected domain guard. Do not count Core rejection or Rust type errors as admitted behavioral detections."
+  },
+  "cost_controls": [
+    "Compare the Source-owned loop, existing Core ordering procedure, and already-qualified forwarding wrapper under matched bounded input/outcome contracts and identical host bindings.",
+    "Count all new accessor bodies, private prototypes, provider/schema discovery, construction/setup, validation, generated artifacts and repair/tool/agent usage. Report cold-use and explicit reuse totals; no zero-cost hidden library oracle.",
+    "Keep exact getter and string-comparison work, first calls and repeated calls visible. Repeated projections or helper/guard overhead are hypotheses to measure, not assumed free through inlining.",
+    "Preserve behavior and safety checks when measuring tokens, bytes or runtime. No new shorthand, optimizer pass, packed representation or compiler change is authorized by this packet.",
+    "The minimum 2x whole-agent gate and complete database/integration cost comparisons remain unmeasured. Allocator observations are not universal copy or performance proofs."
+  ]
+}
