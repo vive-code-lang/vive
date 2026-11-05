@@ -3015,12 +3015,12 @@
           "Complete matched source/compile/runtime/artifact costs and held-out whole-agent gates"
         ],
         "reader_validation": {
-          "git_base": "a5b08f0c4",
-          "guide_layouts": 42,
-          "exact_downloads": 38,
+          "git_base": "69b0b8d0bc395e15a4d593dac6339ff0f615de16",
+          "guide_layouts": 54,
+          "exact_downloads": 50,
           "paired_layouts": 16,
-          "atlas_pages": 476,
-          "local_links": 84550,
+          "atlas_pages": 478,
+          "local_links": 84922,
           "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, reduced-motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
         },
         "controlled_qualification": {
