@@ -1,0 +1,107 @@
+{
+  "format": "host-ordering-native-plan-1",
+  "status": "informed-plan-before-native-receiver-and-execution",
+  "provenance": "Authored after reviewing current Core Rust ABI/HostView schema and two input-only Rust export shape probes;before the new native observer/receiver or any native execution. Behavior/control literals remain their earlier independent freezes.",
+  "freezes": {
+    "behavior": "4dcb3af2d",
+    "providers": "794c15428"
+  },
+  "target": "64-bit Rust target supported by the current nativeRust renderer;record actual rustc version and target before execution.",
+  "units": [
+    {
+      "id": "ordering",
+      "source": "core/bench/defradb-ordering/host.vive",
+      "entry": "ordering_host",
+      "input_records": [
+        "Order",
+        "Index"
+      ],
+      "host_schema": [
+        "Order",
+        "Condition",
+        "Index",
+        "IndexField"
+      ],
+      "result_carrier": "(bool,u64)",
+      "cases": 36
+    },
+    {
+      "id": "direct-controls",
+      "source": "surface/tests/host-ordering/provider.vive",
+      "entries": [
+        "first_desc7",
+        "first_desc0",
+        "success_wide",
+        "error_wide",
+        "success_max",
+        "error_max"
+      ],
+      "input_records": [
+        "Order"
+      ],
+      "host_schema": [
+        "Order",
+        "Condition"
+      ],
+      "result_carrier": "(bool,u64)",
+      "cases": 12
+    },
+    {
+      "id": "capture-controls",
+      "source": "surface/tests/host-ordering/capture.vive",
+      "entries": [
+        "capture_first_desc7",
+        "capture_first_desc0",
+        "capture_success_wide",
+        "capture_error_wide",
+        "capture_success_max",
+        "capture_error_max"
+      ],
+      "input_records": [
+        "Order"
+      ],
+      "host_schema": [
+        "Order",
+        "Condition"
+      ],
+      "result_carrier": "Option<(u64,u64)>",
+      "cases": 12
+    }
+  ],
+  "native_projection": {
+    "tuple": "Return ok as the tupleBoolean and always expose its declared result word,including onfalse. Expected values come from ordering.expected.code or provider.internal.value,never provider.public_host.words.",
+    "optional_capture": "Some((tag,value)) publishes both words;None publishes no words. Expected values are the frozen checked_capture projection."
+  },
+  "profiles": [
+    {
+      "name": "O0",
+      "rustc_flags": [
+        "-C",
+        "opt-level=0"
+      ]
+    },
+    {
+      "name": "O3",
+      "rustc_flags": [
+        "-C",
+        "opt-level=3"
+      ]
+    }
+  ],
+  "coverage": {
+    "exports": 13,
+    "builds": 26,
+    "native_observations": 120
+  },
+  "observer_requirements": [
+    "Use independent concrete Order/Condition/Index/IndexField structs with Vec/String/Bool fields and field-only lifetime-bound Host trait implementations over the offered original objects.",
+    "Inputs only in generated observers;no expected answers,decision algorithm or fallback implementation. Encode exact valid UTF-8,including NUL anddistinct Unicode spellings.",
+    "Host construction and exact unchanged-input snapshots occur before the measured call. Allocation/free instrumentation surrounds only evaluate;retain setup/code costs separately andmake no performance claim.",
+    "Observe zero target allocation/free attempts and unchanged actual input values;these finite observations do not prove universal no-copy or host purity.",
+    "Check authored Core declarations/exitmasks and Rust compile-time function signatures against this ABI table before scoring results. Do not infer expected carriers/output widths from renderer output.",
+    "Run compile/timeout/crash/refusal failures as failures;do not treat them as semantic witnesses. Preserve full source/commands/outcomes and exact Git/tool/freeze pins.",
+    "Safe Rust references only;no fabricated invalid/dangling pointers. Keep observer allocator instrumentation trusted andseparate from the host schema/lifetime guarantees.",
+    "Use an isolated ignored output directory;identify active Rust processes/outputs and retire only owned executables after their last consumer,keeping required source/evidence outside deleted outputs."
+  ],
+  "limits": "Plans only until run. No Source host admission,Source-authored algorithm,physical database order/snapshot proof,getter-purity theorem,matched performance/deployment size or minimum whole-agent2x result."
+}
