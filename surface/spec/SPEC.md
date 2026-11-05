@@ -19,8 +19,10 @@ authored Core accessor policy on 36 original and 14 controlled histories through
 [Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
 Private getter tuples/callers omit scalar copy-back values; public ABI and
 emitted Source Core remain unchanged. This repeats earlier Source cases rather
-than adds new distinct histories. Fresh Source-controlled replay, complete
-costs and the independent typed-host baseline remain open.
+than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` also passes its fourteen
+histories through 28 Reference/56 native observations; exact source-file
+accounting reports a negative Surface component diagnosis. Complete agent and
+performance costs and the independent typed-host baseline remain open.
 
 ## Reading this specification
 

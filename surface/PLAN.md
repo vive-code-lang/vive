@@ -104,6 +104,25 @@ guards, failure distinctions and complete costs. No syntax choice is made by
 that follow-up. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
+### Next Surface compression work
+
+The qualified [ordering source accounting](tests/host-ordering/algorithm/accounting/README.md)
+finds a weakness: the complete Surface policy costs 529/538 tokens while the
+Core primary component costs 423/427. The complete loaded scopes and paired
+entries have different extra wrappers, so keep their totals distinct. This is
+a disclosed development diagnostic and does not replace the preregistered
+minimum 2x source and whole-agent gates.
+
+Prioritize repeated local outcome handling and boundary declarations. Review
+refutable pattern bindings with a terminating failure branch alongside match
+expressions and exact-error propagation; preserve initialization, error causes,
+selected guards, scope and custody. Separately evaluate reusable checked
+interface/projection contracts. Freeze independent accepted/rejected histories
+before any parser/checker/lowering change, compare actual code and diagnostics,
+and retain the full provider/host/setup costs. Keep stronger direct typed-host
+capabilities separate from the same-accessor control. No syntax is selected by
+these component counts alone.
+
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
 `9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source

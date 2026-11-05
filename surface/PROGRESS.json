@@ -323,7 +323,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "b24eac0b4a44133902334111b2fce7d9c5b8615b",
+    "published_checkpoint": "36a1290c20c9a4ce81cad7b13565e18564845d31",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -713,7 +713,10 @@
         "surface_o200k": 1108,
         "core_o200k": 1067,
         "minimum_gate_established": false,
-        "conclusion": "The current Surface-unit route retains its Core driver and adapters; complete authored client costs about3.8% more than this existing Core control."
+        "conclusion": "The current Surface-unit route retains its Core driver and adapters; complete authored client costs about3.8% more than this existing Core control.",
+        "status": "counted-frozen-authored-files-only-independently-reviewed",
+        "review": "Independent Git bytes/tokenizer/component-boundary/all 18 reuse rows and exact fractions agree; no count or scope blocker.",
+        "next": "Freeze the next compositional binding/interface experiment; preserve the negative baseline and complete-cost gates."
       }
     },
     "current_validation": {
@@ -3076,7 +3079,7 @@
           "synthetic_orchestration_groups": 12,
           "actual_receipt_groups": 3
         },
-        "next": "Complete bounded controlled-receiver crash journal and fresh14 Source replay without changing actors/guards/final schema, then count exact authored source/import closures against the qualified Core A; broader typed-host control and whole-agent gates remain open.",
+        "next": "Review negative source accounting; compare refutable pattern binding/match/propagation and reusable checked interface contracts, freeze independent histories before implementation. Keep minimum2x and whole-agent gates unchanged.",
         "matched_cost_control": {
           "status": "Core-A-original36-controlled14-qualified-cost-unmeasured",
           "contract": "surface/tests/host-ordering/algorithm/comparison-plan.json",
@@ -3142,7 +3145,7 @@
           "unchanged_Core_A_development_admission": true
         },
         "post_scalar_source": {
-          "status": "main36-pass-controlled14-pending",
+          "status": "main36-and-controlled14-pass",
           "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
           "actual_core_build": "d5955dc88076a304bf4530508893095a1c038018",
           "summary": "docs/research/results/host-post-scalar-source/summary.json",
@@ -3152,7 +3155,38 @@
           "git_guards": 699,
           "builds": 4,
           "recovered_allocated_bytes": 15204352,
-          "review": "Independent raw audit found no blocker; same original36 and public ABI. Private getter copy-back tuple values/assignments removed, not a measured size/performance win."
+          "review": "Independent raw audit found no blocker; same original36 and public ABI. Private getter copy-back tuple values/assignments removed, not a measured size/performance win.",
+          "controlled_source_revision": "80275e67aa8fa503612a0a9730f15e5f94038260",
+          "controlled_actual_core_build": "80275e67aa8fa503612a0a9730f15e5f94038260",
+          "controlled_Reference": 28,
+          "controlled_native": 56,
+          "controlled_actors": 339,
+          "controlled_guards": 1398,
+          "controlled_builds": 56,
+          "controlled_recovered_allocated_bytes": 209264640,
+          "controlled_review": "Independent full journal/source/raw/ABI/cleanup audit found no blocker; clean campaign does not test crash branches."
+        },
+        "source_accounting": {
+          "status": "counted-frozen-authored-files-only-independently-reviewed",
+          "manifest": "surface/tests/host-ordering/algorithm/accounting/manifest.json",
+          "manifest_revision": "3e37295bb421822a1f20e6646b646fee4fd5d91a",
+          "implementation": "f9509c59eeadcb75589f4fa29d8f01410eba6383",
+          "summary": "docs/research/results/host-ordering-accounting/summary.json",
+          "source_policy": [
+            529,
+            538
+          ],
+          "Core_primary_component": [
+            423,
+            427
+          ],
+          "encodings": [
+            "cl100k_base",
+            "o200k_base"
+          ],
+          "finding": "Surface component is larger. Keep complete unequal file scopes, actual paired entries and component diagnostics distinct; no aggregate or whole-agent gate result.",
+          "next": "Freeze the next compositional binding/interface experiment; preserve the negative baseline and complete-cost gates.",
+          "review": "Independent Git bytes/tokenizer/component-boundary/all 18 reuse rows and exact fractions agree; no count or scope blocker."
         }
       }
     }
@@ -4261,7 +4295,10 @@
       "strongest_core_cl100k": 377,
       "strongest_core_o200k": 376,
       "minimum_gate_met": false,
-      "multi_client_counts": "Exact original seven files recovered, qualified and recounted; three-client shared Surface864 vs direct Core744/741; no minimum gate."
+      "multi_client_counts": "Exact original seven files recovered, qualified and recounted; three-client shared Surface864 vs direct Core744/741; no minimum gate.",
+      "status": "counted-frozen-authored-files-only-independently-reviewed",
+      "review": "Independent Git bytes/tokenizer/component-boundary/all 18 reuse rows and exact fractions agree; no count or scope blocker.",
+      "next": "Freeze the next compositional binding/interface experiment; preserve the negative baseline and complete-cost gates."
     },
     "reuse": {
       "sources_freeze": "fbd418e1",

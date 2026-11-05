@@ -20,11 +20,12 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: Core repair and fresh ordering pass; controlled replay next
+## Current: fresh ordering passes; source accounting exposes compression work
 
-Last published checkpoint: `b24eac0b4`, verified board receipt
-`1567822819629338737`. Local focused commits retain the completed Core repair,
-paired D85/C96 review, misuse gate and fresh Source/Core ordering evidence.
+Last published checkpoint: `36a1290c2`, verified board receipt
+`1567843628540362782`. It includes the completed Core repair, paired D85/C96
+review, misuse gate and fresh Source/Core ordering evidence. Local focused
+commits add the journal, fresh controlled replay and exact source accounting.
 No source/HEAD guard is active; all owned Rust executables are retired.
 
 At matching `d5955dc88` source/tools, the unchanged Source main passes its same
@@ -38,13 +39,26 @@ This is an export difference, not a measured size/performance win.
 [Source receipt](../docs/research/results/host-post-scalar-source/summary.json) ·
 [Core receipt](../docs/research/results/host-core-comparison/summary.json)
 
-The fresh fourteen-case Source-controlled replay remains pending. The current
-full-JSON checkpoint rewrites are costly test-runner overhead, not compiler
-latency. Codex-Crash-Journal owns only `algorithm/run_controlled.py` and its new
-journal tests. Keep actor/guard/dependency programs, raw evidence and the final
-validator/report schema unchanged; old receipts must continue passing. Root
-reviews before real execution. A sealed/reconstructed journal must pass the
-unchanged validator; incomplete recovery never becomes a pass.
+The fresh controlled replay at `80275e67a` now passes all fourteen histories:
+28 Reference/56 native observations across 56 builds, 339 actors/1,398 guards.
+All 56 binaries are retired, recovering 209,264,640 allocated bytes. Independent
+raw/journal audit found no blocker. The sealed 2,081-record journal reconstructs
+exactly to the final report; the clean campaign does not exercise crash/I/O
+failure branches. Thirty-one normal/optimized component groups cover those
+branches, old orchestration and old retained evidence. `recover JOURNAL` inspects
+state and never resumes actors or grants qualification; `progress.json` is only
+a live view. No source/HEAD guard remains active.
+
+The [source accountant](tests/host-ordering/algorithm/accounting/README.md) ran
+at `f9509c59e` after all three raw gates. Surface's policy uses 529/538 tokens,
+versus the Core primary component's 423/427; complete files include different
+extra wrappers. Keep the negative component diagnosis and qualified-file totals
+separate. No minimum 2x, whole-agent or optimal-client result follows.
+[Exact accounting](../docs/research/results/host-ordering-accounting/summary.json)
+passed independent byte/token/arithmetic/scope review. Next compare local outcome-pattern binding
+with match/propagation and reusable checked interfaces, then freeze independent
+positive/negative histories before implementation. Both research agents are
+read-only; Root owns shared plans, specs and future execution.
 
 ### Preserved earlier qualification pins
 
@@ -89,8 +103,8 @@ blocker for this finite claim. Direct error and prior Source entry trap share
 The fair [comparison contract](tests/host-ordering/algorithm/comparison-plan.json)
 was frozen at `762f20aaf`. Keep the same six fallible word accessors separate from
 future direct typed-host capabilities. Original source/provider/literal bytes
-remain frozen. Component counts 529/538 Source tokens plus 489/490 provider
-tokens exclude setup; complete matched accounting remains unmeasured.
+remain frozen. Source-file counts and all three qualified scopes are recorded above; complete
+agent costs, matched timing and deployment size remain unmeasured.
 
 The first Core control check at `7f190c8f6` refused repeated `i`. The bounded
 repair `f22aa58bc` passes targeted proof build and three exact standard-axiom
@@ -101,9 +115,9 @@ repairs. [Exact proof/regression evidence](../docs/research/results/host-scalar-
 D85/C96 reviews the implementation and frozen controls. Public ABI, grants,
 host schemas, Source grammar and value snapshots remain compatible.
 
-The last published readers passed 42 guide and 16 paired layouts, 38 exact
-downloads and static checks over 476 pages / 84,550 links. The newly added
-cost/Core guides need their publication reader checks. These are selected
+The last published readers passed 54 guide and 16 paired layouts, 50 exact
+downloads and static checks over 478 pages / 84,922 links. The new accounting
+guide and fresh controlled receipt need their publication reader checks. These are selected
 Chromium/static checks, not a complete accessibility or cross-engine audit.
 Continue the current journal/replay/cost step above after the next publication.
 
