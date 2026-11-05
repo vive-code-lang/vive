@@ -1,12 +1,16 @@
 """Synthetic accessor receipt controls; no compiler or runtime qualification."""
 from copy import deepcopy
 from importlib import import_module
+import io
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
 e = import_module('surface.tests.host-ordering.algorithm.accessor_evidence')
+runner = import_module('surface.tests.host-ordering.algorithm.run_accessors')
 provider_fixture = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, OLD, BEHAVIOR = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -202,6 +206,41 @@ class HostAccessorReceiver(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError): self.validate(data)
         with self.assertRaises(ValueError): e.decode('{"status":"failed","status":"passed"}')
 
+    def test_equal_content_symlink_substitution_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); original = root / 'original'; link = root / 'link'
+            original.write_text('same bytes'); link.symlink_to(original.name)
+            self.assertEqual(runner.read_regular(original), 'same bytes')
+            with self.assertRaises(ValueError): runner.read_regular(link)
+
+    def test_failure_keeps_partial_streams_even_if_protection_capture_fails(self):
+        initial = runner.implementation_state()
+        def process(argv, **kwargs):
+            args = list(map(str, argv))
+            if args[0] != 'git': raise subprocess.TimeoutExpired(args, 180, output='partial actor stdout', stderr='partial actor stderr')
+            request = args[1:]
+            if request == ['rev-parse', 'HEAD']: text = REVISION + '\n'
+            elif request[:2] == ['rev-parse', '--verify']: text = BUILD + '\n'
+            elif request[0] in ('status', 'diff'): text = ''
+            elif request[0] == 'check-ignore': text = request[1] + '\n'
+            elif request[0] == 'show': text = e.frozen(request[1].split(':', 1)[1])
+            else: text = OBJECTS[request[1].split(':', 1)[1]] + '\n'
+            return subprocess.CompletedProcess(args, 0, stdout=text, stderr='')
+        with tempfile.TemporaryDirectory(prefix='accessor-failure-', dir=e.ROOT / '.local') as temporary:
+            output = Path(temporary) / 'receipt'
+            argv = ['run_accessors.py', '--lake', '/test/lake', '--rustc', '/test/rustc', '--core-tools-built-from', BUILD, '--artifacts', str(output)]
+            with (
+                patch.object(runner, 'run_process', side_effect=process),
+                patch.object(runner, 'implementation_state', side_effect=[initial, initial, ValueError('post-failure capture failed')]),
+                patch.object(runner.shutil, 'which', side_effect=lambda value: '/test/' + Path(value).name),
+                patch.dict(runner.os.environ, {}, clear=True), patch('sys.argv', argv), patch('sys.stderr', io.StringIO()),
+            ):
+                self.assertEqual(runner.main(), 1)
+            report = json.loads((output / 'report.json').read_text()); actor = report['commands'][0]
+            self.assertEqual(report['status'], 'failed'); self.assertEqual(len(report['commands']), 1)
+            self.assertEqual((actor['stdout'], actor['stderr']), ('partial actor stdout', 'partial actor stderr'))
+            self.assertEqual(actor['outcome'], 'TimeoutExpired'); self.assertIn('capture failed', actor['protected_after_error'])
+            self.assertFalse(report['source_execution'])
 
 
 if __name__ == '__main__': unittest.main()
