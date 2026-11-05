@@ -1,0 +1,232 @@
+{
+  "status": "informed-authored-unrun",
+  "classification": "admitted-wrong-translation-sensitivity-control",
+  "main_frozen_packet_unchanged": true,
+  "independent_preimplementation_holdout": false,
+  "entry": "run",
+  "provider": {
+    "bytes": [
+      2,
+      3,
+      5
+    ],
+    "open_refused": false,
+    "open_code": 0,
+    "read_error_at": 0,
+    "read_code": 0,
+    "close_refused": false,
+    "close_code": 0
+  },
+  "native_observer_macro": "VIVE_OBSERVER_REPORT",
+  "native_abi": {
+    "inputs": 3,
+    "outputs": 3,
+    "input_types": [
+      "uint64_t",
+      "uint64_t",
+      "uint64_t"
+    ],
+    "output_types": [
+      "uint64_t *",
+      "uint64_t *",
+      "uint64_t *"
+    ]
+  },
+  "require_actual_admission_before_scoring": true,
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false
+  },
+  "format": "count-resource-core-latch-counterfeit-1",
+  "id": "CF-CORE-LATCH",
+  "seed": {
+    "path": "surface/tests/resources/count-iteration/legacy/observations.json",
+    "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "id": "three-reads",
+    "exact_object": "seed-row.json",
+    "original_inputs": [
+      3,
+      0,
+      0
+    ],
+    "change": "Only the public bound changes from3 to2; all seven provider controls and byte tape are unchanged.",
+    "in_original75": false,
+    "why_separate": "The frozen [2,0,0] row is close-error-zero, whose close refusal masks the numeric sum. It is not reused or modified."
+  },
+  "inputs": [
+    2,
+    0,
+    0
+  ],
+  "native_argv": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    2,
+    3,
+    5
+  ],
+  "source": {
+    "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+    "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "unchanged": true
+  },
+  "mutation": {
+    "layer": "fresh Source-emitted Core",
+    "entry": "surface_export",
+    "style": "shared",
+    "actual_receipt_unit": "legacy-candidate-run-shared",
+    "anchors": "anchors.json",
+    "before": "b5:\n  add v10 v10 1\n  le v10 3 else b1\n  jump b3\n",
+    "after": "b5:\n  add v10 v10 2\n  le v10 3 else b1\n  jump b3\n",
+    "expected_occurrences": 1
+  },
+  "baseline": {
+    "public": {
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "fault": null
+    },
+    "Reference": {
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "fault": null
+    },
+    "native_observer": {
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "outputs_before": [
+        91,
+        92,
+        93
+      ],
+      "outputs_after": [
+        0,
+        5,
+        0
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "read:ok:3",
+        "close:ok"
+      ],
+      "acquisitions": 1,
+      "read_attempts": 2,
+      "close_attempts": 1,
+      "finalizations": 1,
+      "live": 0,
+      "physical": {
+        "live_before_open": 0,
+        "live_after_open": 1,
+        "live_at_each_read": [
+          1,
+          1
+        ],
+        "live_before_close": 1,
+        "live_after_close": 0,
+        "read_and_close_use_exact_opened_file": true,
+        "logical_native_token": 1
+      }
+    }
+  },
+  "counterfeit": {
+    "public": {
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "fault": null
+    },
+    "Reference": {
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "fault": null
+    },
+    "native_observer": {
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "outputs_before": [
+        91,
+        92,
+        93
+      ],
+      "outputs_after": [
+        0,
+        2,
+        0
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "close:ok"
+      ],
+      "acquisitions": 1,
+      "read_attempts": 1,
+      "close_attempts": 1,
+      "finalizations": 1,
+      "live": 0,
+      "physical": {
+        "live_before_open": 0,
+        "live_after_open": 1,
+        "live_at_each_read": [
+          1
+        ],
+        "live_before_close": 1,
+        "live_after_close": 0,
+        "read_and_close_use_exact_opened_file": true,
+        "logical_native_token": 1
+      }
+    }
+  },
+  "intended_admission": {
+    "Source": "unchanged baseline only",
+    "Core": "checked both products",
+    "status": "unrun prediction"
+  },
+  "reason": "Baseline i0 reads2, increments to1; i1 reads3, increments to2;2<2 is false, yielding5. Stride2 reads2 at i0, increments directly to2, passes Count<=3, then2<2 is false. It returns2 after one read. No second iteration or index4 is reached, so the retained numeric-domain guard does not trap.",
+  "success_criterion": "Bind the baseline product to a real Source emission; strict anchors must match before changing exactly one increment literal. Admit both Core products and preserve their exact ABI/provider declarations. Both Reference/native observations must equal their corresponding hand-authored literals; merely failing admission or producing any different output is insufficient."
+}

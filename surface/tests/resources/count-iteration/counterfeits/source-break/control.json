@@ -1,0 +1,228 @@
+{
+  "status": "informed-authored-unrun",
+  "classification": "admitted-wrong-program-sensitivity-control",
+  "main_frozen_packet_unchanged": true,
+  "independent_preimplementation_holdout": false,
+  "entry": "run",
+  "provider": {
+    "bytes": [
+      2,
+      3,
+      5
+    ],
+    "open_refused": false,
+    "open_code": 0,
+    "read_error_at": 0,
+    "read_code": 0,
+    "close_refused": false,
+    "close_code": 0
+  },
+  "native_observer_macro": "VIVE_OBSERVER_REPORT",
+  "native_abi": {
+    "inputs": 3,
+    "outputs": 3,
+    "input_types": [
+      "uint64_t",
+      "uint64_t",
+      "uint64_t"
+    ],
+    "output_types": [
+      "uint64_t *",
+      "uint64_t *",
+      "uint64_t *"
+    ]
+  },
+  "require_actual_admission_before_scoring": true,
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false
+  },
+  "format": "count-resource-source-break-counterfeit-1",
+  "id": "CF-SOURCE-BREAK",
+  "mutation": {
+    "layer": "Source",
+    "base": {
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551"
+    },
+    "candidate": "candidate.vive",
+    "before": "    if mode == 3 && i == 1 { break; }\n",
+    "after": "    if mode == 3 && i == 1 { total = total + Total(v); break; }\n",
+    "expected_occurrences": 1,
+    "source_line": 27,
+    "scope": "scan retained edit helper"
+  },
+  "frozen_row": {
+    "path": "surface/tests/resources/count-iteration/legacy/observations.json",
+    "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "id": "break-preserves-reader",
+    "exact_object": "frozen-row.json"
+  },
+  "inputs": [
+    3,
+    3,
+    0
+  ],
+  "native_argv": [
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    2,
+    3,
+    5
+  ],
+  "baseline": {
+    "public": {
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "fault": null
+    },
+    "Reference": {
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "fault": null
+    },
+    "native_observer": {
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0
+      ],
+      "outputs_before": [
+        91,
+        92,
+        93
+      ],
+      "outputs_after": [
+        0,
+        2,
+        0
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "read:ok:3",
+        "close:ok"
+      ],
+      "acquisitions": 1,
+      "read_attempts": 2,
+      "close_attempts": 1,
+      "finalizations": 1,
+      "live": 0,
+      "physical": {
+        "live_before_open": 0,
+        "live_after_open": 1,
+        "live_at_each_read": [
+          1,
+          1
+        ],
+        "live_before_close": 1,
+        "live_after_close": 0,
+        "read_and_close_use_exact_opened_file": true,
+        "logical_native_token": 1
+      }
+    }
+  },
+  "counterfeit": {
+    "public": {
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "fault": null
+    },
+    "Reference": {
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "fault": null
+    },
+    "native_observer": {
+      "ok": true,
+      "words": [
+        0,
+        5,
+        0
+      ],
+      "outputs_before": [
+        91,
+        92,
+        93
+      ],
+      "outputs_after": [
+        0,
+        5,
+        0
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "read:ok:3",
+        "close:ok"
+      ],
+      "acquisitions": 1,
+      "read_attempts": 2,
+      "close_attempts": 1,
+      "finalizations": 1,
+      "live": 0,
+      "physical": {
+        "live_before_open": 0,
+        "live_after_open": 1,
+        "live_at_each_read": [
+          1,
+          1
+        ],
+        "live_before_close": 1,
+        "live_after_close": 0,
+        "read_and_close_use_exact_opened_file": true,
+        "logical_native_token": 1
+      }
+    }
+  },
+  "intended_admission": {
+    "Source": "checked",
+    "Core": "checked",
+    "status": "unrun prediction"
+  },
+  "intended_styles": [
+    "inline",
+    "shared"
+  ],
+  "reason": "At i0 the existing addition includes2. At i1 the next read supplies3 before the break. The counterfeit adds3 before taking the same break, so2 becomes5 without any extra read, custody change or range trap.",
+  "success_criterion": "Actual Source and Core must admit, Reference/native must match the literal counterfeit answer and differ from the exact original frozen answer, with the full original two-read/one-close observer trace unchanged. A refusal, crash, timeout, Fault or modeled trap is not a passing sensitivity control."
+}

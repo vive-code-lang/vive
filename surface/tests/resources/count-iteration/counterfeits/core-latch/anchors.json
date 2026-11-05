@@ -1,0 +1,42 @@
+{
+  "format": "count-resource-latch-strict-anchors-1",
+  "status": "predeclared-unrun",
+  "binding": "Use the actual sealed runtime01 legacy-candidate-run-shared Source product at the reviewed Source revision. The historical development product below supplied structural names only, never expected client answers.",
+  "Source_revision": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+  "actual_Core_build": "a603557438004418a81ffba1eeaae8262180434d",
+  "historical_anchor_evidence": {
+    "path": ".local/object-model-research/count-resource-native-development-01/legacy-run-shared/generated.vive",
+    "source_base": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+    "status": "prior uncommitted development product, not the mutation target or a fresh receiver receipt",
+    "lowering_review": "Git diff of surface/compiler/lowering.py from024f todf1622 is empty; actual fresh anchor matching remains mandatory."
+  },
+  "exact_procedure_header": "proc surface_fn_3 in v2:Reader v3:word v4:word v5:word v0:word v1:word ok v2 v3 v4 v5 v0 v1 err v2 v3 v4 v5 v0 v1",
+  "expected_header_occurrences": 1,
+  "expected_complete_before_block": "b5:\n  add v10 v10 1\n  le v10 3 else b1\n  jump b3\n",
+  "expected_complete_after_block": "b5:\n  add v10 v10 2\n  le v10 3 else b1\n  jump b3\n",
+  "expected_block_occurrences_in_whole_product": 1,
+  "expected_latch_instruction_occurrences_in_whole_product": 1,
+  "required_same_procedure_fragments": [
+    "  set v13 v6\n  le v13 3 else b1\n  set v10 0\n  jump b3\n",
+    "b3:\n  lt v10 v13 -> b4 b6\n",
+    "b19:\n  jump b5\n",
+    "b54:\n  jump b5\n",
+    "b6:\n  le v9 255 else b1\n  set v0 0\n  set v1 v9\n  jump b2\n"
+  ],
+  "mapping": {
+    "Source_source": "source.vive",
+    "for_line": 22,
+    "for_column": 3,
+    "latch_add_line_must_map_to": [
+      22,
+      3
+    ],
+    "range_guard_line_must_map_to": [
+      22,
+      3
+    ]
+  },
+  "allowed_mutation": "Replace the one literal add stride1 by2. No insertion/deletion or edits to labels, CFG edges, guard cap/trap target, owner operations, entry/exit masks, provider imports, public wrapper or Source map. Line count is unchanged.",
+  "fail_closed": "If any expected complete anchor, occurrence count or Source map identity differs, stop and record a new binding review. Do not guess a different slot/label or change expected client answers after observing output.",
+  "fresh_layout": "Reproduce the original native/unit and provider/tree relative layout in a fresh ignored artifact root; place baseline and counterfeit Core files in the same directory so their relative imports stay byte-identical. Do not write into the sealed runtime01 artifacts."
+}

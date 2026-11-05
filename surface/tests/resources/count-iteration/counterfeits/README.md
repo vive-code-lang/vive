@@ -1,0 +1,36 @@
+# Informed wrong-program controls
+
+These inputs were authored after implementation and before their executions.
+They test whether the qualification detects two specific admitted wrong programs;
+they neither amend the original 75 histories / 45 refusals nor establish general
+mutation coverage. No counterfeit execution is claimed by this freeze.
+
+| Control | Correct outcome | Required wrong outcome |
+| --- | --- | --- |
+| [Source break policy](source-break/control.json), input `[3,3,0]` | `Ok(2)`, two reads, one close | `Ok(5)`, the same two reads and one close |
+| [Core latch stride](core-latch/control.json), input `[2,0,0]` | `Ok(5)`, two reads, one close | `Ok(2)`, one read and one close |
+
+The Source change adds the already-read value before the existing break. Its
+literal frozen row and complete Source copy are retained. The Core change advances
+the induction slot by two instead of one, preserving the range guard and owner
+operations. Its separate success-provider row is informed; the original row with
+those input words had a close refusal that concealed the sum.
+
+Reuse only the selected sealed primary at Source `df1622d50` / actual Core build
+`a60355743`, with its complete provider closure and real-file observer. Bind fresh
+Source emissions and checked APIs for the Source change; admit and snapshot both
+the reused Core baseline and its exact one-instruction mutant. The actual shared
+procedure has the `private ` prefix before the header recorded in the
+[strict anchors](core-latch/anchors.json). Match that complete line deliberately.
+If the product or mapping differs, stop for a new binding review.
+
+Both Source call styles and the shared Core baseline/mutant need actual Reference
+and native observations. A crash, refusal, Fault, arbitrary mismatch or skipped
+stage is not a detected counterfeit. Require the exact literal wrong observation
+and rejection by the correct observation, including caller places, events,
+counters and physical-file identity. Keep Source checks, Core admission, ABI,
+import-only Reference projections and last-consumer retirement explicit.
+
+The [immediate payload-guard assertion](../first_guard.py) is a separate structural
+check of retained products. Neither it nor these two controls proves arbitrary
+translation correctness, cleanup, general resources, speed, size or agent costs.
