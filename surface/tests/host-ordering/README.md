@@ -23,7 +23,12 @@ through successful tag/value results.
 admission preflights (seven/thirteen procedures). The
 [input-only Reference observer](HostReference.lean) typechecks. Its input tape
 contains only identifiers, procedures and host values; expected answers stay
-with the receiver. No host program has executed for these new controls yet.
+with the receiver. The [Core-only receipt](../../../docs/research/results/host-ordering/core.json.gz)
+now passes 36 ordering, twelve direct-provider and twelve checked-capture
+Reference observations at `0c76589f6`, using actually refreshed Core tools from
+`27a5641a3`. All three providers pass checking and authored declaration masks.
+Seven receipt-corruption groups pass ordinary and optimized Python. Native
+Rust and Source execution remain unrun.
 The first capture authoring attempt used a bare empty `err`; Core rejected it
 before execution. The corrected `err -` preserves the existing header rule and
 all frozen values/exit predictions.
@@ -34,3 +39,17 @@ explicit host projection/lifetime obligations. Only then freeze actual Source
 forms, guards, helper forwarding and rejection behavior. These controls alone
 add no Source capability, lifetime/purity theorem, sortedness guarantee,
 performance result or whole-agent token result.
+
+Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
+output directory:
+
+```sh
+.venv/bin/python surface/tests/host-ordering/check_core.py \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --artifacts .local/host-ordering-core
+```
+
+The [native ABI plan](native-plan.json) is separately frozen before its receiver:
+thirteen exports, two Rust optimization modes and 120 observations are planned,
+not a passing result. Direct false tuples retain error fields; optional capture
+outputs retain their distinct public publication rule.

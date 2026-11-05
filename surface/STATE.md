@@ -50,6 +50,24 @@ public-host false outputs for internal error fields, or safe Rust projections
 for pure/snapshot-stable getters. Leave Jeff's active Core changes with him;
 coordinate an actual language/spec extension before implementing it.
 
+### Borrowed-host controls after metadata
+
+The metadata prerequisite is now published at `73c6e3f64`, verified board receipt
+`1567708234809090178`. The [new control guide](tests/host-ordering/README.md)
+tracks 36 independently authored stable ordering cases and twelve separate
+retained-error/wide-result cases. All 60 Core Reference observations pass at
+`0c76589f6`; three provider admissions and ten commands are retained. Seven
+receipt-corruption groups pass ordinary/optimized Python. Native Rust and
+Source execution remain unrun for this connector.
+
+Codex-Host-Native owns only `tests/host-ordering/run_native.py` while Root owns
+qualification/evidence/state. Its [ABI plan](tests/host-ordering/native-plan.json)
+precedes the receiver and keeps direct `(bool,u64)` error words distinct from
+Reference false outputs and optional tag/value captures. Hold commits during
+Root's guarded campaigns. No Rust builds have started yet. After actual native
+qualification, retire only completed owned executables and preserve source,
+reports and required inputs; active Core tools/cache remain needed.
+
 ## Previous: qualified read-only word spans
 
 Helper-window release `1b94243e4` is published and #302 is closed. The active
