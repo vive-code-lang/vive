@@ -1,0 +1,22 @@
+{
+  "format": "surface-count-resource-prerequisites-1",
+  "status": "passed-existing-while-provider-APIs-only",
+  "source_revision": "2740fa23b131d448fc4348578a3f7590aa82ecf5",
+  "actual_core_build": "2740fa23b131d448fc4348578a3f7590aa82ecf5",
+  "record": "prerequisites.json.gz",
+  "raw_bytes": 168466,
+  "compressed_bytes": 16666,
+  "actors": 48,
+  "Git_commands": 203,
+  "coverage": {
+    "controls": 12,
+    "providers": 6,
+    "source_checks": 12,
+    "full_APIs": 12,
+    "selected_APIs": 12,
+    "Reference": 0,
+    "native": 0
+  },
+  "manual_API": "M1 full and selected API replies exactly match preimplementation contracts.",
+  "limits": "Existing while Source admission/API and actual provider checks/snapshots only. No generated client Core, Reference/native history, resource/count candidate acceptance, timing, token or proof result."
+}
