@@ -1,0 +1,284 @@
+{
+  "format": "host-ordering-behavior-1",
+  "status": "literal-behavior-freeze-before-host-ordering-receiver",
+  "provenance": "Informed by prior source inspection of the existing Core ordering algorithm and independent oracle design. These expected decisions were authored manually from exact-prefix and uniform-relative-direction semantics, without executing Core, the retained Python/Rust oracle or a native host program. This is not blinded evidence or a Source syntax/admission freeze.",
+  "sources": {
+    "intake_revision": "122bed27952f9848b63f154dca33e9714ff219ac",
+    "core_procedure": "core/bench/defradb-ordering/host.vive:ordering_host",
+    "core_host_migration": "783c0d500be2ef0e769f42051193913746fb0e98",
+    "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "rust_helper": "crates/query/src/planner/index_selection/conditions.rs:can_be_ordered_by_index",
+    "research": "docs/research/host-ordering-contracts.md"
+  },
+  "interpretation": {
+    "expected_ok": "Ordinary Core execution success; true even when code zero rejects index ordering.",
+    "codes": {"0": "ineligible", "1": "forward", "2": "reverse"},
+    "comparison": "A nonempty requested order must be an exact prefix of index names. Each requested path has exactly one segment. All paired descending-flag differences must agree.",
+    "strings": "Exact strings, including empty strings, dots, embedded NUL and Unicode spelling; no normalization, case folding, path splitting or deduplication.",
+    "extra_index_fields": "An index suffix beyond the requested order is ignored.",
+    "source_outcomes": null,
+    "source_spelling": null,
+    "source_status": "unfrozen"
+  },
+  "adapter_premises": [
+    "The provider implements the declared Order, Condition, Index and IndexField projections for the offered input snapshot.",
+    "Borrowed backing is initialized and remains alive for the synchronous call; input projections remain stable and the host/provider does not mutate that offered snapshot during the call.",
+    "Rust borrow checking alone does not certify getter purity or rule out interior mutation; supplied field-only projections need their own review.",
+    "Interpreting eligibility as a guarantee about database traversal additionally requires actual index/schema coherence, snapshot validity and physical index-order premises. This corpus and the Index record type do not establish them."
+  ],
+  "limits": "Thirty-six stable, well-shaped valid host inputs with ordinary successful decision codes only. No structural-refusal, error-payload, Fault, domain-trap, Source/native execution, lifetime proof, getter-purity proof, Sorted promise, performance or token-efficiency evidence is claimed. Separate providers and contracts must freeze refusal/error/trap observations.",
+  "cases": [
+    {
+      "id": "empty-both",
+      "order": {"conditions": []},
+      "index": {"fields": []},
+      "expected": {"ok": true, "code": 0},
+      "reason": "An empty requested order is ineligible."
+    },
+    {
+      "id": "empty-order-nonempty-index",
+      "order": {"conditions": []},
+      "index": {"fields": [{"name": "a", "desc": true}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Having an index does not make an empty request eligible."
+    },
+    {
+      "id": "missing-index-fields",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": []},
+      "expected": {"ok": true, "code": 0},
+      "reason": "The request is longer than the empty index; this is a decision, not structural refusal."
+    },
+    {
+      "id": "order-longer-than-index",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "A matching first field cannot supply the missing second field."
+    },
+    {
+      "id": "empty-requested-path",
+      "order": {"conditions": [{"fields": [], "desc": false}]},
+      "index": {"fields": [{"name": "", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "An empty path is not the one-segment empty-name path."
+    },
+    {
+      "id": "nested-requested-path",
+      "order": {"conditions": [{"fields": ["a", "b"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Matching a nested path's first segment is insufficient."
+    },
+    {
+      "id": "one-ascending-forward",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Names and ascending directions match."
+    },
+    {
+      "id": "ascending-request-descending-index",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": true}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "The single matched field has opposite directions."
+    },
+    {
+      "id": "one-descending-forward",
+      "order": {"conditions": [{"fields": ["a"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": true}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Matching descending directions still mean forward traversal."
+    },
+    {
+      "id": "descending-request-ascending-index",
+      "order": {"conditions": [{"fields": ["a"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "The opposite orientation also requires reverse traversal."
+    },
+    {
+      "id": "mixed-absolute-directions-forward",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": true}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Each paired direction matches although absolute directions differ by field."
+    },
+    {
+      "id": "mixed-absolute-directions-reverse",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": true}, {"name": "b", "desc": false}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "Both pairs have the same opposite relative orientation."
+    },
+    {
+      "id": "three-field-uniform-forward",
+      "order": {"conditions": [{"fields": ["a"], "desc": true}, {"fields": ["b"], "desc": false}, {"fields": ["c"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": true}, {"name": "b", "desc": false}, {"name": "c", "desc": true}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "All three relative orientations match."
+    },
+    {
+      "id": "three-field-uniform-reverse",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": false}, {"fields": ["c"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": true}, {"name": "b", "desc": true}, {"name": "c", "desc": true}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "All three relative orientations are opposite."
+    },
+    {
+      "id": "mixed-relative-polarity",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": true}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "One pair matches and the other is opposite."
+    },
+    {
+      "id": "late-relative-polarity-mismatch",
+      "order": {"conditions": [{"fields": ["a"], "desc": true}, {"fields": ["b"], "desc": false}, {"fields": ["c"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": true}, {"name": "c", "desc": true}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "The final matching pair breaks the first two pairs' opposite polarity."
+    },
+    {
+      "id": "first-name-missing",
+      "order": {"conditions": [{"fields": ["z"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "The requested name does not match the index's first field."
+    },
+    {
+      "id": "late-name-mismatch",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": true}, {"fields": ["c"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": true}, {"name": "z", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "A matching prefix cannot hide the last name mismatch."
+    },
+    {
+      "id": "forward-ignores-index-suffix",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "z", "desc": true}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "An unrequested index suffix contributes neither a name nor a direction constraint."
+    },
+    {
+      "id": "reverse-ignores-index-suffix",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": true}, {"name": "b", "desc": false}, {"name": "z", "desc": false}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "The requested pairs are uniformly opposite; the extra field is ignored."
+    },
+    {
+      "id": "duplicate-names-forward",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["a"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "a", "desc": true}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Repeated names retain their positional direction comparisons."
+    },
+    {
+      "id": "duplicate-names-reverse",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["a"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": true}, {"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "Both occurrences have opposite directions; duplicates are not removed."
+    },
+    {
+      "id": "duplicate-name-second-position-mismatch",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Finding the first duplicate somewhere in the index does not satisfy the second position."
+    },
+    {
+      "id": "duplicate-name-mixed-polarity",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "a", "desc": true}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Equal names do not remove the requirement for uniform relative directions."
+    },
+    {
+      "id": "empty-name-one-segment-match",
+      "order": {"conditions": [{"fields": [""], "desc": false}]},
+      "index": {"fields": [{"name": "", "desc": false}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "A one-segment path containing an empty string exactly matches that field name."
+    },
+    {
+      "id": "empty-name-mismatch",
+      "order": {"conditions": [{"fields": [""], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "An empty name is a distinct string rather than an absent or wildcard field."
+    },
+    {
+      "id": "dotted-single-segment-match",
+      "order": {"conditions": [{"fields": ["a.b"], "desc": false}]},
+      "index": {"fields": [{"name": "a.b", "desc": false}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "A dot inside one string does not create a nested path."
+    },
+    {
+      "id": "dotted-name-not-first-component",
+      "order": {"conditions": [{"fields": ["a.b"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Exact equality does not split or truncate a dotted field name."
+    },
+    {
+      "id": "nested-path-not-dotted-field",
+      "order": {"conditions": [{"fields": ["a", "b"], "desc": false}]},
+      "index": {"fields": [{"name": "a.b", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Joining two path segments cannot turn a nested path into an eligible simple field."
+    },
+    {
+      "id": "embedded-nul-exact-match",
+      "order": {"conditions": [{"fields": ["a\u0000b"], "desc": false}]},
+      "index": {"fields": [{"name": "a\u0000b", "desc": false}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Embedded NUL is part of the exact string."
+    },
+    {
+      "id": "embedded-nul-late-mismatch",
+      "order": {"conditions": [{"fields": ["a\u0000b"], "desc": false}]},
+      "index": {"fields": [{"name": "a\u0000c", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Different suffixes after NUL must not compare equal as C-string prefixes."
+    },
+    {
+      "id": "composed-unicode-exact-reverse",
+      "order": {"conditions": [{"fields": ["\u00e9"], "desc": false}]},
+      "index": {"fields": [{"name": "\u00e9", "desc": true}]},
+      "expected": {"ok": true, "code": 2},
+      "reason": "Identical composed strings with opposite directions require reverse traversal."
+    },
+    {
+      "id": "decomposed-unicode-exact-forward",
+      "order": {"conditions": [{"fields": ["e\u0301"], "desc": false}]},
+      "index": {"fields": [{"name": "e\u0301", "desc": false}]},
+      "expected": {"ok": true, "code": 1},
+      "reason": "Identical decomposed strings match without requiring normalization."
+    },
+    {
+      "id": "composed-decomposed-unicode-mismatch",
+      "order": {"conditions": [{"fields": ["\u00e9"], "desc": false}]},
+      "index": {"fields": [{"name": "e\u0301", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Canonically equivalent Unicode spellings remain distinct exact strings."
+    },
+    {
+      "id": "case-sensitive-name-mismatch",
+      "order": {"conditions": [{"fields": ["A"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "Name comparison does not fold letter case."
+    },
+    {
+      "id": "late-nested-path-rejection",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}, {"fields": ["b", "c"], "desc": true}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "b", "desc": true}]},
+      "expected": {"ok": true, "code": 0},
+      "reason": "A valid first pair cannot hide the second path's additional segment."
+    }
+  ]
+}
