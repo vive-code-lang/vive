@@ -20,44 +20,45 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: count loops qualified; D89 reconciliation in progress
+## Current: count loops qualified at Core C100; resource composition next
 
-The count implementation and independent qualification are saved. Feature
-`179578946` implements S-ITER-001; the complete run at Source `376cc4d51` and
-actual Core build `179578946` passes 60 frozen histories, 240 Reference and
-480 native observations, 37 refusals, 1,064 actors and 6,402 Git operations.
-Independent review checks every raw result/API/ABI/source closure, observer,
-map, physical file and retirement. All 80 binaries were retired, recovering
-297,394,176 allocated bytes. Three retained/corruption groups pass normal/-O.
+S-ITER-001 is implemented at `179578946`. A separate complete replay at Source
+`9c49a7393` / actual Core build `0e10d74fa` passes 60 frozen histories,
+240 Reference / 480 native observations, 80 Rust builds and 37 refusals:
+1,064 actors and 6,402 Git operations. All 80 binaries were retired, recovering
+297,394,176 allocated bytes. Six receipt/corruption groups pass normal/-O across
+this run and the preserved earlier Source `376cc4d51` / Core `179578946` run.
 [Guide and exact evidence](tests/count-iteration/README.md)
 
-Rust compilation explicitly uses `RUST_MIN_STACK=16777216`. The original
-parser-stack failure, same-input probe, legacy-import prerequisite and division
-fixture correction remain retained separately. Default-stack compilation is
-unqualified; Core issue #304 tracks a bounded-depth remedy. The first failed
-and successful units have byte-identical Core/map/Rust/observer. No literal,
-warning or timeout was weakened. MAX32 tests only entry/first trip; effectful
-endpoint traces, resource/span/failure-scope composition and native proofs remain
-open. No token, speed or deployment-size result follows from this gate.
+Both successful runs explicitly use `RUST_MIN_STACK=16777216`. Default-stack
+compilation remains unqualified; issue #304 tracks the emitted Rust depth limit.
+The first stack failure, same-input probe, legacy-import prerequisite and
+unsupported-division fixture correction remain separate. MAX32 checks entry and
+first trip only. No token, runtime-speed, deployment-size or native-proof result
+follows. Resource/span/failure-scope composition and effectful endpoint traces
+remain open.
 
 The Linux full Python suite passed 1,627 tests with compiler179/receiver277;
-the latest receiver separately passes 12 groups normal/-O. Five development
-public run/build histories additionally pass ten native C observations, with
-all outputs retired. Source JSON uses false/true where the callable word ABI
-uses Bool words. These are distinct transports and evidence scopes.
+the latest receiver separately passes 12 groups normal/-O. Five public run/build
+development histories add ten native C observations with all outputs retired.
+Source JSON Bool and callable word Bool remain distinct transports.
 
-Jeff's `0e10d74fa` was pulled after the local qualification guard released.
-Paired D89/C100 reviews Core `a932be806` and 786 paths. Borrowed variant cases,
-generic buffer-copy helpers and difference-query fixes require fresh tools and
-an affected Source integration replay. The new Core build is in progress. Do
-not relabel the completed 376/Core179 receipt as a current-Core run. No local
-HEAD/source guard is active yet; Root owns archive, paired readers and replay.
-Preserve peer work and coordinate subsequent shared-interface changes.
+After the run sealed and its process exited, Root merged the newer optimizer
+and development-tool commits through `a1715f28e`, preserving both histories at
+`f48880f28`. Fresh tools and focused optimizer checks pass there. This intake is
+separate from the recorded count replay; neither old receipt is relabeled.
+Paired D89/C100 retains reviewed Core `a932be806` and its 786-path inventory.
+Jeff's macOS runner and historical-replay fixes through `9664c50fe` are also
+merged at `87140cbefe`. Focused process/accounting and retained-binding checks
+pass normal/-O; historical validators run with their original Git-bound Python.
 
-Next freeze ordinary single-owner count composition with observable endpoint,
-error and cleanup histories, then implement it. Keep failure scopes a separate
-stage, preserve all resource profiles including SSH, and preregister intentional
-admission changes rather than silently editing historical negative expectations.
+No local HEAD/source hold is active. Root owns evidence, paired readers and
+publication. Next freeze the independently authored ordinary single-owner count
+packet before implementation. It covers endpoint effects, ordinary error zero,
+both errors, malformed payloads, nested targets and zero-trip cleanup; failure
+scopes remain a separate stage. Preserve all resource profiles including SSH,
+original negative packets and explicit capability migrations. Acquisition checks
+must cover transitive helpers inside an active loop even with no live owner.
 The minimum 2× source/whole-agent gate remains open. Continue after publication.
 
 ## Previous: private projection groups pass finite native replay

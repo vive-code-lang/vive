@@ -16,6 +16,16 @@ Surface retains its ordinary outcome masks, declaration visibility and host
 ABI. A Core provider can use these operations internally. Surface has no
 borrowed-variant payload connector.
 
+Evidence follow-up: the unchanged S-ITER-001 contract now has a separate
+Source `9c49a7393` / actual Core `0e10d74fa` replay: 60 frozen histories,
+240 Reference / 480 native observations, 80 Rust builds and 37 refusals.
+All 80 binaries were retired. The earlier Source `376cc4d51` / Core `179578946`
+receipt and first failures remain separate. The explicit 16 MiB compiler-thread
+stack setting is part of both successful envelopes; default-stack compilation,
+resource composition, native refinement and efficiency gates remain open.
+Both references now link the finite scope. This is an evidence update with no
+new grammar, custody rule, ABI, Core implementation or contract revision.
+
 ## 0.1-draft.88 - checked serial count iteration
 
 Contract 99 adds S-ITER-001: `for i in 0..endpoint { body }` captures and guards

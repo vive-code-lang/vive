@@ -4,18 +4,25 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-The next concrete body-composition slice is checked serial count iteration
-(S-ITER-001), with [independent semantics](tests/count-iteration/CONTRACT.md)
-frozen at `d577ad32a` and an explicit supported-arithmetic fixture correction
-at `5786c00c5`. Existing-while controls pass 21 admission/API commands. Implement
-and qualify captured bounds, deferred exact nominal domains, immutable index
-bindings and a dedicated continue latch before any source-cost experiment.
-Run the sixty supported histories and thirty-five refusals through actual
-Surface/Core/native paths, preserving the three deferred division predictions.
-Count comparisons grant no host-storage bounds. Resource/span/failure-scope
-composition and effectful endpoint trace witnesses require separate contracts.
-This is a development syntax addition, not a production freeze or predicted
-2× result. The previous negative complete-cost evidence remains below.
+Checked serial count iteration (S-ITER-001) is implemented and
+[qualified on a finite independent corpus](tests/count-iteration/README.md).
+The separate Source `9c49a7393` / actual Core `0e10d74fa` replay passes 60
+histories, 240 Reference / 480 native observations and 37 refusals. Its explicit
+Rust compiler-thread setting and first failures remain recorded; default-stack
+compilation is still open in #304. These results are functional evidence, not
+source-cost, runtime-speed or deployment-size acceptance.
+
+Next compose count loops with ordinary synchronous resource custody. Freeze
+independent candidate/while sources, observable endpoint and cleanup histories,
+and genuine custody/profile refusals before changing admission. Keep exact entry
+custody across continuing endpoints/backedges/break/continue, separate terminal
+function returns from zero-trip exits, and check transitive acquiring helpers
+inside active loops even when the entry owner tuple is empty. Preregister safe
+admission migrations instead of rewriting the old negative packet. Start with
+one ordinary owner and explicit terminal; failure scopes are separately gated.
+General resource profiles, including SSH, remain required. Count comparisons
+still grant no host-storage validity, stability or purity fact. Follow with
+matched complete-source and held-out agent accounting; 2× remains a minimum.
 
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls

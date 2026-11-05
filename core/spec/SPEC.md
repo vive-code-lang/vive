@@ -20,8 +20,13 @@ does not authorize a host-storage access: the called accessor retains its own
 checked bounds and ordinary refusal. Surface excludes resource/failure-scope
 and builtin byte/word mixtures in this initial profile. Existing Core resource,
 storage and theorem boundaries remain unchanged; the source-level increment
-argument does not establish native refinement. The first count-iteration
-implementation checkpoint has no full-flow qualification claim.
+argument does not establish native refinement. A separate
+[finite Source-to-Core replay](../../surface/tests/count-iteration/README.md)
+passes 60 histories, 240 Reference / 480 native observations and 37 refusals at
+Source `9c49a7393` / actual Core build `0e10d74fa`, with an explicit 16 MiB Rust
+compiler-thread stack setting. Default-stack compilation and broader resource
+composition remain open. These recorded pins do not qualify later Core changes
+automatically or expand any theorem's scope.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

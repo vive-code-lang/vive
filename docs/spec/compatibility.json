@@ -4228,14 +4228,16 @@
     },
     "count_iteration": {
       "rule": "S-ITER-001",
-      "status": "development-implementation-full-flow-pending",
+      "status": "finite-scalar-host-full-flow-qualified-at-recorded-pins",
       "corpus": "surface/tests/count-iteration/cases.json",
       "refusals": "surface/tests/count-iteration/rejections.json",
       "correction": "surface/tests/count-iteration/corrections.json",
       "contract": "surface/tests/count-iteration/CONTRACT.md",
       "scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns.",
-      "limits": "No default machine integer, resource/failure-scope/builtin Bytes/Words mixtures, host-storage bound/purity, unrolling, parallelism, generic iterator or native theorem; full-flow and efficiency evidence pending.",
-      "companion_review": "Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
+      "limits": "No default machine integer, resource/failure-scope/builtin Bytes/Words mixtures, host-storage bound/purity, unrolling, parallelism, generic iterator or native theorem; default-stack compilation, effectful endpoint traces and efficiency gates remain open.",
+      "companion_review": "Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
+      "runtime_evidence": "docs/research/results/surface-count-iteration/summary.json",
+      "runtime": "60 histories; 240 Reference/480 native observations;80 Rust builds;37 refusals;Source9c49a7393/actualCore0e10d74fa; explicit RUST_MIN_STACK=16777216. Earlier receipts/failures retain their own pins."
     }
   }
 }

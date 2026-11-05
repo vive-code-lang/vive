@@ -31,9 +31,10 @@ meaning. An index/count comparison never proves host-storage validity.
 
 ## Independent full-flow result
 
-The completed run uses Source `376cc4d51` and actual Core tools built at
-`179578946`. Its entire Core source tree matches that build. These pins precede
-the later D89 Core changes; the receipt is not relabeled as a fresh D89 run.
+The latest completed run uses Source `9c49a7393` and actual Core tools built at
+`0e10d74fa`, following the D89/C100 interface update. Its entire Core source tree
+matches that build. The earlier Source `376cc4d51` / Core `179578946` run remains
+a separate receipt. Newer optimizer-tool commits are not relabeled into either run.
 
 | Gate | Observed scope |
 | --- | --- |
@@ -50,7 +51,8 @@ An independent review restated every literal, reconstructed actor/guard order,
 checked APIs, ABI masks, complete source closures, input-only observers and
 maps, and inspected all 263 retained physical files. The false-count/empty-host
 case returns its ordinary error instead of acquiring an unchecked bounds fact.
-The [exact raw receipt](../../../docs/research/results/surface-count-iteration/runtime.json.gz)
+The [latest exact raw receipt](../../../docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz),
+[earlier receipt](../../../docs/research/results/surface-count-iteration/runtime.json.gz)
 and [scope summary](../../../docs/research/results/surface-count-iteration/summary.json)
 retain the actual inputs, streams, provenance and cleanup records.
 

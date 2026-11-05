@@ -257,8 +257,13 @@ protocol is added. In particular, <code>i &lt; bound</code> establishes no host-
 stability or purity fact; accessor refusal and selected payload guards remain.
 The <a href="../tests/count-iteration/CONTRACT.md">independent contract packet</a> and
 <a href="../tests/count-iteration/CORRECTION.md">explicit fixture correction</a> precede
-implementation. Full-flow qualification is pending at this edition's initial
-implementation checkpoint; no token, speed or size result follows from syntax.</p>
+implementation. The <a href="../tests/count-iteration/README.md">finite full-flow qualification</a>
+records 60 distinct histories, 240 Reference and 480 native observations, and
+37 refusals at Source <code>9c49a7393</code> / actual Core build <code>0e10d74fa</code>. Rust compilation
+uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
+compilation remains unqualified. Earlier receipts and failures retain their own
+pins. Observable effectful endpoints and broader composition remain separately
+gated. No token, speed, deployment-size or native-theorem claim follows.</p>
 <p><strong>Candidate sequence iteration.</strong> <code>for item in values</code> visits a sequence in
 order. <code>view</code> requests read access; <code>edit</code> requests exclusive element access;
 <code>take</code> consumes elements under the sequence's contract. An optional second

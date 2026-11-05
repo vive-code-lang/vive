@@ -297,45 +297,43 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "count-native-qualified-reconcile-D89",
-    "summary": "The finite 376/Core179 count gate passes 1,064 actors, 240 Reference / 480 native observations, 37 refusals and independent audit under the disclosed 16 MiB rustc setting. All 80 binaries were retired. Exact raw and three retained groups are saved. D89/C100 is pulled; fresh tools and interface replay are in progress. Efficiency, default-stack and broader composition remain open.",
+    "status": "count-c100-qualified-freeze-resource-composition",
+    "summary": "Separate Source 9c49a7393 / actual Core 0e10d74fa count replay passes 1,064 actors, 240 Reference / 480 native observations and 37 refusals under the disclosed 16 MiB Rust compiler setting. All 80 binaries retired. Six retained/corruption groups pass normal/-O across the two distinct complete receipts. New optimizer tooling through a1715f28e is merged and separately checked; resource/count fixtures are next to freeze. Efficiency, default-stack and broader composition remain open.",
     "paths": [
-      "surface/compiler/host_schemas.py",
-      "surface/compiler/host_views.py",
-      "surface/compiler/core_calls.py",
+      "surface/compiler/count_iteration.py",
+      "surface/compiler/ownership.py",
       "surface/compiler/checking.py",
       "surface/compiler/modules.py",
       "surface/compiler/lowering.py",
-      "surface/compiler/shared.py",
-      "surface/tools/context.py",
-      "surface/tests/host-ordering/",
-      "surface/tests/component/test_host_source.py",
+      "surface/tests/count-iteration/",
+      "surface/tests/retained_evidence/test_count_iteration_evidence.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
+      "surface/PLAN.md",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish building actual Core0e10 tools and repeat affected Source/Core/native integration with compact atomic checkpoints.",
-      "Update paired refs/readers and publish finite results with verified push receipt; keep historical source/tool pins distinct.",
-      "Freeze independent ordinary-owner count composition before code, preserving old profile history and genuine custody refusals."
+      "Finish paired reader/browser checks and publish focused commits with a verified push receipt.",
+      "Freeze independent ordinary-owner/count and preheader-acquirer cohorts, including explicit representation exclusions, before code.",
+      "Freeze independent ordinary-owner/count sources, literal traces and refusals before code; keep failure scopes separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "published_checkpoint": "a1715f28efc9b4ead803555c01e0c98b170530f2",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
     "qualified_source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
     "reader_validation": {
-      "git_base": "7b573c3fed764620feea97012c6224889a0ef1f6",
-      "guide_layouts": 138,
-      "exact_downloads": 88,
+      "git_base": "b75f5ba30825dffd0c6f1b43edbd35e8916e4072",
+      "guide_layouts": 24,
+      "exact_downloads": 6,
       "paired_spec_layouts": 16,
-      "atlas_pages": 492,
-      "local_links": 87457,
-      "limits": "Selected Chromium light/dark mobile/tablet/desktop and reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage."
+      "atlas_pages": 496,
+      "local_links": 88172,
+      "limits": "Selected Chromium light/dark mobile/tablet/desktop guide and spec reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage."
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -467,7 +465,7 @@
         },
         "full_unit_tests": 499,
         "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
-        "source_cost_gate": "Local factors1.94–2.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
+        "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
         "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
         "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
         "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
@@ -1131,7 +1129,7 @@
       "owner_native": 300,
       "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
       "unit_tests": 715,
-      "measurement": "Resource O2 text replace 4553→4505, keep 4569→4537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
+      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
       "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
     },
     "lazy_scalar_locals": {
@@ -1153,7 +1151,7 @@
       "owner_reference": 100,
       "owner_native": 300,
       "mutation_result": "Core rejects two missing-definition controls; premature result zero remains admitted but loses tag/payload in three cases and is detected by Reference/all native profiles",
-      "measurement": "Eight helper exports: Core 7789→5947 B and C 16905→13121 B; O0 text 80–192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
+      "measurement": "Eight helper exports: Core 7789\u21925947 B and C 16905\u219213121 B; O0 text 80\u2013192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
       "unit_tests": 719
     },
     "slot_budget_regression": {
@@ -1170,7 +1168,7 @@
       "source": "d49f9eaa",
       "contract": "surface/tests/temporary-words/terminal-drops/CONTRACT.md",
       "behavior": "80 Reference/240 native helper-loop and532 Reference/1596 native resource observations pass; not full qualification",
-      "timing": "Warm21-round replacement Core-to-C13.009→11.512ms and preservation14.048→12.578ms; optimized text/files unchanged. Local receipts not yet archived.",
+      "timing": "Warm21-round replacement Core-to-C13.009\u219211.512ms and preservation14.048\u219212.578ms; optimized text/files unchanged. Local receipts not yet archived.",
       "next": "Resume review/qualification only after repairing the earlier output-only slot regression"
     },
     "output_slot_budget_repair": {
@@ -2416,7 +2414,7 @@
       "fresh_core_tools": "vive/nativeC/declarations build passed with Lean4.19.0",
       "profile": "existing retained-owner Surface fixture;24literal cases,not the prospective pin/duty vocabulary",
       "python_optimization": 0,
-      "scope": "Source→Core admission→Reference andnativeO0/O2/sanitizers;await complete report before result claims",
+      "scope": "Source\u2192Core admission\u2192Reference andnativeO0/O2/sanitizers;await complete report before result claims",
       "context": "docs/research/results/value-contracts/retained-native-context.json",
       "receipt": "docs/research/results/value-contracts/retained-native.json.gz",
       "reference_observations": 48,
@@ -3423,6 +3421,11 @@
     "previous_active_work": {
       "status": "projection-joint-and-source-counts-pass-2x-open",
       "summary": "Fresh G/E/K23 passes 115 Reference / 230 native observations at Source eff5 / actual Core 22e66. Exact gated source counts: group 157/159 root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189, below 2x. All 80 new Rust outputs retired. Broader whole-agent target open; prioritize useful composition and required context."
+    },
+    "count_qualification": {
+      "source": "9c49a73937b407134d49b872149c1260254c9dca",
+      "actual_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+      "evidence": "docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3604,7 +3607,7 @@
     "native_strategy_cases": 64,
     "core_admission": "separate runner; not performed by editor",
     "source_revision": "Git blob bytes; compiler/dependency context not bound",
-    "concurrency": "advisory lock among this checkout’s editor instances",
+    "concurrency": "advisory lock among this checkout\u2019s editor instances",
     "implementation_commit": "d0bc24ca1997da4ac5adab5bc555489de76e59d0",
     "native_evidence": "docs/spec/results/surface-edits.json",
     "format_evidence": "docs/spec/results/surface-edit-cost.json",
@@ -5420,14 +5423,14 @@
     "public_abi": "existing scalar word exports"
   },
   "count_iteration": {
-    "status": "finite-native-qualified-current-core-reconciliation",
+    "status": "finite-native-qualified-at-Core-C100",
     "packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
     "correction": "5786c00c523fce38f30f35e211c01bfe0507ea26",
-    "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+    "actual_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
     "effective_histories": 60,
     "original_division_histories_deferred": 3,
     "planned_refusals": 37,
-    "full_flow": "passed-at-376cc4d51-with-Core179",
+    "full_flow": "passed-at-9c49a7393-with-Core0e10",
     "source_costs": "not-run",
     "focused_tests": {
       "normal_and_optimized_groups": 11,
@@ -5462,18 +5465,22 @@
       "limits": "Public JSON Bool transport usesfalse/true; callable word literals stay unchanged. Separate from sealed runtime qualification."
     },
     "reader_validation": {
-      "spec_layouts": 16,
-      "atlas_pages": 494,
-      "local_links": 87806,
+      "git_base": "b75f5ba30825dffd0c6f1b43edbd35e8916e4072",
+      "guide_layouts": 24,
+      "exact_downloads": 6,
+      "paired_spec_layouts": 16,
+      "atlas_pages": 496,
+      "local_links": 88172,
+      "limits": "Selected Chromium light/dark mobile/tablet/desktop guide and spec reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage.",
       "status": "passed-selected-checks"
     },
-    "latest_runtime": "docs/research/results/surface-count-iteration/runtime.json.gz",
-    "runtime_source_revision": "376cc4d5115b839305af1cd0b219fe2cd7a99b8a",
-    "runtime_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
-    "independent_audit": "No finite-scope blocker; all literals/streams/APIs/ABIs/source closures/observers/maps/guards/files/retirements checked.",
+    "latest_runtime": "docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz",
+    "runtime_source_revision": "9c49a73937b407134d49b872149c1260254c9dca",
+    "runtime_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+    "independent_audit": "Independent literal/source/API/ABI/observer/map/actor/6402-Git-guard/263-physical-file/80-last-use-retirement audit found no finite-scope blocker. All40 generated products,38APIs and46snapshot streams equal the earlier run. Supplemental pure validator loaded from immutable9c49 Git sources; no target executions by reviewer.",
     "retained_receipt_groups": {
-      "normal": 3,
-      "optimized": 3,
+      "normal": 6,
+      "optimized": 6,
       "status": "passed"
     },
     "native_tool_envelope": {
@@ -5494,15 +5501,23 @@
       "retired": 80,
       "remaining": [],
       "recovered_allocated_bytes": 297394176,
-      "recovered_bytes": 297126872
+      "recovered_bytes": 297126880
     },
     "current_core_reconciliation": {
       "source": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
       "edition": "0.1-draft.89",
       "contract_revision": 100,
       "reviewed_core": "a932be806",
-      "status": "fresh-Core-build-in-progress; no historical receipt relabeling"
+      "status": "passed-separate-60-history-replay-at-9c49a7393; later tooling intake separately checked"
     },
-    "next_scope": "Preregister ordinary single-owner count composition and observable endpoint/cleanup histories; keep failure scopes separately gated."
+    "next_scope": "Preregister ordinary single-owner count composition and observable endpoint/cleanup histories; keep failure scopes separately gated.",
+    "historical_runtime": "docs/research/results/surface-count-iteration/runtime.json.gz",
+    "tooling_intake": {
+      "upstream": "9664c50fe",
+      "checks": "Fresh Core tools and focused optimizer stage/replay/edit/refusal/C/reduction tests passed; not a relabeled runtime05.",
+      "optimizer_build_revision": "f48880f28a9784c7bb87cdb92a5937551efac973",
+      "merge_revision": "87140cbefe2610e3e708661cadede340cc5719d5",
+      "runner_checks": "17 focused process/accounting groups;6 count and3 joint retained groups;one isolated3-validator binding replay, each normal and optimized Python. Earlier receipts keep original dependency pins."
+    }
   }
 }
