@@ -1,0 +1,372 @@
+{
+  "format": "host-ordering-module-profile-api-amendment-1",
+  "status": "informed amendment after the retained A2 API pilot failure; new module controls/API qualification unrun",
+  "derivation": {
+    "basis": {
+      "path": "surface/tests/host-ordering/algorithm/evidence.py",
+      "revision": "dd7e4f7f293e1af0a38e4deb8a3849825da43fdf",
+      "symbol": "expected_api"
+    },
+    "host_schema": {
+      "path": "surface/tests/host-ordering/source-plan.json",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "git_blob": "6f808eac3985dda0b6c3f8f7c08e166fa4a97bce",
+      "section": "host_schema"
+    },
+    "method": "The closed public contract is independently authored from the original selected API oracle. Qualify root domain Code and sum Reply under host_algorithm; qualify the Reply payload domain, retain function run, parameter names/order, host identities, full host fields and profile. No observed compiler reply supplies an expected field.",
+    "fingerprint": "SHA-256 of standard API canonical JSON with sort_keys=true and separators=(comma,colon), excluding fingerprint itself. Recomputed from the authored contract; not a custom source hash.",
+    "legacy_selected_fingerprint": "60ad66be11250e1b6e70467af41535c793fca78f714318e0a8402b36cbb96f68",
+    "module_expected_fingerprint": "599acab08df482ecdda432d9b9ac3216ea9e9ec2e327c107ddf1e5a7f2b50b82",
+    "full_selected_equivalence": "For these module roots exactly public Code/Reply/run are exposed, so full and --entry run contracts are equal. Imported q exports nothing; imported wrapper public functions remain non-root exports.",
+    "privacy_limit": "Import-free full api() contains all declared domains/sums, including private Count/CountRead/BitRead. It is not the selected legacy basis here. Linked graphs instead expose root public closure. Never compare legacy full query size/cost with module selected query size/cost as a tooling improvement."
+  },
+  "expected_api": {
+    "full": {
+      "profile": "scalar-0-readonly-host",
+      "module": "host_algorithm",
+      "domains": {
+        "host_algorithm.Code": [
+          0,
+          2
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "order",
+              {
+                "host": "Order"
+              }
+            ],
+            [
+              "index",
+              {
+                "host": "Index"
+              }
+            ]
+          ],
+          "result": "host_algorithm.Reply",
+          "access": {
+            "order": "view",
+            "index": "view"
+          }
+        }
+      },
+      "hosts": [
+        {
+          "name": "Order",
+          "fields": [
+            {
+              "name": "conditions",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "host-record",
+                  "name": "Condition"
+                }
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "Condition",
+          "fields": [
+            {
+              "name": "fields",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "str"
+                }
+              }
+            },
+            {
+              "name": "desc",
+              "type": {
+                "kind": "bool"
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "Index",
+          "fields": [
+            {
+              "name": "fields",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "host-record",
+                  "name": "IndexField"
+                }
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "IndexField",
+          "fields": [
+            {
+              "name": "name",
+              "type": {
+                "kind": "str"
+              }
+            },
+            {
+              "name": "desc",
+              "type": {
+                "kind": "bool"
+              }
+            }
+          ],
+          "hostView": true
+        }
+      ],
+      "sums": {
+        "host_algorithm.Reply": [
+          [
+            "Err",
+            [
+              "host_algorithm.Code"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "host_algorithm.Code"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "599acab08df482ecdda432d9b9ac3216ea9e9ec2e327c107ddf1e5a7f2b50b82"
+    },
+    "selected": {
+      "profile": "scalar-0-readonly-host",
+      "module": "host_algorithm",
+      "domains": {
+        "host_algorithm.Code": [
+          0,
+          2
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "order",
+              {
+                "host": "Order"
+              }
+            ],
+            [
+              "index",
+              {
+                "host": "Index"
+              }
+            ]
+          ],
+          "result": "host_algorithm.Reply",
+          "access": {
+            "order": "view",
+            "index": "view"
+          }
+        }
+      },
+      "hosts": [
+        {
+          "name": "Order",
+          "fields": [
+            {
+              "name": "conditions",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "host-record",
+                  "name": "Condition"
+                }
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "Condition",
+          "fields": [
+            {
+              "name": "fields",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "str"
+                }
+              }
+            },
+            {
+              "name": "desc",
+              "type": {
+                "kind": "bool"
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "Index",
+          "fields": [
+            {
+              "name": "fields",
+              "type": {
+                "kind": "host-slice",
+                "element": {
+                  "kind": "host-record",
+                  "name": "IndexField"
+                }
+              }
+            }
+          ],
+          "hostView": true
+        },
+        {
+          "name": "IndexField",
+          "fields": [
+            {
+              "name": "name",
+              "type": {
+                "kind": "str"
+              }
+            },
+            {
+              "name": "desc",
+              "type": {
+                "kind": "bool"
+              }
+            }
+          ],
+          "hostView": true
+        }
+      ],
+      "sums": {
+        "host_algorithm.Reply": [
+          [
+            "Err",
+            [
+              "host_algorithm.Code"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "host_algorithm.Code"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "599acab08df482ecdda432d9b9ac3216ea9e9ec2e327c107ddf1e5a7f2b50b82"
+    }
+  },
+  "strata": {
+    "legacy": {
+      "arms": [
+        "A0",
+        "A1"
+      ],
+      "api": "Original import-free selected oracle; existing fingerprint unchanged."
+    },
+    "module": {
+      "arms": [
+        "A0M",
+        "A1M",
+        "A2",
+        "A3"
+      ],
+      "api": "expected_api.full / expected_api.selected; qualification required.",
+      "factorial": {
+        "A0M": {
+          "bindings": false,
+          "wrappers": false
+        },
+        "A1M": {
+          "bindings": true,
+          "wrappers": false
+        },
+        "A2": {
+          "bindings": false,
+          "wrappers": true
+        },
+        "A3": {
+          "bindings": true,
+          "wrappers": true
+        }
+      }
+    },
+    "migration": "A0 versus A0M and A1 versus A1M are separate module-profile migration controls, not interface-compression effects."
+  },
+  "placements": [
+    {
+      "id": "A0M",
+      "base": {
+        "path": "surface/tests/host-ordering/algorithm/source.vive",
+        "revision": "871d511da16cdbb4324d32387585447828d2b322",
+        "git_blob": "3b64fb246a249e17d4226310d9528b5a84660b29"
+      },
+      "source": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/source.vive",
+      "edit": {
+        "before": "module host_algorithm;\n",
+        "after": "module host_algorithm;\nimport q;\n",
+        "occurrences": 1
+      },
+      "marker": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/q.vive",
+        "bytes": "module q;\n",
+        "kind": "regular-file",
+        "mode": "0644"
+      },
+      "qualification": "unrun"
+    },
+    {
+      "id": "A1M",
+      "base": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A1/source.vive",
+        "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+        "git_blob": "40e3d15f679bafc1f1c8315df73275bc0bdeedfa"
+      },
+      "source": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/source.vive",
+      "edit": {
+        "before": "module host_algorithm;\n",
+        "after": "module host_algorithm;\nimport q;\n",
+        "occurrences": 1
+      },
+      "marker": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/q.vive",
+        "bytes": "module q;\n",
+        "kind": "regular-file",
+        "mode": "0644"
+      },
+      "qualification": "unrun"
+    }
+  ],
+  "accounting": {
+    "marker": "Charge complete A0M/A1M policy bytes including import q;, plus each actual complete q.vive once per closure. Marker placement/source graph is real setup, not a free compiler flag.",
+    "primary": "A0M/A1M load their LxM, q, common provider and original host; A2/A3 load Lx, complete W, common provider and original host. Preserve the full Core file/companion asymmetry and no primary ratio rule.",
+    "paired_policy_and_count": "Charge full W once in every Surface arm for the Count companion; W is already the imported interface in A2/A3. A0M/A1M additionally pay q. Both Core policy/Count entries remain charged in full K, common provider/host once per treatment.",
+    "contrasts": "Report legacy A1-A0 separately. Inside module stratum compare A1M-A0M, A2-A0M, A3-A2 and A3-A1M; report profile migration separately. q versus W is an actual import/setup difference that must stay visible.",
+    "reuse": "All earlier equal-Core-factoring restrictions remain. No N>1 cross-language ratio before actual factored closures are frozen/qualified on both sides.",
+    "tooling": "Like-for-like full queries or like-for-like selected queries only, with namespace/privacy migration disclosed; actual teaching, schema queries, failed pilot and repairs remain whole-agent costs."
+  },
+  "unchanged": [
+    "Original A0/A1/A2/A3 sources, frozen design and negative accounting evidence",
+    "Six provider capabilities and original36/controlled14 literal answers",
+    "Complete public Core host schema and two-word success-only ABI",
+    "Compiler module rules and API canonicalization"
+  ],
+  "retained_failure": "Retain original A2 public API pilot raw output and failed comparison against legacy unqualified oracle. This amendment neither reclassifies it as a pass nor edits the original expectation.",
+  "limits": [
+    "No new Source/API/Core/Reference/native qualification, token measurement or ratio.",
+    "This is a documented module-profile migration, not a compiler patch or weakened legacy gate.",
+    "No predicted 2x, whole-agent, compiler-performance or native-correctness result."
+  ]
+}
