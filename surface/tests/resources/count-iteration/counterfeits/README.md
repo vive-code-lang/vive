@@ -31,6 +31,13 @@ and rejection by the correct observation, including caller places, events,
 counters and physical-file identity. Keep Source checks, Core admission, ABI,
 import-only Reference projections and last-consumer retirement explicit.
 
+`../counterfeit_runtime.py` implements the separate 64-actor replay. Its required
+flags bind the fixture freeze, producer revision, reviewed intake helper revision,
+actual Core build and unchanged sealed primary; use `--help` for the interface.
+The planned four Reference / 12 native observations use 12 new C builds, two
+fresh Source emissions, three nativeC translations and one reused baseline C
+product. Pure harness tests are not executions of these clients.
+
 The [immediate payload-guard assertion](../first_guard.py) is a separate structural
 check of retained products. Neither it nor these two controls proves arbitrary
 translation correctness, cleanup, general resources, speed, size or agent costs.
