@@ -1,0 +1,9 @@
+{
+  "format": "checked-host-kind-correction-1",
+  "original_fixture_and_contract": "2cf28e0ef",
+  "failed_receiver": "1d30e5c13",
+  "failed_attempt": "host-kind-baseline-01",
+  "observed": "The existing frontend rejects private host Hidden at line3 before the first checked query completes; recordHeader supports the flag but source dispatch does not admit private host declarations.",
+  "correction": "Keep private host as an explicit negative fixture. Use an admitted private ordinary record Hidden to check existing field filtering, and only Empty/Flat as actual host declarations. The original fixture and expected marker list remain available at the original Git pin.",
+  "scope": "Fixture authoring correction before the projection patch. Do not extend Core private-host admission to make this metadata control pass. No successful baseline, Source admission or execution is claimed for the failed first attempt."
+}

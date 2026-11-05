@@ -43,7 +43,7 @@ def main():
         return str(text).replace(str(out), '$RUN_ROOT').replace(str(ROOT), '$VIVE_ROOT')
     def save():
         tmp = out/'report.tmp'; tmp.write_text(norm(json.dumps(report, indent=2))+'\n'); tmp.replace(out/'report.json')
-    def run(label, argv):
+    def run(label, argv, expected=0):
         try:
             p = run_process(argv, cwd=CORE, timeout=180)
         except BaseException as error:
@@ -52,7 +52,11 @@ def main():
             save(); raise
         report['commands'].append(dict(label=label, argv=list(map(norm, argv)), returncode=p.returncode,
                                        stdout=norm(p.stdout), stderr=norm(p.stderr))); save()
-        require(p.returncode==0 and not p.stderr, label+': '+p.stderr)
+        require(p.returncode==expected, label+': '+p.stderr)
+        if expected:
+            require(not p.stdout and 'expected an import' in p.stderr, 'changed private-host refusal')
+            return dict(returncode=p.returncode, diagnostic=norm(p.stderr))
+        require(not p.stderr, label+': '+p.stderr)
         return json.loads(p.stdout)
     def unchanged():
         require(git('rev-parse', 'HEAD')==revision, 'HEAD changed during query gate')
@@ -66,7 +70,7 @@ def main():
         baseline = json.loads(args.baseline.read_text()) if args.baseline else None
         if baseline:
             require(baseline['status']=='passed-baseline-host-kind-omission', 'missing complete baseline')
-            require(len(baseline['queries'])==12, 'incomplete baseline queries')
+            require(len(baseline['queries'])==14, 'incomplete baseline queries')
         for fixture, relative in contract['fixtures'].items():
             source = ROOT/relative
             for mode, flags in (('public', []), ('within', ['--within']), ('snapshot', ['--snapshot'])):
@@ -106,9 +110,18 @@ def main():
                 rows = [q['actual'] for q in report['queries'] if q['label'].startswith(fixture+'-'+mode+'-')]
                 same(*rows, 'compiled/interpreted metadata differs')
             unchanged()
+        for engine in ('compiled', 'interpreted'):
+            label = 'private-host-'+engine
+            command = ([CORE/'.lake/build/bin/declarations'] if engine=='compiled' else
+                       [lake, 'env', 'lean', '--run', 'tools/declarations.lean', '--'])
+            raw = run(label, [*command, ROOT/contract['private_host_refusal']], expected=65)
+            if baseline:
+                same(raw, next(row['actual'] for row in baseline['queries'] if row['label']==label),
+                     'private-host admission changed')
+            report['queries'].append(dict(label=label, actual=raw)); save()
         report['status'] = 'passed-candidate-host-kind-classification' if baseline else 'passed-baseline-host-kind-omission'
         unchanged(); save()
-        print('PASS:', report['status'], '12 compiled/interpreted public/within/snapshot queries; no Source/runtime execution')
+        print('PASS:', report['status'], '12 checked queries and two private-host refusals; no Source/runtime execution')
     except BaseException as error:
         report.update(status='failed', error=type(error).__name__+': '+str(error)); save(); raise
 

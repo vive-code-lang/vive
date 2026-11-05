@@ -1,6 +1,6 @@
 host Empty
 host Flat value:word
-private host Hidden secret:word
+private record Hidden secret:word
 record Plain value:word
 resource Lease value:word
 opaque Handle

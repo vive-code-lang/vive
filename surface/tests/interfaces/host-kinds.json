@@ -7,8 +7,9 @@
     "client": "core/bench/declarations/host-kinds/client.vive"
   },
   "nominal_order": ["Empty", "Flat", "Hidden", "Plain", "Lease", "Handle"],
-  "host_views": ["Empty", "Flat", "Hidden"],
-  "ordinary": ["Plain", "Lease", "Handle"],
+  "host_views": ["Empty", "Flat"],
+  "ordinary": ["Hidden", "Plain", "Lease", "Handle"],
+  "private_host_refusal": "core/bench/declarations/host-kinds/private-host.vive",
   "public_fields": {
     "Empty": [],
     "Flat": [{"name": "value", "ty": {"kind": "word"}}],
@@ -22,7 +23,7 @@
   "resource_names": ["Lease"],
   "host_owned_names": ["Handle"],
   "baseline": "All six nominal rows omit hostView; unused host Flat and ordinary Plain have equal scalar field schemas. Record observed baseline before changing Projection.lean.",
-  "candidate": "Exactly the three actual host declarations contain hostView with JSON Boolean true. Omit the property on ordinary/resource/opaque host-owned rows. Preserve all other checked facts and privacy/order behavior exactly.",
+  "candidate": "Exactly the two actual host declarations contain hostView with JSON Boolean true. Omit the property on private/ordinary/resource/opaque host-owned rows. Preserve all other checked facts and privacy/order behavior exactly. The existing private-host source refusal remains a separate negative query.",
   "compatibility": "Optional positive classification metadata only. Missing metadata from old tools is unknown and cannot authorize new Source host admission. Do not reinterpret constructible as permission to pack a borrowed host value.",
   "limits": "No Source host admission, runtime/ABI/layout/checker change, native execution or lifetime/purity theorem. No host schema can be inferred solely from a nominal's fields."
 }
