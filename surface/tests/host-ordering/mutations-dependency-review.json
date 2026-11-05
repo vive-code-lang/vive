@@ -1,0 +1,115 @@
+{
+  "format": "host-mutation-functional-dependency-review-1",
+  "status": "reviewed-source-compatibility-only-before-mutation-receiver",
+  "functional_source": "3ab05992913be7dc629f82ffccf05a1a5c09d48e",
+  "functional_actual_core_build": "69b1e55aa9b6a54c957deae9b109db3a09ad87e5",
+  "reviewed_source": "211114b2ecdbf3409378c88c13ed70607cc8877b",
+  "functional_core_tree": "859e1b5a6fb18d6ad8f89f357d9c054d32110c06",
+  "functional_build_core_tree": "859e1b5a6fb18d6ad8f89f357d9c054d32110c06",
+  "required_mutation_core_tree": "41ad1e058444a4b7d469c63754e89466e3a3819f",
+  "reviewers": [
+    "Shahzad/Codex",
+    "Shahzad/Astra-Host-Review"
+  ],
+  "core_document_deltas": [
+    {
+      "path": "core/spec/SPEC.html",
+      "before": "e0d5335d8f60bb78013c0e93729c8558b96ba54c",
+      "after": "769618f8aa19b3694a96b99b9a240af71d5dc3e1"
+    },
+    {
+      "path": "core/spec/SPEC.md",
+      "before": "74b803bb44c99cf9a361b74053b5d6354b0db6cd",
+      "after": "d05d41ea1444d0904a1b0cd7f6ccc78c87c86659"
+    }
+  ],
+  "equal_executed_dependencies": [
+    {
+      "path": "surface/compiler",
+      "object": "98705ed4452bc35ae6758893f3580873505b3a67"
+    },
+    {
+      "path": "surface/tools",
+      "object": "487da7bbc28268bfd1694efe6f05fdd04b700fab"
+    },
+    {
+      "path": "surface/vive",
+      "object": "879891dd94dab531f103dd6b57a1201237e751a7"
+    },
+    {
+      "path": "surface/tests/cross_layer/processes.py",
+      "object": "ddd40087552bb2fb01e6e4b04b5e2d5101b71bbc"
+    },
+    {
+      "path": "surface/tests/host-ordering/run_source_runtime.py",
+      "object": "dd9c8f4fbee394310c282df32f29b0e9f55e471b"
+    },
+    {
+      "path": "surface/tests/host-ordering/run_native.py",
+      "object": "2c13508a34f8a5dff700f3c545d59d1327eee8ef"
+    },
+    {
+      "path": "surface/tests/host-ordering/check_core.py",
+      "object": "bcccd54a2f6533a8f787fbc23d248e1e107706d8"
+    },
+    {
+      "path": "surface/tests/host-ordering/evidence.py",
+      "object": "41b9fefa65008271f716e61718c7e88b88bcf9c6"
+    },
+    {
+      "path": "surface/tests/host-ordering/HostReference.lean",
+      "object": "27a85a8908da0164aee4356503c17ee45600874b"
+    },
+    {
+      "path": "surface/tests/host-ordering/source-plan.json",
+      "object": "6f808eac3985dda0b6c3f8f7c08e166fa4a97bce"
+    },
+    {
+      "path": "surface/tests/host-ordering/behavior.json",
+      "object": "2d557bc5c145135fc15ff57b94e70f81b35dc7dc"
+    },
+    {
+      "path": "surface/tests/host-ordering/provider-cases.json",
+      "object": "9303249345fa3deda5903f10492a87da0ddd152f"
+    },
+    {
+      "path": "surface/tests/host-ordering/provider.vive",
+      "object": "394c0adc69c467a277153f7a350eeb22ef73de97"
+    },
+    {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "object": "6eaa57a5b82a1c3b4f488f168ac077842a215f06"
+    }
+  ],
+  "package_initializers": [
+    {
+      "path": "surface/__init__.py",
+      "object": null,
+      "present": false
+    },
+    {
+      "path": "surface/tests/__init__.py",
+      "object": null,
+      "present": false
+    },
+    {
+      "path": "surface/tests/cross_layer/__init__.py",
+      "object": null,
+      "present": false
+    },
+    {
+      "path": "surface/tests/host-ordering/__init__.py",
+      "object": null,
+      "present": false
+    }
+  ],
+  "review": "The two exact Core spec changes report the completed bounded runtime replay while retaining pending gates. No normative Core behavior or executed compiler/build input changes. Mutation HEAD must retain the entire reviewed Core tree, not merely use an arbitrary documentation-path exemption.",
+  "execution_environment": {
+    "scope": "Source compatibility does not attest identical environments. The historical functional receipt did not record VIVE_LOOP_PROFILE; its value must remain unknown.",
+    "new_run_policy": "Require and record VIVE_LOOP_PROFILE unset for the new mutation run. Record fresh Rust/Lean tool identity and compare actual Rust target/version with the functional receipt.",
+    "fresh_original_exports": 10,
+    "emission_comparison": "For each of the ten semantic units, render the fresh unmodified original Rust and require exact equality with its functional receipt artifact before mutating. This is ten additional prerequisite exports, not new runtime observations/builds. If equality or another dependency check fails, stop setup and qualify a new functional replay; never score an arbitrary failure as mutation detection.",
+    "historical_value": "unrecorded; no claim of historical unset or full environment equivalence"
+  },
+  "limits": "This review adds no runtime/performance observation and does not modify the earlier functional receipt. New receivers/packets need their own clean pinned provenance. Other Core, Surface compiler/tools or observer differences refuse and require a fresh reviewed functional prerequisite."
+}
