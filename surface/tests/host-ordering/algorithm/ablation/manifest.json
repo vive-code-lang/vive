@@ -1,0 +1,87 @@
+{
+  "format": "host-ordering-compression-ablation-design-1",
+  "status": "informed design frozen before candidate authoring, qualification or tokenization",
+  "provenance": "Existing Source, independent Core A, wrapper module and negative source accounting informed this design. No new Source/compiler/Reference/native/tokenizer execution was performed to author it. Literal outcomes are inherited unchanged from earlier independent freezes.",
+  "references": {
+    "algorithm": {"path": "surface/tests/host-ordering/algorithm/plan.json", "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0"},
+    "comparison": {"path": "surface/tests/host-ordering/algorithm/comparison-plan.json", "revision": "762f20aafe6bc8f9c7e39c699b4698732a23ef36"},
+    "behavior": {"path": "surface/tests/host-ordering/behavior.json", "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a"},
+    "controlled": {"path": "surface/tests/host-ordering/algorithm/controlled-source-plan.json", "revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f"},
+    "host_schema": {"path": "surface/tests/host-ordering/source-plan.json", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6", "section": "host_schema"},
+    "accessor_wrapper_contract": {"path": "surface/tests/host-ordering/algorithm/accessor-source-plan.json", "revision": "8151c063337ddf4ce80d449cad6d1de76431e447"},
+    "accounting": {"path": "surface/tests/host-ordering/algorithm/accounting/manifest.json", "revision": "3e37295bb421822a1f20e6646b646fee4fd5d91a", "role": "Preserve the earlier exact counts, scopes, negative result and finite arithmetic; do not replace or reinterpret that historical manifest."}
+  },
+  "files": {
+    "L0": {"path": "surface/tests/host-ordering/algorithm/source.vive", "revision": "871d511da16cdbb4324d32387585447828d2b322"},
+    "W": {"path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive", "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "K": {"path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive", "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb"},
+    "P": {"path": "surface/tests/host-ordering/algorithm/provider.vive", "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"},
+    "H": {"path": "core/bench/defradb-ordering/host.vive", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"}
+  },
+  "treatments": [
+    {"id": "A0", "source": "L0", "status": "existing qualified negative control; no source change", "local_bindings": "initializer-and-explicit-match", "interface": "local exact six private prototypes", "preserve_prior_evidence": true},
+    {"id": "A1", "source": "L1", "status": "not authored or qualified", "base": "A0", "changes": ["Replace exactly six initializer/match blocks by the listed pattern bindings."], "unchanged": ["All declaration and prototype bytes", "Every statement outside the six blocks", "Root public API", "Provider and host bytes"]},
+    {"id": "A2", "source": "L2", "status": "not authored or qualified", "base": "A0", "changes": ["Insert import host_accessor_wrappers as a; immediately after the module declaration.", "Remove local Count, CountRead and BitRead declarations and exactly six private getter prototypes.", "Replace exactly the six getter callee references by wrapper_map."], "unchanged": ["All initializer and explicit-match structure", "Public Code/Reply declarations", "Other policy statements and arguments", "Root public API", "Provider and host bytes", "Complete imported wrapper bytes"]},
+    {"id": "A3", "source": "L3", "status": "not authored or qualified", "base": "A2", "changes": ["Apply exactly A1's six local pattern-binding replacements using the imported wrapper callees."], "unchanged": ["A2 module/interface placement and bytes", "Every other policy statement", "Root public API", "Provider and host bytes"]}
+  ],
+  "binding_replacements": [
+    {"accessor": "host_order_count", "binding": "n", "arguments": ["order"]},
+    {"accessor": "host_index_count", "binding": "m", "arguments": ["index"]},
+    {"accessor": "host_order_path_length", "binding": "length", "arguments": ["order", "i"]},
+    {"accessor": "host_names_equal", "binding": "same", "arguments": ["order", "index", "i", "0", "i"]},
+    {"accessor": "host_order_desc", "binding": "a", "arguments": ["order", "i"]},
+    {"accessor": "host_index_desc", "binding": "b", "arguments": ["index", "i"]}
+  ],
+  "replacement_template": "Ok(<binding>) := <callee>(<arguments>) else { return Err(0); }",
+  "wrapper_map": {
+    "host_order_count": "a.read_order_count",
+    "host_index_count": "a.read_index_count",
+    "host_order_path_length": "a.read_order_path_length",
+    "host_names_equal": "a.compare_names",
+    "host_order_desc": "a.read_order_desc",
+    "host_index_desc": "a.read_index_desc"
+  },
+  "module_materialization": {
+    "source_file": "W",
+    "declared_module": "host_accessor_wrappers",
+    "import": "import host_accessor_wrappers as a;",
+    "logical_filename": "host_accessor_wrappers.vive",
+    "placement": "Exact-byte copy beside the isolated importer, inside its canonical entry root. Retain original Git blob, complete bytes and logical/canonical paths. No module rename or escaping symlink.",
+    "identity": "Imported Count/CountRead/BitRead keep canonical nominal identities. Do not recreate local substitutes or add conversions. Imported public functions are callable but not root exports. HostType names remain exact provider Order/Index.",
+    "charging": "Count W once in a source closure even when it supplies both policy accessors and the selected Count companion. Its complete bytes and all six functions are charged."
+  },
+  "semantic_contract": {
+    "label": "same-six-fallible-word-accessors",
+    "policy_entry": "host_algorithm.run",
+    "policy_inputs": [["order", {"host": "Order"}, "view"], ["index", {"host": "Index"}, "view"]],
+    "policy_result": "Reply",
+    "reply_variants": [["Err", ["Code"]], ["Ok", ["Code"]]],
+    "Code": [0, 2],
+    "Count": [0, 4294967295],
+    "public_core": {"inputs": ["retained val host-record.Order", "retained val host-record.Index"], "outputs": ["fresh success-only word tag", "fresh success-only word payload"], "ordinary_error": {"ok": true, "words": [0, 0], "fault": null}, "ineligible": {"ok": true, "words": [1, 0], "fault": null}, "domain_trap": {"ok": false, "words": [], "fault": null}},
+    "prohibited": ["Policy delegation to ordering_host", "Reordered selected getters", "Provider changes other than previously frozen controlled substitutions and explicit relative-import rebasing", "Weaker Count/Bool checks", "Typed-host-B capability substitution", "Implicit view or host-kind inference", "New resource/Bytes/Words graph mixtures", "Root public API or outcome identity changes"]
+  },
+  "required_qualification": {
+    "status": "unrun for A1/A2/A3; existing A0/Core A receipts remain separately pinned",
+    "original": {"count": 36, "id_order": "algorithm.original_behavior.ids", "input_and_oracle": "behavior.cases in behavior freeze", "expected": "public ok=true, words=[1,expected.code], fault=null"},
+    "controlled": {"count": 14, "id_order": "controlled.histories", "expected": "Copy each frozen public.ok/public.words unchanged; fault=null", "policy_histories": 13, "companion_histories": 1, "companion_id": "count-upper-bound", "companion_source": "W", "companion_entry": "read_order_count"},
+    "emission_styles": ["inline", "shared"],
+    "observers": ["Actual checked Core Reference", "Safe original-object Rust O0", "Safe original-object Rust O3"],
+    "before_execution": ["Freeze actual L1/L2/L3 bytes and legal W materialization", "Independently specify selected/full root API and fingerprint", "Check complete public schema and ordered ABI", "Admit Source/provider/emitted Core on matching full immutable Core tools", "Inspect new Source/generated callee graph for forbidden delegation"],
+    "retained": ["Raw commands/status/stdout/stderr and failed attempts", "Source/provider closure identities and snapshots", "Generated Core/Rust, maps and contexts", "Literal input/expected/actual observations", "Finite unchanged-input and allocator observations", "Owned Rust binary cleanup"],
+    "separate_gates": ["Provider-produced invalid/discarded fields and observable evaluation order/count", "Ambient custody and existing misuse refusals", "Context/maps/provider freshness and stale/rejected edit protection"],
+    "actor_counts": "Not frozen until a receiver's exact command program is authored and independently reviewed. Do not pool historical and fresh cohorts as independent algorithms."
+  },
+  "accounting": {
+    "tokenizer": {"package": "tiktoken", "version": "0.12.0", "encodings": ["cl100k_base", "o200k_base"], "method": "encode_ordinary", "file_boundaries": "Encode complete exact UTF-8 files independently, then sum. Keep materialized import-path charges consistent and visible."},
+    "symbols": {"L0": "Complete original policy", "L1": "Complete A1 root", "L2": "Complete A2 importing root", "L3": "Complete A3 importing root", "W": "Complete original wrapper file", "K": "Complete two-entry independently authored Core control", "P": "Complete common provider", "H": "Complete original imported host"},
+    "actual_primary_loads": {"A0": ["L0", "P", "H"], "A1": ["L1", "P", "H"], "A2": ["L2", "W", "P", "H"], "A3": ["L3", "W", "P", "H"], "Core_A": ["K", "P", "H"], "ratios": false, "reason": "Core K includes its companion; complete primary loads have unequal companion scope."},
+    "paired_policy_and_count": {"A0": ["L0", "W", "P", "H"], "A1": ["L1", "W", "P", "H"], "A2": ["L2", "W", "P", "H"], "A3": ["L3", "W", "P", "H"], "Core_A": ["K", "P", "H"], "ratios_after_qualification": true, "note": "Same two public roles; real whole files including unused wrappers and all prototypes. These actual clients need not be optimal."},
+    "component_diagnostic": "Preserve the historical exact Source-policy/Core-prefix component result. The Core prefix is not separately qualified; no acceptance verdict follows from extracted spans.",
+    "reuse": {"counts": [1, 10, 100], "meaning": "Declared source-only scenarios; no measured marginal model/agent savings.", "equal_factoring": "Both languages may share actual checked helpers, interface declarations and Count companion once. Freeze and qualify both factored source closures before any N>1 cross-language ratio. Do not compare one shared Surface companion against N duplicated Core companions as a strongest denominator.", "identical_callers": "Charge one shared policy plus actual caller files on both sides, not N authored copies of an identical implementation.", "historical": "Retain the earlier manifest's exact formulas/counts unchanged and labeled. They do not constrain a stronger factored Core control or establish optimality."},
+    "generated": "Generated Core/Rust are compiler outputs, never independently authored Core baselines; retain their bytes and charge agent retrieval when actually inspected.",
+    "whole_agent": "Teaching, discovery, queries, contexts, outputs, host/setup, failures and repairs remain unmeasured in source-file totals; include them in the separate held-out failure-inclusive whole-agent study.",
+    "fractions": "Report exact numerator/denominator and identify direction; retain both Core/Surface and Surface/Core when useful. No target-attainment label from this local experiment."
+  },
+  "excluded_claims": ["No new token count, predicted 2x result or optimal-syntax claim", "No held-out whole-agent or established-language comparison", "No direct typed-host B implementation", "No compile/runtime timing, allocation theorem or deployment-size result", "No general host coherence, purity, owner/concurrency or native refinement theorem", "No full language completion or database parity"]
+}
