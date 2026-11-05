@@ -73,6 +73,16 @@ byte for byte with its original Git blob. The same release also provides
 paths. Use `git rev-parse REV:PATH` to identify a particular historical version.
 [Evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
 
+At migration commit `6b31a6ce0`, tracked files totaled 196,245,571 bytes
+versus 330,127,213 before. Packing just the objects needed for the tip's tree
+took 69,720,400 bytes versus 117,374,513. Packing all reachable history took
+260,510,707 bytes versus 257,471,706. These are measured Git packs, not a
+GitHub storage billing or network-transfer measurement.
+
+A separate laptop repack consolidated nine packs into two and reduced their
+on-disk size from 432.07 MiB to 315.12 MiB. Git retained all 125,923 locally
+stored object IDs, including unreachable objects.
+
 The migration preserves existing commit IDs. Surface qualification reads
 specific historical objects and validates the source revision recorded in each
 receipt. Rewriting their ancestors would change those IDs. For a fresh
