@@ -2660,7 +2660,17 @@
       "process_groups_normal_and_optimized": 3,
       "summary": "docs/research/results/host-ordering/summary.json",
       "cleanup": "docs/research/results/host-ordering/cleanup.json",
-      "recovered_allocated_bytes": 96985088
+      "recovered_allocated_bytes": 96985088,
+      "reader": {
+        "source_revision": "8082de875f3d12bc6c9b53472bdd8e9ab83d8d7e",
+        "chromium_layouts": 20,
+        "exact_downloads": 7,
+        "errors": [],
+        "atlas_pages": 474,
+        "local_links": 84132,
+        "paired_reader_layouts": 16,
+        "limits": "Selected Chromium checks;not a full accessibility or cross-engine audit."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
