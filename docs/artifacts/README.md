@@ -1,48 +1,43 @@
-# Retained execution evidence
+# Project material and evidence storage
 
-Large raw measurements and qualification receipts live in private GitHub Release
-assets in `vive-code-lang/vive`. Anyone who can read the repository can use its
-release assets. Git holds the experiment source, fixtures, bindings, summaries
-and [asset catalog](catalog.json).
+A fixture that defines correct behavior belongs with the test in Git. A transcript showing how one revision behaved belongs with that run in a private Vive release if the team needs to replay it.
+
+| Material | Where it belongs |
+| --- | --- |
+| Source, generators, harnesses, independent expected outputs and licensed fixtures | Commit them beside the owning Core, Surface, stdlib, port or benchmark code. Keep frozen source fixtures, manual expectations and provider/tool bindings with the tests that verify them. |
+| Designs, decisions and measurement summaries | Commit them with the module or study. Cross-layer research belongs in `docs/research/`. Put the conclusion of a benchmark run in `benchmarks/results/<run>/README.md` with the command, revisions, host, toolchain and what the clock measured. |
+| Required generated deliverables | Track the paired spec HTML beside its Markdown, and approved brand sources, production imagery and licenses under `assets/brand/`. Keep preview renders and distribution bundles in ignored build output. |
+| Raw observations needed to inspect or reproduce a result | Publish a versioned asset in a private `vive-code-lang/vive` GitHub Release. Examples include per-sample timings, actor transcripts, disassembly used in an analysis and the first failed attempt that explains a fix. List the asset in the [catalog](catalog.json). |
+| Disposable or reusable local files | Use `/tmp/<task>/` for experiments and one-off outputs. Keep reusable baselines and local benchmark runs in `.research-cache/`, and builds in the tool's ignored output directory. Discard them when their users are finished. |
+| Private machine state | Keep machine-specific coordination settings in `.local/` and credentials in the configured secret store. Exclude private settings, credentials and private coordination history from commits and release bundles. |
+
+If a captured input exposes a compiler bug, commit a small reproducer and an independent expected result with the regression test. Archive the original capture if it explains the failure or is needed for replay.
+
+When moving an existing file, check how it is read. A working-tree reader can open a restored asset at the same path. A reader using `git show REV:PATH` needs the original blob at that revision. Keep frozen plans byte-identical and retain tracked targets when their relative links must resolve in Git. Coordinate affected paths with the owners of active runs.
+
+## Restore evidence
+
+Run these commands from the repository root. Select the group needed by the reader.
 
 ```sh
 python3 scripts/artifacts.py list
 python3 scripts/artifacts.py restore benchmarks core
 python3 scripts/artifacts.py restore research
+python3 scripts/artifacts.py restore count-resource --from release
 ```
 
-The optional `count-resource` group retains the independently tested file
-observer's transcripts, fixed literal inputs and first failed cleanup attempt.
-It uses release-only assets and is separate from mandatory research hydration:
-`python3 scripts/artifacts.py restore count-resource --from release`.
+The helper fills missing files at their original repository-relative paths and leaves existing files in place. The default uses authenticated `gh`. Migrated groups with a `git_source` can also restore from that Git tree with `--from git`. Assets published directly from a run use the release route.
 
-Restoration recreates the original repository-relative files. Existing files
-are left in place. Each directory’s `.gitignore` lists the paths restored for its assets. The
-catalog identifies any additional archive members still tracked in Git. With no group arguments, `restore`
-hydrates all catalogued groups. The Surface component, evidence and full test
-targets and the spec tools restore their research inputs automatically. Use
-the group command before invoking a historical script directly.
-
-The default download uses authenticated `gh`. For migrated files, an existing
-Git checkout can also recover the exact data from the catalog's original
-revision. Use `--from release` or `--from git` to select the transport. New
-evidence published directly as release assets needs only the release route.
+The Surface component, evidence and full test targets and the spec tools restore the required `research` group automatically. The optional `count-resource` group holds file-observer transcripts, captured copies of fixed inputs and the first failed cleanup attempt. Restore it separately to inspect that run. Running `restore` without a group restores all catalogued groups.
 
 ## Publish new evidence
 
-1. Generate the raw data outside the tracked tree. Keep the workload, relevant
-   source revision, toolchain, machine, run conditions and compact findings in
-   the project. Keep executable test fixtures and source contracts in Git.
-2. Give each run a distinct logical directory. Group related raw files into a
-   tar archive with repository-relative member names. Publish it under a new release tag or a new asset name in this private
-   repository. Give the release the code revision and a description of the run.
-3. Download the asset and compare its contents with the original run. Add a
-   catalog entry and the matching inventory section in its directory's
-   `.gitignore`. Record `git_source` only if the payload itself exists in that
-   Git tree. Keep published assets immutable so old reports stay reproducible.
-4. Link the release from the results summary. For a protocol that explicitly
-   qualifies a Git blob or ancestry, retain its bound revision and validate its
-   reader before changing the storage of new inputs.
+1. **Capture the run.** Start in a task directory or the runner's ignored output directory. Record the replay command, producing source and tool revisions, run conditions and outcome. For a partial run, say which stages completed.
+2. **Publish the payload.** Give the run a distinct directory and archive the retained files with their repository-relative paths. Upload the tar archive to the private Vive release under an unused tag or asset name. Keep each published asset immutable. Publishing directly avoids leaving a copy in Git history.
+3. **Register it in Git.** Choose a catalog group by its readers. Keep optional studies in separate groups so routine tests fetch only their inputs. Record `tag`, `asset` (filename), `directory` (restore root) and `bytes` (sum of member file sizes). In that directory’s `.gitignore`, start a section with `# TAG/ASSET`, list one exact `/path` relative to the directory per line, and close it with `# end`.
+4. **Verify and share it.** Download the asset into a fresh directory and compare member paths and bytes with the original run. Exercise the relevant reader on the restored files before retiring the source copy. In the Git summary, link to the release or to the historical revision that contains the file. Give the group’s restore command to readers who need the file on disk. If an original capture is missing, identify the surviving evidence and record any rerun separately.
+
+For new runs, `source_revision` identifies the producing checkout. Set `git_source` only when Git can supply the exact payloads at their recorded paths. List an archive member in `tracked_members` when a frozen consumer also needs that file tracked in Git.
 
 ## November 2026 audit
 

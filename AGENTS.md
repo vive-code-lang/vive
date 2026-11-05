@@ -18,8 +18,15 @@ Core lives in `core/`. Its source loader admits a single checked procedure graph
 - Original Vive contributions use **Apache 2.0 with the LLVM exception** (`Apache-2.0 WITH LLVM-exception`). Read `LICENSE`, `NOTICE` and `docs/licensing.md`. Preserve third-party notices and existing license terms; the project license does not relicense fonts, retained upstream source or research patch context. Include applicable license/notice files in distributable bundles. Keep the README license reference concise.
 - Jeff's agents must use GitHub identity **Mogball** (`mogball`) for both commit author and committer; never use `jeffniu-openai`. Set repository-local `user.name` to `Mogball` and `user.email` to `15016832+Mogball@users.noreply.github.com`, and correct any author/committer environment overrides before committing. Remote agents can set this attribution without a GitHub login; push authentication is separate. Preserve other contributors' identities and existing published history.
 - Coordinate overlapping files with their owners, stage only your intended changes, and fetch before landing. If `main` advances, reconcile and rerun the affected checks. Never force-push shared history. A contributor can hand completed commits to the team’s designated publishing checkout.
-- Keep local environments, research checkouts, compiler output, generated site, browser screenshots, logs, credentials and generated ZIP bundles out of Git. Commit source, documentation, compact measurement summaries, test inputs, authored/generated source art, font licenses and essential README imagery. Publish bulky generated receipts, traces and timing samples as versioned evidence assets in the private Vive repository. Follow [evidence storage](docs/artifacts/README.md) to preserve replay paths and Git-bound inputs. Check the staged diff and file sizes before committing.
 - Do not modify adjacent DefraDB repositories. Use ignored isolated `.research-cache/` checkouts for pinned baselines.
+
+## Where project material belongs
+
+- **Git** holds what contributors maintain or consumers require at an exact revision. Keep code, tests, independent expected values, frozen plans, Git-bound provider/tool metadata, licenses and compact findings with their owning module or study. Track maintained generated deliverables such as the paired `SPEC.html` editions and approved README artwork.
+- **Private Vive GitHub Release assets** hold the raw material behind a result, including timing samples, qualification receipts, transcripts and diagnostic traces worth replaying. Put the command, producing revision, conditions, conclusion and release link in the Git summary. Publish the payload directly from scratch and commit its catalog entry and restore inventory.
+- **Local storage** holds disposable builds, generated sites, screenshots and trial runs in a task directory under `/tmp` or the tool's ignored output directory. Reuse `.research-cache/` for caches and pinned baseline checkouts. Keep machine configuration in `.local/` and credentials in the configured secret store. Exclude both from commits and release bundles.
+
+When moving existing data, preserve paths used by readers and exact Git objects required by frozen qualifications. Verify the downloaded bytes and the affected reader before retiring the original. Follow the [material placement and publishing guide](docs/artifacts/README.md).
 
 ## Commit size and messages
 
@@ -35,7 +42,7 @@ Keep subjects short (aim for 72 characters or fewer), specific and without a tra
 
 The rule applies to **every agent, subagent, delegated implementation and publishing checkout**. Include the format requirement in delegated tasks and handoffs, and have the publishing agent verify incoming new subjects rather than assuming the delegate checked them. Ordinary Git-generated merge subjects are exempt only for actual integration merges; a single-parent commit titled `Merge ...` is still an authored commit. An explicitly retained third-party import preserves its upstream history and notices; it is not an exception for our own implementation work.
 
-Prefer small, cohesive, independently reviewable commits with **one purpose**. Keep the necessary implementation, regression tests and immediate contract documentation together; split unrelated fixes, refactors, visual work and bulk evidence refreshes. Large retained measurement reports may use a separate `test(...)` or `docs(...)` evidence commit linked to the implementation revision. Do not defer essential tests just to reduce the diff. Before committing, inspect the staged diff and sizes, stage only intended paths, and split a mixed or difficult-to-review change rather than accumulating an end-of-session dump.
+Prefer small, cohesive, independently reviewable commits with **one purpose**. Keep the necessary implementation, regression tests and immediate contract documentation together; split unrelated fixes, refactors, visual work and bulk evidence refreshes. A separate evidence commit can record the findings, release link and catalog metadata for a run at the implementation revision. Do not defer essential tests just to reduce the diff. Before committing, inspect the staged diff and sizes, stage only intended paths, and split a mixed or difficult-to-review change rather than accumulating an end-of-session dump.
 
 Apply this rule prospectively. Preserve existing published commits, attribution and ordinary Git-generated merge subjects; integration merges retain the original small commits rather than squashing teammates' work into one replacement. A necessary large coherent change should explain why it cannot usefully be split. Link new contributor rules when you share them with the team.
 
@@ -85,7 +92,7 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 
 ## Source map and measured state
 
-- `docs/README.md`: documentation map. Put new cross-layer language/compiler/runtime research in `docs/research/`, with source pins, evidence limits and links to the relevant development phases. Keep layer-specific contracts and checkpoints beside their code, and preserve historical experiment bundles with their raw evidence.
+- `docs/README.md`: documentation map. Put new cross-layer language/compiler/runtime research in `docs/research/`, with source pins, evidence limits and links to the relevant development phases. Keep layer-specific contracts and checkpoints beside their code, and link historical findings to their archived raw evidence.
 - `docs/research/async-operation-contracts.md`: Nuclei source review and independent Opus 5.5 xhigh critique. Sequence S1 contract histories, S5 scripted then real adapter tests, and S6 optional runtime trials after current S2 collection work. No general async implementation or mandatory runtime is implied.
 
 - `docs/research/value-use-and-call-transport.md`: independent Astra/Opus review,
