@@ -39,5 +39,20 @@
     "remaining_outputs": [],
     "correction": "surface/tests/count-iteration/resource-dependency.json",
     "limits": "No Source/Core/native actor ran; exact frozen prerequisite failure, not a semantic or performance observation."
+  },
+  "first_native_build": {
+    "status": "failed-count-iteration",
+    "source_revision": "d7177af7f9fff71490941f59bb33c0a663439f0e",
+    "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+    "record": "first-native-build-failure.json.gz",
+    "commands": 58,
+    "Git_commands": 362,
+    "failed_actor": "main-candidate-run-inline-O0-build",
+    "returncode": -11,
+    "finding": "Rustc parser stack overflow/SIGSEGV on deeply nested nativeRust output before first native observation. Diagnostic suggests explicitRUST_MIN_STACK=16777216.",
+    "Reference_observations": 40,
+    "native_observations": 0,
+    "remaining_outputs": [],
+    "limits": "Failed campaign; completed partial Reference observations are not a full gate pass. No Source/Core/native semantic, performance, size or source-cost conclusion."
   }
 }

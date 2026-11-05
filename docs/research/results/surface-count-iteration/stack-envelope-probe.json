@@ -1,0 +1,60 @@
+{
+  "status": "passed-development-toolchain-probe",
+  "argv": [
+    "/usr/sbin/rustc",
+    "--edition=2021",
+    "--target",
+    "x86_64-unknown-linux-gnu",
+    "-C",
+    "opt-level=0",
+    "-Dwarnings",
+    "$FAILED_RUN_ROOT/main-candidate-run-inline/observer.rs",
+    "-o",
+    "$DIAGNOSTIC_ROOT/program.bin"
+  ],
+  "environment": {
+    "RUST_MIN_STACK": "16777216",
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "source_revision": "d7177af7f9fff71490941f59bb33c0a663439f0e",
+  "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+  "commands": [
+    {
+      "argv": [
+        "/usr/sbin/rustc",
+        "--edition=2021",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "-C",
+        "opt-level=0",
+        "-Dwarnings",
+        "$FAILED_RUN_ROOT/main-candidate-run-inline/observer.rs",
+        "-o",
+        "$DIAGNOSTIC_ROOT/program.bin"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "$DIAGNOSTIC_ROOT/program.bin",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "{\"ok\":true,\"words\":[0],\"allocations\":{\"alloc\":0,\"alloc_zeroed\":0,\"realloc\":0,\"dealloc\":0},\"unchanged_input\":true}\n",
+      "stderr": ""
+    }
+  ],
+  "cleanup": [
+    {
+      "path": "$DIAGNOSTIC_ROOT/program.bin",
+      "active_consumers": [],
+      "removed": true,
+      "bytes": 3739896,
+      "allocated_bytes": 3743744
+    }
+  ],
+  "limits": "Exact retained failed Rust observer replay with explicit compiler-thread stack setting only; not full native qualification or a performance/size measurement.",
+  "path_normalization": "Machine paths normalized to $DIAGNOSTIC_ROOT, $FAILED_RUN_ROOT and $VIVE_ROOT; no compiler/native stream or outcome content changed."
+}
