@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "resource-count-preregistered-prerequisites-next",
-    "summary": "The count C100 replay and independent audit are published at eb7fa2abe. R1 ordinary-owner/count, preheader-acquirer and representation-role cohorts are now frozen before code:75 intended runtime histories,45 intended refusals and one separate representation Source-admission control, all unrun. Check real while/provider/API prerequisites first. Existing scalar-only admission/spec limits remain unchanged.",
+    "status": "resource-count-prerequisites-pass-implementation-next",
+    "summary": "Count C100 qualification is published at eb7fa2abe. R1 source/oracle cohorts are frozen before code. Twelve existing while controls now pass six actual provider checks/snapshots and twelve Source/full/selected API sets (48 actors/203 Git operations) at matching Source/tools2740fa23b; M1manualAPIs exact. Candidate resource/count admission, generated-client Core and all75runtime histories/45refusals remain unrun. Existing scalar-only language/spec admission remains unchanged.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
@@ -313,7 +313,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Check12 existing while controls, real provider closures and manual M1 APIs; preserve first failure before correcting any fixture.",
+      "Implement bounded R1 parsed-authority and exact-custody checks against the frozen expectations; preserve the passing while-control baseline.",
       "Implement complete parsed authority, R1 custody/one-owner budget and inherited acquisition context; keep failure scopes closed.",
       "Qualify frozen Source/Core/Reference/native histories, paired specs and fair source/agent costs, preserving original old receipts."
     ],
@@ -5519,7 +5519,7 @@
     }
   },
   "resource_count_composition": {
-    "status": "preregistered-unimplemented-unrun",
+    "status": "existing-controls-pass-before-implementation",
     "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
     "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
     "base_runtime_histories": 69,
@@ -5535,7 +5535,22 @@
     "expected_refusals": 45,
     "setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json",
     "semantics": "Exact ordered Binding custody; endpoint inherited context; one live ordinary owner; no resource-role explicit instances; scalar explicit targets preserved; R2 separately closed.",
-    "prerequisites": "Unrun12 existing while controls with actual checked providers and manual M1 APIs.",
+    "prerequisites": {
+      "status": "passed-existing-while-provider-APIs-only",
+      "source_and_actual_core_tools": "2740fa23b131d448fc4348578a3f7590aa82ecf5",
+      "evidence": "docs/research/results/surface-count-resource/prerequisites.json.gz",
+      "summary": "docs/research/results/surface-count-resource/summary.json",
+      "controls": 12,
+      "providers": 6,
+      "actors": 48,
+      "Git_commands": 203,
+      "Source_checks": 12,
+      "full_APIs": 12,
+      "selected_APIs": 12,
+      "manual_M1_APIs": "exact",
+      "Reference": 0,
+      "native": 0
+    },
     "proof_cost_performance": "Unrun; no native theorem, size, speed, source-token or whole-agent claim."
   }
 }

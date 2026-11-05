@@ -1,6 +1,6 @@
 # Count loops with checked resource custody
 
-This is a **preregistered, unimplemented and unrun** R1 fixture packet. It pairs
+This is a **preregistered, unimplemented** R1 fixture packet. It pairs
 concrete count-loop sources with independently written while controls and literal
 behavioral expectations. Read [the contract](CONTRACT.md) before changing admission.
 
@@ -20,7 +20,8 @@ behavioral expectations. Read [the contract](CONTRACT.md) before changing admiss
 The base packet is frozen at `7a9aa1b85`. Separate additions cover
 [preheader acquirers](acquirers/README.md) (six histories / six refusals) and
 [representation roles](representations/README.md) (four admission cases). Later additive
-cohorts and explicit corrections retain their own identity. Source/provider/API,
-Reference/native and cost qualification are separate gates; none has run for this
-new packet. Preserve all resource profiles, including SSH, and keep failure-scope
+cohorts and explicit corrections retain their own identity. The [existing while/provider/API prerequisites](../../../../docs/research/results/surface-count-resource/summary.json)
+pass at Source/tools `2740fa23b`: 12 controls, six providers, 48 commands and
+203 Git operations, with exact manual M1 APIs. Candidate admission, generated
+client Core, Reference/native and cost qualification remain unrun. Preserve all resource profiles, including SSH, and keep failure-scope
 composition outside this first stage.

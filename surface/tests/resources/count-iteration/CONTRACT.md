@@ -1,7 +1,7 @@
 # R1: count iteration and synchronous owner custody
 
-**Preregistered proposal, before implementation.** Source admission, provider
-admission, Reference and native execution remain unrun for this packet. Literal
+**Preregistered proposal, before implementation.** At the original freeze,
+Source/provider admission and Reference/native execution were unrun. Literal
 answers were authored independently of a candidate implementation. The Git
 commit introducing this packet is its freeze; corrections require a separate
 record without overwriting the original sources or answers.

@@ -57,7 +57,10 @@ publication. The independently authored ordinary single-owner count packet is
 frozen at `7a9aa1b85`, with preheader additions at `faaf138b8` and representation
 roles at `23f827771`. All 75 intended runtime histories and 45 intended refusals
 remain unrun; the representation cohort also has one Source-admission control.
-Check the old while/provider/API prerequisites before implementation. The packet
+The old while/provider/API prerequisite now passes 48 actors / 203 Git operations
+at matching Source/tools `2740fa23b`, covering all 12 controls and six providers;
+M1 manual APIs match exactly. This does not execute a generated client or any
+Reference/native history. Implement against the frozen expectations next. The packet
 covers endpoint effects, ordinary error zero,
 both errors, malformed payloads, nested targets and zero-trip cleanup; failure
 scopes remain a separate stage. Preserve all resource profiles including SSH,
