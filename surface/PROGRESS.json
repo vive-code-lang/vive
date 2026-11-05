@@ -2814,7 +2814,16 @@
         "source_runtime": false,
         "native": false,
         "rust_builds": 0,
-        "backend_extension_cases": 0
+        "backend_extension_cases": 0,
+        "reader_validation": {
+          "git_base": "84a738a32",
+          "guide_layouts": 30,
+          "exact_downloads": 19,
+          "paired_layouts": 16,
+          "atlas_pages": 475,
+          "local_links": 84348,
+          "limits": "Selected Chromium mobile/tablet/desktop, reader, reduced-motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
+        }
       },
       "followup_packets": {
         "targets": "b545e21a3",
