@@ -39,6 +39,14 @@ qualifying the incoming Core, native behavior, hosts and editors. Preserve Core 
 search ownership; no new Core operation is currently required. Shared specs and
 normal tools must be reviewed before any frontend admission change.
 
+Next, continue [host-record ordering #74](../docs/research/host-ordering-contracts.md).
+The first metadata-only prerequisite now retains named host schemas through
+selected Core queries; it does not admit host records into Source. Freeze two
+opaque borrowed roots and independent success/refusal/trap/stability controls
+before choosing syntax or lowering. Reuse original host objects and exact
+Core metadata; keep packed/prepared-token costs and the later Source-authored
+algorithm/token gate separate.
+
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
 `9a6597e58`: 41 Source cases/58 admissions, 118 Reference/708 native Source

@@ -42,3 +42,7 @@ Tests and raw measurements stay beside the code or in their established result
 bundles. Broad new research goes here and links to the relevant development phase.
 
 [Native code ownership and runtime qualification](native-code-boundary.md) covers Core, the standard library and the application ports.
+
+[Borrowed host contracts for ordering](host-ordering-contracts.md) records the
+separate S2/S5 host-schema, outcome, lifetime/stability and original-object
+connector plan. The metadata prerequisite is distinct from language admission.
