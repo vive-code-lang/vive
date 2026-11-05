@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "bounded-host-connector-gates-pass-ordering-policy-next",
-    "summary": "Bounded explicit host frontend passes guarded runtime, product preservation, provider/editor freshness and separate ABI/behavior mutation controls. Four accepted cases remain admission-only; broader backend targets, Source-authored ordering and complete matched costs remain open.",
+    "status": "Source-owned-ordering-development-main-cohort-receiver-underway",
+    "summary": "Bounded host connector gates are published. The new six-accessor provider and Source-owned ordering client pass Source/Core admission; a development Reference pilot matches the 36 original literals per requested emission style. Guarded main-cohort/native qualification and separate accessor/domain/misuse/cost gates are pending.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the exact editor and mutation receipts, preserving the failed editor import preflight and fixture-only correction.",
-      "Freeze a bounded Source-authored ordering policy over transparent Core accessors; reuse all 36 independent literals and charge accessors, prototypes and setup.",
-      "Qualify original-object Reference/native behavior, misuse tests and complete matched costs before any token/performance claim. Broader backend leads and four admission-only host cases stay open under issue74."
+      "Review and commit the new guarded main-cohort receiver, then execute36 frozen Source-owned ordering histories through real Core/Reference/native Rust using fresh matching tools.",
+      "Review separate Source accessor wrappers and independent scalar-argument ABI/data packet. Qualify accessor/domain/refusal/misuse controls separately; do not count them in the main36 cohort.",
+      "Measure complete matched provider/prototype/setup/generated/runtime and task costs; preserve bounded-count, repeated-getter and whole-agent token limits."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "15e1c040f5ea4b4efc5a3e13b2aa172a73b0669e",
+    "published_checkpoint": "12d3dab6cdb2ac49e16a21f520982c09437e910e",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2907,6 +2907,25 @@
         "atlas_pages": 475,
         "local_links": 84358,
         "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
+      },
+      "source_ordering": {
+        "status": "development-admission-passes-guarded-runtime-unrun",
+        "contract_revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
+        "provider_revision": "c642f77a8",
+        "source_revision": "871d511da",
+        "core_tools_built_from": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
+        "paths": [
+          "surface/tests/host-ordering/algorithm/CONTRACT.md",
+          "surface/tests/host-ordering/algorithm/plan.json",
+          "surface/tests/host-ordering/algorithm/provider.vive",
+          "surface/tests/host-ordering/algorithm/source.vive"
+        ],
+        "development_checks": [
+          "Exact six Core headers/masks and provider snapshot passed",
+          "Source check/API passed, plus both requested emitted Core admissions",
+          "Development Reference pilot matches36 original literals per requested style; unguarded, no qualified native result"
+        ],
+        "limits": "Bounded Count and stable projections. Sixteen accessor/eight controlled-provider/six ordinary-error controls and misuse/cost gates remain separate and unrun. No new grammar/compiler admission, direct field syntax or performance/token result."
       }
     }
   },

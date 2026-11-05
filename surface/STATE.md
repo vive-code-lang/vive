@@ -20,7 +20,29 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: bounded host connector gates pass; Source ordering policy next
+## Current: Source-owned ordering client; guarded receiver underway
+
+Published host checkpoint: `12d3dab6c`, with verified board notification
+`1567795480711135314`. The next contract was frozen at `9910aa979` before
+implementation. Six transparent accessors are committed at `c642f77a8`, and the
+Source-owned policy at `871d511da`. Core tool refresh at `9910aa979` passed.
+Source check/API, exact provider masks/snapshot and both emitted Core admissions
+pass. A development Reference pilot matches all 36 original literals for each
+requested emission style. It is unguarded and not a qualified/native campaign.
+One development nullary-pattern syntax repair changed `Err() =>` to `Err =>`;
+no compiler, frozen answer or semantic contract changed.
+
+Root owns shared state/docs, the Source client and actual campaigns.
+Codex-Ordering-Receiver owns only new algorithm/evidence.py, run_algorithm.py and
+its component test, for the main 36 histories; no campaign/commit until review.
+Astra-Accessor-Source owns only the new accessor-wrappers.vive and
+accessor-source-plan.json for separately counted indexed-call controls. No
+source/HEAD guard is active. Keep actual Core/Rust runs serialized and freeze
+complete contracts before scoring. Count bounds, provider duties and complete
+costs remain explicit; direct Source field/index syntax is not implemented.
+
+### Published bounded connector qualification
+
 
 The latest published checkpoint is `15e1c040f`; reviewed local follow-ups retain
 mutation and editor qualification with the original independent literals intact.
