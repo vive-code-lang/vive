@@ -21,8 +21,10 @@ cases still have admission-only evidence. A later Source-owned ordering client
 passes its first 36 histories through 72 Reference/144 native observations;
 the two requested modes generate identical Rust. Its six indexed wrappers pass
 16 literals and one separate Count entry boundary through 34 Reference/68 native
-observations. Asymmetric role, domain/error, remaining misuse and cost cohorts
-remain open. These updates add finite evidence without changing
+observations. Fourteen diagnostic providers pass selected domains/short circuits
+and ordinary errors. Six asymmetric cases and ten admitted routing mutants add
+separately scored role evidence. Remaining misuse, broader wrong-policy and
+complete cost cohorts remain open. These updates add finite evidence without changing
 contract 95, Core implementation/ABI or the reviewed Core pin.
 
 Contract 95 adds S-LIBRARY-005: explicit whole `view input:host Record` inputs,

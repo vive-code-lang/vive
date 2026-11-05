@@ -20,43 +20,51 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: Source policy and indexed accessors pass; controlled providers next
+## Current: ordering integration gates pass; misuse and matched costs next
 
-Published host checkpoint: `12d3dab6c`, verified board notification
-`1567795480711135314`. Local ordering contract `9910aa979`, provider `c642f77a8`
-and client `871d511da` precede main campaign `b0d4d5617` / actual Core tools
-`9910aa979`: 36 histories per mode, 72 Reference/144 native observations, four
-builds, 167 actors and 699 guards. Generated Rust is identical between modes.
-Only the six new accessors are called. Astra's read-only actual-receipt audit
-found no blocker. All four binaries retired: 15,204,352 allocated bytes recovered.
-[Main receipt](../docs/research/results/host-source-algorithm/summary.json)
+Published checkpoint: `78f0354d7`, with verified board receipt
+`1567815912718082101`. Local controlled and role receivers/evidence extend it.
+No source/HEAD guard is active; all owned executables are retired.
 
-Accessor campaign `0cd23c789` / actual tools `ae02a6b37` passes the 16 frozen
-literals plus a distinct Count entry boundary: 12 Core clients, 34 Reference/
-68 native observations, 24 builds, 167 actors and 705 guards. Valid zero/false,
-five nullary errors and entry failure remain distinct. Two of six Rust pairs
-are identical. All 24 binaries retired: 89,505,792 allocated bytes recovered.
-Astra independently audited raw words, inputs/UTF-8/scalar placement, APIs,
-context, masks and call paths. Twelve synthetic/orchestration, three actual
-receipt and nine observer groups pass normal/-O.
-[Accessor receipt](../docs/research/results/host-source-accessors/summary.json)
+Controlled campaign `0813a4507` / actual Core build `78f0354d7` passes eight
+selected-domain/short-circuit and six ordinary-error histories: 14 exact fixtures,
+28 Reference/56 native observations, 56 builds, 339 actors and 1,398 guards.
+Only one procedure body plus its import path changes per diagnostic fixture.
+Upper Count uses a direct wrapper; no huge loop/allocation. All 56 binaries are
+removed, recovering 209,264,640 allocated bytes. Astra independently audited the
+raw evidence; no blocker for the finite claim. Twelve synthetic/orchestration
+and three actual-receipt groups pass normal/-O.
+[Controlled receipt](../docs/research/results/host-source-controlled/summary.json)
 
-The remaining contracts are controlled providers `d4a1f4cb1` (14 histories) and
-asymmetric scalar roles `b797eb370` (six cases). The latter closes a symmetry gap
-in earlier small inputs; no new observations are added to previous cohorts.
-Controlled fixtures and role cases remain unrun. Remaining binding/direct-Core
-boundary misuse, wrong-policy mutations and complete matched costs stay open.
-Parser-only diagnostic `a90d63ed2` clarifies empty parentheses without changing
-accepted grammar. Initial component token counts remain a static diagnostic.
+Role campaign `733231d23` / the same actual build passes 107 actors/469 guards.
+Correct six-case observations (12 Reference/24 native, four builds) are separate
+from ten ABI-preserving, Core-admitted permutations (10 Reference/10 O3 native,
+ten builds). One asymmetric input discriminates the five same-kind routing
+faults per requested mode. All 14 binaries are removed, recovering 52,142,080
+allocated bytes. Codex independently audited raw data, exact one-call edits,
+unchanged imports/ABI, inputs and cleanup. Twelve synthetic and three actual
+receipt groups pass normal/-O.
+[Role receipt](../docs/research/results/host-source-roles/summary.json)
 
-Root owns docs/state, existing sources and real campaigns. Codex-Ordering-Faults
-owns only new controlled_evidence.py, run_controlled.py and its component test;
-339 actors/28 Reference/56 native/56 builds are proposed and unrun. All commits
-and execution require Root review. No source/HEAD guard is active. Finish the
-publication/reader checkpoint, then continue the controlled and role gates.
-The paired evidence update changes Core docs; refresh actual tools at the next
-committed source instead of relabeling the earlier ae02 build. Core code, ABI,
-grants, reviewed interface and semantic contracts are unchanged.
+Earlier main policy `b0d4d5617` / build `9910aa979` retains 72 Reference/144
+native observations, four builds, 167 actors/699 guards. Indexed wrappers
+`0cd23c789` / build `ae02a6b37` retain 34 Reference/68 native, 24 builds,
+167 actors/705 guards. Do not expand or relabel their original cohorts.
+Four earlier host cases remain admission-only. No native/lifetime/purity/no-copy
+proof or token/performance win follows from the finite receipts.
+
+Root owns shared sources/docs/state and real executions. Astra-Host-Misuse
+writes only a new misuse-source-plan.json; Codex-Ordering-Costs is read-only,
+preparing fair comparison advice. No implementation changes or new campaigns
+are authorized in those roles. Freeze misuse expectations before fixtures and
+separate shared-accessor semantics from direct-host policy costs. Parser-only
+diagnostic `a90d63ed2` preserves accepted grammar. Initial component counts are
+529/538 Source tokens plus 489/490 provider tokens, excluding setup.
+
+Finish the paired evidence/reader publication, then continue remaining misuse
+and matched costs. The current Core documentation changed again; refresh actual
+tools at the next committed source for a new run. Core implementation, ABI,
+grants, reviewed interface and D84/C95 semantic contracts remain unchanged.
 
 ### Published bounded connector qualification
 

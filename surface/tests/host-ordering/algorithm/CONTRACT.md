@@ -147,12 +147,45 @@ nine input-only observer groups. An independent raw/literal/input/API/ABI audit
 found no blocker for this scope. Source inspection places the entry guard
 before the call; this is not an independent getter-call trace.
 
+## Controlled domains and ordinary errors
+
 The [controlled-provider packet](controlled-source-plan.json) freezes eight
-domain/short-circuit and six ordinary-error substitutions. Its receiver is
-being prepared; no fixtures have executed. The [asymmetric role packet](accessor-role-plan.json)
-adds six unrun cases because the earlier small inputs cannot distinguish every
-same-kind index permutation. Remaining misuse checks, admitted wrong-policy
-controls and complete costs also remain open. Preserve original cohort counts
-when adding these cases.
+domain/short-circuit and six ordinary-error substitutions. Its
+[guarded receipt](../../../../docs/research/results/host-source-controlled/summary.json)
+at `0813a4507` / actual tools `78f0354d7` passes 339 actors and 1,398 guards:
+14 exact provider fixtures, 28 Reference and 56 native observations across
+56 sequential O0/O3 builds. Every fixture changes one selected procedure body
+and rebases one import; all headers and five sibling bodies remain unchanged.
+These intentionally false projections test the boundary rather than certify
+production adapters.
+
+The selected count/path value `4294967296` and Boolean word `2` trap. The upper
+Count bound succeeds through the direct wrapper, with no huge allocation or
+policy loop. Three short-circuit cases retain `Ok(0)` before an invalid result
+would be selected. Each of six nullary getter errors becomes ordinary
+`Reply.Err(0)` with public `[0,0]`. These are outcome observations, not getter
+traces. Independent receipt review found no blocker; all 56 binaries are retired,
+recovering 209,264,640 allocated bytes. Twelve synthetic/orchestration and three
+actual-receipt groups pass normal/-O.
+
+## Asymmetric argument roles and admitted counterexamples
+
+The [role packet](accessor-role-plan.json) adds six cases because earlier small
+inputs cannot distinguish every same-kind index permutation. Its
+[guarded receipt](../../../../docs/research/results/host-source-roles/summary.json)
+at `733231d23` / actual tools `78f0354d7` passes 107 actors and 469 guards.
+The correct cohort yields 12 Reference and 24 native observations across four
+builds. Five routing permutations per requested mode separately pass Core
+admission with unchanged public ABI, roots, result slot, continuations and
+relative import. Ten Reference and ten O3 native observations detect their
+explicit wrong predictions. Compiler refusals are not counted as detections.
+
+Independent receipt review found no blocker. All 14 binaries are retired,
+recovering 52,142,080 allocated bytes. Twelve synthetic and three actual-receipt
+groups pass normal/-O. The one asymmetric ASCII input and five routing faults
+per mode are bounded checks, not exhaustive miscompilation detection or new
+Unicode evidence. Preserve the original cohort counts. Remaining binding and
+direct-Core boundary misuse, broader wrong-policy controls and complete matched
+costs stay open.
 No source/compiler syntax changed. The [component cost diagnostic](../../../RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 records the extra provider authoring cost before any efficiency comparison.

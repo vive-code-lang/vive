@@ -42,8 +42,10 @@ preservation and ABI/behavior mutation controls. Its
 passes 36 histories in two requested modes with identical generated Rust:
 72 Reference and 144 native observations over six transparent projection
 accessors. Six indexed Source wrappers also pass 16 literals and one Count
-entry boundary through 34 Reference/68 native observations. Domain/error,
-asymmetric scalar-role and remaining misuse controls, backend-extension
+entry boundary through 34 Reference/68 native observations. Fourteen diagnostic
+provider histories also pass domain/error/short-circuit outcomes. Six asymmetric
+scalar-role cases and ten ABI-preserving, Core-admitted routing mutants are
+separately qualified. Remaining misuse and broader wrong-policy controls, backend-extension
 leads and complete costs remain open; four earlier admitted cases
 have admission-only evidence. Earlier Core-only host receipts retain their
 actual pins. None of these finite controls establishes a native theorem or

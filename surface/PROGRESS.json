@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "Source-ordering-and-indexed-accessors-pass-controls-next",
-    "summary": "The Source-owned ordering policy and separate indexed wrappers pass guarded Core/Reference/native cohorts. Controlled domain/error providers and asymmetric same-kind role cases are frozen but unrun; remaining misuse and complete costs stay open.",
+    "status": "ordering-domain-error-and-role-gates-pass-misuse-costs-next",
+    "summary": "Source policy, indexed accessors, controlled domain/error histories and separately scored asymmetric routing counterexamples pass guarded Core/Reference/native campaigns. Remaining binding/direct-Core misuse, broader wrong-policy and fair whole-task/source/runtime costs remain open.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Review and commit the controlled-provider receiver, then execute the frozen14 domain/short-circuit/ordinary-error histories with one body substitution plus a recorded import rebase.",
-      "Qualify six asymmetric scalar-role histories and admitted argument-permutation counterexamples separately; preserve previously qualified counts.",
-      "Complete remaining misuse and fair whole-source/provider/setup/generated/runtime/failure-inclusive agent costs. Compare checked generated projections and reusable error handling before changing syntax."
+      "Freeze concrete remaining binding and direct-Core boundary misuse fixtures from the existing contract, admit their Core providers first and verify exact Source refusals/product preservation.",
+      "Define fair cost comparisons separately for policy over the same fallible accessors and the strongest direct-host Core policy; disclose capability and domain differences before measuring.",
+      "Evaluate checked generated projections, preserved scalar kinds and reusable typed error handling through independent contracts and complete costs. The minimum 2x whole-agent gate stays open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "12d3dab6cdb2ac49e16a21f520982c09437e910e",
+    "published_checkpoint": "78f0354d79539df3abcef4f3b0c7d5ee88d0be54",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3001,14 +3001,14 @@
         "controlled_packet": {
           "revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f",
           "histories": 14,
-          "status": "frozen informed data; receiver under construction, no fixtures executed"
+          "status": "qualified14 diagnostic histories; see separate controlled_qualification"
         },
         "role_packet": {
           "revision": "b797eb3703cc7da7f954e6768930aa1f5181b4c2",
           "histories": 6,
-          "status": "frozen informed asymmetric index data; receiver unrun"
+          "status": "qualified6 correct cases and separately scored10 admitted routing mutants; see role_qualification"
         },
-        "remaining": "Controlled8/ordinaryerror6, asymmetric role6, remaining binding/direct-Core boundary misuse, admitted wrong-policy controls and complete matched costs. No general host theorem, token gate or performance result.",
+        "remaining": "Remaining binding/direct-Core boundary misuse, broader wrong-policy controls and complete matched source/provider/setup/compile/runtime/deployment/failure-inclusive task costs. No general host theorem, token gate or performance result.",
         "reader_validation": {
           "git_base": "c5cce5f224726805ef86f33eb941fc77641f1e2a",
           "guide_layouts": 42,
@@ -3017,6 +3017,59 @@
           "atlas_pages": 476,
           "local_links": 84546,
           "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, reduced-motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
+        },
+        "controlled_qualification": {
+          "status": "passed-controlled8-and-ordinary-errors6",
+          "source_revision": "0813a450746b7d2a7bcec5bc983f2dc033a59a37",
+          "core_tools_built_from": "78f0354d79539df3abcef4f3b0c7d5ee88d0be54",
+          "coverage": {
+            "commands": 339,
+            "histories": 14,
+            "constant_histories": 8,
+            "ordinary_error_histories": 6,
+            "source_checks": 14,
+            "selected_apis": 14,
+            "provider_fixtures": 14,
+            "provider_admissions": 28,
+            "provider_snapshots": 28,
+            "core_units": 28,
+            "core_admissions": 28,
+            "unit_snapshots": 28,
+            "Reference_observations": 28,
+            "rust_exports": 28,
+            "rust_builds": 56,
+            "native_observations": 56
+          },
+          "git_guards": 1398,
+          "recovered_allocated_bytes": 209264640,
+          "remaining_owned_binaries": 0,
+          "independent_review": "Astra independently compared all raw words, exact one-body/import transformations and five unchanged sibling bodies, APIs/schemas/masks, original host values/UTF-8 and cleanup. No blocker for the finite14 claim; no compiler rerun or getter-call trace.",
+          "summary": "docs/research/results/host-source-controlled/summary.json",
+          "synthetic_orchestration_groups": 12,
+          "actual_receipt_groups": 3
+        },
+        "role_qualification": {
+          "status": "passed-six-role-cases-and-ten-admitted-routing-mutants",
+          "source_revision": "733231d235a8cc40a3c76efd999d7d2f30c5a7b2",
+          "core_tools_built_from": "78f0354d79539df3abcef4f3b0c7d5ee88d0be54",
+          "coverage": {
+            "commands": 107,
+            "correct_units": 2,
+            "correct_Reference": 12,
+            "correct_native": 24,
+            "correct_builds": 4,
+            "admitted_mutants": 10,
+            "mutant_Reference": 10,
+            "mutant_native": 10,
+            "mutant_builds": 10
+          },
+          "git_guards": 469,
+          "recovered_allocated_bytes": 52142080,
+          "remaining_owned_binaries": 0,
+          "independent_review": "Codex independently compared raw words to frozen literals, reconstructed selected input tapes, checked exact one-call scalar permutations and full ABI/import identities, APIs/context and cleanup. No blocker for the bounded one-input/six-case/five-routing-faults claim; no compiler rerun or exhaustive detector.",
+          "summary": "docs/research/results/host-source-roles/summary.json",
+          "synthetic_orchestration_groups": 12,
+          "actual_receipt_groups": 3
         }
       }
     }
