@@ -1,0 +1,40 @@
+# Host reads and scalar input preservation
+
+Core can certify an ordinary scalar input through immutable host projections.
+`field`/`get` may replace their destination; text equality replaces no slot.
+The conservative footprint applies on both ordinary edges. The reference proof
+uses the existing host-frame theorem; it does not certify arbitrary native host
+implementations, getter meaning, purity, backing stability or lifetime.
+
+The [literal corpus](cases.json), [provider](provider.vive) and
+[callers](positive.vive) were frozen at `38377c6f2` before the repair at
+`f22aa58bc`. Eighteen histories cover successful/refused reads, forwarding,
+literals, repeated inputs, exact NUL/Unicode names and caller-observed writeback.
+Four distinct-named calls contrast eight rejected repeated/literal uses of
+actual non-val writers. A val local copy can change without changing its caller.
+The current conservative certificate also refuses write-then-restore bodies.
+
+The targeted ScalarForwarding build and the three theorem axiom reports pass:
+`planFormal_slot`, `preserves_slot`, `retainsFormal_slot` use only `propext`,
+`Classical.choice` and `Quot.sound`. These are Core model results under Lean
+4.19, separate from the minimal Lean4.35 Turing-model project.
+
+Fresh compiler/Reference qualification and existing scalar-input native C
+regressions remain pending at this checkpoint. The unchanged Source ordering
+and independently authored Core ordering policies require their separate safe
+Rust qualification. No new native, performance or size result is claimed here.
+
+From the repository root, after building matching actual Core tools:
+
+```sh
+.venv/bin/python core/bench/scalar-inputs/host_reads_check.py \
+  --lake /absolute/path/to/lake \
+  --core-tools-built-from FULL_ACTUAL_BUILD_COMMIT \
+  --artifacts .local/host-scalar-qualification
+```
+
+The runner requires a fresh ignored output directory, clean whole Core and a
+matching immutable build revision. It retains raw commands, guarded sources,
+input-only host tapes, literal observations and failures. It does not build
+tools or run native code. Keep the original frozen expectations intact if a
+fixture needs a separately recorded setup repair.

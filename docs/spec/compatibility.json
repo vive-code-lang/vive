@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.84",
+  "edition": "0.1-draft.85",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 95,
-  "core_reviewed_commit": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
+  "contract_revision": 96,
+  "core_reviewed_commit": "f22aa58bcc3c0d7627ca2788c057e9e15f75f45f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -29,7 +29,7 @@
       "id": "VC-002",
       "title": "Evaluation and control",
       "surface_status": "scalar-0-subset",
-      "core_status": "linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering",
+      "core_status": "linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -38,7 +38,8 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-002",
       "core": "core/spec/SPEC.md#vc-002",
-      "evidence": "docs/spec/results/surface-scalar.json"
+      "evidence": "docs/spec/results/surface-scalar.json",
+      "host_scalar_preservation": "core/bench/scalar-inputs/host-reads/README.md"
     },
     {
       "id": "VC-003",

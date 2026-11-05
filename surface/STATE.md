@@ -81,9 +81,11 @@ and static checks, not a complete accessibility or cross-engine audit.
 Fresh Core tools and declarations built successfully at `b24eac0b4`. The first
 independent Core policy check at `7f190c8f6` refuses repeated `i` through
 `host_names_equal`: host reads lack a scalar-preservation certificate. No
-Reference/native execution or matched ratio is claimed. A read-only proof review
-is in progress; preserve refusal for actual scalar writes. Core implementation, ABI, grants, reviewed interface and D84/C95
-semantic contracts remain unchanged. Next review the focused Core host-read preservation controls and proof repair,
+Reference/native execution or matched ratio is claimed. The bounded repair at `f22aa58bc` now passes targeted proof build and exact
+standard-axiom reports; fresh executable qualification is pending. D85/C96
+reviews that implementation and frozen host scalar controls. Public ABI, grants,
+host schemas, Source grammar and value snapshots remain compatible; preserve
+refusal for actual non-val scalar writes. Next review the focused Core host-read preservation controls and proof repair,
 then qualify the unchanged Core baseline and count complete source closures.
 A checkpoint remains a recovery point, not an instruction to stop.
 

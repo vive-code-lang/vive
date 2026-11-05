@@ -23,6 +23,19 @@ resource states or treating a shared label as a success indication.
 Earlier profile-specific interface review includes merge `1185614`, reverse
 packed-byte maps from `31769c3` and the separately scoped `08ad40e` JoinPlan study. The ordinary admission baseline, public Rust-host export, scoped traversal and typed storage/view/reference follow-ups are described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
+## Host scalar preservation review
+
+D85/C96 reviews `f22aa58bc`: immutable host field/get/text-equality operations
+can participate in the existing scalar-input call-graph certificate. Their
+footprint contains only the declared destination on both ordinary edges. The
+reference proof preserves complete scalar value and occupancy; actual non-val
+writeback stays excluded, while edits to a private val copy are separate.
+The [focused controls](../core/bench/scalar-inputs/host-reads/README.md) were
+frozen before this bounded repair. Fresh executable/native qualification is
+pending at this checkpoint. Source grammar, value snapshots, payload guards,
+public host schemas and ABI remain compatible; no direct Surface field syntax
+or host purity/lifetime/native theorem follows.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

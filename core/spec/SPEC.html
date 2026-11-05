@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.84 / contract 95<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239">9ef5f6d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.85 / contract 96<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f22aa58bcc3c0d7627ca2788c057e9e15f75f45f">f22aa58</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -45,8 +45,11 @@ accessors. Six indexed Source wrappers also pass 16 literals and one Count
 entry boundary through 34 Reference/68 native observations. Fourteen diagnostic
 provider histories also pass domain/error/short-circuit outcomes. Six asymmetric
 scalar-role cases and ten ABI-preserving, Core-admitted routing mutants are
-separately qualified. Remaining misuse and broader wrong-policy controls, backend-extension
-leads and complete costs remain open; four earlier admitted cases
+separately qualified. Three binding variants now yield 24 exact Source refusals
+with preserved products, eight Core admissions/eight snapshots and one separate
+direct-Core full-word Reference ordinary error. This gate adds no Source runtime
+or native observation. Broader wrong-policy controls, backend-extension leads
+and complete costs remain open; four earlier admitted cases
 have admission-only evidence. Earlier Core-only host receipts retain their
 actual pins. None of these finite controls establishes a native theorem or
 changes Core semantics, ABI, grants or the reviewed source boundary.</p>
@@ -481,6 +484,21 @@ end
 </code></pre>
 <p>Typed headers use <code>name:Type</code> for a live input and <code>name?:Type</code> for a vacant slot. Exit lists name live arguments, without repeating their types. <code>=</code> retains the live inputs and may append additional argument names: <code>ok = result</code> also returns the initially vacant <code>result</code> argument. All names must exist and be unique; locals cannot become return arguments. <code>locals name:Type ...</code> precedes instructions/labels and declares vacant locals. Procedure and record names use explicit <code>&lt;T,U&gt;</code> parameters; a <code>K:key</code> procedure bound permits structural key operations, while <code>T:ord</code> permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in <code>call vector_push&lt;Reading&gt; vec item -&gt; yes no</code>, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type <code>buffer&lt;word&gt;</code> can determine <code>T</code> for a formal <code>buffer&lt;T&gt;</code>. A parameter absent from all formals needs an explicit argument, as in the <a href="../bench/byte-windows/native.vive">byte-window <code>read_pair&lt;word&gt;</code> call</a>. Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.</p>
 <p>In a checked storage procedure header, <code>val name:word</code> accepts a live word. At entry, the body receives a private copy under the declared name. The body may overwrite or drop the copy. A jump back to the first source label continues with the current copy. On <code>return ok</code> and <code>return err</code>, the caller keeps the original word even when the exit list omits it. Other formals follow their declared write-back and occupancy rules on each exit. A literal or a repeated actual still requires every receiving position that uses it to satisfy scalar-input admission. Vacant inputs, other types and foreign declarations cannot use the marker. <a href="../bench/scalar-inputs/value-bindings.vive">Mixed calls, loop and generic examples</a></p>
+<p>A literal or repeated scalar actual may pass through an immutable host-read
+helper when the checked call-graph certificate proves that every receiving
+scalar slot preserves its value and occupancy. Host <code>field</code> and <code>get</code> may
+replace only their declared destination; <code>str-eq</code> replaces no slot. The
+certificate uses that destination footprint on both ordinary edges, including
+out-of-bounds <code>get</code> refusal. A host read is not a write to its scalar index.
+Actual non-<code>val</code> argument writeback remains excluded from this certificate;
+editing a <code>val</code> private copy is a distinct case. The current conservative rule
+also rejects transient write-then-restore bodies. <a href="../bench/scalar-inputs/host-reads/README.md">Focused contracts and
+qualification</a></p>
+<p>The reference preservation proof follows the existing host-frame theorem and
+checks complete slot value and occupancy along the modeled history. This
+admission precision adds no public ABI, host schema, purity, lifetime or native
+correctness guarantee. Foreign, descriptor/window and scalar eligibility rules
+retain their separate restrictions.</p>
 <p>Nominal type equality includes every ordered type argument, recursively through records, buffers, slots and references, even when an argument has no stored field. <code>Ty.beq_iff</code> connects the checked equality test to complete type equality. Given the resolver's actual-slot list correspondence, <code>checkCallArgs_named</code> proves that an admitted named argument has the complete declared type and its actual slot occurs exactly once. This concerns type identity and argument admission, not foreign-provider behavior or general protocol completion. The pending-read library uses distinct <code>ReadJob&lt;ActiveRead&gt;</code> and <code>ReadJob&lt;CancelRequested&gt;</code> types with the same one-word representation; structural System frames retain the separate limits in VC-011.</p>
 <p>The separate final <code>?</code> token propagates an ordinary refusal under <a href="#vc-003">VC-003</a>; it is distinct from the <code>?</code> inside a vacant slot declaration such as <code>result?:word</code>. For example, a failed read below returns with <code>value</code> vacant and <code>src</code> retained. A successful read continues to <code>return ok</code>.</p>
 <pre><code class="language-vive">proc read_header in src:bytes value?:word ok = value err =
@@ -1274,7 +1292,7 @@ end
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-002">VC-002</a> - Evaluation and control</td>
 <td>scalar-0-subset</td>
-<td>linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering</td>
+<td>linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded.</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -3761,9 +3779,27 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <tr>
 <td><a href="../bench/declarations/host-kinds/private-host.vive">core/bench/declarations/host-kinds/private-host.vive</a></td>
 </tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host-reads/provider.vive">core/bench/scalar-inputs/host-reads/provider.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host-reads/positive.vive">core/bench/scalar-inputs/host-reads/positive.vive</a></td>
+</tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host-reads/cases.json">core/bench/scalar-inputs/host-reads/cases.json</a></td>
+</tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host-reads/Axioms.lean">core/bench/scalar-inputs/host-reads/Axioms.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host-reads/Reference.lean">core/bench/scalar-inputs/host-reads/Reference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/scalar-inputs/host_reads_check.py">core/bench/scalar-inputs/host_reads_check.py</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f22aa58bcc3c0d7627ca2788c057e9e15f75f45f -->
 </body></html>

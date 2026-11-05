@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.85 - scalar preservation through immutable host reads
+
+Contract 96 makes Core scalar-input admission precise through host field/get
+and text-equality helpers. A destination-only footprint on both ordinary edges
+is justified by the existing host-frame theorem and threaded through the
+reference slot-preservation proof. Repeated/literal inputs still require the
+checked certificate; actual non-val writes remain excluded. Private val-copy
+edits are separately valid. The frozen focused corpus precedes the repair.
+
+Surface grammar, value snapshots, numeric domains, payload guards, host schema,
+public ABI and grants are compatible without migration. Both references review
+VC-002 and the linked typed-storage rule; no new Surface connector or native
+proof follows. Targeted proof build and exact standard-axiom reports pass;
+fresh executable qualification is pending at this checkpoint. Keep those
+results separate from the Lean4.35 Turing model.
+
+The separate host misuse receipt at d45087c8b / actual tools b24eac0b4 passes
+24 exact Source binding/publication refusals, eight Core admissions/eight
+snapshots and one direct-Core full-word Reference ordinary error. Both this
+error and the earlier Source entry trap publish false/[] with null fault;
+retained code paths establish their different causes, not a new getter trace.
+Broader wrong-policy and complete matched cost gates stay open.
+
 ## 0.1-draft.84 - bounded explicit Source host inputs
 
 Editorial grammar repair: the canonical type production now includes contextual
@@ -2009,3 +2032,5 @@ Interface review at `4f3123a1fca496732547c0f283c8ba7db902e6f7`: Reviewed shared-
 Interface review at `19c22c64f69e18d2a05ac0156e7523279ef54b34`: Reviewed place occupancy and last-use loans, named alternatives and their active payloads, static type-use and key-policy selection, checked byte-window roots and extents, both native emitters and the Surface provider binding.
 
 Interface review at `9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239`: Reviewed optional hostView classification at 9ef5f6d47, both query serializers, existing visibility rules and the new unused/empty/ordinary/private-resource fixtures. Fourteen baseline and fourteen candidate queries preserve all facts except the positive host marker; no checker, ABI, layout or Source admission change.
+
+Interface review at `f22aa58bcc3c0d7627ca2788c057e9e15f75f45f`: Reviewed f22aa58bc host destination-only scalar footprint and reference slot-preservation proof; frozen 38377c6f2 host/read/writeback controls and input-only receiver. Existing Core implementation since 9ef5f6d is otherwise unchanged; Source grammar, host ABI, grants, numeric and outcome guards remain compatible. Executable qualification pending.
