@@ -1,6 +1,6 @@
 {
   "format": "surface-pattern-binding-summary-1",
-  "status": "scalar-runtime-passed-provider-protection-followup-pending",
+  "status": "scalar-runtime-and-focused-provider-source-checks-pass",
   "source_revision": "4929013ade6aad7807bd856e0e343e93f16c29e9",
   "core_tools_built_from": "4929013ade6aad7807bd856e0e343e93f16c29e9",
   "freeze_revision": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
@@ -33,7 +33,7 @@
     "observed_refusals": 28,
     "observed_admission_only": 4,
     "provider_bound_checks": 4,
-    "protection": "Four provider-bound Source checks did not guard their complete Surface fixture closure. Repeat those four under the focused receiver before claiming full provider protection. Scalar runtime units have no provider dependency and remain separately qualified."
+    "protection": "The original four-provider guard gap remains in runtime.json.gz. Separate focused13actor/28guard replay now passes all four Source checks and eight checked snapshots under complete fixture closure protection; no scalar rerun is implied."
   },
   "limits": [
     "Finite scalar literals; neither whole-language correctness nor native refinement.",
@@ -44,5 +44,21 @@
     "Original resource prerequisite failures and supplemental corrections remain separate; no expected answer or compiler custody rule was weakened.",
     "No produced-provider payload, observable call-count, general owner/failure-scope composition, complete tool/edit, token/performance or production syntax claim."
   ],
-  "normalization": "Machine-local repository and run paths are relabeled $VIVE_ROOT/$RUN_ROOT; this is labeling, not a fresh execution or anonymization."
+  "normalization": "Machine-local repository and run paths are relabeled $VIVE_ROOT/$RUN_ROOT; this is labeling, not a fresh execution or anonymization.",
+  "provider_source_protection": {
+    "source_revision": "2b7a348f0955bd2f57e0f46e862cca1c50716cba",
+    "core_tools_built_from": "2b7a348f0955bd2f57e0f46e862cca1c50716cba",
+    "raw": "providers.json.gz",
+    "coverage": {
+      "source_checks": 4,
+      "refusals": 3,
+      "admissions": 1,
+      "checked_snapshots": 8,
+      "actors": 13,
+      "guards": 28,
+      "Reference": 0,
+      "native": 0
+    },
+    "review": "Root independently rebuilt frozen items and full immutable Git closures, validated all raw receipts, before/after source states and exact candidate location. No native/runtime claim from this focused gate."
+  }
 }
