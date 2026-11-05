@@ -54,7 +54,9 @@ The bounded [scalar pattern-binding trial](tests/pattern-bindings/CONTRACT.md)
 adds `Ok(n) := helper() else { return Err(0); }` for explicit early-exit policy
 without a dummy initializer. The selected scalar names enter the enclosing block.
 It excludes owning/VariantCall alternatives and composition with `using` failure
-scopes. Source checks pass; actual runtime and cost qualification are pending.
+scopes. The finite scalar Reference/native and Source refusal gates pass;
+provider-produced payloads, observable call counts, tool edits and cost gates
+remain open. Try [the small example](spec/examples/pattern-bindings.vive).
 
 Private owner transitions can consume a live resource and return a held resource on either ordinary exit. Match it immediately and handle its terminal duty explicitly; see the [transition guide](tests/transitions/outcomes/README.md). A refused call can also bind its retained input to a fresh arm name; see the [retained-input guide](tests/transitions/retained/README.md). Owning outcomes are not copyable helper values or public parameters.
 

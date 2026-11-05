@@ -14,8 +14,11 @@ Core remains compatible through existing match/call/tag/guard operations and
 word exports. Its implementation, reviewed revision and ABI do not change.
 The frozen source/refusal packet precedes implementation; two original resource
 setup failures and their explicit provider/finalizer correction remain separate.
-Source component checks pass. Runtime, malformed-provider, observable call-count,
-module/tool freshness and fair-cost qualification remain pending at this checkpoint.
+The committed-source scalar replay passes 172 Reference/344 native observations
+on the 43 frozen literals. All 28 refusals and four admission controls agree;
+four provider checks are separately repeated under complete fixture guards.
+Final Python regressions pass 1459 tests. Malformed-provider, observable call-count,
+complete tool/edit freshness and fair-cost qualification remain open.
 
 
 ## 0.1-draft.85 - scalar preservation through immutable host reads

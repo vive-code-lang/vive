@@ -3190,7 +3190,7 @@
       }
     },
     "pattern_binding_trial": {
-      "status": "scalar-runtime-pass-four-provider-protection-checks-pending",
+      "status": "scalar-runtime-and-focused-provider-source-checks-pass",
       "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
       "resource_setup_correction": "2aac05779dd66213bb6ae9e6c57740ab709630ed",
       "guide": "surface/tests/pattern-bindings/CONTRACT.md",
@@ -3200,7 +3200,7 @@
       "admission_only": 4,
       "component_groups_normal_and_optimized": 100,
       "scope": "Flat scalar payloads, explicit terminal else, same-block successful bindings; no owning/VariantCall outcomes or graph-wide failure-scope composition.",
-      "next": "Complete guarded four-provider Source replay; publish and continue A0/A1/A2/A3 same-accessor ablation. Provider-produced guards, observable call counts and whole-agent costs remain separate.",
+      "next": "Publish finite qualification, then qualify frozen A0/A1/A2/A3 same-accessor candidates before tokenization. Keep produced-provider, observable call-count, full tooling and whole-agent gates separate.",
       "actual_execution": "passed-frozen-scalar-pattern-bindings",
       "pre_module_repair_python_suite": {
         "tests": 1458,
@@ -3220,7 +3220,18 @@
         "status": "passed",
         "tests": 1459
       },
-      "review": "Independent all12stream/raw/ABI/header/using-location/cleanup audit found no scalar mismatch; four provider fixture closures were outside original guards and require focused replay."
+      "review": "Independent all12stream/raw/ABI/header/using-location/cleanup audit found no scalar mismatch; four provider fixture closures were outside original guards and require focused replay.",
+      "provider_source_protection": {
+        "source_revision": "2b7a348f0955bd2f57e0f46e862cca1c50716cba",
+        "actual_core_build": "2b7a348f0955bd2f57e0f46e862cca1c50716cba",
+        "actors": 13,
+        "guards": 28,
+        "Source_checks": 4,
+        "checked_snapshots": 8,
+        "Reference": 0,
+        "native": 0,
+        "review": "Root independently rebuilt frozen contracts/immutable Git closures and validated raw snapshots, bytes/modes and using location; no native claim."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

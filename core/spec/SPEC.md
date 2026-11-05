@@ -285,8 +285,11 @@ operations. Only the selected predecessor continues; existing word slots carry
 its scalar snapshots. Explicit terminal fallback paths retain ordinary custody
 checks. This adds no Core instruction, ABI, carrier, source-review pin or native
 proof. The first Surface trial excludes owning/VariantCall outcomes and rejects
-composition with failure-scope statements across the loaded graph. Its frozen
-literal and refusal packet is separate from pending runtime/cost qualification.
+composition with failure-scope statements across the loaded graph. Its [finite scalar replay](../../docs/research/results/surface-pattern-bindings/summary.json)
+passes 172 Reference/344 native observations over 43 literals in four treatments;
+a focused four-provider Source replay retains complete fixture guards. These are
+finite checks, with malformed-provider, call-count, tool and fair-cost gates
+still open, rather than a native theorem.
 
 Missing private copyable-outcome annotations can be resolved before emission
 under [S-INFER-002](../../surface/spec/SPEC.md#s-infer-002). The resulting complete

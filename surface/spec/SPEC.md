@@ -528,9 +528,14 @@ such a statement. Ordinary ambient custody checks remain mandatory. No resource
 cleanup, carrier, allocation or Core instruction is added.
 
 The [frozen trial](../tests/pattern-bindings/CONTRACT.md) and its separate setup
-correction retain original failures and exact expectations. Source component
-checks pass; actual Reference/native replay and produced-provider, call-count,
-tool freshness and cost gates remain pending at this implementation checkpoint.
+correction retain original failures and exact expectations. The [finite replay](../../docs/research/results/surface-pattern-bindings/summary.json)
+passes 43 literal histories through candidate/control and inline/shared: 172
+Reference/344 native observations, eight builds. All 28 Source refusals and four
+admission controls pass; a separate four-provider replay closes the original
+fixture-guard gap without relabeling the original run. Final Python regressions
+pass 1459 tests. Produced-provider, observable call-count, complete tool/edit and
+fair-cost gates remain open. The [small example](examples/pattern-bindings.vive)
+is source-checked; it is not an additional runtime cohort.
 No production syntax freeze, runtime-overhead or token-efficiency win follows.
 
 Core accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.

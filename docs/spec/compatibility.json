@@ -47,9 +47,12 @@
         "refusals": "surface/tests/pattern-bindings/rejections.json",
         "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
-        "status": "implemented-source-components-runtime-pending",
+        "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+        "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
+        "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
+        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
       }
     },
     {
@@ -126,9 +129,12 @@
         "refusals": "surface/tests/pattern-bindings/rejections.json",
         "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
-        "status": "implemented-source-components-runtime-pending",
+        "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+        "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
+        "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
+        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
       }
     },
     {
@@ -4174,9 +4180,12 @@
       "refusals": "surface/tests/pattern-bindings/rejections.json",
       "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
       "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
-      "status": "implemented-source-components-runtime-pending",
+      "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
       "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
+      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+      "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
+      "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
+      "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
     }
   }
 }

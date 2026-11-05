@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: scalar pattern-binding runtime passes; provider protection follow-up
+## Current: scalar pattern-binding and provider checks pass; ablations next
 
 Published checkpoint `a620faafb` has verified board receipt `1567855371803041902`.
 Frozen packet `a320a980c` precedes the new parser/checker work: 43 literal
@@ -45,13 +45,15 @@ observations, eight C builds. All eight executables are retired, recovering
 163,840 allocated bytes. Final 1,459 Python regressions pass. Independent raw
 review found no scalar mismatch; the exact using-location refusal also agrees.
 The original 28 refusals/four admissions were observed, but four provider-backed
-checks omitted part of their fixture closure from the guards. Their source
-protection remains pending a focused replay; the scalar runtime units have no
-provider dependency. [Exact receipt](../docs/research/results/surface-pattern-bindings/summary.json)
+checks omitted part of their fixture closure from the guards. A separate focused replay at `2b7a348f0` now passes 13 actors/28 guards,
+four Source checks and eight before/after checked snapshots over the complete
+fixture closure. Root independently verified the frozen sources, raw answers,
+bytes/modes and exact using location. It adds no Reference/native observations;
+the original scalar runtime units have no provider dependency. [Exact receipt](../docs/research/results/surface-pattern-bindings/summary.json)
 Root owns compiler/spec/status and real execution; independent review is read-only.
 No source/HEAD guard is active. No owned executables remain; the active Lean
-cache remains about 1.3 GiB. Continue the focused provider qualification, then
-same-accessor source costs and separate provider/tool/whole-agent gates.
+cache remains about 1.3 GiB. Publish this finite qualification, then execute the frozen A0/A1/A2/A3
+same-accessor ablation before counting tokens and separate provider/tool/whole-agent gates.
 
 ## Earlier ordering checkpoint: source accounting exposes compression work
 
