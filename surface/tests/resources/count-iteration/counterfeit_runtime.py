@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[4]
 REL = 'surface/tests/resources/count-iteration/'
 PRIMARY_SOURCE = 'df1622d504fb864ca6b897398e3be3e5f260bbe6'
 PRIMARY_CORE = 'a603557438004418a81ffba1eeaae8262180434d'
-PACKET_FILES = ('README.md',
+PACKET_FILES = (
     'source-break/candidate.vive', 'source-break/control.json', 'source-break/frozen-row.json',
     'core-latch/anchors.json', 'core-latch/control.json', 'core-latch/seed-row.json')
 PASSED = 'passed-informed-Source-break-and-Core-latch-controls'

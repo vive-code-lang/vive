@@ -42,6 +42,8 @@ def command(spec, stdout):
 
 class CounterfeitHarnessTests(unittest.TestCase):
     def test_six_inputs_equal_their_preexecution_freeze(self):
+        self.assertEqual(len(draft.PACKET_FILES), 6)
+        self.assertTrue(all(name.endswith(('.vive', '.json')) for name in draft.PACKET_FILES))
         for path in ('source-break/candidate.vive', 'source-break/control.json', 'source-break/frozen-row.json',
                      'core-latch/anchors.json', 'core-latch/control.json', 'core-latch/seed-row.json'):
             frozen = subprocess.run(['git', 'show', 'e8fef1f15268d77b23c2fdbe499f65582179b76a:' + draft.REL + 'counterfeits/' + path], cwd=ROOT, capture_output=True, check=True).stdout

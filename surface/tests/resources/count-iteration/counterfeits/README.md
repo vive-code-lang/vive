@@ -38,6 +38,11 @@ The planned four Reference / 12 native observations use 12 new C builds, two
 fresh Source emissions, three nativeC translations and one reused baseline C
 product. Pure harness tests are not executions of these clients.
 
+The first committed attempt at `98831c906` stopped before any actor because its
+input list also bound this subsequently updated instruction page to the earlier
+freeze. The replay now binds only the six actual Source/JSON inputs to `e8fef1f15`;
+their bytes and answers are unchanged. Preserve that zero-actor failure separately.
+
 The [immediate payload-guard assertion](../first_guard.py) is a separate structural
 check of retained products. Neither it nor these two controls proves arbitrary
 translation correctness, cleanup, general resources, speed, size or agent costs.
