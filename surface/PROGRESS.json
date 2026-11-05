@@ -3266,7 +3266,16 @@
       "builds": 24,
       "recovered_allocated_bytes": 91230208,
       "guide": "surface/tests/host-ordering/algorithm/ablation/README.md",
-      "review": "Independent actual raw/literal/host/UTF8/API/context/Core closure/ABI/guard/cleanup audit found no finite Main36 blocker; strict validator supplements the audit."
+      "review": "Independent actual raw/literal/host/UTF8/API/context/Core closure/ABI/guard/cleanup audit found no finite Main36 blocker; strict validator supplements the audit.",
+      "reader_validation": {
+        "git_base": "ede9616abc4b6592ac8e59eeb53dc1ca7a6be265",
+        "guide_layouts": 108,
+        "exact_downloads": 73,
+        "paired_spec_layouts": 16,
+        "atlas_pages": 488,
+        "local_links": 86693,
+        "limits": "Selected Chromium mobile/tablet/desktop and theme/reader/offline/keyboard/motion checks, exact downloads and static links/selected contrast; not a complete accessibility or cross-engine audit."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
