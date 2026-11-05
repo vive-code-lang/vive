@@ -1,6 +1,7 @@
 """Validate literal Core host receipts without promoting them into Source evidence."""
 import json
 from pathlib import Path
+import re
 from .check_core import check_declaration, host_order, host_index, text_regions
 
 HERE = Path(__file__).resolve().parent
@@ -17,6 +18,9 @@ def same(actual, expected, message):
 
 def validate(data):
     require(data['status']=='passed-Core-host-controls-only','not a complete Core-only host receipt')
+    for key in ('source_revision','core_tools_built_from'):
+        require(type(data.get(key)) is str and re.fullmatch(r'[0-9a-f]{40}',data[key]) is not None,
+                'missing immutable Git revision: '+key)
     require(data['source_execution'] is False and data['native_execution'] is False,'Core evidence scope expanded')
     commands={c['label']:c for c in data['commands']}
     required={'lean-version',*[name+suffix for name in ('ordering','provider','capture')

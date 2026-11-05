@@ -24,6 +24,16 @@ class HostOrderingEvidence(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 evidence.validate(data)
 
+    def test_prerequisites_require_immutable_full_Git_revisions(self):
+        for key in ('source_revision','core_tools_built_from'):
+            for value in (None,'HEAD','main','0c76589f6','g'*40,42):
+                data=deepcopy(self.receipt);data[key]=value
+                with self.subTest(key=key,value=value),self.assertRaises(ValueError):
+                    evidence.validate(data)
+            data=deepcopy(self.receipt);del data[key]
+            with self.subTest(key=key,missing=True),self.assertRaises(ValueError):
+                evidence.validate(data)
+
     def test_missing_duplicate_failed_or_unlogged_commands_fail(self):
         for kind in ('missing','duplicate','failed','unlogged'):
             data=deepcopy(self.receipt)
