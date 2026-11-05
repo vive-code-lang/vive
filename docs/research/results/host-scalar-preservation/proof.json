@@ -1,0 +1,17 @@
+{
+  "format": "host-scalar-axioms-1",
+  "source_revision": "399b925093b9a9c90461153f3d9a88c225d51051",
+  "implementation": "f22aa58bcc3c0d7627ca2788c057e9e15f75f45f",
+  "actual_olean_build": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+  "argv": [
+    "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+    "env",
+    "lean",
+    "bench/scalar-inputs/host-reads/Axioms.lean"
+  ],
+  "cwd": "$VIVE_ROOT/core",
+  "returncode": 0,
+  "stdout": "'Vive.Core.ScalarInputs.planFormal_slot' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Vive.Core.ScalarInputs.preserves_slot' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Vive.Core.ScalarInputs.retainsFormal_slot' depends on axioms: [propext, Classical.choice, Quot.sound]\n",
+  "stderr": "",
+  "limits": "Three Core reference-model theorems. Separate from Lean4.35 Turing proofs; no native or arbitrary-host theorem."
+}

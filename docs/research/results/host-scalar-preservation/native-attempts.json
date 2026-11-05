@@ -1,0 +1,45 @@
+{
+  "format": "host-scalar-existing-native-attempts-1",
+  "attempts": [
+    {
+      "id": 1,
+      "source_revision": "9b566daae88edc686929ea9d267c75de5ece6a38",
+      "actual_compiler_built_from": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "bench/scalar-inputs/check.py",
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "returncode": 1,
+      "combined_stdout_stderr": "Scalar, dynamic writeback, floating-point, window, byte-alias and foreign calls passed\nTraceback (most recent call last):\n  File \"$VIVE_ROOT/core/bench/scalar-inputs/check.py\", line 124, in <module>\n    assert result.returncode == 1 and reason in result.stderr, result.stderr\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: /tmp/tmpm8r_l_2x/writes.vive: /tmp/tmpm8r_l_2x/writes.vive:1: value parameter 'mirror' must be live\n\n"
+    },
+    {
+      "id": 2,
+      "source_revision": "00e21e8e97e4946258588ea1aa6e7e59a5c64a21",
+      "actual_compiler_built_from": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "bench/scalar-inputs/check.py",
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "returncode": 1,
+      "combined_stdout_stderr": "Scalar, dynamic writeback, floating-point, window, byte-alias and foreign calls passed\nTraceback (most recent call last):\n  File \"$VIVE_ROOT/core/bench/scalar-inputs/check.py\", line 138, in <module>\n    assert rejected.returncode == 1 and \"'accumulate.value' may write back\" in rejected.stderr, rejected.stderr\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+    },
+    {
+      "id": 3,
+      "source_revision": "399b925093b9a9c90461153f3d9a88c225d51051",
+      "actual_compiler_built_from": "d1c1d70949a2db71e45b412fb48bf32395f0e3ee",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "bench/scalar-inputs/check.py",
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "returncode": 0,
+      "combined_stdout_stderr": "Scalar, dynamic writeback, floating-point, window, byte-alias and foreign calls passed\nScalar inputs passed reference, native, value bindings, foreign, and recursive writeback controls\n"
+    }
+  ],
+  "scope": "Existing scalar native C/runtime/Reference and refusal regressions. First01 stale live-word message;02 owned-field negative stale under existing writable places;03 preserves literals and checks a true shared-field negative. Compiler source code is identical across these runs; only the test expectation/source fixture changes. Streams were captured together, not independently."
+}
