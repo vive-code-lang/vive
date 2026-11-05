@@ -368,11 +368,17 @@ def main():
         require(not result.stderr if code == 0 else not result.stdout, label+': unexpected output stream')
         return result.stdout if code == 0 else result.stderr
 
-    def expected_reference(row, shape, provider):
+    def expected_reference(row, shape, provider, sites):
         projected = project(row['source'], shape)
         fault = row.get('fault_anchor') if row['source']['outcome'] == 'fault' else None
         require(row['source']['outcome'] != 'fault' or fault is not None, 'missing frozen Fault anchor')
-        message = (str(provider)+':'+str(fault['line'])+": fault in procedure '"+fault['procedure']+"'") if fault else None
+        message = None
+        if fault:
+            location = str(provider)+':'+str(fault['line'])
+            matches = [site for site in sites if site['entry']=='surface_export' and
+                       site['source_procedure']==fault['procedure'] and site['location']==location]
+            require(len(matches)==1 and bool(matches[0]['procedure']), 'ambiguous or missing checked Fault identity')
+            message = location+": fault in procedure '"+matches[0]['procedure']+"'"
         return dict(id=row['id'], **projected, fault=message, allocations=0, owners_created=0,
                     owners_released=[], elements_held=0, byte_regions=[])
 
@@ -473,14 +479,15 @@ def main():
                     for row in tape:
                         row['procedure'] = 'surface_export'
                     path = artifact/'reference-inputs.json'; path.write_text(json.dumps(tape)+'\n')
-                    actual = json.loads(run(label+'-reference', [lake, 'env', 'lean', '--run', HERE/'SpanReference.lean',
-                        programs['reference'], path], cwd=CORE))
+                    observed = json.loads(run(label+'-reference', [lake, 'env', 'lean', '--run', HERE/'SpanReference.lean',
+                        programs['reference'], path, 'fault-sites'], cwd=CORE))
+                    actual, sites = observed['observations'], observed['fault_sites']
                     expected = []
                     for row in rows:
                         row = dict(row)
                         if campaign['effects'] and row['source']['outcome'] == 'fault':
                             row['fault_anchor'] = fault_site(effects['reference_provider'], 'probe')
-                        expected.append(expected_reference(row, shape, selected['reference']))
+                        expected.append(expected_reference(row, shape, selected['reference'], sites))
                     same(actual, expected, label+': Source/Reference observations differ')
                 else:
                     require(campaign['id'] == 'unreachable-word-helper' and len(rows) == 1, 'unplanned scalar-only runtime case')
@@ -490,6 +497,7 @@ def main():
                     expected = [dict(inputs=row['inputs'], **project(row['source'], shape), fault=None)]
                     same(actual, expected, 'scalar-only Source/Reference mismatch')
                 report['reference'].append(dict(subject=label, inputs=rows, actual=actual, expected=expected,
+                    fault_sites=sites if has_span else [],
                     counters='span observer' if has_span else 'scalar observer:values/fault only'))
                 report['reference_observations'] += len(rows)
 

@@ -1,5 +1,6 @@
 import Vive.Compiler.Load
 import Vive.Core.Run
+import Vive.Core.KeyLower
 import Lean
 
 /-! Observe actual Core host execution over independently supplied word spans.
@@ -10,14 +11,31 @@ import Lean
 open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
-  let [source, cases] := args
-    | IO.eprintln "expected source and JSON row array"; return 2
+  let (source, cases, includeSites) ← match args with
+    | [source, cases] => pure (source, cases, false)
+    | [source, cases, "fault-sites"] => pure (source, cases, true)
+    | _ => IO.eprintln "expected source, JSON row array and optional fault-sites"; return 2
   let program ← Vive.Compiler.load source
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
   let mut observations : Array Json := #[]
+  let mut sites : Array Json := #[]
+  let mut entries : Array String := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
     let procedure ← IO.ofExcept (row.getObjValAs? String "procedure")
+    if includeSites && !entries.contains procedure then
+      entries := entries.push procedure
+      let lowered ← IO.ofExcept (lowerKeys program procedure)
+      for proc in lowered.procs do
+        let originals := program.procs.filter fun original =>
+          original.decl.origin == proc.decl.origin && original.decl.location == proc.decl.location
+        for (instruction, pc) in proc.code.toList.zipIdx do
+          if let .fault := instruction then
+            let [original] := originals | throw (IO.userError "ambiguous Fault source anchor")
+            let some line := proc.decl.body[pc]? | throw (IO.userError "missing Fault source line")
+            sites := sites.push (Json.mkObj [
+              ("entry",toJson procedure), ("source_procedure",toJson original.decl.name),
+              ("procedure",toJson proc.decl.name), ("location",toJson line.location)])
     let backing ← IO.ofExcept (row.getObjValAs? (Array Nat) "backing")
     let first ← IO.ofExcept (row.getObjValAs? Nat "begin")
     let last ← IO.ofExcept (row.getObjValAs? Nat "end")
@@ -43,5 +61,8 @@ def main (args : List String) : IO UInt32 := do
       ("owners_released", toJson result.ownersReleased),
       ("elements_held", toJson result.elementsHeld),
       ("byte_regions", toJson (regions.map (fun region => region.data.map UInt8.toNat)))])
-  IO.println (Json.compress (Json.arr observations))
+  let output := if includeSites then Json.mkObj [
+    ("observations",Json.arr observations), ("fault_sites",Json.arr sites)]
+    else Json.arr observations
+  IO.println (Json.compress output)
   return 0
