@@ -31,6 +31,25 @@ Include task-specific glue on whichever side needs it. Publish shared helper imp
 
 Generated Core is a useful lowering artifact, not the direct-Core authoring baseline. Count it in compile/debug/context costs when it is produced, inspected or returned to the model. Do not claim agent-token savings solely from expansion into a verbose generated artifact the agent never needed to write.
 
+### Screen setup costs before another experiment
+
+When both treatments have the same one-time setup cost `B`, and each matched
+client costs `S` Surface tokens or `C` Core tokens, the minimum source gate is
+`2(B + nS) <= B + nC`, or `n(C - 2S) >= B`. If `C <= 2S` and `B > 0`, sharing
+that setup across more otherwise unchanged clients cannot reach the target.
+For distinct clients with the same common setup, the corresponding condition is
+`sum(C_i - 2S_i) >= B`. Count each treatment's actual imports and helper costs;
+unequal setup requires its own ledger rather than this simplified formula.
+
+The [qualified two-getter diagnostic](tests/projection-catalog/accounting/README.md)
+has `S = 157/159` and `C = 251/252` on its two tokenizers: `C - 2S` is negative
+in both. Repetition cannot repair that source-level shortfall. This is a cheap
+design screen, not an amortized measurement or a whole-agent result. Next
+mechanisms must remove more actual body/contract work or reduce necessary
+context, with equally factored Core controls and independent behavior checks.
+Passing the inequality still requires real distinct tasks and the complete
+failure-inclusive agent gate; do not multiply one small task into acceptance.
+
 ## What Surface should remove
 
 | Repeated work in low-level authoring | Surface design direction | Information that must survive |

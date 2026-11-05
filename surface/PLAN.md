@@ -48,7 +48,12 @@ full-ordering A3 complete-scope loss remains unchanged. Signature reuse removes
 
 Prioritize useful body-level composition and necessary-context reduction next,
 with independent contracts before code. Price real distinct tasks and equal
-Core factoring. Keep public adapters and incoming-word projection policies as
+Core factoring. Apply the [setup-cost feasibility screen](TOKENS.md#screen-setup-costs-before-another-experiment)
+before another source study: unchanged client reuse cannot reach 2× when its
+per-client Core cost is already less than twice Surface's. For the new count/
+owner profile, qualify a compact handwritten Core control with the same entry
+guards, ordinary errors, cleanup and malformed-provider behavior before counting;
+generated Core is not that control. Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations
 and their explicit host/driver trust boundaries remain in force.
