@@ -1,0 +1,104 @@
+{
+  "format": "count-resource-R1-private-packet-1",
+  "status": "preregistered-unrun-before-R1",
+  "pins": {
+    "old_source": "bc8d751665b07303d68cacbcbbfc067d07dd5851",
+    "reader_provider": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+    "observer": "6b974bb3e52f91b280cf9de42c817303ff57e1ce",
+    "replay": "c652f42005930c7efee18e4b2b8c038be7385dd5",
+    "original_count": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+    "migration_provider": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a",
+    "reviewed_core_default": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+    "draft": "d7177af7f9fff71490941f59bb33c0a663439f0e",
+    "authoring_checkout": "9c49a73937b407134d49b872149c1260254c9dca"
+  },
+  "preserved_files": {
+    "preserved/while.vive": {
+      "path": "surface/tests/resources/loops/program.vive",
+      "revision": "bc8d751665b07303d68cacbcbbfc067d07dd5851",
+      "git_object": "4b76e7c676293acfa9fc83e3d1d1b5219c6bcd7f"
+    },
+    "preserved/cases.json": {
+      "path": "surface/tests/resources/loops/cases.json",
+      "revision": "bc8d751665b07303d68cacbcbbfc067d07dd5851",
+      "git_object": "f31a4f4d8bafbb83f95a11644d97cea7f9c92921"
+    },
+    "preserved/provider.vive": {
+      "path": "surface/tests/resources/loops/provider.vive",
+      "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+      "git_object": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    },
+    "preserved/observer.c": {
+      "path": "surface/tests/resources/loops/observer.c",
+      "revision": "6b974bb3e52f91b280cf9de42c817303ff57e1ce",
+      "git_object": "56fb300e06bf1f3fd02da929a055f0f8ec4e168f"
+    }
+  },
+  "base_default_codec": {
+    "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+    "report_tag_order": [
+      "Ok",
+      "Read",
+      "Cleanup",
+      "Both",
+      "Open"
+    ],
+    "public_word_order": [
+      "tag",
+      "primary",
+      "secondary"
+    ],
+    "unused_secondary": 0,
+    "Report_sentinels": [
+      91,
+      92,
+      93
+    ],
+    "M1_single_word_sentinel": 91,
+    "source_of_codec": "Literal existing Report declaration and real-file observer protocol; no compiler-derived values."
+  },
+  "scope": "Standalone, at most one ordinary unanchored resource nominal with explicit consuming terminal; zero or one live owners. Explicit acquisition outside loops. R2 using markers, imports/operation/pending/owning sums/host/span mixtures stay closed. Eligibility must be type/role based, never Reader-name based.",
+  "counts": {
+    "legacy": 20,
+    "observable_bound": 16,
+    "scalar_overflow": 6,
+    "owning_zero_exit": 6,
+    "nested": 13,
+    "M1_migration": 5,
+    "total_literal_histories": 69,
+    "refusals": 36,
+    "payload_boundary_holdouts": 3
+  },
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false
+  },
+  "authorship": "Reports/events/counts were authored from the reviewed contract and existing unchanged20 literal objects. Helper JSON construction only encodes the fixed Report tag protocol and checks hand-specified event counts; it executes no Source/Core/compiler/resource model. No expected answer was derived from candidate output.",
+  "observer_limits": "preserved observer/replay remain historical exact copies; proposed read/close/identity/sentinel extension is specified, not implemented. Scripted Reference uses read-position handles and must never claim physical-file identity.",
+  "confirmed_profile_decision": {
+    "source": "Root review message during packet authoring,2026-11-05",
+    "codes": {
+      "using": "S_SCOPE",
+      "pending/no-terminal/operation": "S_OPERATION",
+      "host/span": "S_VIEW",
+      "custody/standalone/one-family/public-owner/owning-sum": "S_RESOURCE"
+    },
+    "status": "intended-unrun"
+  },
+  "historical_replay": {
+    "path": "surface/tests/resources/loops/replay.py",
+    "revision": "c652f42005930c7efee18e4b2b8c038be7385dd5",
+    "status": "Git reference only; not copied as a new launcher"
+  },
+  "publication_base": "eb7fa2abe210f47e6b12f6619e0d9a65b47a9348",
+  "provider_path_rebase": {
+    "path": "providers/reader-with-host.vive",
+    "only_change": "One extra ../ in the first import line for the public fixture location; remaining Reader body bytes unchanged.",
+    "checked": false
+  },
+  "migration_setup_correction": "migration/setup-correction.json"
+}

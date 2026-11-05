@@ -1,0 +1,24 @@
+# Count loops with checked resource custody
+
+This is a **preregistered, unimplemented and unrun** R1 fixture packet. It pairs
+concrete count-loop sources with independently written while controls and literal
+behavioral expectations. Read [the contract](CONTRACT.md) before changing admission.
+
+- [69 intended histories](PROVENANCE.json): legacy20, bound16, endpoint arithmetic6,
+  owning zero-exit6, nested13, additive payload3 and M1 migration5.
+- [36 refusal sources](rejections/cases.json), separating custody errors from
+  deliberately unsupported composition profiles.
+- [Admission migration](ADMISSION.md): preserve the original scalar-only packet
+  while intentionally admitting its safe unused-resource example with a provider.
+- [Observer requirements](OBSERVERS.md): actual native files/handles and output
+  sentinels remain distinct from scripted Reference read positions.
+- [Historical while control](preserved/while.vive) and [unchanged twenty literals](preserved/cases.json).
+- [Explicit provider setup correction](migration/setup-correction.json): retain
+  the old dependency and select its already reviewed marker-only migration;
+  no new R1 failure or pass is implied by this static review.
+
+The Git revision introducing these files freezes the base packet. Later additive
+cohorts and explicit corrections retain their own identity. Source/provider/API,
+Reference/native and cost qualification are separate gates; none has run for this
+new packet. Preserve all resource profiles, including SSH, and keep failure-scope
+composition outside this first stage.
