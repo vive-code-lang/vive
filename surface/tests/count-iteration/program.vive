@@ -1,0 +1,129 @@
+module count_iteration;
+pub domain Case = 0..13;
+pub domain N = 0..4;
+pub domain Total = 0..255;
+pub domain High = 0..4294967295;
+domain Tiny = 0..1;
+sum Read { Err, Ok(N) }
+
+sum_indices(n:N, m:N, flag:Bool)->Total {
+  total:Total := 0;
+  for i in 0..n { total = total + Total(i); }
+  return total;
+}
+skip_one(n:N, m:N, flag:Bool)->Total {
+  total:Total := 0;
+  for i in 0..n {
+    if i == 1 { continue; }
+    total = total + Total(i);
+  }
+  return total;
+}
+all_continue(n:N, m:N, flag:Bool)->Total {
+  seen:Total := 0;
+  for i in 0..n { seen = seen + 1; continue; }
+  return seen;
+}
+break_at(n:N, m:N, flag:Bool)->Total {
+  seen:Total := 0;
+  for i in 0..n { if i == m { break; } seen = seen + 1; }
+  return seen;
+}
+return_at(n:N, m:N, flag:Bool)->Total {
+  for i in 0..n { if i == m { return Total(i) + 10; } }
+  return 99;
+}
+nested_continue(n:N, m:N, flag:Bool)->Total {
+  seen:Total := 0;
+  for i in 0..n {
+    for j in 0..m { if j == 1 { continue; } seen = seen + 1; }
+    seen = seen + 10;
+  }
+  return seen;
+}
+nested_break(n:N, m:N, flag:Bool)->Total {
+  seen:Total := 0;
+  for i in 0..n {
+    for j in 0..m { if j == 1 { break; } seen = seen + 1; }
+    seen = seen + 10;
+  }
+  return seen;
+}
+capture_bound(n:N, m:N, flag:Bool)->Total {
+  limit := n;
+  seen:Total := 0;
+  for i in 0..limit { limit = 0; seen = seen + 1; }
+  return seen;
+}
+shadow_outer(n:N, m:N, flag:Bool)->Total {
+  i := m;
+  seen:Total := 0;
+  for i in 0..i { seen = seen + 1; }
+  return seen + Total(i) * 10;
+}
+shadow_inner(n:N, m:N, flag:Bool)->Total {
+  seen:Total := 0;
+  for i in 0..n {
+    if flag { i := m; i = i + 0; seen = seen + Total(i); }
+    seen = seen + 1;
+  }
+  return seen;
+}
+call_helper(n:N, m:N, flag:Bool)->Total { return walk_inferred(n); }
+walk_inferred(n)->Total {
+  total:Total := 0;
+  for i in 0..n { total = total + index_value(i); }
+  return total;
+}
+index_value(i:N)->Total {
+  saved := i;
+  i = 0;
+  return Total(saved);
+}
+sometimes(i:N, flag:Bool)->Read {
+  if flag { return Ok(i); }
+  return Err();
+}
+outcome_continue(n:N, m:N, flag:Bool)->Total {
+  total:Total := 0;
+  for i in 0..n {
+    Ok(value) := sometimes(i,flag) else { continue; }
+    total = total + Total(value);
+  }
+  return total;
+}
+guarded_body(n:N, m:N, flag:Bool)->Total {
+  total:Total := 0;
+  for i in 0..n { checked := Tiny(i); total = total + Total(checked); }
+  return total;
+}
+guard_control(n:N, m:N, flag:Bool)->Total {
+  total:Total := 0;
+  for i in 0..n {
+    if flag { if i == m { break; } }
+    else { if i >= 2 { continue; } }
+    checked := Tiny(i);
+    total = total + Total(checked);
+  }
+  return total;
+}
+pub run(which:Case, n:N, m:N, flag:Bool)->Total {
+  if which == 0 { return sum_indices(n,m,flag); }
+  if which == 1 { return skip_one(n,m,flag); }
+  if which == 2 { return all_continue(n,m,flag); }
+  if which == 3 { return break_at(n,m,flag); }
+  if which == 4 { return return_at(n,m,flag); }
+  if which == 5 { return nested_continue(n,m,flag); }
+  if which == 6 { return nested_break(n,m,flag); }
+  if which == 7 { return capture_bound(n,m,flag); }
+  if which == 8 { return shadow_outer(n,m,flag); }
+  if which == 9 { return shadow_inner(n,m,flag); }
+  if which == 10 { return call_helper(n,m,flag); }
+  if which == 11 { return outcome_continue(n,m,flag); }
+  if which == 12 { return guarded_body(n,m,flag); }
+  return guard_control(n,m,flag);
+}
+pub high(n:High)->High {
+  for i in 0..n { return i; }
+  return 7;
+}

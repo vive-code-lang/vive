@@ -1,0 +1,418 @@
+{
+  "format": "count-iteration-private-rejections-1",
+  "status": "authored-unrun-before-count-iteration-implementation",
+  "provenance": "Independent contract reasoning, not calibrated diagnostics. Read all cases under the new profile only after freeze.",
+  "profile_precedence": [
+    "normal-profile requirement",
+    "failure-scope marker -> S_SCOPE",
+    "resource declaration -> S_RESOURCE",
+    "unshadowed builtin Bytes/Words -> S_VIEW",
+    "ordinary name/type/control checking"
+  ],
+  "cases": [
+    {
+      "id": "unknown-bound",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..missing {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "Endpoint checked in the prebinding environment."
+    },
+    {
+      "id": "self-name-without-outer-binding",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..i {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "New index cannot supply its own bound."
+    },
+    {
+      "id": "unresolved-private-bound",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nscan(n)->Bool { for i in 0..n {} return true; } pub run()->Bool { return scan(3); }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "reason": "Literal caller/body do not establish a nominal domain."
+    },
+    {
+      "id": "literal-without-domain",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->Bool { for i in 0..3 {} return true; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_INFERENCE"
+      },
+      "reason": "No anonymous domain or machine-int default."
+    },
+    {
+      "id": "nonzero-lower-bound",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:Positive)->N { for i in 0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Zero is not a value of this nominal domain."
+    },
+    {
+      "id": "bool-bound",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:Bool)->N { for i in 0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Bool is not a numeric domain."
+    },
+    {
+      "id": "outcome-bound",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:Read)->N { for i in 0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Handle an outcome before obtaining a scalar bound."
+    },
+    {
+      "id": "equal-bounds-distinct-domain",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nconsume(i:Other)->N { return 0; } pub run(n:N)->N { for i in 0..n { value:=consume(i); } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Nominal N and Other are distinct despite equal bounds."
+    },
+    {
+      "id": "conflicting-body-inference",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nleft(i:N)->Bool {return true;} right(i:Other)->Bool {return true;} scan(n)->N {for i in 0..n {a:=left(i); b:=right(i);} return 0;} pub run()->N {return scan(3);}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Ordinary constraints must select the same exact domain."
+    },
+    {
+      "id": "index-write",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n { i=0; } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Cannot assign the actual induction Binding."
+    },
+    {
+      "id": "nested-index-write",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n { if true { i=0; } } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "No shadow exists; lookup still finds the immutable Binding."
+    },
+    {
+      "id": "same-body-duplicate",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n { i:=0; } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "Index occupies the body frame; nested shadowing has a separate positive case."
+    },
+    {
+      "id": "later-name-escape",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n {} return i; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "Name absent after its loop, unlike an ordinary copied/returned scalar value."
+    },
+    {
+      "id": "zero-trip-unknown-call",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..N(0) { value:=missing(i); } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_NAME"
+      },
+      "reason": "Known zero does not bypass checking."
+    },
+    {
+      "id": "zero-trip-recursion",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nagain(n:N)->N { for i in 0..N(0) { value:=again(n); } return 0; } pub run(n:N)->N { return again(n); }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "reason": "Known zero does not bypass acyclic call-graph admission."
+    },
+    {
+      "id": "zero-trip-index-write",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..N(0) { i=0; } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Immutability checked even when the body will not execute."
+    },
+    {
+      "id": "loop-not-terminal",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n { return i; } }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_RETURN"
+      },
+      "reason": "Range may be empty."
+    },
+    {
+      "id": "positive-constant-still-not-terminal",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..N(1) { return i; } }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_RETURN"
+      },
+      "reason": "Initial return analysis uniformly treats the loop as nonterminal."
+    },
+    {
+      "id": "constant-bound-out-of-domain",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run()->N { for i in 0..N(5) { return i; } return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_CONSTANT"
+      },
+      "reason": "Endpoint retains ordinary constant/domain validation before trip analysis."
+    },
+    {
+      "id": "nonzero-start",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 1..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Only canonical decimal zero start is in this slice."
+    },
+    {
+      "id": "noncanonical-zero-start",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0x0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Keep the first spelling deliberately canonical."
+    },
+    {
+      "id": "inclusive-range",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..=n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Only half-open range syntax."
+    },
+    {
+      "id": "missing-explicit-zero",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "No collection/implicit-start iteration."
+    },
+    {
+      "id": "annotated-index",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i:Other in 0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Index uses the bound domain, not an independent annotation."
+    },
+    {
+      "id": "parallel-range",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { parallel for i in 0..n {} return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "reason": "No task, callback or parallel traversal protocol."
+    },
+    {
+      "id": "trailing-semicolon",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\npub run(n:N)->N { for i in 0..n {}; return 0; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Like while/if, no semicolon follows the block."
+    },
+    {
+      "id": "resource-composition",
+      "files": {
+        "source.vive": "module owners; domain N=0..4; domain Done=0..0; domain Code=0..63; resource ExitResource using close_owner; close_owner(take owner:ExitResource)->Result[Done,Code]; pub run(n:N)->N { for i in 0..n {} return 0; }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/owned/library.vive",
+        "revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "reason": "First-profile whole-graph preflight before resource dispatch; explicit existing terminal fixture, not a bare missing-finalizer setup."
+    },
+    {
+      "id": "failure-scope-composition",
+      "files": {
+        "source.vive": "module duties; domain N=0..4; domain Done=0..0; domain Code=0..63; resource ExitResource using close_owner; open_owner()->Result[ExitResource,Code]; close_owner(take owner:ExitResource)->Result[Done,Code]; pub run(n:N)->Result[N,Code] { using replace owner:=open_owner(); for i in 0..n {} done:=close_owner(owner)?; return Ok(0); }\n"
+      },
+      "provider": {
+        "path": "surface/tests/resources/owned/library.vive",
+        "revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SCOPE"
+      },
+      "reason": "Explicit failure-scope/count-loop refusal before clean/recheck or owner lowering."
+    },
+    {
+      "id": "builtin-Bytes-unused-helper",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nunused(view input:Bytes)->Bool {return true;} pub run(n:N)->N {for i in 0..n {} return 0;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Unused builtin roots still participate in graph preflight."
+    },
+    {
+      "id": "builtin-Bytes-unused-import",
+      "files": {
+        "source.vive": "module root; import lib.unused; pub domain N=0..4; pub run(n:N)->N {for i in 0..n {} return 0;}\n",
+        "lib/unused.vive": "module lib.unused; pub keep(view input:Bytes)->Bool {return true;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Imported unused source remains checked."
+    },
+    {
+      "id": "builtin-Words-unused-helper",
+      "files": {
+        "source.vive": "module reject; domain N=0..4; domain Other=0..4; domain Positive=1..4; domain Total=0..255; sum Read {Err,Ok(N)}\nunused(view input:Words)->Bool {return true;} pub run(n:N)->N {for i in 0..n {} return 0;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Unused builtin roots still participate in graph preflight."
+    },
+    {
+      "id": "builtin-Words-unused-import",
+      "files": {
+        "source.vive": "module root; import lib.unused; pub domain N=0..4; pub run(n:N)->N {for i in 0..n {} return 0;}\n",
+        "lib/unused.vive": "module lib.unused; pub keep(view input:Words)->Bool {return true;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Imported unused source remains checked."
+    },
+    {
+      "id": "lexical-shadow-does-not-hide-imported-builtin",
+      "files": {
+        "source.vive": "module root; import lib.unused; pub domain Words=0..4; pub run(n:Words)->Words {for i in 0..n {} return 0;}\n",
+        "lib/unused.vive": "module lib.unused; pub keep(view input:Words)->Bool {return true;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Resolve builtin/domain identity in each defining module, not by global spelling."
+    },
+    {
+      "id": "host-view-bound",
+      "files": {
+        "source.vive": "module host_bound; pub domain N=0..4; pub run(view order:host Order)->N {for i in 0..order {} return 0;}\n"
+      },
+      "provider": {
+        "path": "surface/tests/host-ordering/algorithm/provider.vive",
+        "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+        "host_path": "core/bench/defradb-ordering/host.vive",
+        "host_revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "Provider host authority is valid; a host reference still is not a numeric bound."
+    },
+    {
+      "id": "raw-profile",
+      "actor": "direct Checked(..., source_profile=SourceProfile.CONTROL)",
+      "files": {
+        "source.vive": "module raw; domain N=0..4; pub run(n:N)->N {for i in 0..n {} return 0;}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "reason": "Internal flags do not grant normal count iteration."
+    }
+  ],
+  "limits": "No test command has run. Secondary missing-provider/refusal reasons are not evidence; the explicit preflight cases require that precedence by design."
+}

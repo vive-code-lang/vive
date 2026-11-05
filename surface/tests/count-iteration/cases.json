@@ -1,0 +1,1318 @@
+{
+  "format": "count-iteration-private-cases-1",
+  "status": "authored-unrun-before-count-iteration-implementation",
+  "provenance": {
+    "authorship": "Literal expected values and explicit while bodies authored by reasoning, not compiler/model outputs. Control shares declaration/dispatcher bytes only; complete while bodies are stored below.",
+    "base_revision": "7b573c3fed764620feea97012c6224889a0ef1f6"
+  },
+  "source": "program.vive",
+  "control": {
+    "logical_path": "control.vive",
+    "text": "module count_iteration;\npub domain Case = 0..13;\npub domain N = 0..4;\npub domain Total = 0..255;\npub domain High = 0..4294967295;\ndomain Tiny = 0..1;\nsum Read { Err, Ok(N) }\n\nsum_indices(n:N, m:N, flag:Bool)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n { total=total+Total(i); i=i+1; }\n  return total;\n}\nskip_one(n:N, m:N, flag:Bool)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n { if i==1 { i=i+1; continue; } total=total+Total(i); i=i+1; }\n  return total;\n}\nall_continue(n:N, m:N, flag:Bool)->Total {\n  seen:Total:=0; i:N:=0;\n  while i<n { seen=seen+1; i=i+1; continue; }\n  return seen;\n}\nbreak_at(n:N, m:N, flag:Bool)->Total {\n  seen:Total:=0; i:N:=0;\n  while i<n { if i==m { break; } seen=seen+1; i=i+1; }\n  return seen;\n}\nreturn_at(n:N, m:N, flag:Bool)->Total {\n  i:N:=0;\n  while i<n { if i==m { return Total(i)+10; } i=i+1; }\n  return 99;\n}\nnested_continue(n:N, m:N, flag:Bool)->Total {\n  seen:Total:=0; i:N:=0;\n  while i<n {\n    j:N:=0;\n    while j<m { if j==1 { j=j+1; continue; } seen=seen+1; j=j+1; }\n    seen=seen+10; i=i+1;\n  }\n  return seen;\n}\nnested_break(n:N, m:N, flag:Bool)->Total {\n  seen:Total:=0; i:N:=0;\n  while i<n {\n    j:N:=0;\n    while j<m { if j==1 { break; } seen=seen+1; j=j+1; }\n    seen=seen+10; i=i+1;\n  }\n  return seen;\n}\ncapture_bound(n:N, m:N, flag:Bool)->Total {\n  limit:=n; captured:=limit; seen:Total:=0; i:N:=0;\n  while i<captured { limit=0; seen=seen+1; i=i+1; }\n  return seen;\n}\nshadow_outer(n:N, m:N, flag:Bool)->Total {\n  i:=m; captured:=i; seen:Total:=0; j:N:=0;\n  while j<captured { seen=seen+1; j=j+1; }\n  return seen+Total(i)*10;\n}\nshadow_inner(n:N, m:N, flag:Bool)->Total {\n  seen:Total:=0; i:N:=0;\n  while i<n { if flag { i:=m; i=i+0; seen=seen+Total(i); } seen=seen+1; i=i+1; }\n  return seen;\n}\ncall_helper(n:N, m:N, flag:Bool)->Total { return walk_inferred(n); }\nwalk_inferred(n)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n { total=total+index_value(i); i=i+1; }\n  return total;\n}\nindex_value(i:N)->Total {\n  saved := i;\n  i = 0;\n  return Total(saved);\n}\nsometimes(i:N, flag:Bool)->Read {\n  if flag { return Ok(i); }\n  return Err();\n}\noutcome_continue(n:N, m:N, flag:Bool)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n {\n    Ok(value):=sometimes(i,flag) else { i=i+1; continue; }\n    total=total+Total(value); i=i+1;\n  }\n  return total;\n}\nguarded_body(n:N, m:N, flag:Bool)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n { checked:=Tiny(i); total=total+Total(checked); i=i+1; }\n  return total;\n}\nguard_control(n:N, m:N, flag:Bool)->Total {\n  total:Total:=0; i:N:=0;\n  while i<n {\n    if flag { if i==m { break; } }\n    else { if i>=2 { i=i+1; continue; } }\n    checked:=Tiny(i); total=total+Total(checked); i=i+1;\n  }\n  return total;\n}\npub run(which:Case, n:N, m:N, flag:Bool)->Total {\n  if which == 0 { return sum_indices(n,m,flag); }\n  if which == 1 { return skip_one(n,m,flag); }\n  if which == 2 { return all_continue(n,m,flag); }\n  if which == 3 { return break_at(n,m,flag); }\n  if which == 4 { return return_at(n,m,flag); }\n  if which == 5 { return nested_continue(n,m,flag); }\n  if which == 6 { return nested_break(n,m,flag); }\n  if which == 7 { return capture_bound(n,m,flag); }\n  if which == 8 { return shadow_outer(n,m,flag); }\n  if which == 9 { return shadow_inner(n,m,flag); }\n  if which == 10 { return call_helper(n,m,flag); }\n  if which == 11 { return outcome_continue(n,m,flag); }\n  if which == 12 { return guarded_body(n,m,flag); }\n  return guard_control(n,m,flag);\n}\npub high(n:High)->High {\n  i:High:=0;\n  while i<n { return i; }\n  return 7;\n}\n"
+  },
+  "public_contract": {
+    "module": "count_iteration",
+    "entries": {
+      "run": {
+        "parameters": [
+          [
+            "which",
+            "Case"
+          ],
+          [
+            "n",
+            "N"
+          ],
+          [
+            "m",
+            "N"
+          ],
+          [
+            "flag",
+            "Bool"
+          ]
+        ],
+        "result": "Total",
+        "word_inputs": 4,
+        "word_outputs": 1
+      },
+      "high": {
+        "parameters": [
+          [
+            "n",
+            "High"
+          ]
+        ],
+        "result": "High",
+        "word_inputs": 1,
+        "word_outputs": 1
+      }
+    },
+    "declared_domains": {
+      "Case": [
+        0,
+        13
+      ],
+      "N": [
+        0,
+        4
+      ],
+      "Total": [
+        0,
+        255
+      ],
+      "High": [
+        0,
+        4294967295
+      ],
+      "Tiny": [
+        0,
+        1
+      ]
+    },
+    "public_domains": {
+      "Case": [
+        0,
+        13
+      ],
+      "N": [
+        0,
+        4
+      ],
+      "Total": [
+        0,
+        255
+      ],
+      "High": [
+        0,
+        4294967295
+      ]
+    },
+    "declared_sums": {
+      "Read": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "N"
+          ]
+        ]
+      ]
+    },
+    "public_sums": {},
+    "API_scope_policy": "Declaration public markers describe source export authority. Import-free legacy full inspection includes all declared domains (including Tiny) and private Read; selected run contains Case/N/Total only and selected high contains High only, with neither selected reply carrying private Read. Module/first-import profiles retain their existing qualification rules. The full/selected legacy objects are independently authored from source declarations before compiler changes; do not weaken them based on candidate output.",
+    "full_legacy_API": {
+      "profile": "scalar-0",
+      "module": "count_iteration",
+      "domains": {
+        "Case": [
+          0,
+          13
+        ],
+        "N": [
+          0,
+          4
+        ],
+        "Total": [
+          0,
+          255
+        ],
+        "High": [
+          0,
+          4294967295
+        ],
+        "Tiny": [
+          0,
+          1
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "which",
+              "Case"
+            ],
+            [
+              "n",
+              "N"
+            ],
+            [
+              "m",
+              "N"
+            ],
+            [
+              "flag",
+              "Bool"
+            ]
+          ],
+          "result": "Total"
+        },
+        "high": {
+          "parameters": [
+            [
+              "n",
+              "High"
+            ]
+          ],
+          "result": "High"
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "N"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "1f809a6489177f8d4344c20902cc779b9f5799540f16cedb5fc04061dc359ab3"
+    },
+    "selected_legacy_APIs": {
+      "run": {
+        "profile": "scalar-0",
+        "module": "count_iteration",
+        "domains": {
+          "Case": [
+            0,
+            13
+          ],
+          "N": [
+            0,
+            4
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "which",
+                "Case"
+              ],
+              [
+                "n",
+                "N"
+              ],
+              [
+                "m",
+                "N"
+              ],
+              [
+                "flag",
+                "Bool"
+              ]
+            ],
+            "result": "Total"
+          }
+        },
+        "fingerprint": "78400c4841091cb395ecfbdd24a7fcbb960c2c0c25da6ba135fb015bdcd4cda9"
+      },
+      "high": {
+        "profile": "scalar-0",
+        "module": "count_iteration",
+        "domains": {
+          "High": [
+            0,
+            4294967295
+          ]
+        },
+        "functions": {
+          "high": {
+            "parameters": [
+              [
+                "n",
+                "High"
+              ]
+            ],
+            "result": "High"
+          }
+        },
+        "fingerprint": "4f9a7c8d56b471f12c997c640623ad0b22a640d52abe26fe54eaa64da3b68559"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "sum-empty",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum-one",
+      "entry": "run",
+      "inputs": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum-two",
+      "entry": "run",
+      "inputs": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum-four",
+      "entry": "run",
+      "inputs": [
+        0,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          6
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "skip-one-two",
+      "entry": "run",
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "skip-one-four",
+      "entry": "run",
+      "inputs": [
+        1,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          5
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "continue-empty",
+      "entry": "run",
+      "inputs": [
+        2,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "continue-all-four",
+      "entry": "run",
+      "inputs": [
+        2,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-first",
+      "entry": "run",
+      "inputs": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-middle",
+      "entry": "run",
+      "inputs": [
+        3,
+        4,
+        2,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-never",
+      "entry": "run",
+      "inputs": [
+        3,
+        2,
+        4,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "return-middle",
+      "entry": "run",
+      "inputs": [
+        4,
+        4,
+        2,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          12
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "return-empty",
+      "entry": "run",
+      "inputs": [
+        4,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          99
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "return-never",
+      "entry": "run",
+      "inputs": [
+        4,
+        4,
+        4,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          99
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nested-continue",
+      "entry": "run",
+      "inputs": [
+        5,
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          24
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nested-empty-inner",
+      "entry": "run",
+      "inputs": [
+        5,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          20
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nested-empty-outer",
+      "entry": "run",
+      "inputs": [
+        5,
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nested-break",
+      "entry": "run",
+      "inputs": [
+        6,
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          22
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nested-break-one",
+      "entry": "run",
+      "inputs": [
+        6,
+        3,
+        1,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "capture-zero",
+      "entry": "run",
+      "inputs": [
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "capture-four",
+      "entry": "run",
+      "inputs": [
+        7,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "outer-name-shadow",
+      "entry": "run",
+      "inputs": [
+        8,
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "inner-shadow-mutable",
+      "entry": "run",
+      "inputs": [
+        9,
+        2,
+        3,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          8
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "inner-shadow-skipped",
+      "entry": "run",
+      "inputs": [
+        9,
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "callee-value-copy",
+      "entry": "run",
+      "inputs": [
+        10,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          6
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "callee-empty",
+      "entry": "run",
+      "inputs": [
+        10,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "outcome-success",
+      "entry": "run",
+      "inputs": [
+        11,
+        4,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          6
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "outcome-refusal-continues",
+      "entry": "run",
+      "inputs": [
+        11,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "guard-zero",
+      "entry": "run",
+      "inputs": [
+        12,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "guard-valid",
+      "entry": "run",
+      "inputs": [
+        12,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-before-invalid",
+      "entry": "run",
+      "inputs": [
+        13,
+        4,
+        2,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-first-before-all",
+      "entry": "run",
+      "inputs": [
+        13,
+        4,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "continue-before-invalid",
+      "entry": "run",
+      "inputs": [
+        13,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "guard-invalid",
+      "entry": "run",
+      "inputs": [
+        12,
+        3,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "break-after-invalid",
+      "entry": "run",
+      "inputs": [
+        13,
+        4,
+        4,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "bad-dispatch",
+      "entry": "run",
+      "inputs": [
+        14,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "bad-n",
+      "entry": "run",
+      "inputs": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "bad-unused-m",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        5,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "bad-unused-Bool",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "full-word-bad-n",
+      "entry": "run",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "high-zero",
+      "entry": "high",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "high-one",
+      "entry": "high",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "high-max-first-return",
+      "entry": "high",
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "high-overflow",
+      "entry": "high",
+      "inputs": [
+        4294967296
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "high-full-word",
+      "entry": "high",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    }
+  ],
+  "additional_programs": [
+    {
+      "id": "body-derived-domain",
+      "files": {
+        "source.vive": "module inference; domain N=0..4; domain Total=0..255;\nscan(n)->Total { total:Total:=0; for i in 0..n { total=total+use(i); } return total; }\nuse(i:N)->Total { return Total(i); }\npub run()->Total { return scan(3); }\n"
+      },
+      "control_files": {
+        "source.vive": "module inference; domain N=0..4; domain Total=0..255;\nscan(n)->Total { total:Total:=0; i:N:=0; while i<n { total=total+use(i); i=i+1; } return total; }\nuse(i:N)->Total { return Total(i); }\npub run()->Total { return scan(3); }\n"
+      },
+      "observations": [
+        {
+          "id": "literal-caller",
+          "entry": "run",
+          "inputs": [],
+          "expected": {
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "caller-derived-domain",
+      "files": {
+        "source.vive": "module inference; domain N=0..4; domain Total=0..255;\nscan(n)->Total { seen:Total:=0; for i in 0..n { seen=seen+1; } return seen; } pub run(n:N)->Total { return scan(n); }\n"
+      },
+      "control_files": {
+        "source.vive": "module inference; domain N=0..4; domain Total=0..255;\nscan(n)->Total { seen:Total:=0; i:N:=0; while i<n { seen=seen+1; i=i+1; } return seen; } pub run(n:N)->Total { return scan(n); }\n"
+      },
+      "observations": [
+        {
+          "id": "three",
+          "entry": "run",
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "singleton-zero-domain",
+      "files": {
+        "source.vive": "module zero; pub domain Z=0..0; domain Wider=0..2; pub run(n:Z)->Z { for i in 0..n { copy:=i; } return 0; }\n"
+      },
+      "control_files": {
+        "source.vive": "module zero; pub domain Z=0..0; domain Wider=0..2; pub run(n:Z)->Z { i:Z:=0; while i<n { copy:=i; i=Z(Wider(i)+1); } return 0; }\n"
+      },
+      "observations": [
+        {
+          "id": "zero",
+          "entry": "run",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "imported-domain-identity",
+      "files": {
+        "source.vive": "module nominal_client; import lib.units as u; pub run(n:u.Index)->u.Index { last:u.Index:=0; for i in 0..n { last=u.identity(i); } return last; }\n",
+        "lib/units.vive": "module lib.units; pub domain Index=0..4; pub identity(i:Index)->Index { return i; }\n"
+      },
+      "control_files": {
+        "source.vive": "module nominal_client; import lib.units as u; pub run(n:u.Index)->u.Index { last:u.Index:=0; i:u.Index:=0; while i<n { last=u.identity(i); i=i+1; } return last; }\n",
+        "lib/units.vive": "module lib.units; pub domain Index=0..4; pub identity(i:Index)->Index { return i; }\n"
+      },
+      "observations": [
+        {
+          "id": "three",
+          "entry": "run",
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "empty",
+          "entry": "run",
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "nominal-Bytes-Words",
+      "files": {
+        "source.vive": "module nominal_names; pub domain Bytes=0..4; pub domain Words=0..4; pub run(n:Bytes,m:Words)->Bytes { last:Bytes:=0; for i in 0..n { last=i; } for j in 0..m { copy:=j; } return last; }\n"
+      },
+      "control_files": {
+        "source.vive": "module nominal_names; pub domain Bytes=0..4; pub domain Words=0..4; pub run(n:Bytes,m:Words)->Bytes { last:Bytes:=0; i:Bytes:=0; while i<n { last=i; i=i+1; } j:Words:=0; while j<m { copy:=j; j=j+1; } return last; }\n"
+      },
+      "observations": [
+        {
+          "id": "three-two",
+          "entry": "run",
+          "inputs": [
+            3,
+            2
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              2
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "endpoint-guards-before-first-return",
+      "files": {
+        "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { for i in 0..(n+n) { return i; } return 3; }\n  for i in 0..(n/z) { return i; }\n  return 3;\n}\n"
+      },
+      "control_files": {
+        "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { captured:=n+n; i:N:=0; while i<captured { return i; } return 3; }\n  captured:=n/z; i:N:=0;\n  while i<captured { return i; }\n  return 3;\n}\n"
+      },
+      "observations": [
+        {
+          "id": "add-empty",
+          "entry": "run",
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "add-one",
+          "entry": "run",
+          "inputs": [
+            0,
+            1,
+            1
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "add-overflow-before-return",
+          "entry": "run",
+          "inputs": [
+            0,
+            2,
+            1
+          ],
+          "expected": {
+            "ok": false,
+            "words": [],
+            "fault": null
+          }
+        },
+        {
+          "id": "divide-empty",
+          "entry": "run",
+          "inputs": [
+            1,
+            0,
+            1
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "divide-zero-before-return",
+          "entry": "run",
+          "inputs": [
+            1,
+            0,
+            0
+          ],
+          "expected": {
+            "ok": false,
+            "words": [],
+            "fault": null
+          }
+        },
+        {
+          "id": "divide-positive",
+          "entry": "run",
+          "inputs": [
+            1,
+            2,
+            2
+          ],
+          "expected": {
+            "ok": true,
+            "words": [
+              0
+            ],
+            "fault": null
+          }
+        }
+      ]
+    }
+  ],
+  "host_diagnostic": {
+    "files": {
+      "source.vive": "module count_host; pub domain Count=0..4294967295; pub domain Code=0..2; sum Read {Err,Ok(Count)} pub sum Reply {Err(Code),Ok(Code)} core {host_order_count}->Read; host_order_path_length(view order:host Order,condition:Count)->Read;\npub run(view order:host Order)->Reply { Ok(n):=host_order_count(order) else {return Err(0);} for i in 0..n { Ok(length):=host_order_path_length(order,i) else {return Err(0);} if length!=1 {return Ok(0);} } return Ok(1); }\n"
+    },
+    "control_files": {
+      "source.vive": "module count_host; pub domain Count=0..4294967295; pub domain Code=0..2; sum Read {Err,Ok(Count)} pub sum Reply {Err(Code),Ok(Code)} core {host_order_count}->Read; host_order_path_length(view order:host Order,condition:Count)->Read;\npub run(view order:host Order)->Reply { Ok(n):=host_order_count(order) else {return Err(0);} i:Count:=0; while i<n { Ok(length):=host_order_path_length(order,i) else {return Err(0);} if length!=1 {return Ok(0);} i=i+1; } return Ok(1); }\n"
+    },
+    "provider": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "host_path": "core/bench/defradb-ordering/host.vive",
+      "host_revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+    },
+    "mutation": {
+      "id": "count-two-on-empty",
+      "procedure": "host_order_count",
+      "replacement_body": "  set result 2\n  return ok\n",
+      "only_other_change": "Record exact relative import rebase; preserve six headers and five other bodies."
+    },
+    "observations": [
+      {
+        "id": "honest-empty",
+        "provider": "original",
+        "order": {
+          "conditions": []
+        },
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      {
+        "id": "honest-one",
+        "provider": "original",
+        "order": {
+          "conditions": [
+            {
+              "fields": [
+                "a"
+              ],
+              "desc": false
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      {
+        "id": "lying-count-empty",
+        "provider": "count-two-on-empty",
+        "order": {
+          "conditions": []
+        },
+        "expected": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "fault": null
+        }
+      }
+    ],
+    "limits": "A legal Count2 does not grant an element-validity fact; empty lookup refuses ordinarily, no unchecked read or domain trap. No call-trace/purity claim."
+  },
+  "later_gates": [
+    {
+      "name": "original-ordering36-plus-controlled14",
+      "status": "not authored/run by this packet",
+      "scope": "Range-only replacement in the unchanged old while source; retain all old answers and CountMAX companion without a huge loop."
+    },
+    {
+      "name": "effectful-endpoint-once",
+      "status": "unrun",
+      "scope": "Freeze scripted-provider/owner-state traces separately; pure helpers do not prove call counts."
+    }
+  ],
+  "limits": [
+    "No counts or claimed token/runtime gain.",
+    "MAX32 high entry returns immediately; no billions-loop or final-MAX32-latch qualification.",
+    "Resources/failure scopes and builtin span carriers remain deliberate profile refusals."
+  ]
+}
