@@ -146,7 +146,7 @@ def main():
             fragment = directory/'body.txt'
             provider = directory/'provider.vive' if case['provider'] else None
             if provider:
-                provider.write_text('import '+str(HERE/'provider.vive')+'\n')
+                provider.write_text('import '+os.path.relpath(HERE/'provider.vive',directory)+'\n')
             protected = [directory/name for name in case['files']]
             if provider:
                 protected.append(provider)

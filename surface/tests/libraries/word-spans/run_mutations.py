@@ -242,7 +242,7 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
     return dict(commands=len(commands),artifacts=len(artifacts),reference=160,native=954)
 
 
-def rebase_imports(text, original, allowed):
+def rebase_imports(text, original, allowed, destination):
     """Preserve each import's exact file identity when moving emitted Core."""
     records, result = [], []
     for line in text.splitlines(keepends=True):
@@ -252,8 +252,11 @@ def rebase_imports(text, original, allowed):
         require(len(fields) == 2, 'review non-file or multiple emitted imports')
         target = (original.parent/fields[1]).resolve()
         require(target in allowed and target.is_file(), 'unexpected/missing emitted provider import')
-        result.append('import '+str(target)+'\n')
-        records.append(dict(original=fields[1], resolved=str(target)))
+        relative = os.path.relpath(target, destination.parent)
+        if not relative.startswith('.'):
+            relative = './'+relative
+        result.append('import '+relative+'\n')
+        records.append(dict(original=fields[1], resolved=str(target), emitted=relative))
     require(len(records) == len(allowed), 'missing/duplicate emitted provider import')
     require({Path(r['resolved']) for r in records} == allowed, 'wrong emitted provider identities')
     return ''.join(result),records
@@ -482,12 +485,13 @@ def main():
                 original = directory/'original.vive'
                 api,mapping = emit(label+'-original',source,providers['ordinary'],strategy,original,shape)
                 declaration = admit(label+'-original',original,shape,metadata)
-                text,imports = rebase_imports(original.read_text(),original,{providers['ordinary']})
+                program = directory/'mutant.vive'
+                text,imports = rebase_imports(original.read_text(),original,{providers['ordinary']},program)
                 retained_path = prior_root/case['id']/strategy/'reference.vive'
-                retained_text,_ = rebase_imports(retained_path.read_text(),retained_path,{providers['ordinary']})
+                retained_text,_ = rebase_imports(retained_path.read_text(),retained_path,{providers['ordinary']},program)
                 same(text,retained_text,'fresh original emission differs from qualified product')
                 changed,anchor = mutate_core(text,declaration,shape,metadata,control)
-                program = directory/'mutant.vive'; program.write_text(changed)
+                program.write_text(changed)
                 changed_declaration = admit(label+'-changed',program,shape,metadata)
                 observed,inputs = observe(label,program,row,directory,shape,control['changed'])
                 answer,generated,observer = native(label,program,row,directory,shape,control['changed'],[])
