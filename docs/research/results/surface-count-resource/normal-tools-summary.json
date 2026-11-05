@@ -1,0 +1,51 @@
+{
+  "format": "surface-count-resource-normal-tools-summary-1",
+  "status": "passed-informed-normal-R1-tools-and-Ok7-client",
+  "source_revision": "f2c12d503c467b7f7178a339af557cb8ee3baf28",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "fixture_freeze": "79fbadbf632e1690022eac6287197f2a35f58764",
+  "coverage": {
+    "engines": 2,
+    "commands": 160,
+    "changed_Source_units": 4,
+    "Reference": 4,
+    "builds": 12,
+    "native": 12
+  },
+  "Git_operations": 718,
+  "guards": 342,
+  "retained_files": 23,
+  "workspace_files": 6,
+  "editor_snapshots": 26,
+  "controlled_mutations": 10,
+  "checks": {
+    "Reference": 4,
+    "native": 12,
+    "builds": 12,
+    "contexts": 36,
+    "APIs": 16,
+    "stale": 6,
+    "unsafe": 4,
+    "unsupported": 10
+  },
+  "retirements": 12,
+  "remaining_outputs": [],
+  "recovered_bytes": 8608488,
+  "recovered_allocated_bytes": 8642560,
+  "independent_audit": {
+    "status": "independent-normal-tools-audit-complete",
+    "scope": "Read-only literal/schema/argv/source/API/context/revision/physical-file/cleanup review; no target rerun.",
+    "origin_limit": "Exact provider-bound revision recomputation uses the original canonical path basis; normalized labels alone do not preserve that basis.",
+    "public_reader": "surface/tests/resources/count-iteration/normal_audit.py",
+    "reader_checks": "Normal/optimized public reader results equal; wrong original path basis rejected; original report unchanged."
+  },
+  "qualification": "Normal provider-aware checked-default edits and structured/source/auto contexts, both interpreted/compiled declaration engines. Changed private helper returns Ok7; both callable styles and O0/O2/fatal sanitizers observe one close and zero reads. Six stale, four unsafe and ten unsupported refusals; final Source/provider bytes/modes/inventory restored.",
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-normal-tools-20261105.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "download_verification": "Both downloaded member inventories and bytes equal originals; gzip/JSON readers passed."
+  },
+  "limits": "One informed changed-program client outside original75/45. No direct internal API parity, new recheck mode, rich standalone run/build, flow-sensitive custody map, concurrent-writer/atomicity proof, generic resource, native theorem, performance, size, token or whole-agent claim."
+}

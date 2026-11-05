@@ -2,7 +2,8 @@
 
 The [literal cases](case.json) were authored after R1 implementation, before
 their target executions. This is a separate normal-tool qualification, preserving
-the original 75 histories / 45 refusals. Execution is unrun at this freeze.
+the original 75 histories / 45 refusals. Execution was unrun at the freeze;
+the later replay passes at Source `f2c12d503` / actual Core `a60355743`.
 
 Use the actual provider-aware `surface/vive edit inspect/apply` commands, with
 checked final revalidation and both interpreted/compiled declaration engines.
@@ -34,6 +35,12 @@ a fresh ignored output directory. Seven pure harness groups check the stage/
 integrity ledger and frozen case bytes; they do not qualify tool execution.
 The callable cohort requires four Reference / 12 native observations and 12
 retired C builds across both query engines, call styles and native profiles.
+
+All 160 commands now pass, including six stale, four unsafe and ten unsupported
+refusals. The four Reference / 12 native observations match the literal Ok7
+contract; all 12 binaries are retired. An independent audit checks the complete
+23-artifact/six-file workspace, exact revisions and restored permissions.
+[Summary and immutable raw evidence](../../../../../docs/research/results/surface-count-resource/normal-tools-summary.json)
 
 `python3 ../normal_audit.py --report /path/to/report.json --origin-root "$ORIGINAL_VIVE_ROOT"`
 independently checks the retained receipt and its complete physical artifact/work

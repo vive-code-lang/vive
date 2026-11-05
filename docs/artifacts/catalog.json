@@ -88,6 +88,13 @@
       "directory": "docs/research/results",
       "bytes": 231849,
       "source_revision": "dc9c4635f988d4c8906888270d39643d3316e0cf"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-resource-normal-tools-20261105.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 96283,
+      "source_revision": "f2c12d503c467b7f7178a339af557cb8ee3baf28"
     }
   ]
 }

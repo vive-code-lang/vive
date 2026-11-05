@@ -467,6 +467,32 @@
       "remaining_outputs": [],
       "recovered_allocated_bytes": 8691712,
       "summary": "docs/research/results/surface-count-resource/counterfeit-summary.json"
+    },
+    "normal_tools": {
+      "status": "passed-informed-normal-R1-tools-and-Ok7-client",
+      "source_revision": "f2c12d503c467b7f7178a339af557cb8ee3baf28",
+      "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "fixture_freeze": "79fbadbf632e1690022eac6287197f2a35f58764",
+      "coverage": {
+        "engines": 2,
+        "commands": 160,
+        "changed_Source_units": 4,
+        "Reference": 4,
+        "builds": 12,
+        "native": 12
+      },
+      "guards": 342,
+      "retirements": 12,
+      "remaining_outputs": [],
+      "recovered_allocated_bytes": 8642560,
+      "independent_audit": {
+        "status": "independent-normal-tools-audit-complete",
+        "scope": "Read-only literal/schema/argv/source/API/context/revision/physical-file/cleanup review; no target rerun.",
+        "origin_limit": "Exact provider-bound revision recomputation uses the original canonical path basis; normalized labels alone do not preserve that basis.",
+        "public_reader": "surface/tests/resources/count-iteration/normal_audit.py",
+        "reader_checks": "Normal/optimized public reader results equal; wrong original path basis rejected; original report unchanged."
+      },
+      "summary": "docs/research/results/surface-count-resource/normal-tools-summary.json"
     }
   },
   "active_work": {

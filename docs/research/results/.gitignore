@@ -319,3 +319,8 @@
 /surface-count-resource/counterfeit-runtime.json.gz
 /surface-count-resource/counterfeit-audit.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-normal-tools-20261105.tar.gz
+/surface-count-resource/normal-tools-runtime.json.gz
+/surface-count-resource/normal-tools-audit.json.gz
+# end
