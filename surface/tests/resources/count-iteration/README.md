@@ -68,6 +68,13 @@ physical artifacts, run `python3 audit.py --report /absolute/path/to/report.json
 from this directory. The auditor binds the original validator/helper sources to
 their immutable Git objects and never reruns targets.
 
+`python3 first_guard.py --report /absolute/path/to/report.json` separately
+checks the two retained legacy products. On both ordinary read exits, the first
+instruction must guard the fresh payload against its declared `0..63` domain
+at the original Source call location. Four widened-guard corruptions must fail
+even if a later check could hide the error. This recognizes one reviewed emitted
+shape; it neither runs targets nor qualifies general cleanup or native refinement.
+
 The finite pass does not close the independent translation/product, normal-editor,
 broader resource or complete-agent efficiency gates. The
 [four informed high-bit aliases](supplement/README.md) remain separate from the
