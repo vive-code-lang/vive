@@ -1,0 +1,16 @@
+{
+  "format": "surface-count-iteration-prerequisite-1",
+  "status": "failed-existing-control-prerequisite-before-implementation",
+  "source_revision": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+  "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
+  "record": "first-control-preflight.json.gz",
+  "commands": 19,
+  "Git_guards": 82,
+  "failed_actors": [
+    "endpoint-guards-before-first-return-while-check",
+    "endpoint-guards-before-first-return-while-api"
+  ],
+  "finding": "The endpoint guard module contains division, an explicitly unsupported scalar-0 operation. Two existing-while controls reject before any candidate implementation; main and other admitted controls/API scopes pass their development prerequisites.",
+  "correction": "Keep the original packet and division rows unchanged. Record a separate supported addition/subtraction endpoint fixture and explicit unsupported-division admission controls before implementing iteration. Do not add division semantics or change a runtime answer to make this trial pass.",
+  "limits": "Manual development admission/API prerequisite only; no candidate, Reference/native, semantic oracle or tokenizer execution. The receiver script is private and this is not the finalized integration campaign."
+}

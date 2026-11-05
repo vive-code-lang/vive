@@ -1,0 +1,183 @@
+{
+  "format": "surface-count-iteration-fixture-correction-1",
+  "status": "authored-unrun-before-candidate-implementation",
+  "original_packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+  "reason": "Current scalar-0 division/remainder is unsupported; retain that boundary while testing normal supported endpoint guards.",
+  "replace_program_id": "endpoint-guards-before-first-return",
+  "files": {
+    "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { for i in 0..(n+n) { return i; } return 3; }\n  for i in 0..(n-z) { return i; }\n  return 3;\n}\n"
+  },
+  "control_files": {
+    "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { captured:=n+n; i:N:=0; while i<captured { return i; } return 3; }\n  captured:=n-z; i:N:=0;\n  while i<captured { return i; }\n  return 3;\n}\n"
+  },
+  "observations": [
+    {
+      "id": "add-empty",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "add-one",
+      "entry": "run",
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "add-overflow-before-return",
+      "entry": "run",
+      "inputs": [
+        0,
+        2,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "subtract-empty",
+      "entry": "run",
+      "inputs": [
+        1,
+        2,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "subtract-positive",
+      "entry": "run",
+      "inputs": [
+        1,
+        3,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "subtract-underflow-before-return",
+      "entry": "run",
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    }
+  ],
+  "preserved_original_addition_rows": [
+    "add-empty",
+    "add-one",
+    "add-overflow-before-return"
+  ],
+  "deferred_original_division_rows": [
+    {
+      "id": "divide-empty",
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "divide-zero-before-return",
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "divide-positive",
+      "entry": "run",
+      "inputs": [
+        1,
+        2,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    }
+  ],
+  "division_admission_controls": [
+    {
+      "id": "existing-while-division-stays-unsupported",
+      "files": {
+        "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { captured:=n+n; i:N:=0; while i<captured { return i; } return 3; }\n  captured:=n/z; i:N:=0;\n  while i<captured { return i; }\n  return 3;\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "count-bound-division-stays-unsupported",
+      "files": {
+        "source.vive": "module endpoint_guards;\npub domain Mode=0..1;\npub domain N=0..3;\npub run(mode:Mode,n:N,z:N)->N {\n  if mode==0 { for i in 0..(n+n) { return i; } return 3; }\n  for i in 0..(n/z) { return i; }\n  return 3;\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      }
+    }
+  ],
+  "limits": "Original expected values are not edited. Effective active cohort remains45 main/high +12 additional (three supported subtraction rows replace three explicitly deferred division rows) +3 host. No arithmetic or host authority is added by iteration; full behavior remains unrun."
+}
