@@ -30,6 +30,18 @@ def fail(code, message, token):
     raise Diagnostic(code, message, token)
 
 
+@dataclass(frozen=True)
+class HostType:
+    """An explicit host-record reference; parsing grants no host authority."""
+    name: str
+
+    def api(self):
+        return {'host': self.name}
+
+    def __str__(self):
+        return f'host {self.name}'
+
+
 class Type:
     def __init__(self, name=None):
         self.parent = self
@@ -142,7 +154,7 @@ class Function:
     token: Token
     public: bool
     params: list
-    result: str | OutcomeType | None
+    result: str | OutcomeType | HostType | None
     body: list | None
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)

@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .model import Node, OutcomeType, ResultType, SumType, Token, fail
+from .model import HostType, Node, OutcomeType, ResultType, SumType, Token, fail
 from .parser import Parser
 from .checking import Checked
 from .profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
@@ -295,6 +295,8 @@ class Graph:
             return (name if category == 'function' and target is entry else target.name + '.' + name)
 
         def kind(module, value, token):
+            if isinstance(value, HostType):
+                fail('S_UNSUPPORTED', 'host type references require separately checked Source admission', token)
             if value is None or value == 'Bool':
                 return value
             if (value in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES and

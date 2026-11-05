@@ -3,7 +3,7 @@ from dataclasses import replace
 import hashlib
 import json
 
-from .model import (Binding, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
+from .model import (Binding, HostType, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
                     SumType, Token, Type, fail, unify)
 from .core_calls import OwnerCall
 from .parser import Parser
@@ -64,6 +64,10 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
+        for fn in functions.values():
+            for param, _ in fn.params:
+                if isinstance(fn.annotations.get(param.text), HostType):
+                    fail('S_UNSUPPORTED', 'host type references require separately checked Source admission', param)
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
         self.core_instances, self.resource_core_types = {}, {}

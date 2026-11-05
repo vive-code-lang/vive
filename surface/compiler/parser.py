@@ -1,7 +1,7 @@
 """Parse Surface source into declarations and located syntax nodes."""
 import re
 
-from .model import (CoreTarget, Diagnostic, Forwarding, Function, MAX_DOMAIN, Node,
+from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_DOMAIN, Node,
                     ResultType, SumType, Token, fail)
 
 
@@ -111,6 +111,15 @@ class Parser:
         return Token(text, token.line, token.column, token.source)
 
     def type_name(self):
+        if self.token.text == 'host':
+            following = self.tokens[self.pos + 1]
+            if (re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', following.text) and
+                    following.text not in RESERVED):
+                self.take('host')
+                name = self.reference()
+                if self.token.text in ('[', '<'):
+                    fail('S_UNSUPPORTED', 'host types require a monomorphic reference', self.token)
+                return HostType(name.text)
         kind = self.reference().text
         if not self.accept('['):
             return kind
