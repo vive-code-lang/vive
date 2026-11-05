@@ -1,0 +1,31 @@
+{
+  "format": "host-core-comparison-summary-1",
+  "status": "passed-Core-A-original36-controlled14",
+  "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+  "actual_core_build": "d5955dc88076a304bf4530508893095a1c038018",
+  "raw": "runtime.json.gz",
+  "comparison_plan": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+  "control_revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+  "coverage": {
+    "commands": 253,
+    "core_units": 15,
+    "original_histories": 36,
+    "controlled_histories": 14,
+    "provider_admissions": 30,
+    "provider_snapshots": 30,
+    "core_admissions": 15,
+    "unit_snapshots": 15,
+    "Reference_observations": 50,
+    "rust_exports": 15,
+    "rust_builds": 30,
+    "native_observations": 100
+  },
+  "actors": 253,
+  "git_guards": 1060,
+  "recovered_allocated_bytes": 112197632,
+  "remaining_owned_binaries": 0,
+  "source_compilation": false,
+  "source_execution": false,
+  "independent_review": "Astra independently inspected frozen control/provider bytes, all15 closures, both public headers/four schemas, all50 Reference and100 native literal outcomes, exact tapes/observers, 1060guards/objects and cleanup. No blocker; no reruns.",
+  "limits": "Core A only: 36 original and 14 controlled literals, not Source compilation or new Source qualification. Diagnostic providers intentionally violate projection meaning; count-upper-bound uses the one-root wrapper. Original-object/allocator observers and native lowering remain trusted. Short-circuit outcomes are not call traces. No general semantic/purity/no-copy proof, timing/size ratio, tokenizer or whole-agent claim. Source/API/misuse/role cohorts and Core B remain separate. Retained paths normalize to $VIVE_ROOT/$RUN_ROOT."
+}

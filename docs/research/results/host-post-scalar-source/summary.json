@@ -1,0 +1,29 @@
+{
+  "format": "host-post-scalar-source-summary-1",
+  "status": "main36-pass-controlled14-pending",
+  "main_source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+  "actual_core_build": "d5955dc88076a304bf4530508893095a1c038018",
+  "main_raw": "main.json.gz",
+  "main_coverage": {
+    "commands": 167,
+    "source_programs": 1,
+    "source_checks": 1,
+    "source_apis": 1,
+    "contexts": 1,
+    "provider_admissions": 1,
+    "provider_snapshots": 2,
+    "core_units": 2,
+    "core_admissions": 2,
+    "unit_snapshots": 2,
+    "Reference_observations": 72,
+    "rust_exports": 2,
+    "rust_builds": 4,
+    "native_observations": 144
+  },
+  "main_guards": 699,
+  "main_recovered_allocated_bytes": 15204352,
+  "main_identical_generated_rust_between_requested_styles": true,
+  "main_independent_review": "Astra independently reconstructed all36 frozen host/UTF8 tapes and audited all72 Reference/144 native raw outcomes, complete schemas/API/context/ABI, guards/objects and cleanup; no blocker, no reruns.",
+  "limits": "Fresh unchanged Source main cohort after bounded Core host scalar certificate repair. Original36 literals and earlier cohorts retain their own pins/counts. Controlled14 fresh replay remains pending. No native theorem, timing/size ratio, token-efficiency or whole-agent result.",
+  "private_worker_transport": "Compared with the prior main Rust export, four private getter workers omit retained scalar inputs from result tuples and callers omit matching copy-back assignments. Public ABI and generated Core remain unchanged. Export difference only, not a measured size/performance result."
+}
