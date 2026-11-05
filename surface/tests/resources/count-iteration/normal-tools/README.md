@@ -28,5 +28,12 @@ Standalone rich-return run/build remains an explicit unsupported-profile
 refusal. Missing, failed or skipped stages cannot count as success. Retain first
 failures and retire only each owned binary after its last consumer.
 
+`../normal_tools.py` implements a separate 160-command replay. Use its `--help`
+for explicit producer, fixture and actual Core-build revisions, pinned Lake and
+a fresh ignored output directory. Seven pure harness groups check the stage/
+integrity ledger and frozen case bytes; they do not qualify tool execution.
+The callable cohort requires four Reference / 12 native observations and 12
+retired C builds across both query engines, call styles and native profiles.
+
 These cases add no source-only recheck implementation, generic editor atomicity
 proof, broader resource profile, native theorem, performance or token claim.
