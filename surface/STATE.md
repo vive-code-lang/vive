@@ -20,40 +20,45 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: six-arm Main36 passes; controlled providers next
+## Current: qualified counts expose boundary-contract duplication
 
-Last published main is `0ac747eed`, verified board receipt `1567873075658104835`.
-Local main through `e8b27e4f5` adds explicit module migration controls, frozen
-behavior/accounting work and the reviewed replay receiver. Main36 at matching
-source/Core tools passes 979 actors and 3,993 Git guards: six arms, twelve units,
-432 Reference / 864 native observations and 24 Rust builds. All binaries were
-retired immediately after their last consumers, recovering 91,230,208 allocated
-bytes. The sealed journal and full raw receipt remain private; a compressed exact
-receipt is retained publicly. No source/HEAD guard is active.
+Published main `7c94f21c6` has verified board receipt `1567892437995753547`.
+Local commits add the reviewed accountant and exact controlled raw/binding at
+`d17f4e96f`. Both behavior gates passed and independently audited:
 
-The original A2 pilot failed its unchanged legacy API gate. This is the documented
-first-import namespace migration, preserved separately. Minimal q-module A0M/A1M
-controls and the module API amendment keep that change separate from reuse.
-No compiler change or old-oracle relaxation was introduced. All six exact forms
-agree on the original36 behavior and checked host/schema/ABI contracts.
+- Main36 at matching `e8b27e4f5` source/Core tools: 979 actors / 3,993 guards,
+  432 Reference / 864 native observations and 24 Rust builds.
+- Controlled13/common Count at matching `7c94f21c6`: 1,797 actors / 7,267 guards,
+  158 Reference / 316 native observations and 316 sequential Rust builds.
 
-Read the [current experiment guide](tests/host-ordering/algorithm/ablation/README.md)
-and [receipts](../docs/research/results/host-ordering-ablation/summary.json).
-The controlled receiver is authored and under Root review: thirteen policy
-histories in every arm, plus one shared Count-upper companion, require the strict
-Main36 receipt and unchanged exercised objects/retained files/tool identities.
-These controlled observations and new tokenization are unrun. Independent actual
-Main36 raw review found no finite-scope blocker; all observations, contexts,
-closures, guards and retirements agree. The strict receiver and three retained
-corruption groups pass. Main runtime is not an agent-task or performance result.
+All 340 binaries were retired after their consumers, reclaiming 1,272,315,904
+allocated bytes. No source/HEAD guard or owned Rust binary remains. Active Lean
+cache about 1.3 GiB is retained for the next integration slice.
 
-Root owns the controlled trio, real execution, public evidence and shared state.
-Astra completed the actual Main36 raw review; the accounting reviewer checks exact
-Core A/Main36 dependency differences before any future source counts. Main's
-exercised dependencies must stay unchanged for the controlled prerequisite.
-No owned Rust binaries remain; active Lean cache about 1.3 GiB is retained for
-imminent qualification. Preserve the original negative result and equal factoring;
-continue beyond the minimum 2x gate.
+The strict accountant then ran at `d17f4e96f`, validating complete Main36,
+controlled and historical Core A receipts, exact validator/archive bindings and
+the fixed object review before loading tiktoken 0.12.0. A3 root costs 303/305
+tokens versus A0 529/538; complete paired A3 files cost 1,541/1,558 versus Core
+1,466/1,471. **The complete scope remains about 5–6% larger.** No minimum-2x,
+whole-agent, speed or binary-size result is established. Current setup itself
+prevents a 2x cold-scope win by shaving the client alone.
+
+Read the [experiment guide](tests/host-ordering/algorithm/ablation/README.md)
+and [exact receipts/counts](../docs/research/results/host-ordering-ablation/summary.json).
+Keep the failed legacy API pilot, independent module migration controls,
+explicit declaration form, historical Core A labels and equal factoring.
+Independent token/scope audit recounted all files, 48 directional fractions and
+42 contrast rows without a blocker. Three retained arithmetic groups pass normal
+and optimized Python. No tokenizer or compiler output is a native proof.
+
+Next freeze and implement the smallest private checked signature-projection
+catalog: two host-only count getters, explicit Surface CountRead/domain meaning,
+metadata-derived physical signatures, complete freshness and existing guards.
+The contract reviewer is read-only; no catalog syntax or implementation is yet
+frozen. Public adapters, word-input inference, owners/loans/generics, produced
+getter traces and broader tool/editor work remain separate. Root owns the next
+contract/compiler/spec integration and publication; do not change the preserved
+Main/controlled execution objects while reproducing their count prerequisite.
 
 ## Published pattern-binding qualification
 

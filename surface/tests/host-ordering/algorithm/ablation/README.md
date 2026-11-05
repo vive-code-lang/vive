@@ -1,9 +1,10 @@
 # Compression with the same behavior
 
-The original 36-history replay passes for six informed source forms. Each keeps
+The original 36-history replay and controlled-provider qualification pass for
+six informed source forms. Each keeps
 one ordering policy over the same six fallible Core getters and the same host
-records. This is finite development evidence; controlled-provider qualification
-and token accounting are the next gates.
+records. Qualified token counts now expose the next boundary-contract problem.
+These are finite development results, with whole-agent gates still open.
 
 | Arm | Source form | Source-module profile |
 | --- | --- | --- |
@@ -44,27 +45,64 @@ are identical within A0/A1/A0M/A1M and differ within A2/A3. These remain one
 compiler implementation, not independent compiler validations or performance
 measurements.
 
-## Continue in this order
+## Controlled boundaries also pass
 
-1. Qualify the inherited thirteen diagnostic policy histories across every arm,
-   plus one shared unchanged Count-upper companion. Never pass that maximum
-   count into the ordering loop. The [runtime plan](RUNTIME-PLAN.md) fixes the
-   exact sequence; the controlled receiver requires the complete matching
-   Main36 receipt, retained files, shared dependency objects and tool identities.
-2. Apply the [complete-file accounting plan](accounting/PLAN.md) only after its
-   behavior and cross-receipt review gates. Charge real marker imports, complete
-   wrappers and the common provider/host closure; allow equal Core factoring.
-   The [fixed Core A/Main36 review](accounting/qualification-review.json) records
-   all three changed shared objects and the exact three Core documentation diffs.
-   It permits only authored-source comparison at those pins, with the controlled
-   prerequisite still mandatory; it does not establish matched timing.
-3. Assess [checked boundary-contract reuse](../../../../../docs/research/checked-projection-catalogs.md)
-   if complete costs justify another mechanism. It is a proposal.
+At `7c94f21c6`, with matching Core tools, thirteen diagnostic policy histories
+run in every arm and one unchanged Count companion runs once per style:
+158 Reference / 316 native observations, 1,797 actors and 7,267 guards.
+Independent review rebuilt all fourteen one-body fixtures and checked every
+API/context, Core closure/ABI, original input, literal outcome, Main36
+prerequisite and retirement. Ordinary errors stay distinct from traps. The
+maximum Count uses Order alone and never enters the ordering loop.
 
-The original negative component result remains unchanged. No token ratio,
-whole-agent saving, compile/runtime speed or deployment-size gain is established
-by this replay. Call-count instrumentation, provider purity, full tool/edit gates
-and general native refinement are separate work.
+All 316 binaries were retired, recovering 1,181,085,696 allocated bytes.
+[Complete controlled receipt](../../../../../docs/research/results/host-ordering-ablation/controlled.json.gz)
+
+## The shorter client still misses the complete-file target
+
+Only after strict Main36, controlled and historical Core A validation, the
+[frozen accountant](accounting/PLAN.md) counted exact Git files using tiktoken
+0.12.0, `encode_ordinary`, with independent file boundaries. [Raw counts](../../../../../docs/research/results/host-ordering-ablation/source-tokens.json)
+
+| Form | Root: cl100k / o200k | Paired policy + Count: cl100k / o200k |
+| --- | ---: | ---: |
+| A0 | 529 / 538 | 1,767 / 1,791 |
+| A1 | 419 / 428 | 1,657 / 1,681 |
+| A0M | 532 / 541 | 1,773 / 1,797 |
+| A1M | 422 / 431 | 1,663 / 1,687 |
+| A2 | 413 / 415 | 1,651 / 1,668 |
+| A3 | 303 / 305 | 1,541 / 1,558 |
+| Core A | 423 / 427 (diagnostic prefix) | 1,466 / 1,471 |
+
+A3 reduces the client substantially, yet its complete paired files remain about
+5–6% larger than Core A. Its full wrapper, provider and host cost 1,238/1,253
+tokens before the client. With that setup unchanged, even a hypothetical empty
+client could only reach about 1.18x Core/Surface. This arithmetic bound concerns
+this exact small cold scope; it is not an alternative implementation or a reason
+to relax the target. Repeated local sugar alone cannot close that gap.
+
+The Core prefix is not an independently qualified extracted program. Primary
+loaded scopes include unequal extra public roles, so they report totals without
+a cross-language ratio. Actual paired scopes pay every marker import, the full
+wrapper once and common P/H once. The [fixed compatibility review](accounting/qualification-review.json)
+applies only to its exact historical Core A/Main36 object pairs. No N>1 reuse
+victory, full-versus-selected query saving, whole-agent result or performance/
+deployment-size gain is established.
+
+## Next: reuse checked contracts
+
+Implement the bounded [signature-projection experiment](../../../../../docs/research/checked-projection-catalogs.md)
+after freezing its independent cases. Derive physical signatures from fresh
+checked metadata; author Surface domains/outcomes explicitly. Begin with the
+two private host-only count getters, preserving guards, nominal identity,
+closed signatures and current module authority. Public adapters, word-input
+policies and generated getter paths need separate decisions.
+
+Keep the explicit declaration control and equally factored Core available.
+Measure the actual complete result before expanding the feature. The original
+negative control, failed API pilot and minimum 2x/whole-agent gates stay visible.
+Getter-call instrumentation, provider purity, full tool/edit checks and general
+native refinement remain separate work.
 
 The [original design](PLAN.md), [literal materialization](candidates/materialization.json),
 [module amendment](module-profile/AMENDMENT.md) and frozen runtime packet preserve

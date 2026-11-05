@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "compression-main36-pass-controlled-provider-qualification-next",
-    "summary": "Six exact legacy/module compression arms pass the original36 Source/Core/Reference/native replay. Controlled13/common Count and complete cost gates remain next; the original failed legacy API query and negative accounting remain retained.",
+    "status": "qualified-compression-counts-negative-next-checked-contract-reuse",
+    "summary": "Six-arm Main36 and controlled-provider behavior pass real Core/Reference/native qualification. The combined source shrinks locally but complete paired files remain 5-6% larger than compact Core. Next: freeze and implement private checked physical-signature reuse while preserving explicit semantic contracts.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish the main36 journaled driver checks and commit the receiver before actual six-arm Core/Reference/native replay.",
-      "Require the completed main receipt and matching exercised source/tool objects before controlled13 plus one shared Count-upper companion.",
-      "Only after behavior qualification, count complete real source/import/provider scopes with equal Core factoring; then assess checked boundary-contract reuse and keep whole-agent gates open."
+      "Publish audited controlled receipt and complete token result, retaining the negative paired scope and fixed Core compatibility review.",
+      "Freeze a minimal private host-only count-getter catalog with independent refusals/runtime controls before parser/checker changes; review both specs and interface compatibility.",
+      "Qualify and count the actual catalog extension before word-input/public/owner/generalization. Continue independent corpus and whole-agent gates beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
+    "published_checkpoint": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3243,7 +3243,7 @@
       }
     },
     "compression_ablation": {
-      "status": "main36-pass-controlled-and-counts-unrun",
+      "status": "main-controlled-and-counts-pass-full-scope-target-not-met",
       "design": "0a355880db014a350e47f7049003d222ea753e61",
       "candidates": "5ac56474b",
       "module_amendment": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
@@ -3251,10 +3251,10 @@
       "api_migration": "Documented first-import behavior; original failed A2 legacy gate retained. No compiler change or old-oracle relaxation.",
       "module_Source_queries": 12,
       "Core_units": 12,
-      "Reference": 432,
-      "native": 864,
+      "Reference": 590,
+      "native": 1180,
       "tokenizer_runs": 0,
-      "next": "Review and commit controlled receiver; require strict matching Main36 receipt, then qualify controlled13/common Count before frozen complete accounting.",
+      "next": "Freeze and implement bounded private checked-signature reuse; preserve negative complete scopes and all independent gates.",
       "runtime_plan": "0bc7fcf5ae96c3d4a1d44e376cb7b2a1793d62a0",
       "contracts_receiver": "b3d3c91cf",
       "main_receiver": "7b8664546",
@@ -3263,7 +3263,7 @@
       "actual_core_build": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
       "actors": 979,
       "Git_guards": 3993,
-      "builds": 24,
+      "builds": 340,
       "recovered_allocated_bytes": 91230208,
       "guide": "surface/tests/host-ordering/algorithm/ablation/README.md",
       "review": "Independent actual raw/literal/host/UTF8/API/context/Core closure/ABI/guard/cleanup audit found no finite Main36 blocker; strict validator supplements the audit.",
@@ -3275,6 +3275,45 @@
         "atlas_pages": 488,
         "local_links": 86693,
         "limits": "Selected Chromium mobile/tablet/desktop and theme/reader/offline/keyboard/motion checks, exact downloads and static links/selected contrast; not a complete accessibility or cross-engine audit."
+      },
+      "total_recovered_allocated_bytes": 1272315904,
+      "controlled": {
+        "source_revision": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+        "actual_core_build": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+        "actors": 1797,
+        "Git_guards": 7267,
+        "Reference": 158,
+        "native": 316,
+        "builds": 316,
+        "recovered_allocated_bytes": 1181085696,
+        "review": "Independent full raw/fixture/literal/API/context/Core closure/ABI/prerequisite/guard/cleanup audit found no finite-scope blocker."
+      },
+      "accounting": {
+        "source_revision": "d17f4e96fea187ad6e80fd73f87dd54925a31a0c",
+        "implementation": "7911b1f974b9b203a89f96ce4296ccc2e162c505",
+        "record": "docs/research/results/host-ordering-ablation/source-tokens.json",
+        "encodings": [
+          "cl100k_base",
+          "o200k_base"
+        ],
+        "A0_root": [
+          529,
+          538
+        ],
+        "A3_root": [
+          303,
+          305
+        ],
+        "A3_paired": [
+          1541,
+          1558
+        ],
+        "Core_A_paired": [
+          1466,
+          1471
+        ],
+        "whole_agent_gate": "open",
+        "review": "Independent review first passed all three strict receipts and the exact binding, then recounted all 14 Git files and the K prefix using pinned tiktoken 0.12.0. All 48 directional fractions and 42 contrast rows agree; complete A3 remains 5.115962%/5.914344% larger, with W/Q/P/H and strata preserved. No count or scope blocker."
       }
     }
   },

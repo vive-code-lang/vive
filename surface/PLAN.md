@@ -113,31 +113,31 @@ entries have different extra wrappers, so keep their totals distinct. This is
 a disclosed development diagnostic and does not replace the preregistered
 minimum 2x source and whole-agent gates.
 
-The refutable-binding packet frozen at `a320a980c` now has a published
-Source implementation and finite scalar/provider qualification; see S-OUTCOME-007. The existing
-same-accessor comparison remains the unchanged negative control. The frozen
-[A0/A1/A2/A3 ablation plan](tests/host-ordering/algorithm/ablation/PLAN.md) separates
-syntax from existing module reuse and charges complete closures on both sides. Actual native,
-provider, tooling and source-cost results must precede a savings claim.
+The refutable-binding packet frozen at `a320a980c` has a published Source
+implementation and finite scalar/provider qualification under S-OUTCOME-007.
+The [six-arm experiment](tests/host-ordering/algorithm/ablation/README.md) then
+qualifies both original36 and controlled13/common Count through real Core,
+Reference and native paths. Existing module reuse and bindings combine to reduce
+the root from 529/538 to 303/305 tokens, but paired complete files remain
+1,541/1,558 versus Core A's 1,466/1,471. The full-scope target is not met.
 
-Prioritize repeated local outcome handling and boundary declarations. Review
-refutable pattern bindings with a terminating failure branch alongside match
-expressions and exact-error propagation; preserve initialization, error causes,
-selected guards, scope and custody. Separately evaluate reusable checked
-interface/projection contracts. Freeze independent accepted/rejected histories
-before any parser/checker/lowering change, compare actual code and diagnostics,
-and retain the full provider/host/setup costs. Keep stronger direct typed-host
-capabilities separate from the same-accessor control. No syntax is selected by
-these component counts alone.
+With unchanged wrapper/provider/host setup, even an empty client cannot deliver
+2x in this exact small cold scope. Preserve that arithmetic limit, the original
+negative baseline, module migration controls and equally factored Core. Do not
+hide setup or invent repeated identical clients to meet a ratio. Continue the
+broader independent corpus and failure-inclusive whole-agent gates.
 
-The next proposed boundary mechanism is a [checked signature projection catalog](../docs/research/checked-projection-catalogs.md):
-derive physical signatures from current checked Core metadata and author only
-additional Surface domains/outcome policy. Begin with the two count getters;
-preserve guards, nominal identity, private module binding and checked freshness.
-This is unimplemented. Qualify the six current arms and complete accounting
-first; compare the catalog against compact Core A without imposing extra setup
-on Core. Public adapter declarations and generated getter paths remain separate
-alternatives with additional proof/testing and complete-cost obligations.
+Next implement a bounded [checked signature-projection catalog](../docs/research/checked-projection-catalogs.md)
+trial: derive physical signatures from fresh checked Core metadata and author
+only additional Surface domains/outcome policy. Begin with the two private
+host-only count getters; freeze independent accepted/refused histories before
+parser/checker changes. Preserve produced guards, nominal identities, closed
+signatures, source/provider freshness and current module authority. The actual
+syntax and integration point require a reviewed contract first. Public adapter
+exports, word-input policies and generated getter paths are separate extensions.
+The catalog is not implemented or guaranteed to meet the token target. Qualify
+and count its actual complete files against the explicit form and compact Core
+before widening it; preserve error causes, scope and custody throughout.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)
 is implemented at `02756c430` and qualified against integrated Core tools/source
