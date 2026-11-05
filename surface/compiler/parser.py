@@ -53,6 +53,7 @@ class Parser:
         self.sums = {}
         self.sum_tokens = {}
         self.resources = {}
+        self.core_projection_groups = []
 
     @property
     def token(self):
@@ -153,6 +154,24 @@ class Parser:
                 fail('S_IMPORT', 'imports must precede declarations', self.token)
             start = self.token
             public = self.accept('pub')
+            if self.token.text == 'core' and self.tokens[self.pos + 1].text == '{':
+                if public:
+                    fail('S_UNSUPPORTED', 'checked Core projection groups must remain private', start)
+                marker = self.take('core'); self.take('{')
+                members = [self.name()]
+                while self.accept(','):
+                    members.append(self.name())
+                self.take('}'); self.take('->'); result = self.type_name()
+                end = self.take(';')
+                for name in members:
+                    if name.text in declared:
+                        fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
+                    declared.add(name.text)
+                    self.declaration_tokens[name.text] = name
+                    functions[name.text] = Function(name.text, name, False, [], result, None)
+                self.core_projection_groups.append(dict(members=tuple(members), result=result,
+                                                        start=marker, end=end))
+                continue
             if self.accept('domain'):
                 name = self.name(); self.take('=')
                 low = (-1 if self.accept('-') else 1) * self.integer()

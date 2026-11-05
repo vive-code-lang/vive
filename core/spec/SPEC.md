@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.86 / contract 97.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.87 / contract 98.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -53,6 +53,21 @@ and complete costs remain open; four earlier admitted cases
 have admission-only evidence. Earlier Core-only host receipts retain their
 actual pins. None of these finite controls establishes a native theorem or
 changes Core semantics, ABI, grants or the reviewed source boundary.
+
+Surface [S-CATALOG-001](../../surface/spec/SPEC.md#s-catalog-001) adds a bounded
+private declaration group over selected checked public host procedures. Each
+selection requires exactly one retained `val` host-record input and one fresh
+success-only word output, with no error payload, scalar input, generic parameter
+or origin-dependent formal. Source keeps its explicit result domain/Bool and
+ordinary-error contract, payload guards and private module visibility. Fresh
+checked schemas and ordered source snapshots supply declaration identity, not
+getter meaning, purity, snapshot stability or new host authority. The expansion
+uses existing host calls, word results, guards and outcome tags. It changes no
+Core instruction, checking rule, ABI, implementation or reviewed source pin;
+ordinary Core/backend admission remains required. The [frozen Source packet](../../surface/tests/projection-catalog/CONTRACT.md)
+at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` is under qualification. Its
+actual Core/Reference/native and tool/edit gates are unrun; earlier host and
+ordering receipts do not qualify this new declaration form.
 
 Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
 endpoints without inventing an application numeric domain. It evaluates both

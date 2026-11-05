@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.86 / contract 97<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/399b925093b9a9c90461153f3d9a88c225d51051">399b925</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.87 / contract 98<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/399b925093b9a9c90461153f3d9a88c225d51051">399b925</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -104,7 +104,8 @@ pub sum_to(n: Count) -&gt; Total {
 <pre><code class="language-ebnf">(* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = &quot;module&quot;, path, &quot;;&quot;, { import-decl }, { declaration } ;
 import-decl = &quot;import&quot;, path, [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
-declaration = [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
+declaration = projection-group | [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
+projection-group = &quot;core&quot;, &quot;{&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;}&quot;, &quot;-&gt;&quot;, type, &quot;;&quot; ;
 domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, signed-integer, &quot;..&quot;, signed-integer, &quot;;&quot; ;
 alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
 signed-integer = [ &quot;-&quot; ], INT ;
@@ -1733,8 +1734,10 @@ an efficiency guarantee.</p>
 profile admits <code>view input:host Record</code> through exactly one checked Core
 provider. <code>host</code> is contextual in a type expression; an ordinary Source domain
 named <code>Record</code> and <code>host Record</code> remain distinct. Public functions and private
-helpers MUST declare every host parameter and its <code>view</code> access explicitly.
-Host-input inference, host construction, projection, conversion, local storage,
+helpers with authored parameter lists MUST declare every host parameter and its
+<code>view</code> access explicitly. S-CATALOG-001 separately permits private bodyless
+signatures derived from selected checked provider declarations.
+Call-site host-input inference, host construction, field projection, conversion, local storage,
 rebinding, returns and host payloads in outcomes are unsupported.</p>
 <p>Each function admits at most two whole incoming host roots. A call MUST name
 the incoming bindings directly and MUST NOT repeat one binding for two host
@@ -1784,6 +1787,66 @@ publication. Core's independent C host profiles are unchanged. Core checking,
 selected backend admission and real execution remain separate requirements;
 Source checking does not establish getter purity, snapshot stability, native
 correctness or a performance/token-efficiency result.</p>
+<p><a id="s-catalog-001"></a>
+<strong>S-CATALOG-001 - Private checked host projection groups.</strong> The bounded normal
+Source trial admits a private group of exact provider procedure names and an
+explicit Source result contract:</p>
+<pre><code class="language-vive">domain Count = 0..4294967295;
+sum CountRead { Err, Ok(Count) }
+core {host_order_count,host_index_count}-&gt;CountRead;
+</code></pre>
+<p><code>core</code> is contextual only when followed by <code>{</code> at declaration position. Existing
+functions or domains named <code>core</code> and explicit <code>= core</code> targets keep their
+meaning. The list MUST be nonempty and contain bare names. Qualified members,
+aliases, wildcards, generic selection and <code>pub</code> groups are unsupported. Each
+member reserves its ordinary declaration name, including against later
+declarations and other groups; the marker adds no declaration named <code>core</code>.</p>
+<p>Each member MUST select exactly one nongeneric public procedure from the fresh
+checked provider. Its complete formal list MUST contain exactly two distinct
+names: one incoming host-record and one initially vacant ordinary word output.
+The host formal MUST have <code>valueInput: true</code> and be live on entry and both
+ordinary exits. The output MUST be live only on success and MUST NOT be a value
+input. Neither formal may have a loan or paired origin. Incoming scalar words,
+additional roots/results, owners, writable views and generic/family procedures
+are outside this profile. The host parameter name MUST be a representable,
+nonreserved Source name. Exact host identity, ordered formals and the complete
+transitive public <code>hostView: true</code> schema retain S-LIBRARY-005's checks.</p>
+<p>Expansion produces an ordinary private bodyless function with the exact Core
+target, its checked host parameter name/type, explicit <code>view</code> mode and the
+authored result annotation. Existing Source type resolution MUST establish a
+closed scalar outcome with exactly <code>Err</code> and <code>Ok</code>, nullary <code>Err</code> and one numeric
+domain or Bool payload on <code>Ok</code>. Alternative declaration order still determines
+the Source tag. The spelling of a procedure, outcome or domain supplies no
+meaning: a word does not infer Count, a length bound, purity or a stable host
+snapshot. Every produced payload retains its explicit domain/Bool guard even
+when discarded. Ordinary errors and Surface traps keep their existing distinct
+control and publication rules.</p>
+<p>Parsing records raw member/result syntax without querying Core. Every check
+MUST expand afresh from the currently supplied checked provider before host
+preflight, profile routing or signature inference. Graph checking expands every
+parsed module before linking, including unused private groups in unreachable
+imports; the direct/import-free preparation path performs the same expansion
+after its own parse. No prior expansion or Core source-text reconstruction may
+replace the current checked interface. Existing bounded declaration, graph and
+compiler-work limits apply. Missing, duplicate or incompatible metadata MUST
+refuse before a usable group binding is published.</p>
+<p>Normal module linking preserves private visibility and exact Core targets while
+resolving Source nominal identities. Public wrappers may call members; the group
+does not publish or re-export them. Structured context identifies derived
+signatures as Core bindings and preserves their member/group source origin,
+without an editable synthetic body or an additional API hash. Existing public
+API closure/fingerprint and provider-bound edit revisions remain authoritative;
+the latter bind the complete Source graph and ordered provider source snapshot,
+including private or comment-only changes.</p>
+<p>This rule adds no Source host construction or field syntax, Core instruction,
+runtime carrier, foreign grant or target support. Checked metadata is required
+for binding; its shape alone does not authenticate a forged reply or prove
+provider behavior. Existing call, guard and tag lowering still requires separate
+Core admission and backend qualification. The <a href="../tests/projection-catalog/CONTRACT.md">frozen packet</a>
+at <code>9bdabd7ed6c9713dd8d4bb913df891afc35eacac</code> separates literal histories,
+admission controls, synthetic malformed-metadata tests and freshness controls.
+The frontend trial is under qualification: actual group Core/Reference/native
+replay, complete tool/edit checks and cost measurement remain unrun.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
 <p>Core separately supports native module selection and private typed assembly

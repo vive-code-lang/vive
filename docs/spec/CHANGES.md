@@ -1,5 +1,36 @@
 # Specification changes
 
+## 0.1-draft.87 - private checked host projection groups
+
+Contract 98 adds S-CATALOG-001 beside the existing host-input rule. Contextual
+`core {name,...}->Outcome;` selects a nonempty list of exact private bindings
+from the current checked provider. Each selected procedure has one retained
+`val` host-record input and one fresh success-only word output. The explicit
+Source Ok/Err contract, numeric or Bool payload guards, nominal identities,
+private visibility and complete host schema remain checked. Public groups,
+member aliases, generic selection, scalar inputs and error payloads are outside
+this bounded trial. Expansion runs afresh before graph/direct host preflight;
+context preserves its declaration origin without creating an editable body.
+
+Existing supported source needs no migration. `core` remains contextual, and
+ordinary functions/domains with that name and existing explicit Core targets
+retain their meaning. The canonical grammar excludes `pub` groups structurally.
+VC-012 records the checked declaration boundary; VC-014's pending traversal
+connector is unchanged. All existing VC/SF/RP mappings and SSH remain intact.
+
+Core is compatible through its existing checked declarations, host calls,
+outcome masks and guarded word results. No Core instruction, code, ABI, grant,
+theorem or source-review update is required; reviewed revision
+`399b925093b9a9c90461153f3d9a88c225d51051` remains unchanged. Metadata does not
+establish getter meaning, purity or coherent host snapshots.
+
+The independent packet at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` precedes
+implementation and separates literal histories, Source controls, synthetic
+metadata refusals and freshness obligations. The frontend is under
+qualification. Actual feature Core/Reference/native replay, complete tool/edit
+qualification and cost measurement are unrun; earlier host/ablation results are
+not relabeled as evidence for this declaration form.
+
 ## 0.1-draft.86 - bounded refutable scalar bindings
 
 Contract 97 adds S-OUTCOME-007: a flat selected payload pattern and an explicit

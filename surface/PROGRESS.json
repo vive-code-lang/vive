@@ -217,8 +217,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.86",
-    "contract_revision": 97,
+    "edition": "0.1-draft.87",
+    "contract_revision": 98,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "qualified-compression-counts-negative-next-checked-contract-reuse",
-    "summary": "Six-arm Main36 and controlled-provider behavior pass real Core/Reference/native qualification. The combined source shrinks locally but complete paired files remain 5-6% larger than compact Core. Next: freeze and implement private checked physical-signature reuse while preserving explicit semantic contracts.",
+    "status": "projection-group-source-regressions-pass-runtime-next",
+    "summary": "Private checked host projection groups pass focused Source controls and1551Python regressions. PairedD87/C98 preservesCoreABI/review399; committed-source Core/Reference/native qualification is next. The predecessor complete token scope remains negative.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish audited controlled receipt and complete token result, retaining the negative paired scope and fixed Core compatibility review.",
-      "Freeze a minimal private host-only count-getter catalog with independent refusals/runtime controls before parser/checker changes; review both specs and interface compatibility.",
-      "Qualify and count the actual catalog extension before word-input/public/owner/generalization. Continue independent corpus and whole-agent gates beyond the minimum2x target."
+      "Commit reviewed projection parser/helper/checker/context and paired references after static checks.",
+      "Build matching Core tools; review/freeze the runtime receiver and execute52Reference/104native observations over13literals and explicit-prototype controls.",
+      "Then qualify freshness/tool controls and complete costs; retain the previous negative comparison and all broader resource/concurrency/whole-agent gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "7c94f21c66671f64e4f1e8623606de7c9d9ac4a5",
+    "published_checkpoint": "342ba32bf1c711b93006332636a0306311fa4dec",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3315,6 +3315,21 @@
         "whole_agent_gate": "open",
         "review": "Independent review first passed all three strict receipts and the exact binding, then recounted all 14 Git files and the K prefix using pinned tiktoken 0.12.0. All 48 directional fractions and 42 contrast rows agree; complete A3 remains 5.115962%/5.914344% larger, with W/Q/P/H and strata preserved. No count or scope blocker."
       }
+    },
+    "projection_catalog_trial": {
+      "status": "implemented-source-checks-pass-runtime-unrun",
+      "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
+      "guide": "surface/tests/projection-catalog/CONTRACT.md",
+      "unit_and_Source_groups": 14,
+      "actual_development_check_API": "passes uncommitted Source through fresh compiled provider metadata; no native claim",
+      "next": "Complete full regressions, paired D87/C98, commit compiler, then guarded real Core/Reference/native replay over13frozenhistories.",
+      "python_regressions": {
+        "status": "passed",
+        "tests": 1551
+      },
+      "paired_edition": "0.1-draft.87",
+      "contract_revision": 98,
+      "grammar_examples": 7
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

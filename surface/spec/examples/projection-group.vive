@@ -1,0 +1,9 @@
+module projection_group;
+
+pub domain Count = 0..4294967295;
+pub sum CountRead { Err, Ok(Count) }
+core {host_order_count}->CountRead;
+
+pub run(view order:host Order)->CountRead {
+  return host_order_count(order);
+}

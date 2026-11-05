@@ -159,6 +159,9 @@ class Graph:
         return True
 
     def check(self, entry, library=None):
+        from .projection_catalog import expand as expand_projections
+        for module in self.modules.values():
+            expand_projections(module.parser, module.functions, library)
         from .pattern_bindings import refuse_failure_scope_mix
         refuse_failure_scope_mix(fn for module in self.modules.values() for fn in module.functions.values())
         from .host_views import preflight

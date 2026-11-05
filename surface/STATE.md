@@ -20,7 +20,32 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualified counts expose boundary-contract duplication
+## Current: private projection groups pass Source regressions
+
+The independent packet `9bdabd7ed` precedes implementation of contextual
+`core {host_order_count,host_index_count}->CountRead;`. It derives one retained
+host input and one fresh success-only word signature from current checked
+metadata, while preserving explicit Source result/domain meaning. Names supply
+no meaning. Groups remain private; aliases, word inputs, owners, origins and
+generics remain outside this bounded profile. Normal call/tag/guard lowering is
+unchanged, with no Core implementation or ABI change.
+
+Fourteen focused helper/Source groups pass normal and optimized Python, including
+all frozen admission/parser/Source/metadata controls. The full Python suite
+passes 1,551 tests. A real compiled-provider development check and API query pass
+with uncommitted Source, separately from future committed-source qualification.
+D87/C98 and seven grammar examples pass static checks; reviewed Core remains
+`399b92509`. Context preserves group origins with no editable synthetic body.
+
+Root owns the compiler, paired references and actual qualification. The runtime
+agent owns only new projection-catalog/runtime.py and its component receiver
+test. Its planned serial replay has 28 units, 52 Reference / 104 native
+observations and 56 Rust builds over the original 13 literals, catalog/control
+and inline/shared. No actual group native replay or new token claim yet.
+No HEAD/source guard is active. Commit the reviewed feature, build matching
+Core tools, review/freeze the receiver and execute its independent cases.
+
+## Measured predecessor: boundary-contract duplication
 
 Published main `7c94f21c6` has verified board receipt `1567892437995753547`.
 Local commits add the reviewed accountant and exact controlled raw/binding at
@@ -54,8 +79,8 @@ and optimized Python. No tokenizer or compiler output is a native proof.
 Next freeze and implement the smallest private checked signature-projection
 catalog: two host-only count getters, explicit Surface CountRead/domain meaning,
 metadata-derived physical signatures, complete freshness and existing guards.
-The contract reviewer is read-only; no catalog syntax or implementation is yet
-frozen. Public adapters, word-input inference, owners/loans/generics, produced
+The preimplementation contract is now frozen and its bounded Source
+implementation is under native qualification. Public adapters, word-input inference, owners/loans/generics, produced
 getter traces and broader tool/editor work remain separate. Root owns the next
 contract/compiler/spec integration and publication; do not change the preserved
 Main/controlled execution objects while reproducing their count prerequisite.

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.86",
+  "edition": "0.1-draft.87",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 97,
+  "contract_revision": 98,
   "core_reviewed_commit": "399b925093b9a9c90461153f3d9a88c225d51051",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -671,6 +671,19 @@
         "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
         "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
         "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
+      },
+      "projection_catalog_trial": {
+        "rule": "S-CATALOG-001",
+        "guide": "surface/tests/projection-catalog/CONTRACT.md",
+        "source": "surface/tests/projection-catalog/program.vive",
+        "cases": "surface/tests/projection-catalog/cases.json",
+        "refusals": "surface/tests/projection-catalog/rejections.json",
+        "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
+        "status": "frontend-trial-under-qualification",
+        "scope": "Private contextual core {names}->Outcome groups; exact nonempty bare-name selection; one checked retained val host-record input and one fresh success-only ordinary word output; explicit Source scalar Ok/Err contract and all payload guards.",
+        "qualification": "Focused frontend and synthetic metadata controls only; actual feature Core/Reference/native replay, complete tool/edit gates and cost measurement unrun. Frozen literal histories and planned refusals are not measured outcomes.",
+        "core_compatibility": "Existing checked public declarations, complete hostView schemas, retained val masks, calls, guarded words and outcome tags; no Core instruction, code, ABI, grant, theorem or reviewed399b925 source-pin change.",
+        "limits": "No public groups, member aliases/qualification/wildcards, generic selection, scalar inputs, additional roots/results, error payloads, origins, field syntax or host construction. Metadata does not prove getter meaning, purity or snapshot stability; existing module/profile/target restrictions remain."
       }
     },
     {

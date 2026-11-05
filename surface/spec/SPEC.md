@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.86 / contract 97.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.87 / contract 98.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -126,7 +126,8 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
+declaration = projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
+projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
@@ -2138,8 +2139,10 @@ an efficiency guarantee.
 profile admits `view input:host Record` through exactly one checked Core
 provider. `host` is contextual in a type expression; an ordinary Source domain
 named `Record` and `host Record` remain distinct. Public functions and private
-helpers MUST declare every host parameter and its `view` access explicitly.
-Host-input inference, host construction, projection, conversion, local storage,
+helpers with authored parameter lists MUST declare every host parameter and its
+`view` access explicitly. S-CATALOG-001 separately permits private bodyless
+signatures derived from selected checked provider declarations.
+Call-site host-input inference, host construction, field projection, conversion, local storage,
 rebinding, returns and host payloads in outcomes are unsupported.
 
 Each function admits at most two whole incoming host roots. A call MUST name
@@ -2196,6 +2199,75 @@ publication. Core's independent C host profiles are unchanged. Core checking,
 selected backend admission and real execution remain separate requirements;
 Source checking does not establish getter purity, snapshot stability, native
 correctness or a performance/token-efficiency result.
+
+<a id="s-catalog-001"></a>
+**S-CATALOG-001 - Private checked host projection groups.** The bounded normal
+Source trial admits a private group of exact provider procedure names and an
+explicit Source result contract:
+
+```vive
+domain Count = 0..4294967295;
+sum CountRead { Err, Ok(Count) }
+core {host_order_count,host_index_count}->CountRead;
+```
+
+`core` is contextual only when followed by `{` at declaration position. Existing
+functions or domains named `core` and explicit `= core` targets keep their
+meaning. The list MUST be nonempty and contain bare names. Qualified members,
+aliases, wildcards, generic selection and `pub` groups are unsupported. Each
+member reserves its ordinary declaration name, including against later
+declarations and other groups; the marker adds no declaration named `core`.
+
+Each member MUST select exactly one nongeneric public procedure from the fresh
+checked provider. Its complete formal list MUST contain exactly two distinct
+names: one incoming host-record and one initially vacant ordinary word output.
+The host formal MUST have `valueInput: true` and be live on entry and both
+ordinary exits. The output MUST be live only on success and MUST NOT be a value
+input. Neither formal may have a loan or paired origin. Incoming scalar words,
+additional roots/results, owners, writable views and generic/family procedures
+are outside this profile. The host parameter name MUST be a representable,
+nonreserved Source name. Exact host identity, ordered formals and the complete
+transitive public `hostView: true` schema retain S-LIBRARY-005's checks.
+
+Expansion produces an ordinary private bodyless function with the exact Core
+target, its checked host parameter name/type, explicit `view` mode and the
+authored result annotation. Existing Source type resolution MUST establish a
+closed scalar outcome with exactly `Err` and `Ok`, nullary `Err` and one numeric
+domain or Bool payload on `Ok`. Alternative declaration order still determines
+the Source tag. The spelling of a procedure, outcome or domain supplies no
+meaning: a word does not infer Count, a length bound, purity or a stable host
+snapshot. Every produced payload retains its explicit domain/Bool guard even
+when discarded. Ordinary errors and Surface traps keep their existing distinct
+control and publication rules.
+
+Parsing records raw member/result syntax without querying Core. Every check
+MUST expand afresh from the currently supplied checked provider before host
+preflight, profile routing or signature inference. Graph checking expands every
+parsed module before linking, including unused private groups in unreachable
+imports; the direct/import-free preparation path performs the same expansion
+after its own parse. No prior expansion or Core source-text reconstruction may
+replace the current checked interface. Existing bounded declaration, graph and
+compiler-work limits apply. Missing, duplicate or incompatible metadata MUST
+refuse before a usable group binding is published.
+
+Normal module linking preserves private visibility and exact Core targets while
+resolving Source nominal identities. Public wrappers may call members; the group
+does not publish or re-export them. Structured context identifies derived
+signatures as Core bindings and preserves their member/group source origin,
+without an editable synthetic body or an additional API hash. Existing public
+API closure/fingerprint and provider-bound edit revisions remain authoritative;
+the latter bind the complete Source graph and ordered provider source snapshot,
+including private or comment-only changes.
+
+This rule adds no Source host construction or field syntax, Core instruction,
+runtime carrier, foreign grant or target support. Checked metadata is required
+for binding; its shape alone does not authenticate a forged reply or prove
+provider behavior. Existing call, guard and tag lowering still requires separate
+Core admission and backend qualification. The [frozen packet](../tests/projection-catalog/CONTRACT.md)
+at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` separates literal histories,
+admission controls, synthetic malformed-metadata tests and freshness controls.
+The frontend trial is under qualification: actual group Core/Reference/native
+replay, complete tool/edit checks and cost measurement remain unrun.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

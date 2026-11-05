@@ -165,3 +165,4 @@ class Function:
     module_only: bool = False
     lexical: object | None = None
     body_span: tuple[Token, Token] | None = None
+    projection_origin: dict | None = None

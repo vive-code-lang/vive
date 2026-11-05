@@ -119,6 +119,8 @@ def describe(checked, entry, expand=(), dependencies=False):
             source = checked.module_sources[record['source']]
         if fn.body is None:
             record['body'] = 'Core binding'
+            if fn.projection_origin is not None:
+                record['binding_origin'] = dict(fn.projection_origin)
             if fn.core_target is not None:
                 target = fn.core_target
                 record['core_target'] = target.token.text + (
