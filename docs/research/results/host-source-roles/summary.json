@@ -1,0 +1,40 @@
+{
+  "status": "passed-six-role-cases-and-ten-admitted-routing-mutants",
+  "source_revision": "733231d235a8cc40a3c76efd999d7d2f30c5a7b2",
+  "core_tools_built_from": "78f0354d79539df3abcef4f3b0c7d5ee88d0be54",
+  "plan_revision": "b797eb3703cc7da7f954e6768930aa1f5181b4c2",
+  "raw": "runtime.json.gz",
+  "receiver": "surface/tests/host-ordering/algorithm/run_roles.py",
+  "validator": "surface/tests/host-ordering/algorithm/role_evidence.py",
+  "coverage": {
+    "commands": 107,
+    "correct_units": 2,
+    "correct_Reference": 12,
+    "correct_native": 24,
+    "correct_builds": 4,
+    "admitted_mutants": 10,
+    "mutant_Reference": 10,
+    "mutant_native": 10,
+    "mutant_builds": 10
+  },
+  "git_guards": 469,
+  "validated": {
+    "commands": 107,
+    "correct_units": 2,
+    "correct_Reference": 12,
+    "correct_native": 24,
+    "correct_builds": 4,
+    "admitted_mutants": 10,
+    "mutant_Reference": 10,
+    "mutant_native": 10,
+    "mutant_builds": 10
+  },
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "recovered_allocated_bytes": 52142080,
+  "remaining_owned_binaries": 0,
+  "limits": "Six correct asymmetric rows and five separately admitted scalar-routing mutants per style. Two emission styles share one Source wrapper; observers and compiler transport are trusted. Mutants change generated Core, not frozen Source, and retain the original relative provider import. No exhaustive miscompilation, purity/no-copy, performance or token-efficiency claim.",
+  "independent_review": "Codex independently compared raw words to frozen literals, reconstructed selected input tapes, checked exact one-call scalar permutations and full ABI/import identities, APIs/context and cleanup. No blocker for the bounded one-input/six-case/five-routing-faults claim; no compiler rerun or exhaustive detector."
+}
