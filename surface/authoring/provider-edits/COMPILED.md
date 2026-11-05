@@ -65,7 +65,7 @@ whole-agent token, deployment-size or full-parity claim follows from this study.
 
 At `a7983413` with `2ff9ccb2` Core tools, the existing compiled opt-in completes
 the two workflows about **2.40× faster**. The
-[raw record](../../../docs/research/results/provider-bound-edits/compiled/compiled-matched.json)
+[raw record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/compiled/compiled-matched.json)
 contains four preflights and all 44 measured samples. All Core, maps, C and
 object bytes match, as do actual public replies and disclosed context. Four
 checked snapshots, their refreshes, and the selected public export engine count

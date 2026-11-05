@@ -35,7 +35,7 @@ At 65,536 elements, the entries below are Vive time divided by Rust time. Each c
 | Reserve zero | 1.366 / 1.346 | 1.549 / 1.414 |
 | Scan empty, then fill | 1.342 / 1.347 | 1.559 / 1.419 |
 
-The timed source was `8bca0b2c`, using Clang 18.1.3 and Rust 1.88 with x86-64-v3. Each of the 64 cases has eight pairs balanced across both orders. Of 609 attempted pairs, 512 met the CPU-time and sibling-isolation thresholds. Rust was faster in both layouts for all 16 large payload/operation combinations. Run `python measure.py --out /tmp/vive-heap-storage` for the functional controls. Add `--cpu <logical-cpu>` to run the paired measurement. [All paired results](results/paired-rust.tsv) · [Allocation and digest controls](results/allocations.tsv) · [Rust method mapping](results/rust-methods.tsv)
+The timed source was `8bca0b2c`, using Clang 18.1.3 and Rust 1.88 with x86-64-v3. Each of the 64 cases has eight pairs balanced across both orders. Of 609 attempted pairs, 512 met the CPU-time and sibling-isolation thresholds. Rust was faster in both layouts for all 16 large payload/operation combinations. Run `python measure.py --out /tmp/vive-heap-storage` for the functional controls. Add `--cpu <logical-cpu>` to run the paired measurement. [All paired results](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/heap-storage/results/paired-rust.tsv) · [Allocation and digest controls](results/allocations.tsv) · [Rust method mapping](results/rust-methods.tsv)
 
 ## C++20 and Rust on the same clock
 

@@ -2,7 +2,7 @@
 
 At 65,536 keys, ascending entry workloads took 0.947–1.053× Rust’s time. Permuting those same keys increased the ratios to 1.366× for one-quarter hits and 1.424× for three-quarters hits. These ratios cover building the map, allocating the probes and replacement values, consuming the entries and freeing them. [Workloads and controls](README.md)
 
-All 576 timed samples matched the Python model. The 24 allocation audits check balanced frees and every expected two-word client allocation, including keys returned by a vacant entry. Each cell is the median of 24 paired blocks, four full lifecycles per sample. Brackets show inclusive interquartile ranges. [Raw timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+All 576 timed samples matched the Python model. The 24 allocation audits check balanced frees and every expected two-word client allocation, including keys returned by a vacant entry. Each cell is the median of 24 paired blocks, four full lifecycles per sample. Brackets show inclusive interquartile ranges. [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/ordered-entry/results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
 
 | Hit fraction | Entries | Order | Vive/Rust [IQR] | Vive/C++ [IQR] |
 |---:|---:|---|---|---|

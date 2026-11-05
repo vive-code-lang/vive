@@ -19,4 +19,4 @@ The post-unification source control uses the proof-producing rescan on at most 1
 
 The counter observes the native planning function called by the scoring actor. The timer includes the scoring loop and the length of the selected list. Parsing and checking complete before both observations. The original first and worklist modules share the integer source base and entry-history theorem. The pre- and post-unification actors use their own checked procedures and native compiler modules.
 
-[Runnable study](../../../../studies/core/word_narrow/README.md) · [Original pass table](../../../../../core/bench/optimizer/word-narrow/pass-cells.tsv) · [All original and fresh observations](word-narrow-worklist.json.gz)
+[Runnable study](../../../../studies/core/word_narrow/README.md) · [Original pass table](../../../../../core/bench/optimizer/word-narrow/pass-cells.tsv) · [All original and fresh observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/optimizer/word-narrow-worklist.json.gz)

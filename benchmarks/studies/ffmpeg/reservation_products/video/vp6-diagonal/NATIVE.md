@@ -9,7 +9,7 @@ Each native call filters one original 8×8 VP6 block into a pitched output and w
 | Xeon / Rust | 1.726, 1.698 | 1.728, 1.701 |
 | Xeon / Clang++ | 2.140, 2.151 | 2.131, 2.171 |
 
-Before/after timing remained unresolved for both pitch signs on both hosts. The M5 checked objects matched byte-for-byte. The Xeon checked objects had the same 1,312-byte text section. All four controls use the same public entry, size and alias validation, historical weights, complete destination and scratch checks. [Per-PC observations](../results/vp6-diagonal-native-isa.json.gz)
+Before/after timing remained unresolved for both pitch signs on both hosts. The M5 checked objects matched byte-for-byte. The Xeon checked objects had the same 1,312-byte text section. All four controls use the same public entry, size and alias validation, historical weights, complete destination and scratch checks. [Per-PC observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-native-isa.json.gz)
 
 | Linked target and arm | Instructions per block | Arithmetic in the hot rows |
 | --- | ---: | --- |
@@ -30,6 +30,6 @@ clang -O2 benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/nati
 /tmp/vp6-count "$XEON_BUILD/native/video_vp6_diagonal/after.so" vive_bench_video_vp6_diagonal benchmarks/cases/ports/ffmpeg/video/video_vp6_diagonal/blocks.bin
 ```
 
-The production scalar callback already improved over the previous FFmpeg C diagonal body, from 3,075 to 2,142 guest instructions. Normal x86 dispatch still reached FFmpeg's 426-instruction SSE2 callback. Complete 12-frame decoder comparisons were close to the matched previous and stock programs. A lowering experiment should preserve those paths, both pitch signs, the complete scratch output and short-view behavior while measuring the native control comparisons again. [Registered results](../results/vp6-diagonal-products.json.gz)
+The production scalar callback already improved over the previous FFmpeg C diagonal body, from 3,075 to 2,142 guest instructions. Normal x86 dispatch still reached FFmpeg's 426-instruction SSE2 callback. Complete 12-frame decoder comparisons were close to the matched previous and stock programs. A lowering experiment should preserve those paths, both pitch signs, the complete scratch output and short-view behavior while measuring the native control comparisons again. [Registered results](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz)
 
-The six slower diagonal comparisons are tracked in [issue #233](https://github.com/vive-code-lang/vive/issues/233). [ISA receipt](../results/vp6-diagonal-native-isa.json.gz)
+The six slower diagonal comparisons are tracked in [issue #233](https://github.com/vive-code-lang/vive/issues/233). [ISA receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-native-isa.json.gz)

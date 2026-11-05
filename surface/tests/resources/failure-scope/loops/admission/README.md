@@ -48,11 +48,11 @@ fault cleanup, cancellation or a Surface/Core refinement theorem.
 The normal runtime/tool records retain source `f37c50a4` and Core tools rebuilt
 from `a9a2756d`. Fresh explicit controls use receiver `8137b396`; the guarded
 compiler, runtime and observer sources are identical. Freshness uses `161288f5`.
-The complete [runtime records](../../../../../../docs/research/results/module-failure-loops/normal/runtime.json)
+The complete [runtime records](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/normal/runtime.json)
 preserve the individual Git pins and every process receipt. Runtime archives
 intern repeated fields losslessly. Failed setup runs remain private failures;
 they are not included in the passing records. The historical
-[closed-loader report](../../../../../../docs/research/results/module-failure-loops/normal-prechange.json)
+[closed-loader report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/normal-prechange.json)
 remains unchanged, including non-admitting editor recovery.
 
 ## Artifact result

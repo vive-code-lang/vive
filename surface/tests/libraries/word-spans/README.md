@@ -122,31 +122,31 @@ its runtime's retained source/input artifacts, not just its compressed report.
 
 ## Receipts and corrections
 
-Download the complete [Source baseline](../../../../docs/research/results/readonly-word-spans/source-baseline.json.gz),
-[fresh candidate](../../../../docs/research/results/readonly-word-spans/source-candidate.json.gz),
-[runtime](../../../../docs/research/results/readonly-word-spans/runtime.json.gz),
-[host](../../../../docs/research/results/readonly-word-spans/host.json.gz),
-[tools](../../../../docs/research/results/readonly-word-spans/tools.json.gz) and
-[mutations](../../../../docs/research/results/readonly-word-spans/mutations.json.gz).
-The earlier [Core-only preparation](../../../../docs/research/results/readonly-word-spans/core.json.gz)
+Download the complete [Source baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/source-baseline.json.gz),
+[fresh candidate](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/source-candidate.json.gz),
+[runtime](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/runtime.json.gz),
+[host](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/host.json.gz),
+[tools](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/tools.json.gz) and
+[mutations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/mutations.json.gz).
+The earlier [Core-only preparation](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/core.json.gz)
 passed 43 direct/five adapter Reference observations and three byte-binding
 refusals; it is not relabeled as Source/native evidence. The
-[initial candidate](../../../../docs/research/results/readonly-word-spans/source-candidate-initial.json.gz)
+[initial candidate](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/source-candidate-initial.json.gz)
 retains its earlier Core pin.
 
 Four failed receivers remain separate from qualification:
 
-- [Runtime 01](../../../../docs/research/results/readonly-word-spans/runtime-failed-01.json.gz)
+- [Runtime 01](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/runtime-failed-01.json.gz)
   rejected an invalid authored provider mask before Source execution. The
   [explicit effect correction](effect-corrections.json) preserves original text,
   values and traces.
-- [Runtime 02](../../../../docs/research/results/readonly-word-spans/runtime-failed-02.json.gz)
+- [Runtime 02](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/runtime-failed-02.json.gz)
   stopped at an imported Fault-name projection after 64 Reference/384 native
   observations. The repaired observer keeps exact text and checked source anchors.
-- [Tools 01](../../../../docs/research/results/readonly-word-spans/tools-failed-01.json.gz)
+- [Tools 01](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/tools-failed-01.json.gz)
   rejected a test clone's absolute import. Relative rebasing preserves its exact
   provider identity.
-- [Tools 02](../../../../docs/research/results/readonly-word-spans/tools-failed-02.json.gz)
+- [Tools 02](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/readonly-word-spans/tools-failed-02.json.gz)
   exposed existing-destination preflight priority. The
   [explicit correction](tool-corrections.json) preserves `S_OUTPUT_EXISTS` before
   planning; an absent destination independently requires `S_EXPORT_GROUP` for Words.

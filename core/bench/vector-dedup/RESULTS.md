@@ -4,7 +4,7 @@
 
 At `7a69446`, the 65,536-word workload with runs of eight took 0.693× the previous implementation’s time and 1.310× Rust’s time. For owning keys, distinct, alternating and eight-element runs took 0.979–0.984× the previous time. One all-equal run took 1.041× the previous time and 0.924× Rust’s. The cursor retains the original first element of each run and releases each duplicate as it is read. [Implementation and workloads](README.md)
 
-The comparison ran both Vive revisions, Rust and C++ once in each of the 24 possible method orders for each input and size. Each sample includes four full lifecycles. All 1,536 timing rows match the Python digest. The 48 separate allocation audits confirm a single backing allocation for each vector and one two-word allocation for each owning key. Brackets show inclusive interquartile ranges of the paired ratios. [Raw timings](results/compaction/timings.tsv) · [Allocation audits](results/compaction/allocations.tsv) · [Environment and revisions](results/compaction/environment.json)
+The comparison ran both Vive revisions, Rust and C++ once in each of the 24 possible method orders for each input and size. Each sample includes four full lifecycles. All 1,536 timing rows match the Python digest. The 48 separate allocation audits confirm a single backing allocation for each vector and one two-word allocation for each owning key. Brackets show inclusive interquartile ranges of the paired ratios. [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/vector-dedup/results/compaction/timings.tsv) · [Allocation audits](results/compaction/allocations.tsv) · [Environment and revisions](results/compaction/environment.json)
 
 | Keys | Entries | Input | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
 |---|---:|---|---|---|---|
@@ -27,7 +27,7 @@ The comparison ran both Vive revisions, Rust and C++ once in each of the 24 poss
 
 ## Initial implementation
 
-At `18d32f5`, compacting 65,536 two-word owning keys took 0.87–0.94× Rust’s time across the four inputs. Words took 1.13× Rust on distinct or alternating keys, 1.22× on one equal run, and 1.89× on runs of eight. The full lifecycle includes construction, compaction, consuming every survivor and freeing all allocations. [Workloads](README.md) · [Raw samples](results/timings.tsv)
+At `18d32f5`, compacting 65,536 two-word owning keys took 0.87–0.94× Rust’s time across the four inputs. Words took 1.13× Rust on distinct or alternating keys, 1.22× on one equal run, and 1.89× on runs of eight. The full lifecycle includes construction, compaction, consuming every survivor and freeing all allocations. [Workloads](README.md) · [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/vector-dedup/results/timings.tsv)
 
 Each cell contains 24 paired blocks with four complete runs per sample. All 384 blocks matched the expected digest and each method order occurred four times per cell. The 48 allocation audits recorded one backing allocation plus one 16-byte allocation per owning key. Brackets show inclusive interquartile ranges for the within-block ratios. [Environment](results/environment.json) · [Allocation audits](results/allocations.tsv)
 

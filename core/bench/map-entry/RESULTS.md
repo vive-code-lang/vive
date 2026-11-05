@@ -25,4 +25,4 @@ At 65,536 entries the cached path takes 0.959–0.993× the composed time. The f
 
 Each cell ran all 24 arm orders on CPU 30. Each timed observation includes four complete lifecycles. All 384 blocks produced the independent digest. Every one of the 64 allocation audits balanced, and all arms produced the same expected count of two-word payloads.
 
-[Timing rows](results/timings.tsv) · [Allocator counters](results/allocations.tsv) · [Environment](results/environment.json) · [Process launch and exit ledger](results/dispatch.jsonl.gz)
+[Timing rows](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/map-entry/results/timings.tsv) · [Allocator counters](results/allocations.tsv) · [Environment](results/environment.json) · [Process launch and exit ledger](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/map-entry/results/dispatch.jsonl.gz)

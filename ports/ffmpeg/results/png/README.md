@@ -22,7 +22,7 @@ The table reports the median of the twelve within-pair checked/stock duration
 ratios. Values above 1 mean the checked build took longer. The measurement
 used FFmpeg 8.1.1, Apple Clang 21, unrestricted CPU affinity, and PNG source
 at Vive commit `9126ce2`. A concurrent local Lean regression was stopped and
-the team held builds during this run. [Raw samples](timing-arm64/timings.tsv) ·
+the team held builds during this run. [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/timing-arm64/timings.tsv) ·
 [Per-build times and paired ratios](timing-arm64/summary.tsv) ·
 [Packets, filter counts, flags and host conditions](timing-arm64/metadata.json).
 
@@ -45,7 +45,7 @@ An earlier campaign had one concurrent CPU-bound reference regression. Its
 complete observations are retained separately as a diagnostic. The source,
 packets, filter histograms, iteration counts and execution order matched
 across the two runs. [Diagnostic metadata](timing-arm64-active-reference/metadata.json) ·
-[Diagnostic raw samples](timing-arm64-active-reference/timings.tsv).
+[Diagnostic raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/timing-arm64-active-reference/timings.tsv).
 
 To repeat this historical comparison, first build the original worker using
 the [source-selection command](packed/README.md). Pass its build directory to

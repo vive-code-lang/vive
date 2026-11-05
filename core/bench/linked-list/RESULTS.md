@@ -1,6 +1,6 @@
 # Linked-list performance
 
-At `63e6e2c`, split and append transfer the shorter segment. The rotation workload took 34–49% less time than the previous Vive binary in the same blocks. It took 1.55–1.70× Rust’s time. The endpoint workload took 1.09–1.16× Rust’s time. Its Vive/previous interquartile interval spans 1 in all four cases. [Workloads](README.md) · [Raw timings](results/shorter-side/timings.tsv)
+At `63e6e2c`, split and append transfer the shorter segment. The rotation workload took 34–49% less time than the previous Vive binary in the same blocks. It took 1.55–1.70× Rust’s time. The endpoint workload took 1.09–1.16× Rust’s time. Its Vive/previous interquartile interval spans 1 in all four cases. [Workloads](README.md) · [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/linked-list/results/shorter-side/timings.tsv)
 
 Each of 24 blocks contains all four arms with four whole lifecycles per sample. Each arm order occurs once per case. The previous arm is the frozen executable at `38fa3de`. All 24 fresh allocation audits balanced with the same true two-word payload counts. [Environment](results/shorter-side/environment.json) · [Allocation audits](results/shorter-side/allocations.tsv)
 
@@ -17,7 +17,7 @@ Each of 24 blocks contains all four arms with four whole lifecycles per sample. 
 
 ## Initial release
 
-The linked-list implementation at `ba030a4` took 1.11–1.15× Rust’s time for the endpoint workload. The split-and-append rotations took 2.55–3.08× Rust’s time. The Vive program moved elements between arenas when splitting or appending. Rust and C++ could relink nodes already in their lists. These timings include initialization, all endpoint or transfer operations, and destruction. [Control sources and workload](README.md) · [Raw timings](results/timings.tsv)
+The linked-list implementation at `ba030a4` took 1.11–1.15× Rust’s time for the endpoint workload. The split-and-append rotations took 2.55–3.08× Rust’s time. The Vive program moved elements between arenas when splitting or appending. Rust and C++ could relink nodes already in their lists. These timings include initialization, all endpoint or transfer operations, and destruction. [Control sources and workload](README.md) · [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/linked-list/results/timings.tsv)
 
 Each ratio is the median of 24 paired blocks. Brackets give the inclusive interquartile range. The run used CPU 30 and four complete lifecycles per sample with all six method orders represented four times. The compile and timing harness is `38fa3de`. [Environment](results/environment.json) · [Allocation audits](results/allocations.tsv)
 

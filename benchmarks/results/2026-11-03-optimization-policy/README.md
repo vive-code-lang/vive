@@ -22,7 +22,7 @@ Each runtime cell gives the range of the two seeds’ median paired after/before
 | Late DocID mismatch | 1.07–1.08 | 0.77–0.80 | 1.15 / 1.15 | 1.08 / 1.15 |
 | Wrapped deque growth phase | 0.99–1.01 | 0.99 | 5.38 / 1.33 | 2.80 / 1.28 |
 
-[All 44 cases, times per call and per unit, controls and paired intervals](native.tsv) · [Target and toolchain versions](conditions.json)
+[All 44 cases, times per call and per unit, controls and paired intervals](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-optimization-policy/native.tsv) · [Target and toolchain versions](conditions.json)
 
 A reserved owning vector can avoid mandatory default stores when the program overwrites them. AV1 and WavPack exercise demand through private calls and fitted physical reads. PNG keeps four independent recurrence values across the row. H.264 stops at the first candidate byte. Regolith copies a repeated period from completed output when the distance spans an element. A shorter distance retains the original element-wide load before its store. The decoder case contains 96-byte matches at four distances. These measurements cover those operations inside the supplied ports.
 
@@ -38,7 +38,7 @@ The isolated optimizer and C-worker clocks run in process over 15 compiler input
 | C-worker lowering | 1.038–1.049 | 1.041–1.046 |
 | Complete C export | 0.928–0.952 | 1.017–1.030 |
 
-[Individual compiler inputs, milliseconds and intervals](compiler.tsv) · [Per-analysis microseconds and witnesses](stages.tsv) · [Clang compilation and object text for all 32 kernels](downstream.tsv)
+[Individual compiler inputs, milliseconds and intervals](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-optimization-policy/compiler.tsv) · [Per-analysis microseconds and witnesses](stages.tsv) · [Clang compilation and object text for all 32 kernels](downstream.tsv)
 
 **M5 Max.** Among the five timed Clang compilations, the largest median after/before ratio was 1.120–1.153× for `std_primitive_utf8_owned`. The largest object-text increase across all kernels was `std_btree_bulk` (13,468 → 14,660 bytes). The largest decrease was `db_docid_v5` (1,604 → 1,528 bytes).
 

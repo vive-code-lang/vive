@@ -21,12 +21,12 @@ The effective active cohort has sixty histories; the three deferred division
 rows must not be counted as executed or passing. A later arithmetic extension
 needs its own independent contract and qualification.
 
-The [failed preflight receipt](../../../docs/research/results/surface-count-iteration/first-control-preflight.json.gz)
+The [failed preflight receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/first-control-preflight.json.gz)
 and [scope summary](../../../docs/research/results/surface-count-iteration/summary.json)
 are retained. These are development admission/API observations, without
 Reference/native, tokenizer or general compiler-correctness evidence.
 
-The [corrected prerequisite receipt](../../../docs/research/results/surface-count-iteration/corrected-control-preflight.json.gz)
+The [corrected prerequisite receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/corrected-control-preflight.json.gz)
 at `5786c00c5`, using actual Core tools built at `b8998d33d`, passes all
 twenty-one Source/API commands with no failed actors. It also confirms both
 original division spellings remain unsupported. Its ninety-one Git commands
@@ -45,6 +45,6 @@ byte-identical. The historical root provider stays pinned at `cdf7bb2c7`.
 Both intended resource/failure-scope refusals and all runtime answers remain
 unchanged. No new resource connector is admitted.
 
-The [zero-actor failure](../../../docs/research/results/surface-count-iteration/first-runtime-prerequisite.json.gz)
+The [zero-actor failure](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/first-runtime-prerequisite.json.gz)
 remains retained. The retried receiver must verify the explicit migration and
 the complete reviewed provider closure rather than omit dependency checking.

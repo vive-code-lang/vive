@@ -39,4 +39,4 @@ python3 benchmarks/results/2026-11-02-history/diagnostics/utf8_match_layout.py \
   --built /path/to/checked --cpu 82 --full --out /tmp/utf8-match-full.json
 ```
 
-The linked receiver took 1.558 seconds for the quick comparison and 28.044 seconds for the full 270-process confirmation on the qualification host. The quick stock, identical-pre and padded-post ratios were 1.0838, 1.0077 and 0.9946. The full pooled process medians were 1.0912, 1.0011 and 0.9979. [Paired native, placement and instruction evidence](xeon-diagnosis.json.gz)
+The linked receiver took 1.558 seconds for the quick comparison and 28.044 seconds for the full 270-process confirmation on the qualification host. The quick stock, identical-pre and padded-post ratios were 1.0838, 1.0077 and 0.9946. The full pooled process medians were 1.0912, 1.0011 and 0.9979. [Paired native, placement and instruction evidence](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/text/split-policies/xeon-diagnosis.json.gz)

@@ -6,7 +6,7 @@ A three-second native sample of the SHA-256 construction and word pass placed 73
 
 ## Complete Vive compilation
 
-The focused PNG measurement runs `nativeC export ports/ffmpeg/png_encode.vive png_encode_row vive_probe` as a fresh process. Its wall clock starts before process launch and ends after C emission. Each seed contains 128 balanced before/after pairs, following one warm-up pair. The median ratio and its 95% interval use within-pair observations. [Raw complete-export clocks](png-complete.json.gz)
+The focused PNG measurement runs `nativeC export ports/ffmpeg/png_encode.vive png_encode_row vive_probe` as a fresh process. Its wall clock starts before process launch and ends after C emission. Each seed contains 128 balanced before/after pairs, following one warm-up pair. The median ratio and its 95% interval use within-pair observations. [Raw complete-export clocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/png-complete.json.gz)
 
 | Seed | Baseline median | Candidate median | Paired change and 95% interval |
 | --- | ---: | ---: | ---: |
@@ -15,7 +15,7 @@ The focused PNG measurement runs `nativeC export ports/ffmpeg/png_encode.vive pn
 
 ## PNG compiler stages
 
-The native in-process observer runs the same source loader, declaration builder, checker and C exporter. Each observation performs 16 exports. Each seed balances all six orders of the three compilers across 36 trials. Each cell gives median time per export for pre-SSA `b23d8d2d2`, scalar SSA `3b6153186` and this revision, in that order. The entry reaches 10 of the 21 admitted procedures. [Stage observer](../2026-11-03-checked-ssa/ExportClock.lean) · [Raw stage clocks](png-stages.json.gz)
+The native in-process observer runs the same source loader, declaration builder, checker and C exporter. Each observation performs 16 exports. Each seed balances all six orders of the three compilers across 36 trials. Each cell gives median time per export for pre-SSA `b23d8d2d2`, scalar SSA `3b6153186` and this revision, in that order. The entry reaches 10 of the 21 admitted procedures. [Stage observer](../2026-11-03-checked-ssa/ExportClock.lean) · [Raw stage clocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/png-stages.json.gz)
 
 | Stage | Seed 20261102 | Seed 7112026 |
 | --- | ---: | ---: |
@@ -24,7 +24,7 @@ The native in-process observer runs the same source loader, declaration builder,
 | Check the graph | 935 → 2,236 → 1,633 µs | 944 → 2,285 → 1,678 µs |
 | Optimize and render C | 1,487 → 1,686 → 1,632 µs | 1,467 → 1,750 → 1,691 µs |
 
-Replaying SSA construction on each admitted procedure’s coalesced frame separates construction from the other checks in admission. The five largest absolute savings are shown below. Each observation repeats construction 128 times, with 32 balanced pairs per seed. [All procedure clocks](png-procedures.json.gz)
+Replaying SSA construction on each admitted procedure’s coalesced frame separates construction from the other checks in admission. The five largest absolute savings are shown below. Each observation repeats construction 128 times, with 32 balanced pairs per seed. [All procedure clocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/png-procedures.json.gz)
 
 | Procedure | Instructions | Baseline → candidate, seed 20261102 | Baseline → candidate, seed 7112026 |
 | --- | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ Replaying SSA construction on each admitted procedure’s coalesced frame separa
 
 ## Other compile-time workloads
 
-Each cell gives the isolated SSA construction and word-optimization medians, followed by the paired change in complete C export and its 95% interval. Each seed contains 32 balanced pairs. The isolated clock performs 512 iterations per observation. [Study and commands](../../studies/core/range_planning/README.md) · [Seed 20261102](clock-20261102.json.gz) · [Seed 7112026](clock-7112026.json.gz)
+Each cell gives the isolated SSA construction and word-optimization medians, followed by the paired change in complete C export and its 95% interval. Each seed contains 32 balanced pairs. The isolated clock performs 512 iterations per observation. [Study and commands](../../studies/core/range_planning/README.md) · [Seed 20261102](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/clock-20261102.json.gz) · [Seed 7112026](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/clock-7112026.json.gz)
 
 | Workload | Seed 20261102 | Seed 7112026 |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Each cell gives the isolated SSA construction and word-optimization medians, fol
 
 ## Construction with a wide frame
 
-The scaling probe initializes each word local, updates every local four times in one basic block and returns. It times construction of the SSA graph. Each width uses 16 balanced pairs. An intermediate builder kept a persistent map of preceding writes at every instruction. At 2,048 locals the baseline and intermediate medians were 10.66 and 11.75 ms. The paired change was +2.7% with a 95% interval of −5.3% to +15.3%, leaving the direction uncertain. The final builder keeps one ordered array of writes per scalar home and searches within the current block. [Native probe](../../studies/core/range_planning/WideClock.lean) · [Intermediate scaling clocks](prefix-map-wide.json.gz) · [Final scaling clocks](wide.json.gz)
+The scaling probe initializes each word local, updates every local four times in one basic block and returns. It times construction of the SSA graph. Each width uses 16 balanced pairs. An intermediate builder kept a persistent map of preceding writes at every instruction. At 2,048 locals the baseline and intermediate medians were 10.66 and 11.75 ms. The paired change was +2.7% with a 95% interval of −5.3% to +15.3%, leaving the direction uncertain. The final builder keeps one ordered array of writes per scalar home and searches within the current block. [Native probe](../../studies/core/range_planning/WideClock.lean) · [Intermediate scaling clocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/prefix-map-wide.json.gz) · [Final scaling clocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/wide.json.gz)
 
 | Word locals | Instructions | Baseline | Candidate | Paired change and 95% interval |
 | ---: | ---: | ---: | ---: | ---: |
@@ -63,7 +63,7 @@ The scaling probe initializes each word local, updates every local four times in
 
 ## Generated code and native execution
 
-- Both compilers processed the same 1,447 source inputs. In 1,290 admitted graphs, all 9,027 successful C exports and 5,052 successful Rust exports matched byte for byte. C headers, provider declarations, generated Rust bindings and diagnostics also matched. An imported procedure can be exported in more than one linked graph. [Per-input output inventory](output-parity.tsv.gz)
-- The gap observer reproduced all 17,388 prior decisions, including 3,275 proved accesses. All 32 native workload shapes passed against both Vive compilers, Clang C++ and Rust. The generated C files and Clang objects matched for all 27 kernels on the M5. The baseline and candidate also produced identical source and rustc objects for three safe Rust exports on the M5. [Access ledger](../2026-11-03-checked-ssa/access-sites.tsv.gz)
+- Both compilers processed the same 1,447 source inputs. In 1,290 admitted graphs, all 9,027 successful C exports and 5,052 successful Rust exports matched byte for byte. C headers, provider declarations, generated Rust bindings and diagnostics also matched. An imported procedure can be exported in more than one linked graph. [Per-input output inventory](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-core-compile-time/output-parity.tsv.gz)
+- The gap observer reproduced all 17,388 prior decisions, including 3,275 proved accesses. All 32 native workload shapes passed against both Vive compilers, Clang C++ and Rust. The generated C files and Clang objects matched for all 27 kernels on the M5. The baseline and candidate also produced identical source and rustc objects for three safe Rust exports on the M5. [Access ledger](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-checked-ssa/access-sites.tsv.gz)
 - All 391 Surface cases passed through admission, reference execution and native C at `-O0` and `-O2`. The checked optimizer integration matched 4,727 reference frames, 14,181 C frames with canary checks and 795 safe Rust reads. Linux x86-64 also matched generated C and Clang objects for PNG, SHA-256, the copied-record join and the bounded loop. C and Rust batch exports matched on Linux, and 26 Surface exports passed 393 reference and 393 Rust calls. Linux ASan/UBSan used GCC 13.3.
 - Clang compilation and native execution were checked separately from the Vive compile-time clocks. The native measurements here concern correctness and object identity. Execution latency was unmeasured.

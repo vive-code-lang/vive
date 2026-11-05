@@ -99,7 +99,7 @@ observations at matching `0e946b28` tools through both lowerings and independent
 manual controls. This covers policy identifiers and scalar shadowing under both
 policies, with the unchanged literal histories and malformed provider errors.
 The original 945/315 receiver also repeats unchanged on that pin. The new
-[evidence format](../../../../docs/research/results/failure-scope-admission-neighbors.json)
+[evidence format](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/failure-scope-admission-neighbors.json)
 remains separate from the original closed-loader evidence.
 
 Before normal admission, test marker-bearing imported-body refusal and unchanged
@@ -135,4 +135,4 @@ paired documentation and broader resource guarantees remain separate gates.
 
 ## Internal loader qualification
 
-The internal candidate at `74e942a6` passes eight actual declaration-backed source/API/context forms, 16 Core admissions, four source refusals and 15 same-path finalizer snapshot commands. The snapshot consumes on success and refusal, then returns the owner on refusal, then restores the original body; all check/API/context/export paths reject the retaining state at `close_choice`. Imported markers refuse at their authored source. Accepted function-body spans serve every context format without a second parse. Stale graphs refuse, prospective overrides leave disk unchanged, and the resource editor remains closed. [Receipts](../../../../docs/research/results/failure-scope-loader.json). Normal admission still needs the coordinated paired change.
+The internal candidate at `74e942a6` passes eight actual declaration-backed source/API/context forms, 16 Core admissions, four source refusals and 15 same-path finalizer snapshot commands. The snapshot consumes on success and refusal, then returns the owner on refusal, then restores the original body; all check/API/context/export paths reject the retaining state at `close_choice`. Imported markers refuse at their authored source. Accepted function-body spans serve every context format without a second parse. Stale graphs refuse, prospective overrides leave disk unchanged, and the resource editor remains closed. [Receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/failure-scope-loader.json). Normal admission still needs the coordinated paired change.

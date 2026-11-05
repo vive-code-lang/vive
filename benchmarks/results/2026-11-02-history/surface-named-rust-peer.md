@@ -1,6 +1,6 @@
 # Named DefraDB policy through the Rust ABI
 
-The source-built historical issuer reproduced the inline and shared forms of a DefraDB policy that checks both an array stream and its document stream. In each form the two original Rust callers occupied 154 bytes for the composed export and 131 bytes for the split caller. These sizes refer to the two linked dynamic symbols. [Commands, original product matches and observations](evidence/surface/named-rust-peer.json.gz)
+The source-built historical issuer reproduced the inline and shared forms of a DefraDB policy that checks both an array stream and its document stream. In each form the two original Rust callers occupied 154 bytes for the composed export and 131 bytes for the split caller. These sizes refer to the two linked dynamic symbols. [Commands, original product matches and observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/surface/named-rust-peer.json.gz)
 
 | Product in each lowering mode | Bytes |
 | --- | ---: |

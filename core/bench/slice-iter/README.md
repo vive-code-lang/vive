@@ -13,7 +13,7 @@ Run `python check.py --sanitize` for the custody checks and `python traversal/me
 
 ## Rust 1.88 timings
 
-The table shows median Vive time divided by Rust time at 65,536 elements, with the clock linked first and then the kernel linked first. The timed region includes the call into an already prepared fixture and the whole traversal. A word occupies eight bytes. Each owning element contains a descriptor to its own two-word payload. [Paired timings, nanoseconds and quartiles](traversal/results/paired-rust.tsv) · [Allocation controls](traversal/results/allocations.tsv) · [Sources](traversal/results/sources.json)
+The table shows median Vive time divided by Rust time at 65,536 elements, with the clock linked first and then the kernel linked first. The timed region includes the call into an already prepared fixture and the whole traversal. A word occupies eight bytes. Each owning element contains a descriptor to its own two-word payload. [Paired timings, nanoseconds and quartiles](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/slice-iter/traversal/results/paired-rust.tsv) · [Allocation controls](traversal/results/allocations.tsv) · [Sources](traversal/results/sources.json)
 
 | Operation | Words | Owners |
 | --- | ---: | ---: |

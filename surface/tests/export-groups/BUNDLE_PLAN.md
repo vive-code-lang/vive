@@ -45,7 +45,7 @@ remain untouched.
 Receiver `07e963a5`, retained by `f0cfeb34`, passes all ten modules, eighteen
 exact separate/bulk C products, 86 Reference / 258 native observations, eleven
 visibility/duplicate refusals and the admitted wrong-entry holdout. The raw
-[control](../../../docs/research/results/export-groups/named-bundle-control.json)
+[control](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/named-bundle-control.json)
 retains every command. The CLI still has no bundle option.
 
 The next producer is internal `prepare(..., bundle=True)`. It names each root

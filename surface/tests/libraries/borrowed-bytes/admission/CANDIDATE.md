@@ -48,7 +48,7 @@ artifacts, 15 exact Source refusals, 48 unchanged legacy Core/map products and
 guarded native** observations. Three storage modes, inline/shared calls,
 O0/O2/fatal ASan/UBSan, both guard-page placements, unchanged read-only input and
 false-output sentinels pass. The
-[complete report](../../../../../docs/research/results/borrowed-byte-calls/admission/candidate-runtime.json)
+[complete report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/candidate-runtime.json)
 retains every one of the 1,550 commands, plus Source/Core/APIs and observations.
 Four evidence checks reject omitted work, changed source/freezes/access,
 invented window constraints, lost domain/publication checks and false normal

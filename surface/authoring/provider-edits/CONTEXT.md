@@ -46,7 +46,7 @@ At `3093ac22`, all four actual compiled-provider inspections satisfy the frozen
 domain, finalizer, omission and same-snapshot examples. Each inspection still
 makes two checked captures. The selected body appears in both the ordinary
 reply and its descriptor; that duplication is fully charged. The
-[retained exchanges](../../../docs/research/results/provider-bound-edits/selected-context.json)
+[retained exchanges](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/selected-context.json)
 include complete Surface and loaded provider source, plus the physical-file
 test adapter. These are internal API requests, not public CLI measurements.
 

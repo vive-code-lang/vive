@@ -1,6 +1,6 @@
 # Nested mutable slice rotation
 
-The pre- and post-unification compilers emitted byte-identical word and owning objects for the original nested rotation. Their complete linked counter clients and elapsed clients were also byte-identical. On an Intel Xeon Platinum 8573C, all 32 marked operation counts matched between compilers, and none of the six timed inputs had a repeatable 5% pre/post change. [Raw comparisons](evidence/stdlib/nested-rotation.json.gz)
+The pre- and post-unification compilers emitted byte-identical word and owning objects for the original nested rotation. Their complete linked counter clients and elapsed clients were also byte-identical. On an Intel Xeon Platinum 8573C, all 32 marked operation counts matched between compilers, and none of the six timed inputs had a repeatable 5% pre/post change. [Raw comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/nested-rotation.json.gz)
 
 The historical source at `58982583e` reproduced both original C exports, all 64 instruction counts and all 64 output lines. Each line is a digest of the entire resulting buffer. The outer split and the rotation of its right child are inside the marker. Allocation, draining and the independent result check are outside. The warm default ran eight marked calls in 0.51 s. The full historical and four-arm grids took 3.04 s and 6.10 s. [Replay commands](../../studies/stdlib/nested_rotation/README.md)
 

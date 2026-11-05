@@ -48,7 +48,7 @@ independent Core client. Each executes eight variants and 40 inputs per variant:
 320 Reference/960 native observations with real handler-entry traces, allocation
 denial, four handler refusals and two wrong-policy controls. Clang 18 runs at O0,
 O2 and fatal ASan/UBSan. All eight generated C files match between spellings.
-The [selector record](../../../../../../docs/research/results/operation-lexical-source-selector.json)
+The [selector record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/operation-lexical-source-selector.json)
 and [explicit-exit replay](../../../../../../docs/research/results/operation-lexical-source-explicit.json)
 retain every normalized command, observation and source-map difference. Normal
 CLI admission rejects both with `S_SYNTAX`.

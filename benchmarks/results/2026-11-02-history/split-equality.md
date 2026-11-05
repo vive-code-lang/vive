@@ -1,6 +1,6 @@
 # Splitting a prepared slice on a held key
 
-The historical word traversal dropped from 1,114,193 guest instructions with the generic cursor to 327,742 with a borrowed-prefix scan on 65,536 words and one separator. Pre- and post-unification Core both produce the historical 193-byte word worker and 292-byte owning worker in every tested layout and density. No pre/post elapsed comparison passed the two-seed 5% screen. [Sources and commands](../../studies/stdlib/split_equality/README.md) · [Individual processes and counter comparisons](evidence/stdlib/split-equality.json.gz)
+The historical word traversal dropped from 1,114,193 guest instructions with the generic cursor to 327,742 with a borrowed-prefix scan on 65,536 words and one separator. Pre- and post-unification Core both produce the historical 193-byte word worker and 292-byte owning worker in every tested layout and density. No pre/post elapsed comparison passed the two-seed 5% screen. [Sources and commands](../../studies/stdlib/split_equality/README.md) · [Individual processes and counter comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/split-equality.json.gz)
 
 | Source experiment | Original cells | Earlier child processes | Fresh child processes | Fresh admitted pairs |
 | --- | ---: | ---: | ---: | ---: |

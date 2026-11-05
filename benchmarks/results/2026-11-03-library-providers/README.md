@@ -37,4 +37,4 @@ The SHA checks compare every byte of streaming context and final digests after s
 
 Use `benchmarks/bench check 'crc32-*' 'db-docid-v5-*' 'defradb-sha256-parent*' --after "$PWD" --out /tmp/vive-provider-check --cc /path/to/clang --rustc /path/to/rustc`, then `benchmarks/bench run '*' --built /tmp/vive-provider-check --out /tmp/vive-provider-run --seed 81221 --blocks 24 --sample-ms 4`. The suite case manifest declares the portable module, optional implementation and provider sources. Selecting a provider in an application uses the same nativeC module and trust flags.
 
-[Per-case results](runtime.tsv) · [Raw runtime samples](runtime.json.gz) · [Raw export timings](export.json) · [Native build flags](../../../core/README.md)
+[Per-case results](runtime.tsv) · [Raw runtime samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-library-providers/runtime.json.gz) · [Raw export timings](export.json) · [Native build flags](../../../core/README.md)

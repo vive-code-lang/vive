@@ -4,7 +4,7 @@
 
 At `0119971`, the vector range methods open a typed slice and translate its relative search result back to an absolute index. On 65,536 owning keys this took 0.970–0.986× the previous time across the four cases. The largest improvement was for a full range with permuted queries. At the same size, words took 1.005–1.010× the previous time. The full permuted word cell had a median of 1.010× with an interquartile range of 1.002–1.030×. [Slice implementation and custody tests](../slices/README.md)
 
-All 1,536 timed samples matched the same Python bisection digest. Each cell ran all 24 method orders for the current Vive, previous Vive, Rust and C++ executables. The 48 separate allocation audits cover current Vive, Rust and C++. Every one retained both vector backings and all expected individual key allocations. [Raw timings](results/slices/timings.tsv) · [Allocation audits](results/slices/allocations.tsv) · [Environment and source revisions](results/slices/environment.json)
+All 1,536 timed samples matched the same Python bisection digest. Each cell ran all 24 method orders for the current Vive, previous Vive, Rust and C++ executables. The 48 separate allocation audits cover current Vive, Rust and C++. Every one retained both vector backings and all expected individual key allocations. [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/vector-search/results/slices/timings.tsv) · [Allocation audits](results/slices/allocations.tsv) · [Environment and source revisions](results/slices/environment.json)
 
 | Keys | Entries | Range | Probe order | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
 |---|---:|---|---|---|---|---|
@@ -29,7 +29,7 @@ All 1,536 timed samples matched the same Python bisection digest. Each cell ran 
 
 For owning keys at 65,536 elements, full-vector search took 0.978× Rust’s time in ascending query order and 1.070× in permuted order. A 65-key window took 0.897× and 0.929× respectively. Word search across these four cells took 1.043–1.215× Rust’s time. Each lifecycle builds the data and query vectors, executes one search per input element, and destroys both vectors. [Controls and workloads](README.md)
 
-All 1,152 timing observations matched the Python bisection digest. The 48 allocation audits reconciled two vector backings, no resizes and exactly two 16-byte allocations per input element for owning keys. Brackets show inclusive interquartile ranges of 24 paired block ratios, with four complete lifecycles per sample. [Raw timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+All 1,152 timing observations matched the Python bisection digest. The 48 allocation audits reconciled two vector backings, no resizes and exactly two 16-byte allocations per input element for owning keys. Brackets show inclusive interquartile ranges of 24 paired block ratios, with four complete lifecycles per sample. [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/vector-search/results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
 
 | Keys | Entries | Range | Probe order | Vive/Rust [IQR] | Vive/C++ [IQR] |
 |---|---:|---|---|---|---|

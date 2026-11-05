@@ -4,7 +4,7 @@ Core now proves that a big-endian header reader only needs bytes 5 and 6 of an e
 
 ## Runtime on Apple M5 Max
 
-The header clock alternated the two compiled exports over the same 4 KiB range of starting offsets. Each arm made one million calls per block and checked a checksum against an independent calculation. Across 32 paired blocks, the medians were **1.169 ns/call before and 1.054 ns/call after**. The median paired after/before ratio was 0.907 with a 95% sign-test interval of 0.883–0.986. [Clock](header_clock.c) · [Raw samples](samples.json.gz)
+The header clock alternated the two compiled exports over the same 4 KiB range of starting offsets. Each arm made one million calls per block and checked a checksum against an independent calculation. Across 32 paired blocks, the medians were **1.169 ns/call before and 1.054 ns/call after**. The median paired after/before ratio was 0.907 with a 95% sign-test interval of 0.883–0.986. [Clock](header_clock.c) · [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-04-borrow-lowering/samples.json.gz)
 
 The maintained B-tree suite used Apple Clang 21 at `-O3 -mcpu=native`, rustc 1.96, 24 paired blocks per seed and a 4 ms target. Each arm executed the complete lifecycle and checked its result. The ratios compare the new Vive executable with the previous Vive executable. The samples also contain the Clang C++ and Rust arms. [B-tree cases](../../cases/stdlib/ordered/std_btree_bulk/case.toml)
 
@@ -15,7 +15,7 @@ The maintained B-tree suite used Apple Clang 21 at `-O3 -mcpu=native`, rustc 1.9
 
 ## Compile time
 
-Both compiler images used Lean 4.19.0 on macOS 26.7.2, with the same input and standard library. Each observation starts a fresh process. The export clock ends when Vive finishes writing C. Each command was warmed once before 24 rounds with alternating arm order. Table entries are milliseconds. The last column is the median difference within a pair. [Raw samples](samples.json.gz)
+Both compiler images used Lean 4.19.0 on macOS 26.7.2, with the same input and standard library. Each observation starts a fresh process. The export clock ends when Vive finishes writing C. Each command was warmed once before 24 rounds with alternating arm order. Table entries are milliseconds. The last column is the median difference within a pair. [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-04-borrow-lowering/samples.json.gz)
 
 | Input | Command | Before | After | Paired change [95% interval] |
 | --- | --- | ---: | ---: | --- |

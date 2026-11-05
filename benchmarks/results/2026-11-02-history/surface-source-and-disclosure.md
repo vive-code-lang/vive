@@ -1,6 +1,6 @@
 # Source accounts and editor disclosures
 
-The complete source runs invoke 14 historical accountants at their public revisions. Each counts the authored clients, adapters, shared providers and observers named by that experiment with `cl100k_base` and `o200k_base` from tiktoken 0.12.0. Both tokenizers reproduced the recorded values in every edition. The separate editor runs count what an editor actually received or sent. [Per-edition counts and commands](evidence/surface/source-and-disclosure.json.gz)
+The complete source runs invoke 14 historical accountants at their public revisions. Each counts the authored clients, adapters, shared providers and observers named by that experiment with `cl100k_base` and `o200k_base` from tiktoken 0.12.0. Both tokenizers reproduced the recorded values in every edition. The separate editor runs count what an editor actually received or sent. [Per-edition counts and commands](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/surface/source-and-disclosure.json.gz)
 
 | Normal study | Complete measurement | Full command, warm Linux |
 | --- | --- | ---: |

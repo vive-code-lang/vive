@@ -99,7 +99,7 @@ unchanged literal corpus frozen at `3ee094f8`:
 | Native observations across O0/O2/fatal ASan/UBSan | 2,520 |
 | Retained commands | 2,094 |
 
-The [complete report](../../../../../docs/research/results/structured-word-calls/admission/faults.json)
+The [complete report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/faults.json)
 retains all commands, provider/Source/manual/emitted Core, APIs/maps, observer
 text and actual replies. Native C generation records byte counts; its temporary
 C files and binaries stay outside Git. The receiver normalizes machine paths to

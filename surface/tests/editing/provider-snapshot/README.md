@@ -104,9 +104,9 @@ while the old canonical target remains intact.
 
 ## Recorded qualification
 
-The [source-closure replay](../../../../docs/research/results/provider-bound-edits/snapshots.json)
+The [source-closure replay](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/snapshots.json)
 passes all eight real-loader controls at `15742687`. The
-[edit execution replay](../../../../docs/research/results/provider-bound-edits/edits.json)
+[edit execution replay](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/edits.json)
 uses clean `19296510` source and Core tools rebuilt at `2247987d`: 48 Reference
 and 144 native observations pass across inline/shared emission and O0/O2/fatal
 ASan/UBSan. Two accepted edits preserve expected success, ordinary-error and
@@ -126,7 +126,7 @@ outside this experiment. All 748 Surface unit tests pass at this checkpoint.
 ```
 
 After merging Core's disposal-demand optimization `f8cba68e`, the separate
-[reconciliation](../../../../docs/research/results/provider-bound-edits/disposal-reconciliation.json)
+[reconciliation](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/disposal-reconciliation.json)
 rechecks 64 retained resource/peer exports and finds byte-identical C. It does
 not relabel their older runtime receipts or prove general backend equivalence.
 
@@ -140,7 +140,7 @@ The [transaction controls](TRANSACTIONS.md) now pass after the inspection repair
 imports, concurrent processes, interrupted replacement and uncertain durability
 retain their intended outcomes. A fresh source-closure replay also passes all
 eight controls after the Core import refactors. The
-[post-merge reconciliation](../../../../docs/research/results/provider-bound-edits/import-isolation-reconciliation.json)
+[post-merge reconciliation](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/import-isolation-reconciliation.json)
 at `107275c2` checks 82 retained admissions and 76 byte-identical C exports with
 tools rebuilt at `e80a884f`. These comparisons do not rerun or relabel earlier
 physical-effect and runtime receipts.

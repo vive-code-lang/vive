@@ -47,8 +47,8 @@ object, arbitrary alias graphs, native pointers and concurrent access remain
 outside this bounded profile.
 
 [Qualification summary](results/value-contracts/pinning/summary.json) ·
-[Ordinary Python receipt](results/value-contracts/pinning/normal.json.gz) ·
-[Optimized Python receipt](results/value-contracts/pinning/optimized.json.gz)
+[Ordinary Python receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/pinning/normal.json.gz) ·
+[Optimized Python receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/pinning/optimized.json.gz)
 
 ## Resource settlement is independent of representation disposal
 
@@ -89,8 +89,8 @@ the qualification. These are exact resource controls, not a selected policy
 making every scalar linear.
 
 [Duty summary](results/value-contracts/duties/summary.json) ·
-[Ordinary Python receipt](results/value-contracts/duties/normal.json.gz) ·
-[Optimized Python receipt](results/value-contracts/duties/optimized.json.gz)
+[Ordinary Python receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/duties/normal.json.gz) ·
+[Optimized Python receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/duties/optimized.json.gz)
 
 ## Fresh integration of the implemented retained-owner subset
 
@@ -111,7 +111,7 @@ assertions were active. The new finite model checkers also qualify under
 optimized Python through explicit checked exceptions.
 
 [Integration context and limits](results/value-contracts/retained-native-context.json) ·
-[Complete normalized observations](results/value-contracts/retained-native.json.gz)
+[Complete normalized observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/retained-native.json.gz)
 
 These controls must preserve the existing SSH example alongside files,
 transactions, sockets, cursors, locks and other RP profiles. A generic fixture

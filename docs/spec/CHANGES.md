@@ -504,7 +504,7 @@ order and error policy.
 
 The affected mappings are VC-003, VC-004, VC-011, VC-012, VC-015, VC-018 and
 VC-019. The [normal receiver](../../surface/tests/resources/failure-scope/modules/normal_check.py)
-checks both query engines. The [edited-program receipt](../research/results/module-failure-scopes/normal-edit-runtime.json)
+checks both query engines. The [edited-program receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/normal-edit-runtime.json)
 records the root edit and both execution grades. The profile covers synchronous
 ordinary failures. General asynchronous cleanup and whole-agent costs remain open.
 

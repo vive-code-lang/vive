@@ -14,10 +14,10 @@ Every row retains its own clean Source revision and unchanged Core tools
 
 | Gate | Source | Actual retained result |
 | --- | --- | --- |
-| [Tools and freshness](../../../../../docs/research/results/structured-word-calls/admission/candidate-tools.json) | `f2ba2ff4` | 180 commands, two Source orders, 42 edit/dependency cases, four emitted admissions |
-| [Exact host authority](../../../../../docs/research/results/structured-word-calls/admission/candidate-host.json) | `d262e6aa` | 148 commands, sixteen wrong/no grants refused, four exact grants, four Reference foreign refusals, 96 native observations |
-| [Normal runtime](../../../../../docs/research/results/structured-word-calls/admission/normal-runtime.json) | `968b73c7` | 9,098 commands, 916 artifacts, 1,092 admissions, 13,696 Reference / 41,088 native observations |
-| [Declaration neighbors](../../../../../docs/research/results/structured-word-calls/admission/normal-declarations.json) | `cbed120a` | 164 commands, 24 provider checks/queries, twelve accepted / 84 refused tool operations, six emitted admissions and twelve singleton refusals |
+| [Tools and freshness](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/candidate-tools.json) | `f2ba2ff4` | 180 commands, two Source orders, 42 edit/dependency cases, four emitted admissions |
+| [Exact host authority](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/candidate-host.json) | `d262e6aa` | 148 commands, sixteen wrong/no grants refused, four exact grants, four Reference foreign refusals, 96 native observations |
+| [Normal runtime](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/normal-runtime.json) | `968b73c7` | 9,098 commands, 916 artifacts, 1,092 admissions, 13,696 Reference / 41,088 native observations |
+| [Declaration neighbors](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/normal-declarations.json) | `cbed120a` | 164 commands, 24 provider checks/queries, twelve accepted / 84 refused tool operations, six emitted admissions and twelve singleton refusals |
 
 The runtime includes 750 actual normal Source emissions and 166 independently
 authored manual Core controls. Both alternative orders and inline/shared calls

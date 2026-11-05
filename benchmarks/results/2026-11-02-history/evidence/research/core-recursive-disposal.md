@@ -13,4 +13,4 @@ The original automatic chain received `SIGSEGV` at depth 8,192. The manual origi
 
 The fix increased mixed read-only data from 16 to 44 bytes in the Clang `-O2` unit. The report also records emitted C, object and section bytes and compiler-reported static stack under `-O2` and `-Os`. These are stack, allocation, destruction-order and code-size observations. The six native activation-frame cases separately time live buffers retained across recursive calls. [Activation frame timings](core-activation-frames.md)
 
-Use `./benchmarks/bench study core-recursive-disposal -- --full --profile both --help` for the complete recipe and `--check-only` for the short stack and ordered-trace checks. [Raw comparisons](core-recursive-disposal.json.gz)
+Use `./benchmarks/bench study core-recursive-disposal -- --full --profile both --help` for the complete recipe and `--check-only` for the short stack and ordered-trace checks. [Raw comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-recursive-disposal.json.gz)

@@ -51,8 +51,8 @@ uses the ordinary inline Source `header` entry; the broader six-form Source
 runtime and mutation gates are separate evidence. This does not implement the
 whole packet loop in Source or promote normal syntax.
 
-[Packet receipts](../../../../../../docs/research/results/borrowed-byte-calls/packet-runtime.json) ·
-[Archive preflight](../../../../../../docs/research/results/borrowed-byte-calls/packet-library.json)
+[Packet receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/packet-runtime.json) ·
+[Archive preflight](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/packet-library.json)
 
 The Git run pins the upstream `n8.1.1` commit above; the exact Git checkout behind
 the earlier Core-team table remains unconfirmed. Local complete-record equality

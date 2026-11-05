@@ -9,7 +9,7 @@ not a smaller application or complete deployment.
 The [runtime gate](README.md) qualifies 300 Reference / 900 native observations,
 including controls and five frozen holdouts. Inventory `df040f13` compares those
 fresh artifacts under identical Clang 18 `-O2` flags and identical dynamic
-dependencies. The [raw report](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/size.json)
+dependencies. The [raw report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/size.json)
 retains all 72 section/symbol/dependency commands, generated C sizes and whole
 ELF sizes. No old compiler result is relabeled as a new measurement.
 

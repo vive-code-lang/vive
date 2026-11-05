@@ -36,7 +36,7 @@ builds. All binaries were retired after their last consumer, recovering
 
 [Raw receipts and limits](../../../../../docs/research/results/host-ordering-ablation/summary.json)
 retain the original failed A2 legacy API query, module/API pilot, Core preflight
-and [Main36 replay](../../../../../docs/research/results/host-ordering-ablation/main36.json.gz).
+and [Main36 replay](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering-ablation/main36.json.gz).
 The first Source import deliberately qualifies root type names. Minimal A0M/A1M
 controls distinguish that migration from reuse; no legacy oracle was relaxed.
 
@@ -56,7 +56,7 @@ prerequisite and retirement. Ordinary errors stay distinct from traps. The
 maximum Count uses Order alone and never enters the ordering loop.
 
 All 316 binaries were retired, recovering 1,181,085,696 allocated bytes.
-[Complete controlled receipt](../../../../../docs/research/results/host-ordering-ablation/controlled.json.gz)
+[Complete controlled receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering-ablation/controlled.json.gz)
 
 ## The shorter client still misses the complete-file target
 

@@ -1,6 +1,6 @@
 # FFmpeg compiler export costs
 
-The two studies compare the pre-unification Core compiler at `b5df8260c` with the post-unification compiler at `c6014b6e7`. Each timed export starts a new `nativeC` process. The measurements ran on an Intel Xeon Platinum 8573C and an Apple M5 Max on November 2, 2026. The laptop measurements ran after the M5 stock timing reservation was released. The receipts retain source-host capture timestamps, compiler revisions, per-window samples and the unit of each metric. [Backpointer receipt](core-backptr-export.json.gz) · [PCM receipt](core-pcm-layout-exports.json.gz)
+The two studies compare the pre-unification Core compiler at `b5df8260c` with the post-unification compiler at `c6014b6e7`. Each timed export starts a new `nativeC` process. The measurements ran on an Intel Xeon Platinum 8573C and an Apple M5 Max on November 2, 2026. The laptop measurements ran after the M5 stock timing reservation was released. The receipts retain source-host capture timestamps, compiler revisions, per-window samples and the unit of each metric. [Backpointer receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-backptr-export.json.gz) · [PCM receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-pcm-layout-exports.json.gz)
 
 ## Backpointer and adjacent windows
 
@@ -34,7 +34,7 @@ The Linux profiles of `pcm_u8` and `pcm_16_lb` each made 26 checker-flow calls w
 
 The reserved M5 Max run covered both 16-block startup/exports windows and both full 12-block PCM windows. It started at 10:01:05.238 UTC and ended at 10:02:53.210 UTC on November 2, 2026. The first PCM catalog lookup exited before measurement while a separate study was being registered. The two measured PCM windows used the documented direct study command and ran serially from 10:02:18 UTC.
 
-Backpointer, swap and edited export post/pre wall ratios were 0.991/0.996, 0.989/0.955 and 1.003/1.004. PCM post fixed/pre fixed was 1.097 [1.043, 1.166] and 1.069 [0.908, 1.145]. Family/post fixed was 0.999 [0.858, 1.028] and 1.030 [0.947, 1.070]. The reserved windows did not reproduce the consistent Xeon slowdown on M5. [Reserved M5 receipt](core-compiler-exports-m5-reserved.json.gz)
+Backpointer, swap and edited export post/pre wall ratios were 0.991/0.996, 0.989/0.955 and 1.003/1.004. PCM post fixed/pre fixed was 1.097 [1.043, 1.166] and 1.069 [0.908, 1.145]. Family/post fixed was 0.999 [0.858, 1.028] and 1.030 [0.947, 1.070]. The reserved windows did not reproduce the consistent Xeon slowdown on M5. [Reserved M5 receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-compiler-exports-m5-reserved.json.gz)
 
 ## Reproduce
 

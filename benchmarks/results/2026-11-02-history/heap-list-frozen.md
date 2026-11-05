@@ -1,6 +1,6 @@
 # Owning heap iteration and linked-list clearing
 
-The pre- and post-unification compilers produced byte-identical objects, marked executables and elapsed executables for both operations. Across 16 original inputs and two independent 16-block runs on a Xeon Platinum 8573C, only the empty owning heap was consistently slower than Clang++. All seven populated heap inputs and all seven populated list inputs had lower Vive median times than both Clang++ and Rust in both runs. The empty list took approximately the same time in all four implementations. [Paired samples, instructions and owner witnesses](evidence/stdlib/heap-list-frozen.json.gz)
+The pre- and post-unification compilers produced byte-identical objects, marked executables and elapsed executables for both operations. Across 16 original inputs and two independent 16-block runs on a Xeon Platinum 8573C, only the empty owning heap was consistently slower than Clang++. All seven populated heap inputs and all seven populated list inputs had lower Vive median times than both Clang++ and Rust in both runs. The empty list took approximately the same time in all four implementations. [Paired samples, instructions and owner witnesses](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/heap-list-frozen.json.gz)
 
 | Original input | Post-unification Vive | Clang++ 18 | Rust 1.88 |
 |---|---:|---:|---:|

@@ -34,7 +34,7 @@ and eight separately frozen malformed-finalizer cases.
   admits five and refuses 11. A real checked provider retaining the input owner
   on refusal separately refuses the proposed consuming signature.
 
-[Retained receipts](../../../../docs/research/results/failure-scope-experiment.json)
+[Retained receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/failure-scope-experiment.json)
 contain 691 command receipts and all execution views. `evidence.py` reconstructs
 views from actual stdout and checks them against the independent literal corpus.
 One hundred repeated declaration payloads reference their identical earlier

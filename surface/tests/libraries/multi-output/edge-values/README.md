@@ -39,7 +39,7 @@ source cases and freezes 576 additional literals at the 32-bit boundary. None
 of the deferred candidate answers was changed or counted as passing.
 
 The receiver source is `51457288`, with unchanged Core tools from `76574402`.
-The [complete receipts](../../../../../docs/research/results/structured-word-calls/edge-values/qualification.json)
+The [complete receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/edge-values/qualification.json)
 retain provider/manual/emitted Core, source/APIs/maps, commands and observations.
 Repeated JSON values are interned losslessly; `evidence.expand` restores the
 recorded data. Fifty original one-file Reference comparisons supplement the batch API.
@@ -60,7 +60,7 @@ pass their separate gate at `e11f62c6` / tools `76574402`: all 30 changed progra
 pass Core admission and differ from the unchanged source oracle in 30 Reference /
 90 native observations. They remove an ignored Bool guard, normalize truthy
 values, skip an ignored invalid zero-input call, poison empty padding and swap
-valid Bool fields. Their [receipts](../../../../../docs/research/results/structured-word-calls/edge-values/admitted-mutations.json)
+valid Bool fields. Their [receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/edge-values/admitted-mutations.json)
 retain all 307 commands, original/changed Core and observations. Original maps
 describe only the original programs. Four evidence groups reject altered or
 missing work, weaker builds and false map/admission/input-arity authority.

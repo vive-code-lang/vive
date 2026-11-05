@@ -1,6 +1,6 @@
 # Complete Surface operation clients
 
-The original accountants charge for the entry, adapters and shared handling code needed to execute a client. On the `cl100k_base` tokenizer the direct lexical client used 1,239 tokens in selector form and 1,307 with explicit exits, against 1,368 for its fixed-zero Core client. The staged client used 1,112 tokens, including its Core glue, against 1,071 for the original Core client. [Both tokenizers and every original field](evidence/surface/lexical-source-accounts.json.gz)
+The original accountants charge for the entry, adapters and shared handling code needed to execute a client. On the `cl100k_base` tokenizer the direct lexical client used 1,239 tokens in selector form and 1,307 with explicit exits, against 1,368 for its fixed-zero Core client. The staged client used 1,112 tokens, including its Core glue, against 1,071 for the original Core client. [Both tokenizers and every original field](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/surface/lexical-source-accounts.json.gz)
 
 | Client form | Surface source | Account program | Complete Core / Surface cl100k tokens |
 | --- | --- | --- | --- |

@@ -6,7 +6,7 @@ researcher's historical experiments or establish a new Vive implementation.
 
 ## Transport replay
 
-The [lossless structured report](astra-replay.json.gz) records 67 command
+The [lossless structured report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/object-model/root/astra-replay.json.gz) records 67 command
 receipts, thirteen successful runtime invocations and three intended compiler
 rejections. The exact runner/expectation/source snapshot hashes correspond to
 the [Astra packet](../astra/README.md). Installed rustc 1.87.0 / LLVM 20.1.1,
@@ -28,7 +28,7 @@ retired build directory. Cleanup recovered 32,923,648 allocated bytes after
 checking active consumers; the report keeps the earlier end-of-run status and
 the later cleanup receipt separately.
 
-The [failure controls](replay-failures.json.gz) separately verify missing-tool,
+The [failure controls](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/object-model/root/replay-failures.json.gz) separately verify missing-tool,
 malformed-expectation and interrupted-child paths. A controlled fake compiler
 exists only to test interruption/output capture; it is not language evidence.
 Both stdout/stderr survive SIGINT, the process group is terminated and its child
@@ -42,7 +42,7 @@ positive dependency constraints. Their union is greatest for this fragment;
 it does not reproduce Core's pruning algorithm. The [Lean receiver](formal-plan/Probe.lean)
 calls the actual imported `Vive.Core.FormalPlan.solve`.
 
-The [frozen input tape](formal-plan/cases.json.gz) has 33,032 exhaustive
+The [frozen input tape](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/object-model/root/formal-plan/cases.json.gz) has 33,032 exhaustive
 configurations on one to three base procedures, one candidate position each
 and an unknown dependency edge, plus ten named literal controls repeating
 selected configurations. The receiver performs 99,126 actual solver queries:
@@ -53,7 +53,7 @@ four-procedure coverage.
 The always-empty answer differs on 6,343 records and retaining every candidate
 differs on 26,007. Empty is still a conservative closed plan; this illustrates
 why a closure theorem alone is not a greatestness/completeness theorem. The
-[invocation receipt](formal-plan/receipt.json) preserves source/tool revisions
+[invocation receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/object-model/root/formal-plan/receipt.json) preserves source/tool revisions
 and the actual process output. Astra statically checked the oracle construction
 and scope; it did not rerun these counts.
 

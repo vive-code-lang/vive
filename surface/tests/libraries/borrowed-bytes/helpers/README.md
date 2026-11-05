@@ -90,13 +90,13 @@ The [receipt index](../../../../../docs/research/results/surface-helper-windows/
 records the separate pins and scopes. Raw command/observation records are kept
 as deterministic compressed JSON:
 
-- [Baseline](../../../../../docs/research/results/surface-helper-windows/baseline.json.gz)
-  and [candidate admission](../../../../../docs/research/results/surface-helper-windows/admission.json.gz).
-- [Reference/native runtime](../../../../../docs/research/results/surface-helper-windows/runtime.json.gz)
-  and [admitted mutation witnesses](../../../../../docs/research/results/surface-helper-windows/mutations.json.gz).
-- [Tools, imports and edits](../../../../../docs/research/results/surface-helper-windows/tools.json.gz),
-  [Fault/publication](../../../../../docs/research/results/surface-helper-windows/faults.json.gz)
-  and [older position corpus](../../../../../docs/research/results/surface-helper-windows/positions.json.gz).
+- [Baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/baseline.json.gz)
+  and [candidate admission](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/admission.json.gz).
+- [Reference/native runtime](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/runtime.json.gz)
+  and [admitted mutation witnesses](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/mutations.json.gz).
+- [Tools, imports and edits](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/tools.json.gz),
+  [Fault/publication](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/faults.json.gz)
+  and [older position corpus](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-helper-windows/positions.json.gz).
 
 [evidence.py](evidence.py) checks retained runtime/mutation observations against
 the authored oracles. Explicit exceptions keep validation active under Python

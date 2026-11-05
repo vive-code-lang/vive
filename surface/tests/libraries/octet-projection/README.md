@@ -13,4 +13,4 @@ fresh query dependencies build. The matched compiled engine uses
 refresh. The actual interpreted/compiled query comparison now passes at
 `f6d33b76`, after Mogball's projection repair; both Surface word bindings reject.
 The retained receipt is
-[`octet-projection.json`](../../../../docs/research/results/provider-bound-edits/rechecks/octet-projection.json).
+[`octet-projection.json`](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/rechecks/octet-projection.json).

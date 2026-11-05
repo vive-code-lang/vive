@@ -2,13 +2,13 @@
 
 ## One native case
 
-The ordinary quick start builds the case's native driver and three libraries, checks its outputs and times eight balanced blocks. Both hosts began with the current Core compiler already built. On this run, `./benchmarks/bench run compact-mixed --quick --out "$OUT"` took **1.57 s on the Xeon Platinum 8573C** and **8.22 s on the Apple M5 Max**. [Measured checkout](https://github.com/vive-code-lang/vive/tree/a25ef68ca42213323bc8b14fd9a54aacc9882e2c) · [Both hosts' toolchains, timings and witnesses](2113/developer-quick-start.json.gz)
+The ordinary quick start builds the case's native driver and three libraries, checks its outputs and times eight balanced blocks. Both hosts began with the current Core compiler already built. On this run, `./benchmarks/bench run compact-mixed --quick --out "$OUT"` took **1.57 s on the Xeon Platinum 8573C** and **8.22 s on the Apple M5 Max**. [Measured checkout](https://github.com/vive-code-lang/vive/tree/a25ef68ca42213323bc8b14fd9a54aacc9882e2c) · [Both hosts' toolchains, timings and witnesses](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/workflow/2113/developer-quick-start.json.gz)
 
-With those products already built, `./benchmarks/bench run compact-mixed --quick --built "$BUILD" --out "$OUT"` took **0.256 s on Xeon** and **0.306 s on M5** for the same three arms and eight balanced blocks. The Xeon run used `--cpu 76`. [Both command receipts and all 16 blocks](2113/cached-compact.json.gz)
+With those products already built, `./benchmarks/bench run compact-mixed --quick --built "$BUILD" --out "$OUT"` took **0.256 s on Xeon** and **0.306 s on M5** for the same three arms and eight balanced blocks. The Xeon run used `--cpu 76`. [Both command receipts and all 16 blocks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/workflow/2113/cached-compact.json.gz)
 
 Running `./benchmarks/bench diagnose compact-mixed --out "$OUT"` produced the Vive, Clang C++ and Rust disassemblies in 0.095 s on Linux and 0.317 s on macOS. The command `./benchmarks/bench replay compact-mixed --built "$OUT" --arm rust --calls 8 --seed 71` returned checksum `9689079785657621856` on both hosts in 0.056 s on Linux and 0.073 s on macOS. All 19 module tests passed in 1.35 s on Linux. The Mac ran the same target in 2.42 s, passing 18 tests and skipping one Linux-specific fixture. The Mac replay and module target used the later runner at `391587a8d`. [Commands and prerequisites](../../../README.md)
 
-The prepared Core stereo peak study ran its four PCM shapes and five roles in 1.38–1.53 s on Xeon. Recursive activation kept its 45 fault positions and took 0.45–0.49 s. Four compiler-export instruction controls took 3.01 s on four available physical cores and 9.47 s on one. Each study retains its expanded observations. [Source controls, operation counts and phase measurements](2113/core-prepared-controls.json.gz)
+The prepared Core stereo peak study ran its four PCM shapes and five roles in 1.38–1.53 s on Xeon. Recursive activation kept its 45 fault positions and took 0.45–0.49 s. Four compiler-export instruction controls took 3.01 s on four available physical cores and 9.47 s on one. Each study retains its expanded observations. [Source controls, operation counts and phase measurements](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/workflow/2113/core-prepared-controls.json.gz)
 
 ## Complete 2,113-input run
 
@@ -23,7 +23,7 @@ Both hosts built 477 drivers and 1,908 native libraries from the same clean suit
 | Generate the report | 0.11 | 0.06 |
 | Total from preparation through report | 223.45 | 662.87 |
 
-Linux built on CPUs 48–55 and timed on CPU 92 with sibling 93 reserved. The initial sparse checkout omitted tracked inputs for 95 kernels. The successful run used the complete suite checkout. The Mac used 16 build jobs and the Darwin scheduler. Per-input wall times include driver startup, calibration and all four timed arms. [All 4,226 case/host timings](2113/case-times.tsv.gz) · [Two-seed native comparisons](../native-catalog/README.md)
+Linux built on CPUs 48–55 and timed on CPU 92 with sibling 93 reserved. The initial sparse checkout omitted tracked inputs for 95 kernels. The successful run used the complete suite checkout. The Mac used 16 build jobs and the Darwin scheduler. Per-input wall times include driver startup, calibration and all four timed arms. [All 4,226 case/host timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/workflow/2113/case-times.tsv.gz) · [Two-seed native comparisons](../native-catalog/README.md)
 
 ## Earlier 2,098-input run
 
@@ -44,7 +44,7 @@ The Mac also built both frozen Vive compilers from source in parallel. That took
 
 ## Cost of one input
 
-These times include driver startup, calibration and all four timed arms. The benchmark report separately gives nanoseconds per operation, such as a packet, resident visit or comparison. The table below uses milliseconds of wall time to run the input. [All 4,196 case/host timings](case-times.tsv.gz)
+These times include driver startup, calibration and all four timed arms. The benchmark report separately gives nanoseconds per operation, such as a packet, resident visit or comparison. The table below uses milliseconds of wall time to run the input. [All 4,196 case/host timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/workflow/case-times.tsv.gz)
 
 | Host | Median | 95th percentile | 99th percentile | Maximum |
 |---|---:|---:|---:|---:|

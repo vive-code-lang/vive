@@ -20,7 +20,7 @@ commands and nine alternating pairs per form are retained, on one pinned CPU.
 Time columns are independent medians of summed child compiler-command times.
 The ratio is the median of paired bulk/separate sums; these different summaries
 need not give the same percentage. All individual paired ratios remain in the
-[raw report](../../../docs/research/results/export-groups/backend-costs.json).
+[raw report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/backend-costs.json).
 No slower sample is discarded. Receiver wall time includes additional validation
 and receipt/file bookkeeping and is retained separately.
 

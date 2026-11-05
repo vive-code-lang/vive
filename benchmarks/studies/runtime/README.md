@@ -52,4 +52,4 @@ Keep the first host or pipeline build with `--out`. Give the matching issuer and
   --out "$work/host-observed"
 ```
 
-The five-program pipeline ran in 0.352–0.353 s with its saved products. The host adds the checked generated POSIX host and ran in 0.371–0.393 s. All 15 and 18 process observations retained their original job counts, index lengths, executable sections and named symbol extents. The matching source-build commands took 14.156 s and 22.094 s. [Source and prepared batch measurements](../../results/2026-11-02-history/evidence/core/prepared-batch-products.json.gz).
+The five-program pipeline ran in 0.352–0.353 s with its saved products. The host adds the checked generated POSIX host and ran in 0.371–0.393 s. All 15 and 18 process observations retained their original job counts, index lengths, executable sections and named symbol extents. The matching source-build commands took 14.156 s and 22.094 s. [Source and prepared batch measurements](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/core/prepared-batch-products.json.gz).

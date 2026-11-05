@@ -7,7 +7,7 @@ stock fell from 2.483× to 1.217×. Each of the six possible stock/original/
 selected execution orders occurred twice per image. FFmpeg, zlib, the packets,
 and the expected RGBA bytes were identical within a block. The raw data
 label the selected worker `candidate`.
-[All 288 measured samples](registered-arm64/timings.tsv) · [Paired summaries](registered-arm64/summary.tsv) · [Host and packet controls](registered-arm64/metadata.json).
+[All 288 measured samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/packed/registered-arm64/timings.tsv) · [Paired summaries](registered-arm64/summary.tsv) · [Host and packet controls](registered-arm64/metadata.json).
 
 | RGBA8 content | Frame size | M5 ordinary | M5 Adam7 | Xeon ordinary | Xeon Adam7 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -19,7 +19,7 @@ label the selected worker `candidate`.
 The table gives selected/stock decoder time. The Xeon 8573C used logical CPU
 55 with its sibling idle for twelve balanced pairs per cell. All four noisy
 Xeon order-statistic intervals include 1.0. The stock and selected Linux
-release builds used Clang 18.1.3. [Linux raw samples](registered-x86_64/timings.tsv) ·
+release builds used Clang 18.1.3. [Linux raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/packed/registered-x86_64/timings.tsv) ·
 [Linux paired summaries](registered-x86_64/summary.tsv) · [First two M5 baseline cohorts](../README.md).
 
 ## Why the repeating image changed more

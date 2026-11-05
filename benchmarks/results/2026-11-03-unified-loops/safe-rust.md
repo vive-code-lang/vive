@@ -65,4 +65,4 @@ rustc --edition=2021 --crate-type=cdylib -Copt-level=3 -Ctarget-cpu=native -Cpan
   --blocks 36 --sample-ms 2 --seed 20261102 --out "$RUN_A"
 ```
 
-Repeat with seed 7112026. On Xeon add `--cpu 6`. The compressed data records block order, inputs, checksums, per-arm clocks, call counts and paired ratios. [Raw samples](safe-rust.json.gz)
+Repeat with seed 7112026. On Xeon add `--cpu 6`. The compressed data records block order, inputs, checksums, per-arm clocks, call counts and paired ratios. [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-unified-loops/safe-rust.json.gz)

@@ -1,6 +1,6 @@
 # Branches in resident owner iteration
 
-On the Xeon 8573C, all 36 historical instruction counts and all 36 conditional branch counts reproduced exactly across both object link orders. The 24 original Vive/Rust profiles and 12 candidate Vive profiles each cover three real `state_query` calls. The full receiver also measured 36 corresponding Clang C++ and pre-/post-unification profiles. All 72 returned the expected digest. The six-provider default took 0.684 seconds with prepared actors. The complete measured run took 14.127 seconds with six jobs. [Individual observations and original values](owner-iterator-branches.json.gz)
+On the Xeon 8573C, all 36 historical instruction counts and all 36 conditional branch counts reproduced exactly across both object link orders. The 24 original Vive/Rust profiles and 12 candidate Vive profiles each cover three real `state_query` calls. The full receiver also measured 36 corresponding Clang C++ and pre-/post-unification profiles. All 72 returned the expected digest. The six-provider default took 0.684 seconds with prepared actors. The complete measured run took 14.127 seconds with six jobs. [Individual observations and original values](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/owner-iterator-branches.json.gz)
 
 | Provider | Instructions | Conditional branches | Simulated mispredictions | Simulated L1 data-read misses |
 |---|---:|---:|---:|---:|

@@ -1,6 +1,6 @@
 # QOI callback timing
 
-On this Apple M5 Max, checked Vive encoded the repeating RGBA frame in about half the time of stock FFmpeg. For the 512×384 photograph, the first run’s median paired Vive/stock ratios were 0.966 for encoding and 1.017 for decoding. Repeating the schedule gave 0.985 and 1.009, respectively. Both codecs produced identical QOI packets and decoded every source pixel for all four inputs. [Repeat samples](replay/timings.tsv) · [Repeat summary](replay/summary.tsv)
+On this Apple M5 Max, checked Vive encoded the repeating RGBA frame in about half the time of stock FFmpeg. For the 512×384 photograph, the first run’s median paired Vive/stock ratios were 0.966 for encoding and 1.017 for decoding. Repeating the schedule gave 0.985 and 1.009, respectively. Both codecs produced identical QOI packets and decoded every source pixel for all four inputs. [Repeat samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/qoi/bench/replay/timings.tsv) · [Repeat summary](replay/summary.tsv)
 
 | RGBA input | Size | Encode, stock / Vive (ms) | Vive / stock | Decode, stock / Vive (ms) | Vive / stock |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -9,7 +9,7 @@ On this Apple M5 Max, checked Vive encoded the repeating RGBA frame in about hal
 | Repeating RGBA | 128×96 | 0.0296 / 0.0142 | 0.492 | 0.0245 / 0.0148 | 0.600 |
 | Repeating RGBA | 512×384 | 0.4662 / 0.2204 | 0.481 | 0.3892 / 0.2887 | 0.739 |
 
-The [192 samples](timings.tsv) are twelve adjacent stock/Vive pairs for each input, size and direction. Each codec ran first six times per case. The times above are median milliseconds per frame. The ratios are medians of the paired elapsed-time ratios. [Summary](summary.tsv) includes the third and tenth ordered ratio of twelve. [Host and build details](metadata.json) record the compiler, clock, flags and frame counts.
+The [192 samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/qoi/bench/timings.tsv) are twelve adjacent stock/Vive pairs for each input, size and direction. Each codec ran first six times per case. The times above are median milliseconds per frame. The ratios are medians of the paired elapsed-time ratios. [Summary](summary.tsv) includes the third and tenth ordered ratio of twelve. [Host and build details](metadata.json) record the compiler, clock, flags and frame counts.
 
 The measured Vive codec source is `f9ead3d9eabb7d1f815b779ac8ba84b7eef3a6ca`. The photograph is FFmpeg 8.1.1’s `tests/reference.pnm` bilinearly resampled with fixed-seed, ±3 common-channel noise and opaque alpha. The repeating frame uses four RGBA colors, including one translucent color, in 48×9 pixel tiles. Compressed packets measured 29,542 and 358,439 bytes for the photograph, and 610 and 8,482 bytes for the repeating pattern, at the small and large sizes respectively.
 

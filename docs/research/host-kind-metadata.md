@@ -24,9 +24,9 @@ imports these declarations without using their host types.
 
 | Phase | Revision | Actual observations |
 | --- | --- | --- |
-| [Baseline](results/host-kinds/baseline.json.gz) | `5dc082b6d` | Twelve checked public/within/snapshot queries and two existing private-host refusals |
-| [Candidate](results/host-kinds/candidate.json.gz) | `9ef5f6d47` | The same fourteen queries; removing only the positive marker reproduces every baseline reply |
-| [Public Surface queries](results/host-kinds/surface-cli.json.gz) | `9ef5f6d47` | Six compiled/interpreted `core-api` queries preserve the marker, complete selected schema and unrelated-type exclusion |
+| [Baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-kinds/baseline.json.gz) | `5dc082b6d` | Twelve checked public/within/snapshot queries and two existing private-host refusals |
+| [Candidate](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-kinds/candidate.json.gz) | `9ef5f6d47` | The same fourteen queries; removing only the positive marker reproduces every baseline reply |
+| [Public Surface queries](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-kinds/surface-cli.json.gz) | `9ef5f6d47` | Six compiled/interpreted `core-api` queries preserve the marker, complete selected schema and unrelated-type exclusion |
 
 Both query engines agree. Existing `private host` syntax remains rejected; no
 private host profile is invented. Private ordinary and resource fields remain

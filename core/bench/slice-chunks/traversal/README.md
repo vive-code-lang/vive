@@ -2,7 +2,7 @@
 
 Each query walks a prebuilt slice of 4,096 or 65,536 elements. The payload is either a word or a separately allocated two-word owner. Each returned range contributes its length and whether its endpoints compare equal. Exact iterators also visit the remainder. Both languages use a common C driver. Fixture construction and destruction run outside its query interval. [Vive workload](workload.vive) · [Rust workload](stock.rs)
 
-At 65,536 elements the table gives median Vive time divided by Rust time, with the clock linked first and then the workload linked first. The original run admitted 768 of 1,044 pairs. Each admitted process had at least 98.07% CPU time relative to wall time, with no busy ticks on the sibling CPU. All 96 allocation audits recorded zero allocations or frees inside the query. [All 96 cells and quartiles](results/paired-rust.tsv) · [Allocation counts and digests](results/allocations.tsv)
+At 65,536 elements the table gives median Vive time divided by Rust time, with the clock linked first and then the workload linked first. The original run admitted 768 of 1,044 pairs. Each admitted process had at least 98.07% CPU time relative to wall time, with no busy ticks on the sibling CPU. All 96 allocation audits recorded zero allocations or frees inside the query. [All 96 cells and quartiles](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/slice-chunks/traversal/results/paired-rust.tsv) · [Allocation counts and digests](results/allocations.tsv)
 
 | Traversal | Words | Two-word owners |
 | --- | --- | --- |

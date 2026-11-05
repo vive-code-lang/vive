@@ -35,8 +35,8 @@ fixture executables do not measure complete application deployment size.
 ## Recorded scalar result
 
 The unoptimized-guard source at `29b461a9` and containment source at `11389f23`
-each pass 58 Reference and 174 native observations. The retained [before](../../../docs/research/results/conversion-guards/before.json)
-and [after](../../../docs/research/results/conversion-guards/after.json) records
+each pass 58 Reference and 174 native observations. The retained [before](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/conversion-guards/before.json)
+and [after](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/conversion-guards/after.json) records
 cover nine functions through each of the two emitters:
 
 | Sum across 18 exports | Before | After |
@@ -54,8 +54,8 @@ is established by the per-command elapsed times.
 
 Both unchanged resource matrices also pass at `11389f23`: 945 native/315
 Reference observations for the original forms and 651/217 for the neighbors.
-The [resource receipts](../../../docs/research/results/conversion-guards/resources.json)
-and [neighbor receipts](../../../docs/research/results/conversion-guards/neighbors.json)
+The [resource receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/conversion-guards/resources.json)
+and [neighbor receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/conversion-guards/neighbors.json)
 retain malformed provider values, error precedence and actual cleanup events.
 For the inline/shared main resource clients, generated C shrinks by 168 bytes
 per entry. O2 text remains 4,553 bytes for replace and 4,569 for keep, still

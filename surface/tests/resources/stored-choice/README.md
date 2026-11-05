@@ -48,7 +48,7 @@ checked declarations through both engines, then exercises Clang O0, O2 and fatal
 ASan/UBSan. At `bbe75b8d`, all 18 ordinary observations pass. Eighteen calls to an
 admitted same-type wrong-value variant retain custody and allocation behavior;
 twelve successful paths expose its wrong result while refusal sentinels survive.
-The [retained receipts](../../../../docs/research/results/stored-choice-native.json)
+The [retained receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-native.json)
 and [fresh replay](../../../../docs/research/results/stored-choice-reconciled.json)
 keep the old and new compiler pins. Matching `fd5d77fb` tools reproduce every
 command and observation after D61/D62 and incoming custody/backend changes.

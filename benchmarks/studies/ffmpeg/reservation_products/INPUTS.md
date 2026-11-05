@@ -50,6 +50,6 @@ curl -fL https://fate-suite.ffmpeg.org/smc/cass_schi.qt -o "$fate/smc/cass_schi.
   --input media="$fate"
 ```
 
-The ProRes AW/KS stream reconstruction and complete output comparisons are retained with their normal command scopes. [Measured pipe input and output grades](../../../results/2026-11-02-history/evidence/ffmpeg/prores-pipe-input.json.gz).
+The ProRes AW/KS stream reconstruction and complete output comparisons are retained with their normal command scopes. [Measured pipe input and output grades](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/ffmpeg/prores-pipe-input.json.gz).
 
 A developer who needs only the default jobs can run each command without `--all-jobs`. Use that option to restore every original job, or pass `--job NAME` for an individual callback, resident decoder or complete command. The numeric receiver records identify those boundaries separately.

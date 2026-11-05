@@ -11,7 +11,7 @@ On an already populated 65,536-key set, the two shipping Vive compilers execute 
 | Clang++ 18 | 1,688,566 | 540,974 | 196,748 | 1.267 / 1.240 |
 | Rust 1.88 | 1,668,070 | 436,914 | 262,159 | 4.158 / 3.932 |
 
-Each timing seed accepted 12 pairs against each comparison arm on CPU 72. Sibling 73 was idle for all 72 pairs. In the separate 1,024-key native case, post-unification Vive takes 0.94–0.95× Clang++ and 3.15–3.47× Rust time on Xeon. On M5 it takes 0.90–0.91× Clang++ and 2.20–2.23× Rust time. [Xeon native companion](stable-retain/native-xeon.json.gz) · [M5 native companion](stable-retain/native-m5.json.gz)
+Each timing seed accepted 12 pairs against each comparison arm on CPU 72. Sibling 73 was idle for all 72 pairs. In the separate 1,024-key native case, post-unification Vive takes 0.94–0.95× Clang++ and 3.15–3.47× Rust time on Xeon. On M5 it takes 0.90–0.91× Clang++ and 2.20–2.23× Rust time. [Xeon native companion](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/native-xeon.json.gz) · [M5 native companion](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/native-m5.json.gz)
 
 ## Forwarding the retain state
 
@@ -42,4 +42,4 @@ All 98 pre-/post-unification grid pairs have equal instruction counts. The advan
 
 The source rebuild reproduced all 294 original grid counts, all 16 worker counts and all 580 original instruction-site rows. It reproduced 59 of the 60 selected keep-profile event totals. For the 16-key resident set, two conditional branches in `set_work` each have one fewer simulated misprediction, giving 50 rather than 52. Their addresses are recorded in the raw evidence. The reason for the predictor-state difference remains unresolved.
 
-The warmed default keep profile, grid and worker comparison took 2.43, 0.74 and 0.52 seconds respectively. Their complete counter runs took 6.79, 40.20 and 1.75 seconds. [Run the studies](../../../../studies/stdlib/retain_interventions/README.md) · [Original rows, source-built observations and two clock seeds](ordered-retain-interventions.json.gz)
+The warmed default keep profile, grid and worker comparison took 2.43, 0.74 and 0.52 seconds respectively. Their complete counter runs took 6.79, 40.20 and 1.75 seconds. [Run the studies](../../../../studies/stdlib/retain_interventions/README.md) · [Original rows, source-built observations and two clock seeds](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.json.gz)

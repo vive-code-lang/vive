@@ -1,6 +1,6 @@
 # Performance issue handoff
 
-The two-host screen found 2,129 slower host/input/baseline comparisons. The table records both seed medians, the diagnosis and the corresponding GitHub work. Controlled experiments account for 4 observations without an open implementation item. [Case-to-issue table](measurements/issue-coverage.tsv.gz)
+The two-host screen found 2,129 slower host/input/baseline comparisons. The table records both seed medians, the diagnosis and the corresponding GitHub work. Controlled experiments account for 4 observations without an open implementation item. [Case-to-issue table](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/measurements/issue-coverage.tsv.gz)
 
 The host columns count native comparisons associated with each work item. A comparison can contribute to more than one issue. Issues with zero native comparisons cover separate measurements such as compiler CPU, allocation or registered application cost.
 

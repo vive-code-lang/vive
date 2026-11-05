@@ -42,7 +42,7 @@ text, flags and actual observations; temporary C/binaries stay ignored.
 
 Two independent plan groups pass: fixed coverage/consumer dimensions and
 preservation of the bounded selection plus original files. They do not execute
-the replay. The [complete retained report](../../../../../docs/research/results/structured-word-calls/admission/normal-runtime.json)
+the replay. The [complete retained report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/normal-runtime.json)
 passes lossless expansion and all literal/receipt checks. Four corruption groups
 reject lost rows, altered answers/ABI/maps, weaker sanitizers, a weakened false-
 publication observer and invented native fault diagnostics. The separate normal
