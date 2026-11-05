@@ -79,10 +79,10 @@ def primitive (schema : List Record) (decl : Proc) (values : Values) : Op → Re
     k.next (String.intercalate " " (fields.zipIdx.map fun (i,j) => s!"v{i} = v{src}.f{j};"))
   | .inject dst tag fields => pure fun k =>
     k.next (s!"v{dst} = {values.name decl.slots[dst]!.ty}::C{tag}(" ++ String.intercalate ", " (fields.map fun i => s!"v{i}") ++ ");")
-  | .caseOf src tag fields => pure fun k =>
+  | .caseOf src tag fields _ => pure fun k =>
     let names := fields.zipIdx.map fun (_,j) => s!"p{j}"
     let assign := String.intercalate " " ((fields.zip names).map fun (i,n) => s!"v{i} = {n};")
-    "if let " ++ values.name decl.slots[src]!.ty ++ s!"::C{tag}(" ++ String.intercalate ", " names ++
+    "if let " ++ values.name decl.slots[src]!.ty.referent ++ s!"::C{tag}(" ++ String.intercalate ", " names ++
       s!") = v{src} " ++ "{ " ++ k.next assign ++ " } " ++ k.no
   | .scalar d (.boolSet value) => pure fun k => k.next s!"v{d} = {value};"
   | .scalar d (.boolXor a b) => pure fun k => k.next s!"v{d} = v{a} ^ v{b};"

@@ -37,7 +37,7 @@ private def joins (p : CheckedProc) : Option (Array Nat) := do
     result. Arithmetic that touches the FP environment and payload accesses
     stay on a path selected before evaluating the lap. -/
 private def speculatable : Op → Bool
-  | .scalar _ s => !s.arithmetic && !(s matches .readOctet .. | .project ..)
+  | .scalar _ s => !s.arithmetic && !(s matches .project ..)
   | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .move .. | .clear .. | .drop .. => true
   | .divmod _ _ _ (.lit n) => n != 0
   | _ => false

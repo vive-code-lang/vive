@@ -45,7 +45,6 @@ inductive ScalarOp (Slot Word : Type) where
   | wordOfBool (src : Slot)
   | octetOfWord (a : Word)
   | wordOfOctet (a : Slot)
-  | readOctet (ref : Slot)
   | fromBits (p : IEEE.Precision) (a : Word)
   | bits (p : IEEE.Precision) (a : Slot)
   | ofWord (p : IEEE.Precision) (a : Word)
@@ -59,7 +58,7 @@ inductive ScalarOp (Slot Word : Type) where
 abbrev ScalarInstr := ScalarOp Nat Arg
 
 namespace ScalarInstr
-export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet readOctet fromBits bits ofWord convert neg sqrt binary fma)
+export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofWord convert neg sqrt binary fma)
 end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
@@ -68,13 +67,13 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .boolXor a b => [a,b]
   | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
   | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
-  | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+  | .wordOfOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 def ScalarOp.arithmetic : ScalarOp S W → Bool
   | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
-  | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
+  | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
 inductive Operation (Slot Word : Type) where
@@ -101,7 +100,7 @@ inductive Operation (Slot Word : Type) where
   | pack (dst : Slot) (fields : List Slot)
   | unpack (src : Slot) (fields : List Slot)
   | inject (dst : Slot) (tag : Nat) (fields : List Slot)
-  | caseOf (src : Slot) (tag : Nat) (fields : List Slot)
+  | caseOf (src : Slot) (tag : Nat) (fields : List Slot) (borrowed : Bool)
   | alloc (dst : Slot) (size : Word)
   | fromWords (dst : Slot) (values : List Word)
   | store (owner : Slot) (index val : Word)
@@ -117,7 +116,6 @@ inductive Operation (Slot Word : Type) where
   | equalWordSlices (dst left right : Slot)
   | borrow (dst source : Slot) (path : PlacePath)
   | borrowCell (dst store : Slot) (index : Word)
-  | readRef (dst source : Slot)
   | relateRefs (relation : RefRelation) (dst a b : Slot)
   | init (dst : Slot) (capacity : Word)
   | reserve (buf : Slot) (capacity : Word)
@@ -151,8 +149,13 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
+
+/-- Read a value from its typed place. A direct word keeps its SSA assignment. -/
+def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
+  if path.indirect || !path.fieldsRev.isEmpty then .scalar dst (.project src path)
+  else if ty == .word then .set dst (.reg src) else .scalar dst (.copy src)
 
 /-- Only these operations require the source to name both continuations. -/
 def Operation.mayFail : Op → Bool

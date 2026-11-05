@@ -72,12 +72,13 @@ private def spend : Analysis Unit := OptionT.mk do
     refusal leaves that destination vacant. No partial opaque value is produced. -/
 private def creates (i : Nat) : Op → Bool
   | .set d a => d == i && !argUses i a
+  | .scalar d (.copy s) | .scalar d (.project s _) => d == i && s != i
   | .bin _ d a b => d == i && !argUses i a && !argUses i b
   | .select _ d a b c e => d == i && !argUses i a && !argUses i b && !argUses i c && !argUses i e
   | .divmod q r a b => (q == i || r == i) && q != r && !argUses i a && !argUses i b
   | .move s d | .take s d | .compactNext s d | .compactNextBack s d => d == i && s != i
   | .stake s a d => d == i && s != i && !argUses i a
-  | .len d s | .capacity d s | .slen d s | .scap d s | .readRef d s => d == i && s != i
+  | .len d s | .capacity d s | .slen d s | .scap d s => d == i && s != i
   | .equalWordSlices d a b => d == i && a != i && b != i
   | .load d s a | .byteLoad d s a _ => d == i && s != i && !argUses i a
   | _ => false
@@ -96,7 +97,8 @@ private def permits (d : Proc) (full : Bool) : Op → Bool
   | .releaseEmpty .. | .sinit .. | .byteStore .. => !full
   | .drop i => !full || !disposalObserves d i
   | .boolEq .. | .host .. | .bin .. | .cmp .. | .set .. | .divmod .. | .select .. | .lookup ..
-  | .clear .. | .move .. | .borrow .. | .borrowCell .. | .readRef ..
+  | .scalar _ (.copy _) | .scalar _ (.project ..)
+  | .clear .. | .move .. | .borrow .. | .borrowCell ..
   | .len .. | .capacity .. | .take .. | .compactClose .. | .compactNext .. | .compactNextBack ..
   | .compactKeep .. | .compactLast .. | .slen .. | .scap .. | .pack .. | .unpack .. | .store ..
   | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice ..

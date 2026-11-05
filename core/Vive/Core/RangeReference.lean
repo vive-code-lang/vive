@@ -249,18 +249,19 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     dsimp only at raw
     split at raw <;> cases raw <;> cases known
-    · exact fun _ _ => rfl
     · exact set_other d _
-  case caseOf src tag fields =>
+    · exact fun _ _ => rfl
+  case caseOf src tag fields borrowed =>
     obtain ⟨⟨active,payload⟩,_,raw⟩ := Result.bind_ok raw
     dsimp only at raw
     split at raw <;> cases raw <;> cases known
     · exact fun _ _ => rfl
     · intro i outside
-      simp only [if_true,List.mem_cons,not_or] at outside
-      rw [assigned_other, set_other src none i (by simpa using outside.1)]
-      intro pair member equal
-      exact outside.2 (equal ▸ (List.of_mem_zip member).1)
+      cases borrowed <;> simp only [Bool.false_eq_true,if_false,if_true,List.mem_cons,not_or] at outside ⊢
+      · rw [assigned_other, set_other src none i (by simpa using outside.1)]
+        exact fun pair member equal => outside.2 (equal ▸ (List.of_mem_zip member).1)
+      · apply assigned_other s (fields.zip payload) (fun v => some (.reference v))
+        exact fun pair member equal => outside (equal ▸ (List.of_mem_zip member).1)
   case pack dst fields | inject dst _ fields =>
     obtain ⟨values,_,done⟩ := Result.bind_ok raw
     cases done; cases known

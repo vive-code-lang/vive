@@ -50,7 +50,10 @@ def main():
         policy = HERE/'policy.vive'
         distinct = native(root, 'distinct', U, U, source=policy)
         stored_keys = native(root, 'stored_keys', U, U, source=policy)
+        copied = native(root, 'copy_rows', U, source=HERE/'copy_elements.vive')
         result = U()
+        assert copied(10,c.byref(result)) and result.value == 34
+        assert json.loads(run(TOOLS/'vive','run',HERE/'copy_elements.vive','copy_rows','10'))['result'] == 34
         for x in [0, 1, 42, 2**64-1]:
             for fn, actuals, expected in [(projected, [x], 3), (whole, [x], x), (borrowed, [x], x),
                                           (held, [0,x], x), (held, [1,x], (x+1) % 2**64)]:
@@ -81,6 +84,17 @@ def main():
         result.value = 987
         assert not make(9,1,c.byref(result)) and result.value == 987
 
+        copy_only = """record Ticket id:word derive copy
+proc append in rows:buffer<Ticket> ok = err =
+  buffer.extend_within rows 0 1 ?
+  return ok
+end
+"""
+        example = root/'append.vive'
+        example.write_text(copy_only)
+        run(TOOLS/'vive', 'check', example)
+        rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
+                 'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()
         rejected(root,'partial',base + '''
 proc invalid in pair:Pair left?:owner ok left err pair
@@ -117,6 +131,34 @@ proc invalid in one:ref<Point> two:ref<Point> choice?:Found@one ok = choice err 
   return choice Present other
 end
 ''', 'must derive from')
+        rejected(root, 'livecase', base + '''
+proc invalid in owner:Reply<word> out?:word ok out err -
+  locals view:ref<Reply<word>> value:ref<word>
+  ref.local view owner
+  case view Kept value -> hit miss
+hit:
+  drop owner
+  dup out value
+  return ok
+miss:
+  drop owner
+  return err
+end
+''', 'live read span or reference')
+        rejected(root, 'caseorigin', base + '''
+proc invalid in first:ref<Reply<word>> second:ref<Reply<word>> value?:ref<word>@first ok = value err =
+  case second Kept value -> hit miss
+hit: return ok
+miss: return err
+end
+''', "must derive from 'first'")
+        rejected(root, 'ownedpayload', base + '''
+proc invalid in view:ref<Reply<word>> value?:word ok = value err =
+  case view Kept value -> hit miss
+hit: return ok
+miss: return err
+end
+''', 'expected ref<word>, found word')
         rejected(root,'window',base + '''
 proc invalid in parent:mutbytes output?:word ok = output err =
   locals child:mutbytes

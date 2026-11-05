@@ -1,0 +1,28 @@
+import ../../../std/key_value.vive
+
+# The appended pair and the replacement both inherit their two field values.
+proc copy_rows in seed:word out?:word ok = out err =
+  locals rows:buffer<KeyValue<word,word>> row:KeyValue<word,word> x:word y:word
+  buffer.init rows 3 ?
+  set row.key seed
+  set row.value 7
+  buffer.put rows row else failed
+  set row.key 0
+  set row.value 0
+  buffer.put rows row else failed
+  buffer.extend_within rows 0 1 else close
+  buffer.copy_within rows 2 3 1 else close
+  buffer.take rows row else close
+  unpack row x y
+  buffer.take rows row else close
+  add out x row.key
+  add out out y
+  add out out row.value
+  drop rows
+  return ok
+failed:
+  drop row
+close:
+  drop rows
+  return err
+end

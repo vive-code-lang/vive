@@ -10,7 +10,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .move src dst => some [src,dst]
   | .endLoans fields => some fields
   | .openWindow d .. => some (if ok then [d] else [])
-  | .caseOf dst _ fields => some (if ok then dst :: fields else [])
+  | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])
   | .pack dst fields | .unpack dst fields | .inject dst _ fields => some (dst :: fields)
   | .divmod q r .. => some (if ok then [q,r] else [])
   | .cmp .. | .byteStore .. => some []

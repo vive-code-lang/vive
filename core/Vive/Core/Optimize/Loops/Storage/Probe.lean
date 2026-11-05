@@ -51,7 +51,7 @@ def readsStorageOnly (callReadsOnly : String → Bool) : Instr → Bool
   | .jump _ | .ret _ | .fault => true
   | .step (.call name ..) .. => callReadsOnly name
   | .step op .. => op matches .set .. | .bin .. | .cmp .. | .select .. |
-      .scalar .. | .boolEq .. | .borrow .. | .readRef .. |
+      .scalar .. | .boolEq .. | .borrow .. |
       .load .. | .borrowCell .. | .relateRefs .. | .drop .. | .clear .. | .endLoans ..
 
 /-- A false zero-test edge must be taken before borrowing the candidate.
@@ -123,7 +123,7 @@ private def fields (p : CheckedProc) (arena directory : Nat) (mask : SSA.Value) 
   let (_,read) ← definition p mask
   let (root,maskField) ← match read with
     | .scalar _ (.project base ⟨true,[field]⟩) => some (base.home,field)
-    | .readRef _ ref => fieldOf p ref.home
+    | .scalar _ (.project ref ⟨true,[]⟩) => fieldOf p ref.home
     | _ => none
   let (a,cells) ← fieldOf p arena
   let (b,words) ← fieldOf p directory

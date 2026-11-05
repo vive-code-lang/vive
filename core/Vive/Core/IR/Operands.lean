@@ -22,7 +22,6 @@ namespace Vive.Core
   | .wordOfBool a => return .wordOfBool (← s a)
   | .octetOfWord a => return .octetOfWord (← w a)
   | .wordOfOctet a => return .wordOfOctet (← s a)
-  | .readOctet a => return .readOctet (← s a)
   | .fromBits p a => return .fromBits p (← w a)
   | .bits p a => return .bits p (← s a)
   | .ofWord p a => return .ofWord p (← w a)
@@ -66,7 +65,7 @@ namespace Vive.Core
   | .move a d => return .move (← s .take a) (← s .write d)
   | .drop a => return .drop (← s .take a)
   | .inject d tag fields => return .inject (← s .write d) tag (← fields.mapM (s .take))
-  | .caseOf a tag fields => return .caseOf (← s .take a) tag (← fields.mapM (s .write))
+  | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .read else .take) a) tag (← fields.mapM (s .write)) borrowed
   | .openWindow dst src start count => return .openWindow (← s .write dst) (← s .read src) (← w start) (← w count)
   | .pack d fields => return .pack (← s .write d) (← fields.mapM (s .take))
   | .unpack a fields => return .unpack (← s .take a) (← fields.mapM (s .write))
@@ -83,7 +82,6 @@ namespace Vive.Core
   | .equalWordSlices d a b => return .equalWordSlices (← s .write d) (← s .read a) (← s .read b)
   | .borrow d a path => return .borrow (← s .write d) (← s (if path.indirect then .read else .address) a) path
   | .borrowCell d a i => return .borrowCell (← s .write d) (← s .read a) (← w i)
-  | .readRef d a => return .readRef (← s .write d) (← s .read a)
   | .relateRefs f d a b => return .relateRefs f (← s .write d) (← s .read a) (← s .read b)
   | .init d n => return .init (← s .write d) (← w n)
   | .reserve a n => return .reserve (← s .update a) (← w n)

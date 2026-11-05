@@ -68,10 +68,6 @@ private theorem reference_writes (raw : runOp policy s m op = .ok out)
     obtain ⟨indirect,fields⟩ := path
     cases indirect <;> simp [written,Range.writtenSlots] at known
     subst changed; exact Range.set_other dst _
-  case readRef dst source =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    split at done <;> try contradiction
-    cases done; cases known; exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     dsimp only at next

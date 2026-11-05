@@ -64,8 +64,13 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
-private def resolveStorageOp (d : Proc) (words : List String) : Result Op :=
-  if (words.headD "").startsWith "slots." then resolveSparseOp d words else resolveBufferOp d words
+private def resolveStorageOp (records : List Record) (d : Proc) (words : List String) : Result Op := do
+  if (words.headD "").startsWith "slots." then return ← resolveSparseOp d words
+  let op ← resolveBufferOp d words
+  if let some (dst,properties) := Requirements.bulkUses op then
+    let elem ← bufferElem d dst
+    properties.forM (fun k => k.check records elem)
+  return op
 
 private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
@@ -86,11 +91,14 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   match words with
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | ["clear", src] => return .clear (← i src)
-  | ["dup", out, src] | ["copy input", out, src] =>
-    let fromSlot ← i src
-    Requirements.Property.duplicate.check p.records (slotAt d fromSlot).ty
+  | ["dup", out, src] =>
+    let source ← i src
     let target ← i out
-    return .scalar target (.copy (← typedSlot d src (slotAt d target).ty))
+    let ty := (slotAt d target).ty
+    let indirect := (slotAt d source).ty == .ref ty
+    unless indirect do expectTy (slotAt d source) ty
+    Requirements.Property.duplicate.check p.records ty
+    return Op.readPlace target source ty ⟨indirect,[]⟩
   | ["field", out, src, path] => return .host (← HostView.field p d out src path)
   | ["len", out, src] =>
     let (s,_) ← HostView.slice d src
@@ -129,15 +137,17 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     return .drop src
   | (op@"inject") :: name :: arm :: names | (op@"case") :: name :: arm :: names => do
     let target ← i name
-    let .named n args := (slotAt d target).ty | throw s!"'{name}' must be a variant"
+    let ty := (slotAt d target).ty
+    let borrowed := op == "case" && (ty matches .ref _)
+    let .named n args := if borrowed then ty.referent else ty | throw s!"'{name}' must be a variant"
     let r ← findRecord p n
     unless r.canOpenFrom (some d.origin) || (op == "case" && r.openCases) do throw s!"variant '{n}' is private to its module"
     let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
     let members := r.caseFields args tag
     unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
-    let fields ← (members.zip names).mapM fun ((f,_),s) => typedSlot d s f.ty
+    let fields ← (members.zip names).mapM fun ((f,_),s) => typedSlot d s (if borrowed then .ref f.ty else f.ty)
     unique "slot in variant transfer" (target :: fields)
-    return if op == "inject" then .inject target tag fields else .caseOf target tag fields
+    return if op == "inject" then .inject target tag fields else .caseOf target tag fields borrowed
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
   | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
@@ -152,7 +162,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let (path,t) ← FieldProjection.resolve p.records d.origin (slotAt d src).ty fields
     if op == "borrow place" then return .borrow (← localRef d dstName t) src path
     Requirements.Property.duplicate.check p.records t
-    return .scalar (← typedSlot d dstName t) (.project src path)
+    return Op.readPlace (← typedSlot d dstName t) src t path
   | ["ref.local", a, b] =>
     let src ← i b
     return .borrow (← localRef d a (slotAt d src).ty) src {}
@@ -162,8 +172,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     return .borrow (← localRef d a ty) src ⟨true,[index]⟩
   | ["u8.from_word", a, b] => return .scalar (← typedSlot d a .octet) (.octetOfWord (← w b))
   | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← typedSlot d b .octet))
-  | ["ref.u8", a, b] => return .scalar (← typedSlot d a .octet) (.readOctet (← typedSlot d b (.ref .octet)))
-  | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
+  | ["ref.u8", a, b] => return Op.readPlace (← typedSlot d a .octet) (← typedSlot d b (.ref .octet)) .octet ⟨true,[]⟩
+  | ["ref.word", a, b] => return Op.readPlace (← dst a) (← typedSlot d b (.ref .word)) .word ⟨true,[]⟩
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
@@ -250,16 +260,16 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
   | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | resolveStorageOp d words
-    let some op := wordCmp cmp | resolveStorageOp d words
+    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
+    let some op := wordCmp cmp | resolveStorageOp p.records d words
     return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
   | [fn, x, a, b] =>
-    let some op := wordBin fn | resolveStorageOp d words
+    let some op := wordBin fn | resolveStorageOp p.records d words
     return .bin op (← dst x) (← w a) (← w b)
   | [fn, a, b] =>
-    let some op := wordCmp fn | resolveStorageOp d words
+    let some op := wordCmp fn | resolveStorageOp p.records d words
     return .cmp op (← w a) (← w b)
-  | _ => resolveStorageOp d words
+  | _ => resolveStorageOp p.records d words
 
 def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>

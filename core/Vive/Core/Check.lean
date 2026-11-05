@@ -92,7 +92,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
       let line := d.body[pc]
       let ins ← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line)
       if let .step op .. := ins then
-        if projected && !["read place","borrow place","ref.word"].contains (line.words.headD "") then
+        if projected && !["read place","borrow place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>
             if (role matches .write | .update | .take) && FieldProjection.isActual (slotAt body i).name then
               some (slotAt body i).name else found) (fun f _ => f)

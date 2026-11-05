@@ -14,17 +14,17 @@ def decisions (records : List Record) (p : CheckedProc) : Array (Option Bool) :=
   if slots.isEmpty then return #[]
   let mut out := Array.replicate p.code.size none
   for i in slots do
-    let .named name _ := p.decl.slots[i]!.ty | continue
+    let .named name _ := p.decl.slots[i]!.ty.referent | continue
     let some r := records.find? (·.name == name) | continue
     let all := (1 <<< r.cases.length) - 1
     let edges := fun pc (tags : Nat) => match p.code[pc]! with
       | .jump dst => [(dst,tags)]
       | .step op yes no => Id.run do
-        if let .caseOf src tag _ := op then
+        if let .caseOf src tag _ borrowed := op then
           if src == i then
             let arm := 1 <<< tag
             let missed := tags ^^^ (tags &&& arm)
-            return (if tags &&& arm == 0 then [] else [(yes,all)]) ++ (if missed == 0 then [] else [(no,missed)])
+            return (if tags &&& arm == 0 then [] else [(yes,if borrowed then arm else all)]) ++ (if missed == 0 then [] else [(no,missed)])
         let writes := op.foldOperands false (fun changed role j => changed || (j == i &&
           !(role matches .address | .read))) (fun b _ => b)
         let after := match op with
@@ -34,7 +34,7 @@ def decisions (records : List Record) (p : CheckedProc) : Array (Option Bool) :=
       | _ => []
     let some facts := Analysis.forward p.code.size all (· ||| ·) edges | continue
     for h : pc in [:p.code.size] do
-      let .step (.caseOf src tag _) .. := p.code[pc] | continue
+      let .step (.caseOf src tag _ _) .. := p.code[pc] | continue
       let some possible := facts[pc]! | continue
       if src != i then continue
       let selected := 1 <<< tag

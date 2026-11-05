@@ -284,15 +284,19 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .drop i =>
     let type ← e.typeAt i
     return success (e.layout.drop type (r i))
-  | .inject dst tag fields | .caseOf dst tag fields =>
-    let .named name args ← e.typeAt dst | throw "expected variant"
+  | .inject dst tag fields | .caseOf dst tag fields _ =>
+    let ty ← e.typeAt dst
+    let .named name args := ty.referent | throw "expected variant"
     let some variant := e.graph.records.find? (·.name == name) | throw s!"unknown variant '{name}'"
     let injecting := op matches .inject ..
+    let place := (← e.contents dst)
+    let borrowed := op matches .caseOf _ _ _ true
     let copies ← (fields.zip (variant.caseFields args tag)).mapM fun (i,(f,j)) => do
-      let member := r dst ++ ".f" ++ toString j
+      let member := place ++ ".f" ++ toString j
+      if borrowed then return r i ++ " = &" ++ member ++ ";"
       return if injecting then e.layout.transfer f.ty member (r i) else e.layout.transfer f.ty (r i) member
     let body := String.intercalate " " copies
-    let active := r dst ++ ".tag"
+    let active := place ++ ".tag"
     return if injecting then success (active ++ " = " ++ toString tag ++ "; " ++ body)
       else match e.caseDecisions[pc]?.join with
         | some true => success body
@@ -366,7 +370,6 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .equalWordSlices dst left right =>
     return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
   | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
-  | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let test ← match ← e.typeAt i with

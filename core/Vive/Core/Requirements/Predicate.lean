@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Operation
 
 /-! A type operation reduces to obligations on the parameters it actually observes. -/
 namespace Vive.Core.Requirements
@@ -7,6 +7,13 @@ namespace Vive.Core.Requirements
 inductive Property where
   | dispose | mobile | sharedElement | key | order | duplicate | forget
   deriving BEq, DecidableEq, Inhabited, Repr
+
+/-- Appending fills vacancies. Overwriting an initialized range also forgets
+    its previous elements, even if the source and destination overlap. -/
+def bulkUses : Op → Option (Nat × List Property)
+  | .copyWithin dst .. | .copyFromSlice dst .. => some (dst,[.duplicate,.forget])
+  | .extendWithin dst .. | .appendSlice dst .. => some (dst,[.duplicate])
+  | _ => none
 
 def Property.name : Property → String
   | .duplicate => "copy"

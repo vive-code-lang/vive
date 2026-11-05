@@ -74,6 +74,11 @@ partial def Ty.spelling : Ty → String
   | .ref e => "ref<" ++ e.spelling ++ ">"
   | .slice e => "slice<" ++ e.spelling ++ ">"
 
+/-- The type observed through one shared reference or directly in a place. -/
+def Ty.referent : Ty → Ty
+  | .ref t => t
+  | t => t
+
 /-- Plain scalars may be overwritten and carry no disposal obligation. -/
 def Ty.isScalar : Ty → Bool
   | .boolean | .word | .octet | .fp _ => true

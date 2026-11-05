@@ -80,9 +80,9 @@ def alias(instruction):
             "bad_view:\n  drop view\nbad_root:\n  drop root\n  return err\nend\n")
 
 for name, body, reason in (
-    ("owner", operation("owner", "owner"), "scalar elements"),
-    ("record", "record Ticket value:word\n" + operation("Ticket", "Ticket"), "scalar elements"),
-    ("mismatch", operation("f32", "word"), "same scalar type"),
+    ("owner", operation("owner", "owner"), "does not permit copying"),
+    ("record", "record Ticket value:word\n" + operation("Ticket", "Ticket"), "does not permit copying"),
+    ("mismatch", operation("f32", "word"), "same element type"),
     ("direct-alias", alias("buffer.extend_from_slice v view"), "live read span or reference"),
     ("call-alias", call + alias("call helper v view"), "live read span or reference"),
 ):

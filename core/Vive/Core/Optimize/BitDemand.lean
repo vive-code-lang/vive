@@ -138,7 +138,7 @@ private def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand
       for result in site.returns do d := d.add result.value (exitMask ok result.home)
     let .step op .. := site.instruction | continue
     match op with
-    | .readRef (.value ..) _ => pure ()
+    | .scalar (.value ..) (.project _ ⟨true,[]⟩) => pure ()
     | .borrow _ src ⟨false,[]⟩ =>
       if slots[src.home]!.ty != .word then d := d.observe op
     | .drop b => if slots[b.home]!.ty != .ref .word then d := d.observe op
@@ -165,7 +165,7 @@ private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache
     | .result pc _ true =>
       let .step op .. := c.p.graph.sites[pc]!.instruction | continue
       match op with
-      | .readRef _ src | .borrow _ src ⟨false,[]⟩ => d := d.input src need
+      | .scalar _ (.project src ⟨true,[]⟩) | .borrow _ src ⟨false,[]⟩ => d := d.input src need
       | .set _ w => d := d.word w need
       | .select cmp _ a b x y =>
         d := (d.word a all).word b all

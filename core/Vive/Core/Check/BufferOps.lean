@@ -13,21 +13,16 @@ def bufferSlot (d : Proc) (name : String) : Result Nat := do
   let _ ← bufferElem d i
   return i
 
-private def scalarBuffer (d : Proc) (name : String) : Result Nat := do
-  let j ← slotIndex d name
-  unless (← bufferElem d j).isScalar do throw s!"'{name}' needs a buffer of scalar elements"
-  return j
-
 def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
   let buffer := bufferSlot d
-  let scalarSlice := fun bufName sourceName (operation : String) => do
-    let buf ← scalarBuffer d bufName
+  let correspondingSlice := fun bufName sourceName (operation : String) => do
+    let buf ← buffer bufName
     let source ← i sourceName
     unless (slotAt d source).ty == .slice (← bufferElem d buf) do
-      throw s!"{operation} requires a slice of the same scalar type"
+      throw s!"{operation} requires a slice of the same element type"
     return (buf, source)
   let readableBuffer := fun n => do
     let src ← i n
@@ -50,15 +45,15 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.copy_within", a, first, stop, dest] =>
-    return .copyWithin (← scalarBuffer d a) (← w first) (← w stop) (← w dest)
+    return .copyWithin (← buffer a) (← w first) (← w stop) (← w dest)
   | ["buffer.extend_within", a, first, stop] =>
-    return .extendWithin (← scalarBuffer d a) (← w first) (← w stop)
+    return .extendWithin (← buffer a) (← w first) (← w stop)
   | ["buffer.extend_from_slice", a, b] =>
-    let (buf, src) ← scalarSlice a b "buffer.extend_from_slice"
+    let (buf, src) ← correspondingSlice a b "buffer.extend_from_slice"
     return .appendSlice buf src
   | ["buffer.reverse_range", a, first, count] => return .reverseRange (← buffer a) (← w first) (← w count)
   | ["buffer.copy_from_slice", a, first, stop, b] =>
-    let (buf, src) ← scalarSlice a b "buffer.copy_from_slice"
+    let (buf, src) ← correspondingSlice a b "buffer.copy_from_slice"
     return .copyFromSlice buf (← w first) (← w stop) src
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | _ => malformedInstruction words

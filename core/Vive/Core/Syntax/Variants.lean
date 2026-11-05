@@ -10,12 +10,12 @@ def alternatives (words : List String) : List (List String) :=
     | s, arm :: rest => (s :: arm) :: rest
     | s, [] => [[s]]) [[]]
 
-/-- Each selected arm moves only its payload into the caller's places. The
+/-- A selected arm takes its payload from an owned value or borrows it from a shared view. The
     final miss is unreachable for a value constructed by any declared case. -/
 def matchValue (records : List Record) (p : Proc) (line : Line) (name : String)
     (words : List String) : Result Proc := do
   let some s := p.slots.find? (·.name == name) | throw s!"unknown variant slot '{name}'"
-  let .named n _ := s.ty | throw s!"'{name}' must name a variant"
+  let .named n _ := s.ty.referent | throw s!"'{name}' must name a variant"
   let some r := records.find? (·.name == n) | throw s!"unknown variant '{n}'"
   let arms ← (alternatives words).mapM fun arm => do
     let (pattern,targets) ← Vive.Source.splitClause "->" arm

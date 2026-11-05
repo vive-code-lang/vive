@@ -40,7 +40,6 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
     let place := path.fieldsRev.foldr (fun n parent => s!"{parent}.{n}") base
     let action := if op matches .borrow .. then "borrow" else "read"
     return s!"{dst} = {action} {place}"
-  | .readRef dst src => return s!"{dst} = read *{src}"
   | .bin f d a b => return s!"{d} = {(reprStr f).splitOn "." |>.getLast!} {a} {b}"
   | .cmp f a b => return s!"{(reprStr f).splitOn "." |>.getLast!} {a} {b}"
   | .len d a => return s!"{d} = len {a}"

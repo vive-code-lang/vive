@@ -25,6 +25,12 @@ structure ByteView where
   length : Nat
   deriving Inhabited
 
+/-- Both call operands and local windows borrow the same half-open byte range.
+    An empty range retains the parent address, even at its end. -/
+def ByteView.window (parent : ByteView) (start count : Nat) : Option ByteView :=
+  if start + count > parent.length then none else
+    some {parent with start := if count == 0 then parent.start else parent.start + start, length := count}
+
 inductive Value where
   | word (n : UInt64)
   | octet (n : UInt8)
@@ -60,12 +66,12 @@ private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) :
   | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
   | _ => throw "reference: expected buffer"
 
-private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
-  let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
+private def readSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
+  let .slice values lo hi ← liveAt slots i | throw "reference: expected a slice"
   return values.toSubarray lo hi
 
 private def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
-  let view ← readScalarSlice slots i
+  let view ← readSlice slots i
   view.toArray.mapM fun
     | .word value => pure value
     | _ => throw "reference: expected a word in the slice"
@@ -110,8 +116,13 @@ def readLength (slots : Slots) (i : Nat) : Result Nat := do
   | .compact _ cursor | .reference (.compact _ cursor) => return cursor.pending.size
   | _ => throw "reference: expected owned storage"
 
-private def variantAt (slots : Slots) (i : Nat) : Result (Nat × List Value) := do
-  let .record (.word active :: payload) ← liveAt slots i | throw "reference: expected variant"
+private def variantAt (slots : Slots) (i : Nat) (borrowed : Bool) : Result (Nat × List Value) := do
+  let source ← liveAt slots i
+  let value ← if borrowed then do
+    let .reference target := source | throw "reference: expected borrowed variant"
+    pure target
+    else pure source
+  let .record (.word active :: payload) := value | throw "reference: expected variant"
   return (active.toNat,payload)
 
 def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
@@ -248,9 +259,6 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
   | .wordOfOctet i => do
     let .octet b ← liveAt slots i | throw "reference: expected u8"
     return some (.word b.toUInt64)
-  | .readOctet i => do
-    let .reference (.octet b) ← liveAt slots i | throw "reference: expected a borrowed u8"
-    return some (.octet b)
   | .fromBits p a => do
     let n ← readArg slots a
     if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
@@ -352,17 +360,17 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let payload ← fields.mapM (liveAt slots)
     let moved := fields.foldl (fun s i => s.set! i none) slots
     return ⟨true, moved.set! dst (some (.record (.word tag.toUInt64 :: payload))), mem⟩
-  | .caseOf src tag fields => do
-    let (active,payload) ← variantAt slots src
+  | .caseOf src tag fields borrowed => do
+    let (active,payload) ← variantAt slots src borrowed
     if active != tag then return ⟨false, slots, mem⟩
-    let moved := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i v) (slots.set! src none)
-    return ⟨true,moved,mem⟩
+    let frame := if borrowed then slots else slots.set! src none
+    let opened := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i (some (if borrowed then .reference v else v))) frame
+    return ⟨true,opened,mem⟩
   | .openWindow dst src atByte count => do
     let view ← readByteView slots src
     let off := (← readArg slots atByte).toNat
     let n := (← readArg slots count).toNat
-    if off + n > view.length then return ⟨false,slots,mem⟩
-    let child := {view with start := if n == 0 then view.start else view.start + off, length := n}
+    let some child := view.window off n | return ⟨false,slots,mem⟩
     return ⟨true,slots.set! dst (some (.byteView child)),mem⟩
   | .pack dst fields => do
     let vs ← fields.mapM (liveAt slots)
@@ -473,9 +481,6 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       | _ => throw "reference: expected element storage"
     let some v := value | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
-  | .readRef dst source => do
-    let .reference (.word v) ← liveAt slots source | throw "reference: expected a borrowed word"
-    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .init dst capacity => do
     let n := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem n
@@ -541,13 +546,13 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, live) ← readBuffer slots buf
     let start ← readArg slots first
     let endAt ← readArg slots stop
-    let source ← readScalarSlice slots src
+    let source ← readSlice slots src
     let some updated := IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
       | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .appendSlice buf src => do
     let (cap, live) ← readBuffer slots buf
-    let source ← readScalarSlice slots src
+    let source ← readSlice slots src
     let some updated := IndexedBuffer.appendSlice live cap source | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
   | .releaseEmpty src => do
@@ -646,8 +651,8 @@ theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
       else .ok ⟨false, slots, mem⟩ := by
   have dest : readBuffer slots buf = .ok (cap, live) := by
     simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
-  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
-    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  have source : readSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readSlice, view, bind, Except.bind, pure, Except.pure]
   by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
     simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
 
@@ -688,8 +693,8 @@ theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
       else .ok ⟨false, slots, mem⟩ := by
   have dest : readBuffer slots buf = .ok (cap, live) := by
     simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
-  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
-    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  have source : readSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readSlice, view, bind, Except.bind, pure, Except.pure]
   by_cases fits : live.size + (cells.toSubarray lo hi).size ≤ cap <;>
     simp [runOp, dest, source, IndexedBuffer.appendSlice, fits, bind, Except.bind, pure, Except.pure]
 
@@ -880,5 +885,6 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
       all_goals try simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
       all_goals try split
   all_goals try solve | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
+  all_goals exact fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) _ _
 
 end Vive.Core

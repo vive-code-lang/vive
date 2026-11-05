@@ -1,1 +1,1 @@
-record KeyValue<K,V> key:K value:V
+record KeyValue<K,V> key:K value:V derive copy forget

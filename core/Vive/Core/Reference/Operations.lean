@@ -5,10 +5,6 @@ import Vive.Core.CallSlots
 namespace Vive.Core
 namespace Reference
 
-private def ByteView.window (parent : ByteView) (start count : Nat) : Option ByteView :=
-  if start > parent.length || count > parent.length - start then none else
-    some { parent with start := if count == 0 then parent.start else parent.start + start, length := count }
-
 private def ByteView.Within (child parent : ByteView) : Prop :=
   child.region = parent.region ∧ parent.start ≤ child.start ∧
     child.start + child.length ≤ parent.start + parent.length
@@ -16,11 +12,9 @@ private def ByteView.Within (child parent : ByteView) : Prop :=
 private theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
     (selected : parent.window start count = some child) :
     child.Within parent := by
-  by_cases after : start > parent.length
-  · simp [ByteView.window, after] at selected
-  by_cases long : count > parent.length - start
-  · simp [ByteView.window, long] at selected
-  simp [ByteView.window, after, long] at selected
+  by_cases outside : start + count > parent.length
+  · simp [ByteView.window,outside] at selected
+  simp [ByteView.window,outside] at selected
   subst child
   by_cases empty : count = 0 <;> simp [ByteView.Within, empty] <;> omega
 

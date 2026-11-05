@@ -22,7 +22,6 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .wordOfBool i => return "(uint64_t)" ++ place i
   | .octetOfWord a => return "(uint8_t)(" ++ word a ++ ")"
   | .wordOfOctet i => return "(uint64_t)" ++ place i
-  | .readOctet i => return "*" ++ place i
   | .fromBits _ a => return word a
   | .ofWord p a => return bits p (cast p (word a))
   | .bits _ i => return place i

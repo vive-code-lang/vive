@@ -59,22 +59,18 @@ private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option
       | .refusal,_ => before
       | _,_ => after)
 
-private def read (dst : Nat) (loc : Location) (word : Bool) : Op :=
-  if !loc.path.indirect && loc.path.fieldsRev.isEmpty then
-    if word then .set dst (.reg loc.base) else .scalar dst (.copy loc.base)
-  else .scalar dst (.project loc.base loc.path)
-
 private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   let loc ← facts.lookup loan
   guard (!loc.path.indirect && loc.path.fieldsRev.isEmpty)
   return loc.base
 
-private def observation (facts : Facts) : Op → Option Op
+private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
   | .borrow dst loan ⟨true,fields⟩ => do
     let origin ← facts.lookup loan
     return .borrow dst origin.base (origin.path.extend fields)
-  | .readRef dst loan => (facts.lookup loan).map (read dst · true)
-  | .scalar dst (.readOctet loan) => (facts.lookup loan).map (read dst · false)
+  | .scalar dst (.project loan ⟨true,fields⟩) => do
+    let origin ← facts.lookup loan
+    return Op.readPlace dst origin.base slots[dst]!.ty (origin.path.extend fields)
   | .len d r => return .len d (← whole facts r)
   | .load d r i => return .load d (← whole facts r) i
   | .capacity d r => return .capacity d (← whole facts r)
@@ -143,14 +139,15 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
 
 def lower (p : CheckedProc) (kept : InputPlan) : CheckedProc := Id.run do
   let some states := origins p kept | return p
+  let slots := p.decl.slots.toArray
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do
     let .step op yes no := p.code[pc] | continue
-    let some replacement := states[pc]!.bind (observation · op) | continue
+    let some replacement := states[pc]!.bind (observation slots · op) | continue
     code := code.set! pc (.step replacement yes no)
     changed := true
-  let refs := p.decl.slots.toArray.map (fun s => s.ty matches .ref _)
+  let refs := slots.map (fun s => s.ty matches .ref _)
   let live := liveAddresses p code refs
   for pc in [:code.size] do
     let .step op yes _ := code[pc]! | continue

@@ -55,7 +55,7 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
     let parents := match op with
       | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .openSpan dst src .. | .openWindow dst src ..
       | .compactLast dst src | .move src dst => [(dst,src)]
-      | .caseOf src _ fields => fields.map (·,src)
+      | .caseOf src _ fields _ => fields.map (·,src)
       | _ => []
     {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.loanFrom.isNone}
   | _ => {}

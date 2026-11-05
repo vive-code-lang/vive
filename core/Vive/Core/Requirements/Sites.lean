@@ -22,7 +22,7 @@ def select (procs : Std.HashMap String CheckedProc) (faulty : CallRestrictions) 
     | .step (.call name args ..) .. =>
       let bindings := if args.isEmpty then some [] else procs[name]?.map (fun q => q.decl.params.zip args)
       some ⟨pc, ins, transferred, bindings⟩
-    | .step op .. => if transferred.isSome || (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) || keyInstruction op then
+    | .step op .. => if transferred.isSome || (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) || keyInstruction op || (bulkUses op).isSome then
         some ⟨pc,ins,transferred,none⟩ else none
     | _ => if transferred.isSome then some ⟨pc,ins,transferred,none⟩ else none
 
@@ -43,11 +43,10 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   let .step op .. := s.instruction | none
   let loc := q.decl.body[s.pc]!.location
   let ty := fun i => q.decl.slots[i]!.ty
-  let referent := fun i => match ty i with | .ref t => t | t => t
+  let referent := fun i => (ty i).referent
   let property := fun k t why => Use.mk (.property k t) loc (.direct why) none
   match op with
-  | .scalar i (.project ..) => return property .duplicate (ty i) "field read"
-  | .scalar _ (.copy i) => return property .duplicate (ty i) "dup"
+  | .scalar i (.project ..) | .scalar i (.copy _) => return property .duplicate (ty i) "dup"
   | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
   | .equal i _ => return property .key (ty i) "value.eq"
@@ -65,6 +64,11 @@ def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=
    if s.instruction matches .step (.drop _) .. then .direct "drop" else .direct "fault unwind", none⟩
 
 def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
-  (s.operation? q p).toList ++ (s.disposals q).map (s.dispose q)
+  let bulk : Option (List Use) := (do
+    let .step op .. := s.instruction | none
+    let (dst,uses) ← bulkUses op
+    let .buf elem := q.decl.slots[dst]!.ty | none
+    return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
+  (s.operation? q p).toList ++ bulk.getD [] ++ (s.disposals q).map (s.dispose q)
 
 end Vive.Core.Requirements

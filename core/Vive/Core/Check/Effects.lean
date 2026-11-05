@@ -169,7 +169,10 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
       else if ty.isLoan then
         unless CoveredBy.accepts s [parent] i do throw s!"variant payload must derive from '{root}'"
     return moved.set! dst (.borrowed parent)
-  | .caseOf src _ fields => unchanged do
+  | .caseOf src _ fields true => unchanged do
+    read src; fields.forM fresh
+    fields.foldlM (init := s) fun live i => do return live.set! i (← borrowState d s i src)
+  | .caseOf src _ fields false => unchanged do
     need src; fields.forM fresh
     let mut opened := mark s src false
     for i in fields do
@@ -257,7 +260,6 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
-  | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b | .equalWordSlices dst a b | .octetFind dst a b _ => unchanged do
     fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
