@@ -1,12 +1,15 @@
 """Synthetic receipt/anchor tests only; no Core, Reference or Rust execution."""
 from copy import deepcopy
 from importlib import import_module
+import io
 import json
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 e = import_module('surface.tests.host-ordering.algorithm.role_evidence')
+runner = import_module('surface.tests.host-ordering.algorithm.run_roles')
 provider_fixture = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, WRAPPERS, OLD = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -193,6 +196,18 @@ class HostRoleReceiverTests(unittest.TestCase):
     def test_duplicate_json_fields_are_refused(self):
         with self.assertRaises(ValueError): e.decode('{"ok":true,"ok":false}')
 
+    def test_startup_failure_retains_diagnostic_without_running_a_tool(self):
+        with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as temporary:
+            out = Path(temporary) / 'failed'
+            args = ['run_roles.py', '--lake', '/test/lake', '--core-tools-built-from', BUILD, '--artifacts', str(out)]
+            error = FileNotFoundError('synthetic missing Git'); error.stdout = 'startup stdout'; error.stderr = 'startup stderr'
+            with patch('sys.argv', args), patch.dict('os.environ', {}, clear=True), patch.object(runner, 'run_process', side_effect=error), patch('sys.stderr', new=io.StringIO()):
+                self.assertEqual(runner.main(), 1)
+            data = json.loads((out / 'report.json').read_text())
+            self.assertEqual(data['status'], 'failed'); self.assertEqual(data['commands'], [])
+            self.assertEqual(data['git_commands'][0]['outcome'], 'FileNotFoundError')
+            self.assertEqual(data['git_commands'][0]['stdout'], 'startup stdout')
+            self.assertEqual(data['git_commands'][0]['stderr'], 'startup stderr')
 
 
 if __name__ == '__main__': unittest.main()
