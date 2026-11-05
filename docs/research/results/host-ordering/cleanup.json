@@ -1,0 +1,142 @@
+{
+  "status": "owned-completed-Rust-executables-retired",
+  "source_revision": "5074055ad172d35a5a82e78dc2cde4db6df81f1f",
+  "outputs": [
+    {
+      "path": "$RUN_ROOT/ordering_host/O0.bin",
+      "logical_bytes": 3844752,
+      "allocated_bytes": 3846144
+    },
+    {
+      "path": "$RUN_ROOT/ordering_host/O3.bin",
+      "logical_bytes": 3751568,
+      "allocated_bytes": 3751936
+    },
+    {
+      "path": "$RUN_ROOT/first_desc7/O0.bin",
+      "logical_bytes": 3753232,
+      "allocated_bytes": 3756032
+    },
+    {
+      "path": "$RUN_ROOT/first_desc7/O3.bin",
+      "logical_bytes": 3701728,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/first_desc0/O0.bin",
+      "logical_bytes": 3753104,
+      "allocated_bytes": 3756032
+    },
+    {
+      "path": "$RUN_ROOT/first_desc0/O3.bin",
+      "logical_bytes": 3701632,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/success_wide/O0.bin",
+      "logical_bytes": 3752272,
+      "allocated_bytes": 3756032
+    },
+    {
+      "path": "$RUN_ROOT/success_wide/O3.bin",
+      "logical_bytes": 3701632,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/error_wide/O0.bin",
+      "logical_bytes": 3736672,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/error_wide/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    },
+    {
+      "path": "$RUN_ROOT/success_max/O0.bin",
+      "logical_bytes": 3736672,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/success_max/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    },
+    {
+      "path": "$RUN_ROOT/error_max/O0.bin",
+      "logical_bytes": 3736672,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/error_max/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    },
+    {
+      "path": "$RUN_ROOT/capture_first_desc7/O0.bin",
+      "logical_bytes": 3757408,
+      "allocated_bytes": 3760128
+    },
+    {
+      "path": "$RUN_ROOT/capture_first_desc7/O3.bin",
+      "logical_bytes": 3701728,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/capture_first_desc0/O0.bin",
+      "logical_bytes": 3753184,
+      "allocated_bytes": 3756032
+    },
+    {
+      "path": "$RUN_ROOT/capture_first_desc0/O3.bin",
+      "logical_bytes": 3701632,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/capture_success_wide/O0.bin",
+      "logical_bytes": 3752352,
+      "allocated_bytes": 3756032
+    },
+    {
+      "path": "$RUN_ROOT/capture_success_wide/O3.bin",
+      "logical_bytes": 3701632,
+      "allocated_bytes": 3702784
+    },
+    {
+      "path": "$RUN_ROOT/capture_error_wide/O0.bin",
+      "logical_bytes": 3736760,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/capture_error_wide/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    },
+    {
+      "path": "$RUN_ROOT/capture_success_max/O0.bin",
+      "logical_bytes": 3736760,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/capture_success_max/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    },
+    {
+      "path": "$RUN_ROOT/capture_error_max/O0.bin",
+      "logical_bytes": 3736760,
+      "allocated_bytes": 3739648
+    },
+    {
+      "path": "$RUN_ROOT/capture_error_max/O3.bin",
+      "logical_bytes": 3695200,
+      "allocated_bytes": 3698688
+    }
+  ],
+  "executables_removed": 26,
+  "recovered_allocated_bytes": 96985088,
+  "cargo_target_created": false,
+  "active_consumers": [],
+  "preserved": "Generated Rust, observers, frozen inputs, raw command/report streams and sources retained; active Core Lean tool cache retained.",
+  "disk_after": "840\t$RUN_ROOT"
+}

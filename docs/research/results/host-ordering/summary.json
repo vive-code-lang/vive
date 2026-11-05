@@ -1,0 +1,45 @@
+{
+  "status": "Core-Reference-and-nativeRust-controls-qualified; Surface-host-admission-pending",
+  "issue": 74,
+  "core": {
+    "source_revision": "de3bcff20383176e773cbc51af07df3857c875bf",
+    "core_tools_built_from": "9edab289de4765173b24b88de224c57af16dbf74",
+    "reference_observations": 60,
+    "provider_admissions": 3,
+    "commands": 10,
+    "receipt": "core-current.json.gz"
+  },
+  "native": {
+    "source_revision": "5074055ad172d35a5a82e78dc2cde4db6df81f1f",
+    "core_tools_built_from": "9edab289de4765173b24b88de224c57af16dbf74",
+    "exports": 13,
+    "builds": 26,
+    "observations": 120,
+    "receipt": "native.json.gz"
+  },
+  "historical_core": {
+    "source_revision": "0c76589f66de3ef31c262f54b90be549eea2d38c",
+    "receipt": "core.json.gz",
+    "fresh_replay": false
+  },
+  "failed_native": {
+    "receipt": "native-failed.json.gz",
+    "successful_builds": 0,
+    "native_observations": 0,
+    "correction": "../../../../surface/tests/host-ordering/native-corrections.json"
+  },
+  "build": "core-build.json.gz",
+  "cleanup": "cleanup.json",
+  "focused_normal_and_optimized_groups": 20,
+  "full_python_tests_before_new_native_receipt_tests": 1187,
+  "full_python_skips": 0,
+  "incoming_variant_client": "Reference/native C passed; inline and shared",
+  "paired_conformance": {
+    "fixtures": 227,
+    "bounded_inputs": 23,
+    "native_storage_programs": 47,
+    "native_Rust_host_inputs": 4
+  },
+  "source_execution": false,
+  "limits": "Finite Core host values and safe-Rust projections with trusted allocator observer. No Source admission, universal allocation/copy/purity/lifetime/native theorem, performance, deployment-size or minimum2x claim."
+}
