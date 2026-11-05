@@ -70,6 +70,14 @@ def immutable(value):
     return value
 
 
+def executable(name):
+    # Elan and similar shims dispatch on argv[0]; resolving their symlink
+    # changes which command runs. Guard the target inode without renaming it.
+    path = Path(os.path.abspath(shutil.which(name) or name))
+    require(path.is_file() and os.access(path, os.X_OK), 'missing executable tool')
+    return str(path)
+
+
 def relative(value):
     require(type(value) is str and value and not value.startswith('/') and
             posixpath.normpath(value) == value and '..' not in PurePosixPath(value).parts,
@@ -470,8 +478,8 @@ class Receiver:
         self.tool_files = {}
         for name in dict.fromkeys(executables):
             path = Path(name)
-            info = path.lstat()
-            require(path.resolve() == path and stat.S_ISREG(info.st_mode) and os.access(path, os.X_OK),
+            info = path.stat()
+            require(stat.S_ISREG(info.st_mode) and os.access(path, os.X_OK),
                     'unexpected producer executable origin')
             self.tool_files[path] = [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, stat.S_IMODE(info.st_mode)]
         self.apis, self.snapshots, self.projections = {}, {}, {}
@@ -536,8 +544,8 @@ class Receiver:
         for name, module in self.h.items():
             same(str(Path(module.__file__).resolve()), str(ROOT / HELPER_PATHS[name]), 'helper origin changed')
         for path, expected in self.tool_files.items():
-            info = path.lstat()
-            require(path.resolve() == path and stat.S_ISREG(info.st_mode), 'producer executable redirected')
+            info = path.stat()
+            require(stat.S_ISREG(info.st_mode), 'producer executable redirected')
             same([info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, stat.S_IMODE(info.st_mode)],
                  expected, 'producer executable changed during replay')
         for path, text in self.protected.items():
@@ -950,9 +958,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     immutable(args.source_revision); immutable(args.core_tools_built_from)
     h = helpers()
-    tools = dict(lake=str(Path(shutil.which(args.lake) or args.lake).resolve()),
-                 cc=str(Path(shutil.which(args.cc) or args.cc).resolve()), python=str(Path(sys.executable).resolve()))
-    require(all(Path(path).is_file() and os.access(path, os.X_OK) for path in tools.values()), 'missing executable tool')
+    tools = dict(lake=executable(args.lake), cc=executable(args.cc), python=executable(sys.executable))
     receiver = Receiver(args, h, tools)
     error = None
     try:

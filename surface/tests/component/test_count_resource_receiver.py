@@ -2,6 +2,7 @@
 from copy import deepcopy
 from importlib import import_module
 from pathlib import Path
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -52,6 +53,19 @@ class CountResourceReceiver(unittest.TestCase):
                         text.replace('uint64_t *x', 'uint64_t x'), text + text]:
             with self.assertRaises(ValueError):
                 runtime.check_c_abi(altered, item)
+
+    def test_executable_shim_keeps_its_command_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            target = base / 'dispatcher'
+            target.write_text('#!/bin/sh\nexit 0\n')
+            target.chmod(0o755)
+            lake = base / 'lake'
+            lake.symlink_to(target.name)
+            self.assertEqual(runtime.executable(str(lake)), str(lake))
+            self.assertEqual(lake.stat().st_ino, target.stat().st_ino)
+            with self.assertRaises(ValueError):
+                runtime.executable(str(base / 'missing'))
 
     def test_import_projection_reverses_exact_other_bytes(self):
         text = '# leave this comment\nimport ../../provider.vive\nproc run in ok - err -\n  fault\nend\n'
