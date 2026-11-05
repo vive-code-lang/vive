@@ -108,7 +108,25 @@
     "admission_corruption_groups": 6,
     "runtime_corruption_groups": 8,
     "fault_anchor_groups": 5,
-    "late_lexical_holdout_groups": 2
+    "late_lexical_holdout_groups": 2,
+    "paired_conformance": {
+      "source": "122bed27952f9848b63f154dca33e9714ff219ac",
+      "fixtures": 226,
+      "bounded_oracle_inputs": 23,
+      "native_storage_programs": 47,
+      "rust_host_inputs": 4,
+      "report": "docs/spec/results/conformance.json"
+    },
+    "actual_core_tool_build": "docs/research/results/readonly-word-spans/core-build.json",
+    "reader": {
+      "source_revision": "122bed27952f9848b63f154dca33e9714ff219ac",
+      "word_span_layouts": 16,
+      "paired_spec_layouts": 16,
+      "html_pages": 472,
+      "local_links_checked": 83749,
+      "exact_downloads": 8,
+      "report": "docs/research/results/readonly-word-spans/reader.json"
+    }
   },
   "failures": [
     {
@@ -136,5 +154,6 @@
     "Host input backing/liveness and output alignment/writability are caller duties;integer-pointer probes have selected-target limits.",
     "No universal no-copy theorem,native refinement,performance,binary-size or minimum whole-agent2x claim."
   ],
-  "normalization": "Raw repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no observations relabeled. Receipt consistency is not external execution attestation."
+  "normalization": "Raw repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no observations relabeled. Receipt consistency is not external execution attestation.",
+  "cleanup": "docs/research/results/readonly-word-spans/cleanup.json"
 }

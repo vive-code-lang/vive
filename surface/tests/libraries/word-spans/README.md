@@ -40,10 +40,12 @@ Source view kinds. Existing Bytes/scalar APIs and raw refusals remain intact.
 Core tools were actually rebuilt at `7936fc668`, including Jeff's shared-borrow
 lowering `3599b2de7`. All 812 build targets passed. Later receiver-only repairs
 preserve those compiler/Core inputs. The [receipt index](../../../../docs/research/results/readonly-word-spans/summary.json)
-records exact full revisions and commands; the [build log](../../../../docs/research/results/readonly-word-spans/core-build.log.gz)
+records exact full revisions and commands; the [build receipt](../../../../docs/research/results/readonly-word-spans/core-build.json)
 is retained separately. The original implementation passed all 1,152 then-current
 Python tests; the final forty Word-span component/evidence groups pass under
-ordinary and optimized Python.
+ordinary and optimized Python. Paired conformance separately passes 226 Core
+fixtures, 23 bounded oracle inputs, 47 native storage programs and four Rust-host
+inputs; these do not replace the Source-specific gates above.
 
 The functional corpus has **80 histories across 22 programs**, replayed through
 two requested call strategies. These are not 160 independent oracles or a proof
@@ -156,3 +158,7 @@ Fault anchors and false passing headlines, including under optimized Python.
 They check consistency, not external execution attestation. No general native
 proof, universal no-copy guarantee, speed, binary-size or minimum whole-agent
 2x claim follows from this finite connector qualification.
+
+Completed owned qualification executables were [retired](../../../../docs/research/results/readonly-word-spans/cleanup.json):
+256 files, 173,948,928 allocated bytes recovered. Sources, input tapes and
+reports remain; active Core tools/cache are retained for continued development.

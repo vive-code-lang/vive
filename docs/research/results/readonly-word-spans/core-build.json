@@ -1,0 +1,22 @@
+{
+  "status": "passed-recorded-local-build",
+  "source_revision": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+  "qualified_source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+  "core_tree_equal_at_qualification": true,
+  "command": [
+    "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+    "build",
+    "vive",
+    "nativeC",
+    "declarations"
+  ],
+  "cwd": "$VIVE_ROOT/core",
+  "environment": {
+    "LEAN_NUM_THREADS": "2"
+  },
+  "returncode": 0,
+  "targets_completed": 812,
+  "completion": "Build completed successfully.",
+  "lean_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+  "limits": "Recorded owned build completion and reviewed Git/source equality;not binary attestation or a performance measurement. Full temporary build log stays private."
+}
