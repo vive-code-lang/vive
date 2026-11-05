@@ -1,0 +1,25 @@
+{
+  "format": "count-iteration-resource-dependency-correction-1",
+  "status": "frozen-before-retried-runtime-actors",
+  "original_provider": {
+    "path": "surface/tests/resources/owned/library.vive",
+    "revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a"
+  },
+  "dependency": {
+    "path": "surface/tests/resources/exit-policy-foreign.vive",
+    "original_revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a",
+    "reviewed_revision": "b8998d33df8771f5248c614ec44833a239592cfb"
+  },
+  "transformation": {
+    "before": "import storage\n\n",
+    "after": "",
+    "occurrences": 1,
+    "position": "file-start"
+  },
+  "reason": "Current Core rejects the retired import storage profile marker. The historical migration removes only that marker and a blank line; all resource, foreign and procedure bodies remain byte-identical.",
+  "unchanged_refusals": {
+    "resource-composition": "S_RESOURCE",
+    "failure-scope-composition": "S_SCOPE"
+  },
+  "limits": "Fixture dependency migration only, no Source/Core language, runtime answer, resource admission or native correctness change. Preserve the original failed prerequisite and its zero actors."
+}

@@ -22,5 +22,22 @@
     "Git_commands": 91,
     "failures": [],
     "limits": "Existing while-control admission and API development prerequisite only. No candidate implementation, Reference/native execution or tokenizer work."
+  },
+  "first_runtime_prerequisite": {
+    "status": "failed-count-iteration",
+    "source_revision": "c9a99ead0459cdb9706581a06cea4a4fad118fcb",
+    "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+    "record": "first-runtime-prerequisite.json.gz",
+    "commands": 0,
+    "Git_commands": 16,
+    "failures": [
+      {
+        "type": "ValueError",
+        "message": "resource provider dependency changed"
+      }
+    ],
+    "remaining_outputs": [],
+    "correction": "surface/tests/count-iteration/resource-dependency.json",
+    "limits": "No Source/Core/native actor ran; exact frozen prerequisite failure, not a semantic or performance observation."
   }
 }

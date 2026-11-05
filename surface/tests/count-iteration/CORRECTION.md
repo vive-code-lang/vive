@@ -32,3 +32,19 @@ twenty-one Source/API commands with no failed actors. It also confirms both
 original division spellings remain unsupported. Its ninety-one Git commands
 record the source/tool/fixture checks; they are not runtime observations.
 Candidate count iteration was still unimplemented during this prerequisite.
+
+## Resource provider dependency migration
+
+The first actual runtime prerequisite at `c9a99ead0` stopped before any actor:
+the old resource fixture still had the retired `import storage` marker, while
+the current dependency no longer has it. Current Core rejects that old marker.
+The [explicit dependency record](resource-dependency.json) pins the already
+published migration at `b8998d33d`. Removing exactly the leading marker and
+blank line leaves every resource, foreign declaration and procedure body
+byte-identical. The historical root provider stays pinned at `cdf7bb2c7`.
+Both intended resource/failure-scope refusals and all runtime answers remain
+unchanged. No new resource connector is admitted.
+
+The [zero-actor failure](../../../docs/research/results/surface-count-iteration/first-runtime-prerequisite.json.gz)
+remains retained. The retried receiver must verify the explicit migration and
+the complete reviewed provider closure rather than omit dependency checking.
