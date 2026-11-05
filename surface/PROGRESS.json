@@ -502,7 +502,7 @@
   },
   "active_work": {
     "status": "bounded-owner-count-finite-qualification-complete",
-    "summary": "The original R1 75-history/45-refusal replay and separate informed aliases, immediate guards, admitted counterfeits and normal editor/context/freshness checks pass at their recorded pins. All temporary binaries are retired. Paired evidence/readers and publication are being finalized; the next study qualifies a compact handwritten Core control before complete-source accounting. Broader language and whole-agent gates remain open.",
+    "summary": "The bounded R1 original75/45 replay and separately informed aliases, immediate guards, admitted counterfeits and normal editor/context/freshness checks pass at their recorded pins. Both specs/HTML and the shared manifest record the finite evidence without a contract or Core-review change. All temporary native outputs are retired. The next study qualifies compact handwritten Core before complete-source accounting; broad language and whole-agent gates remain open.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,13 +514,22 @@
       "docs/spec/"
     ],
     "next": [
-      "Finish paired editorial evidence/readers and verify the publication receipt without changing D90/C101 semantics or reviewed Core source.",
-      "Freeze the complete two-export/20-history owner/count word-protocol diagnostic and additional boundary controls; qualify and independently review compact handwritten Core before any count. Keep static nominal/refinement differences explicit.",
-      "Measure complete source/setup and actual context/repair costs on the declared task. Do not infer the held-out minimum 2x source/whole-agent gate, performance or size acceptance; keep R2 and broad resource/concurrency work separate."
+      "Freeze and independently review the compact two-export/20-history Core word-protocol control and additional boundary literals before real admission. Preserve any first errors and explicit static nominal/refinement differences.",
+      "Qualify actual Source/Core/Reference/native behavior and complete source/setup inventories before token counting; retain stronger eligible controls on both sides.",
+      "Measure actual context/repair costs on declared tasks. Keep the held-out minimum2x source/whole-agent, R2, broad resource/concurrency, native-refinement and performance/size gates separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e8fef1f15268d77b23c2fdbe499f65582179b76a"
+    "published_checkpoint": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
+    "reader_validation": {
+      "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
+      "paired_spec_layouts": 16,
+      "guide_layouts": 24,
+      "atlas_pages": 510,
+      "local_links": 90253,
+      "scope": "Chromium paired reader/motion/offline/keyboard flows and four current/recovery/cost/editor guides at light/dark375/768/1440; static paths and selected contrast.",
+      "limits": "Not a complete accessibility or cross-engine audit."
+    }
   },
   "history": {
     "index": "surface/history/README.md",
