@@ -75,7 +75,8 @@ def ProbeABI.caller (abi : ProbeABI) : String := Id.run do
   let indices := List.range abi.outputs
   let types := abi.arguments.flatMap (·.types) ++ indices.map fun _ => "uint64_t *"
   let actuals := abi.arguments.flatMap (·.actuals) ++ indices.map fun i => s!"&out{i}"
-  let mut lines := ["#define _POSIX_C_SOURCE 200809L","#include <stdint.h>","#include <stdbool.h>",
+  let mut lines := ["#define _POSIX_C_SOURCE 200809L", "#ifdef __APPLE__", "#define _DARWIN_C_SOURCE", "#endif",
+    "#include <stdint.h>","#include <stdbool.h>",
     "#include <stddef.h>","#include <stdio.h>","#include <inttypes.h>","#include <time.h>",
     s!"extern bool vive_probe({if types.isEmpty then "void" else String.intercalate ", " types});",
     "#ifndef CLOCK_MONOTONIC_RAW", "#define CLOCK_MONOTONIC_RAW CLOCK_MONOTONIC", "#endif",

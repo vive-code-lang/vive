@@ -106,7 +106,8 @@ oracle for other host ABIs or an application with external providers.
 `coreExportNs` measures checked-program export to C. `cCompileAndLinkNs`
 measures the C compiler and linker. `nativeCallNs` measures one call inside
 the native process, and `nativeProcessNs` includes launch and output collection.
-For small kernels, use the calibrated suite for runtime comparisons. Add
+A single call can fall below the clock resolution. For small kernels, use the
+calibrated suite for runtime comparisons. Add
 `--benchmark CASE` to `./dev probe` to run a named workload with the C++ and
 Rust controls. With `--without PASS`, it also builds a normal Vive arm from
 the same checkout. The benchmark manifest records the disabled passes, and
