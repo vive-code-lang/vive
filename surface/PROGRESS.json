@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-span-implementation-pending-full-flow-qualification",
-    "summary": "Normal whole-root Words is implemented locally. The72-job Source candidate and all1152 Python tests passed at the pre-borrow-lowering source pin. Incoming Core3599b2de7 is integrated; fresh combined admission/runtime,host,editor and mutation qualification remain open.",
+    "status": "word-span-bounded-full-flow-qualified-pending-publication",
+    "summary": "Whole-root Words qualifies through Source,Core,Reference/native,physical host,editors/freshness and admitted counterexamples on integrated shared-borrow Core.40focused groups pass ordinary and optimized Python. Reader/conformance/publication checks remain pending.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -307,8 +307,8 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Build the integrated Core tools and replay the frozen Source candidate,Reference/native values and effects,physical host boundary,editors/freshness and admitted counterexamples. Preserve all failed receiver attempts.",
-      "Publish focused reviewed commits with verified board receipts,then continue broader Surface values/collections and general resource composition. Whole-agent minimum2x remains unmeasured."
+      "Run paired conformance/readers,retire owned completed binaries,publish focused main commits and notify the board;then close #303 with exact receipts.",
+      "Continue broader Surface values/collections and resource composition with frozen independent behaviors;production syntax,whole-agent minimum2x and complete deployment gates remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2466,21 +2466,21 @@
     },
     "readonly_word_spans": {
       "issue": 303,
-      "status": "implemented-locally-requalifying-incoming-Core",
+      "status": "bounded-full-flow-qualified-pending-publication",
       "proposal": "docs/research/readonly-word-spans.md",
       "contract": "surface/tests/libraries/word-spans/CONTRACT.md",
       "behavior_freeze": "2d46327e5",
       "core_cases": 43,
       "prospective_host_cases": 12,
-      "core_tools_built_from": "2d46327e5",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
       "source_spelling": "view input:Words (development trial;production syntax open)",
-      "source_admission": "local-component-tested-release-gates-open",
-      "source_execution": false,
-      "native_execution": false,
+      "source_admission": "normal-bounded-qualified",
+      "source_execution": true,
+      "native_execution": true,
       "carrier": "existing Core readonly unsigned64 word span;whole-root-only first",
       "source_scalar_upper_limit": 4294967295,
       "observation_projection": "surface/tests/libraries/word-spans/observation-corrections.json",
-      "next": "Fresh integrated tool build and all full-flow gates. Failed runtime01 rejected the authored provider mask before execution; explicit correction c93018c91 preserves values/traces. Failed runtime02 stopped at imported Fault name projection after64Reference/384native;26d7386e9 binds exact text to checked source anchors. Neither partial run is release qualification.",
+      "next": "Finish paired conformance/readers and verified publication,then continue the next independently specified Surface capability.",
       "limits": "No narrower input-element promise,entryscan,hostcertification,generic/resource/loan/sourcewindow profile,performance or minimum2x claim.",
       "core_observation_source": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
       "core_reference_observations": 43,
@@ -2512,7 +2512,67 @@
       "candidate_commands": 357,
       "full_python_tests": 1152,
       "additional_holdout_groups": 2,
-      "incoming_core": "3599b2de763b4cc3128f89cf1895a9ef890e9344"
+      "incoming_core": "3599b2de763b4cc3128f89cf1895a9ef890e9344",
+      "qualification": {
+        "source": {
+          "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+          "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+          "status": "passed-candidate-admission-only",
+          "core_admissions": 82,
+          "commands": 357,
+          "raw_receipt": "source-candidate.json.gz"
+        },
+        "runtime": {
+          "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+          "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+          "status": "passed-bounded-source-runtime",
+          "core_admissions": 48,
+          "provider_admissions": 3,
+          "authority_refusals": 8,
+          "reference_observations": 160,
+          "native_observations": 954,
+          "commands": 1379,
+          "raw_receipt": "runtime.json.gz"
+        },
+        "host": {
+          "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+          "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+          "status": "passed-bounded-native-host",
+          "core_admissions": 6,
+          "provider_admissions": 2,
+          "authority_refusals": 4,
+          "native_observations": 180,
+          "commands": 224,
+          "raw_receipt": "host.json.gz"
+        },
+        "tools": {
+          "source_revision": "2aef2892f7495918187f50efe06f9fa3172c8381",
+          "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+          "status": "passed",
+          "core_admissions": 12,
+          "reference_observations": 64,
+          "native_observations": 384,
+          "stale_refusals": 8,
+          "invalid_edit_refusals": 3,
+          "target_refusals": 8,
+          "commands": 531,
+          "raw_receipt": "tools.json.gz"
+        },
+        "mutations": {
+          "source_revision": "2aef2892f7495918187f50efe06f9fa3172c8381",
+          "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+          "status": "passed-bounded-admitted-mutations",
+          "core_admissions": 20,
+          "provider_admissions": 3,
+          "authority_refusals": 4,
+          "reference_observations": 10,
+          "native_observations": 10,
+          "commands": 113,
+          "raw_receipt": "mutations.json.gz"
+        }
+      },
+      "focused_python_groups": 40,
+      "focused_optimized_python_groups": 40
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -31,32 +31,30 @@ domains still stop at `2^32-1`; selected returned fields remain guarded. No
 narrower input-element promise or scan is introduced. Production syntax stays open.
 
 The 43 behavior rows and twelve original host groups precede implementation.
-The 63-case Source freeze adds nine preservation variants; admission at
-`07f7fd7ed` passes 72 jobs, 82 emitted Core admissions and 23 unchanged raw
-refusals. All 1,152 Python tests passed at that compiler revision; two additional
-post-prototype lexical holdouts pass separately. These are admission/component
-results, not complete runtime qualification.
+At `7032bfe04`, fresh integrated Core tools built at `7936fc668` pass 72 Source
+jobs/82 admissions/23 unchanged raw codes, 160 Reference/954 native functional
+observations and 180 physical-host observations. Core's shared-borrow lowering
+`3599b2de7` and retained evidence `ca894c857` are integrated. Paired
+draft.81/contract92 inventories 772 reviewed sources.
 
-Jeff's `3599b2de7` borrow lowering and `ca894c857` evidence are integrated.
-Reviewed paired draft.81/contract92 inventories 772 sources. Fresh tools and all
-full-flow gates must use the combined Core. The host plan is unchanged; the
-[explicit guard review](tests/libraries/word-spans/host-core-review.json) records
-why the selected-target numerical probes can proceed after that actual build.
+At `2aef2892f`, imports/context/both editors pass 64 Reference/384 native
+observations, eight stale, three invalid and eight target refusals. Eight
+admitted Core mutants and two Source ordering edits produce ten exact
+Reference/native witnesses. Forty focused Word-span groups pass ordinary and
+optimized Python; all 1,152 prior Python tests passed at the compiler implementation.
+The [guide](tests/libraries/word-spans/README.md) and
+[receipt index](../docs/research/results/readonly-word-spans/summary.json) preserve
+separate source/tool pins, independent tapes, informed later controls and all
+four failed receiver attempts. No compiler or Core semantic repair was required
+by those failures.
 
-Two failed runtime attempts remain failed. The first rejected an authored
-provider exit mask before Source execution; the
-[explicit correction](tests/libraries/word-spans/effect-corrections.json) preserves
-all literal outcomes/traces. The second stopped after 64 Reference/384 native
-observations at a Fault-name projection. Repair `26d7386e9` maps the checked
-lowered procedure back to the frozen source anchor and preserves exact diagnostic
-text. A focused replay passes; the full replay is still required.
-
-Resume from `active_work.readonly_word_spans` in `PROGRESS.json`. Root owns
-qualification/publication; Codex-Mutations owns only `run_mutations.py` and holds
-commits during guarded campaigns. Runtime, physical-host, editor/freshness and
-admitted-counterexample gates remain open. Completed C outputs must be retired
-after their last consumer; active Core tools are retained. No token-efficiency,
-performance, binary-size or native-theorem claim follows from this connector.
+Resume from `active_work.readonly_word_spans` in `PROGRESS.json`. The five
+full-flow gates are complete; finish paired conformance/readers, retire owned
+completed executables, commit/push with a verified board receipt and close #303.
+Then continue the next independently specified Surface capability. Broader
+values/collections, general resources/concurrency, host records/traversal,
+production syntax and whole-agent minimum2x remain open. No performance,
+binary-size or native-theorem claim follows from this connector.
 
 [Helper windows](tests/libraries/borrowed-bytes/helpers/README.md), tracked by
 #302, now pass bounded normal-source qualification. Implementation `213609254`

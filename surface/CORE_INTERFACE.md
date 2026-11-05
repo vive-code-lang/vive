@@ -244,7 +244,9 @@ pure export groups remain outside this connector.
 The [read-only word-span connector](../docs/research/readonly-word-spans.md)
 uses Core's existing span host profile separately. Local implementation
 `07f7fd7ed` selects explicit unshadowed `view input:Words` and preserves
-`kind:span` plus element counts; complete release gates remain pending. Its raw carrier elements
+`kind:span` plus element counts. Its bounded full-flow qualification uses actual
+integrated Core tools and separate value, host, editor and mutation gates;
+see the [receipt guide](tests/libraries/word-spans/README.md). Its raw carrier elements
 do not widen Source scalar domains or certify a narrower domain for every input
 element. No Surface span spelling or admission follows from the byte connector.
 The first step needs no new Core operation; returned collection loans

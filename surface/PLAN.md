@@ -16,7 +16,7 @@ General values/collections, resource/concurrency, host/traversal and held-out
 whole-agent gates remain open. The detailed receipt index preserves separate
 source/tool pins and later informed controls.
 
-The next bounded connector is [read-only word spans](../docs/research/readonly-word-spans.md),
+The latest bounded connector is [read-only word spans](../docs/research/readonly-word-spans.md),
 tracked by #303. Core already provides `read_at`, `count_words` and `retry_cap`;
 the initial proposal forwards one whole synchronous root without stored,
 mutable or escaping views. Its raw unsigned-64 carrier is an existing ABI
@@ -25,8 +25,10 @@ whole-span element validity from selected scalar output guards or add an
 unmeasured entry scan. A future semantic-domain span needs an explicit scan or
 certification contract. Result alignment/liveness are host duties, not invented
 checked refusals. The explicit `view input:Words` development trial is implemented locally at
-`07f7fd7ed`. Frozen admission checks pass; full-flow release gates are pending
-against integrated Core `3599b2de7`. Production syntax remains open.
+`07f7fd7ed` and qualified through Source/Core/Reference/native, host,
+editors/freshness and admitted counterexamples on integrated Core `3599b2de7`.
+The [receipt guide](tests/libraries/word-spans/README.md) records exact pins and
+failed attempts. Production syntax and broader view composition remain open.
 
 The [first behavior freeze](tests/libraries/word-spans/CONTRACT.md) separates
 direct Core observations from prospective Source outcomes. Core preparation

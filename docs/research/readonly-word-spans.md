@@ -1,15 +1,14 @@
 # Read-only word spans at the Surface boundary
 
-**Development connector implemented; full-flow qualification pending.** Tracked
-by [#303](https://github.com/vive-code-lang/vive/issues/303). The selected trial is
+**Bounded development connector qualified.** Tracked by
+[#303](https://github.com/vive-code-lang/vive/issues/303). The selected trial is
 `view input:Words`, forwarding one whole synchronous Core span. Implementation
-`07f7fd7ed` passes the frozen Source admission controls and all 1,152 then-current
-Python tests. Runtime, host, editors and admitted counterexamples still need a
-complete passing replay against integrated Core borrow lowering `3599b2de7`.
-The [qualification guide](../../surface/tests/libraries/word-spans/README.md)
-retains exact gates and failures. Production syntax, domain-indexed spans and
-collection loans remain open; this does not choose numeric defaults or add a
-generic type system.
+`07f7fd7ed` now passes independent Source/Core/Reference/native, physical-host,
+editor/freshness and admitted-counterexample gates against integrated Core
+borrow lowering `3599b2de7`. The [qualification guide](../../surface/tests/libraries/word-spans/README.md)
+retains exact scope, receipts, pins and failed receiver attempts. Production
+syntax, domain-indexed spans and collection loans remain open; this does not
+choose numeric defaults or add a generic type system.
 
 The initial source inspection was pinned at
 `4dc16eb0873ddb206ccdc9f9f693b95c2c6ec165`. That inspection used existing Core
@@ -181,7 +180,7 @@ Coordinate with these existing owners and outcomes:
 ## Order of work and open decisions
 
 1. Review the full-range carrier scope and decide source identity, representation,
-   exact formal shapes and outcome mapping. Source spelling stays open.
+   exact formal shapes and outcome mapping. Production syntax stays open.
 2. Freeze manual Core controls and independent behavior first. Continue the
    focused issue above and coordinate exact paths/spec ownership.
 3. Measure existing Source refusals with fresh checked declarations and coherent
