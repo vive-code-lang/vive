@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "host-source-baseline-preparation",
-    "summary": "Published Core/native host controls. The optional checked Core hostView marker passes independent baseline/candidate and public queries; Source host forms are frozen as an informed trial, with compiler admission still unimplemented.",
+    "status": "host-baseline-qualified-parser-prepared",
+    "summary": "Host metadata prerequisite is published; the actual 41-case preimplementation Source baseline passes. Explicit HostType parsing is prepared behind unsupported gates. Checked Source host admission and execution remain unimplemented.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -308,13 +308,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the query-only hostView prerequisite and paired draft.83/contract94 with exact evidence and the verified push receipt.",
-      "Run the frozen 41-case Source baseline before changing parser, checker or lowering; preserve both legacy scalar identifier controls.",
-      "Implement the bounded host Source trial with selected-field guards, helpers/modules and prepublication target refusals, then qualify actual Surface/Core/native paths; keep #74 open for authored ordering and costs."
+      "Keep the actual Source baseline and preparatory parser checkpoint recoverable, with their exact scope and source/tool pins.",
+      "Implement the explicit checked host catalogue, prototype binder, module/API identity and typed emitter routes before removing temporary unsupported gates.",
+      "Qualify actual Surface/Core/reference/Rust behavior, target/publication refusals, editor freshness and mutations; keep #74 open for authored ordering and complete costs."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "69e83acc34d76df5f55b5ed4512586d08acefb29",
+    "published_checkpoint": "f6e21ba06a6e03965b89f860b20ca07a723adbf0",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2696,17 +2696,28 @@
         "errors": [],
         "paired_layouts": 16,
         "limits": "Selected Chromium mobile/tablet/desktop checks in both themes; not a full accessibility or cross-engine audit."
-      }
+      },
+      "published_checkpoint": "f6e21ba06a6e03965b89f860b20ca07a723adbf0",
+      "push_receipt": "1567730208402964641"
     },
     "source_host_trial": {
-      "status": "informed-contract-frozen-baseline-unrun",
+      "status": "baseline-qualified-parser-only-preparation",
       "contract": "surface/tests/host-ordering/source-plan.json",
       "freeze": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
       "source_cases": 41,
       "authority_controls": 13,
       "compiler_admission": false,
       "source_execution": false,
-      "next": "Finish reviewed pre-implementation baseline receiver, execute it on clean frozen inputs, then implement bounded admission separately."
+      "next": "Implement checked host schema/prototype binding, module/API identity, selected guards and typed emitter forwarding before admitting the bounded profile; then qualify actual Source behavior and targets.",
+      "baseline": "docs/research/results/host-source-baseline/summary.json",
+      "baseline_source": "77e74ffcb70a5d10e610c06c6b5063c3dabb2ce4",
+      "baseline_commands": 89,
+      "baseline_git_guards": 174,
+      "baseline_legacy_checked": 2,
+      "baseline_prospective_refused": 39,
+      "baseline_receipt_groups_normal_and_optimized": 7,
+      "parser_preparation": "27cc9c3159a287612e09736d1316980d34b223d3",
+      "parser_focused_groups_normal_and_optimized": 27
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

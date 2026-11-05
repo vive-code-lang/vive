@@ -55,9 +55,13 @@ The [checked host-kind prerequisite](../docs/research/host-kind-metadata.md)
 exposes authoritative `hostView: true` on empty/unused schemas as well as called
 ones. The [41-case Source trial](tests/host-ordering/source-plan.json) requires
 that exact marker, complete public schemas and retained provider provenance;
-thirteen additional authority controls reject missing/malformed markers and
-unsupported visibility. Run its pre-implementation baseline next, then implement
-the bounded syntax, checking and forwarding. The optional metadata addition
+thirteen additional authority controls specify rejection of missing/malformed
+markers and unsupported visibility. The [preimplementation baseline](../docs/research/results/host-source-baseline/summary.json)
+now records 41 checks/APIs with two legacy successes and 39 refusals. Parser
+preparation represents explicit host types while temporary gates preserve the
+unsupported boundary. Next implement checked schema binding, module/API
+identity, selected payload guards and typed forwarding, then qualify actual
+Source behavior and unsupported targets independently. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)

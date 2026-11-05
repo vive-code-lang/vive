@@ -77,9 +77,20 @@ qualification. This is an informed proposal before compiler changes, not a
 language-wide syntax freeze. The
 [informed Source contract](tests/host-ordering/source-plan.json), frozen at
 `062c7bfb8`, contains 41 Source cases and thirteen metadata-authority controls.
-Its baseline and compiler admission remain unrun. Codex-Ordering-Source authors
-only `check_source.py`; Root reviews and executes the baseline before any
-parser/checker/lowering changes.
+Its [preimplementation baseline](../docs/research/results/host-source-baseline/summary.json)
+now passes at `77e74ffcb`: 41 checks/APIs, two legacy scalar successes, 39
+recorded refusals, 89 test commands and 174 ordered Git guards. Seven receipt
+groups pass ordinary and optimized Python. Source host admission and execution
+remain unimplemented.
+
+Parser preparation at `27cc9c315` adds an immutable explicit HostType and
+contextual type syntax, preserving existing `host` names. Temporary module and
+direct-checker gates still reject Host binding; a regression prevents accidental
+fallback to a same-named scalar domain. Twenty-seven focused groups pass
+ordinary/optimized Python, including nine new parser/identity cases rerun by
+Root. All delegated writes are released. Root owns the schema catalogue,
+prototype binding, checking, module/API and emitter integration next; remove
+the temporary gates only when the complete bounded admission is checked.
 
 ### Checked host-kind prerequisite
 

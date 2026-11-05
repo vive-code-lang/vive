@@ -2,6 +2,12 @@
 
 ## 0.1-draft.83 - checked host declaration identity
 
+Editorial implementation note: the Source parser now represents explicit host
+type references behind unsupported checking/module gates. The preimplementation
+check/API baseline and parser preparation add no admitted Source program or ABI.
+Core remains compatible and unchanged since the reviewed query-only patch;
+contract94 and the broader Source grammar candidate retain their meanings.
+
 Contract94 extends VC-012's query metadata with optional `hostView: true` on
 actual borrowed host declarations, including empty and unused schemas. Ordinary,
 resource and opaque host-owned rows keep their previous JSON. Both references

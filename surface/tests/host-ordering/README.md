@@ -75,10 +75,34 @@ retires 26 completed owned Rust executables, recovering 96,985,088 allocated
 bytes. Generated sources, input tapes and raw reports remain; the active Core
 Lean tool cache stays available. No Cargo target was created.
 
-Next freeze actual Source forms, guards, helper forwarding and rejection
-behavior, then qualify the new admission separately. These controls alone
+The actual Source forms, guards, helper forwarding and rejection behavior are
+now [frozen as an informed trial](source-plan.json) at `062c7bfb8`: 41 Source
+cases and thirteen metadata-authority controls. These controls alone
 add no Source capability, lifetime/purity theorem, sortedness guarantee,
 performance result or whole-agent token result.
+
+## Source baseline and parser preparation
+
+Before compiler changes, the [public check/API baseline](../../../docs/research/results/host-source-baseline/baseline.json.gz)
+at `77e74ffcb` passes all 89 test commands and 174 ordered Git guards. It runs
+41 checks and 41 APIs, preserves the two existing scalar identifiers named
+`host`, and records 39 prospective-form refusals without calibrating the future
+candidate diagnoses. Two provider admissions and four checked snapshots retain
+exact frozen source contents and schema identity. Seven actual-receipt groups
+pass ordinary and optimized Python. See the
+[baseline index](../../../docs/research/results/host-source-baseline/summary.json).
+
+Parser preparation at `27cc9c315` represents contextual `host Order` as an
+immutable type reference, distinct from a Source domain named `Order`. Existing
+`host` domains/functions and qualified `host.Reply` imports keep their meaning.
+Explicit temporary gates reject these parsed references before binding; they
+also prevent a `host Order` annotation from falling back to a scalar domain
+named `host`. This is parsed structure, not admitted Host source or execution.
+
+Next implement the checked schema catalogue, prototype binding, selected-field
+guards, module/API identity and typed Core forwarding before replacing those
+temporary gates. Actual Source/Core/reference/Rust and target/editor checks
+remain required. Do not relabel this baseline as a successful candidate run.
 
 Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
 output directory:

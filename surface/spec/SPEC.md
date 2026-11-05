@@ -52,6 +52,12 @@ nominal storage; general Surface generics remain unsupported. A checked scalar s
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
+The development parser additionally represents explicit `host Order` type
+references as preparation for the [borrowed-host trial](../tests/host-ordering/README.md).
+Temporary checking/module gates still reject their binding. Parsing alone adds
+no supported Source input, output, construction or host execution capability;
+the current normative admission and ABI remain unchanged.
+
 The [test plan](../TESTING.md) requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. [Standalone scalar evidence](../../docs/spec/results/surface-scalar.json), [direct export evidence](../../docs/spec/results/surface-exports.json) and [named-outcome evidence](../../docs/spec/results/surface-structured.json) retain their actual source, Core, toolchain, inputs and results. They are finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; supported scalar, Result and named-outcome corpora have separate semantic and execution evidence.
 
 ## A complete source example
