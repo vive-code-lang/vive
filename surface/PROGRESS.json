@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-span-bounded-full-flow-qualified-pending-publication",
-    "summary": "Whole-root Words qualifies through Source,Core,Reference/native,physical host,editors/freshness and admitted counterexamples on integrated shared-borrow Core.40focused groups pass ordinary and optimized Python. Reader/conformance/publication checks remain pending.",
+    "status": "word-span-qualified-release-ready",
+    "summary": "Normal whole-root Words passes all five independent full-flow gates,paired conformance,40focused ordinary/optimizedPython groups and selected readers. Owned executables retired;publish and record verified board receipt,then continue #74 host-schema intake.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -2466,7 +2466,7 @@
     },
     "readonly_word_spans": {
       "issue": 303,
-      "status": "bounded-full-flow-qualified-pending-publication",
+      "status": "bounded-qualified-release-ready",
       "proposal": "docs/research/readonly-word-spans.md",
       "contract": "surface/tests/libraries/word-spans/CONTRACT.md",
       "behavior_freeze": "2d46327e5",
@@ -2480,7 +2480,7 @@
       "carrier": "existing Core readonly unsigned64 word span;whole-root-only first",
       "source_scalar_upper_limit": 4294967295,
       "observation_projection": "surface/tests/libraries/word-spans/observation-corrections.json",
-      "next": "Finish paired conformance/readers and verified publication,then continue the next independently specified Surface capability.",
+      "next": "Publish verified main checkpoint and close#303,then freeze #74 borrowed-host schema/outcome controls before implementing host-record admission.",
       "limits": "No narrower input-element promise,entryscan,hostcertification,generic/resource/loan/sourcewindow profile,performance or minimum2x claim.",
       "core_observation_source": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
       "core_reference_observations": 43,
@@ -2572,7 +2572,18 @@
         }
       },
       "focused_python_groups": 40,
-      "focused_optimized_python_groups": 40
+      "focused_optimized_python_groups": 40,
+      "paired_conformance": {
+        "source": "122bed27952f9848b63f154dca33e9714ff219ac",
+        "fixtures": 226,
+        "bounded_oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "rust_host_inputs": 4,
+        "report": "docs/spec/results/conformance.json"
+      },
+      "cleanup": "docs/research/results/readonly-word-spans/cleanup.json",
+      "reader": "passed-selected-Chromium-readers",
+      "reader_evidence": "docs/research/results/readonly-word-spans/reader.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

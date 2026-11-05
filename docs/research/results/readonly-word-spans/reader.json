@@ -1,0 +1,176 @@
+{
+  "status": "passed-selected-Chromium-readers",
+  "source_revision": "122bed27952f9848b63f154dca33e9714ff219ac",
+  "engine": "Chromium via Playwright",
+  "version": "149.0.7827.55",
+  "word_span_layouts": 16,
+  "paired_spec_layouts": 16,
+  "exact_downloads": [
+    {
+      "url": "/docs/research/results/readonly-word-spans/source-baseline.json.gz",
+      "bytes": 14206
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/source-candidate.json.gz",
+      "bytes": 20684
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/runtime.json.gz",
+      "bytes": 92960
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/host.json.gz",
+      "bytes": 27625
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/tools.json.gz",
+      "bytes": 26091
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/mutations.json.gz",
+      "bytes": 27521
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/core-build.json",
+      "bytes": 820
+    },
+    {
+      "url": "/docs/research/results/readonly-word-spans/summary.json",
+      "bytes": 6691
+    }
+  ],
+  "routes": [
+    {
+      "route": "/docs/surface/tests/libraries/word-spans/README.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "light",
+      "h1": "Read-only word inputs",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/STATE.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "light",
+      "h1": "Resume Surface development",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/CORE_INTERFACE.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "light",
+      "h1": "Surface-to-Core interface",
+      "loaded": true
+    },
+    {
+      "route": "/docs/research/readonly-word-spans.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "light",
+      "h1": "Read-only word spans at the Surface boundary",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/tests/libraries/word-spans/README.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "light",
+      "h1": "Read-only word inputs",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/STATE.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "light",
+      "h1": "Resume Surface development",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/CORE_INTERFACE.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "light",
+      "h1": "Surface-to-Core interface",
+      "loaded": true
+    },
+    {
+      "route": "/docs/research/readonly-word-spans.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "light",
+      "h1": "Read-only word spans at the Surface boundary",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/tests/libraries/word-spans/README.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "dark",
+      "h1": "Read-only word inputs",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/STATE.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "dark",
+      "h1": "Resume Surface development",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/CORE_INTERFACE.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "dark",
+      "h1": "Surface-to-Core interface",
+      "loaded": true
+    },
+    {
+      "route": "/docs/research/readonly-word-spans.html",
+      "width": 375,
+      "scroll": 375,
+      "theme": "dark",
+      "h1": "Read-only word spans at the Surface boundary",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/tests/libraries/word-spans/README.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "dark",
+      "h1": "Read-only word inputs",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/STATE.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "dark",
+      "h1": "Resume Surface development",
+      "loaded": true
+    },
+    {
+      "route": "/docs/surface/CORE_INTERFACE.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "dark",
+      "h1": "Surface-to-Core interface",
+      "loaded": true
+    },
+    {
+      "route": "/docs/research/readonly-word-spans.html",
+      "width": 1440,
+      "scroll": 1440,
+      "theme": "dark",
+      "h1": "Read-only word spans at the Surface boundary",
+      "loaded": true
+    }
+  ],
+  "html_pages": 472,
+  "local_links_checked": 83749,
+  "earlier_reader_attempts": "Initial site omitted temporary .log.gz;structured build receipt fixes packaging. The first focused script retries also used an incorrectly adapted private download prefix;corrected private harness,not production content. Only this complete run is reader qualification.",
+  "limits": "Selected Chromium light/dark mobile/desktop layouts and spec reader/offline/keyboard/motion flows;static links and selected contrast checks;not complete WCAG or Safari audit."
+}

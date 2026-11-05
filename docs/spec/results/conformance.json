@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.79",
-  "contract_revision": 90,
+  "edition": "0.1-draft.81",
+  "contract_revision": 92,
   "passed": true,
-  "git_base": "4e4a53baaec42e241e08d076521e9d43d3e04a30",
-  "reviewed_core_revision": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
+  "git_base": "122bed27952f9848b63f154dca33e9714ff219ac",
+  "reviewed_core_revision": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -1672,9 +1672,9 @@
     "u64::MAX"
   ],
   "toolchains": {
-    "lean": "Lean (version 4.19.0, arm64-apple-darwin23.6.0, commit 6caaee842e94, Release)",
-    "c": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",

@@ -49,8 +49,11 @@ four failed receiver attempts. No compiler or Core semantic repair was required
 by those failures.
 
 Resume from `active_work.readonly_word_spans` in `PROGRESS.json`. The five
-full-flow gates are complete; finish paired conformance/readers, retire owned
-completed executables, commit/push with a verified board receipt and close #303.
+full-flow gates and paired conformance are complete (226 fixtures, 23 bounded
+inputs, 47 native storage programs and four Rust-host inputs). Owned completed
+executables are retired. Sixteen focused/eight exact downloads and sixteen
+paired reader layouts pass; the atlas checks 472 pages/83,749 links. Publish
+with a verified board receipt and close #303.
 Then continue the next independently specified Surface capability. Broader
 values/collections, general resources/concurrency, host records/traversal,
 production syntax and whole-agent minimum2x remain open. No performance,
