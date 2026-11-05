@@ -204,6 +204,7 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--correction-freeze', required=True)
+    parser.add_argument('--core-review-freeze', help='explicit later review of incoming Core guard compatibility')
     parser.add_argument('--artifacts', type=Path, required=True)
     args = parser.parse_args()
     out, lake = args.artifacts.resolve(), args.lake.resolve()
@@ -229,7 +230,8 @@ def main():
                     'surface/tests/cross_layer/processes.py']
     dependencies += [str((HERE/name).relative_to(ROOT)) for name in (
         'host-native.json', 'run_host.py', 'run_runtime.py', 'runtime-shapes.json',
-        'source-cases.json', 'host-boundary.json', 'provider.vive', 'effects.json', 'effect-corrections.json')]
+        'source-cases.json', 'host-boundary.json', 'provider.vive', 'effects.json', 'effect-corrections.json',
+        'host-core-review.json')]
 
     def unchanged():
         require(git('rev-parse', 'HEAD') == report['source_revision'], 'HEAD changed during host campaign')
@@ -258,7 +260,22 @@ def main():
         require(not git('diff', report['core_tools_built_from'], report['source_revision'], '--', 'core'),
                 'Core differs from recorded tool build')
         plan = json.loads((HERE/'host-native.json').read_text())
-        require(not git('diff', plan['reviewed_core'], report['source_revision'], '--', 'core/Vive', 'core/runtime'),
+        reviewed_core = plan['reviewed_core']
+        if args.core_review_freeze:
+            path = HERE/'host-core-review.json'
+            freeze = git('rev-parse', args.core_review_freeze)
+            require(subprocess.check_output(['git','show',freeze+':'+path.relative_to(ROOT).as_posix()],cwd=ROOT)
+                    == path.read_bytes(), 'changed explicit host Core review')
+            review = json.loads(path.read_text())
+            require(review['format']=='word-span-host-core-review-1' and
+                    review['from']==git('rev-parse', reviewed_core), 'host review base changed')
+            reviewed_core = git('rev-parse', review['reviewed_core'])
+            same(git('diff','--name-only',review['from'],reviewed_core,'--','core/Vive','core/runtime').splitlines(),
+                 review['changed_paths'], 'host review does not cover exact incoming Core delta')
+            for guard in review['unchanged_guard_paths']:
+                require(not git('diff',review['from'],reviewed_core,'--',guard), 'reviewed guard implementation changed')
+            report.update(core_guard_review=review, core_guard_review_freeze=freeze)
+        require(not git('diff', reviewed_core, report['source_revision'], '--', 'core/Vive', 'core/runtime'),
                 'Core implementation differs from reviewed invalid-input guard contract')
         freezes = [(HOST_FREEZE, ['host-native.json']), (plan['freezes']['host'], ['host-boundary.json','provider.vive']),
                    (plan['freezes']['source'], ['source-cases.json']), (plan['freezes']['effects'], ['effects.json']),
