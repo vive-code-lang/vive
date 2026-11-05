@@ -1,0 +1,9 @@
+module generic_nominal_target;
+domain Count=0..4;
+domain Done=0..0;
+resource Queue using finish;
+finish(take queue:Queue)->Result[Done,Done] = deque_drop[word];
+pub run(limit:Count)->Count {
+  for i in 0..limit {}
+  return 0;
+}

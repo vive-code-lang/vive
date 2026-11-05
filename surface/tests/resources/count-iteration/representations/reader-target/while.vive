@@ -1,0 +1,11 @@
+module explicit_reader_finalizer;
+domain Count=0..4;
+domain Done=0..0;
+domain Code=0..63;
+resource Reader using finalize;
+finalize(take reader:Reader)->Result[Done,Code] = close_reader;
+pub run(limit:Count)->Count {
+  i:Count:=0;
+  while i<limit { i=i+1; }
+  return 0;
+}

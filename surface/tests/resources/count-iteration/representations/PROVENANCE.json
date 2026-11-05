@@ -1,0 +1,61 @@
+{
+  "format": "count-resource-representation-provenance-1",
+  "reviewed_Source": "9c49a73937b407134d49b872149c1260254c9dca",
+  "reviewed_Core_default": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+  "authoring_checkout": "b75f5ba30825dffd0c6f1b43edbd35e8916e4072",
+  "exact_archives": [
+    {
+      "packet_path": "providers/reader.vive",
+      "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+      "source": "surface/tests/resources/loops/provider.vive",
+      "bytes": 1091,
+      "exact_git_blob": true
+    },
+    {
+      "packet_path": "preserved/vector.surface.vive",
+      "revision": "525d256600479f09bb41b2b527cafcc4966aa1c6",
+      "source": "surface/tests/collections/direct/candidate.surface.vive",
+      "bytes": 1962,
+      "exact_git_blob": true
+    },
+    {
+      "packet_path": "preserved/deque.surface.vive",
+      "revision": "449e6c1fcab7ea62aac4f9816c71b056620b2e60",
+      "source": "surface/tests/collections/direct/deque.surface.vive",
+      "bytes": 1462,
+      "exact_git_blob": true
+    }
+  ],
+  "authored_sources": [
+    "reader-target/candidate.vive",
+    "reader-target/while.vive",
+    "scalar-target/candidate.vive",
+    "scalar-target/while.vive",
+    "buffer-target/candidate.vive",
+    "buffer-target/while.vive",
+    "generic-nominal-target/candidate.vive",
+    "generic-nominal-target/while.vive"
+  ],
+  "composition": {
+    "target": "providers/reader-and-scalar.vive",
+    "prefix": "providers/reader.vive",
+    "suffix": "providers/scalar-append.vive.inc",
+    "exact_concatenation": true
+  },
+  "execution": "none",
+  "core_provider_git_references": [
+    {
+      "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+      "source": "core/std/owned_vector.vive",
+      "bytes": 5907,
+      "exact_git_blob": true
+    },
+    {
+      "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+      "source": "core/std/owned_deque.vive",
+      "bytes": 36807,
+      "exact_git_blob": true
+    }
+  ],
+  "provider_reference_policy": "Load the pinned provider in its original location with the complete import closure; no duplicate flat std archives are retained."
+}

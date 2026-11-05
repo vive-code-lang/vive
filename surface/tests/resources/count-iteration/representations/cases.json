@@ -1,0 +1,221 @@
+{
+  "format": "count-resource-representation-addendum-1",
+  "status": "authored-unrun-before-R1",
+  "authoring_checkout": "b75f5ba30825dffd0c6f1b43edbd35e8916e4072",
+  "reviewed_source": "9c49a73937b407134d49b872149c1260254c9dca",
+  "reviewed_Core_default": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+  "case_count": 4,
+  "cases": [
+    {
+      "id": "X1-explicit-ordinary-reader-finalizer",
+      "candidate": "reader-target/candidate.vive",
+      "control": "reader-target/while.vive",
+      "provider": {
+        "packet_path": "providers/reader.vive",
+        "source": "surface/tests/resources/loops/provider.vive",
+        "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d"
+      },
+      "old_scalar_only_count": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "classification": "narrow-resource-instance-profile-exclusion"
+      },
+      "while_prerequisite": {
+        "intended": "checked",
+        "status": "unrun",
+        "requires": [
+          "Actual checked Reader provider snapshot/admission",
+          "Selected close_reader has no type parameters and exactly one unborrowed ordinary Reader input consumed on both exits",
+          "Source check of unchanged explicit-target while control before any new R1 admission code"
+        ]
+      },
+      "selection": {
+        "Source_resource": "Reader",
+        "Source_finalizer": "finalize",
+        "typed_CoreTarget": "close_reader",
+        "type_arguments": [],
+        "representation_prediction": {
+          "kind": "nominal",
+          "name": "Reader",
+          "arguments": []
+        }
+      },
+      "reason": "Root locked all resource-role explicit CoreTarget instances out of initial R1, including a representation-compatible ordinary Reader. This is an intentional bounded scope refusal, not a missing/invalid provider or a custody violation."
+    },
+    {
+      "id": "X2-unused-scalar-target-stays-admitted",
+      "candidate": "scalar-target/candidate.vive",
+      "control": "scalar-target/while.vive",
+      "provider": {
+        "packet_path": "providers/reader-and-scalar.vive",
+        "prefix_seed": "surface/tests/resources/loops/provider.vive",
+        "prefix_revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+        "appended_source": "providers/scalar-append.vive.inc",
+        "append_status": "authored-unrun"
+      },
+      "old_scalar_only_count": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "checked",
+        "classification": "ordinary-resource-plus-scalar-CoreTarget"
+      },
+      "while_prerequisite": {
+        "intended": "checked",
+        "status": "unrun",
+        "requires": [
+          "Check the exact Reader prefix plus appended scalar proc as a complete actual provider",
+          "Check actual scalar_probe public monomorphic word-only declaration and both-exit fresh word shape",
+          "Check this while control and its unused typed prototype"
+        ]
+      },
+      "selection": {
+        "ordinary_resource_terminal": "close_reader",
+        "resource_terminal_CoreTarget": null,
+        "unused_scalar_prototype": "unused",
+        "typed_CoreTarget": "scalar_probe",
+        "type_arguments": [],
+        "parameters": [
+          [
+            "value",
+            "Count"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Count",
+            "Code"
+          ]
+        },
+        "expected_scalar_Core_formals": [
+          {
+            "name": "value",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "result",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true
+          }
+        ]
+      },
+      "reason": "Only the unused word-only prototype selects an explicit target. R1 must classify the role and retain its existing exact scalar binding checks; blanket rejection of fn.core_target would incorrectly refuse this source."
+    },
+    {
+      "id": "X3-selected-buffer-word-stays-excluded",
+      "candidate": "buffer-target/candidate.vive",
+      "control": "buffer-target/while.vive",
+      "provider": {
+        "path": "core/std/owned_vector.vive",
+        "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+        "source_seed": "surface/tests/collections/direct/candidate.surface.vive",
+        "source_seed_revision": "525d256600479f09bb41b2b527cafcc4966aa1c6",
+        "storage": "Immutable Git reference at original path; retain full import closure."
+      },
+      "old_scalar_only_count": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "classification": "narrow-resource-instance-profile-exclusion"
+      },
+      "while_prerequisite": {
+        "intended": "checked",
+        "status": "unrun",
+        "requires": [
+          "Use the real Core std provider at its pinned original import location/complete closure; archive is not an executable rebased copy",
+          "Confirm Vector<T> aliases buffer<T> and actual vector_drop[word] consumes buffer<word> on both exits",
+          "Check this minimal unused explicit-target while source separately from the larger preserved qualified fixture"
+        ]
+      },
+      "selection": {
+        "Source_resource": "Numbers",
+        "typed_CoreTarget": "vector_drop",
+        "type_arguments": [
+          "word"
+        ],
+        "representation_prediction": {
+          "kind": "buffer",
+          "element": {
+            "kind": "word"
+          }
+        }
+      },
+      "reason": "The existing generic vector instance is a real buffer<word> selection, not an ordinary nongeneric opaque nominal. The Source resource name does not determine its physical representation."
+    },
+    {
+      "id": "X4-selected-generic-nominal-stays-excluded",
+      "candidate": "generic-nominal-target/candidate.vive",
+      "control": "generic-nominal-target/while.vive",
+      "provider": {
+        "path": "core/std/owned_deque.vive",
+        "revision": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
+        "source_seed": "surface/tests/collections/direct/deque.surface.vive",
+        "source_seed_revision": "449e6c1fcab7ea62aac4f9816c71b056620b2e60",
+        "storage": "Immutable Git reference at original path; retain full import closure."
+      },
+      "old_scalar_only_count": {
+        "status": "rejected",
+        "code": "S_RESOURCE"
+      },
+      "intended_R1": {
+        "status": "rejected",
+        "code": "S_RESOURCE",
+        "classification": "narrow-resource-instance-profile-exclusion"
+      },
+      "while_prerequisite": {
+        "intended": "checked",
+        "status": "unrun",
+        "requires": [
+          "Use actual checked owned_deque provider at its pinned original import location/complete closure",
+          "Confirm selected deque_drop[word] consumes closed opaque Deque<word>, with no owner on either return",
+          "Check this minimal unused while source; do not substitute synthetic declaration metadata"
+        ]
+      },
+      "selection": {
+        "Source_resource": "Queue",
+        "typed_CoreTarget": "deque_drop",
+        "type_arguments": [
+          "word"
+        ],
+        "representation_prediction": {
+          "kind": "nominal",
+          "name": "Deque",
+          "arguments": [
+            {
+              "kind": "word"
+            }
+          ]
+        }
+      },
+      "reason": "A closed generic nominal instance remains an explicit resource target and stays outside narrow R1 even when unanchored. Existing collection instance support outside count composition is unchanged."
+    }
+  ],
+  "native_execution": false,
+  "Reference_execution": false,
+  "result_receipts": [],
+  "tokenizer_execution": false,
+  "admission_decision": "Root review: initial R1 excludes resource-role explicit CoreTarget instances. Existing scalar-only CoreTarget prototypes remain eligible, subject to their ordinary checked binding.",
+  "typed_target_syntax": "A private typed prototype uses = target; or = target[word];, not the separate provider forwarding spelling core.target(...).",
+  "cohort_relationship": "Separate representation cohort; original69runtime/36refusals and preheader6runtime/6refusals remain unchanged.",
+  "deferred": [
+    "Anchored/paired/host-owned/constructible/finite-domain families and explicit owning transitions need their own real provider cohort before any expansion.",
+    "No new selection or native support is claimed from the preserved collection fixtures; historical qualification and this new minimal while prerequisite stay separately labeled."
+  ]
+}

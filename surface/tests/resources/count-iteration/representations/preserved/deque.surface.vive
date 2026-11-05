@@ -1,0 +1,41 @@
+module fifo;
+domain Count = 0..3;
+domain Item = 0..63;
+domain Pair = 0..4095;
+domain Small = 0..3;
+domain Done = 0..0;
+domain Failure = 0..0;
+resource Queue using finish;
+open(cap:Count) -> Result[Queue,Failure] = deque_init[word];
+push(edit queue:Queue, item:Item) -> Result[Done,Failure] = deque_push_back[word];
+pop(edit queue:Queue) -> Result[Item,Failure] = deque_pop_front[word];
+finish(take queue:Queue) -> Result[Done,Done] = deque_drop[word];
+
+pub run(cap:Count, first:Item, second:Item, guard:Bool) -> Result[Pair,Failure] {
+    match open(cap) {
+        Err(_) => { return Err(0); }
+        Ok(queue) => {
+            match push(queue,first) {
+                Err(_) => { closed := finish(queue); return Err(0); }
+                Ok(_) => {}
+            }
+            match push(queue,second) {
+                Err(_) => { closed := finish(queue); return Err(0); }
+                Ok(_) => {}
+            }
+            if guard { checked := Small(first); }
+            match pop(queue) {
+                Err(_) => { closed := finish(queue); return Err(0); }
+                Ok(a) => {
+                    match pop(queue) {
+                        Err(_) => { closed := finish(queue); return Err(0); }
+                        Ok(b) => {
+                            closed := finish(queue);
+                            return Ok(Pair(a) + 64 * Pair(b));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

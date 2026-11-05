@@ -1,0 +1,11 @@
+module scalar_target_with_reader;
+domain Count=0..4;
+domain Done=0..0;
+domain Code=0..63;
+resource Reader using close_reader;
+close_reader(take reader:Reader)->Result[Done,Code];
+unused(value:Count)->Result[Count,Code] = scalar_probe;
+pub run(limit:Count)->Count {
+  for i in 0..limit {}
+  return 0;
+}

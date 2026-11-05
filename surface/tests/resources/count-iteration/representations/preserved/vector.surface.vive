@@ -1,0 +1,56 @@
+module vector;
+domain Count = 0..17;
+domain Item = 0..63;
+domain Total = 0..1071;
+domain Small = 0..3;
+domain Done = 0..0;
+domain Refused = 0..0;
+domain Empty = 0..0;
+resource Numbers using release;
+acquire(cap:Count) -> Result[Numbers,Refused] = vector_init[word];
+push(edit numbers:Numbers, item:Item) -> Result[Done,Refused] = vector_push[word];
+pop(edit numbers:Numbers) -> Result[Item,Empty] = vector_pop[word];
+release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];
+sum Report {
+    Complete(Total,Item,Count), OpenRefused,
+    PushRefused(Total,Item,Count), ReleaseRefused(Total,Item,Count)
+}
+
+pub run(count:Count, seed:Item, capacity:Count, guard:Bool) -> Report {
+    match acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            pushed:Count := 0;
+            refused := false;
+            while pushed < count {
+                value := seed + Item(pushed);
+                match push(numbers,value) {
+                    Ok(_) => { pushed = pushed + 1; }
+                    Err(_) => { refused = true; break; }
+                }
+            }
+            if guard { checked := Small(seed); }
+            total:Total := 0;
+            first:Item := 0;
+            drained:Count := 0;
+            while true {
+                match pop(numbers) {
+                    Ok(value) => {
+                        if drained == 0 { first = value; }
+                        total = total + Total(value);
+                        drained = drained + 1;
+                    }
+                    Err(_) => { break; }
+                }
+            }
+            closed := release(numbers);
+            match closed {
+                Ok(_) => {
+                    if refused { return PushRefused(total,first,drained); }
+                    return Complete(total,first,drained);
+                }
+                Err(_) => { return ReleaseRefused(total,first,drained); }
+            }
+        }
+    }
+}

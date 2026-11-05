@@ -1,0 +1,26 @@
+{
+  "format": "count-resource-representation-static-review-1",
+  "status": "passed-file-provenance-bookkeeping-only",
+  "cases": 4,
+  "intended_Source_admissions": 1,
+  "intended_R1_S_RESOURCE_refusals": 3,
+  "unrun_while_prerequisites": 4,
+  "checks": [
+    "Three preserved provider/client files equal their named Git blobs; two Core provider bodies were reviewed at the exact retained Git references.",
+    "Reader-plus-scalar provider is exact Reader prefix plus only the separately authored scalar appendix.",
+    "All four candidate/control headers are byte-identical within their pair, with a count loop versus while body and the same scalar return.",
+    "Provider text records Vector<T> as a buffer alias and Deque<T> as a generic nominal; real vector_drop/deque_drop signatures consume their owner on both exits.",
+    "JSON parses, IDs are unique and no result receipt is present."
+  ],
+  "execution": {
+    "Source_parser": false,
+    "Source_compiler": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false
+  },
+  "limits": "No actual provider admission, Source check, API projection, behavior or backend result has been obtained. Intended old/new statuses and physical types are reviewed design predictions, not observed tool output.",
+  "root_integration": "Removed two redundant flat std copies before freeze; exact Git references and intended cases are unchanged."
+}

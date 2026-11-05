@@ -1,0 +1,10 @@
+module buffer_target;
+domain Count=0..4;
+domain Done=0..0;
+resource Numbers using release;
+release(take numbers:Numbers)->Result[Done,Done] = vector_drop[word];
+pub run(limit:Count)->Count {
+  i:Count:=0;
+  while i<limit { i=i+1; }
+  return 0;
+}
