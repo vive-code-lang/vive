@@ -587,7 +587,9 @@ def main(argv=None):
 
     def save():
         target = out / 'report.tmp'
-        target.write_text(norm(json.dumps(report, indent=2)) + '\n')
+        # Frequent atomic checkpoints use the C JSON encoder. Indentation made
+        # repeated serialization dominate the replay; decoded evidence is equal.
+        target.write_text(norm(json.dumps(report, separators=(',', ':'))) + '\n')
         target.replace(out / 'report.json')
 
     def git(*arguments):
