@@ -1,0 +1,76 @@
+{
+  "format": "surface-count-resource-cost-design-1",
+  "status": "selected-design-no-new-control-or-count",
+  "base_fixture_revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+  "primary_task": {
+    "name": "complete-existing-two-export-module",
+    "entries": [
+      "run",
+      "early"
+    ],
+    "source_pruning": "none",
+    "case_ids": [
+      "zero-iterations",
+      "three-reads",
+      "continue-preserves-reader",
+      "break-preserves-reader",
+      "helper-early-return",
+      "eof-zero-after-one-read",
+      "read-error-zero",
+      "read-and-close-errors",
+      "close-error-zero",
+      "body-trap-third-read",
+      "condition-trap-before-read",
+      "zero-iterations-short-circuit-condition",
+      "checked-condition-and-body",
+      "invalid-read-payload",
+      "trap-with-close-refusal",
+      "acquisition-error-zero",
+      "caller-early-return",
+      "zero-exit-retains-trap-cleanup",
+      "zero-exit-normal-cleanup",
+      "zero-exit-cleanup-refuses"
+    ]
+  },
+  "secondary_task_status": "deferred-separate-freeze-required",
+  "guarantee_boundary": "Finite fully guarded word protocol and matched opaque-resource custody; static nominal/refinement and immutable-index differences remain explicit. Not full matched-guarantee or minimum2x acceptance.",
+  "semantic_inputs": [
+    {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "git_blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7",
+      "current_working_bytes_equal_frozen": true
+    },
+    {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/legacy/observations.json",
+      "git_blob": "67ba62f24f583bbd9a7b27e1267d57ea58308568",
+      "current_working_bytes_equal_frozen": true
+    },
+    {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/cases.json",
+      "git_blob": "f31a4f4d8bafbb83f95a11644d97cea7f9c92921",
+      "current_working_bytes_equal_frozen": true
+    },
+    {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/while.vive",
+      "git_blob": "4b76e7c676293acfa9fc83e3d1d1b5219c6bcd7f",
+      "current_working_bytes_equal_frozen": true
+    },
+    {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "git_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "current_working_bytes_equal_frozen": true
+    }
+  ],
+  "existing_qualification": {
+    "primary": "docs/research/results/surface-count-resource/runtime-summary.json",
+    "normal_tools": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+  },
+  "new_manual_Core": null,
+  "new_informed_literal_freeze": null,
+  "counts": null
+}
