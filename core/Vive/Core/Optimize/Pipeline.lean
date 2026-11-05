@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Options
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
 import Vive.Core.Optimize.Initialization
@@ -35,7 +36,18 @@ def BoundsAt.admits (b : BoundsAt) : Body → Bool
   | .guarded => b.guarded
   | .full => b.full
 
+inductive LocalBound where
+  | unknown | simplified | preflight | range | window
+  deriving BEq, Inhabited
+
+structure Inspection (p : CheckedProc) where
+  localProof : Array LocalBound
+  differences : GapPlan.Plan p
+  loopEntries : Array Nat
+
 structure Procedure extends CallBounds.Worker where
+  loopLowering : Bool := true
+  inspection : Option (Inspection proc) := none
   caseDecisions : Array (Option Bool) := #[]
   bitDemand : BitDemand.Plan := {}
   callContext : Option ContextCalls.Choice := none
@@ -57,25 +69,30 @@ def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool
 private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : Loops.EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared)
     (wordInputs : Loops.Inputs) (demands : Std.HashMap String BitDemand.Plan)
-    (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Array Bool) : Procedure := Id.run do
+    (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Array Bool) (options : Options) : Procedure := Id.run do
   let p := w.proc
   let narrow := WordNarrow.select graph p
   let cursors := CursorBounds.select p
   let groups := FixedGroups.Preflight.analyze p
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity graph p
   let window := Window.select p
-  let localBounds : Array BoundsAt := p.code.mapIdx fun pc ins => Id.run do
-    let some a := Access.atInstr ins | return ({} : BoundsAt)
+  let ranged := fun hot pc (a : Access) => a.width == 1 && w.ranges.admits hot pc a.owner a.index
+  let localProof := fun pc (a : Access) => Id.run do
+    if base[pc]?.getD false then return LocalBound.simplified
     let grouped := a.kind == .bytes && arity && (match a.index with
       | .reg i => groups.any (·.admits pc a.owner i a.width)
       | .lit _ => false)
-    let ranged := fun hot => a.width == 1 && w.ranges.admits hot pc a.owner a.index
-    let plain := base[pc]?.getD false || grouped || ranged false ||
-      (a.width == 1 && window.any (·.admits pc a.owner a.index))
-    let guarded := plain || ranged true
+    if grouped then return .preflight
+    if ranged false pc a then return .range
+    if a.width == 1 && window.any (·.admits pc a.owner a.index) then return .window
+    return .unknown
+  let localBounds : Array BoundsAt := p.code.mapIdx fun pc ins => Id.run do
+    let some a := Access.atInstr ins | return ({} : BoundsAt)
+    let plain := localProof pc a != .unknown
+    let guarded := plain || ranged true pc a
     let full := guarded || ((ins matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index))
     return ⟨plain,guarded,full⟩
-  let gaps := GapPlan.planAccesses p fun pc => localBounds[pc]!.ordinary
+  let gaps := if options.differenceBounds then GapPlan.planAccesses p (fun pc => localBounds[pc]!.ordinary) else {}
   let bounds := if gaps.certificates.isEmpty then localBounds else localBounds.mapIdx fun pc b =>
     if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then ⟨true,true,true⟩ else b
   let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
@@ -91,7 +108,8 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, caseDecisions := Variants.decisions graph.records p, bitDemand := demands.getD p.decl.name {},
+    toWorker := w, loopLowering := options.loopLowering,
+    inspection := if options.inspect then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand := demands.getD p.decl.name {},
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,
     loops,
@@ -101,21 +119,42 @@ structure Program extends CallPlan where
   inputs : InputPlan
   procedures : List Procedure
 
-/-- Optimize every concrete Core body at its original checked PCs. Frame and
-    target choices consume this result after the interprocedural facts close. -/
-def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) : Result Program := do
-  let retained := if graph.procs.any (fun q => q.code.any fun i => i matches .step (.call ..) ..)
-    then InputPlan.analyze graph else {}
+def retainedInputs (graph : Checked) : InputPlan :=
+  if graph.procs.any (fun q => q.code.any (fun i => i matches .step (.call ..) ..)) then InputPlan.analyze graph else {}
+
+def rewriteBorrows (q : CheckedProc) (inputs : InputPlan) (o : Options) :=
+  if o.borrows then Borrows.lower q inputs else q
+
+def rewriteConstants (q : CheckedProc) (inputs : InputPlan) (o : Options) :=
+  if o.constants then constants q inputs else q
+
+def rewriteAccesses (q : CheckedProc) (inputs : InputPlan) (o : Options) : Result (CheckedProc × Array Bool) := do
+  if o.accesses then simplifyAccesses q inputs else return (← prune q,#[])
+
+structure CallStage where
+  called : CallPlan
+  choices : Std.HashMap String ContextCalls.Choice
+  bounds : Std.HashMap String (Array Bool)
+
+def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options : Options) : Result CallStage := do
+  let retained := retainedInputs graph
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
-    let (p,b) ← simplifyAccesses (constants (Borrows.lower q retained) retained) retained
+    let (p,b) ← rewriteAccesses (rewriteConstants (rewriteBorrows q retained options) retained options) retained options
     procs := procs.push p
     bounds := bounds.insert p.decl.name b
-  let specialized := ContextCalls.prepare {graph with procs := procs.toList} root retained
+  let rewritten := {graph with procs := procs.toList}
+  let specialized := if options.contexts then ContextCalls.prepare rewritten root retained else ⟨rewritten,{}⟩
   for (name,c) in specialized.choices do
     if name != c.source then bounds := bounds.insert name (bounds.get! c.source)
   let called ← calls specialized.graph root freshBanks
+  return ⟨called,specialized.choices,bounds⟩
+
+/-- Optimize every concrete Core body at its original checked PCs. Frame and
+    target choices consume this result after the interprocedural facts close. -/
+def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {}) : Result Program := do
+  let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options
   let inputs := InputPlan.analyze called.graph
   let effects := Loops.EffectPlan.build called.graph inputs
   let workers := (CallBounds.plan called.graph).map fun w =>
@@ -128,9 +167,9 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let storage := Thunk.mk fun _ => Loops.Storage.prepare called.graph root effects bounds
   let byName := Thunk.mk fun _ => called.graph.proceduresByName
   let procedures := workers.map fun ⟨w,info⟩ =>
-    plan called.graph byName inputs effects storage wordInputs demands w info (bounds.get! w.proc.decl.name)
+    plan called.graph byName inputs effects storage wordInputs demands w info (bounds.get! w.proc.decl.name) options
   let procedures := procedures.map fun w =>
-    {w with callContext := specialized.choices[w.proc.decl.name]?}
+    {w with callContext := choices[w.proc.decl.name]?}
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
     let policies := policy.getD w.proc.decl.name {}
     {w with loops := {w.loops with policies}}
