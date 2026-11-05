@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.82 - field places, variants and checked byte windows
+
+Core checks field occupancy and last-use loans on each edge. Named variants support immediate dispatch and stored ownership. Structural copy and forget duties participate in generic inference. Byte windows can return with their backing and retain proven extents. Surface binds visible provider cases, including owning payloads, through its existing normal tools.
+
+Collection callers can match `btree_set_replace` and `map_entry` directly. Replace calls to the former B-tree flag decoder with an exhaustive match. Exported scalar and read-only word-span contracts retain their established signatures. [Core examples](../../core/tests/integration/place_values/) · [Surface examples](../../surface/tests/libraries/variant-results/)
+
 ## 0.1-draft.81 - read-only word-span development connector
 
 S-LIBRARY-004 adds explicit unshadowed `view input:Words` to the local normal
@@ -1933,3 +1939,5 @@ Interface review at `460ef0c327f0155e24c9d2eb1840755384836c36`: Reviewed shared 
 Interface review at `519933ba89830c9c428f4ff6e5cf67a7a9675f9e`: Reviewed VC-007, VC-008 and VC-019 for inferred predicates, worker refusals, exact dispatch and source declaration queries. Surface retains its concrete calling convention.
 
 Interface review at `4f3123a1fca496732547c0f283c8ba7db902e6f7`: Reviewed shared-borrow lowering3599b2de7: source ref.local/ref.field resolution, loan-origin checks, value-at-place Reference reads, borrowed-use optimizer and native projections preserve VC-002/005/013/016 and existing Surface span/byte signatures. Incoming shared references pass their pointer by value; public C entry admission and runtime span guards are unchanged. Added Optimize/Borrows to the reviewed inventory. Finite conformance and fresh Surface qualification remain separate evidence.
+
+Interface review at `19c22c64f69e18d2a05ac0156e7523279ef54b34`: Reviewed place occupancy and last-use loans, named alternatives and their active payloads, static type-use and key-policy selection, checked byte-window roots and extents, both native emitters and the Surface provider binding.
