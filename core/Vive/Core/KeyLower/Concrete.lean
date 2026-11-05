@@ -18,10 +18,6 @@ private def freshPrefix (entry : String) : String := Id.run do
   while entry.startsWith stem do stem := stem ++ "_"
   return stem
 
-private def kindName : Keys.Kind → String
-  | .foldRef => "fold_ref" | .hashRef => "hash_ref"
-  | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
-
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
     (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
   let stem := freshPrefix entry
@@ -29,7 +25,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let types := (requests.map Prod.snd).eraseDups
-  let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
+  let keyName := fun kind t => stem ++ Keys.Kind.name kind ++ "_" ++ toString (types.idxOf t)
   let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
   let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
   -- Each cloned call already names its checked target. Its fresh concrete

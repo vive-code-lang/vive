@@ -11,10 +11,9 @@ open KeyLower (keyOperand? concreteInstances sourceGraph?)
 private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
   if seen.contains (kind,t) then return seen
-  let found ← match kind with
-    | .hash => request p seen .fold t
-    | .hashRef => request p seen .foldRef t
-    | _ => match t with
+  let found ← match kind.borrowed? with
+    | some read => request p seen read t
+    | none => if kind == .hashRef then request p seen .foldRef t else match t with
       | .word | .octet | .owner => pure seen
       | .named name args => do
         let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"

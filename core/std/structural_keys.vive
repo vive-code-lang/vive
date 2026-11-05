@@ -7,30 +7,17 @@ proc fold_word in key:word state:word ok key state err key state
 end
 
 proc fold_owner in key:owner state:word ok key state err key state
-  locals count:word index:word item:word
-  owner.len count key
-  xor state state count
-  mul state state 1099511628211
-  set index 0
-loop:
-  lt index count -> body done
-body:
-  owner.load item key index else broken
-  xor state state item
-  mul state state 1099511628211
-  add index index 1
-  jump loop
-done:
+  locals view:ref<owner>
+  ref.local view key
+  call fold_ref_owner view state ?
   return ok
-broken:
-  fault
 end
 
 # Borrowed folds emit the same word stream as owning folds. Owner length
 # precedes its elements, including for an empty owner.
 proc fold_ref_word in key:ref<word> state:word ok = err =
   locals value:word
-  ref.word value key
+  dup value key
   xor state state value
   mul state state 1099511628211
   return ok
@@ -61,27 +48,13 @@ different:
 end
 
 proc equal_owner in left:owner right:owner ok left right err left right
-  locals leftLen:word rightLen:word index:word leftWord:word rightWord:word
-  owner.len leftLen left
-  owner.len rightLen right
-  eq leftLen rightLen -> start different
-start:
-  set index 0
-loop:
-  lt index leftLen -> body same
-body:
-  owner.load leftWord left index else broken
-  owner.load rightWord right index else broken
-  eq leftWord rightWord -> next different
-next:
-  add index index 1
-  jump loop
-same:
+  locals a:ref<owner> b:ref<owner> same:word
+  ref.local a left
+  ref.local b right
+  set same 0
+  call equal_ref_owner a b same ?
+  eq same 1 ?
   return ok
-different:
-  return err
-broken:
-  fault
 end
 
 proc hash_seed in result:word ok result err result
@@ -103,12 +76,11 @@ proc hash_finish in result:word ok result err result
   return ok
 end
 
-# Both hash modes call these stages in order. The compiler binds fold_word
-# to the owning or borrowed fold for the concrete key type.
-private proc structural_hash_pipeline in key:word result:word ok = err =
+# A key stays borrowed from the seed through the final mix.
+private proc structural_hash_pipeline in key:ref<word> result:word ok = err =
   call hash_seed result -> fold fold
 fold:
-  call fold_word key result -> finish finish
+  call fold_ref_word key result -> finish finish
 finish:
   call hash_finish result -> done done
 done:
@@ -132,7 +104,7 @@ end
 
 proc fold_ref_u8 in key:ref<u8> state:word ok = err =
   locals byte:u8 value:word
-  ref.u8 byte key
+  dup byte key
   u8.to_word value byte
   call fold_word value state ?
   return ok
@@ -156,8 +128,8 @@ end
 
 proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
   locals x:u8 y:u8 a:word b:word
-  ref.u8 x left
-  ref.u8 y right
+  dup x left
+  dup y right
   u8.to_word a x
   u8.to_word b y
   call equal_word a b -> same different
@@ -171,8 +143,8 @@ end
 
 proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
   locals x:u8 y:u8 a:word b:word
-  ref.u8 x left
-  ref.u8 y right
+  dup x left
+  dup y right
   u8.to_word a x
   u8.to_word b y
   call compare_word a b order ?
@@ -182,8 +154,8 @@ end
 # Equality can reject different lengths before reading either owner.
 proc equal_ref_word in left:ref<word> right:ref<word> order:word ok = err =
   locals a:word b:word
-  ref.word a left
-  ref.word b right
+  dup a left
+  dup b right
   select.eq order a b 1 0
   return ok
 end
@@ -211,8 +183,8 @@ end
 
 proc compare_ref_word in left:ref<word> right:ref<word> order:word ok = err =
   locals a:word b:word
-  ref.word a left
-  ref.word b right
+  dup a left
+  dup b right
   value.cmp order a b
   return ok
 end
@@ -240,30 +212,9 @@ lengths:
 end
 
 proc compare_owner in left:owner right:owner order:word ok = err =
-  locals n:word m:word i:word a:word b:word end:word
-  owner.len n left
-  owner.len m right
-  set end n
-  lt m n -> shorter start
-shorter:
-  set end m
-start:
-  set i 0
-loop:
-  lt i end -> words length
-words:
-  owner.load a left i else broken
-  owner.load b right i else broken
-  eq a b -> next different
-next:
-  add i i 1
-  jump loop
-different:
-  value.cmp order a b
+  locals a:ref<owner> b:ref<owner>
+  ref.local a left
+  ref.local b right
+  call compare_ref_owner a b order ?
   return ok
-length:
-  value.cmp order n m
-  return ok
-broken:
-  fault
 end

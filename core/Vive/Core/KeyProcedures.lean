@@ -49,182 +49,65 @@ private partial def includeHelper (library : Program) (seen : List Proc) (callee
   let p ← template library callee
   (callees p).foldlM (includeHelper library) (p :: seen)
 
-private def specialize (source : Proc) (kind : Kind) (ty : Ty) (origin : String)
-    (name : Kind → Ty → String) : Proc :=
-  { source with
-    name := name kind ty
-    origin := origin
-    isPrivate := false }
+private def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc := Id.run do
+  let hashing := kind == .hash
+  let testing := kind == .equal
+  let operands := if hashing then ["key"] else ["left","right"]
+  let views := operands.map (· ++ "Ref")
+  let result := if hashing then "state" else "order"
+  let output := slot result .word (!testing)
+  let args := operands.map (slot · ty true) ++ (if testing then [] else [output])
+  let locals := views.map (slot · (.ref ty)) ++ (if testing then [output] else [])
+  let borrow := (views.zip operands).map fun (dst,src) => ["ref.local",dst,src]
+  let body := borrow ++ (if testing then [["set",result,"1"]] else []) ++
+    [call (name read ty) (views ++ [result]) "refused"] ++ (if testing then [["eq",result,"1","else","refused"]] else [])
+  return procedure (name kind ty) "" args locals (args.map (·.name))
+    [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
-private def record (records : List Record) (ty : Ty) (ordered := false) : Result (String × List Field) := do
-  let .named name args := ty | throw s!"not a structural key record: {ty.spelling}"
-  let some r := records.find? (·.name == name) | throw s!"unknown key record '{name}'"
-  return (r.origin, if ordered then r.orderFieldsAt args else r.fieldsAt args)
+private def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
+    (name : Kind → Ty → String) : Proc := Id.run do
+  let folding := kind == .foldRef
+  let operands := if folding then ["key"] else ["left","right"]
+  let result := if folding then "state" else "order"
+  let ty := Ty.named r.name ts
+  let args := operands.map (slot · (.ref ty) true) ++ [slot result .word true]
+  let fields := if kind == .compareRef then r.orderFieldsAt ts else r.fieldsAt ts
+  let initial := if folding then [] else [["set",result,"1"]]
+  let lines := initial ++ fields.flatMap fun field =>
+    let places := operands.map fun n => n ++ "." ++ field.name
+    call (name kind field.ty) (places ++ [result]) "done" ::
+      (if folding then [] else [["eq",result,"1","else","done"]])
+  return procedure (name kind ty) r.origin args [] (args.map (·.name))
+    [("entry",lines),("done",[["return","ok"]])]
 
-private def fold (library : Program) (records : List Record) (ty : Ty)
-    (name : Kind → Ty → String) : Result Proc := do
-  let args := [slot "key" ty true, slot "state" .word true]
-  let returns := ["key", "state"]
-  match ty with
-  | .word =>
-    return specialize (← template library "fold_word") .fold ty "" name
-  | .owner =>
-    return specialize (← template library "fold_owner") .fold ty "" name
-  | .named .. =>
-    let (origin, fields) ← record records ty
-    let locals := fields.zipIdx.map fun (f, i) => slot s!"field{i}" f.ty
-    let names := locals.map (·.name)
-    let calls := (fields.zip names).map fun (f, localName) =>
-      call (name .fold f.ty) [localName, "state"] "fault"
-    return procedure (name .fold ty) origin args locals returns [
-      ("entry", [["unpack", "key"] ++ names] ++ calls ++
-        [["pack", "key"] ++ names, ["return", "ok"]]),
-      ("fault", [["fault"]])]
-  | _ => throw s!"not a structural key type: {ty.spelling}"
-
-private def hash (recipe : Proc) (helperName : String → String) (origin : String) (ty : Ty)
-    (borrowed : Bool) (name : Kind → Ty → String) : Result Proc := do
-  let kind := if borrowed then Kind.hashRef else .hash
-  let foldKind := if borrowed then Kind.foldRef else .fold
-  let p := specialize recipe kind ty origin name
-  let p := {p with args := p.args.modify 0 fun key => {key with ty := if borrowed then .ref ty else ty}}
-  -- A read-only hash is total. An owned traversal faults if a stage refuses its key.
-  let fault := "hash refusal"  -- A source label is one token.
-  let p ← bindCalls p fun callee operands => do
-    let target := if callee == "fold_word" then name foldKind ty else helperName callee
-    let (args, exits) := operands.span (· != "->")
-    let ["->", yes, no] := exits | throw "a structural hash stage must name both exits"
-    return target :: args ++ ["->", yes, if borrowed then no else fault]
-  if borrowed then return p
-  return {p with
-    labels := p.labels ++ [(fault, p.body.size)]
-    body := p.body.push {location := p.location, words := ["fault"]}}
-
-private def foldRef (library : Program) (records : List Record) (ty : Ty)
-    (name : Kind → Ty → String) : Result Proc := do
-  match ty with
-  | .word => return specialize (← template library "fold_ref_word") .foldRef ty "" name
-  | .owner => return specialize (← template library "fold_ref_owner") .foldRef ty "" name
-  | .named .. =>
-    let (origin, fields) ← record records ty
-    let mut locals := []
-    let mut blocks := []
-    for (f, i) in fields.zipIdx do
-      let field := s!"field{i}"
-      let release := s!"release{i}"
-      locals := locals ++ [slot field (.ref f.ty)]
-      blocks := blocks ++ [(s!"read{i}", [["ref.field", field, "key", f.name],
-        ["call", name .foldRef f.ty, field, "state", "->", release, release]]),
-        (release, [["drop", field]])]
-    return procedure (name .foldRef ty) origin [slot "key" (.ref ty) true, slot "state" .word true]
-      locals ["key", "state"] (blocks ++ [("done", [["return", "ok"]])])
-  | _ => throw s!"not a structural key type: {ty.spelling}"
-
-private def equal (library : Program) (records : List Record) (ty : Ty)
-    (name : Kind → Ty → String) : Result Proc := do
-  let args := [slot "left" ty true, slot "right" ty true]
-  let returns := ["left", "right"]
-  match ty with
-  | .word =>
-    return specialize (← template library "equal_word") .equal ty "" name
-  | .owner =>
-    return specialize (← template library "equal_owner") .equal ty "" name
-  | .named .. =>
-    let (origin, fields) ← record records ty
-    let left := fields.zipIdx.map fun (f, i) => slot s!"left{i}" f.ty
-    let right := fields.zipIdx.map fun (f, i) => slot s!"right{i}" f.ty
-    let leftNames := left.map (·.name)
-    let rightNames := right.map (·.name)
-    let restore := [["pack", "left"] ++ leftNames, ["pack", "right"] ++ rightNames]
-    let calls := ((fields.zip leftNames).zip rightNames).map fun ((f, a), b) =>
-      call (name .equal f.ty) [a, b] "different"
-    return procedure (name .equal ty) origin args (left ++ right) returns [
-      ("entry", [["unpack", "left"] ++ leftNames, ["unpack", "right"] ++ rightNames] ++
-        calls ++ restore ++ [["return", "ok"]]),
-      ("different", restore ++ [["return", "err"]])]
-  | _ => throw s!"not a structural key type: {ty.spelling}"
-
-private def compareKeys (library : Program) (records : List Record) (ty : Ty)
-    (name : Kind → Ty → String) : Result Proc := do
-  match ty with
-  | .word => return specialize (← template library "compare_word") .compare ty "" name
-  | .owner => return specialize (← template library "compare_owner") .compare ty "" name
-  | .named .. =>
-    let (origin, fields) ← record records ty
-    let args := [slot "left" ty true, slot "right" ty true, slot "order" .word true]
-    let left := fields.zipIdx.map fun (f,i) => slot s!"left{i}" f.ty
-    let right := fields.zipIdx.map fun (f,i) => slot s!"right{i}" f.ty
-    let leftNames := left.map (·.name)
-    let rightNames := right.map (·.name)
-    let mut body := [["unpack", "left"] ++ leftNames, ["unpack", "right"] ++ rightNames, ["set", "order", "1"]]
-    for ((f, a), b) in (fields.zip leftNames).zip rightNames do
-      body := body ++ [call (name .compare f.ty) [a, b, "order"] "fault", ["eq", "order", "1", "else", "done"]]
-    return procedure (name .compare ty) origin args (left ++ right) ["left", "right", "order"] [
-      ("entry", body), ("done", [["pack", "left"] ++ leftNames, ["pack", "right"] ++ rightNames, ["return", "ok"]]),
-      ("fault", [["fault"]])]
-  | _ => throw s!"not a structural key type: {ty.spelling}"
-
-private def relateRefs (library : Program) (records : List Record) (relation : RefRelation) (ty : Ty)
-    (name : Kind → Ty → String) : Result Proc := do
-  let kind := Kind.ofRef relation
-  let stem := if relation == .equal then "equal_ref_" else "compare_ref_"
-  match ty with
-  | .word => return specialize (← template library (stem ++ "word")) kind ty "" name
-  | .owner => return specialize (← template library (stem ++ "owner")) kind ty "" name
-  | .named .. =>
-    let (origin, fields) ← record records ty (relation == .compare)
-    let args := [slot "left" (.ref ty) true, slot "right" (.ref ty) true, slot "order" .word true]
-    let mut blocks : List Block := [("entry", [["set", "order", "1"]])]
-    let mut locals := []
-    for (f,i) in fields.zipIdx do
-      let a := s!"a{i}"; let b := s!"b{i}"; let release := s!"release{i}"
-      locals := locals ++ [slot a (.ref f.ty), slot b (.ref f.ty)]
-      blocks := blocks ++ [(s!"field{i}", [["ref.field", a, "left", f.name], ["ref.field", b, "right", f.name],
-        ["call", name kind f.ty, a, b, "order", "->", release, release]]),
-        (release, [["drop", b], ["drop", a], ["eq", "order", "1", "else", "done"]])]
-    return procedure (name kind ty) origin args locals ["left", "right", "order"]
-      (blocks ++ [("done", [["return", "ok"]])])
-  | _ => throw s!"not a structural key type: {ty.spelling}"
-
-/-- Octet recipes widen their operands before reusing the checked word
-    operations. Hash initialization and finalization remain shared. -/
-private def octetRecipe : Kind → Option String
-  | .fold => some "fold_u8" | .foldRef => some "fold_ref_u8"
-  | .equal => some "equal_u8" | .compare => some "compare_u8"
-  | .equalRef => some "equal_ref_u8" | .compareRef => some "compare_ref_u8"
-  | _ => none
-
-private def generateFrom (library : Thunk (Result Program)) (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
+private def generateFrom (library : Thunk (Result Program)) (records : List Record)
+    (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
   if requests.isEmpty then return []
   let library ← library.get
-  let pipeline := template library "structural_hash_pipeline"
-  let entries ← requests.mapM fun (kind,t) => do
-    if t == .octet then
-      if let some recipe := octetRecipe kind then
-        let src ← template library recipe
-        let atom := specialize src kind t "" name
-        let bound ← bindCalls atom fun callee operands => pure (helperName callee :: operands)
-        return (bound, callees src)
-    let proc ← match kind with
-    | .hash | .hashRef =>
-      let origin ← match t with | .named .. => pure (← record records t).1 | _ => pure ""
-      hash (← pipeline) helperName origin t (kind == .hashRef) name
-    | .fold => fold library records t name
-    | .foldRef => foldRef library records t name
-    | .equal => equal library records t name
-    | .compare => compareKeys library records t name
-    | .equalRef => relateRefs library records .equal t name
-    | .compareRef => relateRefs library records .compare t name
-    return (proc, [])
-  let (derived, dependencies) := entries.unzip
-  let hashing := requests.any fun (kind,_) => kind == .hash || kind == .hashRef
-  let roots ← if hashing then pure ((callees (← pipeline)).filter (· != "fold_word")) else pure []
-  let helpers ← (roots ++ dependencies.flatten).foldlM (includeHelper library) []
+  let mut derived := []
+  let mut helpers := []
+  for (kind,ty) in requests do
+    if let some read := kind.borrowed? then
+      derived := owned kind read ty name :: derived
+      continue
+    if kind != .hashRef then
+      if let .named n ts := ty then
+        let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
+        derived := recordTraversal kind r ts name :: derived
+        continue
+    let recipe ← template library (if kind == .hashRef then "structural_hash_pipeline" else kind.name ++ "_" ++ ty.spelling)
+    let foldTarget := fun callee => kind == .hashRef && callee == "fold_ref_word"
+    let source ← bindCalls recipe fun callee operands => do
+      let target := if foldTarget callee then name .foldRef ty else helperName callee
+      return target :: operands
+    let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
+    derived := {source with args, name := name kind ty, isPrivate := false} :: derived
+    helpers ← ((callees recipe).filter (!foldTarget ·)).foldlM (includeHelper library) helpers
   let linked ← helpers.mapM fun p => do
-    let bound ← bindCalls p fun callee operands => pure (helperName callee :: operands)
-    return {bound with name := helperName p.name, isPrivate := false}
-  return derived ++ linked
+    let body ← bindCalls p fun callee operands => pure (helperName callee :: operands)
+    return {body with name := helperName p.name, isPrivate := false}
+  return derived.reverse ++ linked
 
 /-- Generate the concrete key closure in its supplied dependency order. -/
 def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
