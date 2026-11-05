@@ -1,0 +1,21 @@
+{
+  "format": "word-span-admitted-counterexamples-1",
+  "provenance": "Informed post-local-prototype plans authored before runtime/mutation qualification;not blinded evidence. Literal Source outcomes remain in the earlier freezes.",
+  "native_profile": "O2,right guard placement for span roots;not the full functional matrix",
+  "core_mutants": [
+    {"id":"skip-selected-success-guard","source_case":"read-byte-result","observation":"read-narrow-selected-wide","edit":"Replace the single selected returned-value upper guard255 with4294967295","original":{"ok":false,"words":[]},"changed":{"ok":true,"words":[1,256]},"require_admitted":true},
+    {"id":"skip-selected-error-guard","source_case":"ordinary-error-payload","observation":"error-wide","edit":"Replace the selected returned-error upper guard255 with4294967295","original":{"ok":false,"words":[]},"changed":{"ok":true,"words":[0,256]},"require_admitted":true},
+    {"id":"lose-nonzero-error-field","source_case":"ordinary-error-payload","observation":"error-seven","edit":"Set the second public output to0 before the unique root returnok;preserve tag and admission","original":{"ok":true,"words":[0,7]},"changed":{"ok":true,"words":[0,0]},"require_admitted":true},
+    {"id":"confuse-element-count-with-bytes","source_case":"count-direct","observation":"count-origin","edit":"Multiply the second public output by8 before the unique root returnok;this observed count remains in domain","original":{"ok":true,"words":[1,2]},"changed":{"ok":true,"words":[1,16]},"require_admitted":true}
+  ],
+  "source_mutants": [
+    {"id":"move-later-scalar-before-first-effect","source_case":"ordered-root","observation":"success","edit":"Evaluate step(mode) into a local before step(1),then pass that local to probe","original":{"ok":true,"words":[1,7],"trace":[1,3,1,9,4]},"changed":{"ok":true,"words":[1,7],"trace":[1,1,3,9,4]},"reference_values_unchanged":true,"require_admitted":true}
+  ],
+  "requirements": [
+    "Actual Core admission must succeed for every changed translation;compile refusals,tool errors and crashes are not semantic detections.",
+    "Reference and native observations must match the literal changed prediction and differ from the original;the trace-only edit keeps values unchanged.",
+    "Bind mutation sites to fresh actual emitted declarations,independent output width and a unique reviewed instruction;never apply an ambiguous global replacement.",
+    "Preserve read-only input,output publication and zero allocation observations;do not use deliberately invalid memory ranges as accepted semantic witnesses."
+  ],
+  "limits": "Plans only. Physical span-vs-byte type erasure normally fails Core checking and therefore is a rejection control,not an admitted behavioral mutation. Native diagnostic identity is not observable in the Boolean ABI."
+}
