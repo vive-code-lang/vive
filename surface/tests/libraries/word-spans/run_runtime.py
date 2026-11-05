@@ -332,8 +332,11 @@ def main():
 
     def unchanged():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed during runtime receiver')
+        fixtures = [str((HERE/name).relative_to(ROOT)) for name in (
+            'run_runtime.py','runtime-shapes.json','source-cases.json','behavior.json',
+            'effects.json','provider.vive','SpanReference.lean')]
         require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools',
-            'surface/vive', str(HERE.relative_to(ROOT)), str(SCALAR_REFERENCE.relative_to(ROOT)),
+            'surface/vive', *fixtures, str(SCALAR_REFERENCE.relative_to(ROOT)),
             str(BASELINE.relative_to(ROOT)), 'surface/tests/cross_layer/processes.py'), 'guarded receiver dependencies dirty')
 
     def run(label, argv, code=0, cwd=ROOT):
