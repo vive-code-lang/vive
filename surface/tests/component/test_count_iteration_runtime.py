@@ -46,7 +46,7 @@ def transcript():
         source_revision=REVISION, core_tools_built_from=BUILD, source_objects=deepcopy(OBJECTS),
         artifacts_relative=RELATIVE, contracts=deepcopy(FROZEN), tools=deepcopy(TOOLS),
         freezes=[dict(path=path, revision=pin) for path, pin in e.FREEZES.items()],
-        environment=dict(VIVE_LOOP_PROFILE=None, RUSTUP_AUTO_INSTALL='0'),
+        environment=dict(VIVE_LOOP_PROFILE=None, **e.NATIVE_ENV),
         source_execution=True, reference_execution=True, native_execution=True,
         commands=[], git_commands=[], artifacts=[], files=[], cleanup=[], failures=[],
         remaining_outputs=[], recovered_bytes=0, recovered_allocated_bytes=0,
@@ -279,6 +279,8 @@ class CountIterationRuntime(unittest.TestCase):
         self.refused(lambda d: d['cleanup'][0].__setitem__('active_consumers',[123]))
         self.refused(lambda d: d['cleanup'][0].__setitem__('removed',False))
         self.refused(lambda d: d.__setitem__('recovered_allocated_bytes',1))
+        self.refused(lambda d: d['environment'].__setitem__('RUST_MIN_STACK', None))
+        self.refused(lambda d: d['environment'].__setitem__('RUST_MIN_STACK', '33554432'))
 
     def test_snapshot_dependencies_and_guard_directories_are_bound(self):
         def change(data, host, edit):

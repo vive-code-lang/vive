@@ -66,6 +66,7 @@ DEPENDENCIES = ('core', 'surface/compiler', 'surface/tools', 'surface/vive',
                 'surface/tests/resources', HERE, *INITIALIZERS)
 STYLES = ('inline', 'shared')
 MODES = {'O0': ['-C', 'opt-level=0'], 'O2': ['-C', 'opt-level=2']}
+NATIVE_ENV = dict(RUSTUP_AUTO_INSTALL='0', RUST_MIN_STACK='16777216')
 SYMBOL = 'surface_export'
 PASSED = 'passed-count-iteration60-and-explicit-while'
 LIMITS = ('Finite frozen scalar/host histories only. MAX32 returns on its first trip; '
@@ -74,6 +75,8 @@ LIMITS = ('Finite frozen scalar/host histories only. MAX32 returns on its first 
           'Scalar Reference uses the existing compiled word-entry CLI and checks only its '
           'ordinary status/result; it does not expose allocation or owner counters. Host '
           'Reference uses the retained HostReference tape observer with its distinct fields. '
+          'Rust compilation explicitly uses RUST_MIN_STACK=16777216 after the retained '
+          'parser-stack overflow; default-stack compilation is not qualified. '
           'Host construction, allocation observation and native rendering remain trusted.')
 
 
@@ -459,7 +462,7 @@ def validate_report(data, f=None):
     same(data['contracts'], f, 'changed frozen contracts in receipt')
     same(data['freezes'], [dict(path=path, revision=pin) for path, pin in FREEZES.items()], 'changed source freezes')
     same(data['fixtures'], provider_files(f, data['artifacts_relative']), 'changed provider source or mutation')
-    same(data['environment'], dict(VIVE_LOOP_PROFILE=None, RUSTUP_AUTO_INSTALL='0'), 'changed execution environment')
+    same(data['environment'], dict(VIVE_LOOP_PROFILE=None, **NATIVE_ENV), 'changed execution environment')
     require(all(data[key] is True for key in ('source_execution', 'reference_execution', 'native_execution')),
             'runtime phase skipped')
     require(data['failures'] == [] and not data.get('cleanup_errors') and data['remaining_outputs'] == [],
@@ -575,9 +578,9 @@ def main(argv=None):
         artifacts_relative=out.relative_to(ROOT).as_posix(), commands=[], git_commands=[],
         artifacts=[], files=[], cleanup=[], failures=[], limits=LIMITS,
         source_execution=False, reference_execution=False, native_execution=False,
-        environment=dict(VIVE_LOOP_PROFILE=os.environ.get('VIVE_LOOP_PROFILE'), RUSTUP_AUTO_INSTALL='0'))
+        environment=dict(VIVE_LOOP_PROFILE=os.environ.get('VIVE_LOOP_PROFILE'), **NATIVE_ENV))
     owned, protected, apis, artifacts = [], {}, {}, {}
-    env = {**os.environ, 'RUSTUP_AUTO_INSTALL': '0'}
+    env = {**os.environ, **NATIVE_ENV}
 
     def norm(value):
         return str(value).replace(str(out), '$RUN_ROOT').replace(str(ROOT), '$VIVE_ROOT')
