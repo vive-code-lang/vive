@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "ordering-domain-error-and-role-gates-pass-misuse-costs-next",
-    "summary": "Source policy, indexed accessors, controlled domain/error histories and separately scored asymmetric routing counterexamples pass guarded Core/Reference/native campaigns. Remaining binding/direct-Core misuse, broader wrong-policy and fair whole-task/source/runtime costs remain open.",
+    "status": "compression-main-receiver-reviewed-actual-behavior-next",
+    "summary": "Scalar pattern bindings and guarded provider checks are published. Six exact compression arms pass development Source/API/Core preflight; frozen main36 and controlled13/common Count behavior must qualify before tokenization. Original negative accounting and failed legacy API pilot remain retained.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze concrete remaining binding and direct-Core boundary misuse fixtures from the existing contract, admit their Core providers first and verify exact Source refusals/product preservation.",
-      "Define fair cost comparisons separately for policy over the same fallible accessors and the strongest direct-host Core policy; disclose capability and domain differences before measuring.",
-      "Evaluate checked generated projections, preserved scalar kinds and reusable typed error handling through independent contracts and complete costs. The minimum 2x whole-agent gate stays open."
+      "Finish the main36 journaled driver checks and commit the receiver before actual six-arm Core/Reference/native replay.",
+      "Require the completed main receipt and matching exercised source/tool objects before controlled13 plus one shared Count-upper companion.",
+      "Only after behavior qualification, count complete real source/import/provider scopes with equal Core factoring; then assess checked boundary-contract reuse and keep whole-agent gates open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3254,7 +3254,11 @@
       "Reference": 0,
       "native": 0,
       "tokenizer_runs": 0,
-      "next": "Review and freeze exact replay actor plan, implement guarded journaled receiver, execute main36 first; controlled13 and commonCount follow before tokenization."
+      "next": "Commit the checked main driver, execute main36 first with fresh guarded journal and immediate retirement; require its strict matching receipt for controlled13/common Count before tokenization.",
+      "runtime_plan": "0bc7fcf5ae96c3d4a1d44e376cb7b2a1793d62a0",
+      "contracts_receiver": "b3d3c91cf",
+      "main_receiver": "7b8664546",
+      "synthetic_receiver_groups_normal_and_optimized": 11
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

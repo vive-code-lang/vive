@@ -39,13 +39,22 @@ graph: twelve units, 36 preflight actors and 72 clean guards. These development
 pilots execute no Reference/native code and run no tokenizer.
 [Raw records and limits](../docs/research/results/host-ordering-ablation/summary.json)
 
-Next freeze the exact replay program, then qualify main36 as one checkpoint
-before controlled13 and the shared Count-upper case. Use the existing append-only
-journal and sequential Rust builds with immediate owned-binary retirement.
-Astra owns only the draft runtime plan; Root owns future receiver/execution and
-shared status. No source/HEAD guard is active. No owned binaries remain; the
-active Lean cache is about 1.3 GiB. Keep legacy and module strata distinct,
-preserve the old negative comparison and continue beyond the minimum 2x gate.
+Runtime plan `0bc7fcf5a` freezes main36 first: six arms, twelve Core units,
+432 Reference / 864 native observations and 24 sequential Rust builds. Only
+then run the thirteen controlled policy histories and one shared Count-upper
+companion; the latter never enters the ordering loop. Main receiver `7b8664546`
+requires exact API/context, source inventories, Core closures, independent
+literals, guarded actors and immediate binary retirement. Its eleven synthetic
+corruption groups pass normal and optimized Python. Driver failure controls and
+a complete synthetic journal exercise are separate from actual qualification.
+
+Root owns the main driver and real execution. Astra may author only the new
+controlled receiver/driver/tests, outside the main dependency guard; it may not
+run compilers or commit during the main campaign. The other read-only review
+considers eliminating redundant checked boundary declarations. No source/HEAD
+guard is active yet. No owned binaries remain; the active Lean cache is about
+1.3 GiB. Keep legacy and module strata distinct, preserve the old negative
+comparison and continue beyond the minimum 2x gate.
 
 ## Published pattern-binding qualification
 
