@@ -3231,6 +3231,15 @@
         "Reference": 0,
         "native": 0,
         "review": "Root independently rebuilt frozen contracts/immutable Git closures and validated raw snapshots, bytes/modes and using location; no native claim."
+      },
+      "reader_validation": {
+        "git_base": "4f6c2105102d40f35640109dad4d641f92ac47cf",
+        "guide_layouts": 78,
+        "exact_downloads": 64,
+        "paired_spec_layouts": 16,
+        "atlas_pages": 483,
+        "local_links": 85807,
+        "limits": "Selected Chromium layouts, reader/motion/offline/keyboard flows and exact downloads; static paths/selected contrast only, not a complete accessibility or cross-engine audit."
       }
     }
   },
