@@ -117,5 +117,47 @@
       "K_observers_ABI_and_frozen_behaviors_agree": true,
       "limits": "Text equality/difference in one selected compiler, without timing or binary-size inference. Original13 histories overlap the first runtime cohort; do not sum case counts as distinct tasks."
     }
+  },
+  "source_accounting": {
+    "record": "source-counts.json",
+    "status": "passed-qualified-projection-source-counts",
+    "source_revision": "69e0ffde0e618b66bb7de8ca780a983abdc3e2a5",
+    "binding": "16b62331e92af28161db4fa813f453580173c609:surface/tests/projection-catalog/accounting/qualification-binding.json",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "root": {
+      "group": [
+        157,
+        159
+      ],
+      "explicit": [
+        166,
+        170
+      ],
+      "Core": [
+        251,
+        252
+      ]
+    },
+    "complete_loaded": {
+      "group": [
+        1093,
+        1096
+      ],
+      "explicit": [
+        1102,
+        1107
+      ],
+      "Core": [
+        1187,
+        1189
+      ]
+    },
+    "minimum_2x": "not-met-in-this-diagnostic",
+    "whole_agent": "open",
+    "independent_review": "Independent installed tiktoken 0.12.0 recount on all five immutable Git UTF-8 sources reproduces every count, all 16 directional fractions / 8 flags / 2 ceilings and retained input bytes. All three archived gzip streams equal their audited raw receipts. No count or scope blocker.",
+    "limits": "Different two-getter job from the preserved full-ordering A3 negative. Source-only totals charge P/H symmetrically but omit compiler/host-observer implementation, teaching, context, requests and repairs; no whole-agent, timing or size claim."
   }
 }

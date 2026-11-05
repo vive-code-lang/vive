@@ -1,0 +1,316 @@
+{
+  "format": "projection-complete-source-counts-1",
+  "status": "passed-qualified-projection-source-counts",
+  "measurements_released": true,
+  "requested_binding": "16b62331e92af28161db4fa813f453580173c609:surface/tests/projection-catalog/accounting/qualification-binding.json",
+  "stage": "final-source-and-input-retention",
+  "source_revision": "69e0ffde0e618b66bb7de8ca780a983abdc3e2a5",
+  "accountant": {
+    "path": "surface/tests/projection-catalog/accounting/account.py",
+    "git_blob": "f279652f8d3388aa674ce497da421380725e9bb5"
+  },
+  "qualification": {
+    "binding": {
+      "revision": "16b62331e92af28161db4fa813f453580173c609",
+      "path": "surface/tests/projection-catalog/accounting/qualification-binding.json",
+      "git_blob": "e34a7c7a21b914b859ec1256aded9ba88fb833f4"
+    },
+    "gates": {
+      "runtime13": {
+        "commands": 373,
+        "groups": 7,
+        "units": 28,
+        "Reference": 52,
+        "native": 104,
+        "builds": 56
+      },
+      "tools2": {
+        "commands": 21,
+        "histories": 2,
+        "provider_admissions": 4,
+        "snapshots": 4,
+        "stale_refusals": 1,
+        "whole_graph_refusals": 1,
+        "Reference": 0,
+        "native": 0,
+        "builds": 0
+      },
+      "joint23": {
+        "commands": 585,
+        "groups": 8,
+        "units": 40,
+        "Reference": 115,
+        "native": 230,
+        "builds": 80,
+        "cost": "not-run"
+      }
+    }
+  },
+  "sources": {
+    "G": {
+      "revision": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
+      "path": "surface/tests/projection-catalog/program.vive",
+      "git_blob": "e1a9c9e85bcefe8545712e226d20b9ef0f8c855a",
+      "utf8_bytes": 561
+    },
+    "E": {
+      "revision": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
+      "path": "surface/tests/projection-catalog/cases.json",
+      "git_blob": "4acf92636389ca9dd4cf408538696f4801a8c006",
+      "selector": "treatments[id=explicit-prototypes].files[source.vive]",
+      "utf8_bytes": 612
+    },
+    "K": {
+      "revision": "ad03ecaa800e0921fd9775e129e3e650cd074acf",
+      "path": "surface/tests/projection-catalog/accounting/control.vive",
+      "git_blob": "60a1f284ebcbff6089a2b682bbdb3a6f4ef2ef39",
+      "utf8_bytes": 838
+    },
+    "P": {
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "git_blob": "11730e8876b479a5a39da7f6915e2cae65519a12",
+      "utf8_bytes": 2194
+    },
+    "H": {
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "path": "core/bench/defradb-ordering/host.vive",
+      "git_blob": "6eaa57a5b82a1c3b4f488f168ac077842a215f06",
+      "utf8_bytes": 1677
+    }
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary"
+  },
+  "files": {
+    "G": {
+      "utf8_bytes": 561,
+      "tokens": {
+        "cl100k_base": 157,
+        "o200k_base": 159
+      }
+    },
+    "E": {
+      "utf8_bytes": 612,
+      "tokens": {
+        "cl100k_base": 166,
+        "o200k_base": 170
+      }
+    },
+    "K": {
+      "utf8_bytes": 838,
+      "tokens": {
+        "cl100k_base": 251,
+        "o200k_base": 252
+      }
+    },
+    "P": {
+      "utf8_bytes": 2194,
+      "tokens": {
+        "cl100k_base": 489,
+        "o200k_base": 490
+      }
+    },
+    "H": {
+      "utf8_bytes": 1677,
+      "tokens": {
+        "cl100k_base": 447,
+        "o200k_base": 447
+      }
+    }
+  },
+  "scopes": {
+    "root": {
+      "G": [
+        "G"
+      ],
+      "E": [
+        "E"
+      ],
+      "K": [
+        "K"
+      ]
+    },
+    "complete_loaded": {
+      "G": [
+        "G",
+        "P",
+        "H"
+      ],
+      "E": [
+        "E",
+        "P",
+        "H"
+      ],
+      "K": [
+        "K",
+        "P",
+        "H"
+      ]
+    }
+  },
+  "totals": {
+    "root": {
+      "G": {
+        "cl100k_base": 157,
+        "o200k_base": 159
+      },
+      "E": {
+        "cl100k_base": 166,
+        "o200k_base": 170
+      },
+      "K": {
+        "cl100k_base": 251,
+        "o200k_base": 252
+      }
+    },
+    "complete_loaded": {
+      "G": {
+        "cl100k_base": 1093,
+        "o200k_base": 1096
+      },
+      "E": {
+        "cl100k_base": 1102,
+        "o200k_base": 1107
+      },
+      "K": {
+        "cl100k_base": 1187,
+        "o200k_base": 1189
+      }
+    }
+  },
+  "comparisons": {
+    "root": {
+      "G": {
+        "cl100k_base": {
+          "Surface_over_Core": {
+            "numerator": 157,
+            "denominator": 251
+          },
+          "Core_over_Surface": {
+            "numerator": 251,
+            "denominator": 157
+          },
+          "meets_local_2x": false
+        },
+        "o200k_base": {
+          "Surface_over_Core": {
+            "numerator": 53,
+            "denominator": 84
+          },
+          "Core_over_Surface": {
+            "numerator": 84,
+            "denominator": 53
+          },
+          "meets_local_2x": false
+        }
+      },
+      "E": {
+        "cl100k_base": {
+          "Surface_over_Core": {
+            "numerator": 166,
+            "denominator": 251
+          },
+          "Core_over_Surface": {
+            "numerator": 251,
+            "denominator": 166
+          },
+          "meets_local_2x": false
+        },
+        "o200k_base": {
+          "Surface_over_Core": {
+            "numerator": 85,
+            "denominator": 126
+          },
+          "Core_over_Surface": {
+            "numerator": 126,
+            "denominator": 85
+          },
+          "meets_local_2x": false
+        }
+      }
+    },
+    "complete_loaded": {
+      "G": {
+        "cl100k_base": {
+          "Surface_over_Core": {
+            "numerator": 1093,
+            "denominator": 1187
+          },
+          "Core_over_Surface": {
+            "numerator": 1187,
+            "denominator": 1093
+          },
+          "meets_local_2x": false
+        },
+        "o200k_base": {
+          "Surface_over_Core": {
+            "numerator": 1096,
+            "denominator": 1189
+          },
+          "Core_over_Surface": {
+            "numerator": 1189,
+            "denominator": 1096
+          },
+          "meets_local_2x": false
+        }
+      },
+      "E": {
+        "cl100k_base": {
+          "Surface_over_Core": {
+            "numerator": 1102,
+            "denominator": 1187
+          },
+          "Core_over_Surface": {
+            "numerator": 1187,
+            "denominator": 1102
+          },
+          "meets_local_2x": false
+        },
+        "o200k_base": {
+          "Surface_over_Core": {
+            "numerator": 27,
+            "denominator": 29
+          },
+          "Core_over_Surface": {
+            "numerator": 29,
+            "denominator": 27
+          },
+          "meets_local_2x": false
+        }
+      }
+    }
+  },
+  "common_setup_ceiling": {
+    "cl100k_base": {
+      "common_setup": 936,
+      "Core_over_zero_Surface": {
+        "numerator": 1187,
+        "denominator": 936
+      }
+    },
+    "o200k_base": {
+      "common_setup": 937,
+      "Core_over_zero_Surface": {
+        "numerator": 1189,
+        "denominator": 937
+      }
+    }
+  },
+  "observed_reuse": "unrun",
+  "whole_agent_gate": "open",
+  "limits": "Qualified informed two-getter development diagnostic. Complete language-source totals charge P/H once per task with equal factoring; they exclude compiler products, host observer/binding implementation, teaching, retrieval, requests and repairs. No whole-agent, universal 2x, timing, deployment-size or native-proof result. Cold language-source and loaded totals coincide here; actual distinct reuse/edit work remains unmeasured.",
+  "retained_inputs": {
+    "G": "inputs/G.vive",
+    "E": "inputs/E.vive",
+    "K": "inputs/K.vive",
+    "P": "inputs/P.vive",
+    "H": "inputs/H.vive"
+  }
+}
