@@ -35,7 +35,8 @@ all frozen values/exit predictions.
 
 ## Fresh qualification after the Core handoff
 
-The integrated Core build at `9edab289d` completes all 829 targets for `vive`,
+The [integrated Core build](../../../docs/research/results/host-ordering/core-build.json.gz)
+at `9edab289d` completes all 829 targets for `vive`,
 `nativeC`, `nativeRust` and `declarations`. At `de3bcff20`, the
 [fresh Core receipt](../../../docs/research/results/host-ordering/core-current.json.gz)
 passes the same 60 Reference observations, three provider admissions and ten
