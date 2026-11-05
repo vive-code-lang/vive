@@ -70,7 +70,16 @@
     "primary": "docs/research/results/surface-count-resource/runtime-summary.json",
     "normal_tools": "docs/research/results/surface-count-resource/normal-tools-summary.json"
   },
-  "new_manual_Core": null,
+  "new_manual_Core": {
+    "path": "surface/authoring/count-resource/control.vive",
+    "status": "authored-independently-reviewed-not-admitted",
+    "public_entries": [
+      "run",
+      "early"
+    ],
+    "Source_map": false,
+    "guarantee_scope": "Finite guarded word protocol and opaque Reader custody; no full static-nominal or Source-profile equivalence."
+  },
   "new_informed_literal_freeze": null,
   "counts": null
 }
