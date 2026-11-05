@@ -1,4 +1,4 @@
-"""Bound owned test subprocess groups and preserve timeout diagnostics."""
+"""Bound owned subprocess groups and preserve timeout/interruption diagnostics."""
 import os
 import signal
 import subprocess
@@ -19,5 +19,9 @@ def run_process(argv, *, cwd=None, stdin=None, timeout=180, env=None):
             stdout, stderr = process.communicate()
             if isinstance(error, subprocess.TimeoutExpired):
                 raise subprocess.TimeoutExpired(args, timeout, output=stdout, stderr=stderr) from None
+            # Keep the original exception and traceback while making the final
+            # collected diagnostics available to each receiver's failure log.
+            error.stdout = stdout
+            error.stderr = stderr
             raise
         return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
