@@ -13,6 +13,10 @@ def analyze (p : Checked) : InputPlan := Id.run do
   let mut plan := ByteInputs.index (ByteInputs.build p)
   for (name,words) in ScalarInputs.buildPlan p do
     unless words.isEmpty do plan := plan.insert name (words ++ plan.getD name [])
+  for proc in p.procs do
+    let refs := proc.decl.args.zipIdx.filterMap fun (s,i) =>
+      if s.sharedReferenceInput then some i else none
+    unless refs.isEmpty do plan := plan.insert proc.decl.name (refs ++ plan.getD proc.decl.name [])
   return plan
 
 def writes (plan : InputPlan) (name : String) (args : List Nat) : List Nat :=

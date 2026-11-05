@@ -96,7 +96,7 @@ private def permits (d : Proc) (full : Bool) : Op → Bool
   | .releaseEmpty .. | .sinit .. | .byteStore .. => !full
   | .drop i => !full || !disposalObserves d i
   | .boolEq .. | .host .. | .bin .. | .cmp .. | .set .. | .divmod .. | .select .. | .lookup ..
-  | .clear .. | .move .. | .borrowLocal .. | .borrowField .. | .borrowCell .. | .readRef ..
+  | .clear .. | .move .. | .borrow .. | .borrowCell .. | .readRef ..
   | .len .. | .capacity .. | .take .. | .compactClose .. | .compactNext .. | .compactNextBack ..
   | .compactKeep .. | .compactLast .. | .slen .. | .scap .. | .pack .. | .unpack .. | .store ..
   | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice ..

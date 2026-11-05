@@ -77,7 +77,7 @@ structure Site where
   /-- The allocation for live-in SSA operands of this instruction. An SSA
       operand names only its definition. Multiple equal homes can coalesce. -/
   homes : List (Value × Nat) := []
-  /-- The live scalar formals carried by a return, in ABI order. -/
+  /-- Values carried by a return, in formal order. -/
   returns : List Use := []
   /-- Definitions renewed each time this instruction executes. -/
   results : List Value := []
@@ -105,6 +105,7 @@ structure Formal where
   input : Bool
   success : Bool
   refusal : Bool
+  sharedReference : Bool := false
   deriving Repr, Inhabited
 
 abbrev Signatures := Std.HashMap String (Array Formal)
@@ -113,7 +114,7 @@ def signatures (procs : List Proc) : Signatures := Id.run do
   let mut calls := {}
   for d in procs do
     calls := calls.insert d.name (d.args.toArray.map fun s =>
-      ⟨s.live, d.liveOnExit true s, d.liveOnExit false s⟩)
+      ⟨s.live, d.liveOnExit true s, d.liveOnExit false s, s.sharedReferenceInput⟩)
   return calls
 
 /-- Only demanded scalar homes have entries at an instruction. -/
@@ -133,6 +134,7 @@ structure Body where
   values : Values
   arguments : Std.HashMap Edge (List (Value × Value))
   calls : Signatures
+  fixedInputs : Array Bool
 
 /-- The executable frame allocation is derived from this body. Keeping its
     equality witness lets the reference machine fetch a coalesced instruction
@@ -145,18 +147,29 @@ structure Graph extends Body where
   flow_eq : flow.get = ProcFlow.ofCode frame
 
 def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
-    (values : Values) (calls : Signatures) : Graph := Id.run do
+    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph := Id.run do
   let mut args := {}
   for p in params do
     for (edge,value) in p.incoming do
       args := args.alter edge fun prev => some ((p.value,value) :: prev.getD [])
   let frame := sites.map Site.lower
-  return ⟨⟨sites,heads,params,values,args,calls⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+  return ⟨⟨sites,heads,params,values,args,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
 
 instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where
   reprPrec g _ := repr (g.sites,g.parameters)
 
-def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values.lookup pc home
+@[inline] def valueIn (fixed : Array Bool) (row : Std.TreeMap Nat Value) (home : Nat) : Option Value :=
+  if fixed[home]?.getD false then some (.input home) else row[home]?
+
+def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values[pc]?.bind (valueIn g.fixedInputs · home)
+
+/-- Enumerate a site's bindings only when a consumer needs the whole row.
+    Unwritten inputs share one definition throughout the graph. -/
+def Graph.bindingsAt (g : Graph) (pc : Nat) : Std.TreeMap Nat Value := Id.run do
+  let mut row := g.values[pc]!
+  for h : i in [:g.fixedInputs.size] do
+    if g.fixedInputs[i] then row := row.insert i (.input i)
+  return row
 
 end Vive.Core.SSA

@@ -22,7 +22,8 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
     | .value i input yes no =>
       let incoming := input.elim "_" name
       match role with
-      | .read | .take | .address => incoming
+      | .address => "&" ++ slot i ++ " (" ++ incoming ++ ")"
+      | .read | .take => incoming
       | .clear => slot i
       | .write => yes.elim "_" name
       | .update => incoming ++ " -> " ++ yes.elim "_" name
@@ -34,6 +35,12 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
     | .load p => "load @" ++ slot p.index
   if let .set d a := op then return s!"bind {slot d.home} = {word a}"
   match op.mapOperands binding word with
+  | .borrow dst src path | .scalar dst (.project src path) =>
+    let base := if path.indirect then "(*" ++ src ++ ")" else src
+    let place := path.fieldsRev.foldr (fun n parent => s!"{parent}.{n}") base
+    let action := if op matches .borrow .. then "borrow" else "read"
+    return s!"{dst} = {action} {place}"
+  | .readRef dst src => return s!"{dst} = read *{src}"
   | .bin f d a b => return s!"{d} = {(reprStr f).splitOn "." |>.getLast!} {a} {b}"
   | .cmp f a b => return s!"{(reprStr f).splitOn "." |>.getLast!} {a} {b}"
   | .len d a => return s!"{d} = len {a}"

@@ -26,9 +26,20 @@ inductive RefRelation where
   | compare | equal
   deriving BEq, Repr, Inhabited
 
+/-- A path starts at a local object or at the object designated by a reference.
+    Store the innermost field first so that nested projections share their prefixes. -/
+structure PlacePath where
+  indirect : Bool := false
+  fieldsRev : List Nat := []
+  deriving BEq, Repr, Inhabited
+
+def PlacePath.extend (base : PlacePath) (fieldsRev : List Nat) : PlacePath :=
+  {base with fieldsRev := fieldsRev ++ base.fieldsRev}
+
 /-- A typed register expression fixes its operand kinds and arity. -/
 inductive ScalarOp (Slot Word : Type) where
   | copy (src : Slot)
+  | project (src : Slot) (path : PlacePath)
   | boolSet (value : Bool)
   | boolXor (a b : Slot)
   | wordOfBool (src : Slot)
@@ -52,7 +63,7 @@ export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet readOct
 end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
-  | .copy i | .wordOfBool i => [i]
+  | .copy i | .project i _ | .wordOfBool i => [i]
   | .boolSet _ => []
   | .boolXor a b => [a,b]
   | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
@@ -62,7 +73,7 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .fma _ a b c => [a,b,c]
 
 def ScalarOp.arithmetic : ScalarOp S W → Bool
-  | .copy .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
+  | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
@@ -100,9 +111,8 @@ inductive Operation (Slot Word : Type) where
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
   | equalWordSlices (dst left right : Slot)
-  | borrowLocal (dst source : Slot)
+  | borrow (dst source : Slot) (path : PlacePath)
   | borrowCell (dst store : Slot) (index : Word)
-  | borrowField (dst source : Slot) (field : Nat)
   | readRef (dst source : Slot)
   | relateRefs (relation : RefRelation) (dst a b : Slot)
   | init (dst : Slot) (capacity : Word)
@@ -137,7 +147,7 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrowLocal borrowCell borrowField readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell readRef relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
 
 /-- Only these operations require the source to name both continuations. -/

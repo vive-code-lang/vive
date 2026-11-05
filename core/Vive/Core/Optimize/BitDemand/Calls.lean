@@ -13,17 +13,13 @@ private structure Outputs where
 
 private def merge (a b : Masks) : Masks := a.mapIdx fun i n => n ||| b[i]!
 
-private def eligible (p : CheckedProc) : Bool :=
-  p.decl.nativeLeaf.isNone && p.decl.slots.all fun s =>
-    s.ty == .word || s.ty.isByteView || s.ty == .slice .octet
-
 private structure Edges where
   callers : Names := {}
   callees : Names := {}
   exposed : Std.HashSet String := {}
 
 private def edges (g : Checked) (candidates : Std.HashMap String CheckedProc) (root : String) : Edges := Id.run do
-  let mut edges : Edges := {exposed := ({} : Std.HashSet String).insert root}
+  let mut edges : Edges := {exposed := Std.HashSet.ofList (root :: g.residentEdits.map (·.2.target))}
   for p in g.procs do
     let name := p.decl.name
     for ins in p.code do
@@ -38,16 +34,17 @@ private def edges (g : Checked) (candidates : Std.HashMap String CheckedProc) (r
       | _ => pure ()
   return edges
 
-/-- A connected word/byte call graph shares one mask per exit and formal.
-    Other procedures, foreign observers, callback entries and call windows
-    form opaque boundaries. Only a component containing a wide read runs.
+/-- A connected checked call graph shares one mask per exit and formal.
+    Foreign observers, callback entries and call windows form opaque boundaries.
+    Only a component containing a wide read runs.
     Exhausting the stabilization budget discards every provisional mask. -/
 def program (g : Checked) (root : String) (formals : String → Array (Option UInt64)) : Std.HashMap String Plan := Id.run do
   let wide := g.procs.filter hasWide
   if wide.isEmpty then return {}
   let fallback := fun _ => Std.HashMap.ofList (wide.map fun p => (p.decl.name,analyze p (formals p.decl.name)))
   if g.procs.length == 1 || g.procs.any (fun p => p.code.any fun i => i matches .step .joinStart ..) then return fallback ()
-  let candidates := Std.HashMap.ofList ((g.procs.filter eligible).map fun p => (p.decl.name,p))
+  let candidates := Std.HashMap.ofList (g.procs.filterMap fun p =>
+    if p.decl.nativeLeaf.isNone then some (p.decl.name,p) else none)
   let graph := edges g candidates root
   let mut active : Std.HashSet String := {}
   let mut todo := wide.filterMap fun p => if candidates.contains p.decl.name then some p.decl.name else none

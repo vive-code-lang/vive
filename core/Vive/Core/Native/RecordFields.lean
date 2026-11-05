@@ -15,7 +15,7 @@ private def bodyAllows (p : CheckedProc) (plan : Plan) : Instr → Bool
     | .pack dst fields =>
       if dst == plan.root then fields == plan.fields && terminal p yes
       else SlotUse.disjoint plan.root op
-    | .borrowLocal _ src | .borrowField _ src _ =>
+    | .borrow _ src _ =>
       !plan.fields.contains src && SlotUse.disjoint plan.root op
     | _ => SlotUse.disjoint plan.root op
   | .jump dst => dst != 0

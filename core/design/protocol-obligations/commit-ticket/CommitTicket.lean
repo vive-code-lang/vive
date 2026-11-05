@@ -37,14 +37,14 @@ theorem Chain.inside {p : Checked} {root n : String} (walk : Chain p root n)
 private def observedFamily := ["resolve", "key", "raw_observe", "receipt"]
 
 private def keyCode : Array Instr :=
-  #[.step (.borrowField 3 0 0) 1 1, .step (.borrowField 4 3 0) 2 2,
-    .step (.readRef 1 4) 3 3, .step (.drop 4) 4 4, .step (.borrowField 4 3 1) 5 5,
+  #[.step (.borrow 3 0 ⟨true,[0]⟩) 1 1, .step (.borrow 4 3 ⟨true,[0]⟩) 2 2,
+    .step (.readRef 1 4) 3 3, .step (.drop 4) 4 4, .step (.borrow 4 3 ⟨true,[1]⟩) 5 5,
     .step (.readRef 2 4) 6 6, .step (.drop 4) 7 7, .step (.drop 3) 8 8, .ret true]
 
 private def recognize (code : Array Instr) : Option (PLift (code = keyCode)) :=
   match h : code.toList with
-  | [.step (.borrowField 3 0 0) 1 1, .step (.borrowField 4 3 0) 2 2,
-     .step (.readRef 1 4) 3 3, .step (.drop 4) 4 4, .step (.borrowField 4 3 1) 5 5,
+  | [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1, .step (.borrow 4 3 ⟨true,[0]⟩) 2 2,
+     .step (.readRef 1 4) 3 3, .step (.drop 4) 4 4, .step (.borrow 4 3 ⟨true,[1]⟩) 5 5,
      .step (.readRef 2 4) 6 6, .step (.drop 4) 7 7, .step (.drop 3) 8 8, .ret true] =>
     some ⟨by cases code with | mk a => simp [keyCode] at h ⊢; exact h⟩
   | _ => none
@@ -63,7 +63,7 @@ structure Source where
   writer : submit.code[5]? = some (.step (.call "raw_write" [] [5,6] []) 6 9)
   retry : driver.code[7]? = some (.step (.call "resolve" [] [8,9] []) 8 7)
   keyFound : findProc program "key" = .ok key
-  keyLocal : key.decl.foreignSymbol = none
+  keyLocal : key.decl.nativeLeaf.isSome = false
 
 private def certify (p : Checked) (key : CheckedProc) (found : findProc p "key" = .ok key) : Result Source := do
   let submit ← findProc p "submit"
@@ -79,7 +79,7 @@ private def certify (p : Checked) (key : CheckedProc) (found : findProc p "key" 
         | some (.step (.unpack 0 [3]) 1 1), some (.step (.pack 1 [3]) 2 2),
           some (.step (.call "raw_write" [] [5,6] []) 6 9),
           some (.step (.call "resolve" [] [8,9] []) 8 7) =>
-          if keyLocal : key.decl.foreignSymbol = none then
+          if keyLocal : key.decl.nativeLeaf.isSome = false then
             return ⟨p,key,submit,driver,reads,code,kn,sn,a,b,c,d,found,keyLocal⟩
           else throw "key is foreign"
         | _, _, _, _ => throw "different submit or retry edge"
@@ -200,11 +200,11 @@ structure Observation where
   s : Source
   resolve : CheckedProc
   found : findProc s.program "resolve" = .ok resolve
-  localBody : resolve.decl.foreignSymbol = none
+  localBody : resolve.decl.nativeLeaf.isSome = false
   call : resolve.code[3]? = some (.step (.call "raw_observe" [] [3,4,5] []) 4 6)
   refused : resolve.code[6]? = some (.ret false)
   locals : VacantLocals resolve 4
-  borrow : resolve.code[0]? = some (.step (.borrowLocal 2 0) 1 1)
+  borrow : resolve.code[0]? = some (.step (.borrow 2 0 ⟨false,[]⟩) 1 1)
   keyCall : resolve.code[1]? = some (.step (.call "key" [] [2,3,4] []) 2 2)
   releaseView : resolve.code[2]? = some (.step (.drop 2) 3 3)
 
@@ -215,11 +215,11 @@ def observation : Result Observation := do
   | .ok proc =>
     let raw ← findProc s.program "raw_observe"
     unless raw.decl.foreignSymbol == some "ct_observe" do throw "different observer"
-    if localBody : proc.decl.foreignSymbol = none then
+    if localBody : proc.decl.nativeLeaf.isSome = false then
       match borrow : (proc.code[0]? : Option Instr), key : (proc.code[1]? : Option Instr),
             ended : (proc.code[2]? : Option Instr), call : (proc.code[3]? : Option Instr),
             refused : (proc.code[6]? : Option Instr) with
-      | some (.step (.borrowLocal 2 0) 1 1), some (.step (.call "key" [] [2,3,4] []) 2 2),
+      | some (.step (.borrow 2 0 ⟨false,[]⟩) 1 1), some (.step (.call "key" [] [2,3,4] []) 2 2),
         some (.step (.drop 2) 3 3), some (.step (.call "raw_observe" [] [3,4,5] []) 4 6), some (.ret false) =>
         if arity : VacantLocals proc 4 then
           return ⟨s,proc,found,localBody,call,refused,arity,borrow,key,ended⟩

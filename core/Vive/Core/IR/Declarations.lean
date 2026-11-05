@@ -241,6 +241,11 @@ structure Slot extends Field where
 def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
   match slot.byteSource with | some (.literal b) => some b | _ => none
 
+/-- An incoming shared reference cannot be rebound or consumed. Passing its
+    pointer by value keeps the address and lifetime of the original object. -/
+def Slot.sharedReferenceInput (s : Slot) : Bool :=
+  s.live && s.loanFrom.isNone && (s.ty matches .ref _)
+
 def ByteSource.admitted (args : List Slot) : ByteSource → Bool
   | .literal _ => true
   | .input i => (args[i]?).any fun s => s.ty == .bytes && s.live

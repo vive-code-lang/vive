@@ -71,7 +71,8 @@ private def callWindow : Bool := Id.run do
   let d : Proc := {(default : Proc) with name := "reader", args, yes := ["data","cursor"], no := ["data","cursor"]}
   let code : Array Instr := #[.step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 1 1, .ret true]
   let g := SSA.build d code (SSA.signatures [d])
-  let returned := g.sites[1]!.returns.head!.value
+  let some cursor := g.sites[1]!.returns.find? (·.home == 1) | return false
+  let returned := cursor.value
   let input := SSA.Value.input 1
   let retained := g.retainedValues fun _ => [1]
   if retained.resolve returned != input then return false

@@ -40,7 +40,7 @@ def Backings.at? (b : Backings p) (pc slot : Nat) : Option Backing := do
   (row[j]?).join
 
 private def parent? : Op → Option (Nat × Nat)
-  | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .borrowLocal dst src => some (dst,src)
+  | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .borrow dst src ⟨false,[]⟩ => some (dst,src)
   | _ => none
 
 private def dependencies (p : CheckedProc) (wanted : Array Nat) : Array Nat := Id.run do
@@ -78,7 +78,7 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
   | .openSpan dst src a n | .openSlice dst src a n =>
     let parent ← get src
     return (dst,{parent with offset := (· + ·) <$> parent.offset <*> word? p pc a, size := word? p pc n})
-  | .borrowLocal dst src =>
+  | .borrow dst src ⟨false,[]⟩ =>
     if slots[src]!.ty.isScalar then return (dst,{root := .local src, size := some 1})
     return (dst, ← get src)
   | .alloc dst n | .sinit dst n => return (dst,{root := .allocation pc, size := word? p pc n})

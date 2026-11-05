@@ -13,8 +13,12 @@ def Word.read (slots : Reference.Slots) (word : Value → Result UInt64) : Word 
   | .use v => word v
   | .load p => Reference.readArg slots (.reg p.index)
 
-/-- A lowered word read observes the same value as its SSA use. Address-taken
-    words continue to read the actual place. -/
+/-- Equal values can share a read home, but forming an address always uses
+    the original object's home. Another copy may be overwritten during the loan. -/
+theorem Site.lowerBinding_address (site : Site) (binding : Binding) :
+    site.lowerBinding .address binding = binding.home := by cases binding <;> rfl
+
+/-- A lowered word read observes the same value as its SSA use. -/
 theorem Site.lowerWord_read (site : Site) (slots : Reference.Slots) (values : Value → Result UInt64) (w : Word)
     (held : site.Realizes slots values)
     (assigned : ∀ v, w = .use v → ∃ i, site.homes.lookup v = some i) :

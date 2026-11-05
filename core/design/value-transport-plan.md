@@ -11,6 +11,16 @@ Inventory checked SSA/places, call inputs/outputs, FormalPlan/ScalarInputs,
 native input plans and worker prototypes before adding another analysis.
 Current Core already promotes suitable inputs. Native inlining and instruction
 selection remain downstream work; the target-neutral C policy stays intact.
+
+Core tracks the SSA contents and original home of a borrowed object separately.
+The optimizer folds shared reads and record projections at the use, preserves
+the original address for returned loans, and passes an incoming shared reference
+as a pointer value between C workers. The checked-optimizer receiver exercises
+two equal copies whose contents later diverge, joined references with different
+roots, nested returned fields, and word-bit demand through a helper.
+[Implementation](../Vive/Core/Optimize/Borrows.lean) ·
+[Executable cases](../tests/integration/checked_optimizer/accesses.vive)
+
 Inventory `ScalarInputs.checkCalls`/`preserves` first: its body-derived facts admit
 certain repeated, literal and projected scalar actuals in the current closed
 checked graph. That is deterministic semantic checking, not optional ABI

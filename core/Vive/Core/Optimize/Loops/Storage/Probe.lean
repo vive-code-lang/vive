@@ -38,7 +38,7 @@ private def fieldOf (p : CheckedProc) (slot : Nat) : Option (Nat × Nat) := do
   let mut result := none
   for ins in p.code do
     if let .step op .. := ins then
-      if let .borrowField dst root field := op then
+      if let .borrow dst root ⟨true,[field]⟩ := op then
         if dst == slot then
           if let some old := result then guard (old == (root,field))
           result := some (root,field)
@@ -51,7 +51,7 @@ def readsStorageOnly (callReadsOnly : String → Bool) : Instr → Bool
   | .jump _ | .ret _ | .fault => true
   | .step (.call name ..) .. => callReadsOnly name
   | .step op .. => op matches .set .. | .bin .. | .cmp .. | .select .. |
-      .scalar .. | .boolEq .. | .borrowLocal .. | .borrowField .. | .readRef .. |
+      .scalar .. | .boolEq .. | .borrow .. | .readRef .. |
       .load .. | .borrowCell .. | .relateRefs .. | .drop .. | .clear ..
 
 /-- A false zero-test edge must be taken before borrowing the candidate.
@@ -117,11 +117,14 @@ private def maskOfCursor (p : CheckedProc) (pred index : SSA.Value) (load borrow
   return mask
 
 private def fields (p : CheckedProc) (arena directory : Nat) (mask : SSA.Value) : Option (Nat × Schema) := do
-  let (_, .readRef _ maskRef) ← definition p mask | none
   let slots := p.decl.slots
   guard ((← slots[arena]?).ty matches .ref (.slots _))
-  guard ((← slots[directory]?).ty == .ref .owner && (← slots[maskRef.home]?).ty == .ref .word)
-  let (root,maskField) ← fieldOf p maskRef.home
+  guard ((← slots[directory]?).ty == .ref .owner)
+  let (_,read) ← definition p mask
+  let (root,maskField) ← match read with
+    | .scalar _ (.project base ⟨true,[field]⟩) => some (base.home,field)
+    | .readRef _ ref => fieldOf p ref.home
+    | _ => none
   let (a,cells) ← fieldOf p arena
   let (b,words) ← fieldOf p directory
   guard (a == root && b == root && cells != words && words != maskField && cells != maskField)

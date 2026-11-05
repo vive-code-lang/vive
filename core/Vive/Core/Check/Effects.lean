@@ -195,9 +195,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
       if let some first := ChildLoans.window? d src start count then
         return s.set! dst (.child src first)
     pure (s.set! dst (← borrowState d s dst src))
-  | .borrowField dst src field => unchanged do
-    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src (some field)))
-  | .borrowLocal dst src | .compactLast dst src => unchanged do
+  | .borrow dst src path => unchanged do
+    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src path.fieldsRev.getLast?))
+  | .compactLast dst src => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))

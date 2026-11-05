@@ -8,7 +8,7 @@ open Vive.Core Vive.Core.Reference
 open Vive.Core.Reference.Machine
 
 def authorizeCode : Array Instr :=
-  #[.step (.borrowLocal 2 0) 1 1, .step (.borrowField 3 2 0) 2 2,
+  #[.step (.borrow 2 0 ⟨false,[]⟩) 1 1, .step (.borrow 3 2 ⟨true,[0]⟩) 2 2,
     .step (.readRef 4 3) 3 3, .step (.drop 3) 4 4, .step (.drop 2) 5 5,
     .step (.call "raw_permission" [] [4] []) 6 8, .step (.pack 1 [0]) 7 7,
     .ret true, .ret false]
@@ -17,7 +17,7 @@ def authorizeCode : Array Instr :=
     by this proof. Other instruction sequences simply yield no witness. -/
 def recognize (code : Array Instr) : Option (PLift (code = authorizeCode)) :=
   match eq : code.toList with
-  | [.step (.borrowLocal 2 0) 1 1, .step (.borrowField 3 2 0) 2 2,
+  | [.step (.borrow 2 0 ⟨false,[]⟩) 1 1, .step (.borrow 3 2 ⟨true,[0]⟩) 2 2,
      .step (.readRef 4 3) 3 3, .step (.drop 3) 4 4, .step (.drop 2) 5 5,
      .step (.call "raw_permission" [] [4] []) 6 8, .step (.pack 1 [0]) 7 7,
      .ret true, .ret false] =>
@@ -109,7 +109,7 @@ structure Source where
   proc : CheckedProc
   raw : Proc
   resolve : findProc program "authorize" = .ok proc
-  localBody : proc.decl.foreignSymbol = none
+  localBody : proc.decl.nativeLeaf.isSome = false
   retry : caller.code[4]? = some (.step (.call "authorize" [] [4, 5] []) 5 4)
   release : caller.code[5]? = some (.step (.call "release" [] [5, 1] []) 6 7)
   body : proc.code = authorizeCode
@@ -128,7 +128,7 @@ private def certify (p : Checked) (proc : CheckedProc) (resolution : findProc p 
   | some (IR.Instruction.step (Vive.Core.Op.call "authorize" [] [4, 5] []) 5 4),
     some (IR.Instruction.step (Vive.Core.Op.call "release" [] [5, 1] []) 6 7) =>
       if locals : VacantLocals proc 3 then
-        if localBody : proc.decl.foreignSymbol = none then
+        if localBody : proc.decl.nativeLeaf.isSome = false then
           return ⟨p, caller, proc, raw, resolution, localBody, retry, release, body, locals⟩
         else throw "authorization body is foreign"
       else throw "authorization entry frame differs"

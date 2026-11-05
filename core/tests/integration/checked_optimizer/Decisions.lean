@@ -33,6 +33,21 @@ def main (args : List String) : IO Unit := do
     header.bitDemand.windows[pc]?.map fun w => (w.offset,w.layout,w.shift)
   unless physical == [(1,.u16le,8),(5,.u16be,8)] do
     throw (IO.userError s!"endian field footprints {repr physical}")
+  for name in ["borrowed_header","borrowed_call"] do
+    let borrowed ← IO.ofExcept (lowerKeys source name >>= (Optimizer.run · name))
+    let some reader := borrowed.procedures.find? (fun w => BitDemand.hasWide w.proc) | throw (IO.userError name)
+    unless reader.bitDemand.windows.toList.map (fun (_,w) => (w.offset,w.layout.bytes)) == [(5,2)] do
+      throw (IO.userError s!"{name}: lost the two-byte demand through the borrow")
+  let name := "borrowed_result"
+  let compiled ← IO.ofExcept (lowerKeys source name >>= (Optimizer.run · name))
+  let proc ← IO.ofExcept (compiled.graph.procedure name)
+  for (mode,expected) in [(0,some 0x0102030405060708),(1,some 1),(2,none)] do
+    let args : Reference.Slots := #[some (.byteView ⟨0,0,8⟩),some (.word 0),some (.word mode),none]
+    let (stop,_) ← IO.ofExcept (Reference.Scheduler.callable compiled.graph proc args {} 1000
+      {regions := #[⟨#[1,2,3,4,5,6,7,8]⟩]})
+    let .returned ok slots := stop | throw (IO.userError s!"optimized returned loan faulted on {mode}")
+    unless ok == expected.isSome && (Reference.readArg slots (.reg 3)).toOption == expected do
+      throw (IO.userError s!"optimized returned loan on mode {mode}")
   for (root,narrow) in [("header_through_calls",true),("header_full_exit",false)] do
     let graph ← IO.ofExcept (lowerKeys source root)
     let compiled ← IO.ofExcept (Optimizer.run graph root)

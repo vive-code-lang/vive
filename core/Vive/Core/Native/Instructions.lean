@@ -345,8 +345,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
   | .equalWordSlices dst left right =>
     return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
-  | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
-  | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
+  | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i

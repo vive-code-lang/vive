@@ -4,6 +4,10 @@ import Vive.IEEE
 
 namespace Vive.Core.Native
 
+def placeExpression (base : String) (path : PlacePath) : String :=
+  path.fieldsRev.foldr (fun field parent => s!"{parent}.f{field}")
+    (if path.indirect then "(*" ++ base ++ ")" else base)
+
 /-- Scalar C operators preserve raw IEEE transport at every typed boundary. -/
 def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β) : String := Id.run do
   let load := fun (p : IEEE.Precision) i => "vv_ieee_" ++ p.spelling ++ "(" ++ place i ++ ")"
@@ -12,6 +16,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
   match op with
   | .copy i => return place i
+  | .project i path => return placeExpression (place i) path
   | .boolSet b => return toString b
   | .boolXor a b => return s!"({place a} != {place b})"
   | .wordOfBool i => return "(uint64_t)" ++ place i
