@@ -1,0 +1,25 @@
+import ../exit-policy-foreign.vive
+
+proc open_owner in owner?:ExitResource data?:word ok owner data err data
+  call open_resource owner data -> good bad
+good:
+  return ok
+bad:
+  return err
+end
+
+proc read_owner in owner:ExitResource data?:word ok owner data err owner data
+  call read_resource owner data -> good bad
+good:
+  return ok
+bad:
+  return err
+end
+
+proc close_owner in owner:ExitResource data?:word ok data err data
+  call finish_resource owner data -> good bad
+good:
+  return ok
+bad:
+  return err
+end

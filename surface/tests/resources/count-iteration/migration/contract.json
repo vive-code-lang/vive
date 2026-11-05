@@ -1,0 +1,248 @@
+{
+  "format": "count-resource-R1-M1-authored-1",
+  "status": "authored-unrun-before-R1",
+  "original": {
+    "path": "surface/tests/count-iteration/rejections.json",
+    "revision": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+    "case": "resource-composition",
+    "old_expected": {
+      "status": "rejected",
+      "code": "S_RESOURCE"
+    }
+  },
+  "intended_R1": {
+    "status": "checked",
+    "source": "M1.vive",
+    "control": "M1-while.vive",
+    "provider": {
+      "path": "surface/tests/resources/owned/library.vive",
+      "revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a",
+      "packet_path": "provider/owned/library.vive",
+      "dependency": {
+        "path": "surface/tests/resources/exit-policy-foreign.vive",
+        "original_revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a",
+        "reviewed_revision": "b8998d33df8771f5248c614ec44833a239592cfb",
+        "setup_correction": "setup-correction.json"
+      }
+    },
+    "provider_import_note": "The root provider/owned/library.vive is exact cdf7bb2c. Its ../exit-policy-foreign.vive dependency explicitly selects reviewed b8998d33 after the marker-only migration in setup-correction.json. Original cdf dependency bytes remain in provider-history. Actual execution must check the complete provider and grant its declaring dependency module. No new language check has run.",
+    "API": {
+      "full": {
+        "profile": "scalar-0",
+        "module": "owners",
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ],
+          "N": [
+            0,
+            4
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "n",
+                "N"
+              ]
+            ],
+            "result": "N"
+          }
+        },
+        "fingerprint": "bac90d3d4006c0da9078e0ca9c563149d36fb0580e0214fa1fa4fd004249fbb5"
+      },
+      "selected_run": {
+        "profile": "scalar-0",
+        "module": "owners",
+        "domains": {
+          "N": [
+            0,
+            4
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "n",
+                "N"
+              ]
+            ],
+            "result": "N"
+          }
+        },
+        "fingerprint": "902aa7d1df1a736c2f5cea401d670f746c19c5f5ee18114bfaa1964dc727e842"
+      }
+    },
+    "cases": [
+      {
+        "id": "M1-n0",
+        "entry": "run",
+        "inputs": [
+          0
+        ],
+        "expected_public": {
+          "ok": true,
+          "words": [
+            0
+          ],
+          "fault": null
+        },
+        "expected_events": [],
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "physical_liveness": {
+          "before": 0,
+          "after": 0,
+          "token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91
+          ],
+          "after": [
+            0
+          ],
+          "unchanged": false
+        }
+      },
+      {
+        "id": "M1-n1",
+        "entry": "run",
+        "inputs": [
+          1
+        ],
+        "expected_public": {
+          "ok": true,
+          "words": [
+            0
+          ],
+          "fault": null
+        },
+        "expected_events": [],
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "physical_liveness": {
+          "before": 0,
+          "after": 0,
+          "token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91
+          ],
+          "after": [
+            0
+          ],
+          "unchanged": false
+        }
+      },
+      {
+        "id": "M1-n4",
+        "entry": "run",
+        "inputs": [
+          4
+        ],
+        "expected_public": {
+          "ok": true,
+          "words": [
+            0
+          ],
+          "fault": null
+        },
+        "expected_events": [],
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "physical_liveness": {
+          "before": 0,
+          "after": 0,
+          "token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91
+          ],
+          "after": [
+            0
+          ],
+          "unchanged": false
+        }
+      },
+      {
+        "id": "M1-n5",
+        "entry": "run",
+        "inputs": [
+          5
+        ],
+        "expected_public": {
+          "ok": false,
+          "words": [],
+          "fault": null
+        },
+        "expected_events": [],
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "physical_liveness": {
+          "before": 0,
+          "after": 0,
+          "token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91
+          ],
+          "after": [
+            91
+          ],
+          "unchanged": true
+        }
+      },
+      {
+        "id": "M1-n18446744073709551615",
+        "entry": "run",
+        "inputs": [
+          18446744073709551615
+        ],
+        "expected_public": {
+          "ok": false,
+          "words": [],
+          "fault": null
+        },
+        "expected_events": [],
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "physical_liveness": {
+          "before": 0,
+          "after": 0,
+          "token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91
+          ],
+          "after": [
+            91
+          ],
+          "unchanged": true
+        }
+      }
+    ]
+  },
+  "limits": "Unused resource is intentionally accepted. It does not imply a resource ABI, Rust-host foreign support, skipped provider admission or first-boundary-guard removal. Charge the checked provider setup."
+}

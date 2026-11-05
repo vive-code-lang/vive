@@ -1,0 +1,29 @@
+{
+  "format": "count-resource-R1-provider-prerequisite-1",
+  "status": "explicit-pre-freeze-setup-correction-no-language-execution",
+  "original": {
+    "path": "surface/tests/resources/exit-policy-foreign.vive",
+    "revision": "cdf7bb2c707fbf949b75a6a79644a709fa9d894a",
+    "retained": "provider-history/exit-policy-foreign.original.vive"
+  },
+  "selected": {
+    "path": "surface/tests/resources/exit-policy-foreign.vive",
+    "revision": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "materialized": "provider/exit-policy-foreign.vive"
+  },
+  "transformation": {
+    "before": "import storage\n\n",
+    "after": "",
+    "position": "file-start",
+    "occurrences": 1
+  },
+  "reason": "Reuse the already published marker-only dependency migration from the scalar count trial; current Core retired the old import storage profile marker. Preserve the original bytes before checking this new packet.",
+  "unchanged": [
+    "Root provider/owned/library.vive at cdf7bb2c",
+    "M1 Source bytes",
+    "all runtime literals",
+    "manual full/selected APIs",
+    "all resource/foreign/procedure body bytes"
+  ],
+  "limits": "Static Git-byte review only. No new R1 failed or passing Source/Core/native prerequisite is claimed."
+}

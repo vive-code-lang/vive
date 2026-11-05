@@ -1,0 +1,1 @@
+module owners; domain N=0..4; domain Done=0..0; domain Code=0..63; resource ExitResource using close_owner; close_owner(take owner:ExitResource)->Result[Done,Code]; pub run(n:N)->N { for i in 0..n {} return 0; }
