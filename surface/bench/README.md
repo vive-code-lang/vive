@@ -58,7 +58,7 @@ Run after the pinned Core dependencies are available:
 The run at `1f86e7db` retains 132 measured samples after twelve preflight jobs,
 using eleven balanced randomized rounds on one allowed CPU. Actual Core tools
 were built at `11bdac21`; their Core source is unchanged at the measurement pin.
-[Raw samples and commands](../../docs/research/results/provider-query-object-timing.json)
+[Raw samples and commands](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-query-object-timing.json)
 are validated by `evidence.py`, including complete stage inventories and
 recomputed medians. Failed setup attempts are not included as successful samples.
 

@@ -2,7 +2,7 @@
 
 ## Dense heap and stable sorting
 
-Release `932d2f4` uses a dense vector for the heap and adds stable sorting by a key independent of the payload. Both borrow resident keys. The inputs, controls, CPU and timing protocol match the earlier releases. Each row gives the median paired time ratio and its interquartile range. The search control again measured 0.982–1.118 times Rust across the four cases. [864 individual samples](results/932d2f4/timings.tsv) · [36 allocation audits](results/932d2f4/allocations.tsv) · [Exact build environment](results/932d2f4/environment.json)
+Release `932d2f4` uses a dense vector for the heap and adds stable sorting by a key independent of the payload. Both borrow resident keys. The inputs, controls, CPU and timing protocol match the earlier releases. Each row gives the median paired time ratio and its interquartile range. The search control again measured 0.982–1.118 times Rust across the four cases. [864 individual samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/algorithms/results/932d2f4/timings.tsv) · [36 allocation audits](results/932d2f4/allocations.tsv) · [Exact build environment](results/932d2f4/environment.json)
 
 | Workload | Size | Vive / Rust [IQR] | Vive / C++ [IQR] |
 |---|---:|---:|---:|
@@ -19,7 +19,7 @@ The stable workloads allocate one two-word payload per input record in each lang
 
 ## Checked conditional selection in search
 
-At `28faa9d` search halves the remaining interval at each iteration and selects its next base with a checked word comparison. Clang 18 emits a conditional move for that decision. The bounds checks remain in the emitted machine code. The compiler and runtime came from an isolated build of the exact published revision. The same workloads, controls, CPU, interleaving, digest oracle and allocation checks were used for both releases. [Individual samples](results/28faa9d/timings.tsv) · [Allocation counts](results/28faa9d/allocations.tsv) · [Build environment](results/28faa9d/environment.json)
+At `28faa9d` search halves the remaining interval at each iteration and selects its next base with a checked word comparison. Clang 18 emits a conditional move for that decision. The bounds checks remain in the emitted machine code. The compiler and runtime came from an isolated build of the exact published revision. The same workloads, controls, CPU, interleaving, digest oracle and allocation checks were used for both releases. [Individual samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/algorithms/results/28faa9d/timings.tsv) · [Allocation counts](results/28faa9d/allocations.tsv) · [Build environment](results/28faa9d/environment.json)
 
 | Search workload | Size | Vive / Rust [IQR] | Vive / C++ [IQR] |
 |---|---:|---:|---:|
@@ -32,7 +32,7 @@ The 4,096-element mixed trace remains 11.5% slower than Rust by the paired media
 
 ## First library release
 
-The first release used library commit `4060a81` and the checked compiler built at `cefed2b`. The runtime headers in the build and release tree matched. Each cell gives the median of 24 within-block elapsed-time ratios, followed by the middle half of those ratios. A ratio above one means Vive took longer. Timings include allocation, construction, all queries or removals, and destruction on an Intel Xeon Platinum 8573C. [Workloads and reproduction](README.md) · [576 individual samples](results/4060a81/timings.tsv) · [Build environment](results/4060a81/environment.json)
+The first release used library commit `4060a81` and the checked compiler built at `cefed2b`. The runtime headers in the build and release tree matched. Each cell gives the median of 24 within-block elapsed-time ratios, followed by the middle half of those ratios. A ratio above one means Vive took longer. Timings include allocation, construction, all queries or removals, and destruction on an Intel Xeon Platinum 8573C. [Workloads and reproduction](README.md) · [576 individual samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/algorithms/results/4060a81/timings.tsv) · [Build environment](results/4060a81/environment.json)
 
 | Workload | Size | Vive / Rust | Vive / C++ |
 |---|---:|---:|---:|

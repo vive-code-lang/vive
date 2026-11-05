@@ -68,8 +68,8 @@ original 45; they are not blinded holdouts.
 
 The [qualification summary](results/value-contracts/summary.json) links the
 tested Git source, Python versions and scope. Complete compressed receipts for
-[ordinary Python](results/value-contracts/normal.json.gz) and
-[optimized Python](results/value-contracts/optimized.json.gz) retain every
+[ordinary Python](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/normal.json.gz) and
+[optimized Python](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/value-contracts/optimized.json.gz) retain every
 observation and fault witness. Both runs match and their listed model/check/test
 sources were committed and clean. This does not certify unrelated working files.
 

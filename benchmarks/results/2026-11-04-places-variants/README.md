@@ -16,7 +16,7 @@ Each executable linked all three versions, exercised all six arm orders and chec
 | BMP header with RGB and alpha masks | 5.27 | 5.02 | −5.0% | −2.2% |
 | Swap two rows and read a four-byte field | 3.71 | 3.45 | −5.0% | +2.9% |
 
-B-tree and BMP took less time in both layouts. The direction changed for map entries and record rows. The policy-table difference was below 1% in both. The five kernels bound the scope of these measurements. [First executable](native.csv) · [Second executable](native-reversed.csv)
+B-tree and BMP took less time in both layouts. The direction changed for map entries and record rows. The policy-table difference was below 1% in both. The five kernels bound the scope of these measurements. [First executable](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-04-places-variants/native.csv) · [Second executable](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-04-places-variants/native-reversed.csv)
 
 ## Compiler time
 

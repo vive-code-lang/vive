@@ -12,7 +12,7 @@ normal CLI refusals. The prepared-entry Reference path passes9,124 observations;
 Clang O0/O2/fatal ASan/UBSan pass27,372 native observations. The original one-file
 Reference route adds116 matching observations. All5,330 commands, sources,
 provider/emitted/manual Core, observer ABI text, APIs/maps and observations are
-retained in the [lossless receipts](../../../../../docs/research/results/structured-word-calls/admission/arguments.json).
+retained in the [lossless receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/arguments.json).
 Four evidence-validation groups reject missing/changed work, false admission,
 weaker builds, wrong ABI dimensions and altered answers. This is finite argument
 acceptance; normal word/byte admission remains closed.
@@ -20,7 +20,7 @@ acceptance; normal word/byte admission remains closed.
 The [four mutations](argument-mutants.json) were frozen at `fa551ea1` before
 mutator implementation. At source `a9d6c13c` / tools `76574402`, all 24 changed wrapper/provider programs
 pass actual Core admission and are detected in 24 Reference / 72 native
-observations. Their [246-command receipts](../../../../../docs/research/results/structured-word-calls/admission/argument-mutations.json)
+observations. Their [246-command receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/argument-mutations.json)
 retain original/changed wrappers and providers, source/APIs/maps and observations.
 Four evidence groups reject missing/changed work, weaker builds and false
 input-arity, map/admission or wrapper/provider authority. Provider omission tests

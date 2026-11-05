@@ -1,6 +1,6 @@
 # Capacity-one channel footprints
 
-Five Linux studies reproduced **100 original byte values and all eight stripped-image equality witnesses**. They cover 28 physical product rows, eight generated-C field treatments and the data provider's internal queue layout. Each warm historical default took 0.60–4.15 seconds on one Xeon Platinum 8573C core. Clang was Ubuntu 18.1.3 and GCC was 13.3.0. [Raw product, placement and correctness receipts](core-channel-products.json.gz) · [Run the five studies](../../../../studies/core/channel_footprints/README.md)
+Five Linux studies reproduced **100 original byte values and all eight stripped-image equality witnesses**. They cover 28 physical product rows, eight generated-C field treatments and the data provider's internal queue layout. Each warm historical default took 0.60–4.15 seconds on one Xeon Platinum 8573C core. Clang was Ubuntu 18.1.3 and GCC was 13.3.0. [Raw product, placement and correctness receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-channel-products.json.gz) · [Run the five studies](../../../../studies/core/channel_footprints/README.md)
 
 ## Two-word sessions
 
@@ -30,7 +30,7 @@ The before issuer spawns the source's left worker. The after issuer spawns its r
 
 With the source order held fixed, the original two-word Oz object rises from 1,197 to 1,229 bytes because the receiver moves to the pthread. Holding the sender placement fixed saves 32 bytes after unification. Holding receiver placement fixed gives the same 1,229 bytes. The lower-size placement differs by program. On the after issuer, the sender saves 64–66 bytes in the word sessions, while the receiver saves 73 bytes in the Clang Os delegated program. [Checked pthread worker placement, issue #257](https://github.com/vive-code-lang/vive/issues/257)
 
-GCC's element-only delegated object grows by 19 bytes with source order fixed. Receiver placement accounts for 13 of those bytes in the before issuer. Holding placement fixed leaves six bytes of growth with the receiver and nine with the sender. GNU `nm` localizes the residual to the `vive_delegate` export. The corresponding joined worker stays at 324 or 237 bytes, and the other retained functions total 291 bytes in all four products. The exact GCC instruction-selection cause of the residual is unresolved. [Named symbols and matched placements](core-channel-products.json.gz)
+GCC's element-only delegated object grows by 19 bytes with source order fixed. Receiver placement accounts for 13 of those bytes in the before issuer. Holding placement fixed leaves six bytes of growth with the receiver and nine with the sender. GNU `nm` localizes the residual to the `vive_delegate` export. The corresponding joined worker stays at 324 or 237 bytes, and the other retained functions total 291 bytes in all four products. The exact GCC instruction-selection cause of the residual is unresolved. [Named symbols and matched placements](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-channel-products.json.gz)
 
 ## Delegation and data-only choice
 

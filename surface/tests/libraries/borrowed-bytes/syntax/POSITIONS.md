@@ -116,7 +116,7 @@ Clean receiver `ef9eb8992`, with Core tools built from unchanged `250fc0eaf`
 sources at `00f3cff2e`, passes all 41 programs: nine Source successes and
 32 expected Source refusals. Its 144 process receipts retain both emitters,
 eighteen actual emitted Core admissions and both checked ordering providers.
-The [complete lossless report](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-current.json.gz)
+The [complete lossless report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-current.json.gz)
 is 339,708 bytes before compression and 14,526 bytes in Git. Four evidence-test
 groups reject missing work, changed source/diagnostics/maps and false runtime
 or Source-check authority. [Tool versions](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-current-tools.json)
@@ -160,7 +160,7 @@ O0/O2/fatal ASan/UBSan, both guard-page edges, native traces, unchanged input
 bytes, false-output sentinels and exact source-anchored Faults are covered.
 All 29 generated/manual programs admit through current Core.
 
-The [lossless retained bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz)
+The [lossless retained bundle](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-baseline-runtime.json.gz)
 contains 649 process receipts and all 29 actual Reference input tapes, with
 Source, provider, emitted Core/map and C export evidence. It occupies 43,589
 bytes compressed. Four corruption-test groups reject missing histories or
@@ -174,7 +174,7 @@ behavior, not generated Surface support or a new performance result.
 
 After merging target-neutral Core `18f3eb4ae`, fresh tools and receiver
 `fcd371bfd` repeat the complete 54/324 Source and 10/60 manual histories,
-24 observer controls and 29 admissions. The [separate merged-Core bundle](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz)
+24 observer controls and 29 admissions. The [separate merged-Core bundle](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-merged-runtime.json.gz)
 retains all 649 commands and 29 Reference tapes. The original receipts keep
 their earlier source/tool pins; no result is relabeled by the merge.
 
@@ -216,10 +216,10 @@ Fresh tools and receivers at `9a6597e58` qualify the integrated state:
 
 | Gate | Complete retained result |
 | --- | --- |
-| [CLI admission](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-admission.json.gz) | 41 programs, 184 commands, 58 actual Core admissions |
-| [Runtime histories](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-runtime.json.gz) | 118 Source Reference / 708 native observations; ten / sixty independent manual Core histories; 24 observer controls; 79 admissions |
-| [Admitted wrong translations](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-mutants.json.gz) | Six mutants; 12 Reference / 72 native observations; four Reference and six native detections |
-| [Normal tools and zero-word exports](../../../../../docs/research/results/borrowed-byte-calls/syntax/position-asm-tools.json.gz) | Direct/imported check, API, context and both editors; 32 Reference / 192 native observations; six stale and two invalid-edit refusals |
+| [CLI admission](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-asm-admission.json.gz) | 41 programs, 184 commands, 58 actual Core admissions |
+| [Runtime histories](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-asm-runtime.json.gz) | 118 Source Reference / 708 native observations; ten / sixty independent manual Core histories; 24 observer controls; 79 admissions |
+| [Admitted wrong translations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-asm-mutants.json.gz) | Six mutants; 12 Reference / 72 native observations; four Reference and six native detections |
+| [Normal tools and zero-word exports](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/syntax/position-asm-tools.json.gz) | Direct/imported check, API, context and both editors; 32 Reference / 192 native observations; six stale and two invalid-edit refusals |
 
 Native execution covers O0, O2 and fatal ASan/UBSan, both guard-page edges,
 unchanged input bytes, false-output sentinels and exact native effect traces.

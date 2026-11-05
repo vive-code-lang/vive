@@ -4,7 +4,7 @@ At 65,536 entries, Vive took 1.053–1.101× Rust’s time on ascending inputs a
 
 The corrected Vive revision is `2270421`. The fourth arm uses `0cea575`, which terminates on these append-only workloads but could loop after node recycling. The corrected getter stops at the first-child leaf marker. At 65,536 entries its median time was 0.992–1.019× the earlier implementation. The permuted one-quarter-hit map was 1.011× with interquartile range 1.003–1.027. These comparisons include the compiler changes between the two revisions. [Recycled-node regression](../ordered/check.py)
 
-All 1,536 timing samples matched the independent digest. The 48 untimed allocation runs verified balanced frees and the expected two-word owners in all three implementations. Each ratio is the median of 24 within-block ratios. Brackets give inclusive quartiles. [Timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+All 1,536 timing samples matched the independent digest. The 48 untimed allocation runs verified balanced frees and the expected two-word owners in all three implementations. Each ratio is the median of 24 within-block ratios. Brackets give inclusive quartiles. [Timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/borrowed-tree/results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
 
 | Collection | Entries | Order | Hit fraction | Vive/Rust [IQR] | Vive/C++ [IQR] | Vive/prior [IQR] |
 |---|---:|---|---:|---|---|---|

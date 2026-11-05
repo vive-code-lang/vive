@@ -53,7 +53,7 @@ projections. Sixteen independent provider checks and queries bring the complete
 run to 162 commands. No source bytes, permissions, exports or edit temporaries
 are changed/published.
 
-The [complete report](../../../../../docs/research/results/structured-word-calls/admission/closed-tools.json)
+The [complete report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/closed-tools.json)
 retains every command/reply, Source/provider text, actual Core interface,
 inspection revision/body, source modes and absent output paths. The receiver
 normalizes machine paths to `$VIVE_ROOT`, `$RUNS` and `$LAKE`; the public archive

@@ -10,7 +10,7 @@ The current implementation fills eight repeated RGB pixels with three packed sto
 
 ## Original registered decoder timing
 
-Values are median microseconds per `avcodec_send_packet`/`avcodec_receive_frame` call pair, stock then Vive. Each ratio is the median of twelve paired Vive/stock times. “Held” means a caller kept the previous output alive through the next decode. “Released” means it dropped the output immediately. [Elapsed nanoseconds and execution order for all 480 observations](timing.json)
+Values are median microseconds per `avcodec_send_packet`/`avcodec_receive_frame` call pair, stock then Vive. Each ratio is the median of twelve paired Vive/stock times. “Held” means a caller kept the previous output alive through the next decode. “Released” means it dropped the output immediately. [Elapsed nanoseconds and execution order for all 480 observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/qtrle/timing.json)
 
 | Size | Encoded trace | Released µs, stock / Vive | Paired ratio | Held µs, stock / Vive | Paired ratio |
 | --- | --- | ---: | ---: | ---: | ---: |

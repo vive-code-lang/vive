@@ -21,7 +21,7 @@ The complete receiver should retain twenty commands: sixteen public operations,
 provider checking/query and two tool-version commands. No provider runtime runs
 in this gate. Missing/failed/partial work cannot count as a pass.
 
-The [complete retained receipts](../../../../../docs/research/results/borrowed-byte-calls/admission/closed-tools.json)
+The [complete retained receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/closed-tools.json)
 record actual provider checking/query, all sixteen operations and their exact
 source/tool pins. Four independent corruption groups reject missing work, changed
 Source/modes, forbidden products, wrong edit tokens and invented Source/runtime

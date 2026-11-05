@@ -39,7 +39,7 @@ behavior agree. Text equality or difference establishes no timing or binary-size
 result. The original thirteen histories overlap the earlier replay; they are
 not additional distinct tasks.
 
-Read the [exact joint receipt](../../../../docs/research/results/surface-projection-catalog/joint23.json.gz)
+Read the [exact joint receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-projection-catalog/joint23.json.gz)
 and [shared summary](../../../../docs/research/results/surface-projection-catalog/summary.json).
 Three retained integrity groups pass normal and optimized Python.
 

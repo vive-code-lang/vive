@@ -93,7 +93,7 @@ Both future marked-loop sources still refuse through the actual normal command.
 Six admitted opposite-policy comparisons preserve identical events and custody
 while distinguishing error zero from cleanup error nine.
 
-The [complete process receipts](../../../../../docs/research/results/module-failure-loops/explicit-controls.json)
+The [complete process receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/explicit-controls.json)
 retain the actual CLI emission, Core admissions, compiler flags and raw output.
 Missing histories, changed events/results, erased admission/emission and weakened
 sanitizers fail their independent evidence checks. Reference models read positions;
@@ -110,7 +110,7 @@ the original twenty reader histories or the 80/240 qualification above.
 
 The explicit sources also pass these holdouts: receiver `05acd334`, unchanged
 Core tools `941e81a7`, **16 Reference / 48 native observations**. The separate
-[complete receipts](../../../../../docs/research/results/module-failure-loops/malformed-controls.json)
+[complete receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/malformed-controls.json)
 preserve all four traps for both policies/emitters and all native modes. These
 results exercise explicit cleanup before the expansion qualification below.
 
@@ -125,8 +125,8 @@ in each suite still reject the marked-loop sources.
 
 | Record | What actually ran |
 | --- | --- |
-| [Original histories](../../../../../docs/research/results/module-failure-loops/internal-scope.json) | Separate experimental source process, actual Core declarations/checker/export, scripted Reference and physical files |
-| [Malformed errors](../../../../../docs/research/results/module-failure-loops/internal-malformed.json) | Invalid error 64 still traps under both policies, including when `keep` would discard an ordinary cleanup error |
+| [Original histories](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/internal-scope.json) | Separate experimental source process, actual Core declarations/checker/export, scripted Reference and physical files |
+| [Malformed errors](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/internal-malformed.json) | Invalid error 64 still traps under both policies, including when `keep` would discard an ordinary cleanup error |
 
 The records intern repeated declaration replies, captured source, maps and
 metadata losslessly. Expanding them reconstructs every command and observation:
@@ -146,7 +146,7 @@ At `d037196f`, the older admitted wrong-break edit is applied to this new source
 It passes actual Core admission and produces 5 rather than the independently
 intended 2 in **4 Reference / 12 native observations**. Both policies and
 emitters retain exactly the intended read/close events, one finalization and no
-live handle. The [separate mutation record](../../../../../docs/research/results/module-failure-loops/wrong-break.json)
+live handle. The [separate mutation record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/wrong-break.json)
 therefore detects a value error that type/cleanup checks alone cannot reject.
 These are deliberately wrong-program observations, not additional correct-client
 cases. Existing native faults, async, token and public-admission limits remain.
@@ -157,7 +157,7 @@ Core integration `0213c9b9` is preserved at `949d8d96`, including the generic
 disposal proofs and reviewed 643-source lock at `70e77192`. Surface/compiler/tool
 sources are unchanged. Rebuilt Core tools at that merge and receiver `e837ac2d`
 pass **116 actual admissions, 116 identical declaration snapshots and 16
-byte-identical retained C exports**. The [separate receipt](../../../../../docs/research/results/module-failure-loops/core-reconciliation.json)
+byte-identical retained C exports**. The [separate receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/core-reconciliation.json)
 joins every original command and source pin. It does not reexecute the original
 runtime observations or replace Core's independent proof audit. All 833 units
 pass, and paired contract78 remains unchanged with 643 reviewed sources.
@@ -165,7 +165,7 @@ pass, and paired contract78 remains unchanged with 643 reviewed sources.
 The later foreign-slot/parameter split and signed-field update through `dadec057`
 are preserved at `06c87849`, with 645 reviewed sources at `1469b92c`. Rebuilt
 tools at that merge repeat all **116 admissions / 116 identical declaration
-snapshots / 16 exact C exports**; the [new receipt](../../../../../docs/research/results/module-failure-loops/foreign-reconciliation.json)
+snapshots / 16 exact C exports**; the [new receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/foreign-reconciliation.json)
 keeps this source distinct from the earlier proof merge and runtime runs.
 Latest focused evidence checks pass all seven groups; the last full suite has
 833 passing units. Normal marked loops and paired contract78 remain unchanged.

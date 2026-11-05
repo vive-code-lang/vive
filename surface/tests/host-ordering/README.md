@@ -24,7 +24,7 @@ through successful tag/value results.
 admission preflights (seven/thirteen procedures). The
 [input-only Reference observer](HostReference.lean) typechecks. Its input tape
 contains only identifiers, procedures and host values; expected answers stay
-with the receiver. The [Core-only receipt](../../../docs/research/results/host-ordering/core.json.gz)
+with the receiver. The [Core-only receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering/core.json.gz)
 now passes 36 ordering, twelve direct-provider and twelve checked-capture
 Reference observations at `0c76589f6`, using actually refreshed Core tools from
 `27a5641a3`. All three providers pass checking and authored declaration masks.
@@ -37,16 +37,16 @@ all frozen values/exit predictions.
 
 ## Fresh qualification after the Core handoff
 
-The [integrated Core build](../../../docs/research/results/host-ordering/core-build.json.gz)
+The [integrated Core build](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering/core-build.json.gz)
 at `9edab289d` completes all 829 targets for `vive`,
 `nativeC`, `nativeRust` and `declarations`. At `de3bcff20`, the
-[fresh Core receipt](../../../docs/research/results/host-ordering/core-current.json.gz)
+[fresh Core receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering/core-current.json.gz)
 passes the same 60 Reference observations, three provider admissions and ten
 commands. It preserves Jeff's typed places, last-use loans, variants, key
 policies and checked byte windows. The paired draft.82/contract93 and its 779
 reviewed sources stay intact; no Core or Surface semantic rule changes here.
 
-At `5074055ad`, the [native receipt](../../../docs/research/results/host-ordering/native.json.gz)
+At `5074055ad`, the [native receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering/native.json.gz)
 passes thirteen actual exports, 26 sequential Rust builds at `-O0`/`-O3`, and
 120 observations over the frozen inputs. An independent declaration/ABI table
 checks the exact roots and result carriers. Field-only safe Rust bindings use
@@ -56,7 +56,7 @@ input construction, snapshot cloning, comparison and printing are outside that
 scope. This is finite functional evidence with a trusted observer, not a purity,
 allocation, no-copy, lifetime or native-refinement theorem.
 
-The [first native attempt](../../../docs/research/results/host-ordering/native-failed.json.gz)
+The [first native attempt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-ordering/native-failed.json.gz)
 failed its first Rust build with E0308, before execution. Its higher-ranked
 function-pointer coercion was too general for the renderer's early-bound
 lifetime. The [explicit correction](native-corrections.json) checks the same
@@ -85,7 +85,7 @@ performance result or whole-agent token result.
 
 ## Source baseline and parser preparation
 
-Before compiler changes, the [public check/API baseline](../../../docs/research/results/host-source-baseline/baseline.json.gz)
+Before compiler changes, the [public check/API baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-source-baseline/baseline.json.gz)
 at `77e74ffcb` passes all 89 test commands and 174 ordered Git guards. It runs
 41 checks and 41 APIs, preserves the two existing scalar identifiers named
 `host`, and records 39 prospective-form refusals without calibrating the future
@@ -120,7 +120,7 @@ missing full-source context schemas without changing the old oracles.
 
 ## First Source runtime replay
 
-The [guarded runtime receipt](../../../docs/research/results/host-source-runtime/runtime.json.gz)
+The [guarded runtime receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-source-runtime/runtime.json.gz)
 at `3ab059929` uses actual Core tools built at `69b1e55aa`. Across 15 Source
 cases and 74 frozen Source-case/input histories, both emission styles pass 30
 checked Core units, 148 Reference observations, 30 Rust exports, 60 sequential
@@ -164,7 +164,7 @@ under #74.
 
 ## Unsupported target product preservation
 
-The [eight-control receipt](../../../docs/research/results/host-source-targets/targets.json.gz)
+The [eight-control receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-source-targets/targets.json.gz)
 at `a026f6ace`, using actual matching Core tools `211114b2e`, passes 28 actors
 and 131 ordered source guards. Fresh checking/API prerequisites establish the
 valid host Source before each refusal. Standalone `emit-core`, `run` and `build`

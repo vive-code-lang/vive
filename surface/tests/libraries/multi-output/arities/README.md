@@ -40,13 +40,13 @@ the expected answers. The [1,280 literal cases](cases.json) were frozen at
 
 The matrix source is `2e3cccb3`, with Core tools built from `76574402`. The old
 3/0 replay retains its own `76574402` source/tool pin. The
-[matrix receipts](../../../../../docs/research/results/structured-word-calls/arities/qualification.json)
-and [legacy replay](../../../../../docs/research/results/structured-word-calls/arities/legacy.json)
+[matrix receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/arities/qualification.json)
+and [legacy replay](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/arities/legacy.json)
 preserve commands, source/APIs/maps and observations. Repeated JSON values are
 interned losslessly; `evidence.expand` reconstructs the complete recorded data.
 No binaries, private credentials or chat history are included.
 
-The [counterexample receipts](../../../../../docs/research/results/structured-word-calls/arities/admitted-mutations.json)
+The [counterexample receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/arities/admitted-mutations.json)
 retain all 368 commands, original/changed Core, original source maps and 144
 observations at source `d24a4fd0`, with the same `76574402` Core tools. The
 [six predictions](mutants.json) were frozen at `08788874`. They cover both

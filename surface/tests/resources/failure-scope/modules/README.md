@@ -74,7 +74,7 @@ emitters, alongside the independent manual Core control. Native runs use Clang
 descriptor settlement, events and unpublished trap outputs. Reference uses the
 existing finite scripted leaves, not the native OS provider.
 
-The [complete record](../../../../../docs/research/results/module-failure-scopes/qualification.json)
+The [complete record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/qualification.json)
 losslessly interns repeated declarations and source/mapping views, reducing
 2,618,892 bytes to 620,576 while reconstructing every recorded field. The
 validator compares all histories with the original literal expectations, checks
@@ -84,7 +84,7 @@ in the ignored artifact directory; export byte counts and actual command results
 are retained in the record.
 
 At `5822a51c`, two deliberately wrong authored policies also pass Core admission.
-The [mutation record](../../../../../docs/research/results/module-failure-scopes/wrong-policies.json)
+The [mutation record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/wrong-policies.json)
 checks both error zero and ordinary error two under failing cleanup. All four
 scripted Reference and twelve native observations match the wrong policy's
 existing literal oracle and disagree with the intended policy. Resource/event
@@ -126,10 +126,10 @@ mappings at contract78; no Core source-lock refresh was needed.
 | Evidence | Scope |
 | --- | --- |
 | [Normal runtime](../../../../../docs/research/results/module-failure-scopes/normal-qualification.json) | 147 Reference / 441 native observations; both policies/emitters and manual Core, with real normal CLI emission |
-| [Root edit](../../../../../docs/research/results/module-failure-scopes/normal-edit-runtime.json) | 8 Reference / 24 native before/after observations; actual provider-bound inspect/apply/export |
-| [Wrong policies](../../../../../docs/research/results/module-failure-scopes/normal-wrong-policies.json) | 4 Reference / 12 native observations detect admitted mistakes through normal emission |
-| [Normal tools](../../../../../docs/research/results/module-failure-scopes/normal-tools.json) | 72 command/admission results, both query engines, root editing and private/unused/retarget/provider freshness |
-| [Provider restoration](../../../../../docs/research/results/module-failure-scopes/normal-provider-snapshots.json) | 87 Core/tool results; a valid retaining finalizer refuses between accepted original/restored providers |
+| [Root edit](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/normal-edit-runtime.json) | 8 Reference / 24 native before/after observations; actual provider-bound inspect/apply/export |
+| [Wrong policies](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/normal-wrong-policies.json) | 4 Reference / 12 native observations detect admitted mistakes through normal emission |
+| [Normal tools](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/normal-tools.json) | 72 command/admission results, both query engines, root editing and private/unused/retarget/provider freshness |
+| [Provider restoration](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-scopes/normal-provider-snapshots.json) | 87 Core/tool results; a valid retaining finalizer refuses between accepted original/restored providers |
 
 The root edit's literal input `[0,1,255,11,0]` changes a successful result of
 65,546 with ordered settlement into ordinary error zero before any acquisition.

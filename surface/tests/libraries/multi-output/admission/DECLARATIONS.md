@@ -56,7 +56,7 @@ expectations at oracle `e18e9f34`:
 | Positive Core artifacts admitted across six storage/call forms | 18 |
 | Retained tool commands | 179 |
 
-The [complete report](../../../../../docs/research/results/structured-word-calls/admission/declarations.json)
+The [complete report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/structured-word-calls/admission/declarations.json)
 retains every command, queried interface, Source/provider text, emitted Core,
 API/map, diagnostic span and refused-output absence. Paths were normalized by
 the receiver to `$VIVE_ROOT`, `$RUNS` and `$LAKE`; JSON formatting alone changes

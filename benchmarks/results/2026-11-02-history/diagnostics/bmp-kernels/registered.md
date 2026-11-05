@@ -10,7 +10,7 @@ Each arm must encode the original frame tapes byte-for-byte like stock FFmpeg be
 | RLE8-derived PAL8, 127×64 | 1.304–1.333× | 0.881–0.911× | 0.739–0.784× | 0.630–0.645× |
 | BGR24, 641×361 | 1.293–1.410× | 0.989–1.025× | 0.727–0.751× | 0.739–0.788× |
 
-The PAL8 inputs exercise both replacements. The BGR24 input exercises the row path with no 256-word palette. Relative times depend on the packet allocator, active row width and the other registered encoder work. The stock and original 918b encoder products remain separately named. [Complete paired records](registered.json.gz) · [Native interventions](README.md) · [Original registered jobs](../../../../studies/ffmpeg/reservation_products/images/bmp/README.md)
+The PAL8 inputs exercise both replacements. The BGR24 input exercises the row path with no 256-word palette. Relative times depend on the packet allocator, active row width and the other registered encoder work. The stock and original 918b encoder products remain separately named. [Complete paired records](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/diagnostics/bmp-kernels/registered.json.gz) · [Native interventions](README.md) · [Original registered jobs](../../../../studies/ffmpeg/reservation_products/images/bmp/README.md)
 
 ```sh
 python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py build bmp --jobs 8

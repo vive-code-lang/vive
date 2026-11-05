@@ -47,7 +47,7 @@ observations. Both wrong translations pass Core admission, then are detected in
 **18 Reference / 108 native** observations against the unchanged literals.
 O0/O2/fatal ASan/UBSan, both guard-page placements, unchanged read-only input and
 false-output sentinels pass. The
-[complete report](../../../../../docs/research/results/borrowed-byte-calls/window-outcomes.json)
+[complete report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/window-outcomes.json)
 retains all 1,642 commands and their replies. Four evidence checks reject omitted
 work, changed source/freezes, invalid ignored results, missing sanitizer flags,
 lost detections and false normal-admission claims. This is finite internal

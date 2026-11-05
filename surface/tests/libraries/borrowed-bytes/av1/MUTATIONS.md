@@ -24,7 +24,7 @@ observations**. Twelve original programs and 36 altered programs all admit.
 Correct and wrong results execute independently across all six storage/call forms,
 three native modes and both read-only guarded-memory placements. Every deliberate
 mistake yields its frozen wrong result; the independent intended result remains
-unchanged. The [complete receipts](../../../../../docs/research/results/borrowed-byte-calls/admitted-mutations.json)
+unchanged. The [complete receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admitted-mutations.json)
 retain all 734 commands, 480 run rows, original/changed Core and Source APIs/maps.
 The archive round-trips exactly and corruption checks reject missing admission,
 changed APIs, removed sanitizers/guard placements and unsupported detection claims.

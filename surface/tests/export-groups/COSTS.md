@@ -79,6 +79,6 @@ library sizes. Continue examining backend/export/link costs. Compare a strong ex
 path; charge aggregation source, metadata and all linker/runtime bytes. Preserve
 the ordinary per-entry ABI and publication tests. No new backend is selected.
 
-[Public baseline](../../../docs/research/results/export-groups/public-costs.json) ·
-[Actual deferred replay](../../../docs/research/results/export-groups/public-costs-deferred.json) ·
-[Paired snapshots](../../../docs/research/results/export-groups/dispatch-paired.json)
+[Public baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/public-costs.json) ·
+[Actual deferred replay](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/public-costs-deferred.json) ·
+[Paired snapshots](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/dispatch-paired.json)

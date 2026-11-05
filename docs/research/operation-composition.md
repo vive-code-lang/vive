@@ -55,7 +55,7 @@ separate the missing-input boundary from the unequal-frame boundary. At matching
 source/tools `a99a3189`, four actual provider queries through both engines preserve
 both intended source refusals. The checked wrapper adds only the extra retained
 acknowledgement input; it does not make unequal terminal frames acceptable.
-The [retained report](results/operation-composition-boundaries.json) is boundary
+The [retained report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/operation-composition-boundaries.json) is boundary
 evidence only. None of the four desired whole-client outcomes has been executed
 through this proposed Surface client.
 
@@ -67,7 +67,7 @@ it does not recommend dropping a duty. This is experimental repair context, not
 evidence of lower agent cost or a newly supported outcome representation.
 
 Normal public-tool replay at `4ae2c4a5` now preserves these same two refusals in
-both query engines. Its [command receipts](results/operation-composition-public-boundaries.json)
+both query engines. Its [command receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/operation-composition-public-boundaries.json)
 exercise the actual CLI; they are not an internal parser substitute. The
 independent client below solves the execution problem by keeping stages explicit,
 without pretending that this rejected source has become supported.
@@ -167,7 +167,7 @@ while the outer resource types stay identical.
 Both source forms execute at matching source/tools `8f295bcf`. Each has 320
 Reference/960 native observations across the same eight variants and 40 inputs;
 these are finite repeated observations, not additional general guarantees.
-The [selector receipts](results/operation-lexical-source-selector.json) retain
+The [selector receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/operation-lexical-source-selector.json) retain
 the actual queries, checks, live-handler traces, Clang builds and native output.
 The [explicit-exit replay](results/operation-lexical-source-explicit.json) retains
 the lossless source-map differences; all eight emitted C files match exactly.

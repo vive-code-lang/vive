@@ -25,7 +25,7 @@ The walk fixture uses a model independent of the compiler and keeps a separate, 
 
 The benchmark compared compiler revision `9dcc5f5` with its parent `491013d`. The control binary was built from `86c2fde`. The intervening commits have identical compiler, runtime, library, driver and control sources. On an Intel Xeon Platinum 8573C, Vive and C++ used Clang 18.1.3 at `-O3 -march=x86-64-v3`. Rust used 1.88 with optimization level 3 and the same ISA target.
 
-Each ratio below is the median of the 24 paired time ratios. The timestamps include sorted-array allocation and fill, all queries, the result digest and cleanup. Allocation auditing ran outside the timed calls. All four implementations made one allocation and one free on every measured workload. [384 native timings](results/timings.tsv) · [16 allocation audits](results/allocations.tsv) · [Environment and symbol sizes](results/environment.json)
+Each ratio below is the median of the 24 paired time ratios. The timestamps include sorted-array allocation and fill, all queries, the result digest and cleanup. Allocation auditing ran outside the timed calls. All four implementations made one allocation and one free on every measured workload. [384 native timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/optimizer/span-window/results/timings.tsv) · [16 allocation audits](results/allocations.tsv) · [Environment and symbol sizes](results/environment.json)
 
 | Words | Queries | Vive µs | Vive / parent [IQR] | Vive / Rust [IQR] | Vive / C++ [IQR] |
 |---:|---|---:|---:|---:|---:|

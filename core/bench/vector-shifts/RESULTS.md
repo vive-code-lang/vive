@@ -1,6 +1,6 @@
 # Indexed vector performance
 
-At `f40b2dd` the four ordered remove-and-insert workloads took 0.97–0.99× Rust's time. Swap removal and push took 0.96–0.98× Rust's time. These are complete lifecycles on two-owner records. Constructing and draining them is included in every arm. Each lifecycle performs at most 64 edits regardless of vector size. [Control sources and oracle](README.md) · [Raw timings](results/timings.tsv)
+At `f40b2dd` the four ordered remove-and-insert workloads took 0.97–0.99× Rust's time. Swap removal and push took 0.96–0.98× Rust's time. These are complete lifecycles on two-owner records. Constructing and draining them is included in every arm. Each lifecycle performs at most 64 edits regardless of vector size. [Control sources and oracle](README.md) · [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/vector-shifts/results/timings.tsv)
 
 Each cell contains 24 paired blocks on one Xeon 8573C core. All six method orders occur four times. Every sample runs four complete lifecycles. The ratios below are within-block medians with inclusive interquartile ranges. All 24 allocation audits matched the independent expected result and observed one backing allocation plus two allocations per record. [Environment](results/environment.json) · [Allocation audits](results/allocations.tsv)
 

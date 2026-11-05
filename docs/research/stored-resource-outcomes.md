@@ -42,7 +42,7 @@ lowering strategies: ordinary paths, allocation refusal, a same-type wrong-value
 control and modeled traps while both choices are held. The four source misuse
 neighbors refuse. Real file/socket closes and output sentinels remain observable;
 Reference/intermediate frames and physical async completion remain separate.
-[Retained receipts](results/stored-choice-surface.json).
+[Retained receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-surface.json).
 
 Complete authored source is 812 cl100k tokens (811 o200k) versus the original
 Core client's 404. The Surface client is 309; the mandatory facade and ABI adapter

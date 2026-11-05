@@ -19,4 +19,4 @@ The original complete tapes contain 404 finite-map children across 96 admitted g
 
 The full source schedules run 8,192 calls per complete map and 1,048,576 calls for first-element overflow. The bounded commands use the same checked inputs and process boundary with fewer repetitions. The measured host was a Linux x86-64 Xeon Platinum 8573C. Rust was 1.88.0 and the frozen compiler revisions were `b5df8260c` and `c6014b6e7`.
 
-[Original grades and all fresh child observations](core-checked-lane-clocks.json.gz) · [Select the normal and original clock schedules](../../../studies/core/checked_lanes/CLOCKS.md)
+[Original grades and all fresh child observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-checked-lane-clocks.json.gz) · [Select the normal and original clock schedules](../../../studies/core/checked_lanes/CLOCKS.md)

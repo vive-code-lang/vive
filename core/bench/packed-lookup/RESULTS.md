@@ -25,4 +25,4 @@ At 65,536 queries the borrowed path avoids 65,536 temporary allocations for each
 
 Source `459b7ca`, Intel Xeon Platinum 8573C, CPU 30. In each of 16 workloads all 24 four-arm execution orders appear once. Each observation covers four complete lifecycles. All 384 blocks match the independent Python digest. The 64 separate allocation audits record and balance malloc, calloc, and initial-realloc counts against frees. The Rust and C++ control hash implementations each match 74 independent full-hash cases.
 
-[Timing rows](results/timings.tsv) · [Allocator counters](results/allocations.tsv) · [Environment](results/environment.json) · [Process launch and exit ledger](results/dispatch.jsonl.gz)
+[Timing rows](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/packed-lookup/results/timings.tsv) · [Allocator counters](results/allocations.tsv) · [Environment](results/environment.json) · [Process launch and exit ledger](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/packed-lookup/results/dispatch.jsonl.gz)

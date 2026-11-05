@@ -13,7 +13,7 @@ inline scalar export has 222 generated word slots. Core admission, declaration
 inspection and forty compiled Reference observations pass. Rust export succeeds,
 but the first O0 `rustc` process terminates with SIGSEGV and reports a parser
 stack overflow. No native observation completes. The
-[exact failed receipt](results/surface-count-iteration/first-native-build-failure.json.gz)
+[exact failed receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/first-native-build-failure.json.gz)
 preserves the generated Core/Rust, observer, command, tool version and streams.
 The attempted binary is absent after checked failure cleanup.
 

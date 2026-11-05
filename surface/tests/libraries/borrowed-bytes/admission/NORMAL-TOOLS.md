@@ -19,10 +19,10 @@ separate from the historical release below. Raw/internal controls remain closed.
 
 | Gate | Clean receiver | Commands | Retained result |
 | --- | --- | ---: | --- |
-| [Tools and revisions](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-tools.json) | `2473887e` | 286 | 88 accepted operations, 75 refusals, 15 repair inspections, 32 Core admissions and 17 stale-token refusals across nine dependency changes |
-| [Host authority and publication](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-host.json) | `e69add1c` | 414 | 24 refused grants, six exact exports, six Reference foreign refusals, 252 guarded histories, 60 alias observations and 12 null/empty-window observations |
-| [Original and edited runtime](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-runtime.json) | `085c377b` | 2,308 | 46 artifacts and Core admissions; 9,266 Reference / 28,734 native observations, including the unchanged 4,381-header AV1 tape |
-| [Declaration neighbors](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-declarations.json) | `bd8e157e` | 118 | Ten Core-valid and six Core-invalid signatures; nine binding refusals, 75 refused normal operations, nine repair inspections and two emitted admissions |
+| [Tools and revisions](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/normal-tools.json) | `2473887e` | 286 | 88 accepted operations, 75 refusals, 15 repair inspections, 32 Core admissions and 17 stale-token refusals across nine dependency changes |
+| [Host authority and publication](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/normal-host.json) | `e69add1c` | 414 | 24 refused grants, six exact exports, six Reference foreign refusals, 252 guarded histories, 60 alias observations and 12 null/empty-window observations |
+| [Original and edited runtime](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/normal-runtime.json) | `085c377b` | 2,308 | 46 artifacts and Core admissions; 9,266 Reference / 28,734 native observations, including the unchanged 4,381-header AV1 tape |
+| [Declaration neighbors](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/admission/normal-declarations.json) | `bd8e157e` | 118 | Ten Core-valid and six Core-invalid signatures; nine binding refusals, 75 refused normal operations, nine repair inspections and two emitted admissions |
 
 Every campaign used actual Core tools built from clean `5508eec4`. Receivers and
 reports retain full revisions, frozen expectations and all command receipts.

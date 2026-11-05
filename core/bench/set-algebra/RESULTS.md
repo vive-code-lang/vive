@@ -1,6 +1,6 @@
 # Lazy set algebra performance
 
-At `90d344a`, with 65,536 keys per input and seven eighths of the keys common to both sets, Vive took 0.94–1.03× Rust’s time across the four operations. With only one eighth in common it took 1.06–1.22× Rust’s time. Symmetric difference on the low-overlap sets was the slowest relative to Rust. These timings include constructing and destroying both inputs, traversing the selected operation and observing every result. [Workload and controls](README.md) · [Raw timings](results/timings.tsv)
+At `90d344a`, with 65,536 keys per input and seven eighths of the keys common to both sets, Vive took 0.94–1.03× Rust’s time across the four operations. With only one eighth in common it took 1.06–1.22× Rust’s time. Symmetric difference on the low-overlap sets was the slowest relative to Rust. These timings include constructing and destroying both inputs, traversing the selected operation and observing every result. [Workload and controls](README.md) · [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/set-algebra/results/timings.tsv)
 
 All 384 paired blocks matched the independent set oracle. Each cell used all six arm orders four times with four complete lifecycles per sample. The 48 allocation audits balanced and counted two independent 16-byte keys per input position. Brackets show inclusive interquartile ranges of within-block ratios. [Environment](results/environment.json) · [Allocation audits](results/allocations.tsv)
 

@@ -7,7 +7,7 @@ identify a validation bottleneck before any optimization is selected.
 
 The [frozen protocol](PROTOCOL.md) precedes the receiver at `e3607870`. Core tools
 were rebuilt at `9a912b54`. The
-[raw record](../../../docs/research/results/provider-bound-edits/costs.json)
+[raw record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/costs.json)
 retains two preflights and all 22 measured samples, commands, actual serialized
 requests/replies and disclosed source contexts. Eleven seeded rounds use warm
 dependencies, fresh processes and one allowed CPU on this host. Core/maps/C and
@@ -71,7 +71,7 @@ Runtime behavior is covered by the separate
 
 The [candidate protocol](RECHECK.md) is now fully replayed at `f6d33b76` with
 matching Core tools. The
-[matched record](../../../docs/research/results/provider-bound-edits/rechecks/recheck-matched.json)
+[matched record](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/rechecks/recheck-matched.json)
 retains all four preflights and 44 samples. Every emitted Core/map/C/object is
 byte-identical between modes and rounds; actual replies and disclosed contexts
 are identical too. The explicit mode keyword is charged in both requests.

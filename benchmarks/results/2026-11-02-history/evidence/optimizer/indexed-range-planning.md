@@ -50,4 +50,4 @@ bitmap-control export replays had zero parked-sibling busy ticks. The
 prepared indexed default took 0.432 s. The historical full cost and
 debugger comparison took 19.950 s.
 
-[Raw process, pass, GDB and Callgrind observations](indexed-range-planning.json.gz) · [Commands, inputs and source treatments](../../../studies/core/range_planning/README.md)
+[Raw process, pass, GDB and Callgrind observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/optimizer/indexed-range-planning.json.gz) · [Commands, inputs and source treatments](../../../studies/core/range_planning/README.md)

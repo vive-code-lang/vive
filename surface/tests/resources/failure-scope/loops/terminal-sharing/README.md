@@ -33,9 +33,9 @@ Smaller intermediate code is insufficient. The inventory establishes the
 specified text-size result; timing, whole-agent and complete-deployment gains
 remain unmeasured.
 
-[Optimized histories](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/shared.json) ·
-[Fresh original control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/original.json) ·
-[Fresh explicit control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/explicit.json)
+[Optimized histories](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/shared.json) ·
+[Fresh original control](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/original.json) ·
+[Fresh explicit control](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/explicit.json)
 
 ## Admitted mistakes caught independently
 
@@ -46,8 +46,8 @@ inner-loop break. Both policies and emitters pass 8 Reference / 24 native mutant
 observations; all 24 native controls detect the differences with identical
 cleanup/event/live-owner traces. The intended answers remain unchanged.
 
-[Wrong shadow](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/wrong-shadow.json) ·
-[Wrong nested break](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/wrong-nested.json)
+[Wrong shadow](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/wrong-shadow.json) ·
+[Wrong nested break](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/module-failure-loops/terminal-sharing/wrong-nested.json)
 
 This strengthens the independent gate without admitting normal loops. A separate
 bounded admission proposal and public CLI corpus come next; retain all existing

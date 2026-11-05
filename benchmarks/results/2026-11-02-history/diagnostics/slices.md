@@ -56,7 +56,7 @@ The generic and bulk word-join workers produce the same 268-word digest for four
 
 The clean V2 ordered-set control at 128 entries measured 3,959/5,218/1,843 ns for Vive/Clang++/Rust construction and disposal. Each additional bounded alternating range cost approximately 303/67/47 ns. Comparing sixteen full walks with one gave 1,848/436/301 ns per additional walk. Vive requested two additional heap buffers per nonempty range. Both controls reused their tree storage.
 
-At 64 long ordered packed keys, constructing and disposing of the tree without querying cost 7,932/6,043/3,705 ns in Vive/Clang++/Rust. Each additional 64-query pass added about 4,144/2,387/3,173 ns, compared with 2,017/2,116/2,849 ns on short keys. Each query pass includes decoding and materializing the key before its bound probe. [Matched inputs, counters and timing samples](slice-ordered-phases.json.gz)
+At 64 long ordered packed keys, constructing and disposing of the tree without querying cost 7,932/6,043/3,705 ns in Vive/Clang++/Rust. Each additional 64-query pass added about 4,144/2,387/3,173 ns, compared with 2,017/2,116/2,849 ns on short keys. Each query pass includes decoding and materializing the key before its bound probe. [Matched inputs, counters and timing samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/diagnostics/slice-ordered-phases.json.gz)
 
 ## Other control gaps
 
@@ -109,9 +109,9 @@ taskset -c "$cpu" python3 benchmarks/results/2026-11-02-history/diagnostics/cach
     "$build_dir" --output cached-placement.json
 ```
 
-Each pair maps the same backing file for its heap and pthread stack at fixed virtual addresses. Both executables are linked at fixed code addresses. A resettable allocator keeps the three allocations at matching offsets and can insert space immediately before the 9,984-byte radix scratch. Each process warms 64 calls, then measures five batches of 221 calls. The replay checks the full suffix digest on every call. It shuffles three independent processes per issuer across 20 backings, then sweeps the fastest and slowest backings twice for each spacing. All backing files and generated executables live in a temporary directory for the duration of the experiment. An independent run of the published driver on the same Xeon measured 1.019× across a new set of 20 paired backings. [Replay samples](cached-placement-repeat.json.gz)
+Each pair maps the same backing file for its heap and pthread stack at fixed virtual addresses. Both executables are linked at fixed code addresses. A resettable allocator keeps the three allocations at matching offsets and can insert space immediately before the 9,984-byte radix scratch. Each process warms 64 calls, then measures five batches of 221 calls. The replay checks the full suffix digest on every call. It shuffles three independent processes per issuer across 20 backings, then sweeps the fastest and slowest backings twice for each spacing. All backing files and generated executables live in a temporary directory for the duration of the experiment. An independent run of the published driver on the same Xeon measured 1.019× across a new set of 20 paired backings. [Replay samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/diagnostics/cached-placement-repeat.json.gz)
 
-The public [slice summary](slice-summary.json) contains the reported medians, object comparisons and counter measurements. The [raw samples](slice-samples.json.gz) retain the independent timing processes, both heap experiments, input-size sweeps, instruction-level variants and comparator/allocation counts behind those summaries.
+The public [slice summary](slice-summary.json) contains the reported medians, object comparisons and counter measurements. The [raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/diagnostics/slice-samples.json.gz) retain the independent timing processes, both heap experiments, input-size sweeps, instruction-level variants and comparator/allocation counts behind those summaries.
 
 ## Dense word split on M5
 
@@ -128,7 +128,7 @@ On M5, the placement replay uses the same 257-word allocation and stack for each
 | Post / pre kernel, fixed post layout | 0.995× | 0.993–0.998 |
 | Two labels calling the same address | 1.000× | 0.999–1.002 |
 
-The slowdown follows the linked layout with either issuer's worker. A further instruction-alignment sweep could separate the worker loop from the adjacent clock and call stubs. The replay also retains 66 runs of the stock driver with its default allocator, across the two originals and four common-layout links. [Raw samples, addresses and checks](dense-split-placement.json.gz)
+The slowdown follows the linked layout with either issuer's worker. A further instruction-alignment sweep could separate the worker loop from the adjacent clock and call stubs. The replay also retains 66 runs of the stock driver with its default allocator, across the two originals and four common-layout links. [Raw samples, addresses and checks](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/diagnostics/dense-split-placement.json.gz)
 
 Run the placement replay on a Mac from a stock benchmark build. Add `--smoke` for a shorter check.
 

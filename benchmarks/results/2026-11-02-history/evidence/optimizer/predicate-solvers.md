@@ -40,5 +40,5 @@ startup, checking, rendering and emission lie outside the named solve
 window here.
 
 [Study commands and source roles](../../../../studies/core/predicate_solver/README.md) ·
-[Original and fresh instructions, witnesses and function deltas](predicate-solvers.json.gz) ·
+[Original and fresh instructions, witnesses and function deltas](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/optimizer/predicate-solvers.json.gz) ·
 [Whole-compiler export comparisons](../../../../studies/core/scoped_copy_observers/README.md)

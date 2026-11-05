@@ -32,7 +32,7 @@ controls. The successful paths detect 24 wrong values and 24 two-held traps;
 refusals retain their original sentinel and acquisition-relative close order.
 Both lowering strategies execute the native cases. The four source rejections
 run once through their shared source checker.
-[Actual receipts](../../../../../docs/research/results/stored-choice-surface.json).
+[Actual receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-surface.json).
 
 ```sh
 .venv/bin/python surface/tests/resources/stored-choice/surface/check.py \

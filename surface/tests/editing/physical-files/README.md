@@ -3,7 +3,7 @@
 Clean `99db18f3` source passes **72 Core Reference observations and 216 native
 calls**, using Core tools rebuilt at `2247987d`. All **144 successful opens and
 144 closes** preserve file contents and leave no live file. Native execution
-uses Clang O0/O2 and fatal ASan/UBSan. [Exact receipts](../../../../docs/research/results/provider-bound-edits/physical-files.json)
+uses Clang O0/O2 and fatal ASan/UBSan. [Exact receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/physical-files.json)
 retain commands, inputs, outcomes, provider events and stale-edit refusals.
 
 Jeff / Mogball supplied the original helper, scripted provider, physical tmpfile

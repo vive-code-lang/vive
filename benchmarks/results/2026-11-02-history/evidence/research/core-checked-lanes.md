@@ -25,4 +25,4 @@ The original, source-built and shipping strict-libm pairs each covered 25,152 na
 
 The retained source deltas applied to two public Git bases matched 5,590 compiler inputs across 15 historical roles, including the first experimental stencil's five recorded working edits. Prepared normal marked commands took 0.44–1.77 seconds for the bounded 512-element IEEE map or four full image rows. A separate four-control XOR qualification configured and built against the pinned FFmpeg source in 8.48 seconds and repeated in 0.91 seconds with its products prepared. Compiler and FFmpeg preparation are outside the guest instruction count.
 
-[Source roles, raw observations, physical code comparison and functional witnesses](core-checked-lanes.json.gz) · [Run and select the studies](../../../studies/core/checked_lanes/README.md)
+[Source roles, raw observations, physical code comparison and functional witnesses](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-checked-lanes.json.gz) · [Run and select the studies](../../../studies/core/checked_lanes/README.md)

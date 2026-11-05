@@ -31,7 +31,7 @@ The [real-provider receiver](transactions.py) passes nine controls at clean
 `107275c2`, including both body and unused-domain changes with equal public API,
 equal-byte import retargets, a staged import change, imported-body refusal,
 competing writers, abrupt exit and failed post-publication directory sync.
-[Receipts](../../../../docs/research/results/provider-bound-edits/transactions.json)
+[Receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-bound-edits/transactions.json)
 record the winner and each expected boundary. The first development harness
 missed an exception import; that setup failure remains a failed preflight, not
 a changed behavior expectation.

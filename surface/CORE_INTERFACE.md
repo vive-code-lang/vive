@@ -555,7 +555,7 @@ tool-failure classification. No diagnostic-text heuristic upgrades them to a
 source rejection. This changes no source admission, custody or host ABI.
 
 The Surface transport and CLI controls are implemented in
-[test_core_rejections.py](tests/component/test_core_rejections.py). The [actual combined qualification](../docs/research/results/declaration-status.json)
+[test_core_rejections.py](tests/component/test_core_rejections.py). The [actual combined qualification](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/declaration-status.json)
 now passes 31 Core/Surface/context receipts at matching `a2b606b8` tools,
 including the unsafe pre-settlement LateAck provider, both query engines,
 missing input/import and preservation of previous output/map artifacts.
@@ -614,12 +614,12 @@ old-tool omissions confer no host authority. Paired draft.83/contract94 records
 this query-only extension without changing checking, layout or native ABI.
 
 The [independent selection contract](tests/interfaces/host-selection.json) and
-[pre-fix checked query](../docs/research/results/host-schema-selection/baseline.json.gz)
+[pre-fix checked query](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-schema-selection/baseline.json.gz)
 retain the four-record omission. The repair preserves ordinary nominal/scalar
 selection and existing declaration facts. It is query-only evidence, not a
 Surface-authored ordering algorithm or a runtime/copy-cost result.
 
-The [qualified query receipt](../docs/research/results/host-schema-selection/candidate.json.gz)
+The [qualified query receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-schema-selection/candidate.json.gz)
 and [summary](../docs/research/results/host-schema-selection/summary.json) record
 seven actual commands through both engines, all 1,178 Python tests and separate
 focused/optimized checks. Unknown selections retain the existing tool-error

@@ -53,7 +53,7 @@ inputs and both original 72-row tables were received from Core; those observatio
 have now been inspected. At local receiver `136e1001` with tools `4fd3233b`, the
 original tape, 24 extra literals and 12 window cases pass **4,417 Reference /
 13,287 native Core observations**, including 72 read-only guarded-page windows.
-The [retained baseline](results/borrowed-byte-calls/core-baseline.json) is separate
+The [retained baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/core-baseline.json) is separate
 from the later Source and packet comparisons below. No Surface byte parity,
 cross-architecture execution or performance result follows from this source review.
 
@@ -69,7 +69,7 @@ opt-in [byte-source prototype](../../surface/tests/libraries/borrowed-bytes/PLAN
 now preserves one synchronous read-only root and ordered call-local windows;
 its five clients across six storage/call forms pass actual Surface execution at
 `e8b21783` with tools `4fd3233b`: **26,934 Reference / 81,018 native observations**,
-including 432 guarded read-only window calls. The [receipts](results/borrowed-byte-calls/surface-qualification.json)
+including 432 guarded read-only window calls. The [receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/surface-qualification.json)
 remain separate from later admission/cost gates. The six byte mutants are now
 detected in 72 Reference / 432 guarded native correct/mutant observations; host
 publication adds 126 native controls. The actual host packet receiver at

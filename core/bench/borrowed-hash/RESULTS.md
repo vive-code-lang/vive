@@ -2,7 +2,7 @@
 
 At 65,536 entries the owning map took 1.054–1.166× Rust’s time and the owning set took 0.835–0.894×. Each sample includes building from empty, allocating queries, reading the resident data on hits and destroying the collection. The map reads a whole binding on alternating probes and the value alone on the other probes. The set reads the stored key. [Workload and controls](README.md)
 
-All three implementations use the same deterministic hash. Ten explicit keys, including zero and the largest word, produced the same full hash in Python, Vive, Rust and C++. All 1,152 timed samples matched an independent workload digest. The 48 separate allocation audits checked balanced frees and exactly `3n` two-word map owners or `2n` set owners. [Full hash vectors](results/hashes.tsv) · [Timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+All three implementations use the same deterministic hash. Ten explicit keys, including zero and the largest word, produced the same full hash in Python, Vive, Rust and C++. All 1,152 timed samples matched an independent workload digest. The 48 separate allocation audits checked balanced frees and exactly `3n` two-word map owners or `2n` set owners. [Full hash vectors](results/hashes.tsv) · [Timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/borrowed-hash/results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
 
 Ratios are median paired elapsed times across 24 blocks of four complete lifecycles per sample on CPU 30. Brackets give inclusive quartiles. These measurements used the x86-64-v3 release builds at `9875811`.
 

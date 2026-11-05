@@ -4,7 +4,7 @@ The checked SSA compiler preserved all 3,275 successful gap proofs and produced 
 
 ## Compile time
 
-Each cell gives the baseline and SSA medians for the isolated clock, followed by the paired change in complete C export and its 95% interval. Each seed has 32 balanced before/after pairs. The isolated clock runs 512 iterations per observation in a native Lean executable. Its baseline runs the word optimizer on an admitted procedure. Its SSA arm reconstructs one checked SSA body from the procedure’s coalesced frame and runs the word optimizer. The complete-export clock starts a fresh public `nativeC` process on the original source. It includes source loading, admission, optimization and rendering. [Benchmark instructions](../../studies/core/range_planning/README.md) · [Seed 20261102](ssa-20261102.json.gz) · [Seed 7112026](ssa-7112026.json.gz)
+Each cell gives the baseline and SSA medians for the isolated clock, followed by the paired change in complete C export and its 95% interval. Each seed has 32 balanced before/after pairs. The isolated clock runs 512 iterations per observation in a native Lean executable. Its baseline runs the word optimizer on an admitted procedure. Its SSA arm reconstructs one checked SSA body from the procedure’s coalesced frame and runs the word optimizer. The complete-export clock starts a fresh public `nativeC` process on the original source. It includes source loading, admission, optimization and rendering. [Benchmark instructions](../../studies/core/range_planning/README.md) · [Seed 20261102](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-checked-ssa/ssa-20261102.json.gz) · [Seed 7112026](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-checked-ssa/ssa-7112026.json.gz)
 
 | Workload | Seed 20261102 | Seed 7112026 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The SHA-256 compression loop carries eight evolving state words. Reconstruction 
 
 ## PNG admission
 
-The PNG source admits 21 procedures with 469 instructions. Exporting `png_encode_row` reaches 10 procedures with 198 instructions. A native observer times the same loader, declaration builder, checker and C exporter in one warm process. It performs 16 exports per observation and uses 32 balanced pairs per seed. The table gives median microseconds per export. [Observer](ExportClock.lean) · [Raw observations](png-export-stages.json.gz)
+The PNG source admits 21 procedures with 469 instructions. Exporting `png_encode_row` reaches 10 procedures with 198 instructions. A native observer times the same loader, declaration builder, checker and C exporter in one warm process. It performs 16 exports per observation and uses 32 balanced pairs per seed. The table gives median microseconds per export. [Observer](ExportClock.lean) · [Raw observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-checked-ssa/png-export-stages.json.gz)
 
 | Stage | Baseline → SSA, seed 20261102 | Baseline → SSA, seed 7112026 |
 | --- | ---: | ---: |
@@ -35,7 +35,7 @@ Checking the linked graph accounts for the largest increase, 1.23–1.28 ms per 
 
 ## Decisions and execution
 
-- The same 547 of 565 inputs loaded on both revisions. The observer printed one row per byte access with its input, procedure, source PC and gap decision. All 17,388 rows, including 3,275 proved accesses, matched byte for byte. Inputs came from the checked optimizer fixture, the remaining-bounds controls, the benchmark cases and the ports. [Observer](Coverage.lean) · [Complete ledger](access-sites.tsv.gz)
+- The same 547 of 565 inputs loaded on both revisions. The observer printed one row per byte access with its input, procedure, source PC and gap decision. All 17,388 rows, including 3,275 proved accesses, matched byte for byte. Inputs came from the checked optimizer fixture, the remaining-bounds controls, the benchmark cases and the ports. [Observer](Coverage.lean) · [Complete ledger](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-checked-ssa/access-sites.tsv.gz)
 - All 32 workload shapes passed against the baseline, SSA, Clang C++ and Rust. Seven generated C files changed. All 27 distinct Clang kernel objects were byte-identical on the M5 Max.
 - The checked optimizer integration matched 4,727 reference frames, 14,181 native C frames with region and canary checks, and 795 safe Rust reads on macOS arm64 and Linux x86-64. Both hosts built Core and audited 8,951 public Lean theorem declarations. The Linux reverse-map fixture passed GCC 13.3 ASan/UBSan on native and portable-endian paths. The owning Rust Queue/Pair fixture dropped five values exactly once.
 - On macOS, 391 Surface cases passed Core admission, reference execution and native C at `-O0` and `-O2`, with edit and mutation controls. The 26 Surface exports passed 393 reference and 393 Rust calls. The Core conformance report covers 226 positive and rejection fixtures, 23 bounded oracle inputs, 47 native storage programs and four Rust-host inputs. [Conformance report](../../../docs/spec/results/conformance.json)

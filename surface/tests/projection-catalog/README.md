@@ -80,7 +80,7 @@ All 56 executable outputs were retired after their final consumers, recovering
 for subsequent integration work.
 
 Read the [summary](../../../docs/research/results/surface-projection-catalog/summary.json)
-and [exact compressed runtime receipt](../../../docs/research/results/surface-projection-catalog/runtime.json.gz).
+and [exact compressed runtime receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-projection-catalog/runtime.json.gz).
 [Three retained integrity groups](../retained_evidence/test_projection_catalog_evidence.py)
 pass normal and optimized Python, including changed-answer, missing-guard and
 late-retirement controls. They validate evidence; they do not rerun native code.
@@ -93,7 +93,7 @@ full Python suite passes 1,551 tests at the feature checkpoint. Tests include
 17 synthetic metadata refusals. Synthetic malformed metadata is a consumer test,
 not evidence that Core admits those declarations.
 
-An actual [26-check Source receipt](../../../docs/research/results/surface-projection-catalog/source-checks.json.gz)
+An actual [26-check Source receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-projection-catalog/source-checks.json.gz)
 also passes at matching feature source/Core tools `6ab7f9b03`. This development
 receipt has no full per-actor committed-source protection, Reference/native run
 or editor-freshness claim. It stays separate from the guarded runtime campaign.
@@ -109,7 +109,7 @@ inspection. No provider procedure, Reference or native code executes. An
 independent read-only audit recomputed the edit identities and inspected every
 raw stream, guard and physical file; it found no finite-scope blocker.
 
-The [exact tools receipt](../../../docs/research/results/surface-projection-catalog/tools.json.gz)
+The [exact tools receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-projection-catalog/tools.json.gz)
 and [three retained integrity groups](../retained_evidence/test_projection_catalog_tools_evidence.py)
 keep this cohort separate; nine synthetic receiver groups and all three retained
 groups pass normal and optimized Python. Original canonical path components are

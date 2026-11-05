@@ -51,8 +51,8 @@ An independent review restated every literal, reconstructed actor/guard order,
 checked APIs, ABI masks, complete source closures, input-only observers and
 maps, and inspected all 263 retained physical files. The false-count/empty-host
 case returns its ordinary error instead of acquiring an unchecked bounds fact.
-The [latest exact raw receipt](../../../docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz),
-[earlier receipt](../../../docs/research/results/surface-count-iteration/runtime.json.gz)
+The [latest exact raw receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz),
+[earlier receipt](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/surface-count-iteration/runtime.json.gz)
 and [scope summary](../../../docs/research/results/surface-count-iteration/summary.json)
 retain the actual inputs, streams, provenance and cleanup records.
 

@@ -16,7 +16,7 @@ The original release and timings below used a full-width residual buffer. The cu
 
 ## End-to-end timing
 
-These are new command-line processes on an Apple M5 Max running macOS 26.7.1. Each command opened one file, decoded it and sent RGBA to stdout redirected to `/dev/null`. The timer includes process launch and exit. Filesystem pages and executables were warmed with a complete run of each input and each decoder. Stock used one codec and filter thread. Each of the 12 rounds randomized both the case order and the executable order. Ratios are medians of the paired time ratios. [Raw times and order](timing.json)
+These are new command-line processes on an Apple M5 Max running macOS 26.7.1. Each command opened one file, decoded it and sent RGBA to stdout redirected to `/dev/null`. The timer includes process launch and exit. Filesystem pages and executables were warmed with a complete run of each input and each decoder. Stock used one codec and filter thread. Each of the 12 rounds randomized both the case order and the executable order. Ratios are medians of the paired time ratios. [Raw times and order](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/standalone/timing.json)
 
 | Input | Compressed bytes | RGBA bytes | Stock median | Standalone median | Standalone / stock (IQR) |
 |---|---:|---:|---:|---:|---:|

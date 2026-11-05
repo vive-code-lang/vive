@@ -421,9 +421,9 @@ original host objects from packed/prepared-token controls and raw Words.
 The preliminary query repair `de5ef9d62` retains `host-record` dependencies,
 including records beneath host-slice elements, under existing VC-012 rules.
 The [contract](tests/interfaces/host-selection.json) precedes the fix; the
-[baseline](../docs/research/results/host-schema-selection/baseline.json.gz)
+[baseline](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-schema-selection/baseline.json.gz)
 reproduces the missing four-record closure. The
-[candidate](../docs/research/results/host-schema-selection/candidate.json.gz)
+[candidate](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/host-schema-selection/candidate.json.gz)
 passes seven actual Core/public CLI queries through compiled/interpreted engines.
 All 1,178 Python tests pass, plus twelve focused/five optimized groups. Missing
 or ambiguous dependencies reject, metadata/order/opacity remain intact and
@@ -1558,7 +1558,7 @@ identified the earlier adapter's merged error/trap outcomes. The new
 lowerings and the manual Core control, each at O0/O2/fatal sanitizers. Direct
 ABI and complete events distinguish zero errors, cleanup precedence, traps,
 allocation denial and invalid consumed values.
-[Raw receipts](../docs/research/results/stored-choice-lossless-native.json).
+[Raw receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-lossless-native.json).
 
 The separately labeled scripted twin passes 93 actual Reference observations at
 `4b084b83`, covering all 31 histories through the same three clients. The observer
@@ -1568,7 +1568,7 @@ model physical descriptor counts. A fresh native run at that pin repeats all 279
 observations, with raw receipts unchanged except revision metadata. All 668
 Surface tests pass, including missing-event, leaked-byte, merged-error, wrong-world
 and timeout evidence controls.
-[Reference receipts](../docs/research/results/stored-choice-lossless-reference.json).
+[Reference receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-lossless-reference.json).
 
 Fresh matching `ff721ed0` tools preserve all 279 native and 93 scripted
 Reference observations after Core declaration and proof changes. All three emitted
@@ -1649,7 +1649,7 @@ handoffs. Use the current continuation above for active work and path ownership.
 and 13 misuses, detecting nine incorrect policies. Its ordinary Core native
 control passes 18 observations plus 18 wrong-value control calls at `bbe75b8d`;
 fresh `fd5d77fb` tools preserve all receipts after incoming Core changes.
-The [status integration](../docs/research/results/declaration-status.json) also
+The [status integration](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/declaration-status.json) also
 passes 31 real Core/Surface/context commands at `a2b606b8`. Checked-source
 rejection now reports `S_CORE_REJECTED`; build/I/O/crash failures retain their
 tool category. Last full suite: 657 tests; two additional evidence checks pass.

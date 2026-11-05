@@ -11,7 +11,7 @@ python3 -I benchmarks/studies/ffmpeg/reservation_products/prepare.py build qoa-d
 ./benchmarks/bench study ffmpeg-port-qoa-decoder -- --cache "$CACHE" --job git-stream-stdin --rounds 9 --cpu 79
 ```
 
-On a Xeon Platinum 8573C the default took 0.74 seconds. Nine rounds over all 14 jobs took 14.17 seconds. The checked packet decoder took 0.710–0.714× repaired C in the resident region, and the streaming AVIO command took 0.913–0.922×. Full streaming file/stdin commands took 0.991–1.011×. The fresh resident runs use two complete repetitions per trial, while the original used 24. See [the fresh measurements](results/xeon-8573c.json), [the historical denominators](results/historical.json), and [the paired observations](results/paired.jsonl.gz).
+On a Xeon Platinum 8573C the default took 0.74 seconds. Nine rounds over all 14 jobs took 14.17 seconds. The checked packet decoder took 0.710–0.714× repaired C in the resident region, and the streaming AVIO command took 0.913–0.922×. Full streaming file/stdin commands took 0.991–1.011×. The fresh resident runs use two complete repetitions per trial, while the original used 24. See [the fresh measurements](results/xeon-8573c.json), [the historical denominators](results/historical.json), and [the paired observations](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/studies/ffmpeg/reservation_products/audio_codecs/qoa-decoder/results/paired.jsonl.gz).
 
 With the original FFmpeg source distributions and media present, rebuilding nativeC and the checked products took 250.95 seconds. A one-round run of all 14 jobs verified 28 complete arm outputs. See [the source-build receipt](results/source-replay.json).
 

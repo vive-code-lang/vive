@@ -82,7 +82,7 @@ Also compare the raw-value/FFmpeg bridges without instrumentation before a
 production-boundary cost claim. Keep the frozen controls and losses. Normal
 tool/editor rejection coverage and paired admission review remain separate gates.
 
-[Full receipts](../../../../../../docs/research/results/borrowed-byte-calls/header-costs.json) ·
+[Full receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/header-costs.json) ·
 [Post hoc source accounting](../../../../../../docs/research/results/borrowed-byte-calls/header-source-counts.json) ·
 [Frozen plan](PLAN.md)
 

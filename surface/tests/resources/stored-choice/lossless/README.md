@@ -39,7 +39,7 @@ through inline Surface, shared Surface and the independent manual Core control,
 each at Clang O0, O2 and fatal ASan/UBSan. The result distinguishes `Ok(0)`,
 `Err(0)`, selected finalizer errors and traps with untouched outputs. Actual
 open/primary/release events retain identity, value, order and consuming refusal.
-[Retained raw receipts](../../../../../docs/research/results/stored-choice-lossless-native.json).
+[Retained raw receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-lossless-native.json).
 Repeated observation views reconstruct from those receipts, not the oracle.
 
 ```sh
@@ -82,7 +82,7 @@ environments. All outcomes, payloads, allocation attempts and ordered events agr
 with the separate native run, and no held bytes remain. The fresh native run at
 that pin repeats all 279 observations with the same normalized receipts as the
 original apart from revision metadata.
-[Raw Reference receipts](../../../../../docs/research/results/stored-choice-lossless-reference.json).
+[Raw Reference receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/stored-choice-lossless-reference.json).
 
 This qualifies the pure scripted twin only. Physical descriptor counts, byte
 requests and actual OS closes retain their separate native evidence and original

@@ -2,7 +2,7 @@
 
 At 65,536 keys, building the heap, popping the first 16 maxima and disposing the remainder took 0.975–1.064× Rust’s time on owning keys and 1.087–1.146× on words. Consuming the heap into a sorted vector and reading all its keys took 1.183–1.376× Rust’s time for owning keys and 0.946–1.086× for words. These are full lifecycle timings across the four input orders. [Workloads and controls](README.md)
 
-All 2,304 samples matched the independently sorted digest. In 96 untimed allocation audits, every implementation obtained one vector backing, no resizes and exactly one two-word payload per owning key. Each cell reports 24 paired blocks with four full lifecycles per sample. Brackets are inclusive interquartile ranges. [Raw timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+All 2,304 samples matched the independently sorted digest. In 96 untimed allocation audits, every implementation obtained one vector backing, no resizes and exactly one two-word payload per owning key. Each cell reports 24 paired blocks with four full lifecycles per sample. Brackets are inclusive interquartile ranges. [Raw timings](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/heap-bulk/results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
 
 ## Words
 

@@ -125,4 +125,4 @@ through the stock rawvideo path to obtain an RGBA8 oracle independent of the
 stock PNG parser. It checks named files, pipes, malformed inputs, workspace
 refusal, preserved output sentinels and RGB24, gray16be and RGB48be
 upstream-generated FATE images.
-[Fixture and oracle driver](png_file_check.py) · [macOS qualification](results/png/standalone/samples-macos.json).
+[Fixture and oracle driver](png_file_check.py) · [macOS qualification](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/ports/ffmpeg/results/png/standalone/samples-macos.json).

@@ -32,8 +32,8 @@ Clang `-O0`, `-O2`, and fatal ASan/UBSan, with ordinary and denied allocation.
 Two admitted policy controls produce 16 Reference and 48 native observations.
 Missing acknowledgement, premature frame merging and recycling a `LateAck`
 are each rejected by Core checking and native export. Both routes produce the
-same observations; the [Core report](../../../../../docs/research/results/staged-whole-read-core.json)
-and [Surface-unit report](../../../../../docs/research/results/staged-whole-read-surface-units.json)
+same observations; the [Core report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/staged-whole-read-core.json)
+and [Surface-unit report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/staged-whole-read-surface-units.json)
 preserve their original source/tool revisions.
 
 After incoming Core checker and native changes, both routes were rebuilt and

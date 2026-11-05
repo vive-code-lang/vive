@@ -79,6 +79,12 @@ test-root:
 test-surface-unit:
 	$(PYTHON) -m unittest discover -s surface/tests/unit
 
+.PHONY: research-evidence
+research-evidence:
+	$(PYTHON) scripts/artifacts.py restore research
+
+test-surface-component test-surface-evidence test-surface-python: research-evidence
+
 test-surface-component:
 	$(PYTHON) -m unittest discover -s surface/tests/component
 

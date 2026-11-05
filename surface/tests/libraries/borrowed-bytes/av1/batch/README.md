@@ -68,8 +68,8 @@ Measure actual complete commands again after a real public integration.
 
 Paired C79 language/host contracts are unchanged: this is an internal tool over
 the existing candidate byte profile. The [frozen plan](PLAN.md),
-[qualification receipts](../../../../../../docs/research/results/borrowed-byte-calls/export-batch-qualification.json)
-and [complete cost receipts](../../../../../../docs/research/results/borrowed-byte-calls/export-batch-costs.json)
+[qualification receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/export-batch-qualification.json)
+and [complete cost receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/export-batch-costs.json)
 remain separate evidence. Repeated exact stdout is referenced losslessly to the
 qualified record; every timing observation remains present.
 

@@ -13,6 +13,6 @@ These ratios use eight paired blocks in the historical diagnostic driver. Its Cl
 
 At depth 25,000 on a 512 KiB native process stack, the explicit-frame candidate and iterative C++/Rust controls returned 125,005. The direct original, both selected Vive issuers and direct C++/Rust controls received `SIGSEGV`. Both C compiler profiles produced the same outcomes. The experiment exposes a tradeoff between bounded native stack use and the cost of building explicit call frames. The separate zero-depth study isolates a public output copy that predates unification. [Scalar output staging](core-activation-output-staging.md)
 
-Use `./benchmarks/bench run 'core-activation-frames-*'` for the ordinary four-arm cohort. `./benchmarks/bench study core-activation-frame-cost -- --help` describes the original issuers, both C compilers, allocation and stack controls. [Raw comparisons](core-activation-frames.json.gz)
+Use `./benchmarks/bench run 'core-activation-frames-*'` for the ordinary four-arm cohort. `./benchmarks/bench study core-activation-frame-cost -- --help` describes the original issuers, both C compilers, allocation and stack controls. [Raw comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/research/core-activation-frames.json.gz)
 
 The two final Xeon seeds and both M5 seeds each use 12 paired blocks. The zero-depth output-array cost is tracked in [issue #205](https://github.com/vive-code-lang/vive/issues/205).

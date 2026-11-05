@@ -82,10 +82,10 @@ These are finite fixtures and exact-artifact checks, not a compiler/native
 refinement theorem. The failed first launcher runs remain private failed logs;
 the retained normal receipts come from the fixed launcher.
 
-[Single controls](../../../docs/research/results/export-groups/single-baseline.json) ·
-[Candidate flow](../../../docs/research/results/export-groups/candidate.json) ·
-[Normal flow](../../../docs/research/results/export-groups/normal.json) ·
-[Normal refusals](../../../docs/research/results/export-groups/normal-refusals.json) ·
+[Single controls](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/single-baseline.json) ·
+[Candidate flow](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/candidate.json) ·
+[Normal flow](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/normal.json) ·
+[Normal refusals](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/normal-refusals.json) ·
 [S-EXPORT-002](../../spec/SPEC.md#s-export-002)
 
 The [public cost study](COSTS.md) retains normal-command improvements and the
@@ -103,10 +103,10 @@ observations, eleven duplicate/private-helper refusals and admitted wrong-entry
 detection. Normal CLI additionally passes all sixteen refusal cases, preserving
 sources and existing destinations. All 914 Surface units pass, including both new normal-evidence groups. This does not broaden the pure profile.
 
-[Existing named control](../../../docs/research/results/export-groups/named-bundle-control.json) ·
-[Internal bundle](../../../docs/research/results/export-groups/bundle-candidate.json) ·
-[Actual normal bundle](../../../docs/research/results/export-groups/bundle-normal.json) ·
-[Bundle CLI refusals](../../../docs/research/results/export-groups/bundle-normal-refusals.json)
+[Existing named control](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/named-bundle-control.json) ·
+[Internal bundle](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/bundle-candidate.json) ·
+[Actual normal bundle](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/bundle-normal.json) ·
+[Bundle CLI refusals](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/export-groups/bundle-normal-refusals.json)
 
 The [matched backend cost protocol](BACKEND_COST_PLAN.md) compares separate C
 exports and `export-many` under this same Source completion contract and
