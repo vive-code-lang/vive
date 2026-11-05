@@ -1,0 +1,375 @@
+{
+  "format": "borrowed-host-provider-control-1",
+  "status": "literal-contract-before-provider-and-receiver",
+  "provenance": "Manually authored Core/internal/public-host/capture expectations before implementing new provider procedures or observer. These are informed controlled fixtures,not Source syntax or runtime evidence.",
+  "schema": "Existing Order\u2192slice.Condition\u2192slice.str/Bool from core/bench/defradb-ordering/host.vive;the new procedures take one retained val Order root and one word result live on both ordinary exits.",
+  "procedures": [
+    {
+      "name": "first_desc7",
+      "meaning": "Initialize result to 7. Project conditions and attempt to read the first condition. Missing first returns ordinary err retaining 7; otherwise convert that condition.desc to a word and return ok. Ignore path strings and later conditions."
+    },
+    {
+      "name": "first_desc0",
+      "meaning": "The same first-desc operation with missing-first error payload 0. Successful false also returns 0; the ordinary outcomes must remain distinct."
+    },
+    {
+      "name": "success_wide",
+      "meaning": "Retain the host root and return ordinary ok with 256 without host projection operations in the procedure body. Reference host binding still validates and materializes the offered root before invocation."
+    },
+    {
+      "name": "error_wide",
+      "meaning": "Retain the host root and return ordinary err with 256 without host projection operations in the procedure body. Reference host binding still validates and materializes the offered root before invocation."
+    },
+    {
+      "name": "success_max",
+      "meaning": "Retain the host root and return ordinary ok with 18446744073709551615 without host projection operations in the procedure body. Reference host binding still validates and materializes the offered root before invocation."
+    },
+    {
+      "name": "error_max",
+      "meaning": "Retain the host root and return ordinary err with 18446744073709551615 without host projection operations in the procedure body. Reference host binding still validates and materializes the offered root before invocation."
+    }
+  ],
+  "capture_contract": "A checked Core wrapper calls the provider, retains its active internal result on either ordinary exit, sets tag 0 for err or 1 for ok, and returns Core success with outputs (tag,value). No Source guard is implied. The direct public host observer publishes no output words on ordinary false.",
+  "cases": [
+    {
+      "id": "first7-empty-error",
+      "procedure": "first_desc7",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": false,
+        "value": 7
+      },
+      "public_host": {
+        "ok": false,
+        "words": []
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "first7-false-is-success",
+      "procedure": "first_desc7",
+      "order": {
+        "conditions": [
+          {
+            "fields": [],
+            "desc": false
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 0
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          0
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "first7-true-is-success",
+      "procedure": "first_desc7",
+      "order": {
+        "conditions": [
+          {
+            "fields": [
+              "x"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 1
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          1
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "first7-first-not-last",
+      "procedure": "first_desc7",
+      "order": {
+        "conditions": [
+          {
+            "fields": [
+              "first"
+            ],
+            "desc": false
+          },
+          {
+            "fields": [
+              "second"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 0
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          0
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "first0-empty-error-zero",
+      "procedure": "first_desc0",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": false,
+        "value": 0
+      },
+      "public_host": {
+        "ok": false,
+        "words": []
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "first0-false-is-success-zero",
+      "procedure": "first_desc0",
+      "order": {
+        "conditions": [
+          {
+            "fields": [],
+            "desc": false
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 0
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          0
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "first0-true-is-success",
+      "procedure": "first_desc0",
+      "order": {
+        "conditions": [
+          {
+            "fields": [
+              "x"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 1
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          1
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "success-wide-empty",
+      "procedure": "success_wide",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": true,
+        "value": 256
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          256
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          256
+        ]
+      }
+    },
+    {
+      "id": "success-wide-nonempty",
+      "procedure": "success_wide",
+      "order": {
+        "conditions": [
+          {
+            "fields": [
+              "x"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "internal": {
+        "ok": true,
+        "value": 256
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          256
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          256
+        ]
+      }
+    },
+    {
+      "id": "error-wide-empty",
+      "procedure": "error_wide",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": false,
+        "value": 256
+      },
+      "public_host": {
+        "ok": false,
+        "words": []
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          0,
+          256
+        ]
+      }
+    },
+    {
+      "id": "success-max-word",
+      "procedure": "success_max",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": true,
+        "value": 18446744073709551615
+      },
+      "public_host": {
+        "ok": true,
+        "words": [
+          18446744073709551615
+        ]
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          1,
+          18446744073709551615
+        ]
+      }
+    },
+    {
+      "id": "error-max-word",
+      "procedure": "error_max",
+      "order": {
+        "conditions": []
+      },
+      "internal": {
+        "ok": false,
+        "value": 18446744073709551615
+      },
+      "public_host": {
+        "ok": false,
+        "words": []
+      },
+      "checked_capture": {
+        "ok": true,
+        "words": [
+          0,
+          18446744073709551615
+        ]
+      }
+    }
+  ],
+  "requirements": [
+    "Every provider and capture wrapper must pass actual Core checking before use. A provider type/arity refusal is not an ordinary runtime error.",
+    "Observe retained input and allocation/custody effects independently. Native Rust and public Reference host publication remain separate profiles.",
+    "Stable valid ordering inputs do not exercise structural refusals; these explicit providers supply ordinary-error controls.",
+    "Future Source success and error fields need their own declared-domain guards, including ignored results. Neither 256 nor the maximal word becomes a valid narrow Source value merely because Core transports it.",
+    "No Source outcome or spelling is frozen here. Define actual Source contracts and expected trap/effect order before changing Source admission."
+  ],
+  "source_spelling": null,
+  "source_outcomes": null,
+  "limits": "Contract only;new providers,CoreReference/nativeRust execution and Source/native integration remain unrun. No host-lifetime/getter-purity proof,Sorted promise,performance,size or token-efficiency claim.",
+  "observation_profiles": {
+    "internal": "Checked Core ordinary exit and its result word,live on both declared exits.",
+    "public_host": "Core Reference runHostObserved only: ordinary false publishes no output words. This is not the native Rust carrier.",
+    "native_rust": "Direct nativeRust for a word live on both exits returns (bool,u64),including the retained ordinary-error field. This transport is not yet executed here.",
+    "checked_capture": "A checked Core caller publishes tag/value on success after capturing either internal ordinary exit."
+  }
+}
