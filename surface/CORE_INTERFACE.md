@@ -582,3 +582,9 @@ The [independent selection contract](tests/interfaces/host-selection.json) and
 retain the four-record omission. The repair preserves ordinary nominal/scalar
 selection and existing declaration facts. It is query-only evidence, not a
 Surface-authored ordering algorithm or a runtime/copy-cost result.
+
+The [qualified query receipt](../docs/research/results/host-schema-selection/candidate.json.gz)
+and [summary](../docs/research/results/host-schema-selection/summary.json) record
+seven actual commands through both engines, all 1,178 Python tests and separate
+focused/optimized checks. Unknown selections retain the existing tool-error
+protocol. Host execution remains unrun.

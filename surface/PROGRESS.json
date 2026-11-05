@@ -2592,7 +2592,7 @@
     },
     "host_schema_selection": {
       "issue": 74,
-      "status": "metadata-only-qualified-pending-publication",
+      "status": "metadata-only-qualified-release-ready",
       "contract": "surface/tests/interfaces/host-selection.json",
       "contract_freeze": "5e2403f59",
       "implementation": "de5ef9d6248cb9cb078b0a95e8d023d7d4701f51",
@@ -2616,7 +2616,16 @@
       "source_host_admission": false,
       "host_execution": false,
       "compatibility": "ExistingVC012preservation fulfilled;bothspecs,Coreprojection,visibility andABI unchanged;Astra staticreview accepted.",
-      "next": "Freeze host identities,success0/1/2,structural refusal payload/domain guards,projectionstability and unsupported lifetime/escape/mutation cases;then chooseboundedSourcebinding andnativeRustqualification."
+      "next": "Freeze host identities,success0/1/2,structural refusal payload/domain guards,projectionstability and unsupported lifetime/escape/mutation cases;then chooseboundedSourcebinding andnativeRustqualification.",
+      "summary": "docs/research/results/host-schema-selection/summary.json",
+      "reader": {
+        "source_revision": "cf0317bc0cad9bf2771fea793bbe567bd55ebb39",
+        "chromium_layouts": 16,
+        "exact_downloads": 2,
+        "errors": [],
+        "atlas_pages": 473,
+        "local_links": 83936
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
