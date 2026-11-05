@@ -1,0 +1,28 @@
+{
+  "format": "checked-host-kind-contract-1",
+  "status": "independent-query-facts-before-projection-change",
+  "purpose": "Distinguish actual unused host declarations from shape-identical ordinary nominals without scanning their uses or reading source fields as type authority.",
+  "fixtures": {
+    "definitions": "core/bench/declarations/host-kinds/definitions.vive",
+    "client": "core/bench/declarations/host-kinds/client.vive"
+  },
+  "nominal_order": ["Empty", "Flat", "Hidden", "Plain", "Lease", "Handle"],
+  "host_views": ["Empty", "Flat", "Hidden"],
+  "ordinary": ["Plain", "Lease", "Handle"],
+  "public_fields": {
+    "Empty": [],
+    "Flat": [{"name": "value", "ty": {"kind": "word"}}],
+    "Hidden": [],
+    "Plain": [{"name": "value", "ty": {"kind": "word"}}],
+    "Lease": [{"name": "value", "ty": {"kind": "word"}}],
+    "Handle": []
+  },
+  "defining_private_fields": [{"name": "secret", "ty": {"kind": "word"}}],
+  "public_constructible": {"Empty": true, "Flat": true, "Hidden": false, "Plain": true, "Lease": true, "Handle": false},
+  "resource_names": ["Lease"],
+  "host_owned_names": ["Handle"],
+  "baseline": "All six nominal rows omit hostView; unused host Flat and ordinary Plain have equal scalar field schemas. Record observed baseline before changing Projection.lean.",
+  "candidate": "Exactly the three actual host declarations contain hostView with JSON Boolean true. Omit the property on ordinary/resource/opaque host-owned rows. Preserve all other checked facts and privacy/order behavior exactly.",
+  "compatibility": "Optional positive classification metadata only. Missing metadata from old tools is unknown and cannot authorize new Source host admission. Do not reinterpret constructible as permission to pack a borrowed host value.",
+  "limits": "No Source host admission, runtime/ABI/layout/checker change, native execution or lifetime/purity theorem. No host schema can be inferred solely from a nominal's fields."
+}

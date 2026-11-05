@@ -1,0 +1,10 @@
+host Empty
+host Flat value:word
+private host Hidden secret:word
+record Plain value:word
+resource Lease value:word
+opaque Handle
+
+proc keep in x:word ok x err x
+  return ok
+end

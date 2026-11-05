@@ -1,0 +1,6 @@
+import ./definitions.vive
+
+proc root in x:word ok x err x
+  call keep x ?
+  return ok
+end
