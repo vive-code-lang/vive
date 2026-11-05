@@ -316,6 +316,20 @@ def render_observer(rows, shape):
     return text
 
 
+def expected_reference(row, shape, provider, sites):
+    projected = project(row['source'], shape)
+    fault = row.get('fault_anchor') if row['source']['outcome'] == 'fault' else None
+    require(row['source']['outcome'] != 'fault' or fault is not None, 'missing frozen Fault anchor')
+    message = None
+    if fault:
+        location = str(provider)+':'+str(fault['line'])
+        matches = [site for site in sites if site['entry']=='surface_export' and
+                   site['source_procedure']==fault['procedure'] and site['location']==location]
+        require(len(matches)==1 and bool(matches[0]['procedure']), 'ambiguous or missing checked Fault identity')
+        message = location+": fault in procedure '"+matches[0]['procedure']+"'"
+    return dict(id=row['id'], **projected, fault=message, allocations=0, owners_created=0,
+                owners_released=[], elements_held=0, byte_regions=[])
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', type=Path, required=True)
@@ -368,19 +382,6 @@ def main():
         require(not result.stderr if code == 0 else not result.stdout, label+': unexpected output stream')
         return result.stdout if code == 0 else result.stderr
 
-    def expected_reference(row, shape, provider, sites):
-        projected = project(row['source'], shape)
-        fault = row.get('fault_anchor') if row['source']['outcome'] == 'fault' else None
-        require(row['source']['outcome'] != 'fault' or fault is not None, 'missing frozen Fault anchor')
-        message = None
-        if fault:
-            location = str(provider)+':'+str(fault['line'])
-            matches = [site for site in sites if site['entry']=='surface_export' and
-                       site['source_procedure']==fault['procedure'] and site['location']==location]
-            require(len(matches)==1 and bool(matches[0]['procedure']), 'ambiguous or missing checked Fault identity')
-            message = location+": fault in procedure '"+matches[0]['procedure']+"'"
-        return dict(id=row['id'], **projected, fault=message, allocations=0, owners_created=0,
-                    owners_released=[], elements_held=0, byte_regions=[])
 
     save()
     try:
