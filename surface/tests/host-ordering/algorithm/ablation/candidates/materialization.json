@@ -1,0 +1,269 @@
+{
+  "format": "host-ordering-compression-materialization-1",
+  "status": "authored exact-source candidates; Source/Core/runtime/tokenizer qualification unrun",
+  "design": {
+    "path": "surface/tests/host-ordering/algorithm/ablation/manifest.json",
+    "revision": "0a355880db014a350e47f7049003d222ea753e61"
+  },
+  "original_policy": {
+    "path": "surface/tests/host-ordering/algorithm/source.vive",
+    "revision": "871d511da16cdbb4324d32387585447828d2b322",
+    "git_blob": "3b64fb246a249e17d4226310d9528b5a84660b29"
+  },
+  "original_wrapper": {
+    "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+    "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e",
+    "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c"
+  },
+  "method": "Ordered literal UTF-8 replacements, each exact anchor occurring once; no parser, compiler, optimizer, reference/native program or tokenizer used.",
+  "candidates": [
+    {
+      "id": "A1",
+      "source": "surface/tests/host-ordering/algorithm/ablation/candidates/A1/source.vive",
+      "module": "host_algorithm",
+      "entry": "run",
+      "kind": "regular-file",
+      "mode": "0644",
+      "bytes": 1420,
+      "base": "L0",
+      "operations": [
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_count",
+          "before": "  n := 0;\n  match host_order_count(order) {\n    Ok(count) => { n = count; }\n    Err => { return Err(0); }\n  }\n",
+          "after": "  Ok(n) := host_order_count(order) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_count",
+          "before": "  m := 0;\n  match host_index_count(index) {\n    Ok(count) => { m = count; }\n    Err => { return Err(0); }\n  }\n",
+          "after": "  Ok(m) := host_index_count(index) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_path_length",
+          "before": "    length := 0;\n    match host_order_path_length(order, i) {\n      Ok(count) => { length = count; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(length) := host_order_path_length(order, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_names_equal",
+          "before": "    same := false;\n    match host_names_equal(order, index, i, 0, i) {\n      Ok(equal) => { same = equal; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(same) := host_names_equal(order, index, i, 0, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_desc",
+          "before": "    a := false;\n    match host_order_desc(order, i) {\n      Ok(desc) => { a = desc; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(a) := host_order_desc(order, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_desc",
+          "before": "    b := false;\n    match host_index_desc(index, i) {\n      Ok(desc) => { b = desc; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(b) := host_index_desc(index, i) else { return Err(0); }\n"
+        }
+      ],
+      "expected_language_status": "unrun"
+    },
+    {
+      "id": "A2",
+      "source": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/source.vive",
+      "module": "host_algorithm",
+      "entry": "run",
+      "kind": "regular-file",
+      "mode": "0644",
+      "bytes": 1301,
+      "base": "L0",
+      "operations": [
+        {
+          "kind": "replace-exact-once",
+          "role": "module-import",
+          "before": "module host_algorithm;\n",
+          "after": "module host_algorithm;\nimport host_accessor_wrappers as a;\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "domain Count = 0..4294967295;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "sum CountRead { Err, Ok(Count) }\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "sum BitRead { Err, Ok(Bool) }\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_order_count(view order:host Order)->CountRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_index_count(view index:host Index)->CountRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_order_path_length(view order:host Order, condition:Count)->CountRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_names_equal(view order:host Order, view index:host Index, condition:Count, segment:Count, field:Count)->BitRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_order_desc(view order:host Order, condition:Count)->BitRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "superseded-declaration",
+          "before": "host_index_desc(view index:host Index, field:Count)->BitRead;\n",
+          "after": ""
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_count",
+          "before": "host_order_count(",
+          "after": "a.read_order_count("
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_count",
+          "before": "host_index_count(",
+          "after": "a.read_index_count("
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_path_length",
+          "before": "host_order_path_length(",
+          "after": "a.read_order_path_length("
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_names_equal",
+          "before": "host_names_equal(",
+          "after": "a.compare_names("
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_desc",
+          "before": "host_order_desc(",
+          "after": "a.read_order_desc("
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_desc",
+          "before": "host_index_desc(",
+          "after": "a.read_index_desc("
+        }
+      ],
+      "expected_language_status": "unrun",
+      "wrapper": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/host_accessor_wrappers.vive",
+        "source": "W",
+        "source_git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+        "declared_module": "host_accessor_wrappers",
+        "import_spelling": "import host_accessor_wrappers as a;",
+        "kind": "regular-file",
+        "mode": "0644",
+        "bytes": 1304,
+        "exact_source_bytes": true,
+        "logical_relation": "same directory as source.vive; no symlink",
+        "canonical_basis": "repository-relative canonical path equals logical path in this materialization"
+      }
+    },
+    {
+      "id": "A3",
+      "source": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/source.vive",
+      "module": "host_algorithm",
+      "entry": "run",
+      "kind": "regular-file",
+      "mode": "0644",
+      "bytes": 947,
+      "base": "A2",
+      "operations": [
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_count",
+          "before": "  n := 0;\n  match a.read_order_count(order) {\n    Ok(count) => { n = count; }\n    Err => { return Err(0); }\n  }\n",
+          "after": "  Ok(n) := a.read_order_count(order) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_count",
+          "before": "  m := 0;\n  match a.read_index_count(index) {\n    Ok(count) => { m = count; }\n    Err => { return Err(0); }\n  }\n",
+          "after": "  Ok(m) := a.read_index_count(index) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_path_length",
+          "before": "    length := 0;\n    match a.read_order_path_length(order, i) {\n      Ok(count) => { length = count; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(length) := a.read_order_path_length(order, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_names_equal",
+          "before": "    same := false;\n    match a.compare_names(order, index, i, 0, i) {\n      Ok(equal) => { same = equal; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(same) := a.compare_names(order, index, i, 0, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_order_desc",
+          "before": "    a := false;\n    match a.read_order_desc(order, i) {\n      Ok(desc) => { a = desc; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(a) := a.read_order_desc(order, i) else { return Err(0); }\n"
+        },
+        {
+          "kind": "replace-exact-once",
+          "role": "host_index_desc",
+          "before": "    b := false;\n    match a.read_index_desc(index, i) {\n      Ok(desc) => { b = desc; }\n      Err => { return Err(0); }\n    }\n",
+          "after": "    Ok(b) := a.read_index_desc(index, i) else { return Err(0); }\n"
+        }
+      ],
+      "expected_language_status": "unrun",
+      "wrapper": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/host_accessor_wrappers.vive",
+        "source": "W",
+        "source_git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+        "declared_module": "host_accessor_wrappers",
+        "import_spelling": "import host_accessor_wrappers as a;",
+        "kind": "regular-file",
+        "mode": "0644",
+        "bytes": 1304,
+        "exact_source_bytes": true,
+        "logical_relation": "same directory as source.vive; no symlink",
+        "canonical_basis": "repository-relative canonical path equals logical path in this materialization"
+      }
+    }
+  ],
+  "textual_checks": {
+    "A1_exact_binding_replacements": 6,
+    "A2_exact_module_insertion": 1,
+    "A2_exact_declaration_removals": 9,
+    "A2_exact_callee_replacements": 6,
+    "A3_exact_imported_binding_replacements": 6,
+    "A3_equals_module_edits_after_A1": true,
+    "wrapper_copies_equal_frozen_W": true
+  },
+  "accounting": "Apply the frozen design unchanged: full source files, all wrapper declarations/bodies, provider and host charged. W counted once per actual closure; metadata is not hidden language setup or a source-token result.",
+  "limits": [
+    "No Source admission, API/fingerprint, Core declaration, behavior, generated-code, performance or token result.",
+    "Original policy, wrapper, provider, host, design manifest and historical negative control remain unchanged.",
+    "Candidate source paths are materializations, not permission to widen checked host/profile/module rules."
+  ]
+}

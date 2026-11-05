@@ -1,0 +1,29 @@
+module host_algorithm;
+import host_accessor_wrappers as a;
+
+pub domain Code = 0..2;
+pub sum Reply { Err(Code), Ok(Code) }
+
+
+pub run(view order:host Order, view index:host Index)->Reply {
+  Ok(n) := a.read_order_count(order) else { return Err(0); }
+  if n == 0 { return Ok(0); }
+  Ok(m) := a.read_index_count(index) else { return Err(0); }
+  if n > m { return Ok(0); }
+  i := 0;
+  polarity := false;
+  while i < n {
+    Ok(length) := a.read_order_path_length(order, i) else { return Err(0); }
+    if length != 1 { return Ok(0); }
+    Ok(same) := a.compare_names(order, index, i, 0, i) else { return Err(0); }
+    if !same { return Ok(0); }
+    Ok(a) := a.read_order_desc(order, i) else { return Err(0); }
+    Ok(b) := a.read_index_desc(index, i) else { return Err(0); }
+    delta := a != b;
+    if i == 0 { polarity = delta; }
+    else { if delta != polarity { return Ok(0); } }
+    i = i + 1;
+  }
+  if polarity { return Ok(2); }
+  return Ok(1);
+}

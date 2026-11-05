@@ -1,0 +1,36 @@
+module host_accessor_wrappers;
+
+pub domain Count = 0..4294967295;
+pub sum CountRead { Err, Ok(Count) }
+pub sum BitRead { Err, Ok(Bool) }
+
+host_order_count(view order:host Order)->CountRead;
+host_index_count(view index:host Index)->CountRead;
+host_order_path_length(view order:host Order, condition:Count)->CountRead;
+host_names_equal(view order:host Order, view index:host Index, condition:Count, segment:Count, field:Count)->BitRead;
+host_order_desc(view order:host Order, condition:Count)->BitRead;
+host_index_desc(view index:host Index, field:Count)->BitRead;
+
+pub read_order_count(view order:host Order)->CountRead {
+  return host_order_count(order);
+}
+
+pub read_index_count(view index:host Index)->CountRead {
+  return host_index_count(index);
+}
+
+pub read_order_path_length(view order:host Order, condition:Count)->CountRead {
+  return host_order_path_length(order, condition);
+}
+
+pub compare_names(view order:host Order, view index:host Index, condition:Count, segment:Count, field:Count)->BitRead {
+  return host_names_equal(order, index, condition, segment, field);
+}
+
+pub read_order_desc(view order:host Order, condition:Count)->BitRead {
+  return host_order_desc(order, condition);
+}
+
+pub read_index_desc(view index:host Index, field:Count)->BitRead {
+  return host_index_desc(index, field);
+}
