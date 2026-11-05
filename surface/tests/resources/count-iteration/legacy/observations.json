@@ -1,0 +1,1736 @@
+{
+  "format": "count-resource-R1-legacy20-authored-1",
+  "status": "authored-unrun-before-R1",
+  "original_cases": "../preserved/cases.json",
+  "source": "candidate.vive",
+  "control": "../preserved/while.vive",
+  "cases": [
+    {
+      "id": "zero-iterations",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "three-reads",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 10,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          10,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          10,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 3,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            10,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "continue-preserves-reader",
+      "entry": "run",
+      "inputs": [
+        3,
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            5,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "break-preserves-reader",
+      "entry": "run",
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 2,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          3,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          2,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          2,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            2,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "helper-early-return",
+      "entry": "run",
+      "inputs": [
+        3,
+        4,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          4,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            5,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "eof-zero-after-one-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Read",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:err:0",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            1,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "read-error-zero",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Read",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            1,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "read-and-close-errors",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 2,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 9,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          3,
+          0,
+          9
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          3,
+          0,
+          9
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            3,
+            0,
+            9
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "close-error-zero",
+      "entry": "run",
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          2,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          2,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          2,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            2,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "body-trap-third-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          2,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 3,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "condition-trap-before-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        5,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          5,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "zero-iterations-short-circuit-condition",
+      "entry": "run",
+      "inputs": [
+        0,
+        5,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          5,
+          7
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "checked-condition-and-body",
+      "entry": "run",
+      "inputs": [
+        3,
+        5,
+        3
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 10,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          5,
+          3
+        ],
+        "ok": true,
+        "words": [
+          0,
+          10,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          10,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 3,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            10,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "invalid-read-payload",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:64",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "trap-with-close-refusal",
+      "entry": "run",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          2,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 3,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "acquisition-error-zero",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Open",
+        "error": 0,
+        "events": [
+          "open:err:0"
+        ],
+        "finalizations": 0,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          4,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          4,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "acquisitions": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            4,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "caller-early-return",
+      "entry": "early",
+      "inputs": [
+        1,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          1,
+          0,
+          7
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            0,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "zero-exit-retains-trap-cleanup",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "id": "zero-exit-normal-cleanup",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 3,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          3
+        ],
+        "ok": true,
+        "words": [
+          0,
+          3,
+          0
+        ],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          0,
+          3,
+          0
+        ],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            0,
+            3,
+            0
+          ],
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "id": "zero-exit-cleanup-refuses",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected_native": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0,
+          0,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "observer_extension": {
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "acquisitions": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical_liveness": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "live_after_entry": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        },
+        "public_output_sentinels": {
+          "before": [
+            91,
+            92,
+            93
+          ],
+          "after": [
+            91,
+            92,
+            93
+          ],
+          "unchanged": true
+        }
+      }
+    }
+  ],
+  "limits": "The original20 case objects stay byte-for-byte in preserved/cases.json. Extensions are literal observer contracts, not new measurements; scripted Reference never establishes physical file identity."
+}
