@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
+  "reviewed_commit": "19c22c64f69e18d2a05ac0156e7523279ef54b34",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2318,7 +2318,28 @@
     },
     {
       "path": "core/Vive/Core/Optimize/Borrows.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/LoanLiveness.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/MatchCalls.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceOperands.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceState.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Variants.lean"
+    },
+    {
+      "path": "core/Vive/Core/Rust/Values.lean"
+    },
+    {
+      "path": "core/Vive/Core/Syntax/Variants.lean"
     }
   ],
-  "review_reason": "Reviewed shared-borrow lowering3599b2de7: source ref.local/ref.field resolution, loan-origin checks, value-at-place Reference reads, borrowed-use optimizer and native projections preserve VC-002/005/013/016 and existing Surface span/byte signatures. Incoming shared references pass their pointer by value; public C entry admission and runtime span guards are unchanged. Added Optimize/Borrows to the reviewed inventory. Finite conformance and fresh Surface qualification remain separate evidence."
+  "review_reason": "Reviewed place occupancy and last-use loans, named alternatives and their active payloads, static type-use and key-policy selection, checked byte-window roots and extents, both native emitters and the Surface provider binding."
 }

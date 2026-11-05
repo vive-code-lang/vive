@@ -1,4 +1,5 @@
 import Vive.Core.ScopedRecords
+import Vive.Core.Check.CallAccess
 
 namespace Vive.Core
 
@@ -75,12 +76,14 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
   for a in d.args do
     if (a.ty.scopedRoots? p.records).isSome then continue
     if let some src := a.loanFrom then
-      unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
+      unless !a.live && ((a.ty matches .ref _ | .slice _) || a.ty.isByteView) && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
       for origin in src :: a.otherOrigins do
         let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
-        unless parent.live && (parent.ty matches .ref _ | .slice _) && d.yes.contains origin && d.no.contains origin do
-          throw s!"borrow source '{origin}' must be an incoming reference or slice on both exits"
+        let sourceOK := if a.ty.isByteView then a.ty.acceptsCallArg parent.ty else (parent.ty matches .ref _ | .slice _)
+        unless parent.live && sourceOK && d.yes.contains origin && d.no.contains origin do
+          throw (if a.ty.isByteView then s!"borrow source '{origin}' must be a compatible incoming byte view on both exits"
+              else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
@@ -90,7 +93,6 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
       continue
     if s.loanFrom.isSome && (s.ty.scopedRoots? p.records).isNone then
       throw "only borrowed results or scoped records can declare a borrow source"
-    if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
     if s.live then throw s!"local '{s.name}' must start vacant"
 
 end Vive.Core

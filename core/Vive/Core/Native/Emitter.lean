@@ -7,6 +7,17 @@ namespace Vive.Core.Native
 
 structure Emitter extends Optimizer.Procedure, Module where
   argumentCount : Nat := proc.decl.args.length
+  /-- Leaf slots share the physical storage of their containing product. -/
+  fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
+    unless proc.decl.locals.any (·.placeHome.isSome) do return {}
+    let addresses := Slot.addresses proc.decl.slots.toArray
+    let mut homes := {}
+    for (s,i) in proc.decl.locals.zipIdx argumentCount do
+      if s.placeHome.isSome then homes := homes.insert i addresses[i]!
+    return homes
+  /-- Fresh results take shape in a private home and publish on their declared exit. -/
+  placeResults : List Nat := proc.decl.args.zipIdx.filterMap fun (s,i) =>
+    if !s.live && fieldHomes.toList.any (·.2.1 == i) then some i else none
   /-- A capture names the same immutable descriptor as its incoming argument. -/
   sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
     match s.byteSource with

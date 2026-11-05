@@ -32,6 +32,7 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   let r ← findRecord p name
   if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
   unless r.canOpenFrom (some d.origin) do throw s!"record '{name}' is private to its module"
+  unless r.cases.isEmpty do throw s!"use a named case of variant '{name}'"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
   unique "slot in record transfer" (record :: fields)
@@ -83,8 +84,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
     return .bank (← Frontend.bankOperation (d.slots.map (·.name)) words)
   match words with
+  | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | ["clear", src] => return .clear (← i src)
-  | ["copy input", out, src] =>
+  | ["dup", out, src] | ["copy input", out, src] =>
+    let fromSlot ← i src
+    Requirements.Property.duplicate.check p.records (slotAt d fromSlot).ty
     let target ← i out
     return .scalar target (.copy (← typedSlot d src (slotAt d target).ty))
   | ["field", out, src, path] => return .host (← HostView.field p d out src path)
@@ -123,6 +127,17 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).loanFrom.isNone then
       throw "a borrowed parameter cannot be dropped"
     return .drop src
+  | (op@"inject") :: name :: arm :: names | (op@"case") :: name :: arm :: names => do
+    let target ← i name
+    let .named n args := (slotAt d target).ty | throw s!"'{name}' must be a variant"
+    let r ← findRecord p n
+    unless r.canOpenFrom (some d.origin) || (op == "case" && r.openCases) do throw s!"variant '{n}' is private to its module"
+    let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
+    let members := r.caseFields args tag
+    unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
+    let fields ← (members.zip names).mapM fun ((f,_),s) => typedSlot d s f.ty
+    unique "slot in variant transfer" (target :: fields)
+    return if op == "inject" then .inject target tag fields else .caseOf target tag fields
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
   | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
@@ -132,6 +147,12 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
   | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
+  | (op@"borrow place") :: dstName :: srcName :: fields | (op@"read place") :: dstName :: srcName :: fields => do
+    let src ← i srcName
+    let (path,t) ← FieldProjection.resolve p.records d.origin (slotAt d src).ty fields
+    if op == "borrow place" then return .borrow (← localRef d dstName t) src path
+    Requirements.Property.duplicate.check p.records t
+    return .scalar (← typedSlot d dstName t) (.project src path)
   | ["ref.local", a, b] =>
     let src ← i b
     return .borrow (← localRef d a (slotAt d src).ty) src {}
@@ -149,6 +170,13 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let l ← i left; let t ← refElem d l
     if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
+  | ["bytes.window", name, parent, start, count] =>
+    let result ← byteView name
+    let src ← byteView parent
+    if (result < d.args.length && (slotAt d result).loanFrom.isNone) || result == src then
+      throw "a byte window requires a local or rooted result descriptor"
+    unless (slotAt d result).ty.acceptsCallArg (slotAt d src).ty do throw "a shared window cannot grant mutable access"
+    return .openWindow result src (← w start) (← w count)
   | ["span.open", a, b, start, count] =>
     let view ← typedSlot d a .span
     let src ← i b

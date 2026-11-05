@@ -194,8 +194,13 @@ def check():
             assert rule['connector_status'] == 'closed-values-and-opaque-resource-modules'
             assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
-            assert rule['connector_status'] == 'copyable-outcome-word-boundary' and rule['surface_status'] == 'scalar-and-copyable-outcome-subset'
+            assert rule['connector_status'] == 'word-and-nominal-variant-results' and rule['surface_status'] == 'scalar-and-stored-nominal-outcomes'
             assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
+            assert (ROOT / rule['variant_evidence']).is_file()
+        elif rule['id'] == 'VC-007':
+            assert rule['connector_status'] == 'checked-variant-case-transfer'
+            assert rule['surface_status'] == 'stored-nominal-payload-custody'
+            assert (ROOT / rule['variant_evidence']).is_file()
         elif rule['id'] == 'VC-004':
             assert rule['connector_status'] == 'bounded-owners-and-private-typed-units'
             assert rule['surface_status'] == 'bounded-synchronous-and-view-dependent-owners'

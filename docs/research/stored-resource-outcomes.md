@@ -1,10 +1,6 @@
 # Returning a choice without losing its owners
 
-Status: Core has an executable library control and a separate inline prototype.
-Surface has immediate lexical continuations and a qualified existing opaque-owner
-control for a stored Core choice. First-class stored owning alternatives remain
-an unimplemented, separately gated extension. This study connects the layers
-without choosing new syntax or a production representation.
+This study measured the library encoding and an inline prototype. Core now implements [nominal variants](../../core/spec/SPEC.md#vc-003---every-outcome-has-a-contract). The [Surface clients and their Core provider](../../surface/tests/libraries/variant-results/) exercise stored results, case-specific ownership and settlement across a domain guard. The file/socket measurements below describe the original controls.
 
 An operation can leave different resources alive on different paths. A caller
 can handle the selected path immediately, or return a value that keeps its

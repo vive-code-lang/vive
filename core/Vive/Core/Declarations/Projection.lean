@@ -77,6 +77,8 @@ structure Nominal where
   /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
   constructible : Bool
   fields : List ReadableField
+  alternatives : List (String × List Ty) := []
+  uses : List String := []
   deriving Repr
 
 structure Interface where
@@ -116,6 +118,9 @@ instance : Encode Nominal := ⟨fun n => object <|
   [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
    ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
    ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
+  (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
+    object [("name",encode tag),("payload",encode ts)]))]) ++
+  (if n.uses.isEmpty then [] else [("derives",encode n.uses)]) ++
   optional "anchorView" n.anchorView? ++ optional "anchorField" n.anchorField? ++
   optional "pairedRoots" n.pairedRoots? ++ optional "pairedFields" n.pairedFields?⟩
 
@@ -159,7 +164,11 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     anchorField? := if r.canOpenFrom origin then r.anchorField else none,
     pairedRoots? := r.pairRoots? records (r.params.map Ty.var),
     pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
-    constructible := r.canOpenFrom origin, fields }
+    constructible := r.canOpenFrom origin, fields := if r.cases.isEmpty then fields else []
+    alternatives := if r.openCases || r.canOpenFrom origin then
+      r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
+      else []
+    uses := r.derives.map fun use => match use with | .duplicate => "copy" | .forget => "forget" }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

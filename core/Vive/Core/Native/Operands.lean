@@ -18,11 +18,14 @@ def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
 
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   let i := (e.sharedInputs.lookup i).getD i
-  if e.valueInputs.contains i then "a" ++ toString i
-  else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
+  let physical := fun j => if e.placeResults.contains j then "place" ++ toString j
+    else if e.valueInputs.contains j then "a" ++ toString j
+    else if j < e.argumentCount then "(*a" ++ toString j ++ ")" else "s" ++ toString j
+  if let some (root,fields) := e.fieldHomes[i]? then
+    fields.foldl (fun s f => s ++ ".f" ++ toString f) (physical root)
   else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
-  else "s" ++ toString i
+  else physical i
 
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"
 

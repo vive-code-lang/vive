@@ -93,7 +93,12 @@ theorem prepared_inputs (ok : prepare p choose workers q = .ok b)
   obtain rfl := Except.ok.inj returned
   refine ⟨extra,workersOk,?_,?_⟩
   · intro use used
-    obtain ⟨fs,part,checked⟩ := mapM_member normalized used
+    obtain ⟨fs,part,checked⟩ := mapM_member normalized (by
+      simp only [List.mem_append] at used ⊢
+      rcases used with (a | b) | c
+      · exact Or.inl (Or.inl a)
+      · exact Or.inl (Or.inr (Or.inr b))
+      · exact Or.inr c)
     exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
   · intro s hs edge atSite
     exact List.mem_filterMap.mpr ⟨s,hs,atSite⟩

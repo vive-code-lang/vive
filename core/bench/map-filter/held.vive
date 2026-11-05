@@ -25,8 +25,9 @@ end
 
 # A vacant entry can accept a mandatory value without ever disposing another.
 private proc insert_new in map:HashMap<word,Duty> key:word value:Duty ok map err map value
-  locals occupied:MapEntry<word,Duty> old:Duty vacant:MapVacant<word,Duty>
-  call map_entry<word,Duty> map key occupied old vacant -> occupied_slot vacant_slot
+  locals occupied:MapEntry<word,Duty> old:Duty vacant:MapVacant<word,Duty> selection:HashMapLookup<word,Duty>
+  call map_entry<word,Duty> map key selection ?
+  match selection Occupied occupied old -> occupied_slot | Vacant vacant -> vacant_slot
 occupied_slot:
   call map_close<word,Duty> occupied old map else occupied_slot
   return err

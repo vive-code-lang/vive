@@ -37,10 +37,14 @@ def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
       unless b.types.length == m.params.length do throw s!"'{b.method}' expects {m.params.length} type arguments"
-      if m.isMethod then
-        let some (.named name _) := b.types.head? | throw "the first binding type must be a nominal policy"
-        let owner ← Check.findRecord p name
-        unless owner.origin == b.origin do throw s!"only the defining module of '{name}' may bind this policy"
+      if m.isMethod || m.policyDefault then
+        let some policy := b.types.head? | throw "a policy binding needs its receiver type"
+        if let .named name _ := policy then
+          let owner ← Check.findRecord p name
+          unless owner.origin == b.origin do
+            throw s!"only the defining module of '{name}' may bind this policy"
+        else unless m.origin == b.origin do
+          throw s!"only the defining module of '{m.name}' may bind a primitive receiver"
       else
         unless !m.params.isEmpty && !m.floatFamily && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
           throw s!"'{b.method}' is not an ordinary generic procedure"

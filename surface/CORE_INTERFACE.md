@@ -588,3 +588,7 @@ and [summary](../docs/research/results/host-schema-selection/summary.json) recor
 seven actual commands through both engines, all 1,178 Python tests and separate
 focused/optimized checks. Unknown selections retain the existing tool-error
 protocol. Host execution remains unrun.
+
+## Nominal variant results
+
+The normal provider query describes visible alternatives with their payload types. A Source sum binds by case name and payload, including closed generic Core types. The executable B-tree caller stores the actual replacement result and matches it later. The ticket caller keeps an owning variant across a domain guard. Its failure path settles the active resource before returning to the host. Both inline and shared exports exercise these paths. [Sources and replay](tests/libraries/variant-results/)

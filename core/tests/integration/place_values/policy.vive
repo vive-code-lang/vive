@@ -1,0 +1,101 @@
+import ../../../std/hash_policy.vive
+
+# Ignore high bits in both operations. Two unequal machine words can denote
+# the same library key under this policy.
+private record LowBits
+
+private proc digest in policy:ref<LowBits> key:ref<word> digest?:word ok = digest err =
+  ref.word digest key
+  and digest digest 15
+  return ok
+end
+bind policy_hash<LowBits,word> digest
+
+private proc same_key in policy:ref<LowBits> left:ref<word> right:ref<word> ok = err =
+  locals a:word b:word
+  ref.word a left
+  ref.word b right
+  xor a a b
+  and a a 15
+  eq a 0 else different
+  return ok
+different:
+  return err
+end
+bind policy_equal<LowBits,word> same_key
+
+proc distinct in first:word next:word result?:word ok = result err =
+  locals policy:LowBits set:PolicySet<word,LowBits> key:word one:word two:word
+  pack policy
+  call policy_set_with_hasher<word,LowBits> policy set else no_set
+  set key first
+  call policy_set_insert set key one else failed
+  set key next
+  call policy_set_insert set key two else failed
+  add result one two
+  drop set
+  return ok
+failed:
+  drop set
+  return err
+no_set:
+  drop policy
+  return err
+end
+
+# Sparse storage has no structural key operation. This policy observes the ID
+# and leaves the store entirely private to the owner.
+private record StoredKey id:word storage:slots<word>
+private record Structural
+
+private proc key_hash in policy:ref<LowBits> key:ref<StoredKey> out?:word ok = out err =
+  set out key.id
+  return ok
+end
+bind policy_hash<LowBits,StoredKey> key_hash
+
+private proc key_equal in policy:ref<LowBits> a:ref<StoredKey> b:ref<StoredKey> ok = err =
+  eq a.id b.id else different
+  return ok
+different: return err
+end
+bind policy_equal<LowBits,StoredKey> key_equal
+
+private proc insert_stored in set:PolicySet<StoredKey,LowBits> id:word added?:word ok = added err =
+  locals key:StoredKey store:slots<word> value:word
+  slots.init store 0 ?
+  set value id
+  pack key value store
+  call policy_set_insert set key added else declined
+  return ok
+declined:
+  drop key
+  return err
+end
+
+proc stored_keys in a:word b:word count?:word ok = count err =
+  locals p:LowBits table:PolicySet<StoredKey,LowBits> first:word next:word
+  pack p
+  call policy_set_with_hasher p table else failed
+  call insert_stored table a first else close_table
+  call insert_stored table b next else close_table
+  add count first next
+  drop table
+  return ok
+close_table:
+  drop table
+  return err
+failed:
+  drop p
+  return err
+end
+
+proc structural_hash in a:word out?:word ok = out err =
+  locals p:Structural policy:ref<Structural> key:ref<word>
+  pack p
+  ref.local policy p
+  ref.local key a
+  call policy_hash policy key out ?
+  drop p
+  return ok
+end

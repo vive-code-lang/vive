@@ -91,10 +91,10 @@ def refusals(tmp):
         'stored': ('record Escape view:slice<word>\nproc bad in x:Escape ok x err x\n  return ok\nend',
                    'borrowed slice cannot be stored'),
         'resize': (common+'  locals view:slice<word>\n  slice.open view vec 0 0 else miss\n'
-                   '  buffer.reserve vec mid else miss\n  fault\nmiss:\n  fault\nend','live read span or reference'),
+                   '  buffer.reserve vec mid else miss\n  drop view\n  fault\nmiss:\n  fault\nend','live read span or reference'),
         'drop_parent': (common+'  locals view:slice<word> left:slice<word> right:slice<word>\n'
                         '  slice.open view vec 0 0 else miss\n  call slice_split_at<word> view mid left right else bad_split\n'
-                        '  drop left\n  drop view\n  fault\nbad_split:\n  fault\nmiss:\n  fault\nend','live read span or reference'),
+                        '  drop left\n  drop view\n  drop right\n  fault\nbad_split:\n  fault\nmiss:\n  fault\nend','live read span or reference'),
         'wrong_elem_type': (common+'  locals view:slice<word> r:ref<owner>\n  slice.open view vec 0 0 else miss\n'
                             '  slice.get r view 0 else miss\n  fault\nmiss:\n  fault\nend','expected ref<word>'),
         'move_view': (common+'  locals left:slice<word> right:slice<word>\n  slice.open left vec 0 0 else miss\n'

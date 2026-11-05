@@ -95,7 +95,7 @@ def Emitter.definition (emitter : Emitter) (tableWords : TableReader) (types : L
     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ fn.result true ++ ";") ""
   let rootValidation := (validation[0]?).filter (!·.action.total)
   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
-    fn.signature decl types emitter.schema] ++ fn.locals decl ++ guard ++ cached ++
+    fn.signature decl types emitter.schema] ++ fn.locals decl emitter.values ++ guard ++ cached ++
     LoopOrdered.helpers (selected.chosen.filterMap fun o => plan.loops.orderedAt? selected o.entry) ++
     prefixes.toList.map (fun (_,(helper,_),_) => helper) ++ rootValidation.toList.map (recordValidation · fn) ++
     (prefixes[0]?).toList.map (fun ((_,entry),_) => entry) ++ (if paired.isEmpty then [] else [StridePairs.helper]) ++

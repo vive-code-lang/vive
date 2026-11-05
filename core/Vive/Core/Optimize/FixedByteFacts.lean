@@ -31,6 +31,10 @@ def assignRoom (f : Facts) (dst k : Nat) : Facts := {f with room := f.room.write
 def transfer (view : Nat) (op : Op) (ok : Bool) (f : Facts) : Facts :=
   let next := preserve view op ok f
   match op with
+  | .openWindow d _ _ (.lit n) =>
+    if ok && d == view then {minimum := n.toNat} else next
+  | .openWindow d _ _ (.reg n) =>
+    if ok && d == view && d != n then assignRoom {minimum := (f.lower.lookup n).getD 0} n 0 else next
   | .len d src => if src == view && d != view then assignRoom next d 0 else next
   | .set d (.reg j) =>
     if d == view then next else (f.room.lookup j).elim next fun k => assignRoom next d k

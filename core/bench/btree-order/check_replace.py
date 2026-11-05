@@ -37,9 +37,9 @@ def rejected_results(tmp):
     module = os.path.relpath(CORE/'std/btree_set.vive', tmp)
     prefix = f'import {module}\nresource Job order rank:word data:owner\n'
     cases = (
-        ('drop-returned','proc wrong in item:BTreeSetReturned<Job> ok - err -\n  drop item\n  return ok\nend', 'has no implicit disposer'),
-        ('forge-returned','proc wrong in flag:word key:Job out?:BTreeSetReturned<Job> ok out err flag key\n  pack out flag key\n  return ok\nend', 'private'),
-        ('borrowed-set', 'proc wrong in set:BTreeSet<Job> key:Job returned?:BTreeSetReturned<Job> ok set err set returned\n  locals view:ref<BTreeSet<Job>>\n  ref.local view set\n  call btree_set_replace<Job> set key returned -> added retained\nadded:\n  drop view\n  return ok\nretained:\n  drop view\n  return err\nend', 'has a live read span or reference'),
+        ('drop-returned','proc wrong in item:BTreeSetReplace<Job> ok - err -\n  drop item\n  return ok\nend', 'has no implicit disposer'),
+        ('forge-returned','proc wrong in flag:word key:Job out?:BTreeSetReplace<Job> ok out err flag key\n  pack out flag key\n  return ok\nend', 'private'),
+        ('borrowed-set', 'proc wrong in set:BTreeSet<Job> key:Job returned?:BTreeSetReplace<Job> ok set err set returned\n  locals view:ref<BTreeSet<Job>>\n  ref.local view set\n  call btree_set_replace<Job> set key returned -> added retained\nadded:\n  drop view\n  return ok\nretained:\n  drop view\n  return err\nend', 'has a live read span or reference'),
     )
     for name, body, diagnostic in cases:
         path=tmp/f'{name}.vive';path.write_text(prefix+body+'\n')

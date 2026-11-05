@@ -179,6 +179,13 @@ private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (
     path := path ++ loop ++ "\n"
   return path ++ "} " ++ go p.head
 
+private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
+  let publish := e.placeResults.filterMap fun i => do
+    let s := e.proc.decl.args[i]!
+    guard (e.proc.decl.liveOnExit ok s)
+    return e.layout.transfer s.ty ("(*a" ++ toString i ++ ")") (e.place i)
+  .text (String.intercalate " " (publish ++ [s!"return {ok};"]))
+
 /-- The fast copy uses the same instruction renderer as its fallback. Its
     additional bounds facts hold only after the lowering plan's guard. -/
 private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
@@ -199,7 +206,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
     let stmt ← match ins.retarget (v.region.target v.header n (gate != n+v.header) true pc) with
       | .step op yes no => emitOp e plans pc op yes no .ordinary (prechecked := v.unchecked pc)
       | .jump dst => pure (go dst)
-      | .ret ok => pure (Statement.text s!"return {ok};")
+      | .ret ok => pure (e.ordinaryReturn ok)
       | .fault => e.faultJump plans pc []
     hot := (Statement.mark (label (n+pc)) ++ " " ++ redirect pc stmt) :: hot
   return hot.reverse
@@ -269,7 +276,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   for (ins,i) in code do
     if sites.any (fun s => s.inside i) then continue
     let stmt : Statement ← match ins with
-      | .ret ok => pure (Statement.text (if ok then "return true;" else "return false;"))
+      | .ret ok => pure (e.ordinaryReturn ok)
       | .fault => e.faultJump plans i []
       | .jump pc =>
         if stripLatches.contains i then
@@ -390,10 +397,11 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
     let i := e.argumentCount + j
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
-    else if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
+    else if e.fieldHomes.contains i || e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
       let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
-  let prelude := ((← e.tabulation tableWords) ++ locals ++ e.storagePrelude).map Statement.text
+  let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
+  let prelude := ((← e.tabulation tableWords) ++ staged ++ locals ++ e.storagePrelude).map Statement.text
   let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
   let lines := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first] ++ body.blocks ++
     present body.auxiliary ++ exits

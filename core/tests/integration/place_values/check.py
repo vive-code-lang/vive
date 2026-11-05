@@ -1,0 +1,133 @@
+"""Exercise field custody, variant identity and validated windows through the public tools."""
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+TOOLS = CORE / '.lake/build/bin'
+SOURCE = HERE / 'values.vive'
+U = c.c_uint64
+BYTE = c.c_ubyte
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True)
+
+
+def rejected(root, name, source, reason):
+    path = root / (name + '.vive')
+    path.write_text(source)
+    result = subprocess.run([TOOLS / 'vive', 'check', path], capture_output=True, text=True)
+    assert result.returncode and reason in result.stderr, (name, result.stderr)
+
+
+def native(root, name, *args, source=SOURCE):
+    unit = root / (name + '.c')
+    lib = root / (name + '.so')
+    unit.write_text(run(TOOLS / 'nativeC', 'export', source, name, 'vive_probe'))
+    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
+                    '-I', CORE / 'runtime', unit, '-o', lib], check=True)
+    fn = c.CDLL(str(lib)).vive_probe
+    fn.argtypes, fn.restype = [*args, c.POINTER(U)], c.c_bool
+    return fn
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        projected = native(root, 'projected', U)
+        held = native(root, 'held', U, U)
+        whole = native(root, 'whole_then_field', U)
+        borrowed = native(root, 'read_held_field', U)
+        window = native(root, 'read_field', c.POINTER(BYTE), c.c_size_t, U)
+        sized = native(root, 'read_sized', c.POINTER(BYTE), c.c_size_t, U, U)
+        make = native(root, 'staged', U, U)
+        release = native(root, 'release_chain', U)
+        policy = HERE/'policy.vive'
+        distinct = native(root, 'distinct', U, U, source=policy)
+        stored_keys = native(root, 'stored_keys', U, U, source=policy)
+        result = U()
+        for x in [0, 1, 42, 2**64-1]:
+            for fn, actuals, expected in [(projected, [x], 3), (whole, [x], x), (borrowed, [x], x),
+                                          (held, [0,x], x), (held, [1,x], (x+1) % 2**64)]:
+                assert fn(*actuals, c.byref(result)) and result.value == expected
+            assert json.loads(run(TOOLS/'vive', 'run', SOURCE, 'held', '1', str(x)))['result'] == (x+1) % 2**64
+        data = (BYTE * 8)(*range(8))
+        for length in range(9):
+            for start in [0, 1, 4, 7, 2**64-1]:
+                result.value = 987
+                fit = start + 4 <= length
+                assert window(data, length, start, c.byref(result)) == fit
+                assert result.value == (int.from_bytes(bytes(data[start:start+4]), 'little') if fit else 987)
+
+        for a,b in [(1,17),(1,18),(2**64-1,15)]:
+            expected = 1 + ((a & 15) != (b & 15))
+            assert distinct(a,b,c.byref(result)) and result.value == expected
+            assert json.loads(run(TOOLS/'vive','run',policy,'distinct',str(a),str(b)))['result'] == expected
+        for a,b in [(1,1),(1,17)]:
+            assert stored_keys(a,b,c.byref(result)) and result.value == 1 + (a != b)
+        for start,count in [(0,4),(4,4),(5,4),(0,3),(0,2**64-1)]:
+            result.value = 987
+            fits = 4 <= count <= 8-start
+            assert sized(data,8,start,count,c.byref(result)) == fits
+            assert result.value == (int.from_bytes(bytes(data[start:start+4]),'little') if fits else 987)
+        assert release(2048,c.byref(result)) and result.value == 2048
+        assert json.loads(run(TOOLS/'vive','run',SOURCE,'release_chain','9'))['result'] == 9
+        assert make(9,0,c.byref(result)) and result.value == 2
+        result.value = 987
+        assert not make(9,1,c.byref(result)) and result.value == 987
+
+        base = SOURCE.read_text()
+        rejected(root,'partial',base + '''
+proc invalid in pair:Pair left?:owner ok left err pair
+  move pair.left left
+  drop pair
+  return ok
+end
+''', 'not definitely live')
+        rejected(root,'loan',base + '''
+proc invalid in p:Point ok p err p
+  locals whole:ref<Point> n:word
+  ref.local whole p
+  set p.x 3
+  set n whole.x
+  return ok
+end
+''', 'live loan')
+        rejected(root,'duplicate',base + '''
+proc invalid in one:Ticket two?:Ticket ok one two err one
+  call copy_value<Ticket> one two ?
+  return ok
+end
+''', 'does not permit copying')
+        rejected(root,'duty',base + '''
+proc invalid in ticket:Ticket ok - err ticket
+  add ticket.id ticket.id 1
+  fault
+end
+''', 'has no implicit disposer')
+        rejected(root,'origin',base + '''
+proc invalid in one:ref<Point> two:ref<Point> choice?:Found@one ok = choice err =
+  locals other:ref<word>
+  ref.local other two.x
+  return choice Present other
+end
+''', 'must derive from')
+        rejected(root,'window',base + '''
+proc invalid in parent:mutbytes output?:word ok = output err =
+  locals child:mutbytes
+  bytes.window child parent 0 1 ?
+  bytes.load output parent 0 ?
+  bytes.store child 0 1 ?
+  return ok
+end
+''', 'live mutable window')
+    print('Checked field custody, stored alternatives, static permissions and byte windows on native and Reference.')
+
+
+if __name__ == '__main__':
+    main()

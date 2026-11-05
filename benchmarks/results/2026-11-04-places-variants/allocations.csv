@@ -1,0 +1,6 @@
+case,calls,before_allocations,compiler_allocations,after_allocations
+btree,64,1920,1920,1920
+hash,64,4096,4096,4096
+map,64,160,160,160
+bmp,64,0,0,0
+rows,64,0,0,0

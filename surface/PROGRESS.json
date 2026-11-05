@@ -39,14 +39,15 @@
     "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
     "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
     "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending",
-    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants"
+    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants",
+    "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
+  "reviewed_core_revision": "19c22c64f69e18d2a05ac0156e7523279ef54b34",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -216,15 +217,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.81",
-    "contract_revision": 92,
+    "edition": "0.1-draft.82",
+    "contract_revision": 93,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 values/outcomes, bounded named-word and read-only byte Core calls, and bounded experimental synchronous owner/cleanup connectors; one explicit incoming byte root with whole-root helpers and Core call windows; broader S0/resources/concurrency/mutable-or-escaping-host-views/traversal pending",
-    "reviewed_core_revision": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
+    "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
+    "reviewed_core_revision": "19c22c64f69e18d2a05ac0156e7523279ef54b34",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -4635,5 +4636,12 @@
       "surface_python_skipped": 1,
       "isolated_fixture_tests": 59
     }
+  },
+  "nominal_variant_results": {
+    "source": "surface/tests/libraries/variant-results",
+    "receiver": "surface/tests/libraries/variant-results/check.py",
+    "inputs": "retained words",
+    "payloads": "domain-checked words and admitted named resources",
+    "public_abi": "existing scalar word exports"
   }
 }

@@ -1,4 +1,5 @@
 import Vive.Core.Check.Effects
+import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -23,9 +24,9 @@ private def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotSta
   if let .borrowed parent _ := old then
     if incoming.origin? == some parent then return .borrowed parent
   let slot := slots[i]!
-  if slot.ty matches .ref _ | .slice _ then
+  if slot.ty.isLoan then
     if let some joined := old.joinReads? incoming slots.size then return joined
-  unless slot.ty.isRegister do throw s!"different ownership states for '{slot.name}' at join"
+  unless slot.canForget do throw s!"different ownership states for '{slot.name}' at join"
   return .maybeScalar
 
 /-- `none` means that the incoming state leaves the previous join unchanged. -/
@@ -55,6 +56,8 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
   let entry ← slots.mapM (entrySlot d)
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
+  let aliases := overlaps slots
+  let mutableWindows := slots.any (fun slot => !slot.live && slot.ty == .mutbytes)
   let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
     let (pc, incoming) := work.head!
@@ -69,6 +72,15 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
     | .fault => pure ()
     | .jump dst => work := (dst, s) :: work
     | .step op yes no =>
+      unless aliases.isEmpty do d.atInstruction pc (checkPlaceAccess aliases slots s op)
+      if mutableWindows then
+        let inputs := op.foldOperands [] (fun xs role i => match role with
+          | .read | .update | .address | .actual => i :: xs
+          | _ => xs) (fun xs _ => xs)
+        for i in inputs do
+          if slots[i]!.ty.isByteView && (List.range s.size).any (fun j =>
+              slots[j]!.ty == .mutbytes && s[j]!.retains i) then
+            throw s!"'{slots[i]!.name}' has a live mutable window"
       let (onYes, onNo) ← d.atInstruction pc (effect p d s op)
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
@@ -87,22 +99,27 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
         | _ => op.canTakeFailure
       if canRefuse && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
-        if d.body[pc]!.words.getLast? == some refusalLabel then
+        if d.body[pc]!.words.getLast? == some refusalLabel && (code[no]? matches some (.ret false)) then
           d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>
             s!"{e} when '?' returns err from procedure '{d.name}'")
         work := (no, onNo) :: work
   return seen
 
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat) × Array Nat) := do
+    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat) × Array Nat × List (Nat × Ty)) := do
   let seen ← flowStates p d code withoutErr
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
     if slot.ty.owns then some i else none
+  let slots := d.slots.toArray
+  let owners := if slots.any (·.placeHome.isSome) then
+    let addresses := Slot.addresses slots
+    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
+    else owners
   let unwind := seen.map fun state => match state with
     | none => []
-    | some live => owners.filter (fun i => live[i]!.present == some true)
+    | some live => owners.filter (fun i => live[i]!.present == some true || (live[i]! matches .partitioned _ true))
 
   let occupied := seen.map fun state => Id.run do
     let some live := state | return 0
@@ -110,6 +127,20 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
     for i in [:live.size] do
       if live[i]!.present == some true then bits := bits ||| (1 <<< i)
     return bits
-  return (unwind, occupied)
+  let conditional := d.slots.zipIdx.filterMap fun (s,i) =>
+    if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
+  let mut forgets : List (Nat × Ty) := []
+  unless conditional.isEmpty do
+    for h : pc in [:seen.size] do
+      let some states := seen[pc] | continue
+      let ins := code[pc]!
+      let writes : List Nat := match ins with
+        | .step op .. => op.foldOperands [] (fun is role i => if role == IR.Role.write then i :: is else is) (fun is _ => is)
+        | _ => []
+      for (i,ty) in conditional do
+        if states[i]! == .maybeScalar || (states[i]!.present == some true &&
+            (writes.contains i || (i ≥ d.args.length && (ins matches .ret _)))) then
+          unless forgets.any (·.2 == ty) do forgets := (pc,ty) :: forgets
+  return (unwind, occupied, forgets.reverse)
 
 end Vive.Core

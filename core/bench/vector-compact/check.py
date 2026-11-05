@@ -123,7 +123,7 @@ def illegal(tmp):
     for name,op in [('advance','compact.next cur x'),('retain','compact.keep cur y'),('close','compact.close v cur')]:
         args='cur:compact<owner> x?:owner y:owner v?:buffer<owner>'
         rejected('borrow_'+name,args,'r:ref<owner>',
-                 ['compact.last r cur else fail',op+' else fail','fault','fail:','fault'],
+                 ['compact.last r cur else fail',op+' else fail','drop r','fault','fail:','fault'],
                  'live read span or reference')
     rejected('old','v:buffer<owner> x?:owner','cur:compact<owner>',
              ['compact.open cur v','buffer.take v x else fail','fault','fail:','fault'],'not definitely live')

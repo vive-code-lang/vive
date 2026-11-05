@@ -88,6 +88,14 @@ private def checkRecords (p : Program) : Result (List Record) := do
         | .word | .boolean => pure ()
         | .host kind => checkHostKind p kind
         | _ => throw "host fields must refer to declared records, supported slices or scalars"
+        else if !r.cases.isEmpty && r.anchor.isSome then
+          match f.ty with
+          | .ref t | .slice t => validTy p r.params false t
+          | t => do
+            if let some roots := t.scopedRoots? p.records then
+              let .single root := roots | throw "a stored position needs each of its exact roots"
+              unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
+            validTy p r.params true t
         else validTy p r.params position f.ty
       atSource (f.location.getD s!"{r.name}.{f.name}") validate
   -- Keep ordinary declarations in their existing dependency order. Only an
@@ -145,6 +153,10 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
 
 def Check.checkDeclarations (p : Program) : Result (List Record) := do
   let records ← checkRecords p
+  for r in records do
+    for use in r.derives do
+      unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
+        throw s!"'{r.name}' cannot derive {repr use} from its fields"
   for d in p.procs do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
     atSource d.location (checkDecl p d)

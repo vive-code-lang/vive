@@ -6,6 +6,7 @@ namespace Vive.Core
     Incoming borrowed parameters are live for the entire call. -/
 inductive SlotState where
   | vacant | live | maybeScalar | borrowed (origin : Nat) (field : Option Nat := none)
+  | partitioned (roots : List Nat) (resource : Bool)
   | child (owner first : Nat)
   | alternatives (first second : Nat) (others : List Nat)
   | paired (left right : Nat)
@@ -21,6 +22,7 @@ def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
   | .child owner _ => origin == owner
   | .alternatives first second rest => origin == first || origin == second || rest.contains origin
   | .paired left right => origin == left || origin == right
+  | .partitioned roots _ => roots.contains origin
   | _ => false
 
 def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
@@ -101,7 +103,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | none => simp [reaches, same, edge] at h
       | some state =>
         cases state with
-        | vacant | live | maybeScalar | child _ _ => simp [reaches, same, edge] at h
+        | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
         | alternatives first second rest => simp [reaches, same, edge] at h
         | paired left right => simp [reaches, same, edge] at h
         | borrowed parent field =>
@@ -151,7 +153,7 @@ private theorem grow_sound (valid : ∀ p ∈ known, CoveredBy slots roots p)
     | none => simp [atSlot] at added
     | some state =>
       cases state with
-      | vacant | live | maybeScalar | child _ _ => simp [atSlot, parentsReady] at added
+      | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [atSlot, parentsReady] at added
       | paired left right => simp [atSlot, parentsReady] at added
       | borrowed parent field =>
         exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))

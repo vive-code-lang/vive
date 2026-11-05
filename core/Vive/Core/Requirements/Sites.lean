@@ -22,7 +22,7 @@ def select (procs : Std.HashMap String CheckedProc) (faulty : CallRestrictions) 
     | .step (.call name args ..) .. =>
       let bindings := if args.isEmpty then some [] else procs[name]?.map (fun q => q.decl.params.zip args)
       some ⟨pc, ins, transferred, bindings⟩
-    | .step op .. => if transferred.isSome || (op matches .drop _) || keyInstruction op then
+    | .step op .. => if transferred.isSome || (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) || keyInstruction op then
         some ⟨pc,ins,transferred,none⟩ else none
     | _ => if transferred.isSome then some ⟨pc,ins,transferred,none⟩ else none
 
@@ -46,6 +46,9 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   let referent := fun i => match ty i with | .ref t => t | t => t
   let property := fun k t why => Use.mk (.property k t) loc (.direct why) none
   match op with
+  | .scalar i (.project ..) => return property .duplicate (ty i) "field read"
+  | .scalar _ (.copy i) => return property .duplicate (ty i) "dup"
+  | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
   | .equal i _ => return property .key (ty i) "value.eq"
   | .compareKeys _ i _ => return property .key (ty i) "value.cmp"

@@ -1,0 +1,18 @@
+module tickets;
+domain Mode = 0..2;
+domain Value = 0..255;
+domain Code = 0..0;
+resource Ticket using settle;
+sum Delivery { Empty, Granted(Ticket), Denied(Value) }
+issue(mode:Mode, number:Value) -> Delivery;
+settle(take ticket:Ticket) -> Result[Value,Code];
+
+pub receive(mode:Mode, number:Value) -> Result[Value,Code] {
+  held := issue(mode,number);
+  changed:Value := number + 1;
+  match held {
+    Empty => { return Ok(changed); }
+    Granted(ticket) => { return settle(ticket); }
+    Denied(reason) => { return Ok(reason); }
+  }
+}

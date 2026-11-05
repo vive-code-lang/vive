@@ -63,7 +63,7 @@ structure Declaration where
 
 def Declaration.words (d : Declaration) : List String :=
   match d.header.words with
-  | "private" :: rest => rest
+  | "private" :: rest | "policy" :: rest => rest
   | words => words
 
 def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"

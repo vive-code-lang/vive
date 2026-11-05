@@ -349,7 +349,7 @@ theorem returned_local {j : Nat} {slot : Slot} {proc : CheckedProc}
     (inputs : ∀ (i : Nat) (s : Slot), proc.decl.args[i]? = some s → args[i]?.join.isSome = s.live)
     (byteInputs : ByteInputs proc.decl args)
     (done : Machine.exec program policy fuel (Machine.frame proc args) [] mem = .ok (.returned ok slots,final))
-    (declared : proc.decl.locals[j]? = some slot) (ordinary : slot.ty.isRegister = false)
+    (declared : proc.decl.locals[j]? = some slot) (ordinary : slot.canForget = false)
     (literal : slot.byteSource.isSome = false) :
     slots[proc.decl.args.length + j]?.join = none ∧
       ∀ select : Destruction.Inventory → Prop, ¬CallInventory.Carries select slots (proc.decl.args.length + j) := by

@@ -83,22 +83,23 @@ invalid:
   return err
 end
 
-proc record_span_u32le in data:mutbytes span:RecordSpanMut@data val i:word val field:word value?:word ok = value err =
-  locals base:word count:word width:word room:word at:word
-  unpack span base count width
-  lt i count else invalid
-  le 4 width else invalid
-  sub room width 4
-  le field room else invalid
+# Row construction checks a whole window. Its byte offsets are relative to the
+# row, and its lifetime is tied to the caller's original descriptor.
+proc record_span_row in data:mutbytes span:RecordSpanMut@data val i:word row?:bytes@data ok = row err =
+  locals width:word at:word
+  lt i span.count ?
+  set width span.width
   mul at i width
-  add at at base
-  add at at field
-  bytes.read value data at u32le else invalid
-  pack span base count width
+  add at at span.base
+  bytes.window row data at width ?
   return ok
-invalid:
-  pack span base count width
-  return err
+end
+
+proc record_span_u32le in data:mutbytes span:RecordSpanMut@data val i:word val field:word value?:word ok = value err =
+  locals row:bytes
+  call record_span_row data span i row ?
+  bytes.read value row field u32le ?
+  return ok
 end
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).

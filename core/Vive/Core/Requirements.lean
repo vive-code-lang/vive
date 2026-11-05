@@ -21,7 +21,9 @@ def prepare (p : Checked) (choose : Instr → Nat → Option Site)
     (workers : Option CallRestrictions) (q : CheckedProc) : Result Body := do
   let sites ← q.filterMapReachable choose
   let parallel ← workers.elim (pure []) fun r => Parallel.requirements p r q
-  let uses := declared q.decl ++ parallel ++ sites.flatMap (Site.uses q p)
+  let forgets := q.implicitForgets.map fun (pc,ty) =>
+    ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
+  let uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
   let facts ← uses.mapM (reduce p q.decl.name)
   return ⟨facts.flatten, sites.filterMap (Site.call q)⟩
 

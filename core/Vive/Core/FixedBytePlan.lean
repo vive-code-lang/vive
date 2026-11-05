@@ -38,6 +38,9 @@ def analyze (p : CheckedProc) : Plan p := Id.run do
   let mut possible : Std.HashSet Nat := {}
   for pc in [:p.code.size] do
     match p.code[pc]! with
+    | .step (.openWindow view _ _ _) .. =>
+      measured := measured.insert view
+      literalTest := true
     | .step (.len _ view) .. => measured := measured.insert view
     | .step (.cmp _ (.reg _) (.lit _)) .. | .step (.cmp _ (.lit _) (.reg _)) .. => literalTest := true
     | .step (.bin .sub d (.reg _) (.lit k)) .. =>

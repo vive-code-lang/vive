@@ -53,6 +53,7 @@ namespace Vive.Core
   | .bank (.copy d i a j n) => return .bank (.copy (← s .update d) (← w i) (← s .read a) (← w j) (← w n))
   | .bank (.views a body) => return .bank (.views (← s .update a) body)
   | .bank .cleanup => pure (.bank .cleanup)
+  | .endLoans loans => return .endLoans (← loans.mapM (s .clear))
   | .clear d => return .clear (← s .clear d)
   | .scalar d expr => return .scalar (← s .write d) (← expr.traverse (s .read) w)
   | .set d a => return .set (← s .write d) (← w a)
@@ -64,6 +65,9 @@ namespace Vive.Core
   | .lookup i table => return .lookup (← s .update i) table
   | .move a d => return .move (← s .take a) (← s .write d)
   | .drop a => return .drop (← s .take a)
+  | .inject d tag fields => return .inject (← s .write d) tag (← fields.mapM (s .take))
+  | .caseOf a tag fields => return .caseOf (← s .take a) tag (← fields.mapM (s .write))
+  | .openWindow dst src start count => return .openWindow (← s .write dst) (← s .read src) (← w start) (← w count)
   | .pack d fields => return .pack (← s .write d) (← fields.mapM (s .take))
   | .unpack a fields => return .unpack (← s .take a) (← fields.mapM (s .write))
   | .alloc d n => return .alloc (← s .write d) (← w n)

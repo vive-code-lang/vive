@@ -14,12 +14,10 @@ namespace Vive.Core.ScalarInputs
 def expandLiterals (d : Proc) : Result Proc := do
   let hasLiteral := d.body.any fun line => match line.words with
     | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit || token.front == '"'
-    | ["field input", _, _] => true
     | _ => false
   unless hasLiteral do return d
   let mut values : Array UInt64 := #[]
   let mut byteSlots : Array Slot := #[]
-  let mut fieldSlots : Array Slot := #[]
   let mut body := #[]
   for line in d.body do
     match line.words with
@@ -37,11 +35,8 @@ def expandLiterals (d : Proc) : Result Proc := do
           names := names.push (literalSlot value)
         else names := names.push actual
       body := body.push { line with words := "call" :: callee :: (names.toList ++ suffix) }
-    | ["field input", dst, src] =>
-      fieldSlots := fieldSlots.push { name := dst, ty := .word, location := some line.location }
-      body := body.push { line with words := ["ref.word", dst, src] }
     | _ => body := body.push line
-  if values.isEmpty && byteSlots.isEmpty && fieldSlots.isEmpty then return d
+  if values.isEmpty && byteSlots.isEmpty then return d
   let slots : List Slot := values.toList.map fun value =>
     { name := literalSlot value, ty := .word, location := some d.location }
   if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
@@ -49,7 +44,7 @@ def expandLiterals (d : Proc) : Result Proc := do
   let initializers : Array Line := values.map fun value =>
     { location := d.location, words := ["set", literalSlot value, toString value] }
   return { d with
-    locals := d.locals ++ byteSlots.toList ++ slots ++ fieldSlots.toList
+    locals := d.locals ++ byteSlots.toList ++ slots
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
@@ -81,8 +76,8 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
     for (pc, name, args) in calls do
       let selected := args.zipIdx.filter fun (slot, _) =>
         let actual := slots[slot]!
-        actual.ty.isScalar && ((slot ≥ firstLiteral &&
-          (isLiteralSlot actual.name || FieldProjection.isActual actual.name)) || args.count slot > 1)
+        (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
+          (actual.ty.isScalar && ((slot ≥ firstLiteral && isLiteralSlot actual.name) || args.count slot > 1))
       if selected.isEmpty then continue
       let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
       for (slot, position) in selected do

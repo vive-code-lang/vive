@@ -7,7 +7,7 @@ namespace Vive.Core.Rust
 
 /-- Check the source profile and order callees before their callers, before
     constant folding or dead-edge removal can hide a source operation or cycle. -/
-private def admission (graph : Checked) (entry : String) (entryTypes : List String) : Result (List (String × List String)) := do
+private def admission (graph : Checked) (values : Values) (entry : String) (entryTypes : List String) : Result (List (String × List String)) := do
   let mut pending := graph.procs
   let mut seen : Std.HashSet String := {}
   let mut order := #[]
@@ -18,12 +18,12 @@ private def admission (graph : Checked) (entry : String) (entryTypes : List Stri
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for q in ready do
       if q.decl.needsHost then throw "borrowed Rust export cannot call a foreign procedure"
-      let types ← if q.decl.name == entry then pure entryTypes else argumentTypes q.decl
+      let types ← if q.decl.name == entry then pure entryTypes else argumentTypes q.decl values
       for ins in q.code do
         match ins with
         | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
         | .step (.call ..) .. | .jump _ | .ret _ => pure ()
-        | .step op .. => discard <| primitive graph.records q.decl op
+        | .step op .. => discard <| primitive graph.records q.decl values op
       seen := seen.insert q.decl.name
       order := order.push (q.decl.name,types)
     pending := rest
@@ -36,6 +36,7 @@ private structure Definition where
 
 private structure Module where
   concrete : Checked
+  values : Values
   schema : List Record
   definitions : Array Definition
 
@@ -46,10 +47,11 @@ private def planModule (program : Checked) (lower : String → Result Checked)
   let root ← program.procedure name
   let outputs ← root.decl.hostEntryResults true
   if root.decl.needsHost then throw "borrowed Rust export cannot call a foreign procedure"
-  let entryTypes ← argumentTypes root.decl
   let concrete := (← lower name).declineAssembly
+  let values ← Values.ofProgram concrete
+  let entryTypes ← argumentTypes root.decl values
   let results ← EntryResults.make root.decl outputs
-  let order ← admission concrete name entryTypes
+  let order ← admission concrete values name entryTypes
   let optimized ← Optimizer.run concrete name (policy := policy)
   let graph := optimized.graph
   let schema := HostView.schema graph.records (optimized.procedures.flatMap (·.proc.decl.slots.map (·.ty)))
@@ -90,10 +92,10 @@ private def planModule (program : Checked) (lower : String → Result Checked)
       | .ordered => (plan.loops.ordered[offer.index]?).any LoopOrdered.supports
       | _ => true
     let observed := Loops.Observed.reads proc plan.loops.patterns outputs selected validation
-    let emitter : Emitter := ⟨schema,plan,workers,fn,observed,selected⟩
+    let emitter : Emitter := ⟨schema,values,plan,workers,fn,observed,selected⟩
     definitions := definitions.push ⟨emitter,types,table⟩
     if let .worker worker := fn then workers := worker :: workers
-  return ⟨concrete,schema,definitions⟩
+  return ⟨concrete,values,schema,definitions⟩
 
 private def emitUsing (program : Checked) (lower : String → Result Checked) (tables : PreparedTables)
     (goal : Loops.Goal) (policy : Loops.PolicyFile) (name : String) : Result String := do
@@ -113,7 +115,7 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
       used := source.uses ++ used
       code := source.code :: code
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
-  return String.intercalate "\n" (header :: (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema]) ++ code)
+  return String.intercalate "\n" (header :: prepared.values.declarations ++ (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema]) ++ code)
 
 def emit (program : Checked) (name : String) : Result String :=
   emitUsing program (lowerKeys program ·) .empty .speed {} name

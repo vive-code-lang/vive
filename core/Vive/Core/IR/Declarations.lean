@@ -79,10 +79,6 @@ def Ty.isScalar : Ty → Bool
   | .boolean | .word | .octet | .fp _ => true
   | _ => false
 
-/-- Host accessor values are immutable, call-scoped registers. They can be
-    overwritten or forgotten locally without transferring a storage owner. -/
-def Ty.isRegister (t : Ty) : Bool := t.isScalar || (t matches .host _)
-
 def Ty.isHostBorrow : Ty → Bool
   | .host _ => true
   | _ => false
@@ -94,6 +90,10 @@ def Ty.isByteView : Ty → Bool
 
 /-- Public input views have a fixed-width element representation at the C boundary. -/
 def Ty.isMemoryView (t : Ty) : Bool := t == .span || t.isByteView
+
+def Ty.isLoan : Ty → Bool
+  | .ref _ | .slice _ | .span | .bytes | .mutbytes => true
+  | _ => false
 
 def Ty.isBorrowed : Ty → Bool
   | .host _ => true
@@ -121,6 +121,11 @@ structure HostOwnedBinding where
   dropSymbol : String
   deriving Repr, Inhabited
 
+/-- Uses that need no runtime method or destructor. Each can be exported independently. -/
+inductive ValueUse where
+  | duplicate | forget
+  deriving BEq, DecidableEq, Repr, Inhabited
+
 structure Record where
   name : String
   fields : List Field
@@ -141,10 +146,19 @@ structure Record where
   anchorField : Option String := none
   /-- Fields that carry two independently scoped positions, in root order. -/
   pairedFields : Option (String × String) := none
+  derives : List ValueUse := []
+  /-- Variant cases partition the declared fields in order. A product has no cases. -/
+  cases : List (String × Nat) := []
+  openCases : Bool := false
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+
+/-- The same field indices describe the checker, the reference payload and the native union. -/
+def Record.caseFields (r : Record) (args : List Ty) (tag : Nat) : List (Field × Nat) :=
+  let first := ((r.cases.take tag).map Prod.snd).sum
+  (((r.fieldsAt args).drop first).take (r.cases[tag]!.2)).zipIdx first
 
 /-- A host value has no source representation. Only the declaring module can open
     private records and resources. -/
@@ -177,6 +191,17 @@ def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active : List Ty
     if active.contains t then return []
     return (← fields.mapM fun f => f.ty.collectParams step (t :: active)).flatten.eraseDups
 partial_fixpoint
+
+def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
+  t.collectParams fun
+    | .boolean | .word | .octet | .fp _ | .host _ => some (.done [])
+    | .var n => some (.done [n])
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
+        r.anchor.isNone && r.pairedFields.isNone)
+      return .fields (r.fieldsAt args)
+    | _ => none
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
@@ -236,7 +261,29 @@ structure Slot extends Field where
   /-- The exact second view of a paired scoped position. -/
   secondView : Option String := none
   byteSource : Option ByteSource := none
+  /-- Resolved from the declared type on every admission, including specialization. -/
+  derivedForget : Option (List String) := none
+  /-- Parent slot and field index in a product partition issued by the checker. -/
+  placeHome : Option (Nat × Nat) := none
   deriving Repr, Inhabited
+
+/-- Parents precede their fields, so all physical addresses need a single forward walk. -/
+def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) := Id.run do
+  let mut addresses : Array (Nat × List Nat) := #[]
+  for (s,i) in slots.toList.zipIdx do
+    let address := match s.placeHome with
+      | some (parent,field) =>
+        let (root,path) := addresses[parent]!
+        (root,path ++ [field])
+      | none => (i,[])
+    addresses := addresses.push address
+  return addresses
+
+def Slot.canForget (s : Slot) : Bool :=
+  s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
+
+def Slot.resolveUses (records : List Record) (s : Slot) : Slot :=
+  {s with derivedForget := if s.ty matches .named .. then s.ty.useParams records .forget else none}
 
 def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
   match slot.byteSource with | some (.literal b) => some b | _ => none
@@ -388,6 +435,7 @@ structure Proc where
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
+  policyDefault : Bool := false
   childWindows : List ChildWindow := []
   imports : List Vive.Std.Library := []
   capabilities : IR.CapabilityFrame := {}

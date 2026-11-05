@@ -5,10 +5,12 @@ import Vive.Core.IR.Declarations
 namespace Vive.Core.Requirements
 
 inductive Property where
-  | dispose | mobile | sharedElement | key | order
+  | dispose | mobile | sharedElement | key | order | duplicate | forget
   deriving BEq, DecidableEq, Inhabited, Repr
 
 def Property.name : Property → String
+  | .duplicate => "copy"
+  | .forget => "forget"
   | .dispose => "dispose"
   | .mobile => "mobile"
   | .sharedElement => "sharedElement"
@@ -38,6 +40,7 @@ private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Optio
     | .var n => some (.done [n])
     | .named name args => do
       let r ← records.find? (·.name == name)
+      guard r.cases.isEmpty
       if r.hasOrderProjection then
         guard ordered
         return .fields (r.orderFieldsAt args)
@@ -46,6 +49,8 @@ private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Optio
     | _ => none
 
 def Property.parameters (records : List Record) : Property → Ty → Option (List String)
+  | .duplicate => Ty.useParams records .duplicate
+  | .forget => Ty.useParams records .forget
   | .dispose => Ty.dropParams records
   | .mobile => mobileParams records
   | .sharedElement => sharedElementParams
@@ -55,6 +60,8 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
 def Property.refusal (k : Property) (t : Ty) : String :=
   let name := t.spelling
   match k with
+  | .duplicate => s!"'{name}' does not permit copying"
+  | .forget => s!"'{name}' requires explicit transfer or disposal"
   | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
   | .mobile => s!"'{name}' is not mobile"
   | .sharedElement => s!"'{name}' is not a shared scalar element (expected word, f32 or f64)"

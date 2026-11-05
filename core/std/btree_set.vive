@@ -13,25 +13,13 @@ refused:
 end
 
 proc btree_set_len<K> in set:BTreeSet<K> n?:word ok set n err set
-  locals map:BTreeMap<K,word>
-  unpack set map
-  call btree_len<K,word> map n else unavailable
-  pack set map
+  call btree_len<K,word> set.map n ?
   return ok
-unavailable:
-  pack set map
-  return err
 end
 
 proc btree_set_read_len<K> in set:ref<BTreeSet<K>> n?:word ok = n err =
-  locals map:ref<BTreeMap<K,word>>
-  ref.field map set map
-  call btree_read_len<K,word> map n else bad
-  drop map
+  call btree_read_len<K,word> set.map n ?
   return ok
-bad:
-  drop map
-  return err
 end
 
 proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
@@ -42,64 +30,33 @@ proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
 end
 
 proc btree_set_try_insert<K> in set:BTreeSet<K> key:K ok set err set key
-  locals map:BTreeMap<K,word> unit:word
-  unpack set map
+  locals unit:word
   set unit 0
-  call btree_try_insert<K,word> map key unit else retained
-  pack set map
+  call btree_try_insert<K,word> set.map key unit ?
   return ok
-retained:
-  pack set map
-  return err
 end
 
-# A returned key is either the old equal resident or the incoming candidate
-# after allocation refusal. A successful new insertion returns no key.
-private record BTreeSetReturned<K> replaced:word key:K
+# Each outcome transfers exactly its resident or incoming key. Matching consumes
+# the result. Its ordinary value can also live across another collection call.
+sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
 
-proc btree_set_replace<K> in set:BTreeSet<K> key:K returned?:BTreeSetReturned<K> ok set err set returned
-  locals map:BTreeMap<K,word> vacant:BTreeVacant<K,word> old:K unit:word replaced:word
-  unpack set map
-  call btree_replace_or_vacant<K,word> map key old vacant else insert
-  set replaced 1
-  pack returned replaced old
-  jump returned_key
+proc btree_set_replace<K> in set:BTreeSet<K> key:K result?:BTreeSetReplace<K> ok set result err set key
+  locals vacant:BTreeVacant<K,word> old:K unit:word
+  call btree_replace_or_vacant<K,word> set.map key old vacant else insert
+  return result Displaced old
 insert:
   set unit 0
-  call btree_vacant_insert<K,word> vacant unit map else refused
-  pack set map
-  return ok
+  call btree_vacant_insert<K,word> vacant unit set.map else refused
+  return result Inserted
 refused:
-  call btree_vacant_close<K,word> vacant map key -> incoming refused
+  call btree_vacant_close<K,word> vacant set.map key -> incoming refused
 incoming:
-  set replaced 0
-  pack returned replaced key
-returned_key:
-  pack set map
-  return err
-end
-
-# The ordinary exit transfers a displaced resident. The refusal exit returns
-# the same candidate the caller supplied. Either exit transfers exactly one K.
-proc btree_set_replace_result<K> in returned:BTreeSetReturned<K> key?:K ok key err key
-  locals replaced:word
-  unpack returned replaced key
-  eq replaced 0 -> refused displaced
-displaced:
-  return ok
-refused:
-  return err
+  return result Refused key
 end
 
 proc btree_set_contains<K> in set:BTreeSet<K> query:K found?:word ok set query found err set query
-  locals map:BTreeMap<K,word>
-  unpack set map
-  call btree_contains<K,word> map query found else unavailable
-  pack set map
+  call btree_contains<K,word> set.map query found ?
   return ok
-unavailable:
-  pack set map
-  return err
 end
 
 proc btree_set_take<K> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
@@ -219,11 +176,8 @@ proc btree_set_get<K> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok se
   ref.field map set map
   call btree_get_key_value<K,word> map query pair else missing
   ref.field key pair key
-  drop pair
-  drop map
   return ok
 missing:
-  drop map
   return err
 end
 
@@ -237,7 +191,6 @@ final:
   call btree_last_key_value<K,word> map pair ?
 resident:
   ref.field key pair key
-  drop pair
   return ok
 end
 
@@ -246,10 +199,8 @@ proc btree_set_first<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
   ref.field map set map
   set last 0
   call set_map_edge<K> map last key else empty
-  drop map
   return ok
 empty:
-  drop map
   return err
 end
 
@@ -258,10 +209,8 @@ proc btree_set_last<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
   ref.field map set map
   set last 1
   call set_map_edge<K> map last key else empty
-  drop map
   return ok
 empty:
-  drop map
   return err
 end
 
@@ -270,11 +219,8 @@ proc btree_set_bound<K> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reve
   ref.field map set map
   call btree_bound<K,word> map query exclusive reverse pair else missing
   ref.field key pair key
-  drop pair
-  drop map
   return ok
 missing:
-  drop map
   return err
 end
 
@@ -286,10 +232,8 @@ proc btree_set_range_all<K> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set 
   ref.field map set map
   call btree_range_all<K,word> map inner else refused
   pack range inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -298,10 +242,8 @@ proc btree_set_range_from<K> in set:ref<BTreeSet<K>> lower:ref<K> strict:word ra
   ref.field map set map
   call btree_range_from<K,word> map lower strict inner else refused
   pack range inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -310,10 +252,8 @@ proc btree_set_range_to<K> in set:ref<BTreeSet<K>> upper:ref<K> strict:word rang
   ref.field map set map
   call btree_range_to<K,word> map upper strict inner else refused
   pack range inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -322,10 +262,8 @@ proc btree_set_range<K> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word u
   ref.field map set map
   call btree_range<K,word> map lower lower_strict upper upper_strict inner else refused
   pack range inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -335,13 +273,10 @@ proc btree_set_range_next<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set 
   unpack range inner
   call btree_range_next<K,word> map inner pair else empty
   ref.field key pair key
-  drop pair
   pack range inner
-  drop map
   return ok
 empty:
   pack range inner
-  drop map
   return err
 end
 
@@ -351,13 +286,10 @@ proc btree_set_range_next_back<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>
   unpack range inner
   call btree_range_next_back<K,word> map inner pair else empty
   ref.field key pair key
-  drop pair
   pack range inner
-  drop map
   return ok
 empty:
   pack range inner
-  drop map
   return err
 end
 
@@ -368,11 +300,9 @@ proc btree_set_range_try_clone<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>
   call btree_range_try_clone<K,word> map inner other else refused
   pack copy other
   pack range inner
-  drop map
   return ok
 refused:
   pack range inner
-  drop map
   return err
 end
 
@@ -383,10 +313,8 @@ proc btree_set_iter<K> in set:ref<BTreeSet<K>> iter?:BTreeSetIter<K>@set ok = it
   ref.field map set map
   call btree_iter<K,word> map inner else refused
   pack iter inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -396,11 +324,9 @@ proc btree_set_iter_len<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set n?:w
   unpack iter inner
   call btree_iter_len<K,word> map inner n else refused
   pack iter inner
-  drop map
   return ok
 refused:
   pack iter inner
-  drop map
   return err
 end
 
@@ -411,11 +337,9 @@ proc btree_set_iter_try_clone<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@se
   call btree_iter_try_clone<K,word> map inner other else refused
   pack copy other
   pack iter inner
-  drop map
   return ok
 refused:
   pack iter inner
-  drop map
   return err
 end
 
@@ -430,13 +354,10 @@ backward:
   call btree_iter_next_back<K,word> map inner pair -> found empty
 found:
   ref.field key pair key
-  drop pair
   pack iter inner
-  drop map
   return ok
 empty:
   pack iter inner
-  drop map
   return err
 end
 
@@ -454,7 +375,6 @@ private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor
   locals pair:ref<KeyValue<K,word>>
   call btree_read_next<K,word> map cursor pair ?
   ref.field key pair key
-  drop pair
   return ok
 end
 
@@ -469,13 +389,11 @@ visit:
   call set_read_key<K> small cursor key else bad
   call btree_get_key_value<K,word> other key pair -> hit miss
 hit:
-  drop pair
   set found 1
   jump compare
 miss:
   set found 0
 compare:
-  drop key
   eq found want -> advance failed
 advance:
   sub count count 1
@@ -513,7 +431,6 @@ compare:
   ref.cmp order x y
   eq order 0 -> less equal_or_greater
 less:
-  drop x
   eq want 1 -> missing next_left
 next_left:
   eq n 0 -> no_more_left read_left
@@ -522,22 +439,16 @@ read_left:
   sub n n 1
   jump compare
 no_more_left:
-  drop y
   jump satisfied
 missing:
-  drop y
   jump failed
 equal_or_greater:
   eq order 1 -> equal greater
 greater:
-  drop y
   jump next_right
 equal:
-  drop x
-  drop y
   eq want 1 -> both failed
 right_empty:
-  drop x
   eq want 1 -> failed satisfied
 satisfied:
   set yes 1
@@ -549,10 +460,8 @@ done:
   drop a
   return ok
 bad_x:
-  drop x
   jump bad
 bad_y:
-  drop y
 bad:
   drop b
 bad_a:
@@ -565,11 +474,8 @@ private proc set_edge_order<K> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTre
   call set_map_edge<K> a a_last x ?
   call set_map_edge<K> b b_last y else bad
   ref.cmp order x y
-  drop y
-  drop x
   return ok
 bad:
-  drop x
   return err
 end
 
@@ -653,12 +559,8 @@ satisfied:
 failed:
   set yes 0
 done:
-  drop b
-  drop a
   return ok
 bad:
-  drop b
-  drop a
   return err
 end
 
@@ -694,10 +596,8 @@ proc btree_set_into_len<K> in iter:ref<BTreeSetIntoIter<K>> n?:word ok = n err =
   locals inner:ref<BTreeIntoIter<K,word>>
   ref.field inner iter inner
   call btree_into_len<K,word> inner n else bad
-  drop inner
   return ok
 bad:
-  drop inner
   return err
 end
 
@@ -792,10 +692,8 @@ empty:
   call btree_read_empty<K,word> map inner else refused
 ready:
   pack side inner
-  drop map
   return ok
 refused:
-  drop map
   return err
 end
 
@@ -811,13 +709,10 @@ step:
   call btree_read_next<K,word> map inner pair else empty
 resident:
   ref.field key pair key
-  drop pair
   pack side inner
-  drop map
   return ok
 empty:
   pack side inner
-  drop map
   return err
 end
 
@@ -828,11 +723,9 @@ private proc set_side_try_clone<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K
   call btree_read_try_clone<K,word> map inner other else refused
   pack copy other
   pack side inner
-  drop map
   return ok
 refused:
   pack side inner
-  drop map
   return err
 end
 
@@ -1062,16 +955,12 @@ private proc set_head_order<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:Set
   call set_side_key<K> a left peek x else right_only
   call set_side_key<K> b right peek y else left_only
   ref.cmp order x y
-  drop y
-  drop x
   return ok
 left_only:
-  drop x
   set order 3
   return ok
 right_only:
   call set_side_key<K> b right peek y ?
-  drop y
   set order 4
   return ok
 end
@@ -1087,7 +976,6 @@ end
 private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set remaining:word ok = err =
   locals discarded:ref<K>
   call set_take<K> set side remaining discarded ?
-  drop discarded
   return ok
 end
 
@@ -1143,13 +1031,11 @@ scan:
   call set_side_key<K> small side peek x ?
   call btree_set_get<K> other x resident -> found missing
 found:
-  drop resident
   set found 1
   jump decide
 missing:
   set found 0
 decide:
-  drop x
   eq found want -> emit skip
 emit:
   call set_take<K> small side remaining item ?
@@ -1243,10 +1129,8 @@ proc btree_set_retain_key<K> in visit:ref<SetRetainVisit<K>> key?:ref<K>@visit o
   locals pos:ref<BTreeReadVisit<K,word>>
   ref.field pos visit pos
   call btree_retain_read_key<K,word> pos key else failed
-  drop pos
   return ok
 failed:
-  drop pos
   return err
 end
 
