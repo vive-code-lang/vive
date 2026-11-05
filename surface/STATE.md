@@ -20,7 +20,34 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: scalar pattern-binding and provider checks pass; ablations next
+## Current: compression preflight passes; behavior replay next
+
+Last published main is `0ac747eed`, verified board receipt `1567873075658104835`.
+The scalar pattern-binding feature and protected provider checks below are
+published. The six compression arms remain unqualified and uncounted.
+
+The original A2 pilot compiled but failed its unchanged legacy API gate. This
+is the documented S-MODULE migration: the first import qualifies root types and
+uses the public closure. Keep that failure. Amendment `1c79884ae` freezes minimal
+q-module A0M/A1M controls and an independently authored module API, with complete
+import/marker charges. No compiler change or old expectation was introduced.
+
+At `1c79884ae` / actual Core build `0ac747eed`, twelve Source check/full/selected
+queries agree for A0M/A1M/A2/A3. All six arms in both emission styles produce
+admitted Core with the original host schema, ordered ABI and permitted call
+graph: twelve units, 36 preflight actors and 72 clean guards. These development
+pilots execute no Reference/native code and run no tokenizer.
+[Raw records and limits](../docs/research/results/host-ordering-ablation/summary.json)
+
+Next freeze the exact replay program, then qualify main36 as one checkpoint
+before controlled13 and the shared Count-upper case. Use the existing append-only
+journal and sequential Rust builds with immediate owned-binary retirement.
+Astra owns only the draft runtime plan; Root owns future receiver/execution and
+shared status. No source/HEAD guard is active. No owned binaries remain; the
+active Lean cache is about 1.3 GiB. Keep legacy and module strata distinct,
+preserve the old negative comparison and continue beyond the minimum 2x gate.
+
+## Published pattern-binding qualification
 
 Published checkpoint `a620faafb` has verified board receipt `1567855371803041902`.
 Frozen packet `a320a980c` precedes the new parser/checker work: 43 literal

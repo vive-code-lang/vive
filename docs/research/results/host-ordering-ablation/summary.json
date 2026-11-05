@@ -1,0 +1,27 @@
+{
+  "format": "host-ordering-ablation-preflight-1",
+  "status": "development-preflight-pass-runtime-and-counts-unrun",
+  "source_revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+  "actual_core_build": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
+  "legacy_api_failure": "first-legacy-api-pilot.json.gz",
+  "module_api": "module-api-pilot.json.gz",
+  "core_preflight": "core-preflight.json.gz",
+  "scope": {
+    "module_Source_checks_and_apis": 12,
+    "module_guards": 24,
+    "Core_units": 12,
+    "Core_emit_check_snapshot_actors": 36,
+    "Core_guards": 72,
+    "Reference": 0,
+    "native": 0,
+    "Rust_builds": 0,
+    "tokenizer_runs": 0
+  },
+  "finding": "Original A2 legacy-API comparison fails at the documented first-import migration. Separate frozen A0M/A1M controls and independently authored module full/selected API pass Source checking and retrieval. Six arms \u00d7 two emitters admit generated Core with the same host schema, ordered ABI and permitted call graph.",
+  "limits": [
+    "Manual development pilots, not a finalized replay receiver or held-out study.",
+    "Source byte reductions and admitted Core do not establish behavior, token efficiency, performance, input stability or allocation results.",
+    "Legacy A0/A1 and module A0M/A1M/A2/A3 remain separate strata; preserve the original failed gate and charge actual marker/module setup.",
+    "No new comparison replaces the previously qualified negative Source/Core accounting."
+  ]
+}

@@ -323,7 +323,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a620faafb80c6fa64db375022d5954e36b5ef6a6",
+    "published_checkpoint": "0ac747eed8bc54ae94ae6ed50487d33a39849550",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3241,6 +3241,20 @@
         "local_links": 85807,
         "limits": "Selected Chromium layouts, reader/motion/offline/keyboard flows and exact downloads; static paths/selected contrast only, not a complete accessibility or cross-engine audit."
       }
+    },
+    "compression_ablation": {
+      "status": "development-preflight-pass-runtime-and-counts-unrun",
+      "design": "0a355880db014a350e47f7049003d222ea753e61",
+      "candidates": "5ac56474b",
+      "module_amendment": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "summary": "docs/research/results/host-ordering-ablation/summary.json",
+      "api_migration": "Documented first-import behavior; original failed A2 legacy gate retained. No compiler change or old-oracle relaxation.",
+      "module_Source_queries": 12,
+      "Core_units": 12,
+      "Reference": 0,
+      "native": 0,
+      "tokenizer_runs": 0,
+      "next": "Review and freeze exact replay actor plan, implement guarded journaled receiver, execute main36 first; controlled13 and commonCount follow before tokenization."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
