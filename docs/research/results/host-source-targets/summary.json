@@ -1,0 +1,34 @@
+{
+  "status": "passed-eight-Source-host-target-preservation-controls",
+  "source_revision": "a026f6acec9fd25d8e5d8ab427bdd7b292d0ee60",
+  "core_tools_built_from": "211114b2ecdbf3409378c88c13ed70607cc8877b",
+  "receiver": "surface/tests/host-ordering/check_targets.py",
+  "plan_freeze": "b545e21a3ea089b83c8bfd95485aac1cc9bb90b1",
+  "report": "targets.json.gz",
+  "coverage": {
+    "commands": 28,
+    "provider_admissions": 1,
+    "provider_snapshots": 2,
+    "source_checks": 8,
+    "source_apis": 8,
+    "target_refusals": 8,
+    "reference_observations": 0,
+    "native_observations": 0,
+    "rust_builds": 0,
+    "backend_extension_cases": 0
+  },
+  "validated": {
+    "cases": 8,
+    "commands": 28,
+    "provider_admissions": 1,
+    "snapshots": 2,
+    "source_checks": 8,
+    "source_apis": 8,
+    "target_refusals": 8,
+    "Source_runtime": false,
+    "native": false,
+    "backend_extension": false
+  },
+  "git_guards": 131,
+  "limits": "Eight finite Source target/product-preservation controls only. No Source program, Reference observer, native export, Rust build or backend-extension case executes. Existing-destination grouped refusal is publication preflight; absent grouped refusal is missing provider authority. No process-tracing, lifetime/coherence/purity or cost theorem."
+}
