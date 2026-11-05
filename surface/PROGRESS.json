@@ -2896,7 +2896,17 @@
         "synthetic_groups": 13,
         "orchestration_groups": 3,
         "first_failure": "docs/research/results/host-source-tools/failed-absolute-import-summary.json",
-        "fixture_correction": "307e40f16bcc9388e04245792d632355a9168e46"
+        "fixture_correction": "307e40f16bcc9388e04245792d632355a9168e46",
+        "independent_review": "Codex-Host-Tools read-only literal, raw-actor, revision/schema, protected-tree and retained-artifact audit found no blocker; no compiler/native rerun or transcript authentication."
+      },
+      "followup_reader_validation": {
+        "git_base": "c42d66b3a21d045efabef98020f3d0d766576a24",
+        "guide_layouts": 30,
+        "exact_downloads": 26,
+        "paired_layouts": 16,
+        "atlas_pages": 475,
+        "local_links": 84358,
+        "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
       }
     }
   },
