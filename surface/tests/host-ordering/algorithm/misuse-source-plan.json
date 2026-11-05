@@ -1,0 +1,73 @@
+{
+  "format": "host-ordering-misuse-source-plan-1",
+  "status": "frozen-informed-contract-before-fixtures-and-receiver",
+  "provenance": "Concretizes the three remaining binding-refusal descriptions and the direct-Core full-word sibling from the earlier991 contract. Authored after the main/accessor/controlled campaigns and inspection of current binding/publication paths; no new fixture, compiler invocation or execution determined these expectations. Codex reviewed the three deltas against the original991 misuse authority, exact provider/source bytes and current CLI binding-before-publication order without executing the proposed fixtures. Existing frozen cases and previously qualified counts remain unchanged.",
+  "freezes": {
+    "authority": {"path": "surface/tests/host-ordering/algorithm/plan.json", "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0", "section": "misuse_controls"},
+    "source": {"path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive", "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "provider": {"path": "surface/tests/host-ordering/algorithm/provider.vive", "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"},
+    "host": {"path": "core/bench/defradb-ordering/host.vive", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"},
+    "host_schema": {"path": "surface/tests/host-ordering/source-plan.json", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6", "section": "host_schema"},
+    "behavior": {"path": "surface/tests/host-ordering/behavior.json", "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a"},
+    "source_boundary": {"path": "surface/tests/host-ordering/algorithm/accessor-source-plan.json", "revision": "8151c063337ddf4ce80d449cad6d1de76431e447", "section": "entry_boundary"}
+  },
+  "subject": {
+    "entry": "read_order_desc", "module": "host_accessor_wrappers", "provider_procedure": "host_order_desc",
+    "public_signature": "pub read_order_desc(view order:host Order, condition:Count)->BitRead",
+    "source_domains_and_sum": ["pub domain Count = 0..4294967295;", "pub sum BitRead { Err, Ok(Bool) }"],
+    "prototype_before": "host_order_desc(view order:host Order, condition:Count)->BitRead;",
+    "header_before": "proc host_order_desc in val order:Order val condition:word result?:word ok = result err =",
+    "body_before": "  locals conditions:slice.Condition selected:Condition descending:bool\n  field conditions order Order.conditions\n  get selected conditions condition else refused\n  field descending selected Condition.desc\n  bool-word result descending\n  return ok\nrefused:\n  return err\n"
+  },
+  "fixture_rules": {
+    "source": "Copy the complete pinned accessor-wrappers.vive. For a Source delta, require exactly one full prototype-line match and replace that line only. Preserve the public wrapper, its positional call arguments, domains, sums and every other declaration byte-for-byte. A renamed private formal is not a renamed public parameter.",
+    "provider": "Copy the complete pinned six-accessor provider. For a Core delta, locate exactly one host_order_desc procedure with the exact before header/body above; replace only that header and entire body, retaining its end. Preserve the other five procedures and all schema authority. No import of the original provider followed by duplicate overriding definitions.",
+    "relative_import": "Each copied provider has exactly one relative import resolving to the original frozen core/bench/defradb-ordering/host.vive. Rebase its path only when materializing elsewhere and retain original/new import lines plus the resolved target. This path-only adjustment is separate from the declared Source/Core semantic delta.",
+    "preflight": "All three Core providers must freshly admit and expose complete public host schemas. Retain exact source text and before/after checked snapshots of provider plus original host.vive. Verify the selected formal names, types and entry/ok/err masks against the case below. A Core refusal, stale tool, ambiguous declaration, unsupported grammar or missing provider is a failed setup, not an intended Source binding detection."
+  },
+  "refusal_cases": [
+    {
+      "id": "wrong-scalar-formal-name",
+      "source_delta": {"before": "host_order_desc(view order:host Order, condition:Count)->BitRead;", "after": "host_order_desc(view order:host Order, position:Count)->BitRead;"},
+      "core_delta": null,
+      "checked_core_selected": {"input_names": ["order", "condition"], "input_types": ["host-record.Order", "word"], "value_inputs": [true, true], "retained_both_exits": true, "result": {"type":"word","entry":false,"ok":true,"err":false}},
+      "expected": {"exit_code":2,"status":"rejected","diagnostic_code":"S_LIBRARY","stdout":""},
+      "reason": "Source private input position does not match Core formal condition. The public wrapper and its positional argument remain unchanged."
+    },
+    {
+      "id": "wrong-word-input-kind", "source_delta": null,
+      "core_delta": {"header_before": "proc host_order_desc in val order:Order val condition:word result?:word ok = result err =", "header_after": "proc host_order_desc in val order:Order val condition:bool result?:word ok = result err =", "body_after": "  return err\n"},
+      "checked_core_selected": {"input_names": ["order", "condition"], "input_types": ["host-record.Order", "bool"], "value_inputs": [true, true], "retained_both_exits": true, "result": {"type":"word","entry":false,"ok":true,"err":false}},
+      "expected": {"exit_code":2,"status":"rejected","diagnostic_code":"S_LIBRARY","stdout":""},
+      "reason": "Source still declares condition:Count and a word payload. The Core bool input is valid Core metadata but does not satisfy the connector's ordinary-word input contract. Return err leaves result vacant and avoids using a bool as a collection index."
+    },
+    {
+      "id": "unexpected-error-word", "source_delta": null,
+      "core_delta": {"header_before": "proc host_order_desc in val order:Order val condition:word result?:word ok = result err =", "header_after": "proc host_order_desc in val order:Order val condition:word result?:word ok = result err = result", "body_after": "  set result 0\n  return err\n"},
+      "checked_core_selected": {"input_names": ["order", "condition"], "input_types": ["host-record.Order", "word"], "value_inputs": [true, true], "retained_both_exits": true, "result": {"type":"word","entry":false,"ok":true,"err":true}},
+      "expected": {"exit_code":2,"status":"rejected","diagnostic_code":"S_LIBRARY","stdout":""},
+      "reason": "Core produces one ordinary error word while Source BitRead.Err remains nullary. Zero is still an error payload and cannot silently disappear at binding."
+    }
+  ],
+  "publication_matrix": {
+    "entry": "read_order_desc",
+    "operations": [{"command":"check"},{"command":"api"},{"command":"emit-core-export","calls":"inline"},{"command":"emit-core-export","calls":"shared"}],
+    "states": ["existing", "absent"],
+    "argv_rule": "For each case, operation and state, invoke Surface with its materialized Source, --entry read_order_desc, --core-library its materialized provider, --core-query compiled, --lake the recorded pinned Lake, --output the state's product.keep and --map the state's product.map. Add --calls only for emit-core-export. Use structured argv, not shell interpolation. No run/build/native export follows a refused Source check.",
+    "existing": {"product.keep":{"kind":"regular-file","utf8":"vive-preserve-misuse-output\n","mode":"0640"},"product.map":{"kind":"regular-file","utf8":"vive-preserve-misuse-map\n","mode":"0600"}},
+    "absent": {"product.keep":{"kind":"absent"},"product.map":{"kind":"absent"}},
+    "expected_after_each": "The exact expected S_LIBRARY rejection applies to every operation/state. Parse the actual stderr JSON status and diagnostic code; preserve full stderr without calibrating message wording or source locations. Existing output/map bytes, modes and file kinds remain identical; absent outputs/maps remain absent. Source/provider/original-host bytes and modes also remain unchanged. No stale API, emitted Core or partial map may replace these products.",
+    "scope": "These are prospective binding/publication checks, not executable behavior observations. A different diagnostic, tool error, crash, successful API or emitted artifact fails the case. This packet supplies no receiver or campaign count."
+  },
+  "direct_core_sibling": {
+    "id": "full-word-index-direct-core", "authority_id": "full-word-index",
+    "provider": "original pinned provider without any refusal-case edits", "procedure": "host_order_desc",
+    "input": "one-ascending-forward", "input_roles": ["order:Order", "condition:word"], "words": {"condition":18446744073709551615},
+    "original_order": {"conditions":[{"fields":["a"],"desc":false}]},
+    "expected_core_admission": true, "expected_reference": {"ok":false,"words":[],"fault":null},
+    "classification": "Ordinary Core get refusal with result still vacant; the full unsigned word is a valid Core input. Reference must receive the original Order and this word in declared order, using safe host values rather than forged pointers or huge backing.",
+    "source_comparison": "The previously qualified Source read_order_desc sibling with the same physical word instead fails its Count entry guard before the getter. Both publish false/[] but have distinct causes; this new direct-Core control must not be counted as a repeat or extension of that completed Source cohort.",
+    "native": {"status":"optional-unrun","rule":"No native direct-sibling qualification is required or claimed by this packet. Any later safe Rust observer and ABI control require their own reviewed execution scope."}
+  },
+  "limits": "Three unrun Source binding-refusal fixtures, product-preservation expectations and one separate direct-Core Reference history. They preserve the earlier991 authority and do not introduce Source grammar, change host schema or broaden admission. Core preflight success establishes fixture validity only; Source rejection establishes no runtime semantic or native guarantee."
+}
