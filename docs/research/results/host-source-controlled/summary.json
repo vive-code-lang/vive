@@ -1,0 +1,51 @@
+{
+  "status": "passed-controlled8-and-ordinary-errors6",
+  "source_revision": "0813a450746b7d2a7bcec5bc983f2dc033a59a37",
+  "core_tools_built_from": "78f0354d79539df3abcef4f3b0c7d5ee88d0be54",
+  "plan_revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f",
+  "raw": "runtime.json.gz",
+  "receiver": "surface/tests/host-ordering/algorithm/run_controlled.py",
+  "validator": "surface/tests/host-ordering/algorithm/controlled_evidence.py",
+  "coverage": {
+    "commands": 339,
+    "histories": 14,
+    "constant_histories": 8,
+    "ordinary_error_histories": 6,
+    "source_checks": 14,
+    "selected_apis": 14,
+    "provider_fixtures": 14,
+    "provider_admissions": 28,
+    "provider_snapshots": 28,
+    "core_units": 28,
+    "core_admissions": 28,
+    "unit_snapshots": 28,
+    "Reference_observations": 28,
+    "rust_exports": 28,
+    "rust_builds": 56,
+    "native_observations": 56
+  },
+  "git_guards": 1398,
+  "validated": {
+    "histories": 14,
+    "constant_histories": 8,
+    "ordinary_errors": 6,
+    "styles": 2,
+    "Reference": 28,
+    "native": 56,
+    "builds": 56,
+    "commands": 339,
+    "separate_cohorts": "unrun"
+  },
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "separate_cohorts": {
+    "role6": "unrun",
+    "misuse": "unrun"
+  },
+  "recovered_allocated_bytes": 209264640,
+  "remaining_owned_binaries": 0,
+  "limits": "Eight frozen constant-provider histories and six ordinary-error substitutions. False projection providers are diagnostic fixtures, not production adapters. The upper Count bound uses the direct getter wrapper; no huge host allocation or loop. Source guards/errors/short-circuit values are observed, not getter-call traces. Reused host/allocator observers are trusted. No purity/coherence/lifetime theorem, universal no-copy, token-efficiency, cost or performance result; role/misuse controls remain separate.",
+  "independent_review": "Astra independently compared all raw words, exact one-body/import transformations and five unchanged sibling bodies, APIs/schemas/masks, original host values/UTF-8 and cleanup. No blocker for the finite14 claim; no compiler rerun or getter-call trace."
+}
