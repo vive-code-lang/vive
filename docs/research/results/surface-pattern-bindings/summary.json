@@ -1,0 +1,48 @@
+{
+  "format": "surface-pattern-binding-summary-1",
+  "status": "scalar-runtime-passed-provider-protection-followup-pending",
+  "source_revision": "4929013ade6aad7807bd856e0e343e93f16c29e9",
+  "core_tools_built_from": "4929013ade6aad7807bd856e0e343e93f16c29e9",
+  "freeze_revision": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+  "setup_corrections_revision": "2aac05779dd66213bb6ae9e6c57740ab709630ed",
+  "runtime": "runtime.json.gz",
+  "coverage": {
+    "literal_cases": 43,
+    "units": 4,
+    "Reference": 172,
+    "native": 344,
+    "builds": 8,
+    "source_refusals": 28,
+    "admission_only": 4
+  },
+  "actors": 70,
+  "git_guards": 142,
+  "recovered_allocated_bytes": 163840,
+  "independent_review": {
+    "status": "finite scalar claims accepted; four provider-guard checks require the focused follow-up",
+    "reviewer": "Shahzad/Astra-Ordering-Review",
+    "method": "All12 ordered observation streams and43 inputs per stream matched frozen literals. Four Core snapshots, forced native prototype headers, generated nativeC captures,32 Source answers/materialized sources, exact using location,142 clean guards and8 absent binaries reviewed.",
+    "limits": "Read-only finite raw audit; not execution/tool attestation or native refinement."
+  },
+  "python_regressions": {
+    "tests": 1459,
+    "status": "passed",
+    "log_scope": "Final compiler and module traversal; new provider receiver tests are separate."
+  },
+  "source_admission": {
+    "observed_refusals": 28,
+    "observed_admission_only": 4,
+    "provider_bound_checks": 4,
+    "protection": "Four provider-bound Source checks did not guard their complete Surface fixture closure. Repeat those four under the focused receiver before claiming full provider protection. Scalar runtime units have no provider dependency and remain separately qualified."
+  },
+  "limits": [
+    "Finite scalar literals; neither whole-language correctness nor native refinement.",
+    "No produced-provider guard, observable call-count, owner runtime or failure-scope composition qualification.",
+    "No token-efficiency, compilation-speed or deployment-size measurement.",
+    "Native fault:null is an observation projection, not a native Fault diagnostic.",
+    "Inline/shared and explicit-match/candidate are controlled treatments, not independent algorithms.",
+    "Original resource prerequisite failures and supplemental corrections remain separate; no expected answer or compiler custody rule was weakened.",
+    "No produced-provider payload, observable call-count, general owner/failure-scope composition, complete tool/edit, token/performance or production syntax claim."
+  ],
+  "normalization": "Machine-local repository and run paths are relabeled $VIVE_ROOT/$RUN_ROOT; this is labeling, not a fresh execution or anonymization."
+}
