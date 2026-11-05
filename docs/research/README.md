@@ -6,6 +6,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
 | [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
 | [Read, identity and capture controls](read-contract-controls.md) | First bounded S1 comparison of explicit snapshot/place/stable-shallow policies; finite model only, no new language default |
 | [Pinning, places and duties](pinning-and-duty-controls.md) | Explicit handle/place/loan and exact protocol-duty histories with separately frozen additions; prospective finite models, not compiler admission |
