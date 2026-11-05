@@ -1,7 +1,8 @@
 # Owner/count complete-source cost protocol
 
-Selected development diagnostic; handwritten Core and additional informed controls
-are not yet authored, qualified or counted. The existing Surface receipts do not
+Selected development diagnostic; handwritten Core is authored and admitted,
+and additional informed boundary literals are frozen. Neither has a behavior or
+source-cost qualification yet. The existing Surface receipts do not
 qualify a new Core treatment. `binding.json` identifies the preserved semantic
 inputs. This is a source-cost design, not a language feature or acceptance result.
 
@@ -148,8 +149,11 @@ equal nominal guarantees is a blocker, not a caveat to hide after counting.
    both inline/shared styles. Admit each actual emitted graph and the manual
    Core graph; capture exact declarations, input/exit masks, imports and
    provider grants. Manual Core has no fabricated Source emission or map.
-3. Replay frozen literals through actual Reference and nativeC O0/O2/fatal
-   ASan+UBSan using the existing reviewed observer. Reference substitutes only
+3. Qualify the separate `cost-close-payload-v1` native/scripted adapters with
+   direct raw-leaf probes before scoring the new boundary literals. They extend
+   only the chosen close-success payload; the original observer/helper remain
+   unchanged. Replay frozen literals through actual Reference and nativeC
+   O0/O2/fatal ASan+UBSan. Reference substitutes only
    raw leaves and client import coordinates; verify every other provider/client
    byte. Recheck grants denied/accepted and exact typed C callable ABI. Never
    infer native file events from Reference words or expected observations.
@@ -225,8 +229,10 @@ does not imply faster compile time, runtime or a smaller deployment.
    informed boundary literals before executing a new control. Existing while
    Source may be a separately declared syntax ablation, never the direct-Core
    baseline. Do not manufacture extra helpers or guards to lengthen Core.
-3. Author and independently review compact ordinary Core without token-count
-   feedback. Qualify actual behavior, caller refusals and custody before counting.
+3. The independently reviewed compact ordinary Core passes its first actual
+   admission and declaration snapshot at `0f0169443`. Qualify the adapters, then
+   actual behavior, caller refusals and custody before counting. Preserve the
+   first admission receipt and the unmodified candidate.
 4. Publish every failed attempt and the complete cost ledger. Any stronger
    matched-static-guarantee or held-out whole-agent study remains separate.
 

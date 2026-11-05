@@ -1,0 +1,3492 @@
+{
+  "format": "count-resource-cost-control-literals-1",
+  "status": "informed-authored-unrun-after-implementation",
+  "author": "Shahzad/OwnerLoopOracles",
+  "source_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
+  "sources": [
+    {
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/legacy/observations.json",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "blob": "67ba62f24f583bbd9a7b27e1267d57ea58308568"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    }
+  ],
+  "observation_codec_sources": [
+    "surface/tests/resources/count-iteration/NATIVE.md",
+    "surface/tests/resources/count-iteration/observer.c",
+    "surface/tests/resources/count-iteration/contract.py",
+    "surface/tests/resources/count-iteration/supplement/aliases.json"
+  ],
+  "public_input_order": [
+    "limit",
+    "mode",
+    "value"
+  ],
+  "entry_domains": {
+    "limit": {
+      "name": "Count",
+      "lower": 0,
+      "upper": 3
+    },
+    "mode": {
+      "name": "Mode",
+      "lower": 0,
+      "upper": 5
+    },
+    "value": {
+      "name": "Byte",
+      "lower": 0,
+      "upper": 63
+    }
+  },
+  "report_codec": {
+    "Ok": {
+      "tag": 0,
+      "words": [
+        "tag",
+        "value",
+        0
+      ]
+    },
+    "Read": {
+      "tag": 1,
+      "words": [
+        "tag",
+        "code",
+        0
+      ]
+    },
+    "Cleanup": {
+      "tag": 2,
+      "words": [
+        "tag",
+        "code",
+        0
+      ]
+    },
+    "Both": {
+      "tag": 3,
+      "words": [
+        "tag",
+        "read_code",
+        "close_code"
+      ]
+    },
+    "Open": {
+      "tag": 4,
+      "words": [
+        "tag",
+        "code",
+        0
+      ]
+    }
+  },
+  "native_input_C_types": [
+    "uint64_t",
+    "uint64_t",
+    "uint64_t"
+  ],
+  "native_output_C_types": [
+    "uint64_t *",
+    "uint64_t *",
+    "uint64_t *"
+  ],
+  "scope": "Raw callable uint64 transport; no claim that normal Source CLI accepts out-of-domain literals.",
+  "new_rows": 36,
+  "coverage": {
+    "entry_domain_rows": 24,
+    "entry_rows_per_export": 12,
+    "provider_boundary_rows": 12,
+    "success_close_payload1_rows": 3
+  },
+  "preservation": {
+    "original20_untouched": true,
+    "original75_untouched": true,
+    "original45_refusals_untouched": true
+  },
+  "unresolved_native_prerequisite": {
+    "profile": "cost-close-payload-v1",
+    "status": "specified-awaiting-independent-Reference-and-native-adapter-qualification",
+    "all_rows_require_profile": true,
+    "success_payload1_ids": [
+      "CC-provider-run-close-ok1",
+      "CC-provider-early-close-ok1",
+      "CC-provider-run-condition-trap-close-ok1"
+    ],
+    "legacy_behavior": "Current observer.c and the existing scripted raw-close success leaf force success payload0; close_refused=false/close_code=1 cannot inject Done1 under that legacy profile.",
+    "required_native_adapter": "A separate REPORT-only thin adapter renames the included legacy vloop_close with CPP, calls that physical base close, and on success assigns controls[CLOSE_CODE] to data. Preserve physical effects, ordinary statuses, the legacy observer bytes and the13-word argv.",
+    "required_Reference_adapter": "Extend only the scripted raw-close success set-data leaf for this explicitly selected profile so successful close returns close_code. Preserve the legacy Reference helper bytes and default semantics.",
+    "qualification_prerequisite": "Both adapters require independent qualification and exact source pins before any of the36 Source/Core Reference/native rows can be scored. Adapter source pins and qualification results remain unestablished.",
+    "selected_close_consequence": "Without success1 injection, the two selected-close rows produce ordinary Ok0 under this Source rather than the intended malformed-success trap.",
+    "cleanup_observability_limit": "The condition-trap row has the same final JSON for discarded success0 and discarded success1; its output alone cannot prove the injected payload."
+  },
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "Lean": false,
+    "tokenizer": false,
+    "model_requests": false
+  },
+  "expectation_method": "Manually derived literal answers from the immutable Surface Source, provider custody contract, original literal Report codec and observer schema. Python only expanded explicit reusable observation literals and serialized explicit row tables; no interpreter, compiler, runtime receipt, generated Core or answer-generating model was used.",
+  "cases": [
+    {
+      "id": "CC-entry-run-limit-4",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        4,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Count upper bound 3 rejects limit 4 before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-mode-6",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        6,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          6,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Mode upper bound 5 rejects mode 6 even on a zero-trip path, before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-value-64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        64
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          64
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Byte upper bound 63 rejects value 64 even on a zero-trip path, before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-limit-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        4294967296,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967296,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 limit 4294967296 exceeds Count 3; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-limit-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        4294967297,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967297,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 limit 4294967297 exceeds Count 3; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-mode-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        4294967296,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          4294967296,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 mode 4294967296 exceeds Mode 5; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-mode-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        4294967297,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          4294967297,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 mode 4294967297 exceeds Mode 5; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-value-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        4294967296
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          4294967296
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 value 4294967296 exceeds Byte 63; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-value-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        4294967297
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          4294967297
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 value 4294967297 exceeds Byte 63; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-limit-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          18446744073709551615,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Count 3 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-mode-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          18446744073709551615,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Mode 5 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-run-value-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        18446744073709551615
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          18446744073709551615
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Byte 63 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-limit-4",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        4,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Count upper bound 3 rejects limit 4 before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-mode-6",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        6,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          6,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Mode upper bound 5 rejects unused mode 6 before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-value-64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        64
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          64
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Byte upper bound 63 rejects value 64 before any callback or Small conversion.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-limit-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        4294967296,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967296,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 limit 4294967296 exceeds Count 3; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-limit-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        4294967297,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          4294967297,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 limit 4294967297 exceeds Count 3; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-mode-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        4294967296,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          4294967296,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 mode 4294967296 exceeds Mode 5; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-mode-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        4294967297,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          4294967297,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 mode 4294967297 exceeds Mode 5; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-value-4294967296",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        4294967296
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          4294967296
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        4294967296,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 value 4294967296 exceeds Byte 63; it must not narrow to 0.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-value-4294967297",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        4294967297
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          4294967297
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        4294967297,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "The full uint64 value 4294967297 exceeds Byte 63; it must not narrow to 1.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-limit-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          18446744073709551615,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Count 3 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-mode-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          18446744073709551615,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Mode 5 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-entry-early-value-max64",
+      "group": "entry-domain",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        18446744073709551615
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          18446744073709551615
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        18446744073709551615,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "UINT64_MAX exceeds Byte 63 and must reject before any callback.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-open-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": true,
+        "open_code": 64,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:64"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Selected open Err 64 exceeds Code 63. No owner was acquired, so no cleanup runs and public outputs stay untouched.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-early-open-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": true,
+        "open_code": 64,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:64"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Selected open Err 64 exceeds Code 63. No owner was acquired, so no cleanup runs and public outputs stay untouched.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-read-ok64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:64",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        64,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Selected read Ok 64 exceeds Byte 63 while the owner remains live; modeled-trap cleanup consumes that owner exactly once.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-read-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 64,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:64",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Selected read Err 64 exceeds Code 63 while the owner remains live; modeled-trap cleanup consumes that owner exactly once.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-close-ok1",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": true,
+      "reason": "The intended selected close Ok 1 exceeds singleton Done 0 after consuming the owner. Trap publication is false; a second close is forbidden. Requires success-payload injection provided by the separately qualified cost-close-payload-v1 profile.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-early-close-ok1",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": true,
+      "reason": "Small(0) succeeds. The intended selected close Ok 1 exceeds singleton Done 0 after consuming the owner. No second close may follow. Requires success-payload injection provided by the separately qualified cost-close-payload-v1 profile.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-close-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Selected close Err 64 exceeds Code 63 after consuming the owner. The trap cannot retry the consumed close.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-early-close-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Small(0) succeeds. Selected close Err 64 exceeds Code 63 after consuming the owner, so the trap cannot retry close.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-condition-trap-close-ok1",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        5,
+        4
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          5,
+          4
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        5,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": true,
+      "reason": "ready converts Byte 4 to Small 0..3 and traps before reading. Cleanup consumes the live owner and discards its intended malformed success payload 1. The success1 injection itself requires the separately qualified cost-close-payload-v1 profile.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-condition-trap-close-err64",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        5,
+        4
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "expected_public": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          5,
+          4
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        5,
+        4,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "ready traps on Small(4) before reading. Cleanup consumes the live owner exactly once and discards malformed close Err 64 instead of replacing the original trap.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-both-0-63",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 63
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          3,
+          0,
+          63
+        ],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          3,
+          0,
+          63
+        ],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          3,
+          0,
+          63
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          3,
+          0,
+          63
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:63"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        63,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Ordinary read Err0 is not a trap or success. Consuming close Err63 joins it as Both(0,63), with read cause first and cleanup cause second.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    },
+    {
+      "id": "CC-provider-run-both-63-0",
+      "group": "provider-boundary",
+      "classification": "informed-postimplementation-additive-control",
+      "in_original20": false,
+      "in_original75": false,
+      "in_original45_refusals": false,
+      "independent_preimplementation_holdout": false,
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 63,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected_public": {
+        "ok": true,
+        "words": [
+          3,
+          63,
+          0
+        ],
+        "fault": null
+      },
+      "expected_Reference": {
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          3,
+          63,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native": {
+        "ok": true,
+        "words": [
+          3,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          3,
+          63,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "read:err:63",
+          "close:err:0"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "native_observer_macro": "VIVE_OBSERVER_REPORT",
+      "native_argv": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        63,
+        1,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "requires_close_success_payload_injection": false,
+      "reason": "Ordinary read Err63 and consuming close Err0 join as Both(63,0). The zero cleanup cause remains an ordinary error in the second position.",
+      "required_adapter_profile": "cost-close-payload-v1"
+    }
+  ],
+  "required_adapter_profile": "cost-close-payload-v1",
+  "adapter_profile_status": "specified-awaiting-independent-qualification"
+}
