@@ -1,0 +1,63 @@
+{
+  "format": "host-accessor-role-plan-1",
+  "status": "frozen-informed-role-discriminators-before-receiver",
+  "provenance": "Manually authored after the original accessor cohort qualified and review identified that its small symmetric inputs did not distinguish every same-kind scalar-role permutation. This separate robustness cohort adds no observation to that campaign and changes none of its 16 literals or entry-boundary control. No implementation, generated answer, compiler or runtime was used to choose these six answers.",
+  "references": {
+    "wrapper_contract": {"path": "surface/tests/host-ordering/algorithm/accessor-source-plan.json", "revision": "8151c063337ddf4ce80d449cad6d1de76431e447", "entry": "compare_names"},
+    "source": {"path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive", "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "provider": {"path": "surface/tests/host-ordering/algorithm/provider.vive", "revision": "c642f77a8de9e3138e9112d0a645eae759f83959", "procedure": "host_names_equal"},
+    "host_schema": {"path": "surface/tests/host-ordering/source-plan.json", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6", "section": "host_schema"}
+  },
+  "subject": {
+    "module": "host_accessor_wrappers", "profile": "scalar-0-readonly-host", "entry": "compare_names",
+    "parameters": [["order", {"host": "Order"}], ["index", {"host": "Index"}], ["condition", "Count"], ["segment", "Count"], ["field", "Count"]],
+    "access": {"order": "view", "index": "view"},
+    "domains": {"Count": [0, 4294967295]}, "result": "BitRead", "sums": {"BitRead": [["Err", []], ["Ok", ["Bool"]]]},
+    "selected_hosts": ["Order", "Condition", "Index", "IndexField"],
+    "rust_signature": "fn(&'call Order, &'call Index, u64, u64, u64) -> Option<(u64,u64)>",
+    "role_order": ["condition", "segment", "field"],
+    "meaning": "Compare order.conditions[condition].fields[segment] with index.fields[field].name using exact string equality. Keep both host roots fixed and distinguish the three scalar roles. This accessor accepts multisegment paths; the complete ordering policy is not under test here."
+  },
+  "inputs": [
+    {
+      "id": "asymmetric-three-by-three",
+      "order": {"conditions": [
+        {"fields": ["o00", "match", "o02"], "desc": false},
+        {"fields": ["o10", "o11", "o12"], "desc": true},
+        {"fields": ["o20", "o21", "o22"], "desc": false}
+      ]},
+      "index": {"fields": [
+        {"name": "i0", "desc": true},
+        {"name": "i1", "desc": false},
+        {"name": "match", "desc": true}
+      ]}
+    }
+  ],
+  "cases": [
+    {"id":"roles-012-match","input":"asymmetric-three-by-three","words":{"condition":0,"segment":1,"field":2},"compared_literals":["match","match"],"source":{"outcome":"ok","payload":[true]},"public":{"ok":true,"words":[1,1]}},
+    {"id":"roles-021-differ","input":"asymmetric-three-by-three","words":{"condition":0,"segment":2,"field":1},"compared_literals":["o02","i1"],"source":{"outcome":"ok","payload":[false]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"roles-102-differ","input":"asymmetric-three-by-three","words":{"condition":1,"segment":0,"field":2},"compared_literals":["o10","match"],"source":{"outcome":"ok","payload":[false]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"roles-120-differ","input":"asymmetric-three-by-three","words":{"condition":1,"segment":2,"field":0},"compared_literals":["o12","i0"],"source":{"outcome":"ok","payload":[false]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"roles-201-differ","input":"asymmetric-three-by-three","words":{"condition":2,"segment":0,"field":1},"compared_literals":["o20","i1"],"source":{"outcome":"ok","payload":[false]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"roles-210-differ","input":"asymmetric-three-by-three","words":{"condition":2,"segment":1,"field":0},"compared_literals":["o21","i0"],"source":{"outcome":"ok","payload":[false]},"public":{"ok":true,"words":[1,0]}}
+  ],
+  "permutation_witnesses": {
+    "interpretation": "For the named positive witness, replace the actual accessor's three scalar arguments with the listed source-variable order while leaving host roots unchanged. Each nonidentity routing selects the distinct false case named below. This is a manual discriminator argument, not an admitted or executed mutant result; future mutation qualification must still preserve the typed ABI and admit each candidate.",
+    "witness": "roles-012-match",
+    "expected_correct_public": {"ok": true, "words": [1, 1]},
+    "nonidentity": [
+      {"argument_order":["condition","field","segment"],"equivalent_input_case":"roles-021-differ","predicted_public":{"ok":true,"words":[1,0]}},
+      {"argument_order":["segment","condition","field"],"equivalent_input_case":"roles-102-differ","predicted_public":{"ok":true,"words":[1,0]}},
+      {"argument_order":["segment","field","condition"],"equivalent_input_case":"roles-120-differ","predicted_public":{"ok":true,"words":[1,0]}},
+      {"argument_order":["field","condition","segment"],"equivalent_input_case":"roles-201-differ","predicted_public":{"ok":true,"words":[1,0]}},
+      {"argument_order":["field","segment","condition"],"equivalent_input_case":"roles-210-differ","predicted_public":{"ok":true,"words":[1,0]}}
+    ]
+  },
+  "obligations": [
+    "All conditions have exactly three segments and Index has exactly three fields. Every permutation of the distinct scalar values 0, 1, 2 is in bounds. All six cases therefore require ordinary successful BitRead.Ok, never Err or a domain trap.",
+    "Only Order position[0][1] and Index position[2] share the string match. The other selected name pairs are written explicitly for manual review; a future observer receives only host values/scalar arguments, never compared_literals, Source outcomes or public answers.",
+    "Reference and native input construction must preserve the exact three-level role ordering and original host strings/Boolean fields. Use chosen-lifetime concrete fn checking, not higher-ranked coercion or ABI casts. Ordinary successful false is true/[1,0], distinct from nullary Err true/[0,0].",
+    "Fresh Source/API/Core metadata and safe Reference/native qualification remain future work. Preserve both host inputs and complete checked schema obligations. This packet authorizes no implementation change, receiver run or extension of existing qualified counts."
+  ],
+  "limits": "One new manually authored host input, six unrun literal Source cases and five unrun same-kind role-permutation predictions. The argument is bounded to these role substitutions; it is not exhaustive miscompilation detection, independent native implementation evidence, a general purity/no-copy guarantee or a performance/token result."
+}
