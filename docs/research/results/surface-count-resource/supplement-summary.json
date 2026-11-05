@@ -1,0 +1,40 @@
+{
+  "format": "surface-count-resource-informed-supplement-summary-1",
+  "status": "passed-informed-four-transport-alias-supplement",
+  "source_revision": "1f9f2625832bb2e704a56cf918e8bbb28ca1c33e",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "fixture_freeze": "a133bce58712f97ea662746537b35e6d894a0159",
+  "coverage": {
+    "informed_aliases": 4,
+    "Source_emissions": 0,
+    "reused_client_products": 4,
+    "Reference": 8,
+    "native": 24,
+    "builds": 12
+  },
+  "actors": 70,
+  "Git_operations": 437,
+  "guards": 142,
+  "retained_files": 23,
+  "retirements": 12,
+  "remaining_outputs": [],
+  "recovered_bytes": 8605920,
+  "recovered_allocated_bytes": 8638464,
+  "independent_review": "All 8 Reference / 24 native literal outcomes and 23 physical artifacts checked; 12 outputs absent. This is not an independent reconstruction of every setup-seal binding.",
+  "immediate_payload_guard": {
+    "status": "passed-immediate-read-payload-product-check",
+    "checker_revision": "bc75755b6529392c22d2233a00a198029d57be1c",
+    "target_Source": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+    "products": 2,
+    "widened_guards_rejected": 4,
+    "scope": "Two retained qualified products and four in-memory structural corruptions. No new target execution or admitted counterfeit; no general CFG, cleanup or native proof."
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-supplement-20261105.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "download_verification": "Inventory and all three downloaded member bytes equal originals; gzip/JSON readers passed."
+  },
+  "limits": "Four informed postimplementation rows outside original75/45. Reuses four qualified products: zero fresh Source emissions and zero nativeC translations. One optimized-Python campaign, both call styles and O0/O2/fatal ASan/UBSan. No admitted counterfeits, normal-editor, broad resource, native theorem, performance, binary-size, token or whole-agent gate."
+}

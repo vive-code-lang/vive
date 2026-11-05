@@ -3,7 +3,8 @@
 These four rows were authored after implementation. They supplement the
 original 75 histories / 45 refusals; they do not replace or enlarge that frozen
 corpus. [Literal inputs and complete expected observations](aliases.json) are
-independent of compiler output. Execution remains pending at this freeze.
+independent of compiler output. Execution was pending at the fixture freeze;
+the separate replay now passes at Source `1f9f26258` / actual Core `a60355743`.
 
 | Source entry | Input words | Required public outcome |
 | --- | --- | --- |
@@ -38,8 +39,10 @@ this fixture's freeze revision and a fresh ignored output directory; inspect
 `python3 ../alias_runtime.py --help` from this directory for the required flags.
 The primary report is checked before and after the supplement and remains
 unchanged. The seal binds the declared program, inputs, tools, raw streams and
-output retirement to the independently captured setup. Execution of the new
-four-row cohort is still pending; pure binding tests do not qualify a client.
+output retirement to the independently captured setup. The committed optimized-
+Python replay passes all 70 actors, eight Reference and 24 native observations;
+all 12 new binaries were retired. [Summary and release-backed raw evidence](../../../../../docs/research/results/surface-count-resource/supplement-summary.json)
+Pure binding tests remain separate from those actual client observations.
 
 These are finite informed checks. Broader resources, SSH, concurrency, native
 refinement and complete agent-cost/performance/size gates remain separate.

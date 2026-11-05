@@ -5617,11 +5617,25 @@
       "independent_audit": "Normal/optimized equal; all 23 corrupted receipts rejected per mode; 643 physical artifacts and 336 callable ABIs checked."
     },
     "informed_aliases": {
-      "status": "frozen-unrun",
+      "status": "passed-informed-four-transport-alias-supplement",
       "freeze_revision": "a133bce58712f97ea662746537b35e6d894a0159",
       "contract": "surface/tests/resources/count-iteration/supplement/aliases.json",
       "rows": 4,
-      "scope": "Postimplementation informed high-bit inputs; not part of original75/45."
+      "scope": "Postimplementation informed high-bit inputs; not part of original75/45.",
+      "source_revision": "1f9f2625832bb2e704a56cf918e8bbb28ca1c33e",
+      "summary": "docs/research/results/surface-count-resource/supplement-summary.json",
+      "Reference": 8,
+      "native": 24,
+      "C_builds": 12,
+      "retired_outputs": 12
+    },
+    "immediate_payload_guard": {
+      "status": "passed-immediate-read-payload-product-check",
+      "checker_revision": "bc75755b6529392c22d2233a00a198029d57be1c",
+      "target_Source": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+      "products": 2,
+      "widened_guards_rejected": 4,
+      "scope": "Two retained qualified products and four in-memory structural corruptions. No new target execution or admitted counterfeit; no general CFG, cleanup or native proof."
     }
   }
 }

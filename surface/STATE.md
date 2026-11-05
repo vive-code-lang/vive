@@ -29,11 +29,15 @@ were retired, recovering 77,914,112 allocated bytes. Independent normal/optimize
 audits agree, check all 643 physical artifacts and reject 23 corruptions per mode.
 [Exact scope and release-backed evidence](../docs/research/results/surface-count-resource/runtime-summary.json)
 
-No execution hold remains. Four informed high-bit alias rows are frozen separately
-at `a133bce58`; they are outside the original 75/45 and still unrun. Their producer
-reuses the exact primary products, so keep the original runtime/helper bytes and
-Core tree unchanged through its reviewed intake. Product/first-guard, admitted
-wrong-translation and normal editor/freshness gates remain next, followed by fair
+No execution hold remains. Four informed high-bit alias rows frozen separately
+at `a133bce58` now pass at Source `1f9f26258`: eight Reference and 24 native
+observations, 12 retired binaries and 8,638,464 allocated bytes recovered. They
+reuse four primary products and remain outside the original 75/45. A separate
+committed first-guard check passes both retained legacy products and rejects
+four widened immediate guards. [Supplement evidence](../docs/research/results/surface-count-resource/supplement-summary.json)
+Keep the original helper bytes and Core tree unchanged through the next strict
+counterfeit intake. Admitted wrong-translation and normal editor/freshness
+gates remain next, followed by fair
 complete-source/whole-agent accounting. Finite agreement is not a native theorem,
 general resource guarantee or performance/size result.
 

@@ -307,3 +307,9 @@
 /surface-count-resource/audit-normal.json.gz
 /surface-count-resource/audit-optimized.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-supplement-20261105.tar.gz
+/surface-count-resource/alias-runtime.json.gz
+/surface-count-resource/alias-audit.json.gz
+/surface-count-resource/first-guard.json.gz
+# end
