@@ -54,15 +54,17 @@ def Dependencies.build (g : Graph) (extents : Std.HashSet Nat) : Dependencies :=
     let out := some (Dependency.value p.value, home)
     for (_,input) in p.incoming do
       graph := graph.connect [out, (name? input).map (·,input.home?.getD home)]
+  let observe := fun (state : Dependencies) (home : Nat) (v : Option (Dependency × Nat)) =>
+    {(state.connect [v]) with measuredHomes := home :: state.measuredHomes
+                              measured := v.elim state.measured fun x => x.1 :: state.measured}
   for site in g.sites do
     match site.instruction with
     | .step (.len d buf) .. =>
       if extents.contains buf.home then
-        let v := destination d
-        graph := graph.connect [v]
-        graph := {graph with
-          measuredHomes := d.home :: graph.measuredHomes
-          measured := v.elim graph.measured fun x => x.1 :: graph.measured}
+        graph := observe graph d.home (destination d)
+    | .step (.openWindow d _ _ count) .. =>
+      if extents.contains d.home then
+        if let some use := source site count then graph := observe graph use.2 (some use)
     | .step (.set d a) .. => graph := graph.connect [destination d,source site a]
     | .step (.bin .add d a b) .. | .step (.bin .sub d a b) .. =>
       graph := graph.connect [destination d,source site a,source site b]

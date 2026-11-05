@@ -2,6 +2,7 @@
 import Vive.Analysis.DifferenceSound
 import Vive.Core.Difference.Plan
 import Vive.Core.RangeHistory
+import Vive.Core.CopyBytes.Writes
 
 namespace Vive.Core.GapPlan
 open Vive.Analysis.Difference (Action Facts Valid transfer_sound meet_right bound_sound)
@@ -9,7 +10,7 @@ open Reference
 
 /-- Use the reference length observation for every admitted storage kind,
     including an octet slice with a nonzero starting offset. -/
-def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD 0
+def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD UInt64.size
 
 private theorem extent_eq (same : t[i]? = s[i]?) : extent t i = extent s i := by
   simp [extent,readLength,liveAt,same]
@@ -60,6 +61,31 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
     have len : readLength s v = .ok n := read
     simp only [extent,len,Except.toOption,Option.getD_some]
     exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
+  case openWindow d src off count =>
+    obtain ⟨parent,_,raw⟩ := Result.bind_ok ran
+    obtain ⟨start,_,raw⟩ := Result.bind_ok raw
+    obtain ⟨n,read,raw⟩ := Result.bind_ok raw
+    by_cases outside : start.toNat + n.toNat > parent.length
+    · simp only [ByteView.window,if_pos outside] at raw
+      cases raw; cases count <;> exact True.intro
+    · simp only [ByteView.window,if_neg outside] at raw
+      cases raw
+      let child : ByteView := {parent with start := if n.toNat == 0 then parent.start else parent.start + start.toNat, length := n.toNat}
+      have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d := by
+        by_cases inside : d < s.size
+        · simp [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,child,Except.toOption,bind,Except.bind,pure,Except.pure]
+        · simpa [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,Except.toOption,bind,Except.bind,pure,Except.pure] using Nat.le_of_lt (UInt64.toNat_lt n)
+      cases count with
+      | lit k =>
+        change Except.ok k = _ at read
+        cases read
+        simpa only [operation,if_true,Action.Permits,values,Nat.zero_add] using length
+      | reg i =>
+        by_cases apart : d = i
+        · simp [operation,apart,Action.Permits]
+        · simp only [operation,Bool.true_and,bne_iff_ne.mpr apart,if_true,Action.Permits,values,Nat.add_zero]
+          rw [Range.word_eq (Range.set_other (s := s) d _ i (by simpa using Ne.symm apart)),Range.seen read]
+          exact length
   case set d a =>
     cases a with
     | lit k =>
@@ -69,7 +95,7 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       subst k
       obtain ⟨v,read,done⟩ := Result.bind_ok ran
       change Except.ok 0 = _ at read; cases read; cases done
-      exact Nat.le_zero.mp (Range.set_word_le _ _)
+      exact by simpa [values,Action.Permits] using (Range.set_word_le (s := s) d 0)
     | reg src =>
       simp only [operation]; split <;> try exact True.intro
       rename_i checked
@@ -91,6 +117,19 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       change Except.ok k = _ at lit; cases lit; cases done
       change Range.word _ d ≤ Range.word s src + k.toNat
       rw [Range.seen read,Nat.add_comm]; exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
+    case sub.reg.lit src k =>
+      obtain ⟨v,read,more⟩ := Result.bind_ok ran
+      obtain ⟨c,lit,done⟩ := Result.bind_ok more
+      change Except.ok k = _ at lit; cases lit; cases done
+      intro fits
+      change k.toNat ≤ Range.word s src at fits
+      rw [Range.seen read] at fits
+      refine ⟨?_,fun ne => word_after _ ne⟩
+      have diff := Range.set_word_le (s := s) d ((.sub : Bin).eval v k)
+      change _ ≤ (v-k).toNat at diff
+      rw [UInt64.toNat_sub_of_le v k (UInt64.le_iff_toNat_le.mpr fits)] at diff
+      change Range.word (s.set! d (some (.word ((.sub : Bin).eval v k)))) d + k.toNat ≤ Range.word s src
+      rw [Range.seen read]; omega
     case sub.reg.reg hi lo =>
       split <;> try exact True.intro
       rename_i checked
@@ -173,12 +212,18 @@ theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s
   omega
 
 theorem Plan.byte_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
-    (admit : plan.proveGap pc (.extent owner) (.word index) layout.bytes = true)
-    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s (.reg index) = .ok v) :
+    (admit : plan.proves (.indexed pc owner index layout.bytes) = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
     v.toNat + layout.bytes ≤ bytes.length := by
   obtain ⟨_,trace⟩ := reach.history
-  simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure]
-    using plan.gap_sound trace admit
+  cases index with
+  | lit k =>
+    cases read
+    simpa [values,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+      plan.gap_sound trace (show plan.proveGap pc (.extent owner) .zero (v.toNat + layout.bytes) = true from admit)
+  | reg i =>
+    simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+      plan.gap_sound trace (show plan.proveGap pc (.extent owner) (.word i) layout.bytes = true from admit)
 
 theorem Plan.octet_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
     (admit : plan.proveGap pc (.extent owner) (.word index) layout.bytes = true)
@@ -205,20 +250,34 @@ theorem Plan.words_fit (plan : Plan proc) (trace : History prog policy proc star
 
 theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)
-    (admit : p.proveGap pc (.extent owner) (.word index) layout.bytes = true)
-    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s (.reg index) = .ok v) :
-    runOp policy s m (.byteLoad dst owner (.reg index) layout) =
+    (admit : p.proves (.indexed pc owner index layout.bytes) = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
+    runOp policy s m (.byteLoad dst owner index layout) =
       .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat layout))),m⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
   simp [runOp,get,read,Nat.not_lt.mpr (p.byte_fits reach admit view read),bind,Except.bind,pure,Except.pure]
 
+theorem Plan.reference_store {layout : ByteLayout} (plan : Plan proc)
+    (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.proves (.indexed pc owner index layout.bytes) = true) (live : liveAt s owner = .ok (.byteView bytes))
+    (read : readArg s index = .ok k) (value : readArg s arg = .ok w) (fits : w ≤ layout.maxValue) :
+    runOp policy s m (.byteStore owner index arg layout) =
+      .ok ⟨true,s,{m with regions := m.regions.set! bytes.region (CopyBytes.writeBytes m.regions[bytes.region]!
+        (bytes.start+k.toNat) (fun lane => (w >>> (layout.shiftAt lane).toUInt64).toUInt8) layout.bytes)}⟩ := by
+  have get : readByteView s owner = .ok bytes := by simp [readByteView,live,bind,Except.bind,pure,Except.pure]
+  simp only [runOp,get,read,value,bind,Except.bind,
+    decide_eq_false (Nat.not_lt.mpr (plan.byte_fits reach hit live read)),decide_eq_false (UInt64.not_lt.mpr fits),
+    Bool.false_or,Bool.false_eq_true,if_false]
+  cases layout <;> simp [CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',List.range',Id.run,
+    bind,pure,Except.pure,Except.bind]
+
 /-- A value wider than the element still refuses with the exact incoming memory. -/
 theorem Plan.oversized_store {layout : ByteLayout} (p : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)
-    (admit : p.proveGap pc (.extent owner) (.word index) layout.bytes = true)
-    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s (.reg index) = .ok v)
+    (admit : p.proves (.indexed pc owner index layout.bytes) = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v)
     (value : readArg s a = .ok w) (large : w > layout.maxValue) :
-    runOp policy s m (.byteStore owner (.reg index) a layout) = .ok ⟨false,s,m⟩ := by
+    runOp policy s m (.byteStore owner index a layout) = .ok ⟨false,s,m⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
   simp [runOp,get,read,value,Nat.not_lt.mpr (p.byte_fits reach admit view read),large,bind,Except.bind,pure,Except.pure]
 

@@ -95,20 +95,18 @@ def Facts.order (f : Facts) (a b : Value) (rel : Core.IR.WordRelation) : Facts :
 
 inductive Action where
   | keep
-  | measure (dst view : Nat)
-  | zero (dst : Nat)
+  | establish (low high : Value) (width : Nat)
   | copy (dst src : Nat)
   | subtract (dst low high : Nat)
+  | retreat (dst src amount : Nat)
   | advance (dst src amount : Nat)
   | compare (a b : Nat) (relation : Core.IR.WordRelation)
-  | lower (slot bound : Nat)
   deriving DecidableEq, Inhabited
 
 def Action.operands : Action → List Value
   | .keep => []
-  | .measure d v => [.word d,.extent v]
-  | .zero d | .lower d _ => [.word d]
-  | .copy d s | .advance d s _ | .compare d s _ => [.word d,.word s]
+  | .establish a b _ => [a,b]
+  | .copy d s | .retreat d s _ | .advance d s _ | .compare d s _ => [.word d,.word s]
   | .subtract d a b => [.word d,.word a,.word b]
 
 structure Transfer where
@@ -120,8 +118,7 @@ def Transfer.apply (t : Transfer) (input : Facts) : Facts :=
   let f := input.kill t.writes
   match t.action with
   | .keep => f
-  | .measure d v => f.add ⟨.word d,.extent v,0⟩
-  | .zero d => f.add ⟨.word d,.zero,0⟩
+  | .establish low high k => (f.add ⟨low,high,k⟩).resolve
   | .copy d s =>
     let defs := input.definitions.filterMap fun x =>
       if x.result == .word s && x.low.untouched t.writes && x.high.untouched t.writes
@@ -131,11 +128,16 @@ def Transfer.apply (t : Transfer) (input : Facts) : Facts :=
     if (input.bound (.word a) (.word b)).isSome then
       {f with definitions := ⟨.word d,.word a,.word b⟩ :: f.definitions}
     else f
+  | .retreat d s n =>
+    if !(input.bound .zero (.word s)).any (n ≤ ·) then f else
+      let shifted := if d == s then f else f.add ⟨.word d,.word s,n⟩
+      input.gaps.foldl (fun acc e =>
+        if e.low == .word s && e.high.untouched t.writes
+        then acc.add ⟨.word d,e.high,e.width+n⟩ else acc) shifted
   | .advance d s n =>
     input.gaps.foldl (fun acc e =>
       if e.low == .word s && n ≤ e.width && e.high.untouched t.writes
       then acc.add ⟨.word d,e.high,e.width-n⟩ else acc) f
   | .compare a b rel => ((f.order (.word a) (.word b) rel).order (.word b) (.word a) rel.flip).resolve
-  | .lower r n => (f.add ⟨.zero,.word r,n⟩).resolve
 
 end Vive.Analysis.Difference

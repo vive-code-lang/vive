@@ -15,12 +15,14 @@ structure Demand where
   width : Nat
   deriving Inhabited
 
+def Demand.indexed (pc view : Nat) (index : Arg) (width : Nat) : Demand := match index with
+  | .reg i => ⟨pc,.extent view,.word i,width⟩
+  | .lit i => ⟨pc,.extent view,.zero,i.toNat + width⟩
+
 def access (pc : Nat) (ins : Instr) : Option Demand := do
   let a ← Optimizer.Access.atInstr ins
   guard (a.kind != .host)
-  return match a.index with
-    | .reg i => ⟨pc,.extent a.owner,.word i,a.width⟩
-    | .lit i => ⟨pc,.extent a.owner,.zero,i.toNat+a.width⟩
+  return .indexed pc a.owner a.index a.width
 
 structure Slice where
   words : Std.HashSet Nat
@@ -43,7 +45,7 @@ private def slice (p : CheckedProc) (uses : Array Demand) : Option Slice := Id.r
       | .zero => pure ()
     unless u.high matches .extent _ do scalarGoal := true
   unless scalarGoal || p.graph.sites.any (fun site => match site.instruction with
-      | .step (.len _ b) .. => extents.contains b.home
+      | .step (.len _ b) .. | .step (.openWindow b ..) .. => extents.contains b.home
       | _ => false) do return none
   let dependencies := SSA.Dependencies.build p.graph extents
   let some tracked := dependencies.slice roots words (Analysis.factLimit - extents.size) | return none
@@ -53,14 +55,17 @@ def Slice.tracks (s : Slice) : Value → Bool
   | .zero => true | .word i => s.words.contains i | .extent i => s.extents.contains i
 
 def operation (ok : Bool) : Op → Action
-  | .len d v => if d != v then .measure d v else .keep
-  | .set d (.lit k) => if k == 0 then .zero d else .keep
+  | .len d v => if d != v then .establish (.word d) (.extent v) 0 else .keep
+  | .openWindow d _ _ (.lit n) => if ok then .establish .zero (.extent d) n.toNat else .keep
+  | .openWindow d _ _ (.reg n) => if ok && d != n then .establish (.word n) (.extent d) 0 else .keep
+  | .set d (.lit k) => if k == 0 then .establish (.word d) .zero 0 else .keep
   | .set d (.reg src) => if d != src then .copy d src else .keep
+  | .bin .sub d (.reg src) (.lit k) => .retreat d src k.toNat
   | .bin .sub d (.reg hi) (.reg lo) => if d != lo && d != hi then .subtract d lo hi else .keep
   | .bin .add d (.reg src) (.lit k) | .bin .add d (.lit k) (.reg src) => .advance d src k.toNat
   | .cmp c (.reg a) (.reg b) => .compare a b (c.edge ok)
-  | .cmp c (.reg a) (.lit k) => .lower a ((c.edge ok).lowerBound k.toNat)
-  | .cmp c (.lit k) (.reg a) => .lower a ((c.edge ok).flip.lowerBound k.toNat)
+  | .cmp c (.reg a) (.lit k) => .establish .zero (.word a) ((c.edge ok).lowerBound k.toNat)
+  | .cmp c (.lit k) (.reg a) => .establish .zero (.word a) ((c.edge ok).flip.lowerBound k.toNat)
   | _ => .keep
 
 /-- Project both reads and writes once. An unrelated frame write becomes
@@ -98,6 +103,8 @@ structure Plan (p : CheckedProc) where
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
   plan.certificate.any fun c => c.basis.tracks low && c.basis.tracks high &&
     c.table[pc]?.join.any (fun f => (f.bound low high).any (width ≤ ·))
+
+def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
 
 /-- Solve all requested mathematical gaps together at the checked procedure's PCs. -/
 def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do

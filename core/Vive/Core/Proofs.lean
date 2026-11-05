@@ -22,7 +22,6 @@ import Vive.Core.Optimize.Loops.Affine.Envelope
 import Vive.Core.Optimize.Loops.Storage.Updates
 import Vive.Core.ReadWindowBounds
 import Vive.Core.Optimize.LoadRuns
-import Vive.Core.FixedByteBounds
 import Vive.Core.FixedGroups.PreflightBounds
 import Vive.Core.CountedAccessBounds
 import Vive.Core.FieldSlice

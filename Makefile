@@ -163,7 +163,7 @@ test-core-word-unit:
 	cd core && lake build Vive.Core.SSA.Build Vive.Core.SSA.Arguments && lake env lean tests/unit/WordSSA.lean
 
 test-core-byte-unit:
-	cd core && lake build Vive.Core.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
+	cd core && lake build Vive.Analysis.Difference && lake env lean tests/unit/Difference.lean
 
 test-core-byte-integration:
 	cd core && lake build nativeC nativeRust declarations

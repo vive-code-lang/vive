@@ -180,7 +180,7 @@ A bounds fact names a descriptor slot, an index and the last element the access 
 
 ### Optimizer facts and compile cost
 
-Keep the checked instruction and its success and refusal PCs stable. Give analyses a shared interpretation of the facts on those edges. An unsigned comparison produces an ordered relation that can be reversed for the other operand. Scalar value bounds, fixed byte extents and cursor distances use that interpretation. Lowering consumes the resulting per-instruction decision. [Comparison edges](Vive/Core/IR/Comparison.lean) · [Optimizer pipeline](Vive/Core/Optimize/Pipeline.lean)
+Keep the checked instruction and its success and refusal PCs stable. Give analyses a shared interpretation of the facts on those edges. An unsigned comparison produces an ordered relation that can be reversed for the other operand. Scalar value bounds and cursor distances use that interpretation. A literal offset, a dynamic index and a validated byte window all feed the same extent query. Lowering consumes the resulting per-instruction decision. [Comparison edges](Vive/Core/IR/Comparison.lean) · [Optimizer pipeline](Vive/Core/Optimize/Pipeline.lean)
 
 A difference query asks whether `low + width ≤ high` at a checked PC. Either endpoint can be a word, the zero constant, or a descriptor extent. The optimizer gathers unresolved indexed accesses after cheap local checks. Scalar clients can request their own gaps. All queries in one procedure share a worklist and a closed certificate. C and Rust consume the resulting bounds decisions. [Query and projection](Vive/Core/Difference/Plan.lean) · [Indexed storage operands](Vive/Core/Optimize/IndexedAccess.lean)
 

@@ -9,7 +9,6 @@ import Vive.Core.Optimize.Loops.Plan
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.CallBounds.Plan
 import Vive.Core.WindowBounds
-import Vive.Core.FixedBytePlan
 import Vive.Core.BytePrefix
 import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.FixedGroups.Preflight
@@ -65,26 +64,20 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let groups := FixedGroups.Preflight.analyze p
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity graph p
   let window := Window.select p
-  let fixed := FixedBytes.analyze p
   let localBounds : Array BoundsAt := p.code.mapIdx fun pc ins => Id.run do
     let some a := Access.atInstr ins | return ({} : BoundsAt)
-    let bytes := match a.kind with
-      | .bytes =>
-        match a.index with
-        | .lit i => fixed.admits pc a.owner (i.toNat+a.width)
-        | .reg i => fixed.admitsIndex pc a.owner i a.width ||
-          (arity && groups.any (·.admits pc a.owner i a.width))
-      | _ => false
+    let grouped := a.kind == .bytes && arity && (match a.index with
+      | .reg i => groups.any (·.admits pc a.owner i a.width)
+      | .lit _ => false)
     let ranged := fun hot => a.width == 1 && w.ranges.admits hot pc a.owner a.index
-    let plain := base[pc]?.getD false || bytes || ranged false ||
+    let plain := base[pc]?.getD false || grouped || ranged false ||
       (a.width == 1 && window.any (·.admits pc a.owner a.index))
     let guarded := plain || ranged true
     let full := guarded || ((ins matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index))
     return ⟨plain,guarded,full⟩
   let gaps := GapPlan.planAccesses p fun pc => localBounds[pc]!.ordinary
   let bounds := if gaps.certificate.isNone then localBounds else localBounds.mapIdx fun pc b =>
-    if !b.ordinary && (GapPlan.access pc p.code[pc]!).any (fun u =>
-        gaps.proveGap pc u.high u.low u.width) then ⟨true,true,true⟩ else b
+    if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then ⟨true,true,true⟩ else b
   let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none
   let joined := Parallel.hasGate p

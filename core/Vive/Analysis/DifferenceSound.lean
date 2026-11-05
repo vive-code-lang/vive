@@ -115,13 +115,13 @@ theorem order_sound (zero : v .zero = 0) (valid : Valid v f) (edge : rel.holds (
 
 def Action.Permits (s t : Values) : Action → Prop
   | .keep => True
-  | .measure d v => t (.word d) ≤ t (.extent v)
-  | .zero d => t (.word d) = 0
+  | .establish a b k => t a + k ≤ t b
   | .copy d src => t (.word d) ≤ s (.word src) ∧ t (.word src) = s (.word src)
   | .subtract d a b => s (.word a) ≤ s (.word b) → t (.word d)+t (.word a) ≤ t (.word b)
   | .advance d src n => t (.word d) ≤ s (.word src)+n
   | .compare a b rel => rel.holds (t (.word a)) (t (.word b))
-  | .lower r n => n ≤ t (.word r)
+  | .retreat d src n => n ≤ s (.word src) → t (.word d) + n ≤ s (.word src) ∧
+      (d ≠ src → t (.word src) = s (.word src))
 
 theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : before .zero = 0) (afterZero : after .zero = 0)
     (valid : Valid before f) (same : ∀ x, x.untouched tr.writes = true → after x = before x)
@@ -146,8 +146,7 @@ theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : bef
       simpa [Difference.Holds,same _ h.2.1,same _ h.2.2.1,same _ h.2.2.2] using valid.definitions d h.1
   cases action : tr.action <;> simp only [Transfer.apply,action,Id.run,Action.Permits] at *
   case keep => exact kept
-  case measure => apply add_sound kept; simpa [Gap.Holds] using act
-  case zero => apply add_sound kept; simp [Gap.Holds,act,afterZero]
+  case establish => exact resolve_sound afterZero (add_sound kept act)
   case copy dst src =>
     have gap := add_sound kept (g := ⟨.word dst,.word src,0⟩) (by simpa [Gap.Holds,act.2] using act.1)
     refine ⟨gap.gaps,?_⟩
@@ -168,6 +167,30 @@ theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : bef
       have := bound_sound beforeZero valid hn
       refine ⟨kept.gaps,List.forall_mem_cons.mpr ⟨act (by omega),kept.definitions⟩⟩
     · exact kept
+  case retreat d src n =>
+    split
+    · exact kept
+    · rename_i guard
+      have someBound : (f.bound .zero (.word src)).any (n ≤ ·) = true := by simpa using guard
+      obtain ⟨k,bound,enough⟩ : ∃ k, f.bound .zero (.word src) = some k ∧ n ≤ k := by
+        cases found : f.bound .zero (.word src) <;> simp_all
+      have lower := bound_sound beforeZero valid bound
+      have ⟨delta,source⟩ := act (by simp only [beforeZero,Nat.zero_add] at lower; exact Nat.le_trans enough lower)
+      apply fold_preserves
+      · split
+        · exact kept
+        · rename_i distinct
+          apply add_sound kept
+          simpa [Gap.Holds,source (by simpa using distinct)] using delta
+      · intro e he acc h
+        split
+        · rename_i selected
+          obtain ⟨lo,hi⟩ := Bool.and_eq_true_iff.mp selected
+          have old := valid.gaps e he
+          apply add_sound h
+          simp only [Gap.Holds,beq_iff_eq.mp lo,same _ hi] at *
+          omega
+        · exact h
   case advance d src n =>
     apply fold_preserves _ kept
     intro e he acc h; split
@@ -180,6 +203,5 @@ theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : bef
       omega
     · exact h
   case compare => exact resolve_sound afterZero (order_sound afterZero (order_sound afterZero kept act) (Core.IR.WordRelation.flip_sound act))
-  case lower => apply resolve_sound afterZero; apply add_sound kept; simpa [Gap.Holds,afterZero] using act
 
 end Vive.Analysis.Difference
