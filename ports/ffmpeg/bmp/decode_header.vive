@@ -4,7 +4,7 @@ import ../../../core/std/byte_io.vive
 # The public packet supplies read padding for the original fixed-width prefix.
 # logical is the file extent. The file offsets and raster never use the padding.
 proc bmp_decode_header in src:bytes logical:word declared?:word effective?:word offset?:word info?:word width?:word height?:word depth?:word comp?:word red?:word green?:word blue?:word alpha?:word status?:word ok = declared effective offset info width height depth comp red green blue alpha status err =
-  locals f:word limit:word start:word dib:word w:word h:word bpp:word compression:word r:word g:word b:word a:word result:word word:word at:word
+  locals f:word limit:word start:word dib:word w:word h:word bpp:word compression:word r:word g:word b:word a:word result:word word:word at:word masks:bytes
   set f 0
   set limit 0
   set start 0
@@ -58,9 +58,10 @@ compression_field: bytes.read compression src 30 u32le ?
   set result 7
   le compression 3 else publish
   eq compression 3 else valid
-  bytes.read r src 54 u32le ?
-  bytes.read g src 58 u32le ?
-  bytes.read b src 62 u32le ?
+  bytes.window masks src 54 12 ?
+  bytes.read r masks 0 u32le ?
+  bytes.read g masks 4 u32le ?
+  bytes.read b masks 8 u32le ?
   lt 40 dib else valid
   bytes.read a src 66 u32le ?
 valid: set result 0
