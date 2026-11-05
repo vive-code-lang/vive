@@ -1,0 +1,62 @@
+{
+  "format": "surface-count-resource-R1-runtime-summary-1",
+  "status": "passed-count-resource-R1-75-and-explicit-while",
+  "source_revision": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "implementation_revision": "ee14128344f007705073e015869ba3e0b79e0701",
+  "paired_edition": "0.1-draft.90",
+  "contract_revision": 101,
+  "coverage": {
+    "contexts": 16,
+    "native_units": 36,
+    "source_checks": 17,
+    "Source_emissions": 36,
+    "Reference_projections": 300,
+    "Reference": 300,
+    "adapter_Reference": 3,
+    "native": 900,
+    "builds": 108,
+    "refusals": 45
+  },
+  "actors": 2553,
+  "Git_operations": 10342,
+  "guards": 5108,
+  "retained_files": 643,
+  "retirements": 108,
+  "remaining_outputs": [],
+  "recovered_bytes": 77618624,
+  "recovered_allocated_bytes": 77914112,
+  "independent_audit": {
+    "status": "independent-retained-audit-complete",
+    "normal_and_optimized_equal": true,
+    "corruption_cases_rejected_per_mode": 23,
+    "checked_callable_ABIs": 336,
+    "public_APIs": 36,
+    "grant_denials": 64,
+    "M1_ungranted_exports": 4,
+    "scope": "Read-only Git/Python/physical-file audit only; no target rerun or new qualification."
+  },
+  "reference_projection": "300 import-only clients derived reversibly from 36 fresh Source emissions; every provider and client admitted/snapshotted. Scripted state tracks attempt and cursor separately; no native physical observation is invented.",
+  "native": "Actual FILE/token identity, events, caller output places and lifecycle counters; O0/O2/fatal ASan/UBSan for both inline/shared candidate/while products.",
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-r1-20261105.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "raw": "runtime.json.gz",
+    "audits": [
+      "audit-normal.json.gz",
+      "audit-optimized.json.gz"
+    ],
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "download_verification": "Every downloaded archive member byte-equal to its original normalized receipt."
+  },
+  "open_gates": [
+    "Immediate first-guard/product qualification and admitted wrong-translation controls",
+    "Four separate informed high-bit transport aliases",
+    "Normal tool/editor/freshness qualification",
+    "Broader resource families including SSH, failure scopes, concurrency and native refinement",
+    "Fair complete-source and held-out whole-agent costs; minimum 2x remains open",
+    "Runtime speed, complete deployment size and application parity"
+  ],
+  "limits": "Finite 75 literal histories, candidate/while and inline/shared; ordinary modeled traps remain distinct from Core Fault, fuel exhaustion and process failure. Scripted private-word Reference is not a physical file/identity observation. Native C observes a real bounded file and exact logical token. No foreign unwind, cancellation, R2 failure scopes, generic resource support, native theorem, performance, size, token or whole-agent result. Wrong-translation mutation controls remain a separately unqualified gate."
+}

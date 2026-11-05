@@ -67,6 +67,13 @@
       "directory": "docs/research/results",
       "bytes": 3398,
       "source_revision": "1393e67ce1ac7d5b1ecad6713eecf682cc5e8259"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-resource-r1-20261105.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 629855,
+      "source_revision": "df1622d504fb864ca6b897398e3be3e5f260bbe6"
     }
   ]
 }

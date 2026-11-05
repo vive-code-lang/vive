@@ -301,3 +301,9 @@
 /surface-count-resource/observer-controls/expectations.json.gz
 /surface-count-resource/observer-controls/audit.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-r1-20261105.tar.gz
+/surface-count-resource/runtime.json.gz
+/surface-count-resource/audit-normal.json.gz
+/surface-count-resource/audit-optimized.json.gz
+# end
