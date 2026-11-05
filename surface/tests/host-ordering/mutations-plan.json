@@ -1,0 +1,512 @@
+{
+  "format": "host-source-wrong-translation-plan-1",
+  "status": "proposed-informed-unrun-before-receiver",
+  "provenance": "Authored after the first Source host runtime campaign, read-only inspection of its generated Core and review of the existing mutation receivers. Expected original/changed values are explicit literals from the earlier Source contracts and the stated single edits, not outputs obtained by executing a mutant. Earlier source-plan/corpus files remain immutable.",
+  "freezes": {
+    "source_plan": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+    "behavior": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+    "providers": "794c15428f7e7c2d3866b800d85d0a9ac02ebc68",
+    "source_runtime_receiver": "3ab05992913be7dc629f82ffccf05a1a5c09d48e"
+  },
+  "scope": "Separate admitted ABI-shape drift, exact-shape admitted behavioral mistakes and a Core nominal refusal. A Core rejection or Rust type error is never counted as an admitted behavioral detection.",
+  "parameters": {
+    "call_styles": [
+      "inline",
+      "shared"
+    ],
+    "root_export": "surface_export",
+    "named_tag_order": [
+      "Err",
+      "Ok"
+    ],
+    "named_tag_values": {
+      "Err": 0,
+      "Ok": 1
+    },
+    "semantic_native_profile": {
+      "name": "O3",
+      "flags": [
+        "-C",
+        "opt-level=3"
+      ]
+    },
+    "source_provider_options": [
+      "--core-library",
+      "$PROVIDER",
+      "--core-query",
+      "compiled",
+      "--lake",
+      "$LAKE"
+    ]
+  },
+  "sources": {
+    "unused-two-host-roots": {
+      "provider": "core/bench/defradb-ordering/host.vive",
+      "files": {
+        "source.vive": "module host_unused;\npub run(view order:host Order, view index:host Index)->Bool {\n  return true;\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order",
+          "Index"
+        ],
+        "outputs": [
+          "value"
+        ],
+        "result": "Bool"
+      }
+    },
+    "ordering-direct": {
+      "provider": "core/bench/defradb-ordering/host.vive",
+      "files": {
+        "source.vive": "module host_ordering;\npub domain Code = 0..2;\npub sum Reply { Err(Code), Ok(Code) }\nordering_host(view order:host Order, view index:host Index)->Reply;\npub run(view order:host Order, view index:host Index)->Reply {\n  return ordering_host(order, index);\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order",
+          "Index"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "Reply",
+        "domain": [
+          0,
+          2
+        ]
+      }
+    },
+    "first_desc7-guarded": {
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc7(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return first_desc7(input);\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "Reply",
+        "domain": [
+          0,
+          255
+        ]
+      }
+    },
+    "first_desc0-guarded": {
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nfirst_desc0(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return first_desc0(input);\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "Reply",
+        "domain": [
+          0,
+          255
+        ]
+      }
+    },
+    "error_wide-guarded": {
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nerror_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Reply {\n  return error_wide(input);\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "outputs": [
+          "tag",
+          "payload"
+        ],
+        "result": "Reply",
+        "domain": [
+          0,
+          255
+        ]
+      }
+    },
+    "ignore-wide-success": {
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nsuccess_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Bool {\n  ignored := success_wide(input);\n  return true;\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "outputs": [
+          "value"
+        ],
+        "result": "Bool",
+        "ignored_named_domain": [
+          0,
+          255
+        ]
+      }
+    },
+    "ignore-wide-error": {
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "files": {
+        "source.vive": "module host_control;\npub domain N = 0..255;\npub sum Reply { Err(N), Ok(N) }\nerror_wide(view order:host Order)->Reply;\npub run(view input:host Order)->Bool {\n  ignored := error_wide(input);\n  return true;\n}\n"
+      },
+      "shape": {
+        "incoming_roots": [
+          "Order"
+        ],
+        "outputs": [
+          "value"
+        ],
+        "result": "Bool",
+        "ignored_named_domain": [
+          0,
+          255
+        ]
+      }
+    }
+  },
+  "prerequisite": {
+    "required": "A complete passing Source runtime receipt validated by run_source_runtime.validate_report, including its exact 545 commands, 148 Reference and 296 native observations, source/tool pins, shapes, source closures, artifacts and literal answers.",
+    "dependency_binding": "Require matching actual Core and executed Surface compiler/tools/observer sources between that receipt and the new run. Do not accept status/counts alone. Re-emit every original program fresh through the public Source CLI for each style and Core-check/query it before applying any mutation.",
+    "original_answers": "Original observation literals below also remain bound to the earlier Source semantic sets. Previously qualified original runtime observations are prerequisites, not new mutation observations. If matching dependencies cannot be established, rerun the functional gate rather than silently substituting current compiler output as the oracle."
+  },
+  "anchor_contract": {
+    "original_ABI": "Before editing, check the authored root count/kinds/order, retained val roots, exact word-output count and exit masks against fresh checked declarations. Public host inputs are live on both exits; public outputs are vacant at entry, live only on ordinary success. Output indices come from sources.shape, not an observed renderer width.",
+    "procedure_scope": "Find exactly one surface_export procedure and scope every instruction search to that body. Use its checked formal names only to bind authored input/output roles; never assume v-number or b-number spellings.",
+    "provider_edges": "For each semantic mutant find exactly one call to the named checked provider, map its actual word result through the exact checked formal position, and identify its explicit success/error continuation labels. Do not confuse the private provider's ordinary false with the exported Source trap.",
+    "selected_capture": "Inside the selected continuation, require exactly one copy of the provider word into the named public payload or ignored-outcome payload local, followed by its tag assignment and guard. Resolve the ignored payload from that scoped copy, not from an arbitrary scratch name or public Bool output.",
+    "uniqueness": "Record the original line, replacement line, procedure, continuation and bound formal roles. Require one exact reviewed anchor and one applied edit. Ambiguous or missing anchors fail setup; they do not count as detections.",
+    "imports": "Keep every provider source unchanged. Copy generated Core to an isolated mutation directory and explicitly rebase only its reviewed import lines to the original canonical providers, recording original/rebased imports, or use controlled local links whose targets are captured. Do not copy a relative import into a different directory without preserving its resolution."
+  },
+  "ABI_drift_controls": [
+    {
+      "id": "unused-root-nominal-drift",
+      "source_case": "unused-two-host-roots",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "edit": "Change only the unused first incoming root's declared type from Order to Index. Preserve its formal name, val mode, formal position, ordinary exit liveness, public Bool output and body.",
+      "original_ABI": {
+        "incoming_roots": [
+          "Order",
+          "Index"
+        ],
+        "success_words": 1,
+        "failure_words": 0
+      },
+      "changed_ABI": {
+        "incoming_roots": [
+          "Index",
+          "Index"
+        ],
+        "success_words": 1,
+        "failure_words": 0
+      },
+      "expected": {
+        "Core_check_exit_code": 0,
+        "Core_admitted": true,
+        "declaration_gate": "reject-exact-authored-ABI-mismatch",
+        "Reference_executed": false,
+        "Rust_built": false,
+        "native_executed": false
+      },
+      "limit": "The unused root can remain Core-valid while losing the Source nominal contract. A later Rust fn mismatch would be a type/ABI detection, never a semantic witness. This control grants no same-kind host-root or alias profile."
+    },
+    {
+      "id": "exchange-entry-root-positions",
+      "source_case": "ordering-direct",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "edit": "Exchange the two complete incoming typed formal declarations in the surface_export header. Keep each formal's original name, type and val mode, all body uses/call operands and exit-role associations unchanged.",
+      "original_ABI": {
+        "incoming_roots": [
+          "Order",
+          "Index"
+        ],
+        "success_words": 2,
+        "failure_words": 0
+      },
+      "changed_ABI": {
+        "incoming_roots": [
+          "Index",
+          "Order"
+        ],
+        "success_words": 2,
+        "failure_words": 0
+      },
+      "expected": {
+        "Core_check_exit_code": 0,
+        "Core_admitted": true,
+        "declaration_gate": "reject-exact-authored-ABI-mismatch",
+        "Reference_executed": false,
+        "Rust_built": false,
+        "native_executed": false
+      },
+      "limit": "Internal calls still use their correctly typed names. The error is the public positional boundary. Do not score a Rust compiler rejection as runtime behavior."
+    }
+  ],
+  "semantic_mutants": [
+    {
+      "id": "lose-selected-error-seven",
+      "source_case": "first_desc7-guarded",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "provider_call": "first_desc7",
+      "edge": "error",
+      "edit": "Replace only the selected error continuation's copy from the provider word into public payload output index 1 with set PAYLOAD 0. Keep the error tag, domain guard and all success code unchanged.",
+      "expected_Core_admission": true,
+      "expected_ABI": "identical-to-authored-source-shape",
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "first7-empty-error",
+          "role": "changed-witness",
+          "original": {
+            "ok": true,
+            "words": [
+              0,
+              7
+            ]
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "corpus": "providers",
+          "id": "first7-true-is-success",
+          "role": "unchanged-success-sibling",
+          "original": {
+            "ok": true,
+            "words": [
+              1,
+              1
+            ]
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "confuse-error-zero-with-success-zero",
+      "source_case": "first_desc0-guarded",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "provider_call": "first_desc0",
+      "edge": "error",
+      "edit": "Replace only the selected error continuation's set TAG 0 for public output index 0 with set TAG 1. Preserve the captured scalar zero and its guard.",
+      "expected_Core_admission": true,
+      "expected_ABI": "identical-to-authored-source-shape",
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "first0-empty-error-zero",
+          "role": "changed-witness",
+          "original": {
+            "ok": true,
+            "words": [
+              0,
+              0
+            ]
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "corpus": "providers",
+          "id": "first0-false-is-success-zero",
+          "role": "unchanged-success-sibling",
+          "original": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "skip-selected-error-domain-guard",
+      "source_case": "error_wide-guarded",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "provider_call": "error_wide",
+      "edge": "error",
+      "edit": "Raise only the selected captured public error payload's upper guard from 255 to 4294967295, preserving its destination, failure target and all tags/copies.",
+      "expected_Core_admission": true,
+      "expected_ABI": "identical-to-authored-source-shape",
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "error-wide-empty",
+          "role": "changed-witness",
+          "original": {
+            "ok": false,
+            "words": []
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              0,
+              256
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "skip-ignored-success-domain-guard",
+      "source_case": "ignore-wide-success",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "provider_call": "success_wide",
+      "edge": "success",
+      "edit": "Raise only the selected ignored named-outcome success payload's upper guard from 255 to 4294967295. Preserve the public Bool result, error continuation, scratch capture, tag and cleanup.",
+      "expected_Core_admission": true,
+      "expected_ABI": "identical-to-authored-source-shape",
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "success-wide-empty",
+          "role": "changed-witness",
+          "original": {
+            "ok": false,
+            "words": []
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "skip-ignored-error-domain-guard",
+      "source_case": "ignore-wide-error",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "provider_call": "error_wide",
+      "edge": "error",
+      "edit": "Raise only the selected ignored named-outcome error payload's upper guard from 255 to 4294967295. Preserve the public Bool result, success continuation, scratch capture, tag and cleanup.",
+      "expected_Core_admission": true,
+      "expected_ABI": "identical-to-authored-source-shape",
+      "observations": [
+        {
+          "corpus": "providers",
+          "id": "error-wide-empty",
+          "role": "changed-witness",
+          "original": {
+            "ok": false,
+            "words": []
+          },
+          "changed": {
+            "ok": true,
+            "words": [
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nominal_refusal_controls": [
+    {
+      "id": "swap-differently-typed-call-operands",
+      "source_case": "ordering-direct",
+      "styles": [
+        "inline",
+        "shared"
+      ],
+      "edit": "Exchange only the Order and Index actual operands in the unique call ordering_host instruction. Preserve the entry declarations, provider declaration, result operand and both continuations.",
+      "expected": {
+        "Core_check_exit_code": 1,
+        "stdout": "",
+        "stderr_contains": "expected Order, found Index",
+        "Core_admitted": false,
+        "Reference_executed": false,
+        "Rust_built": false,
+        "native_executed": false
+      },
+      "limit": "This is an ordinary nominal rejection, not an admitted wrong translation or a semantic detection. Do not introduce same-kind extra roots or weaken the first Source alias boundary to manufacture a behavioral witness."
+    }
+  ],
+  "observation_contract": {
+    "Reference": "For every scored changed/sibling row, compare the literal ok/words above plus fault:null, allocations:0, owners_created:0, owners_released:[], elements_held:0 and the exact original UTF-8 byte regions from the offered host corpus input.",
+    "native": "For every scored changed/sibling row, compare the same literal ok/words with alloc/alloc_zeroed/realloc/dealloc all zero and unchanged_input:true. Use the safe concrete host observer, original full root kinds and concrete-lifetime fn signature checks. Named results use Option<(u64,u64)>; Bool uses Option<u64>; no ABI reinterpretation.",
+    "detection": "A changed-witness must match its authored changed prediction exactly and differ from the authored original prediction in Reference and O3 native. An unchanged-success-sibling must remain equal. Tool errors, Core refusal, Rust rejection, timeout, crash, invalid memory or arbitrary mismatches fail the campaign.",
+    "guards": "These deliberately faulty translations do not change Source domain policy or widen scalar entry caps. They test that the independent original contract detects one removed selected guard; full64 host data remains separate from bounded Source scalars."
+  },
+  "coverage": {
+    "original_source_programs": 7,
+    "call_styles": 2,
+    "fresh_original_Core_admissions": 14,
+    "admitted_ABI_drift_controls": 4,
+    "admitted_semantic_mutants": 10,
+    "total_expected_Core_admissions": 28,
+    "Core_nominal_refusals": 2,
+    "changed_witnesses_per_backend": 10,
+    "unchanged_siblings_per_backend": 4,
+    "mutant_Reference_observations": 14,
+    "mutant_O3_native_observations": 14,
+    "mutant_Rust_builds": 10,
+    "original_runtime_observations": "The matching complete functional prerequisite retains 148 Reference and 296 native observations. They are not newly executed/scored in these mutation counts. If extra original replays are later required, freeze and report their additional observations/builds separately.",
+    "status": "proposed counts only; no mutant or receiver has been executed"
+  },
+  "requirements": [
+    "Freeze this packet before implementing a receiver. Do not derive changed answers, field widths or tag order from mutated output or generated declarations.",
+    "Every ABI or semantic admitted control requires actual successful Core checking and retained fresh checked metadata. Semantic mutants must preserve the complete authored ABI; ABI controls must exhibit exactly the stated changed ABI and be stopped by that independent boundary check.",
+    "Retain original and changed Core, exact edit sites/import rebasing, checked declarations, provider snapshots, Source files/maps, generated Rust, input tapes, expected and actual observations, every command with both streams, and strict failure status.",
+    "Use immutable source/tool/freeze pins, exact Source/Core dependency equality and HEAD guards. Reject omitted/duplicate controls, missing commands, altered literals and wrong failure categories in retained validation.",
+    "Use isolated ignored artifacts, bound process groups and sequential Rust builds. Retire only owned executables after their last consumer exits and record recovered allocated bytes; keep the shared Core cache intact."
+  ],
+  "limits": "Informed finite plans only. No generic host alias expansion, lifetime/coherence/purity theorem, authenticated arbitrary provider, Source-authored ordering algorithm, complete language guarantee, token-efficiency or cost/performance acceptance."
+}
