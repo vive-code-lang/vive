@@ -1,0 +1,25 @@
+{
+  "status": "qualified-query-only-host-classification",
+  "baseline": "baseline.json.gz",
+  "candidate": "candidate.json.gz",
+  "baseline_source": "5dc082b6d085c75b2becca81c8b02005a7f87963",
+  "candidate_source": "9ef5f6d47e20142bdc4f0120a35f9e8a59aa2239",
+  "checked_queries_per_phase": 12,
+  "private_host_refusals_per_phase": 2,
+  "commands_per_phase": 15,
+  "corruption_groups_normal_and_optimized": 7,
+  "failed_prepatch_attempts": [
+    "failed-private-host.json.gz",
+    "failed-resource-visibility.json.gz",
+    "failed-stale-wrapper.json.gz"
+  ],
+  "corrections": "../../../../surface/tests/interfaces/host-kind-corrections.json",
+  "source_admission": false,
+  "runtime_execution": false,
+  "limits": "Checked metadata classification and preserved query facts only. Missing older-tool metadata grants no host authority. No Surface host syntax admission, runtime/ABI/layout change or new native theorem.",
+  "surface_public_queries": 6,
+  "surface_public_receipt": "surface-cli.json.gz",
+  "full_python_tests_before_final_validator_regression": 1202,
+  "full_python_skips": 0,
+  "existing_Core_declarations_benchmark": "passed with both query dependencies refreshed"
+}
