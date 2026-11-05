@@ -1,0 +1,52 @@
+{
+  "status": "passed-first36-Source-owned-ordering-cohort",
+  "source_revision": "b0d4d5617b1d62ccaa929eab2f94f35adf635abd",
+  "core_tools_built_from": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
+  "contract_revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
+  "provider_revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+  "client_revision": "871d511da16cdbb4324d32387585447828d2b322",
+  "raw": "runtime.json.gz",
+  "receiver": "surface/tests/host-ordering/algorithm/run_algorithm.py",
+  "validator": "surface/tests/host-ordering/algorithm/evidence.py",
+  "coverage": {
+    "commands": 167,
+    "source_programs": 1,
+    "source_checks": 1,
+    "source_apis": 1,
+    "contexts": 1,
+    "provider_admissions": 1,
+    "provider_snapshots": 2,
+    "core_units": 2,
+    "core_admissions": 2,
+    "unit_snapshots": 2,
+    "Reference_observations": 72,
+    "rust_exports": 2,
+    "rust_builds": 4,
+    "native_observations": 144
+  },
+  "git_guards": 699,
+  "validated": {
+    "Source_implementations": 1,
+    "styles": 2,
+    "Reference": 72,
+    "native": 144,
+    "builds": 4,
+    "commands": 167,
+    "separate_cohorts": "unrun"
+  },
+  "identical_generated_rust_between_requested_styles": true,
+  "independent_review": "Astra compared actual raw outputs, original values/UTF-8, API/ABI/context, call graph and cleanup without a compiler rerun; no blocker found for the finite first36 claim.",
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "RUSTUP_AUTO_INSTALL": "0"
+  },
+  "separate_cohorts": {
+    "accessor16": "unrun",
+    "controlled8": "unrun",
+    "ordinary_errors6": "unrun",
+    "misuse": "unrun"
+  },
+  "recovered_allocated_bytes": 15204352,
+  "remaining_owned_binaries": 0,
+  "limits": "First 36 stable original inputs only, with queried counts in Source Count. Both lowering styles share one Source algorithm. Reused host/allocator observers are trusted, not independent policy oracles. No direct accessor/error/misuse qualification, full-word parity, coherence/purity/lifetime theorem, token-efficiency or performance result. Imported ordering_host remains historical metadata and is not called."
+}
