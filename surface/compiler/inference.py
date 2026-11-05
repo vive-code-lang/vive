@@ -24,7 +24,9 @@ def infer_outcome_inputs(checked):
     def lookup(scopes, name):
         return next((scope[name] for scope in reversed(scopes) if name in scope), Type())
 
-    def expression(node, scopes, expected=None, *, defer_untyped_tag=True):
+    def expression(node, scopes, expected=None, *, defer_untyped_tag=True, depth=0):
+        if depth > 64:
+            fail('S_LIMIT', 'outcome inference expression depth exceeds 64', node.token)
         expected = annotation(expected)
         if node.kind == 'name':
             kind = lookup(scopes, node.value)
@@ -33,10 +35,10 @@ def infer_outcome_inputs(checked):
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:
                 for arg, kind in zip(node.children, expected.payloads(node.constructor_name)):
-                    expression(arg, scopes, kind)
+                    expression(arg, scopes, kind, depth=depth + 1)
                 return Type(expected)
             if node.value in checked.domains:
-                for arg in node.children: expression(arg, scopes, defer_untyped_tag=False)
+                for arg in node.children: expression(arg, scopes, defer_untyped_tag=False, depth=depth + 1)
                 return Type(node.value)
             # An unresolved constructor/function collision needs a determined
             # context; choosing the function here could invent a nominal type.
@@ -45,18 +47,18 @@ def infer_outcome_inputs(checked):
             fn = checked.functions.get(node.value)
             if fn is not None:
                 for arg, formal in zip(node.children, fn.parameter_types):
-                    actual = expression(arg, scopes, formal.root().name)
+                    actual = expression(arg, scopes, formal.root().name, depth=depth + 1)
                     learn(formal, actual.root().name, arg.token)
                     learn(actual, formal.root().name, arg.token)
                 return Type(fn.result)
             return Type()
         if node.kind == 'propagate':
-            kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
+            kind = expression(node.children[0], scopes, defer_untyped_tag=False, depth=depth + 1).root().name
             return Type(kind.ok if isinstance(kind, ResultType) else None)
         for child in node.children:
             # Arithmetic, comparisons and boolean operators require scalar
             # operands, not an unresolved contextual outcome constructor.
-            expression(child, scopes, defer_untyped_tag=False)
+            expression(child, scopes, defer_untyped_tag=False, depth=depth + 1)
         return Type('Bool' if node.kind in ('bool', 'not') or
                     (node.kind == 'binary' and node.value in ('==','!=','<','<=','>','>=','&&','||')) else None)
 
@@ -88,6 +90,14 @@ def infer_outcome_inputs(checked):
             elif node.kind == 'while':
                 expression(node.children[0], scopes, 'Bool')
                 block(node.children[1], scopes, result)
+            elif node.kind == 'pattern_bind':
+                kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
+                # RHS and else see the old lexical environment. The pattern
+                # cannot invent an outcome contract from its alternative name.
+                block(node.children[1], scopes, result)
+                fields = kind.payloads(node.token.text) if isinstance(kind, OutcomeType) else None
+                scopes[-1].update({token.text: Type(field) for token, field in zip(node.value, fields or ())
+                                   if token.text != '_'})
             elif node.kind == 'match':
                 kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
                 for arm in node.value:

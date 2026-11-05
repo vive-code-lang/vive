@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.85 / contract 96.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.86 / contract 97.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -169,8 +169,9 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = failure-binding | binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
+outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
@@ -492,6 +493,45 @@ independently justified promotion correction remain distinct in the
 [retained evidence](../../docs/spec/results/surface-public-outcomes.json).
 This is finite word-boundary evidence, not public resource custody, a compiler
 proof, a native proof or a token-efficiency result.
+
+<a id="s-outcome-007"></a>
+**S-OUTCOME-007 - Refutable scalar local bindings.** The development profile
+admits `Ok(n) := helper() else { return Err(0); }`. The selected alternative
+MUST belong to the RHS's independently closed Result or named-sum contract,
+with at least two alternatives. All payloads of every alternative MUST be
+numeric domains or Bool. Flat unqualified patterns bind exact-arity names or
+`_`; a nullary pattern uses its bare tag. There is no semicolon after the block.
+Without `else`, `name := expression;` retains its ordinary binding meaning.
+
+Evaluate the RHS once using existing snapshots, traps and produced-alternative
+payload guards. Validate discarded and mismatching produced payloads too; do
+not inspect other alternatives' vacant fields. A mismatch executes the explicit
+else policy. This adds no implicit error conversion and does not broaden `?`.
+RHS and else see the prebinding environment. Successful names enter the same
+enclosing lexical block afterward, with ordinary duplicate, shadowing, assignment
+and lifetime rules. They are unavailable in their own RHS/else unless an outer
+binding already supplies that name. Discards create no binding.
+
+Every else path MUST structurally return or use valid enclosing-loop break or
+continue. Exhaustive if/match paths may establish this; fallthrough and an
+apparently infinite loop do not. Otherwise reject with S_CONTROL. Normalize
+checked bindings to existing matches with one continuing selected arm; fresh raw
+fallback clones use a cumulative 8192 syntax-node budget before allocation.
+Nested expansion does not reset that budget. Oversize/deep expressions reject
+with S_LIMIT rather than escaping as an implementation recursion error.
+
+The first trial excludes any owner payload (S_RESOURCE), VariantCall-backed
+outcomes (S_UNSUPPORTED), and one-alternative sums (S_MATCH). A pattern binding
+plus any `using` failure-scope statement anywhere in the loaded Source graph
+rejects with S_SCOPE at the pattern; a resource's finalizer declaration is not
+such a statement. Ordinary ambient custody checks remain mandatory. No resource
+cleanup, carrier, allocation or Core instruction is added.
+
+The [frozen trial](../tests/pattern-bindings/CONTRACT.md) and its separate setup
+correction retain original failures and exact expectations. Source component
+checks pass; actual Reference/native replay and produced-provider, call-count,
+tool freshness and cost gates remain pending at this implementation checkpoint.
+No production syntax freeze, runtime-overhead or token-efficiency win follows.
 
 Core accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.
 

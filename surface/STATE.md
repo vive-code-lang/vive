@@ -20,7 +20,33 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: fresh ordering passes; source accounting exposes compression work
+## Current: bounded scalar pattern-binding implementation
+
+Published checkpoint `a620faafb` has verified board receipt `1567855371803041902`.
+Frozen packet `a320a980c` precedes the new parser/checker work: 43 literal
+histories, 28 intended refusals and four admission-only controls. Existing
+explicit-match implementations remain independent controls. Two resource setup
+failures and supplemental finalizer/provider prerequisites are retained at
+`2aac05779`; expected custody outcomes and the original packet are unchanged.
+
+The implementation adds `Ok(n) := value else { return Err(0); }` for flat scalar
+outcomes, binding into the same block after an explicit terminal fallback.
+It normalizes into existing matches with a cumulative 8192-node clone budget.
+Iterative raw cloning/traversal and inference depth checks preserve diagnostics
+on deeply associated expressions. Ambient owner obligations remain checked;
+owning/VariantCall outcomes and graph-wide failure-scope composition are excluded.
+D86/C97 adds no Core implementation, ABI or review-pin change.
+
+One hundred focused groups pass normal and optimized Python, including the
+corrected resource setup, acquired-owner and live-owner refusal holdouts,
+imported else calls, inference and depth controls. Actual Source/Core/native
+replay and the two provider-bound frozen refusals remain pending. Root owns
+compiler/spec/status and real execution; independent review is read-only.
+No source/HEAD guard is active. No new binaries were built; the active Lean
+cache remains about 1.3 GiB. Continue the actual qualification, then same-accessor
+source costs and separate provider/tool/whole-agent gates.
+
+## Earlier ordering checkpoint: source accounting exposes compression work
 
 Last published checkpoint: `36a1290c2`, verified board receipt
 `1567843628540362782`. It includes the completed Core repair, paired D85/C96

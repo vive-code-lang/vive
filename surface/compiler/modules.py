@@ -6,6 +6,7 @@ from .model import HostType, Node, OutcomeType, ResultType, SumType, Token, fail
 from .parser import Parser
 from .checking import Checked
 from .profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
+from .pattern_bindings import nodes as syntax_nodes
 
 MAX_MODULES = 32
 MAX_DEPTH = 16
@@ -158,6 +159,8 @@ class Graph:
         return True
 
     def check(self, entry, library=None):
+        from .pattern_bindings import refuse_failure_scope_mix
+        refuse_failure_scope_mix(fn for module in self.modules.values() for fn in module.functions.values())
         from .host_views import preflight
         preflight(((module.functions, module.parser.sums, module.parser.resources,
                     set(module.domains) | set(module.parser.sums) | set(module.parser.resources))
@@ -350,10 +353,7 @@ class Graph:
                 closed(name, sum_tokens[name])
 
         def walk(module, value):
-            if isinstance(value, list):
-                for item in value:
-                    walk(module, item)
-            elif isinstance(value, Node):
+            for value in syntax_nodes(value):
                 if value.kind == 'bind' and value.value is not None:
                     value.value = kind(module, value.value, value.token)
                 elif value.kind == 'call':
@@ -365,8 +365,7 @@ class Graph:
                             # This remains a possible contextual constructor, but
                             # must never capture a same-spelled root declaration.
                             value.value = module.name + '.' + spelling
-                            walk(module, value.children)
-                            return
+                            continue
                     if '.' in spelling:
                         parts = spelling.split('.')
                         if len(parts) != 2 or parts[0] not in module.imports:
@@ -376,10 +375,6 @@ class Graph:
                     value.value = member(module, spelling, value.token, category)
                 elif value.kind == 'name' and '.' in value.value:
                     fail('S_UNSUPPORTED', 'imported members are types or direct calls in this profile', value.token)
-                walk(module, value.children)
-                # Match arms are stored in value; scalar annotations/names are ignored.
-                if value.kind == 'match':
-                    walk(module, value.value)
 
         pending = {}
         for module in self.modules.values():

@@ -549,6 +549,9 @@ class Checked:
                 if node.kind == 'bind':
                     scopes[-1][node.token.text] = node.binding
                     self.current.bindings.append(node.binding)
+            elif node.kind == 'pattern_bind':
+                from .pattern_bindings import check
+                check(self, node, scopes, loop_depth)
             elif node.kind == 'return':
                 value = node.children[0]; kind = self.current.result
                 if isinstance(kind, OutcomeType):

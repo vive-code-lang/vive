@@ -50,6 +50,12 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 
 Callable exports support `Ok`/`Err` returns with scalar payloads through `Result[A,B]`, including identical-contract forwarding, copyable Result locals and exhaustive `match` on a helper call or local. Scalar entries may match helpers too. Ordinary errors remain distinct from traps. Read the [result guide](tests/results/README.md) for examples and limits. Named outcomes now support nullary alternatives and up to three scalar payloads, including three independent ordinary error causes; see the [structured-outcome guide](tests/structured/README.md). Exact-error scalar `Result` propagation is implemented: `value := helper(args)?;` unwraps success or returns the original error from the containing function. See the [propagation guide](tests/propagation/README.md). Private helpers accept copyable Results and named outcomes, with independent parameter values and contextual constructors. Exact calls, typed locals and return contracts can infer private input annotations; see the [private outcome guide](tests/parameters/README.md) and [inference cases](tests/inference/outcomes/README.md). Explicit public copyable outcome inputs also compose across modules and callable exports; see the [public outcome guide](tests/public-outcomes/README.md). Core-library outcome inputs, nested/general resource payloads and automatic ordinary resource cleanup remain pending.
 
+The bounded [scalar pattern-binding trial](tests/pattern-bindings/CONTRACT.md)
+adds `Ok(n) := helper() else { return Err(0); }` for explicit early-exit policy
+without a dummy initializer. The selected scalar names enter the enclosing block.
+It excludes owning/VariantCall alternatives and composition with `using` failure
+scopes. Source checks pass; actual runtime and cost qualification are pending.
+
 Private owner transitions can consume a live resource and return a held resource on either ordinary exit. Match it immediately and handle its terminal duty explicitly; see the [transition guide](tests/transitions/outcomes/README.md). A refused call can also bind its retained input to a fresh arm name; see the [retained-input guide](tests/transitions/retained/README.md). Owning outcomes are not copyable helper values or public parameters.
 
 Bounded modules share domains and scalar/copyable-outcome helpers with qualified imports,

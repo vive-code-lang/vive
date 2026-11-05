@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.85 / contract 96.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.86 / contract 97.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -278,6 +278,15 @@ it is a Surface admission and boundary-guard extension. The
 [qualified finite observations](../../docs/spec/results/surface-public-outcomes.json)
 retain source `8e9c8718`, Core tools `06a1e940`, corrected promotion expectations
 and earlier failed attempts. They do not establish compiler/native refinement.
+
+Surface [S-OUTCOME-007](../../surface/spec/SPEC.md#s-outcome-007) checks refutable
+scalar local bindings and normalizes them to the existing match/call/tag/guard
+operations. Only the selected predecessor continues; existing word slots carry
+its scalar snapshots. Explicit terminal fallback paths retain ordinary custody
+checks. This adds no Core instruction, ABI, carrier, source-review pin or native
+proof. The first Surface trial excludes owning/VariantCall outcomes and rejects
+composition with failure-scope statements across the loaded graph. Its frozen
+literal and refusal packet is separate from pending runtime/cost qualification.
 
 Missing private copyable-outcome annotations can be resolved before emission
 under [S-INFER-002](../../surface/spec/SPEC.md#s-infer-002). The resulting complete

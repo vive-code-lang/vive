@@ -1,5 +1,23 @@
 # Specification changes
 
+## 0.1-draft.86 - bounded refutable scalar bindings
+
+Contract 97 adds S-OUTCOME-007: a flat selected payload pattern and an explicit
+terminal else block. Bindings enter the enclosing scope only on selection;
+prebinding scope, exact nominal payloads, produced-alternative guards and ambient
+custody remain checked. Fresh raw fallback clones are bounded before allocation.
+The first trial excludes owners, VariantCall carriers and graph-wide composition
+with failure-scope statements. Existing supported source requires no migration;
+ordinary bindings and exact-error Result propagation retain their meaning.
+
+Core remains compatible through existing match/call/tag/guard operations and
+word exports. Its implementation, reviewed revision and ABI do not change.
+The frozen source/refusal packet precedes implementation; two original resource
+setup failures and their explicit provider/finalizer correction remain separate.
+Source component checks pass. Runtime, malformed-provider, observable call-count,
+module/tool freshness and fair-cost qualification remain pending at this checkpoint.
+
+
 ## 0.1-draft.85 - scalar preservation through immutable host reads
 
 Contract 96 makes Core scalar-input admission precise through host field/get

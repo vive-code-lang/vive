@@ -113,6 +113,11 @@ entries have different extra wrappers, so keep their totals distinct. This is
 a disclosed development diagnostic and does not replace the preregistered
 minimum 2x source and whole-agent gates.
 
+The bounded refutable-binding packet is now frozen at `a320a980c` and its
+Source implementation is under qualification; see S-OUTCOME-007. The existing
+same-accessor comparison remains the unchanged negative control. Actual native,
+provider, tooling and source-cost results must precede a savings claim.
+
 Prioritize repeated local outcome handling and boundary declarations. Review
 refutable pattern bindings with a terminating failure branch alongside match
 expressions and exact-error propagation; preserve initialization, error causes,

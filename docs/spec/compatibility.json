@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.85",
+  "edition": "0.1-draft.86",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 96,
+  "contract_revision": 97,
   "core_reviewed_commit": "399b925093b9a9c90461153f3d9a88c225d51051",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -39,7 +39,18 @@
       "surface": "surface/spec/SPEC.md#vc-002",
       "core": "core/spec/SPEC.md#vc-002",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "host_scalar_preservation": "core/bench/scalar-inputs/host-reads/README.md"
+      "host_scalar_preservation": "core/bench/scalar-inputs/host-reads/README.md",
+      "pattern_binding_trial": {
+        "rule": "S-OUTCOME-007",
+        "guide": "surface/tests/pattern-bindings/CONTRACT.md",
+        "cases": "surface/tests/pattern-bindings/cases.json",
+        "refusals": "surface/tests/pattern-bindings/rejections.json",
+        "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
+        "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+        "status": "implemented-source-components-runtime-pending",
+        "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
+      }
     },
     {
       "id": "VC-003",
@@ -107,7 +118,18 @@
         "qualification": "225 Reference/1350 guarded native observations;18/108 admitted wrong-control observations;1642 commands at receiver0054bab2/toolsdc3324d2. Distinct freezes58f08975 andf6b485bd remain unchanged.",
         "companion_review": "VC-002/003/005/013 already distinguish before-entry window refusal,direct success-only provider calls,Fault and host publication. Existing Core implementation,ABI,grants,source-review pin and contract84 unchanged."
       },
-      "variant_evidence": "surface/tests/libraries/variant-results/check.py"
+      "variant_evidence": "surface/tests/libraries/variant-results/check.py",
+      "pattern_binding_trial": {
+        "rule": "S-OUTCOME-007",
+        "guide": "surface/tests/pattern-bindings/CONTRACT.md",
+        "cases": "surface/tests/pattern-bindings/cases.json",
+        "refusals": "surface/tests/pattern-bindings/rejections.json",
+        "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
+        "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+        "status": "implemented-source-components-runtime-pending",
+        "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
+      }
     },
     {
       "id": "VC-004",
@@ -4144,6 +4166,17 @@
       "declarations_evidence": "normal-declarations.json",
       "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
       "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+    },
+    "pattern_binding_trial": {
+      "rule": "S-OUTCOME-007",
+      "guide": "surface/tests/pattern-bindings/CONTRACT.md",
+      "cases": "surface/tests/pattern-bindings/cases.json",
+      "refusals": "surface/tests/pattern-bindings/rejections.json",
+      "setup_corrections": "surface/tests/pattern-bindings/setup-corrections.json",
+      "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+      "status": "implemented-source-components-runtime-pending",
+      "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
+      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget."
     }
   }
 }

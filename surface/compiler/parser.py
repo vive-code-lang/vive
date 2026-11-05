@@ -334,6 +334,17 @@ class Parser:
         self.take('}'); self.depth -= 1
         return statements
 
+    def pattern_payloads(self):
+        payloads = []
+        if self.accept('('):
+            if self.token.text == ')':
+                fail('S_SYNTAX', 'nullary patterns use the bare alternative name, without parentheses', self.token)
+            payloads.append(self.name())
+            while self.accept(','):
+                payloads.append(self.name())
+            self.take(')')
+        return payloads
+
     def statement(self):
         token = self.token
         if self.accept('return'):
@@ -343,14 +354,7 @@ class Parser:
             value = self.expression(); self.take('{'); arms = []
             while self.token.text != '}':
                 tag = self.name()
-                payloads = []
-                if self.accept('('):
-                    if self.token.text == ')':
-                        fail('S_SYNTAX', 'nullary patterns use the bare alternative name, without parentheses', self.token)
-                    payloads.append(self.name())
-                    while self.accept(','):
-                        payloads.append(self.name())
-                    self.take(')')
+                payloads = self.pattern_payloads()
                 self.take('=>')
                 arms.append(Node('arm', tag, value=payloads, children=self.block()))
             self.take('}')
@@ -375,6 +379,11 @@ class Parser:
         if token.text in RESERVED or token.text == '{':
             fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
         name = self.name(); annotation = None
+        if self.token.text == '(':
+            payloads = self.pattern_payloads()
+            self.take(':=')
+            value = self.expression(); self.take('else')
+            return Node('pattern_bind', name, value=payloads, children=[value, self.block()])
         if self.accept(':'):
             annotation = self.type_name()
         if self.accept(':='):
@@ -383,7 +392,10 @@ class Parser:
             if annotation:
                 fail('S_SYNTAX', 'type annotation requires a binding', name)
             self.take('='); kind = 'assign'
-        value = self.expression(); self.take(';')
+        value = self.expression()
+        if kind == 'bind' and annotation is None and self.accept('else'):
+            return Node('pattern_bind', name, value=[], children=[value, self.block()])
+        self.take(';')
         return Node(kind, name, value=annotation, children=[value])
 
     def expression(self, minimum=0, depth=0):

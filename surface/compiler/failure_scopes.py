@@ -15,14 +15,8 @@ from .ownership import check_ownership
 
 
 def walk(value):
-    if isinstance(value, Node):
-        yield value
-        yield from walk(value.children)
-        if value.kind in ('match', 'owner_match', 'transition_match'):
-            yield from walk(value.value)
-    elif isinstance(value, list):
-        for item in value:
-            yield from walk(item)
+    from .pattern_bindings import nodes
+    yield from nodes(value)
 
 
 class _Parser(Parser):
@@ -224,6 +218,8 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
+    from .pattern_bindings import refuse_failure_scope_mix
+    refuse_failure_scope_mix(functions.values())
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
         return Checked(source, library, parsed=parsed)
     expanded = _Expand(tokens)

@@ -217,8 +217,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.85",
-    "contract_revision": 96,
+    "edition": "0.1-draft.86",
+    "contract_revision": 97,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -323,7 +323,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "36a1290c20c9a4ce81cad7b13565e18564845d31",
+    "published_checkpoint": "a620faafb80c6fa64db375022d5954e36b5ef6a6",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3187,6 +3187,25 @@
           "next": "Freeze the next compositional binding/interface experiment; preserve the negative baseline and complete-cost gates.",
           "review": "Independent Git bytes/tokenizer/component-boundary/all 18 reuse rows and exact fractions agree; no count or scope blocker."
         }
+      }
+    },
+    "pattern_binding_trial": {
+      "status": "implemented-source-components-runtime-pending",
+      "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+      "resource_setup_correction": "2aac05779dd66213bb6ae9e6c57740ab709630ed",
+      "guide": "surface/tests/pattern-bindings/CONTRACT.md",
+      "source": "surface/tests/pattern-bindings/program.vive",
+      "literal_histories": 43,
+      "intended_refusals": 28,
+      "admission_only": 4,
+      "component_groups_normal_and_optimized": 100,
+      "scope": "Flat scalar payloads, explicit terminal else, same-block successful bindings; no owning/VariantCall outcomes or graph-wide failure-scope composition.",
+      "next": "Independent implementation review, full Surface Python regressions, actual Source/Core Reference/native replay and provider-bound Source refusals; then provider/tool/fair-cost ablations.",
+      "actual_execution": "not-run",
+      "pre_module_repair_python_suite": {
+        "tests": 1458,
+        "status": "passed",
+        "limits": "Before the final iterative module-qualification repair; final full replay pending."
       }
     }
   },

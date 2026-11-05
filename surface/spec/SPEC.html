@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.85 / contract 96<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/399b925093b9a9c90461153f3d9a88c225d51051">399b925</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.86 / contract 97<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/399b925093b9a9c90461153f3d9a88c225d51051">399b925</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -147,8 +147,9 @@ constant = &quot;const&quot;, IDENT, &quot;:&quot;, type, &quot;=&quot;, express
 interface-decl = &quot;interface&quot;, IDENT, [ parameters ], &quot;{&quot;, { function }, &quot;}&quot; ;
 implementation = &quot;impl&quot;, type, &quot;for&quot;, type, &quot;{&quot;, { function }, &quot;}&quot; ;
 block = &quot;{&quot;, { statement }, &quot;}&quot; ;
-statement = failure-binding | binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | iteration | match | scope
           | &quot;break&quot;, &quot;;&quot; | &quot;continue&quot;, &quot;;&quot; | &quot;unsafe&quot;, block | expression, &quot;;&quot; ;
+outcome-binding = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;:=&quot;, expression, &quot;else&quot;, block ;
 failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ), IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
 assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
@@ -394,6 +395,40 @@ independently justified promotion correction remain distinct in the
 <a href="../../docs/spec/results/surface-public-outcomes.json">retained evidence</a>.
 This is finite word-boundary evidence, not public resource custody, a compiler
 proof, a native proof or a token-efficiency result.</p>
+<p><a id="s-outcome-007"></a>
+<strong>S-OUTCOME-007 - Refutable scalar local bindings.</strong> The development profile
+admits <code>Ok(n) := helper() else { return Err(0); }</code>. The selected alternative
+MUST belong to the RHS's independently closed Result or named-sum contract,
+with at least two alternatives. All payloads of every alternative MUST be
+numeric domains or Bool. Flat unqualified patterns bind exact-arity names or
+<code>_</code>; a nullary pattern uses its bare tag. There is no semicolon after the block.
+Without <code>else</code>, <code>name := expression;</code> retains its ordinary binding meaning.</p>
+<p>Evaluate the RHS once using existing snapshots, traps and produced-alternative
+payload guards. Validate discarded and mismatching produced payloads too; do
+not inspect other alternatives' vacant fields. A mismatch executes the explicit
+else policy. This adds no implicit error conversion and does not broaden <code>?</code>.
+RHS and else see the prebinding environment. Successful names enter the same
+enclosing lexical block afterward, with ordinary duplicate, shadowing, assignment
+and lifetime rules. They are unavailable in their own RHS/else unless an outer
+binding already supplies that name. Discards create no binding.</p>
+<p>Every else path MUST structurally return or use valid enclosing-loop break or
+continue. Exhaustive if/match paths may establish this; fallthrough and an
+apparently infinite loop do not. Otherwise reject with S_CONTROL. Normalize
+checked bindings to existing matches with one continuing selected arm; fresh raw
+fallback clones use a cumulative 8192 syntax-node budget before allocation.
+Nested expansion does not reset that budget. Oversize/deep expressions reject
+with S_LIMIT rather than escaping as an implementation recursion error.</p>
+<p>The first trial excludes any owner payload (S_RESOURCE), VariantCall-backed
+outcomes (S_UNSUPPORTED), and one-alternative sums (S_MATCH). A pattern binding
+plus any <code>using</code> failure-scope statement anywhere in the loaded Source graph
+rejects with S_SCOPE at the pattern; a resource's finalizer declaration is not
+such a statement. Ordinary ambient custody checks remain mandatory. No resource
+cleanup, carrier, allocation or Core instruction is added.</p>
+<p>The <a href="../tests/pattern-bindings/CONTRACT.md">frozen trial</a> and its separate setup
+correction retain original failures and exact expectations. Source component
+checks pass; actual Reference/native replay and produced-provider, call-count,
+tool freshness and cost gates remain pending at this implementation checkpoint.
+No production syntax freeze, runtime-overhead or token-efficiency win follows.</p>
 <p>Core accepts a final standalone <code>?</code> on a fallible instruction. It returns the declared <code>err</code> slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's <code>Result</code> operation or its scope cleanup. Surface postfix <code>?</code> is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.</p>
 <p>A frontend that emits a direct Core call can rely on Core omitting an unreachable ordinary refusal edge when the resolved nonempty local body contains no <code>return err</code>. Byte-window preflight can still refuse before entry, and a modeled fault still unwinds. Surface Result tags and declared outcome contexts keep their existing meaning. <a href="../../core/spec/SPEC.html#vc-003">Core outcome rule</a></p>
 </section><section class="chapter"><h2 id="ownership-and-finalization">Ownership and finalization</h2>
