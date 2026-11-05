@@ -54,5 +54,39 @@
     "native_observations": 0,
     "remaining_outputs": [],
     "limits": "Failed campaign; completed partial Reference observations are not a full gate pass. No Source/Core/native semantic, performance, size or source-cost conclusion."
+  },
+  "latest_runtime": {
+    "status": "passed-count-iteration60-and-explicit-while",
+    "source_revision": "376cc4d5115b839305af1cd0b219fe2cd7a99b8a",
+    "actual_core_build": "179578946cf9074a283773a67e0926e39afc8b2d",
+    "record": "runtime.json.gz",
+    "uncompressed_bytes": 6812920,
+    "compressed_bytes": 329622,
+    "coverage": {
+      "contexts": 18,
+      "units": 40,
+      "distinct_histories": 60,
+      "Reference": 240,
+      "scalar_Reference_processes": 228,
+      "host_Reference_processes": 8,
+      "native": 480,
+      "builds": 80,
+      "refusals": 37,
+      "actors": 1064
+    },
+    "Git_commands": 6402,
+    "environment": {
+      "VIVE_LOOP_PROFILE": null,
+      "RUSTUP_AUTO_INSTALL": "0",
+      "RUST_MIN_STACK": "16777216"
+    },
+    "cleanup": {
+      "outputs": 80,
+      "remaining": [],
+      "recovered_allocated_bytes": 297394176,
+      "recovered_bytes": 297126872
+    },
+    "independent_review": "Literal/source/API/ABI/observer/map/command/guard/physical-file/retirement review found no finite-scope blocker; first-unit Core/map/Rust/observer exactly match failed02.",
+    "limits": "Finite frozen scalar/host histories only. MAX32 returns on its first trip; no final-MAX32 latch or effectful endpoint call trace is checked. No resource/span admission, native theorem, timing, binary-size, token or whole-agent claim. Scalar Reference uses the existing compiled word-entry CLI and checks only its ordinary status/result; it does not expose allocation or owner counters. Host Reference uses the retained HostReference tape observer with its distinct fields. Rust compilation explicitly uses RUST_MIN_STACK=16777216 after the retained parser-stack overflow; default-stack compilation is not qualified. Host construction, allocation observation and native rendering remain trusted."
   }
 }
