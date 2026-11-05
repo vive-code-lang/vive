@@ -1,0 +1,49 @@
+"""Canonical grammar covers host spelling without claiming type admission."""
+import json
+from pathlib import Path
+import unittest
+
+from scripts.spec_grammar import Grammar
+
+ROOT = Path(__file__).resolve().parents[3]
+PLAN = json.loads((ROOT/'surface/tests/host-ordering/source-plan.json').read_text())
+
+
+class HostSpecGrammar(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
+
+    def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
+        for case in PLAN['cases']:
+            if case['candidate']['status'] != 'checked': continue
+            for name, text in case['files'].items():
+                with self.subTest(case=case['id'], file=name):
+                    self.assertGreater(self.grammar.accepts(text)['tokens'], 0)
+
+    def test_host_remains_contextual_for_domains_functions_and_import_qualifiers(self):
+        self.assertNotIn('host', self.grammar.keywords)
+        for source in [
+            'module names; pub domain host=0..9; pub run(x:host)->host { return x; }',
+            'module names; domain N=0..9; host(x:N)->N { return x; }',
+            'module names; import lib.types as host; pub run(x:host.N)->host.Reply { return host.choose(x); }',
+        ]:
+            with self.subTest(source=source): self.grammar.accepts(source)
+
+    def test_syntax_probe_does_not_conflate_host_types_with_admitted_lifetimes(self):
+        for identity in ('return-host-root', 'host-payload-in-named-outcome', 'host-payload-in-general-variant'):
+            case = next(row for row in PLAN['cases'] if row['id'] == identity)
+            self.assertEqual(case['candidate']['status'], 'rejected')
+            for text in case['files'].values(): self.grammar.accepts(text)
+
+    def test_host_references_are_monomorphic_and_do_not_declare_source_schemas(self):
+        for text in [
+            'module names; pub run(view input:host Order[Bool])->Bool { return true; }',
+            'module names; pub run(view input:host Order<Bool>)->Bool { return true; }',
+            'module names; host Order value:Bool; pub run()->Bool { return true; }',
+        ]:
+            with self.subTest(source=text), self.assertRaises(ValueError): self.grammar.accepts(text)
+
+
+if __name__ == '__main__':
+    unittest.main()

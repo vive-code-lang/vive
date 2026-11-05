@@ -92,7 +92,7 @@ sum-decl = &quot;sum&quot;, IDENT, [ parameters ], &quot;{&quot;, variant, { &qu
 variant = IDENT, [ &quot;(&quot;, type, { &quot;,&quot;, type }, &quot;)&quot; ] ;
 parameters = &quot;[&quot;, parameter-type, { &quot;,&quot;, parameter-type }, &quot;]&quot; ;
 parameter-type = IDENT, [ &quot;:&quot;, type, { &quot;+&quot;, type } ] ;
-type = path, [ &quot;[&quot;, type, { &quot;,&quot;, type }, &quot;]&quot; ] | &quot;(&quot;, [ type, { &quot;,&quot;, type } ], &quot;)&quot; ;
+type = &quot;host&quot;, path | path, [ &quot;[&quot;, type, { &quot;,&quot;, type }, &quot;]&quot; ] | &quot;(&quot;, [ type, { &quot;,&quot;, type } ], &quot;)&quot; ;
 result-type = type | variant, &quot;|&quot;, variant, { &quot;|&quot;, variant } ;
 function = IDENT, [ parameters ], &quot;(&quot;, [ arguments ], &quot;)&quot;, [ &quot;-&gt;&quot;, result-type ], [ effects ], ( block | &quot;;&quot; | core-binding ) ;
 core-binding = &quot;=&quot;, IDENT, [ &quot;[&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;]&quot; ], &quot;;&quot; ;

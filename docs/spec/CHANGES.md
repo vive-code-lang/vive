@@ -2,6 +2,12 @@
 
 ## 0.1-draft.84 - bounded explicit Source host inputs
 
+Editorial grammar repair: the canonical type production now includes contextual
+`host Record`, matching the already specified S-LIBRARY-005 form and development
+parser. Existing domains/functions/import qualifiers named `host` remain valid.
+This changes no Source checker, Core behavior, ABI or contract revision. Syntax
+recognition remains separate from the profile's lifetime/admission restrictions.
+
 Evidence update: the first guarded Source runtime replay at `3ab059929` now
 passes 74 frozen Source-case/input histories across both emission styles,
 yielding 148 Reference and 296 native observations on matching tools `69b1e55aa`.
