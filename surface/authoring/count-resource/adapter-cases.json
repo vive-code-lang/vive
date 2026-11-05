@@ -1,0 +1,572 @@
+{
+  "format": "count-resource-cost-adapter-literals-1",
+  "status": "independently-authored-unrun",
+  "profiles": [
+    "legacy",
+    "cost-close-payload-v1"
+  ],
+  "cases": [
+    {
+      "id": "close-success0",
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "expected_native": {
+        "legacy": {
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            0,
+            0,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        },
+        "cost-close-payload-v1": {
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            0,
+            0,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        }
+      },
+      "expected_Reference": {
+        "legacy": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        "cost-close-payload-v1": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        }
+      }
+    },
+    {
+      "id": "close-success1",
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        3,
+        2,
+        3,
+        5
+      ],
+      "expected_native": {
+        "legacy": {
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            0,
+            0,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        },
+        "cost-close-payload-v1": {
+          "ok": true,
+          "words": [
+            0,
+            1,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            0,
+            1,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        }
+      },
+      "expected_Reference": {
+        "legacy": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            0,
+            0
+          ],
+          "fault": null
+        },
+        "cost-close-payload-v1": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            0,
+            1,
+            0
+          ],
+          "fault": null
+        }
+      }
+    },
+    {
+      "id": "close-refusal64",
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "native_argv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        3,
+        2,
+        3,
+        5
+      ],
+      "expected_native": {
+        "legacy": {
+          "ok": true,
+          "words": [
+            2,
+            64,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            2,
+            64,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:err:64"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        },
+        "cost-close-payload-v1": {
+          "ok": true,
+          "words": [
+            2,
+            64,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            2,
+            64,
+            0
+          ],
+          "events": [
+            "open:ok",
+            "close:err:64"
+          ],
+          "acquisitions": 1,
+          "read_attempts": 0,
+          "close_attempts": 1,
+          "finalizations": 1,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 1,
+            "live_at_each_read": [],
+            "live_before_close": 1,
+            "live_after_close": 0,
+            "read_and_close_use_exact_opened_file": true,
+            "logical_native_token": 1
+          }
+        }
+      },
+      "expected_Reference": {
+        "legacy": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            2,
+            64,
+            0
+          ],
+          "fault": null
+        },
+        "cost-close-payload-v1": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            2,
+            64,
+            0
+          ],
+          "fault": null
+        }
+      }
+    },
+    {
+      "id": "open-refusal64",
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": true,
+        "open_code": 64,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_argv": [
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        5
+      ],
+      "expected_native": {
+        "legacy": {
+          "ok": true,
+          "words": [
+            4,
+            64,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            4,
+            64,
+            0
+          ],
+          "events": [
+            "open:err:64"
+          ],
+          "acquisitions": 0,
+          "read_attempts": 0,
+          "close_attempts": 0,
+          "finalizations": 0,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 0,
+            "live_at_each_read": [],
+            "live_before_close": null,
+            "live_after_close": null,
+            "read_and_close_use_exact_opened_file": false,
+            "logical_native_token": null
+          }
+        },
+        "cost-close-payload-v1": {
+          "ok": true,
+          "words": [
+            4,
+            64,
+            0
+          ],
+          "outputs_before": [
+            91,
+            92,
+            93
+          ],
+          "outputs_after": [
+            4,
+            64,
+            0
+          ],
+          "events": [
+            "open:err:64"
+          ],
+          "acquisitions": 0,
+          "read_attempts": 0,
+          "close_attempts": 0,
+          "finalizations": 0,
+          "live": 0,
+          "physical": {
+            "live_before_open": 0,
+            "live_after_open": 0,
+            "live_at_each_read": [],
+            "live_before_close": null,
+            "live_after_close": null,
+            "read_and_close_use_exact_opened_file": false,
+            "logical_native_token": null
+          }
+        }
+      },
+      "expected_Reference": {
+        "legacy": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            4,
+            64,
+            0
+          ],
+          "fault": null
+        },
+        "cost-close-payload-v1": {
+          "inputs": [],
+          "ok": true,
+          "words": [
+            4,
+            64,
+            0
+          ],
+          "fault": null
+        }
+      }
+    }
+  ],
+  "Reference_only_fault_probe": {
+    "id": "adapter-reference-fake-close-handle1",
+    "entry": "fake_close",
+    "inputs": [],
+    "provider": {
+      "bytes": [
+        2,
+        3,
+        5
+      ],
+      "open_refused": false,
+      "open_code": 0,
+      "read_error_at": 0,
+      "read_code": 0,
+      "close_refused": false,
+      "close_code": 1
+    },
+    "action": "Set logical handle to literal1 and call scripted raw_close directly; do not call raw_open.",
+    "valid_scripted_close_states": [
+      0,
+      5,
+      10,
+      15,
+      19,
+      23,
+      27
+    ],
+    "expected_Reference_semantics": {
+      "inputs": [],
+      "ok": false,
+      "words": [],
+      "fault_constraint": {
+        "type": "string",
+        "nonempty": true,
+        "contains": "fault in procedure 'raw_close'"
+      }
+    },
+    "exact_fault_string": null,
+    "exact_fault_string_limit": "The Core interpreter includes source location text. A nonempty fault diagnostic containing raw_close is required; no diagnostic was obtained from target execution or invented here.",
+    "native_counterpart": null,
+    "physical_observations": null,
+    "reason": "Native token1 is not the scripted logical state1. The scripted close accepts only exact reachable state prefixes, so1 takes explicit Core Fault, not ordinary Err0 or a modeled false trap. Do not pass handle1 to the native callback as a counterpart.",
+    "profiles": [
+      "legacy",
+      "cost-close-payload-v1"
+    ]
+  },
+  "expectation_method": "Explicit manual raw status/payload and physical observation literals; Python only serialized or reused explicit literal objects, with no target or answer-generating model execution.",
+  "execution": {
+    "Source": false,
+    "Core": false,
+    "Reference": false,
+    "native": false,
+    "tokenizer": false,
+    "model_requests": false
+  }
+}

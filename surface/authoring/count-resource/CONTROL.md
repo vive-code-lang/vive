@@ -1,7 +1,9 @@
 # Handwritten Core control
 
-`control.vive` is an authored, independently reviewed candidate. **Actual
-admission, Reference/native execution, ABI and privacy remain unrun.** It is
+`control.vive` is an authored, independently reviewed candidate. Its first actual
+Core admission and declaration snapshot pass at `0f0169443`, using the tools
+built at `a60355743`; only paired spec editorial files differ in current Core.
+**Reference/native execution, callable ABI and importing privacy remain unrun.** It is
 not generated Core and has no invented Source map or token result.
 
 Both public entries keep three `val` word inputs and three fresh Report outputs.
@@ -12,10 +14,10 @@ Outputs are assigned only after their selected checks. Live-owner modeled traps
 close once and discard the cleanup payload before returning ordinary refusal.
 
 The independent review found no semantic blocker for the selected word protocol.
-It did not establish actual Core admission. Root removed `early`'s constant-zero
+That review did not establish actual Core admission. Root removed `early`'s constant-zero
 kind local before freezing, using the existing certified read-only literal-call
-facility. First admission must verify that certificate and all concrete joins;
-preserve any error rather than weakening the checker.
+facility. The subsequent real checker accepts that call and the concrete joins;
+no checker rule or candidate source was changed to obtain admission.
 
 Two omitted checks have explicit local premises: Count is checked <=3 at entry,
 the index advances by1 only below that captured bound, and each added byte is
