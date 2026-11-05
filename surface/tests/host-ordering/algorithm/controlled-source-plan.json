@@ -1,0 +1,72 @@
+{
+  "format": "host-ordering-controlled-source-plan-1",
+  "status": "frozen-informed-controlled-histories-before-execution",
+  "provenance": "Explicit expansion of the eight cases and six ordinary-error substitutions already frozen in plan.json at 9910aa979. Source/provider implementations and the main36 campaign informed materialization details, not the answers. No new provider fixture, receiver, compiler invocation or Reference/native execution is supplied by this packet; earlier freezes remain unchanged.",
+  "freezes": {
+    "contract": {"path": "surface/tests/host-ordering/algorithm/plan.json", "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0"},
+    "behavior": {"path": "surface/tests/host-ordering/behavior.json", "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a"},
+    "provider": {"path": "surface/tests/host-ordering/algorithm/provider.vive", "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"},
+    "host": {"path": "core/bench/defradb-ordering/host.vive", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"},
+    "host_schema": {"path": "surface/tests/host-ordering/source-plan.json", "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"},
+    "algorithm": {"path": "surface/tests/host-ordering/algorithm/source.vive", "revision": "871d511da16cdbb4324d32387585447828d2b322"},
+    "wrappers": {"path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive", "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e"},
+    "wrapper_contract": {"path": "surface/tests/host-ordering/algorithm/accessor-source-plan.json", "revision": "8151c063337ddf4ce80d449cad6d1de76431e447"}
+  },
+  "provider_substitution": {
+    "construction": "For each history, copy the complete frozen six-accessor provider. Locate exactly one top-level proc with the selected accessor's exact frozen header and its terminating end. Replace only that procedure's entire interior body, including any locals and labels, with replacement_body below. Preserve every other procedure byte-for-byte and all six headers in their original order.",
+    "constant_success": "The replacement writes result once with the listed unsigned word, then returns ok. It neither reads nor changes the retained host/scalar inputs. Constants 4294967296 and 2 are valid Core words even when the selected Source result domain rejects them.",
+    "ordinary_error": "The replacement is only return err. Never initialize result: its slot must remain vacant on this edge, implementing the getter's nullary Err with no fresh word. All inputs remain retained as declared.",
+    "import": "Keep exactly one relative import of the original core/bench/defradb-ordering/host.vive. When materializing a provider in a different directory, rebase only that import path relative to the new provider parent; require its resolved target to be the frozen original host file. Record this path-only transformation separately from the one body substitution. Do not import the original six-accessor provider and append overriding duplicates.",
+    "snapshot": "Freshly admit each materialized provider and retain its exact source plus ordered checked snapshot closure: substituted provider, original host.vive. Bind the original host bytes to the pinned blob; retain before/after snapshots and all six exact procedure headers, masks and complete public host schemas. Imported ordering_host metadata may remain; no new body calls it.",
+    "classification": "These intentionally false projection providers are diagnostic fixtures. They do not satisfy the production field-only accessor meaning and cannot establish adapter authenticity, purity, snapshot coherence or behavior on huge real containers. No huge allocation or invalid host pointer is needed."
+  },
+  "cohorts": {
+    "algorithm": {
+      "source_freeze": "algorithm", "entry": "run", "module": "host_algorithm", "profile": "scalar-0-readonly-host",
+      "api": {"parameters": [["order", {"host": "Order"}], ["index", {"host": "Index"}]], "result": "Reply", "access": {"order": "view", "index": "view"}},
+      "selected_domains": {"Code": [0, 2]}, "selected_sums": {"Reply": [["Err", ["Code"]], ["Ok", ["Code"]]]},
+      "selected_hosts": ["Order", "Condition", "Index", "IndexField"],
+      "rust_signature": "fn(&'call Order, &'call Index) -> Option<(u64,u64)>",
+      "histories": 13
+    },
+    "count_wrapper": {
+      "source_freeze": "wrappers", "entry": "read_order_count", "module": "host_accessor_wrappers", "profile": "scalar-0-readonly-host",
+      "api": {"parameters": [["order", {"host": "Order"}]], "result": "CountRead", "access": {"order": "view"}},
+      "selected_domains": {"Count": [0, 4294967295]}, "selected_sums": {"CountRead": [["Err", []], ["Ok", ["Count"]]]},
+      "selected_hosts": ["Order", "Condition"],
+      "rust_signature": "fn(&'call Order) -> Option<(u64,u64)>",
+      "histories": 1,
+      "reason": "Observe the upper Count bound through one direct getter wrapper, never a policy loop of that length. Other declarations in the wrapper file remain unchanged."
+    }
+  },
+  "input_and_transport": {
+    "inputs": "Copy original host values from the named frozen behavior ID. Supply only the cohort's ordered incoming roots: order/index for algorithm, order alone for count_wrapper. All histories have zero ordinary scalar entry arguments. Use the original field-only Rust host representation and exact UTF-8 strings, with live stable backing.",
+    "selected_api": "The API is the cohort profile/module/domains/functions/sums plus its exact selected host closure from the frozen host_schema. Compare the canonical fingerprint of that independently specified contract; do not infer a shape from emitted output.",
+    "core_export": "Both cohorts have retained val host-record inputs and two fresh word outputs: tag and payload, live only on public success, vacant on trap. The provider getter's success-only word and nullary err are a distinct internal boundary.",
+    "publication": "public below applies to Reference and native observations: true/[tag,payload] corresponds to Some((tag,payload)); false/[] corresponds to None. Tag0 is named Err, tag1 named Ok. Every history expects Reference fault:null. In particular, getter Err() becomes algorithm Reply.Err(0), published true/[0,0], not a trap or successful Ok(0).",
+    "qualification": "Fresh Source check, selected API, both inline/shared emitted Core admissions/snapshots, Reference and safe native calls are future work. Keep raw actual words, input snapshots/regions and call-window allocator observations; expectations remain outside observers. No total command/build/observation count is frozen here."
+  },
+  "histories": [
+    {"id":"count-upper-bound","cohort":"count_wrapper","input":"empty-both","accessor":"host_order_count","replacement_body":"  set result 4294967295\n  return ok\n","source":{"outcome":"ok","payload":[4294967295]},"public":{"ok":true,"words":[1,4294967295]}},
+    {"id":"count-overflow","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_order_count","replacement_body":"  set result 4294967296\n  return ok\n","source":{"outcome":"domain-trap","payload":[]},"public":{"ok":false,"words":[]}},
+    {"id":"queried-index-overflow","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_index_count","replacement_body":"  set result 4294967296\n  return ok\n","source":{"outcome":"domain-trap","payload":[]},"public":{"ok":false,"words":[]}},
+    {"id":"empty-skips-index-overflow","cohort":"algorithm","input":"empty-both","accessor":"host_index_count","replacement_body":"  set result 4294967296\n  return ok\n","source":{"outcome":"ok","payload":[0]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"queried-path-overflow","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_order_path_length","replacement_body":"  set result 4294967296\n  return ok\n","source":{"outcome":"domain-trap","payload":[]},"public":{"ok":false,"words":[]}},
+    {"id":"invalid-bit","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_names_equal","replacement_body":"  set result 2\n  return ok\n","source":{"outcome":"domain-trap","payload":[]},"public":{"ok":false,"words":[]}},
+    {"id":"nested-skips-name-read","cohort":"algorithm","input":"nested-requested-path","accessor":"host_names_equal","replacement_body":"  set result 2\n  return ok\n","source":{"outcome":"ok","payload":[0]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"name-mismatch-skips-direction","cohort":"algorithm","input":"embedded-nul-late-mismatch","accessor":"host_order_desc","replacement_body":"  set result 2\n  return ok\n","source":{"outcome":"ok","payload":[0]},"public":{"ok":true,"words":[1,0]}},
+    {"id":"ordinary-error-host_order_count","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_order_count","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}},
+    {"id":"ordinary-error-host_index_count","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_index_count","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}},
+    {"id":"ordinary-error-host_order_path_length","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_order_path_length","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}},
+    {"id":"ordinary-error-host_names_equal","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_names_equal","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}},
+    {"id":"ordinary-error-host_order_desc","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_order_desc","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}},
+    {"id":"ordinary-error-host_index_desc","cohort":"algorithm","input":"one-ascending-forward","accessor":"host_index_desc","replacement_body":"  return err\n","source":{"outcome":"err","payload":[0]},"public":{"ok":true,"words":[0,0]}}
+  ],
+  "semantic_obligations": [
+    "Admit Count exactly through 4294967295. Selected count/path words of 4294967296 and selected Bool word2 must trap before being used as policy data; never saturate, clamp or turn them into ordinary ineligibility/error.",
+    "An empty Order returns Ok(0) before the invalid Index count is selected. A nested path returns Ok(0) before the invalid name-comparison bit is selected. A name mismatch returns Ok(0) before the invalid Order-direction bit is selected. These are semantic short-circuit controls, not independently instrumented getter-call traces.",
+    "On the one-ascending-forward input, each separate getter error must propagate as Reply.Err(0). All remaining getters in that fixture preserve their original field-only bodies. Do not convert the nullary getter error into an uninitialized payload, Ok(0) or public failure.",
+    "The Source program, its Count/Bool guards and the original 36 answers are unchanged. Fixture creation is one body substitution plus an explicitly recorded relative-import rebase, not a new namespace or an alternate ordering implementation."
+  ],
+  "limits": "Exactly14 data histories: eight earlier constant-provider cases and six earlier ordinary-error substitutions; 13 algorithm subjects and one direct Count wrapper. This is informed unrun diagnostic data, not new projection semantics, production adapter validation, an independent ordering implementation, a no-copy/purity theorem or a performance/token result. Other accessor/misuse controls retain their separate scopes."
+}
