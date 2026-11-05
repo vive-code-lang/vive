@@ -1,11 +1,12 @@
 import Vive.Compiler.Reference
-import Vive.Compiler.LoopReport
+import Vive.Compiler.Opt.Command
 import Vive.Core.SSA.Print
 
 open Vive
 
 def main (args : List String) : IO UInt32 := do
-  let usage := "usage: vive (check | check-exe | run | ssa) FILE [flags or procedure]\n       " ++ Compiler.LoopReport.usage
+  if let "opt" :: rest := args then return ← Compiler.Opt.run rest
+  let usage := "usage: vive (check | check-exe | run | ssa) FILE [flags or procedure]\n       " ++ Compiler.LoopReport.usage ++ "\n       " ++ Compiler.Opt.usage
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
   if cmd == "loops" then
     let root :: options := flags | IO.eprintln usage; return 2

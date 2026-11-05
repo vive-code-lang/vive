@@ -23,15 +23,17 @@ structure WordRequest where
   policy : RunPolicy
   fuel : Nat
 
+def parseWordInput (word : String) : Result UInt64 := do
+  let some n := word.toNat? | throw s!"expected an unsigned decimal word, got '{word}'"
+  unless n < 2 ^ 64 do throw s!"word out of range: '{word}'"
+  return n.toUInt64
+
 def WordRequest.parse (flags : List String) : Result WordRequest := do
   let (positionals, limits) ← splitRunArgs flags
   let (name, words) := match positionals with
     | [] => ("main", [])
     | proc :: inputs => (proc, inputs)
-  let inputs ← words.mapM fun word => do
-    let some n := word.toNat? | throw s!"expected an unsigned decimal word, got '{word}'"
-    unless n < 2 ^ 64 do throw s!"word out of range: '{word}'"
-    return n.toUInt64
+  let inputs ← words.mapM parseWordInput
   let policy : RunPolicy := {
     maxElements := (limits.lookup "--max-elements").getD ({} : RunPolicy).maxElements,
     denyAttempt := limits.lookup "--deny-allocation" }
