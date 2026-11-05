@@ -20,27 +20,43 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: checked windows through Source helpers
+## Current: read-only word spans
 
-Helper-window release `1b94243e4` is published and #302 is closed. The next
-active slice is #303, [read-only word-span intake](../docs/research/readonly-word-spans.md).
-The [43-case behavior tape](tests/libraries/word-spans/behavior.json) and twelve
-prospective host cases are frozen at `2d46327e5`, before Source spelling or
-implementation. Existing scalar limits and raw carrier contents remain distinct.
-The initial Core error-output expectation needs an
-[explicit host projection](tests/libraries/word-spans/observation-corrections.json)
-plus a separate manual adapter: public host refusal publishes no words, even
-when the internal provider returns an error field. No Source/native result is
-claimed for these new tapes. Resume the corresponding `active_work` checkpoint.
-The [Core-only preparation](tests/libraries/word-spans/README.md) now passes
-43 direct Reference observations, five checked error-adapter observations and
-three byte-authority refusals at `ef98abfe5`. Six retained-receipt regression
-groups pass ordinary/optimized Python. Source/native/host-negative qualification
-remain open. The development trial selects `view input:Words`;
-[source forms](tests/libraries/word-spans/SOURCE.md) are frozen at `a90fe09f6`
-with 63 cases and nine baseline-preservation variants. Production syntax and
-actual admission remain open. Fifteen separate effect histories are frozen
-at `c1a7a2bda`, before implementation.
+Helper-window release `1b94243e4` is published and #302 is closed. The active
+slice is [#303](https://github.com/vive-code-lang/vive/issues/303):
+[whole-root read-only word inputs](../docs/research/readonly-word-spans.md).
+Development implementation `07f7fd7ed` accepts explicit unshadowed
+`view input:Words`, with unsigned-64 contents and element counts. Source scalar
+domains still stop at `2^32-1`; selected returned fields remain guarded. No
+narrower input-element promise or scan is introduced. Production syntax stays open.
+
+The 43 behavior rows and twelve original host groups precede implementation.
+The 63-case Source freeze adds nine preservation variants; admission at
+`07f7fd7ed` passes 72 jobs, 82 emitted Core admissions and 23 unchanged raw
+refusals. All 1,152 Python tests passed at that compiler revision; two additional
+post-prototype lexical holdouts pass separately. These are admission/component
+results, not complete runtime qualification.
+
+Jeff's `3599b2de7` borrow lowering and `ca894c857` evidence are integrated.
+Reviewed paired draft.81/contract92 inventories 772 sources. Fresh tools and all
+full-flow gates must use the combined Core. The host plan is unchanged; the
+[explicit guard review](tests/libraries/word-spans/host-core-review.json) records
+why the selected-target numerical probes can proceed after that actual build.
+
+Two failed runtime attempts remain failed. The first rejected an authored
+provider exit mask before Source execution; the
+[explicit correction](tests/libraries/word-spans/effect-corrections.json) preserves
+all literal outcomes/traces. The second stopped after 64 Reference/384 native
+observations at a Fault-name projection. Repair `26d7386e9` maps the checked
+lowered procedure back to the frozen source anchor and preserves exact diagnostic
+text. A focused replay passes; the full replay is still required.
+
+Resume from `active_work.readonly_word_spans` in `PROGRESS.json`. Root owns
+qualification/publication; Codex-Mutations owns only `run_mutations.py` and holds
+commits during guarded campaigns. Runtime, physical-host, editor/freshness and
+admitted-counterexample gates remain open. Completed C outputs must be retired
+after their last consumer; active Core tools are retained. No token-efficiency,
+performance, binary-size or native-theorem claim follows from this connector.
 
 [Helper windows](tests/libraries/borrowed-bytes/helpers/README.md), tracked by
 #302, now pass bounded normal-source qualification. Implementation `213609254`
