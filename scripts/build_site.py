@@ -172,7 +172,8 @@ def build():
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
     # Cross-layer research links to the canonical Core plan and its companion.
     sources += [ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
-                ROOT / 'core/design/value-transport-plan.md']
+                ROOT / 'core/design/value-transport-plan.md',
+                ROOT / 'core/bench/scalar-inputs/host-reads/README.md']
     # Authored experiments and receivers acquire new guides as they grow.
     # Register them systematically so links cannot point at unbuilt pages.
     # Dedicated spec readers keep their separate generation path above.
