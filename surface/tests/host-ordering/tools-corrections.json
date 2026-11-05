@@ -1,0 +1,19 @@
+{
+  "format": "host-tools-fixture-corrections-1",
+  "status": "informed-fixture-correction-before-second-campaign",
+  "original_packet": "b4ef5fc0dc8a6f19250e2c9735440e23f8afb5b2",
+  "failed_receiver": "5c6b244ef",
+  "failed_report": "docs/research/results/host-source-tools/failed-absolute-import.json.gz",
+  "failure": "Actor four, the first provider admission, rejects the materialized absolute Core import. Four actors and 45 Git guards ran; no Source, Reference, Rust build or native observation ran.",
+  "changes": [
+    {
+      "id": "relative-template-imports",
+      "scope": "Only owned fixture lines exactly matching import $VIVE_ROOT/<repository-relative-path>.vive from the frozen provider templates",
+      "precondition": "The two controls/ordering templates each contain exactly one such line. Reject ambiguous, whitespace-containing, absolute or dot-component target paths.",
+      "materialization": "Replace the symbolic repository import with a relative .vive import from the fixture file's parent to the same repository file. Derive relative layout from artifacts_relative, not from an assumed fixed run-directory depth.",
+      "closure": "Use the localized text in both the materialized fixture and its expected ordered provider snapshot/revision. Later byte-identical copies and symlink targets stay in the same parent directory, retaining identical import resolution.",
+      "preserved": "All Source files, edit bodies, literal answers, selected/full API schemas, actual original providers, six stale/two invalid controls, 204 actors and their semantic roles remain unchanged. No absolute-import support is added to Core."
+    }
+  ],
+  "limits": "This correction adds no runtime observation and does not turn the first failure into a pass. Existing Git-blob revisions still include the actual localized provider text and canonical path basis; no new identity scheme is introduced."
+}

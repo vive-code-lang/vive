@@ -1,0 +1,12 @@
+{
+  "status": "failed-before-runtime",
+  "source_revision": "5c6b244ef29d6657eb1254b77d3fb5033575bd30",
+  "core_tools_built_from": "15e1c040f5ea4b4efc5a3e13b2aa172a73b0669e",
+  "raw": "failed-absolute-import.json.gz",
+  "commands": 4,
+  "git_guards": 45,
+  "runtime_observations": 0,
+  "rust_builds": 0,
+  "error": "ValueError: direct-error-body-edit-provider-before-admit: unexpected exit 1 $RUN_ROOT/fixtures/direct-error-body-edit/core/provider.vive:1: expected a standard library or a relative .vive import, got '$VIVE_ROOT/surface/tests/host-ordering/provider.vive'\n",
+  "next": "Review relative-template materialization; keep the frozen packet, Core and literal outcomes unchanged."
+}
