@@ -248,7 +248,7 @@ def build():
                         destination = target.relative_to(ROOT)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(SURFACE) and target.suffix in ('.md', '.json'):
+                    elif target.is_relative_to(SURFACE) and target.suffix in ('.md', '.json', '.vive'):
                         destination = Path('docs/surface') / target.relative_to(SURFACE)
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
                         elif target.is_file():
