@@ -605,6 +605,22 @@ fields. These controls do not admit host inputs into Surface or change either
 specification's semantics. Source forms, selected-output guards and helper
 forwarding require their own frozen contract and full-flow gate.
 
+## Explicit Source host inputs
+
+The bounded development bridge at `2f6b6990b` checks explicit whole
+`view input:host Record` identities against the complete checked public
+`hostView: true` schema closure. One provider and exact retained `val` formals
+supply physical Core kinds; Source domains of the same spelling remain distinct.
+Both inline and shared emitters forward typed roots without scalar copies or
+cleanup. Closed API/context replies retain the relevant schema and access facts.
+
+Paired S-LIBRARY-005/D84/C95 changes no Core implementation, native ABI, grant,
+visibility or theorem. Its full guarded Source/Reference/Rust, editor, target and
+mutation gates remain pending; earlier Core-only controls keep their pins.
+Construction/projection, stored or escaping hosts, implicit inputs, generic
+provider aliases and builtin byte/word/resource mixtures remain outside this
+first bridge. [Implementation and next gate](tests/host-ordering/README.md)
+
 ## Nominal variant results
 
 The normal provider query describes visible alternatives with their payload types. A Source sum binds by case name and payload, including closed generic Core types. The executable B-tree caller stores the actual replacement result and matches it later. The ticket caller keeps an owning variant across a domain guard. Its failure path settles the active resource before returning to the host. Both inline and shared exports exercise these paths. [Sources and replay](tests/libraries/variant-results/)

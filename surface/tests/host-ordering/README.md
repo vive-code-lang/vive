@@ -2,7 +2,8 @@
 
 This is the next contract freeze for [#74](https://github.com/vive-code-lang/vive/issues/74),
 following the [metadata prerequisite](../../../docs/research/results/host-schema-selection/summary.json).
-Surface host-record admission and Source spelling remain open. Read the
+A bounded development Source host frontend is implemented; full-flow qualification
+and the wider host language remain open. Read the
 [cross-layer plan](../../../docs/research/host-ordering-contracts.md) before
 confusing packed, prepared-token and original-object host controls.
 
@@ -28,7 +29,8 @@ now passes 36 ordering, twelve direct-provider and twelve checked-capture
 Reference observations at `0c76589f6`, using actually refreshed Core tools from
 `27a5641a3`. All three providers pass checking and authored declaration masks.
 This older receipt retains its original pin; the fresh qualification below is
-separate. Surface host admission and execution remain unimplemented.
+separate. Source host admission and execution were unimplemented at that
+Core-only checkpoint; current frontend status is below.
 The first capture authoring attempt used a bare empty `err`; Core rejected it
 before execution. The corrected `err -` preserves the existing header rule and
 all frozen values/exit predictions.
@@ -95,14 +97,34 @@ pass ordinary and optimized Python. See the
 Parser preparation at `27cc9c315` represents contextual `host Order` as an
 immutable type reference, distinct from a Source domain named `Order`. Existing
 `host` domains/functions and qualified `host.Reply` imports keep their meaning.
-Explicit temporary gates reject these parsed references before binding; they
-also prevent a `host Order` annotation from falling back to a scalar domain
-named `host`. This is parsed structure, not admitted Host source or execution.
+At that preparatory checkpoint, temporary gates rejected these references before
+binding and prevented fallback to a scalar domain named `host`. Those historical
+parser results alone were not Host admission or execution evidence.
 
-Next implement the checked schema catalogue, prototype binding, selected-field
-guards, module/API identity and typed Core forwarding before replacing those
-temporary gates. Actual Source/Core/reference/Rust and target/editor checks
-remain required. Do not relabel this baseline as a successful candidate run.
+## Bounded Source frontend implementation
+
+The checked catalogue at `e56e6fb79`, exact retained binder at `20f607256` and
+integrated frontend at `2f6b6990b` implement
+[S-LIBRARY-005](../../spec/SPEC.md#host-data-and-foreign-calls). Explicit host
+identities, complete public schemas, selected API/context closure and typed
+inline/shared forwarding replace the temporary gates. An unused root still
+requires its provider schema. Raw byte/word capabilities confer no host grant;
+construction, storage, escape, implicit inputs and broad mixtures remain excluded.
+
+All 1,253 Surface Python tests pass without skips; 47 focused new/legacy groups
+pass under optimized Python. The frozen 41-case cohort matches 19 admissions and
+22 specific refusals. A development pilot admits 38 actual Core clients across
+both strategies; it used explicitly dirty inputs and is not a guarded runtime
+qualification. Review repaired an accidental legacy Word diagnostic change and
+missing full-source context schemas without changing the old oracles.
+
+The next receiver covers 15 Source cases and 74 frozen histories through both
+strategies: 148 Reference and 296 native observations are planned, not run.
+Four other admitted Source cases remain admission-only. Editor/provider
+freshness, target product preservation, wrong-translation controls and complete
+costs also remain required. Do not relabel the baseline or prior Core-only
+receipts as successful Source execution. The Source-authored ordering algorithm
+and whole-agent minimum 2x gate remain open under #74.
 
 Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
 output directory:

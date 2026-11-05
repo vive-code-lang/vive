@@ -45,9 +45,9 @@ selected Core queries; it does not admit host records into Source. The
 [host control gate](tests/host-ordering/README.md) now passes 60 fresh Reference
 and 120 native Rust observations on the independent literals. Its separately
 retained first-build failure required an observer lifetime correction, with no
-Core or answer change. Next freeze the explicit Source forms, selected payload
-guards, helper forwarding and rejected escape/mutation/target cases before
-compiler admission. Reuse original host objects and exact
+Core or answer change. The explicit Source forms, selected payload guards,
+helper forwarding and rejected escape/mutation/target cases were then frozen
+before compiler admission. Reuse original host objects and exact
 Core metadata; keep packed/prepared-token costs and the later Source-authored
 algorithm/token gate separate.
 
@@ -58,10 +58,14 @@ that exact marker, complete public schemas and retained provider provenance;
 thirteen additional authority controls specify rejection of missing/malformed
 markers and unsupported visibility. The [preimplementation baseline](../docs/research/results/host-source-baseline/summary.json)
 now records 41 checks/APIs with two legacy successes and 39 refusals. Parser
-preparation represents explicit host types while temporary gates preserve the
-unsupported boundary. Next implement checked schema binding, module/API
-identity, selected payload guards and typed forwarding, then qualify actual
-Source behavior and unsupported targets independently. The optional metadata addition
+preparation first represented explicit host types behind temporary gates.
+The integrated development frontend at `2f6b6990b` now replaces those gates with
+checked schema binding, module/API/context identity, selected payload guards and
+typed callable forwarding. All 1,253 Python tests pass; a dirty development
+pilot checks38 actual Core clients. Next qualify 15 Source cases / 74 frozen
+histories through 148 Reference / 296 native observations, then editor freshness,
+target publication and mutation controls. These runtime counts remain planned;
+full Source host qualification is pending. The optional metadata addition
 changes no runtime/ABI and does not itself admit Source host inputs.
 
 The [contextual literal-position extension](tests/libraries/borrowed-bytes/syntax/POSITIONS.md#qualified-normal-source-extension)

@@ -2,8 +2,9 @@
 
 **Research and staged plan for [#74](https://github.com/vive-code-lang/vive/issues/74).**
 Core already reads the ordering pilot's original Rust records through its
-checked host schema. Surface does not yet admit those host inputs. The smallest
-useful next connector forwards two opaque, synchronous borrowed roots to that
+checked host schema. A bounded Source frontend now admits explicit host inputs;
+its full-flow qualification remains pending. The staged connector forwards two
+opaque, synchronous borrowed roots to that
 existing procedure, preserving its outcomes without adding general field,
 record-construction or collection syntax.
 
@@ -216,3 +217,18 @@ views and broad mixtures need later contracts. Stable projections and database
 snapshot/index premises remain provider duties. Freeze accepted/rejected
 Source, guard, module, stale-edit and target cases before implementation; leave
 the Source-authored ordering algorithm and complete cost gates visibly open.
+
+## Development frontend checkpoint
+
+Catalogue `e56e6fb79`, binder `20f607256` and integrated frontend `2f6b6990b`
+implement the explicit bounded checking/API/context/emission path under paired
+S-LIBRARY-005/D84/C95. All 1,253 Python tests pass; the 41-case cohort matches
+19 admissions and 22 specific refusals. A dirty development pilot admits 38
+Core clients; it does not qualify Source runtime behavior. Core implementation,
+ABI, grants and reviewed 9ef remain unchanged.
+
+The [current control guide](../../surface/tests/host-ordering/README.md#bounded-source-frontend-implementation)
+tracks the separate 15-case / 74-history Source runtime receiver. Reference/native
+execution, editor/provider freshness, target preservation, admitted mutants and
+complete costs remain pending. The research/source freezes and earlier Core-only
+receipts above remain historical evidence with their original limits.

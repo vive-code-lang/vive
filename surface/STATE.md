@@ -37,7 +37,7 @@ binding repeated for two formals; it does not rewrite the frozen trial.
 All 1,253 Surface Python tests pass without skips, and the focused new/legacy
 controls pass under optimized Python. Paired draft.84/contract95 documents S-LIBRARY-005. Existing Core host types,
 checked public schema metadata and retained val formals suffice; Core source,
-ABI, grants and reviewed9ef pin are unchanged. Complete Source/Reference/Rust,
+ABI, grants and reviewed 9ef pin are unchanged. Complete Source/Reference/Rust,
 provider/editor freshness, target product preservation and mutations remain
 pending. Do not describe prior Core-only runtime controls as Source execution.
 Codex-Host-Runtime authors only its new receiver; Root owns integration,
@@ -169,7 +169,7 @@ paired reader layouts pass; the atlas checks 472 pages/83,749 links. Publish
 with a verified board receipt and close #303.
 Then continue the next independently specified Surface capability. Broader
 values/collections, general resources/concurrency, host records/traversal,
-production syntax and whole-agent minimum2x remain open. No performance,
+production syntax and whole-agent minimum 2x remain open. No performance,
 binary-size or native-theorem claim follows from this connector.
 
 [Helper windows](tests/libraries/borrowed-bytes/helpers/README.md), tracked by
