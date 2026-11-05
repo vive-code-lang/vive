@@ -24,8 +24,11 @@ passes 300 client Reference / 900 native observations, 108 builds/retirements an
 45 Source refusals at Source `df1622d50` / actual Core `a60355743`. Independent
 normal/optimized audits reject 23 corruptions per mode. The
 [receipt](../docs/research/results/surface-count-resource/runtime-summary.json)
-does not close first-guard/product, wrong-translation, normal-editor or efficiency
-gates. Four informed transport aliases are separately frozen. Preserve exact entry
+does not close wrong-translation, normal-editor or efficiency gates. The separate
+[informed supplement](../docs/research/results/surface-count-resource/supplement-summary.json)
+passes four high-bit aliases and the narrow immediate-payload-guard obligation;
+the [wrong-program controls](tests/resources/count-iteration/counterfeits/README.md)
+are frozen separately before their runs. Preserve exact entry
 custody across continuing endpoints/backedges/break/continue, separate terminal
 function returns from zero-trip exits, and check transitive acquiring helpers
 inside active loops even when the entry owner tuple is empty. Preregister safe

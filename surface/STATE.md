@@ -87,8 +87,8 @@ links immutable release-backed inputs and raw reports. These remain observer
 controls, not generated-client qualification.
 
 The completed primary receiver retains its original pins. Continue the separate
-supplemental and normal tools/edit/
-freshness and fair complete-source/agent accounting remain later gates. Keep
+wrong-program controls, normal tools/edit/freshness qualification and fair
+complete-source/agent accounting. Keep
 R2, general resource/SSH/concurrency profiles and native-refinement claims separate.
 No local HEAD/source hold remains; continue autonomous work after checkpoints.
 

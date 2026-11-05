@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "owner-count-finite-replay-pass-supplements-next",
-    "summary": "R1 bounded owner/count implementation is published and its committed frozen replay passes 75 histories, 300 client Reference / 900 native observations, 108 builds/retirements and 45 refusals at Source df1622d50 / actual Core a60355743. Independent normal/optimized audits check all 643 artifacts and reject 23 corruptions each. Four informed high-bit cases are separately frozen; immediate-guard, wrong-translation, normal editor/freshness and complete-agent gates remain open.",
+    "status": "owner-count-finite-replay-and-informed-aliases-pass",
+    "summary": "The bounded R1 owner/count implementation and original 75-history/45-refusal replay pass at Source df1622d50 / actual Core a60355743, with independently audited finite evidence. Four informed high-bit rows separately pass eight Reference / 24 native observations. Immediate guards pass both legacy products and reject four widened guards. Admitted wrong-program controls are frozen separately at e8fef1f15; normal tool/editor/freshness and complete-agent gates remain open.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
@@ -313,13 +313,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Qualify the four separately informed transport-alias rows using verified sealed primary products and a reviewed supplemental receiver.",
-      "Freeze and execute admitted wrong-Source/wrong-Core sensitivity controls; promote the bounded first-payload-guard assertion and preserve original75/45.",
-      "Qualify normal tool/editor/freshness behavior, update paired evidence and fair complete-source/whole-agent accounting. Keep R2, broad resources/SSH, concurrency and performance/size gates distinct."
+      "Qualify the separately frozen informed Source-break and strict Core-latch controls with actual admission and literal wrong observations, preserving original75/45 and all first failures.",
+      "Qualify actual normal edit/context/freshness commands and the intentionally edited helper callable path; preserve unsupported rich standalone run/build refusals.",
+      "Update paired evidence/HTML without changing D90/C101 semantics or reviewed Core revision, then compare fair complete-source and held-out whole-agent costs. Keep R2, broad resources/SSH, concurrency, speed/size and native-refinement gates separate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "eb7fa2abe210f47e6b12f6619e0d9a65b47a9348",
+    "published_checkpoint": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -5636,6 +5636,13 @@
       "products": 2,
       "widened_guards_rejected": 4,
       "scope": "Two retained qualified products and four in-memory structural corruptions. No new target execution or admitted counterfeit; no general CFG, cleanup or native proof."
+    },
+    "supplement_reader_validation": {
+      "git_base": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
+      "guide_layouts": 18,
+      "atlas_pages": 507,
+      "local_links": 89921,
+      "limits": "Selected Chromium light/dark mobile/tablet/desktop guide font/theme/overflow checks; static paths and selected contrast, not a complete accessibility or cross-engine audit."
     }
   }
 }
