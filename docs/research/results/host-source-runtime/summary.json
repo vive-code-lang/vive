@@ -1,0 +1,36 @@
+{
+  "status": "passed-bounded-Source-Reference-nativeRust-runtime",
+  "source_revision": "3ab05992913be7dc629f82ffccf05a1a5c09d48e",
+  "core_tools_built_from": "69b1e55aa9b6a54c957deae9b109db3a09ad87e5",
+  "receiver": "surface/tests/host-ordering/run_source_runtime.py",
+  "report": "runtime.json.gz",
+  "coverage": {
+    "source_cases": 15,
+    "histories": 74,
+    "source_checks": 15,
+    "source_apis": 15,
+    "provider_admissions": 2,
+    "provider_snapshots": 4,
+    "core_units": 30,
+    "core_admissions": 30,
+    "declaration_snapshots": 30,
+    "reference_observations": 148,
+    "exports": 30,
+    "builds": 60,
+    "native_observations": 296,
+    "commands": 545
+  },
+  "validated": {
+    "source_cases": 15,
+    "core_units": 30,
+    "reference_observations": 148,
+    "exports": 30,
+    "builds": 60,
+    "native_observations": 296,
+    "source": true,
+    "native": true
+  },
+  "recovered_allocated_bytes": 224002048,
+  "remaining_owned_rust_binaries": 0,
+  "limits": "Finite synchronous borrowed-host Source wrappers only. Four admitted cases without semantic sets remain admission-only. Existing input/allocator observers are trusted and reused. No Source-authored ordering algorithm, structural-host refusal, mutation campaign, editor freshness, getter-purity/lifetime/Sorted proof, universal zero-copy claim, token-efficiency or performance result."
+}
