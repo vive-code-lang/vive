@@ -297,16 +297,14 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "count-c100-qualified-freeze-resource-composition",
-    "summary": "Separate Source 9c49a7393 / actual Core 0e10d74fa count replay passes 1,064 actors, 240 Reference / 480 native observations and 37 refusals under the disclosed 16 MiB Rust compiler setting. All 80 binaries retired. Six retained/corruption groups pass normal/-O across the two distinct complete receipts. New optimizer tooling through a1715f28e is merged and separately checked; resource/count fixtures are next to freeze. Efficiency, default-stack and broader composition remain open.",
+    "status": "resource-count-preregistered-prerequisites-next",
+    "summary": "The count C100 replay and independent audit are published at eb7fa2abe. R1 ordinary-owner/count, preheader-acquirer and representation-role cohorts are now frozen before code:75 intended runtime histories,45 intended refusals and one separate representation Source-admission control, all unrun. Check real while/provider/API prerequisites first. Existing scalar-only admission/spec limits remain unchanged.",
     "paths": [
       "surface/compiler/count_iteration.py",
       "surface/compiler/ownership.py",
       "surface/compiler/checking.py",
       "surface/compiler/modules.py",
-      "surface/compiler/lowering.py",
-      "surface/tests/count-iteration/",
-      "surface/tests/retained_evidence/test_count_iteration_evidence.py",
+      "surface/tests/resources/count-iteration/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -315,13 +313,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish paired reader/browser checks and publish focused commits with a verified push receipt.",
-      "Freeze independent ordinary-owner/count and preheader-acquirer cohorts, including explicit representation exclusions, before code.",
-      "Freeze independent ordinary-owner/count sources, literal traces and refusals before code; keep failure scopes separate."
+      "Check12 existing while controls, real provider closures and manual M1 APIs; preserve first failure before correcting any fixture.",
+      "Implement complete parsed authority, R1 custody/one-owner budget and inherited acquisition context; keep failure scopes closed.",
+      "Qualify frozen Source/Core/Reference/native histories, paired specs and fair source/agent costs, preserving original old receipts."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a1715f28efc9b4ead803555c01e0c98b170530f2",
+    "published_checkpoint": "eb7fa2abe210f47e6b12f6619e0d9a65b47a9348",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -5519,5 +5517,25 @@
       "merge_revision": "87140cbefe2610e3e708661cadede340cc5719d5",
       "runner_checks": "17 focused process/accounting groups;6 count and3 joint retained groups;one isolated3-validator binding replay, each normal and optimized Python. Earlier receipts keep original dependency pins."
     }
+  },
+  "resource_count_composition": {
+    "status": "preregistered-unimplemented-unrun",
+    "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
+    "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "base_runtime_histories": 69,
+    "base_refusals": 36,
+    "preheader_freeze": "faaf138b8d96a96c5a5d01c0ec0b14dacba608f1",
+    "preheader_histories": 6,
+    "preheader_refusals": 6,
+    "representation_freeze": "23f827771e897849597cd24cd9ed1260a6ec8754",
+    "representation_cases": 4,
+    "representation_refusals": 3,
+    "representation_Source_admission_controls": 1,
+    "expected_runtime_histories": 75,
+    "expected_refusals": 45,
+    "setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json",
+    "semantics": "Exact ordered Binding custody; endpoint inherited context; one live ordinary owner; no resource-role explicit instances; scalar explicit targets preserved; R2 separately closed.",
+    "prerequisites": "Unrun12 existing while controls with actual checked providers and manual M1 APIs.",
+    "proof_cost_performance": "Unrun; no native theorem, size, speed, source-token or whole-agent claim."
   }
 }

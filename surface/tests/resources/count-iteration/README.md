@@ -17,7 +17,9 @@ behavioral expectations. Read [the contract](CONTRACT.md) before changing admiss
   the old dependency and select its already reviewed marker-only migration;
   no new R1 failure or pass is implied by this static review.
 
-The Git revision introducing these files freezes the base packet. Later additive
+The base packet is frozen at `7a9aa1b85`. Separate additions cover
+[preheader acquirers](acquirers/README.md) (six histories / six refusals) and
+[representation roles](representations/README.md) (four admission cases). Later additive
 cohorts and explicit corrections retain their own identity. Source/provider/API,
 Reference/native and cost qualification are separate gates; none has run for this
 new packet. Preserve all resource profiles, including SSH, and keep failure-scope

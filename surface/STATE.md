@@ -53,8 +53,12 @@ merged at `87140cbefe`. Focused process/accounting and retained-binding checks
 pass normal/-O; historical validators run with their original Git-bound Python.
 
 No local HEAD/source hold is active. Root owns evidence, paired readers and
-publication. Next freeze the independently authored ordinary single-owner count
-packet before implementation. It covers endpoint effects, ordinary error zero,
+publication. The independently authored ordinary single-owner count packet is
+frozen at `7a9aa1b85`, with preheader additions at `faaf138b8` and representation
+roles at `23f827771`. All 75 intended runtime histories and 45 intended refusals
+remain unrun; the representation cohort also has one Source-admission control.
+Check the old while/provider/API prerequisites before implementation. The packet
+covers endpoint effects, ordinary error zero,
 both errors, malformed payloads, nested targets and zero-trip cleanup; failure
 scopes remain a separate stage. Preserve all resource profiles including SSH,
 original negative packets and explicit capability migrations. Acquisition checks

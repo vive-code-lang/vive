@@ -12,9 +12,11 @@ Rust compiler-thread setting and first failures remain recorded; default-stack
 compilation is still open in #304. These results are functional evidence, not
 source-cost, runtime-speed or deployment-size acceptance.
 
-Next compose count loops with ordinary synchronous resource custody. Freeze
-independent candidate/while sources, observable endpoint and cleanup histories,
-and genuine custody/profile refusals before changing admission. Keep exact entry
+Next compose count loops with ordinary synchronous resource custody. The
+[preregistered R1 contract](tests/resources/count-iteration/CONTRACT.md) binds
+69 intended histories / 36 refusals at `7a9aa1b85`, with separate preheader
+6-history / 6-refusal and representation 4-case cohorts. All are unrun. Check
+the actual existing while/provider/API prerequisites before changing admission. Keep exact entry
 custody across continuing endpoints/backedges/break/continue, separate terminal
 function returns from zero-trip exits, and check transitive acquiring helpers
 inside active loops even when the entry owner tuple is empty. Preregister safe
