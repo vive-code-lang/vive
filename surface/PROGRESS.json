@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "Source-ordering-main-cohort-passes-indexed-accessor-receiver-next",
-    "summary": "The Surface-owned ordering policy passes its guarded first36 cohort through actual Core/Reference/native Rust. Both requested modes generate identical Rust. Indexed accessor entry-boundary, controlled-provider, ordinary-error, misuse and complete cost gates remain separate and open.",
+    "status": "Source-ordering-and-indexed-accessors-pass-controls-next",
+    "summary": "The Source-owned ordering policy and separate indexed wrappers pass guarded Core/Reference/native cohorts. Controlled domain/error providers and asymmetric same-kind role cases are frozen but unrun; remaining misuse and complete costs stay open.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Review and commit the separately owned indexed accessor receiver, then execute16 frozen Source wrapper literals and one physical-u64/Count entry boundary through Core/Reference/native using fresh matching tools.",
-      "Qualify the separately frozen eight domain/short-circuit and six ordinary-error substitutions plus misuse and admitted wrong-policy controls.",
-      "Compare complete matched source/provider/prototype/setup/generated/runtime and failure-inclusive task costs. Evaluate generated checked projections and reusable typed error handling only through independent contracts and measurements."
+      "Review and commit the controlled-provider receiver, then execute the frozen14 domain/short-circuit/ordinary-error histories with one body substitution plus a recorded import rebase.",
+      "Qualify six asymmetric scalar-role histories and admitted argument-permutation counterexamples separately; preserve previously qualified counts.",
+      "Complete remaining misuse and fair whole-source/provider/setup/generated/runtime/failure-inclusive agent costs. Compare checked generated projections and reusable error handling before changing syntax."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2957,9 +2957,58 @@
           "observer_revision": "58bdb7894",
           "Source_checks": "passed; whole and all six selected APIs match authored contracts",
           "observer_tests": "nine text-only groups pass ordinary and optimized Python",
-          "actual_runtime": "unrun;16 literals and one separate Count entry boundary",
+          "actual_runtime": "Qualified16 literals plus one distinct Count entry boundary; see separate accessor_qualification receipt",
           "other_controls": "eight controlled-provider and six ordinary-error cases plus misuse remain unrun"
-        }
+        },
+        "accessor_qualification": {
+          "status": "passed-Source-accessor16-and-entry-boundary",
+          "source_revision": "0cd23c789b9da8266fca8a54aeb3d4a3a2a98494",
+          "core_tools_built_from": "ae02a6b37a2044fac9e9e567afbd9dc7e98c7e5e",
+          "coverage": {
+            "commands": 167,
+            "source_programs": 1,
+            "source_checks": 1,
+            "selected_apis": 6,
+            "full_apis": 1,
+            "contexts": 1,
+            "provider_admissions": 1,
+            "provider_snapshots": 2,
+            "core_units": 12,
+            "core_admissions": 12,
+            "unit_snapshots": 12,
+            "Reference_observations": 34,
+            "rust_exports": 12,
+            "rust_builds": 24,
+            "native_observations": 68
+          },
+          "git_guards": 705,
+          "recovered_allocated_bytes": 89505792,
+          "remaining_owned_binaries": 0,
+          "identical_generated_rust_by_wrapper": {
+            "read_order_count": true,
+            "read_index_count": true,
+            "read_order_path_length": false,
+            "compare_names": false,
+            "read_order_desc": false,
+            "read_index_desc": false
+          },
+          "independent_review": "Astra compared raw words, selected inputs/UTF-8/scalars, API/context, checked masks, native signatures, call paths and cleanup without rerunning compilers. No blocker for this finite cohort; source inspection of guard order is not an independent call trace.",
+          "summary": "docs/research/results/host-source-accessors/summary.json",
+          "synthetic_orchestration_groups": 12,
+          "actual_receipt_groups": 3,
+          "observer_groups": 9
+        },
+        "controlled_packet": {
+          "revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f",
+          "histories": 14,
+          "status": "frozen informed data; receiver under construction, no fixtures executed"
+        },
+        "role_packet": {
+          "revision": "b797eb3703cc7da7f954e6768930aa1f5181b4c2",
+          "histories": 6,
+          "status": "frozen informed asymmetric index data; receiver unrun"
+        },
+        "remaining": "Controlled8/ordinaryerror6, asymmetric role6, remaining binding/direct-Core boundary misuse, admitted wrong-policy controls and complete matched costs. No general host theorem, token gate or performance result."
       }
     }
   },

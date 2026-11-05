@@ -132,7 +132,27 @@ no-copy, getter-purity, lifetime, native-refinement or performance theorem.
 The separate [wrapper controls](accessor-source-plan.json), frozen at
 `8151c0633`, map the 16 accessor cases and full-word entry boundary to
 [public callers](accessor-wrappers.vive). Whole and all six selected APIs match
-the authored contracts. Indexed calls, ordinary errors, domain/short-circuit
-controls, mutations and complete costs still require their separate campaigns.
+the authored contracts. The [guarded indexed-wrapper receipt](../../../../docs/research/results/host-source-accessors/summary.json)
+at `0cd23c789`, using actual tools `ae02a6b37`, passes all 16 literals and
+the separate physical-u64/Count entry boundary. Twelve Core clients yield
+34 Reference and 68 O0/O3 native observations across 24 sequential builds,
+167 actors and 705 ordered Git guards. Valid zero/false, five nullary read
+errors and the entry trap retain distinct public results. Two of the six
+inline/shared Rust pairs are identical; these remain requested modes of the
+same frontend and wrappers.
+
+All 24 executables are retired, recovering 89,505,792 allocated bytes. Twelve
+synthetic/orchestration and three actual-receipt groups pass normal/-O, alongside
+nine input-only observer groups. An independent raw/literal/input/API/ABI audit
+found no blocker for this scope. Source inspection places the entry guard
+before the call; this is not an independent getter-call trace.
+
+The [controlled-provider packet](controlled-source-plan.json) freezes eight
+domain/short-circuit and six ordinary-error substitutions. Its receiver is
+being prepared; no fixtures have executed. The [asymmetric role packet](accessor-role-plan.json)
+adds six unrun cases because the earlier small inputs cannot distinguish every
+same-kind index permutation. Remaining misuse checks, admitted wrong-policy
+controls and complete costs also remain open. Preserve original cohort counts
+when adding these cases.
 No source/compiler syntax changed. The [component cost diagnostic](../../../RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 records the extra provider authoring cost before any efficiency comparison.

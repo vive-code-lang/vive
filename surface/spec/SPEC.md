@@ -60,8 +60,10 @@ target product preservation and separate ABI/behavior mutation controls pass.
 The [Source-owned ordering policy](../tests/host-ordering/algorithm/CONTRACT.md)
 also passes its first 36 histories through 72 Reference and 144 native
 observations using six transparent accessors. Both emission requests produce
-identical Rust; this is one implementation. Separate indexed accessor,
-controlled-error/domain, misuse, backend-extension and complete cost gates
+identical Rust; this is one implementation. A separate six-wrapper cohort passes
+16 literals plus a Count entry boundary through 34 Reference/68 native
+observations. Controlled-error/domain, asymmetric argument-role, remaining
+misuse, backend-extension and complete cost gates
 remain open; four earlier admitted cases have admission-only evidence. Parsing or checking
 does not grant construction, field access or native target authority. The
 [frozen trial and baseline](../tests/host-ordering/README.md) remain distinct from

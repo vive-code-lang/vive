@@ -81,8 +81,11 @@ frozen with 36 preserved policy cases, 16 accessor literals and separate domain,
 error and misuse controls. The development Source client and six transparent
 accessors now pass the guarded first-36 cohort with 72 Reference/144 native
 observations, four builds, 167 actors and 699 guards. Both requested modes
-produce identical Rust. Indexed accessor and separate domain/error/misuse
-cohorts remain open. The [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
+produce identical Rust. Six indexed wrappers pass 16 literals plus a Count
+entry boundary through 34 Reference/68 native observations and 24 builds.
+The next frozen packets cover 14 controlled-provider domain/error histories
+and six asymmetric scalar-role cases; their receivers/campaigns and remaining
+misuse and cost gates remain open. The [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 make the handwritten boundary cost visible. Evaluate generated checked scalar
 projections and reusable ordinary-error handling after qualification, preserving
 guards, failure distinctions and complete costs. No syntax choice is made by
