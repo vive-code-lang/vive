@@ -214,3 +214,29 @@ this 43/94-token pair, any common context above eight tokens removes the isolate
 2× ratio. This arithmetic is a limitation of this development fragment, not a
 forecast for larger tasks. Continue useful-client and repair-cost work rather
 than hiding shared context or weakening resource obligations to improve the ratio.
+
+
+## Qualified private projection diagnostic
+
+The [complete two-getter control](tests/projection-catalog/accounting/README.md)
+qualifies group Source, exact prototypes and compact informed Core before
+counting. A fresh joint replay preserves 23 frozen histories through
+115 Reference/230 native observations. All three runtime/tool/control archives,
+executed validators and the source scope are bound to exact Git objects before
+the pinned tokenizer loads. Independent raw and direct tiktoken audits agree.
+
+Group Source uses 157/159 root tokens, explicit Source 166/170 and Core 251/252
+(cl100k/o200k). Complete root/provider/host totals are 1,093/1,096,
+1,102/1,107 and 1,187/1,189 respectively. Both local and complete 2× flags are
+false. Common provider/host cost is 936/937, so even an empty Source client
+cannot reach 2× under that unchanged setup. The group saves only 9/11 tokens
+over exact prototypes; useful syntax and identical G/E emitted products do not
+establish an aggregate efficiency win.
+
+This is a different job from the full-ordering A3 negative result. Neither
+replaces the representative corpus or failure-inclusive whole-agent gate.
+Language-source totals omit compiler products, host binding/observer code,
+teaching, retrieval, requests and repairs; actual distinct reuse remains
+unmeasured. Prioritize abstractions that remove useful application plumbing
+and unnecessary required context, with equally factored Core controls and
+independent semantics frozen before implementation.

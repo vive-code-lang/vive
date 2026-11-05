@@ -4,6 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
+is implemented and independently qualified. Fresh Source/explicit/Core controls
+pass 115 Reference/230 native observations over 23 histories. Group Source costs
+157/159 root tokens and 1,093/1,096 with common provider/host files, versus
+compact Core 251/252 and 1,187/1,189. This small diagnostic misses 2×; the older
+full-ordering A3 complete-scope loss remains unchanged. Signature reuse removes
+9/11 tokens against exact prototypes, with identical emitted products.
+
+Prioritize useful body-level composition and necessary-context reduction next,
+with independent contracts before code. Price real distinct tasks and equal
+Core factoring. Keep public adapters and incoming-word projection policies as
+separate candidates, without assuming tiny declaration savings establish the
+aggregate or whole-agent target. All resource/concurrency/traversal obligations
+and their explicit host/driver trust boundaries remain in force.
+
 The [Source helper-window extension](tests/libraries/borrowed-bytes/helpers/README.md)
 now composes call-local read-only windows through ordinary helper bodies using
 existing Core procedure frames. It has independent preimplementation outcomes,
@@ -16,7 +31,7 @@ General values/collections, resource/concurrency, host/traversal and held-out
 whole-agent gates remain open. The detailed receipt index preserves separate
 source/tool pins and later informed controls.
 
-The latest bounded connector is [read-only word spans](../docs/research/readonly-word-spans.md),
+An earlier bounded connector is [read-only word spans](../docs/research/readonly-word-spans.md),
 tracked by #303. Core already provides `read_at`, `count_words` and `retry_cap`;
 the initial proposal forwards one whole synchronous root without stored,
 mutable or escaping views. Its raw unsigned-64 carrier is an existing ABI
@@ -138,9 +153,13 @@ were retired. No Core instruction, ABI or review-pin change is required.
 The two frozen public-tool histories now pass 21 actors/125 guards at Source
 `a329020d1` with actual Core build `e69828444`: stale provider-comment refusal
 and whole-graph resource-mixture refusal. Broader editor/context checks remain
-separate. Next qualify the compact handwritten Core control and ten extra
-boundary histories frozen at `ad03ecaa8`, then count complete actual files
-against the explicit declaration form and the equally factored Core control.
+separate. The informed handwritten Core control and ten extra boundary histories
+frozen at `ad03ecaa8` now pass the joint 115 Reference/230 native gate. Qualified
+five-file accounting at `69e0ffde0` is independently recounted: group 157/159,
+explicit 166/170 and Core 251/252 root; complete group 1,093/1,096 versus
+Core 1,187/1,189. See the [exact scopes](tests/projection-catalog/accounting/README.md).
+No local 2× or whole-agent gate passes. Continue useful composition and
+necessary-context work before widening the private signature profile.
 Do not extrapolate isolated declaration savings to the full policy, add hidden
 setup, or relabel the predecessor negative scope. Incoming word policies,
 public adapters and generated getter bodies require separate contracts and

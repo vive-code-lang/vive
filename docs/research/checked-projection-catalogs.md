@@ -8,8 +8,12 @@ as [S-CATALOG-001](../../surface/tests/projection-catalog/README.md): 13 frozen
 histories pass 52 Reference/104 native observations at matching source/Core tools
 `7856338a35da40cf8fd55fe1b848b29c2759f520`. The two frozen public-tool histories
 separately pass 21 actors/125 guards. Broader editor/context qualification and
-complete costs remain open. Broader projection forms below stay proposals;
-no speed, token-saving or backend commitment follows from the finite replay.
+whole-agent costs remain open. A fresh 23-history G/E/K control now passes
+115 Reference/230 native observations. Its [qualified exact counts](../../surface/tests/projection-catalog/accounting/README.md)
+are group 157/159 root and 1,093/1,096 complete versus compact Core 251/252 and
+1,187/1,189, below 2×. Group reuse saves 9/11 tokens over explicit prototypes.
+Broader projection forms below stay proposals; no aggregate efficiency, speed
+or backend commitment follows from this small diagnostic.
 
 Source review: `2e32be4ddd3533cb0b05dd11f57c64021ea4e85d`, specifically
 `surface/compiler/{host_schemas,core_calls,host_views,modules}.py` and the

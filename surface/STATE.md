@@ -56,19 +56,32 @@ or Reference code runs. Nine synthetic and three retained tool groups pass
 normal and optimized Python. Broader editor/context qualification stays open.
 
 No source/HEAD guard is active. Root owns the released files, archives, paired
-readers and publication. Informed accounting packet `ad03ecaa8` freezes a compact
-handwritten Core control and ten extra boundary histories before qualification
-or counting. Reader checks pass 132 guide layouts and 85 exact downloads plus
-16 paired-spec layouts; the atlas has 491 pages and 87,271 local links. Linked
-Surface examples now remain available locally. These are selected Chromium and
-static checks, not a complete accessibility or cross-engine audit. Next qualify
-the control and all extra Source/control histories, then price complete files
-with equal setup/factoring. Preserve the previous negative result and broader
-resource/concurrency/whole-agent gates.
+readers and publication. Informed accounting packet `ad03ecaa8` precedes
+the fresh joint G/E/K replay at Source `eff5a75c2` / actual Core `22e66a487`:
+585 actors/2,398 guards, 40 units, 115 Reference/230 native observations and
+80 Rust builds over 23 histories. All eighty binaries were retired after their
+consumers, reclaiming 298,651,648 allocated bytes. Independent raw audit found
+no finite-scope blocker; the original thirteen cases overlap the first cohort.
+
+All three receipts/validator objects are bound at `16b62331e`. The accountant
+at `69e0ffde0` passes real validator APIs before loading tiktoken 0.12.0. Its
+private preflight caught a required frozen-contract argument and released no
+counts before repair. Fourteen synthetic groups plus the real three-validator
+integration pass normal/-O. Exact counts independently match: G 157/159, E 166/170,
+K 251/252 root; complete G 1,093/1,096, E 1,102/1,107, K 1,187/1,189. Five exact
+inputs and failure-stage provenance are retained. No local 2× or whole-agent
+gate passes. [Cost guide and exact receipts](tests/projection-catalog/accounting/README.md)
+
+Current reader checks pass 138 guide/16 spec layouts, 88 exact downloads and
+492 pages/87,457 local links. Linked Surface examples work locally. These are
+selected Chromium/static checks, not complete accessibility or cross-engine
+coverage. Continue useful body-level composition and required
+context work, with independently frozen semantics and equally factored Core.
+Keep broader resource/concurrency/traversal and whole-agent gates open.
 
 ## Measured predecessor: boundary-contract duplication
 
-Published main `342ba32bf` has verified board receipt `1567904553511428216`.
+Published main `22e66a487` has verified board receipt `1567922359342735473`.
 It includes the reviewed accountant and exact controlled raw/binding at
 `d17f4e96f`. Both behavior gates passed and independently audited:
 

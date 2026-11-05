@@ -2273,8 +2273,12 @@ in group and explicit-prototype forms: 52 Reference/104 native observations,
 The two frozen public-tool histories separately pass 21 actors/125 guards at
 Source `a329020d1` and actual Core build `e69828444`: provider-comment stale
 edit refusal without Source changes, and unreachable imported-resource refusal.
-Broader tool/edit checks, observed getter traces and complete cost measurement
-remain separate; these finite observations establish no universal native theorem.
+A separate [fresh G/E/K trial](../tests/projection-catalog/accounting/README.md)
+passes 115 Reference/230 native observations over 23 histories at Source
+`eff5a75c2` / actual Core `22e66a487`. Qualified complete-file source counts
+remain below the minimum 2× target. Broader editor/context, observed getter
+traces and whole-agent gates stay open; these finite observations establish no
+universal native theorem.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

@@ -679,12 +679,13 @@
         "cases": "surface/tests/projection-catalog/cases.json",
         "refusals": "surface/tests/projection-catalog/rejections.json",
         "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
-        "status": "frontend-finite-runtime-and-two-tool-histories-qualified-costs-open",
+        "status": "finite-runtime-tools-and-source-counts-qualified-2x-open",
         "scope": "Private contextual core {names}->Outcome groups; exact nonempty bare-name selection; one checked retained val host-record input and one fresh success-only ordinary word output; explicit Source scalar Ok/Err contract and all payload guards.",
-        "qualification": "At matching source/Core tools 7856338a35da40cf8fd55fe1b848b29c2759f520: 13 frozen literals in group and exact-prototype forms; 373 actors / 1,545 guards, 28 units, 52 Reference / 104 native observations and 56 Rust builds; all outputs retired. Independent raw audit found no finite-scope blocker. Separate full Python suite (1,551 tests) and focused synthetic controls pass. Two separate frozen public-tool histories pass 21 actors / 125 guards at Source a329020d1 and actual Core build e69828444. Broader editor/context and complete cost gates remain open; no universal native theorem.",
+        "qualification": "Own 13-history replay at matching 7856338a35 source/tools: 373 actors / 1,545 guards, 52 Reference / 104 native observations, 56 builds. Two separate tool histories at Source a329 / actual Core e698 pass 21 actors / 125 guards. Fresh G/E/K23 at Source eff5 / actual Core 22e66 passes 115 Reference / 230 native observations and 80 builds; all outputs retired. Independent raw/count audits agree. Group costs 157/159 root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189; this small diagnostic misses 2x. Broader editor/context, traces and whole-agent gates stay open; no universal native theorem.",
         "core_compatibility": "Existing checked public declarations, complete hostView schemas, retained val masks, calls, guarded words and outcome tags; no Core instruction, code, ABI, grant, theorem or reviewed399b925 source-pin change.",
         "limits": "No public groups, member aliases/qualification/wildcards, generic selection, scalar inputs, additional roots/results, error payloads, origins, field syntax or host construction. Metadata does not prove getter meaning, purity or snapshot stability; existing module/profile/target restrictions remain.",
-        "evidence": "docs/research/results/surface-projection-catalog/summary.json"
+        "evidence": "docs/research/results/surface-projection-catalog/summary.json",
+        "cost_guide": "surface/tests/projection-catalog/accounting/README.md"
       }
     },
     {

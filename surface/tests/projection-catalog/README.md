@@ -120,13 +120,26 @@ add native observations to the table. Getter call traces, broader binding shapes
 generated field accessors, complete source costs and failure-inclusive whole-agent
 costs remain open.
 
-The [next accounting contract](accounting/PLAN.md) and its informed handwritten
-Core control are frozen at `ad03ecaa8`; their extra boundary histories and cost
-measurements remain unrun.
+The [fresh joint control and source costs](accounting/README.md) now qualify
+the informed handwritten Core dispatcher and all ten additional boundary
+histories frozen at `ad03ecaa8`. At Source `eff5a75c2` / actual Core `22e66a487`,
+the group/explicit forms in both styles plus manual Core pass 115 Reference/230
+native observations (585 actors/2,398 guards). All eighty executable outputs
+were retired. These histories overlap the first replay; do not sum case counts
+as distinct tasks. Independent raw review found no finite-scope blocker.
+
+After all three exact receipts were bound, the counter at `69e0ffde0` measured
+group Source 157/159 root tokens and 1,093/1,096 with P/H, versus compact Core
+251/252 and 1,187/1,189. Pairs are cl100k/o200k. Independent recount agrees.
+The group saves only 9/11 tokens against exact prototypes; both comparisons
+remain below 2×. Broader editor/context, real reuse and whole-agent gates stay
+open. The [exact counts](../../../docs/research/results/surface-projection-catalog/source-counts.json)
+keep all five actual files and excluded costs explicit.
 
 The [predecessor complete token scope](../host-ordering/algorithm/ablation/README.md)
 is still negative: compact A3 costs 1,541/1,558 tokens versus Core's
-1,466/1,471. This feature has no new efficiency, timing or binary-size claim.
+1,466/1,471. That is a different job from this two-getter diagnostic. The new
+counts establish no aggregate efficiency, timing or binary-size result.
 Charge every actual declaration, provider, host, import and setup file before
 claiming a gain, and permit equally compact Core factoring.
 

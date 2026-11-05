@@ -33,8 +33,13 @@ replay at `7856338a35da40cf8fd55fe1b848b29c2759f520` passes 373 actors and
 208,994,304 allocated bytes. The two frozen public-tool histories also pass
 21 actors/125 guards at Source `a329020d1` and actual Core build `e69828444`,
 with stale-comment and unreachable-import refusals separated from execution.
-Broader tool/edit qualification and cost measurement remain separate; earlier
-host/ablation receipts are not relabeled as evidence for this declaration form. [Receipt guide](../../surface/tests/projection-catalog/README.md)
+A fresh G/E/K control trial at Source `eff5a75c2` / actual Core `22e66a487` passes
+115 Reference/230 native observations over 23 histories; all eighty Rust outputs
+are retired. Exact source counts after three bound receipts are group 157/159
+root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189. Independent
+raw/count audits agree; this small job misses 2× and does not replace the older
+negative full-ordering scope. Broader editor/context and whole-agent gates remain
+open; earlier host/ablation receipts are not relabeled as new qualification. [Receipt guide](../../surface/tests/projection-catalog/README.md)
 
 ## 0.1-draft.86 - bounded refutable scalar bindings
 

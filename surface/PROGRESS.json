@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "projection-runtime-and-frozen-tools-pass-control-next",
-    "summary": "Private projection groups pass 52 Reference / 104 native observations at matching 7856338a35 source/tools. Separate frozen tools pass 21 actors / 125 guards at Source a329020d1 / Core e69828444. All Rust outputs retired. Paired D87/C98 preserves Core ABI/review399; compact Core-control and complete cost qualification remain next.",
+    "status": "projection-joint-and-source-counts-pass-2x-open",
+    "summary": "Fresh G/E/K23 passes 115 Reference / 230 native observations at Source eff5 / actual Core 22e66. Exact gated source counts: group 157/159 root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189, below 2x. All 80 new Rust outputs retired. Broader whole-agent target open; prioritize useful composition and required context.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,25 +317,25 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish independent tool audit, paired readers and publication with verified push broadcast.",
-      "Qualify the informed compact Core dispatcher and ten extra Source/control histories frozen at ad03ecaa8 before loading a tokenizer.",
-      "Price complete actual files with equal provider/host setup and factoring; preserve negative predecessor results and broader resource/concurrency/whole-agent gates."
+      "Validate and publish exact joint/control/source-count guides and paired readers with verified push receipt.",
+      "Freeze one useful body-level or scoped-composition contract before implementation; retain explicit domains, errors, guards and complete costs.",
+      "Prepare actual distinct-task/context evaluation and preserve the old full-ordering negative result, all resource/concurrency/traversal obligations and the minimum2x whole-agent gate."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "342ba32bf1c711b93006332636a0306311fa4dec",
+    "published_checkpoint": "22e66a487fd52793bab22f7f565afc87662860cc",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
     "qualified_source_and_tools": "9a6597e58efe0f5abe4256c3f3ce399c15c66a6f",
     "reader_validation": {
-      "git_base": "cdf2b6c85fba8f03fa77ec177ae49c98a079b092",
-      "guide_layouts": 132,
-      "exact_downloads": 85,
+      "git_base": "7b573c3fed764620feea97012c6224889a0ef1f6",
+      "guide_layouts": 138,
+      "exact_downloads": 88,
       "paired_spec_layouts": 16,
-      "atlas_pages": 491,
-      "local_links": 87271,
-      "limits": "Selected Chromium light/dark mobile/tablet/desktop, reader/motion/offline/keyboard flows and exact downloads; static paths and selected contrast, not complete accessibility or cross-engine coverage."
+      "atlas_pages": 492,
+      "local_links": 87457,
+      "limits": "Selected Chromium light/dark mobile/tablet/desktop and reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage."
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3319,12 +3319,12 @@
       }
     },
     "projection_catalog_trial": {
-      "status": "finite-runtime-and-two-tool-histories-qualified-costs-open",
+      "status": "finite-runtime-tools-and-source-counts-qualified-2x-open",
       "freeze": "9bdabd7ed6c9713dd8d4bb913df891afc35eacac",
       "guide": "surface/tests/projection-catalog/README.md",
       "unit_and_Source_groups": 14,
       "actual_development_check_API": "Actual Source check/API development pilot with uncommitted Source; superseded for runtime qualification by the separately guarded 7856338a35 replay.",
-      "next": "Qualify frozen informed Core control and extra Source/control boundaries, then complete file costs; no efficiency or native theorem claim.",
+      "next": "Prioritize useful body-level composition and necessary-context reduction; broader projection policies require separate contracts and costs.",
       "python_regressions": {
         "status": "passed",
         "tests": 1551
@@ -3359,16 +3359,65 @@
       "accounting_contract": {
         "freeze": "ad03ecaa8",
         "guide": "surface/tests/projection-catalog/accounting/PLAN.md",
-        "status": "authored-control-and-extra-boundaries-unqualified-uncounted"
+        "status": "qualified-and-counted-small-diagnostic-below-2x"
       },
       "reader_validation": {
-        "git_base": "cdf2b6c85fba8f03fa77ec177ae49c98a079b092",
-        "guide_layouts": 132,
-        "exact_downloads": 85,
+        "git_base": "7b573c3fed764620feea97012c6224889a0ef1f6",
+        "guide_layouts": 138,
+        "exact_downloads": 88,
         "paired_spec_layouts": 16,
-        "atlas_pages": 491,
-        "local_links": 87271,
-        "limits": "Selected Chromium light/dark mobile/tablet/desktop, reader/motion/offline/keyboard flows and exact downloads; static paths and selected contrast, not complete accessibility or cross-engine coverage."
+        "atlas_pages": 492,
+        "local_links": 87457,
+        "limits": "Selected Chromium light/dark mobile/tablet/desktop and reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage."
+      },
+      "joint_qualification": {
+        "source_revision": "eff5a75c22cddb689aba38447f604b2ad2cfe31c",
+        "actual_core_build": "22e66a487fd52793bab22f7f565afc87662860cc",
+        "actors": 585,
+        "Git_guards": 2398,
+        "units": 40,
+        "Reference": 115,
+        "native": 230,
+        "builds": 80,
+        "recovered_allocated_bytes": 298651648,
+        "remaining_outputs": [],
+        "review": "Independent full literal/stream/closure/API/ABI/observer/artifact/map/guard/cleanup audit passes finite scope."
+      },
+      "accounting": {
+        "source_revision": "69e0ffde0e618b66bb7de8ca780a983abdc3e2a5",
+        "binding_revision": "16b62331e92af28161db4fa813f453580173c609",
+        "record": "docs/research/results/surface-projection-catalog/source-counts.json",
+        "guide": "surface/tests/projection-catalog/accounting/README.md",
+        "root": {
+          "G": [
+            157,
+            159
+          ],
+          "E": [
+            166,
+            170
+          ],
+          "K": [
+            251,
+            252
+          ]
+        },
+        "complete_loaded": {
+          "G": [
+            1093,
+            1096
+          ],
+          "E": [
+            1102,
+            1107
+          ],
+          "K": [
+            1187,
+            1189
+          ]
+        },
+        "target": "unmet-in-small-diagnostic",
+        "review": "Independent direct tiktoken 0.12 recount verifies five Git UTF-8 files, sixteen fractions, eight flags, two ceilings and retained bytes; no scope blocker. Different task from the previous full-ordering A3 loss."
       }
     }
   },
