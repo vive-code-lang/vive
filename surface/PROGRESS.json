@@ -46,7 +46,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
+  "reviewed_core_revision": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -224,7 +224,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes, bounded named-word and read-only byte Core calls, and bounded experimental synchronous owner/cleanup connectors; one explicit incoming byte root with whole-root helpers and Core call windows; broader S0/resources/concurrency/mutable-or-escaping-host-views/traversal pending",
-    "reviewed_core_revision": "519933ba89830c9c428f4ff6e5cf67a7a9675f9e",
+    "reviewed_core_revision": "4f3123a1fca496732547c0f283c8ba7db902e6f7",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "helper-window-implementation-pending-Core-and-runtime-qualification",
-    "summary": "S1 models andexisting retained-owner integration qualified. Normal helper windows are implemented locally using checked procedure frames;17component groups pass. Full Core/runtime/tool/edit qualification remains pending andthe feature is not yet published.",
+    "status": "word-span-implementation-pending-full-flow-qualification",
+    "summary": "Normal whole-root Words is implemented locally. The72-job Source candidate and all1152 Python tests passed at the pre-borrow-lowering source pin. Incoming Core3599b2de7 is integrated; fresh combined admission/runtime,host,editor and mutation qualification remain open.",
     "paths": [
       "tests/value_contracts/",
       "tests/test_pinning_contracts.py",
@@ -307,13 +307,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Rebuild matching Core tools after paired editorial update,run helper-window candidate admission,then independent Reference/native andordering/mutation/edit gates before publishing normal admission.",
-      "Coordinate Core inventory of semantic preserves checks,existing native promotion and current publication code before selecting a useful pilot;#205 is a candidate,not mandatory priority.",
-      "Continue qualified Surface authoring/tooling work and prepare actual held-out tasks only after their capabilities/graders qualify;minimum2x and improvement beyond it remain open."
+      "Build the integrated Core tools and replay the frozen Source candidate,Reference/native values and effects,physical host boundary,editors/freshness and admitted counterexamples. Preserve all failed receiver attempts.",
+      "Publish focused reviewed commits with verified board receipts,then continue broader Surface values/collections and general resource composition. Whole-agent minimum2x remains unmeasured."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "3ad0e5f1b0e73ad9507f66727d0e2695aef5b8de",
+    "published_checkpoint": "1b94243e446a409ee34310c0eafe6717157b4063",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2467,7 +2466,7 @@
     },
     "readonly_word_spans": {
       "issue": 303,
-      "status": "implemented-locally-pending-qualified-candidate",
+      "status": "implemented-locally-requalifying-incoming-Core",
       "proposal": "docs/research/readonly-word-spans.md",
       "contract": "surface/tests/libraries/word-spans/CONTRACT.md",
       "behavior_freeze": "2d46327e5",
@@ -2481,7 +2480,7 @@
       "carrier": "existing Core readonly unsigned64 word span;whole-root-only first",
       "source_scalar_upper_limit": 4294967295,
       "observation_projection": "surface/tests/libraries/word-spans/observation-corrections.json",
-      "next": "Commit coherent Source implementation/specs/tests;qualify frozen actualSourcecandidate through publicCoreadmission,thenReference/native/effects/host/editor/freshness and admittedmutants.",
+      "next": "Fresh integrated tool build and all full-flow gates. Failed runtime01 rejected the authored provider mask before execution; explicit correction c93018c91 preserves values/traces. Failed runtime02 stopped at imported Fault name projection after64Reference/384native;26d7386e9 binds exact text to checked source anchors. Neither partial run is release qualification.",
       "limits": "No narrower input-element promise,entryscan,hostcertification,generic/resource/loan/sourcewindow profile,performance or minimum2x claim.",
       "core_observation_source": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
       "core_reference_observations": 43,
@@ -2504,7 +2503,16 @@
       "baseline_commands": 288,
       "core_binding_implementation": "a2fb6c2a6",
       "source_component_groups": 4,
-      "paired_contract_revision": 92
+      "paired_contract_revision": 92,
+      "implementation": "07f7fd7ed",
+      "candidate_source": "07f7fd7ed",
+      "candidate_jobs": 72,
+      "candidate_core_admissions": 82,
+      "candidate_raw_controls": 23,
+      "candidate_commands": 357,
+      "full_python_tests": 1152,
+      "additional_holdout_groups": 2,
+      "incoming_core": "3599b2de763b4cc3128f89cf1895a9ef890e9344"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
