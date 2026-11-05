@@ -1,0 +1,51 @@
+{
+  "status": "passed-bounded-Source-host-mutation-controls",
+  "source_revision": "c4f4867b724813d02050d36b4a0f11a5ea9c439d",
+  "core_tools_built_from": "15e1c040f5ea4b4efc5a3e13b2aa172a73b0669e",
+  "raw": "mutations.json.gz",
+  "receiver": "surface/tests/host-ordering/run_source_mutations.py",
+  "validator": "surface/tests/host-ordering/source_mutation_evidence.py",
+  "frozen_plan": "surface/tests/host-ordering/mutations-plan.json",
+  "dependency_review": "surface/tests/host-ordering/mutations-dependency-review.json",
+  "coverage": {
+    "source_programs": 7,
+    "source_checks": 7,
+    "source_apis": 7,
+    "original_core_admissions": 14,
+    "provider_admissions": 2,
+    "provider_snapshots": 4,
+    "admitted_abi_controls": 4,
+    "admitted_semantic_mutants": 10,
+    "total_core_admissions": 28,
+    "nominal_refusals": 2,
+    "original_rust_exports": 10,
+    "mutant_rust_exports": 10,
+    "rust_builds": 10,
+    "reference_observations": 14,
+    "native_observations": 14,
+    "changed_witnesses_per_backend": 10,
+    "unchanged_siblings_per_backend": 4,
+    "commands": 149
+  },
+  "git_guards": 218,
+  "validated": {
+    "original_core_admissions": 14,
+    "admitted_abi_controls": 4,
+    "admitted_semantic_mutants": 10,
+    "nominal_refusals": 2,
+    "reference_observations": 14,
+    "native_observations": 14,
+    "original_exports": 10,
+    "mutant_exports": 10,
+    "rust_builds": 10,
+    "commands": 149
+  },
+  "environment": {
+    "VIVE_LOOP_PROFILE": null,
+    "historical_VIVE_LOOP_PROFILE": "unrecorded",
+    "child_RUSTUP_AUTO_INSTALL": "0"
+  },
+  "recovered_allocated_bytes": 37003264,
+  "remaining_owned_binaries": 0,
+  "limits": "Frozen finite wrong-translation controls. Four ABI controls stop before execution; two nominal refusals are not behavioral detections. Only ten semantic mutants execute in Reference/O3 Rust. Trusted input/allocator observers are reused. Historical VIVE_LOOP_PROFILE is unknown. No universal purity/lifetime/no-copy, independent compiler, token-cost or performance claim."
+}
