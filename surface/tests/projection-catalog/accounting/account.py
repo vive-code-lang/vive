@@ -5,7 +5,11 @@ from copy import deepcopy
 from fractions import Fraction
 from importlib import import_module, metadata
 from pathlib import Path
+import json
+import os
+import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
@@ -76,7 +80,34 @@ def inputs():
     return files, origins
 
 
-def qualify(spec):
+def replay_validator(module_name, validator_path, sources, receipt):
+    """Execute only the bound Python files, with Git available for frozen contract reads."""
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        for leaf, raw in sources.items():
+            target = root / relative(leaf)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+        bootstrap = (
+            'import importlib,json,sys\nfrom pathlib import Path\n'
+            'sys.path.insert(0, sys.argv[1])\n'
+            'validator = importlib.import_module(sys.argv[2])\n'
+            'if Path(validator.__file__).resolve() != Path(sys.argv[3]): raise ValueError("wrong validator origin")\n'
+            'print(json.dumps(validator.validate_report(json.load(sys.stdin), validator.contracts())))'
+        )
+        optimization = ['-' + 'O' * sys.flags.optimize] if sys.flags.optimize else []
+        result = subprocess.run(
+            [sys.executable, '-I', '-S', '-B', *optimization, '-c', bootstrap, str(root),
+             module_name, str(root / validator_path)],
+            cwd=root, env={**os.environ, 'GIT_DIR': git('rev-parse', '--absolute-git-dir').decode().strip(),
+                           'GIT_WORK_TREE': str(root)},
+            input=json.dumps(receipt), capture_output=True, text=True)
+        if result.returncode:
+            raise ValueError(f'frozen {module_name} validation failed: {result.stderr.strip()}')
+        return json.loads(result.stdout)
+
+
+def qualify(spec, *, archived=True):
     guard_imports()
     same(str(Path(shared.__file__).absolute()), str(ROOT / HELPER_PATH), 'shared accountant module origin changed')
     require(type(spec) is str and spec.count(':') == 1, 'use an immutable binding REV:PATH')
@@ -110,13 +141,21 @@ def qualify(spec):
         for key in ('source_revision', 'core_tools_built_from'):
             same(receipt[key], row[key], 'wrong gate execution pin')
         same(receipt['source_objects'][validator_path], validator_blob, 'validator was not executed')
-        same(shared.read_regular(ROOT / validator_path), validator_raw, 'current validator differs')
+        if not archived:
+            same(shared.read_regular(ROOT / validator_path), validator_raw, 'current validator differs')
+        sources = {}
         for leaf, blob in receipt['source_objects'].items():
             if leaf.endswith('.py'):
                 actual_blob, actual_raw = frozen_file(source, leaf)
                 same(actual_blob, blob, 'wrong executed Python dependency')
-                same(shared.read_regular(ROOT / leaf), actual_raw, 'current Python dependency differs: ' + leaf)
-                require(git('status', '--porcelain', '--', leaf) == b'', 'dirty Python dependency')
+                if archived:
+                    sources[leaf] = actual_raw
+                else:
+                    same(shared.read_regular(ROOT / leaf), actual_raw, 'current Python dependency differs: ' + leaf)
+                    require(git('status', '--porcelain', '--', leaf) == b'', 'dirty Python dependency')
+        if archived:
+            gates[name] = replay_validator(module_name, validator_path, sources, receipt)
+            continue
         require(git('status', '--porcelain', '--', validator_path) == b'', 'dirty validator')
         guard_imports()
         module = import_module(module_name)

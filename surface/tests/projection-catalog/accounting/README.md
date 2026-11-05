@@ -80,7 +80,11 @@ can establish a gain.
 The [immutable binding](qualification-binding.json), fixed at
 `16b62331e92af28161db4fa813f453580173c609`, identifies all three exact runtime,
 tooling and joint-control archives and their executed validators. The accountant
-validates each full receipt before loading a tokenizer. It verifies imported
+validates each full receipt before loading a tokenizer. For retained receipts,
+it materializes the executed Python files from their bound Git objects and
+runs each validator in an isolated interpreter. Its contract reads use the
+original Git revisions. For an explicit comparison with the live checkout,
+use `qualify(binding, archived=False)`. It verifies imported
 helper origins and source bytes, keeps failed-stage provenance, and retains all
 five counted inputs on success. A real three-validator integration test catches
 API mismatches that a synthetic signature cannot cover.
