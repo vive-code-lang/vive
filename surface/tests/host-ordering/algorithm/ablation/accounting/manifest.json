@@ -1,0 +1,500 @@
+{
+  "format": "ordering-ablation-source-accounting-1",
+  "status": "informed scopes frozen before tokenization; behavior prerequisites incomplete",
+  "provenance": "Exact authored source paths, Git blobs, literal edit designs and module migration informed these scopes. Only Git/file/JSON byte reads were used; no tokenizer, Source compiler, Core/native program or runtime measurement was run for this packet.",
+  "references": {
+    "design": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/manifest.json",
+      "revision": "0a355880db014a350e47f7049003d222ea753e61"
+    },
+    "materialization": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/materialization.json",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589"
+    },
+    "module_api": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/api.json",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7"
+    },
+    "runtime": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/runtime-plan.json",
+      "revision": "0bc7fcf5ae96c3d4a1d44e376cb7b2a1793d62a0"
+    },
+    "prior_accounting": {
+      "path": "surface/tests/host-ordering/algorithm/accounting/manifest.json",
+      "revision": "3e37295bb421822a1f20e6646b646fee4fd5d91a"
+    },
+    "comparison": {
+      "path": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+      "revision": "762f20aafe6bc8f9c7e39c699b4698732a23ef36"
+    }
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "method": "encode_ordinary",
+    "file_boundaries": "Encode each exact complete UTF-8 file independently, then sum counts. Do not concatenate files, minify comments/whitespace, add invented prompt wrappers or omit actual import tokens."
+  },
+  "files": {
+    "L0": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322",
+      "git_blob": "3b64fb246a249e17d4226310d9528b5a84660b29",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1774
+    },
+    "L1": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A1/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "40e3d15f679bafc1f1c8315df73275bc0bdeedfa",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1420
+    },
+    "L0M": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/source.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "8a828427247922351bf37f4405ada9b5d8ea3e19",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1784
+    },
+    "L1M": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/source.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "e18afc7f8f30c970f0d2578434fbfc4a99b56730",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1430
+    },
+    "L2": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "3a2b58dd23251b292615b6b44f864ae665aee523",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1301
+    },
+    "L3": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/source.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "a0795480e7c753710f181d4bb15ce2242fa14c2c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 947
+    },
+    "Q0": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A0M/q.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "c6aa33531a9e54d2c822d23aa1596890e86d8b00",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 10
+    },
+    "Q1": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/module-profile/A1M/q.vive",
+      "revision": "1c79884aefd46ed56a398ca6203871d2bf3a28c7",
+      "git_blob": "c6aa33531a9e54d2c822d23aa1596890e86d8b00",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 10
+    },
+    "W": {
+      "path": "surface/tests/host-ordering/algorithm/accessor-wrappers.vive",
+      "revision": "2d069a776f8e3a7a5f79813207676d929a9eeb8e",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "W2": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A2/host_accessor_wrappers.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "W3": {
+      "path": "surface/tests/host-ordering/algorithm/ablation/candidates/A3/host_accessor_wrappers.vive",
+      "revision": "5ac56474b3dd26e38d08c7a627e6b7e498656589",
+      "git_blob": "11e6279bac3d664dfca5be776da0897507eac43c",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1304
+    },
+    "K": {
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+      "git_blob": "c7ab1c0217aaa9bdeaefcefdc48bcfe76e4be397",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1962
+    },
+    "P": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "git_blob": "11730e8876b479a5a39da7f6915e2cae65519a12",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 2194
+    },
+    "H": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "git_blob": "6eaa57a5b82a1c3b4f488f168ac077842a215f06",
+      "git_mode": "100644",
+      "encoding": "UTF-8",
+      "utf8_bytes": 1677
+    }
+  },
+  "arms": [
+    {
+      "id": "A0",
+      "stratum": "legacy",
+      "root": "L0",
+      "adjacent": []
+    },
+    {
+      "id": "A1",
+      "stratum": "legacy",
+      "root": "L1",
+      "adjacent": []
+    },
+    {
+      "id": "A0M",
+      "stratum": "module",
+      "root": "L0M",
+      "adjacent": [
+        "Q0"
+      ]
+    },
+    {
+      "id": "A1M",
+      "stratum": "module",
+      "root": "L1M",
+      "adjacent": [
+        "Q1"
+      ]
+    },
+    {
+      "id": "A2",
+      "stratum": "module",
+      "root": "L2",
+      "adjacent": [
+        "W2"
+      ]
+    },
+    {
+      "id": "A3",
+      "stratum": "module",
+      "root": "L3",
+      "adjacent": [
+        "W3"
+      ]
+    }
+  ],
+  "equivalence": {
+    "wrapper_copies": {
+      "files": [
+        "W",
+        "W2",
+        "W3"
+      ],
+      "required": "Exact original Git blob and UTF-8 bytes, regular0644 files, legal distinct logical placement. Count once per treatment when import and shared Count companion need this same implementation; retain all actual provenance paths."
+    },
+    "markers": {
+      "files": [
+        "Q0",
+        "Q1"
+      ],
+      "required_bytes": "module q;\n",
+      "charge": "Each treatment pays its actual marker and root import. Do not omit either as an unused compiler flag."
+    },
+    "limit": "No general content-hash deduplication of roots, modules, repeated callers or distinct tasks. Shared P/H are counted once per treatment."
+  },
+  "components": {
+    "K_primary": {
+      "file": "K",
+      "byte_start": 0,
+      "byte_end_exclusive": 1576,
+      "boundary": "Exact prefix through the first top-level end newline, including import and comments. First literal \\nend\\n in this frozen file.",
+      "qualification": "Not an independently admitted/executed extracted program; component diagnostic only. Full K remains the actual qualified Core source."
+    }
+  },
+  "scopes": {
+    "root_component_diagnostic": {
+      "source": {
+        "A0": [
+          "L0"
+        ],
+        "A1": [
+          "L1"
+        ],
+        "A0M": [
+          "L0M"
+        ],
+        "A1M": [
+          "L1M"
+        ],
+        "A2": [
+          "L2"
+        ],
+        "A3": [
+          "L3"
+        ]
+      },
+      "Core_A": [
+        "K_primary"
+      ],
+      "ratios": "Diagnostic fractions only; never a closure or acceptance result.",
+      "omits": "Q/W/P/H are separately itemized, not free. Source roots are the complete files including actual import lines; Core prefix is not separately qualified."
+    },
+    "actual_primary_loaded_closure": {
+      "treatments": {
+        "A0": [
+          "L0",
+          "P",
+          "H"
+        ],
+        "A1": [
+          "L1",
+          "P",
+          "H"
+        ],
+        "A0M": [
+          "L0M",
+          "Q0",
+          "P",
+          "H"
+        ],
+        "A1M": [
+          "L1M",
+          "Q1",
+          "P",
+          "H"
+        ],
+        "A2": [
+          "L2",
+          "W2",
+          "P",
+          "H"
+        ],
+        "A3": [
+          "L3",
+          "W3",
+          "P",
+          "H"
+        ],
+        "Core_A": [
+          "K",
+          "P",
+          "H"
+        ]
+      },
+      "ratios": false,
+      "note": "Exact policy-loaded sources. Core full K also includes its Count companion, so this scope has unequal extra public-role content. Show totals, not a primary cross-language ratio."
+    },
+    "paired_policy_and_Count_actual_files": {
+      "treatments": {
+        "A0": [
+          "L0",
+          "W",
+          "P",
+          "H"
+        ],
+        "A1": [
+          "L1",
+          "W",
+          "P",
+          "H"
+        ],
+        "A0M": [
+          "L0M",
+          "Q0",
+          "W",
+          "P",
+          "H"
+        ],
+        "A1M": [
+          "L1M",
+          "Q1",
+          "W",
+          "P",
+          "H"
+        ],
+        "A2": [
+          "L2",
+          "W2",
+          "P",
+          "H"
+        ],
+        "A3": [
+          "L3",
+          "W3",
+          "P",
+          "H"
+        ],
+        "Core_A": [
+          "K",
+          "P",
+          "H"
+        ]
+      },
+      "ratios_after_all_prerequisites": true,
+      "note": "Both policy and one-getter Count roles. Complete real Source wrappers, all six prototypes/functions, Q where present and complete Core two-entry K are charged. W2/W3 are byte-identical W counted once within their respective treatment. These are qualified actual scopes, not proven optimal clients."
+    }
+  },
+  "contrasts": {
+    "legacy": [
+      "A1 versus A0"
+    ],
+    "module": [
+      "A1M versus A0M",
+      "A2 versus A0M",
+      "A3 versus A2",
+      "A3 versus A1M"
+    ],
+    "profile_migration": [
+      "A0M versus A0",
+      "A1M versus A1"
+    ],
+    "Core_comparisons": "Report each qualifying paired actual-file scope against unchanged compact Core A. Preserve historical A0 negative counts/scopes; no inflated Core wrapper/catalogue or generated-Core denominator.",
+    "api_scopes": "Keep full and selected queries separately labeled. Legacy full includes private Count/CountRead/BitRead; module full and selected contain public qualified Code/Reply/run only. No full-versus-selected query reduction is a tooling saving."
+  },
+  "behavior_prerequisites": {
+    "release_gate": "Before importing/invoking a tokenizer or publishing totals/fractions, strictly validate full Main36, controlled-policy13/commonCount and existing Core A raw receipts with matching immutable validators and exact source/closure/API/ABI/literal/command/cleanup evidence. Status/count summaries are insufficient. A failed or incomplete receipt blocks counting.",
+    "main36": {
+      "required_status": "passed-ablation-main36-six-arms-two-styles",
+      "source_revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "core_tools_built_from": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "validator": {
+        "path": "surface/tests/host-ordering/algorithm/ablation/main_evidence.py",
+        "revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+        "git_blob": "db58acbf1ac2a575deaad6735c1e034a065025ae"
+      },
+      "required_scope": {
+        "arms": [
+          "A0",
+          "A1",
+          "A0M",
+          "A1M",
+          "A2",
+          "A3"
+        ],
+        "original_histories": 36,
+        "units": 12,
+        "Reference_observations": 432,
+        "native_observations": 864,
+        "rust_builds": 24,
+        "actors": 979
+      },
+      "execution_status_at_freeze": "Running, not a pass. Preserve its fixed executed dependency objects and raw journal/report; amend openly if this attempt fails or a new source revision is qualified.",
+      "required_coverage": {
+        "commands": 979,
+        "arms": 6,
+        "contexts": 6,
+        "core_units": 12,
+        "source_checks": 6,
+        "full_APIs": 6,
+        "selected_APIs": 6,
+        "contexts_checked": 6,
+        "provider_admissions": 2,
+        "provider_snapshots": 2,
+        "core_admissions": 12,
+        "unit_snapshots": 12,
+        "Reference_processes": 12,
+        "Reference_observations": 432,
+        "rust_exports": 12,
+        "rust_builds": 24,
+        "native_observations": 864
+      }
+    },
+    "controlled": {
+      "execution_status_at_freeze": "Unrun; mandatory future gate",
+      "runtime_plan": "references.runtime",
+      "required_scope": {
+        "policy_histories_per_arm": 13,
+        "common_Count_histories": 1,
+        "contexts": 79,
+        "units": 158,
+        "Reference_observations": 158,
+        "native_observations": 316,
+        "rust_builds": 316,
+        "actors": 1797
+      },
+      "binding": "Freeze the actual complete validator/source/build revisions and Git objects before counting. It must strictly validate the fixed Main36 prerequisite and match executed common dependency objects, all six source closures and tools, or require a separate frozen compatibility review/fresh qualification."
+    },
+    "Core_A": {
+      "receipt": "docs/research/results/host-core-comparison/runtime.json.gz",
+      "source_revision": "d5955dc88076a304bf4530508893095a1c038018",
+      "core_tools_built_from": "d5955dc88076a304bf4530508893095a1c038018",
+      "required_status": "passed-Core-A-original36-controlled14",
+      "validator": {
+        "path": "surface/tests/host-ordering/algorithm/comparison_evidence.py",
+        "revision": "d5955dc88076a304bf4530508893095a1c038018",
+        "git_blob": "fa3eaacaca0c44f90be629510c0f26e747f77d4c"
+      },
+      "required_scope": {
+        "commands": 253,
+        "core_units": 15,
+        "original_histories": 36,
+        "controlled_histories": 14,
+        "provider_admissions": 30,
+        "provider_snapshots": 30,
+        "core_admissions": 15,
+        "unit_snapshots": 15,
+        "Reference_observations": 50,
+        "rust_exports": 15,
+        "rust_builds": 30,
+        "native_observations": 100
+      }
+    },
+    "cross_receipt_review": "Bind exact K/P/H source blobs and actual shared Core/Reference/host-observer implementation objects and tool identities. Record different source/build pins. Any difference requires an exact path/blob review frozen before counting, or fresh affected qualification; no automatic documentation exception, arbitrary stale summary, unreviewed validator substitution or retroactive tool assertion. An unchanged old receipt is not relabeled as a fresh run.",
+    "trust_limit": "Strict receipts establish retained finite qualification, not cryptographic process attestation, provider authenticity, universal native refinement or a timing comparison."
+  },
+  "reuse": {
+    "candidate_counts": [
+      1,
+      10,
+      100
+    ],
+    "current_ratios": "Only the qualified N=1 paired actual scopes are specified. N>1 ratios are disabled pending exact authored callers/policies and equal-factored closures on both sides.",
+    "identical_policy": "One shared policy per language plus actual caller files and common setup; do not gain a ratio by writing or counting N copies of an identical implementation.",
+    "distinct_clients": "Specify and qualify actual distinct client files and shared interfaces, Count companion and helpers once per treatment. Core may factor/import just as Surface may; do not charge N Core companions against one Surface W.",
+    "historical": "Keep prior finite arithmetic unchanged and labeled; it is not an optimal-Core denominator or measured whole-agent saving."
+  },
+  "fraction_policy": {
+    "primary_direction": "Core / Surface as exact numerator and denominator",
+    "also_report": "Surface / Core and within-stratum exact differences/fractions when useful",
+    "verdict": "No local threshold, source-only ratio or improved arm establishes the held-out minimum2x whole-agent/corpus gate."
+  },
+  "retention": {
+    "required": [
+      "Frozen manifest and exact Git bytes/blobs/modes for every input",
+      "Per-file tokenizer identity/counts and explicit component byte boundaries",
+      "Complete prerequisite validation summaries plus raw receipt locations and executed validator objects",
+      "Scope totals from exact counted-file IDs, explicit W equivalence and common-dependency charges",
+      "Failures, corrections, original negative controls and label/path normalization disclosures"
+    ],
+    "not_counted_as_authored": [
+      "Generated Core/Rust/maps/metadata and retained replay observers are compilation/qualification products, never independent Core authoring baselines.",
+      "Qualification-only one-body diagnostic provider substitutions are test setup, not alternative hand-authored policy source; their real construction/use cost remains unmeasured."
+    ]
+  },
+  "unmeasured_costs": [
+    "Model teaching, prompts, tool responses, full/selected/context queries, binding/schema discovery, failures and repairs",
+    "Generator/compiler implementation, import materialization effort, host construction/validation and qualification observers",
+    "Actual model billing/tokenization equivalence and failure-inclusive whole-agent task cost",
+    "Compilation CPU/wall/RSS, runtime first/steady-call performance, complete deployment bytes/startup/RSS"
+  ],
+  "limits": [
+    "No tokenizer or new source count was run to create this packet. Byte lengths are exact file metadata only.",
+    "No new runtime/behavior qualification, speed/size gain, 2x attainment, optimality, general resources/concurrency or full-language result.",
+    "Whole closures remain visible even when a component or module-reuse contrast improves."
+  ]
+}
