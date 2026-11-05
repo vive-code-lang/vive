@@ -4,17 +4,23 @@
 Each intentionally false projection fixture preserves the six original headers,
 five other bodies and one rebased import. No huge container or policy loop is
 needed for the upper Count bound; that subject is the direct Count wrapper.
+
+Live checkpoints use report.journal.jsonl and a small progress.json. The final
+report.json appears after cleanup and validation. `recover JOURNAL` only
+inspects retained state; it never resumes actors or grants qualification.
 """
 import argparse
 from copy import deepcopy
 from importlib import import_module
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
@@ -22,6 +28,220 @@ from surface.tests.cross_layer.processes import run_process
 
 e = import_module('surface.tests.host-ordering.algorithm.controlled_evidence')
 require, same, decode = e.require, e.same, e.decode
+
+
+def _journal_require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def _journal_dump(value):
+    return json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(',', ':'))
+
+
+def _journal_decode(text):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            _journal_require(key not in result, 'duplicate JSON key')
+            result[key] = value
+        return result
+    def invalid_constant(value):
+        raise ValueError('nonfinite JSON number: ' + value)
+    def finite_float(value):
+        parsed = float(value)
+        _journal_require(math.isfinite(parsed), 'nonfinite JSON number: ' + value)
+        return parsed
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=invalid_constant,
+                      parse_float=finite_float)
+
+
+def _journal_sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try: os.fsync(descriptor)
+    finally: os.close(descriptor)
+
+
+def recover_journal(path):
+    """Return committed checkpoint state, sealed flag and torn-tail flag.
+
+    An unsealed state is incomplete even when its proposed report.status says
+    passed. Never skip a bad complete line or automatically resume execution.
+    """
+    state, collections, expected, sealed, torn = None, (), 0, False, False
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, 'rb') as stream:
+        _journal_require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), 'journal is not a regular file')
+        for line in stream:
+            if not line.endswith(b'\n'):
+                torn = True
+                break
+            _journal_require(not sealed, 'records after seal')
+            event = _journal_decode(line.decode('utf-8'))
+            _journal_require(type(event) is dict and type(event.get('seq')) is int and event['seq'] == expected, 'sequence gap/duplicate/reorder')
+            expected += 1
+            if state is None:
+                _journal_require(set(event) == {'version', 'seq', 'collections', 'report'} and type(event['version']) is int and event['version'] == 1, 'bad journal header')
+                state, collections = event['report'], event['collections']
+                _journal_require(type(state) is dict and type(collections) is list and all(type(key) is str for key in collections), 'bad initial report')
+                _journal_require(len(collections) == len(set(collections)) and all(type(state.get(key)) is list for key in collections), 'bad collections')
+                continue
+            if set(event) == {'seq', 'seal'}:
+                _journal_require(event['seal'] is True, 'bad seal'); sealed = True; continue
+            _journal_require(set(event) == {'seq', 'ops'} and type(event['ops']) is list and event['ops'], 'bad checkpoint')
+            for op in event['ops']:
+                _journal_require(type(op) is dict, 'bad operation object')
+                if op.get('op') == 'meta':
+                    _journal_require(set(op) == {'op', 'value'} and type(op['value']) is dict and not set(op['value']) & set(collections), 'bad metadata')
+                    for key in list(state):
+                        if key not in collections and key not in op['value']: del state[key]
+                    state.update(op['value'])
+                else:
+                    _journal_require(set(op) == {'op', 'collection', 'index', 'value'} and op['collection'] in collections and type(op['index']) is int, 'bad row operation')
+                    target, index = state[op['collection']], op['index']
+                    if op['op'] == 'append':
+                        _journal_require(index == len(target), 'append gap/overwrite'); target.append(op['value'])
+                    else:
+                        _journal_require(op['op'] == 'row' and 0 <= index < len(target), 'bad row replacement'); target[index] = op['value']
+    _journal_require(state is not None, 'missing complete header')
+    return state, sealed and not torn, torn
+
+
+class CheckpointJournal:
+    def __init__(self, directory, report, normalize=lambda value: value):
+        self.directory = Path(directory)
+        self.path = self.directory / 'report.journal.jsonl'
+        self.normalize = normalize; self.seq = 0; self.poisoned = False; self.sealed = False
+        self.progress_identity, self.progress_at = None, 0.0
+        self.collections = tuple(key for key in ('commands', 'git_commands', 'artifacts', 'fixtures', 'cleanup') if key in report)
+        normalized = normalize(report)
+        self.lengths = {key: len(normalized[key]) for key in self.collections}
+        self.tails = {key: (len(normalized[key])-1, _journal_dump(normalized[key][-1])) for key in self.collections if normalized[key]}
+        self.meta = _journal_dump({key: value for key, value in normalized.items() if key not in self.collections})
+        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+        self.stream = os.fdopen(descriptor, 'wb')
+        try:
+            self._write(dict(version=1, seq=0, collections=list(self.collections), report=normalized))
+            _journal_sync_directory(self.directory)
+        except BaseException:
+            self.stream.close()
+            raise
+
+    def _write(self, event):
+        _journal_require(not self.poisoned and not self.sealed, 'journal is closed or poisoned')
+        try:
+            encoded = (_journal_dump(event) + '\n').encode('utf-8')
+            _journal_require(self.stream.write(encoded) == len(encoded), 'short journal write')
+            self.stream.flush(); os.fsync(self.stream.fileno())
+        except BaseException:
+            self.poisoned = True
+            raise
+        self.seq += 1
+
+    def checkpoint(self, report):
+        _journal_require(not self.sealed and not self.poisoned, 'journal sealed or poisoned')
+        ops = []; normalized_meta = self.normalize({key: value for key, value in report.items() if key not in self.collections})
+        encoded = _journal_dump(normalized_meta)
+        if encoded != self.meta:
+            ops.append(dict(op='meta', value=_journal_decode(encoded))); self.meta = encoded
+        for key in self.collections:
+            rows = report[key]; old = self.lengths[key]
+            _journal_require(type(rows) is list and len(rows) >= old, 'collection shrank')
+            if old:
+                encoded = _journal_dump(self.normalize(rows[old-1]))
+                if self.tails[key] != (old-1, encoded):
+                    ops.append(dict(op='row', collection=key, index=old-1, value=_journal_decode(encoded)))
+                    self.tails[key] = (old-1, encoded)
+            for index in range(old, len(rows)):
+                encoded = _journal_dump(self.normalize(rows[index]))
+                ops.append(dict(op='append', collection=key, index=index, value=_journal_decode(encoded)))
+                self.tails[key] = (index, encoded)
+            self.lengths[key] = len(rows)
+        if ops: self._write(dict(seq=self.seq, ops=ops))
+
+    def finalize(self, report, validate):
+        """Existing receipt validator is mandatory; no status marker substitutes."""
+        self.checkpoint(report)
+        state, sealed, torn = recover_journal(self.path)
+        _journal_require(not sealed and not torn, 'cannot finalize damaged journal')
+        _journal_require(_journal_dump(state) == _journal_dump(self.normalize(report)), 'unjournaled earlier mutation or order change')
+        validate(state)
+        self._write(dict(seq=self.seq, seal=True)); self.sealed = True
+        materialize_journal(self.path, self.directory / 'report.json', validate)
+
+    def close(self): self.stream.close()
+
+    def progress(self, report, *, force=False):
+        """Small live view; never an input to qualification validation."""
+        now = time.monotonic()
+        if not force and now - self.progress_at < 0.25: return
+        path = self.directory / 'progress.json'
+        if self.progress_identity is None:
+            _journal_require(not path.exists() and not path.is_symlink(), 'progress path already exists')
+        else:
+            before = path.lstat()
+            _journal_require(stat.S_ISREG(before.st_mode) and (before.st_dev, before.st_ino) == self.progress_identity, 'progress file was replaced')
+        rows = report.get('commands', [])
+        value = dict(progress_only=True, status=report.get('status'), last_actor=rows[-1].get('label') if rows else None,
+                     counts={key: len(report[key]) for key in self.collections}, sequence=self.seq - 1,
+                     final_report_exists=(self.directory / 'report.json').is_file())
+        temporary = path.with_name('progress.tmp')
+        with temporary.open('x', encoding='utf-8') as stream:
+            stream.write(json.dumps(value) + '\n'); stream.flush(); os.fsync(stream.fileno())
+        temporary.replace(path); _journal_sync_directory(self.directory)
+        current = path.lstat(); self.progress_identity = (current.st_dev, current.st_ino); self.progress_at = now
+
+
+def materialize_journal(journal, destination, validate):
+    state, sealed, torn = recover_journal(journal)
+    _journal_require(sealed and not torn, 'incomplete journal cannot publish a report')
+    write_report_exclusive(destination, state, validate)
+
+
+def write_report_exclusive(destination, report, validate):
+    """Publish one complete report, preserving existing files and symlinks."""
+    validate(report)
+    destination = Path(destination); temporary = destination.with_name(destination.name + '.tmp')
+    installed, identity = False, None
+    try:
+        with temporary.open('x', encoding='utf-8') as stream:
+            opened = os.fstat(stream.fileno()); identity = (opened.st_dev, opened.st_ino)
+            stream.write(json.dumps(report, indent=2) + '\n'); stream.flush(); os.fsync(stream.fileno())
+        os.link(temporary, destination); installed = True
+        _journal_sync_directory(destination.parent)
+    except BaseException:
+        if installed:
+            current = destination.lstat()
+            if stat.S_ISREG(current.st_mode) and (current.st_dev, current.st_ino) == identity: destination.unlink()
+        raise
+    finally:
+        if identity is not None:
+            current = temporary.lstat()
+            if stat.S_ISREG(current.st_mode) and (current.st_dev, current.st_ino) == identity: temporary.unlink()
+
+
+def validate_failed_report(report):
+    _journal_require(report.get('status') == 'failed' and type(report.get('error')) is str and report['error'], 'not an explicit failed report')
+
+
+def recover_main(argv=None):
+    """Inspect a journal without running actors or granting qualification."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('journal', type=Path)
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args(argv)
+    try:
+        report, sealed, torn = recover_journal(args.journal)
+        summary = dict(journal_state='sealed' if sealed else 'incomplete', torn_tail=torn,
+                       recorded_status=report.get('status'), qualification='not-revalidated')
+        if args.output:
+            recovered = _journal_decode(_journal_dump(report))
+            recovered['status'] = 'recovered-unvalidated' if sealed else 'incomplete'
+            recovered['journal_recovery'] = summary
+            write_report_exclusive(args.output, recovered, lambda value: _journal_require(value['status'] in ('incomplete', 'recovered-unvalidated'), 'recovery cannot manufacture success'))
+        print(json.dumps(summary)); return 0
+    except Exception as error:
+        print('RECOVERY FAILED:', error, file=sys.stderr); return 1
 
 
 def read_regular(path):
@@ -73,7 +293,8 @@ def main():
     def norm(text): return str(text).replace(str(out), '$RUN_ROOT').replace(str(ROOT), '$VIVE_ROOT')
     def normalized(value): return decode(norm(json.dumps(value)))
     def save():
-        path = out / 'report.tmp'; path.write_text(norm(json.dumps(report, indent=2)) + '\n'); path.replace(out / 'report.json')
+        journal.checkpoint(report)
+        journal.progress(report)
     def protection():
         return normalized(implementation_state(out, report['fixtures']))
     def git(*argv):
@@ -148,8 +369,10 @@ def main():
             elif not consumers and not path.exists(): row['removed'] = True
             report['cleanup'].append(row)
         report['recovered_allocated_bytes'] = sum(row['recovered_allocated_bytes'] for row in report['cleanup']); save()
-    save()
+    journal = CheckpointJournal(out, report, normalized)
+    result, interrupted = 1, None
     try:
+        save()
         require(report['environment']['VIVE_LOOP_PROFILE'] is None, 'unset VIVE_LOOP_PROFILE for the bounded qualification')
         report['initializers_before'] = [dict(path=path, present=(ROOT / path).exists() or (ROOT / path).is_symlink()) for path in e.INITIALIZERS]
         report['source_revision'] = git('rev-parse', 'HEAD').strip()
@@ -188,13 +411,35 @@ def main():
         report['initializers_after'] = [dict(path=path, present=(ROOT / path).exists() or (ROOT / path).is_symlink()) for path in e.INITIALIZERS]
         report['coverage'] = deepcopy(e.COUNTS); report['status'] = e.PASSED
         report['validated'] = e.validate_report(normalized(report), plan, old_plan, behavior); save()
-        print('PASS:controlled8+ordinary-errors6/28 Reference/56 native/56 Rust builds; role/misuse controls unrun')
-        return 0
+        result = 0
     except BaseException as error:
-        report.update(status='failed', error=type(error).__name__ + ': ' + str(error)); save()
-        if isinstance(error, (KeyboardInterrupt, SystemExit)): raise
-        print('FAIL:', error, file=sys.stderr); return 1
-    finally: cleanup()
+        report.update(status='failed', error=type(error).__name__ + ': ' + str(error))
+        try: save()
+        except BaseException as journal_error: report['journal_error'] = type(journal_error).__name__ + ': ' + str(journal_error)
+        if isinstance(error, (KeyboardInterrupt, SystemExit)): interrupted = error
+    finally:
+        try: cleanup()
+        except BaseException as error:
+            result = 1
+            report.update(status='failed', error='cleanup: ' + type(error).__name__ + ': ' + str(error))
+        try:
+            validator = (lambda data: e.validate_report(data, plan, old_plan, behavior)) if result == 0 else validate_failed_report
+            journal.finalize(report, validator)
+        except BaseException as error:
+            result = 1
+            report.update(status='failed', journal_error=type(error).__name__ + ': ' + str(error))
+            report.setdefault('error', 'journal finalization failed')
+            try: write_report_exclusive(out / 'report.json', normalized(report), validate_failed_report)
+            except BaseException as publication_error: report['publication_error'] = str(publication_error)
+        try: journal.progress(report, force=True)
+        except BaseException: pass
+        journal.close()
+    if interrupted is not None: raise interrupted
+    if result == 0:
+        print('PASS: controlled8 + ordinary-errors6; 28 Reference/56 native/56 Rust builds; role/misuse cohorts are separate')
+    else: print('FAIL:', report.get('error', report.get('journal_error', 'qualification failed')), file=sys.stderr)
+    return result
 
 
-if __name__ == '__main__': raise SystemExit(main())
+if __name__ == '__main__':
+    raise SystemExit(recover_main(sys.argv[2:]) if sys.argv[1:2] == ['recover'] else main())
