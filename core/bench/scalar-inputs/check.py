@@ -133,7 +133,19 @@ with tempfile.TemporaryDirectory() as scratch:
     rejected = invoke("export", path, "borrowed", "vive_test")
     assert rejected.returncode == 1 and "'relation.bias' may write back" in rejected.stderr, rejected.stderr
 
-    path.write_text(SOURCE.read_text().replace("add total total value", "add value total value"))
+    # Writable record fields are places. Use an actual shared reference to
+    # exercise the read-only field-argument certificate, and admit/run its
+    # unchanged helper before testing the one-write mutation.
+    shared_field = SOURCE.read_text().replace(
+        "i:word total:word last:word", "i:word total:word last:word held:ref<PairHolder>")
+    shared_field = shared_field.replace(
+        "again: call accumulate row.pair.first total else fail",
+        "again: ref.local held row\n  call accumulate held.pair.first total else fail\n  drop held")
+    shared_field = shared_field.replace("fail: unpack row pair", "fail: drop held\n  unpack row pair")
+    path.write_text(shared_field)
+    result = invoke("reference", path, "field_snapshot", "5")
+    assert result.returncode == 0 and json.loads(result.stdout) == dict(status="ok", result=18), result.stderr
+    path.write_text(shared_field.replace("add total total value", "add value total value"))
     rejected = invoke("export", path, "field_snapshot", "vive_test")
     assert rejected.returncode == 1 and "'accumulate.value' may write back" in rejected.stderr, rejected.stderr
 
