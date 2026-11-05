@@ -20,7 +20,29 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: private projection groups pass finite native replay
+## Current: checked count iteration in development
+
+Published `b8998d33d` retains the projection results below. The next independent
+packet is frozen at `d577ad32a`; `5786c00c5` explicitly corrects an unsupported
+division fixture without changing the original answers. The corrected
+existing-while prerequisite passes 21 Source/API commands. Sixty supported
+histories and 35 refusals are specified; three original division predictions
+are deferred. These counts describe the packet, not executed For results.
+
+The parser/checker/inference/lowering implement the captured endpoint, exact
+zero-based nominal domain, immutable lexical index and dedicated continue
+latch under S-ITER-001. Eleven focused groups pass normal/-O, and the unit
+suite passes 76 tests. Paired D88/C99 static checks pass. The full-flow receiver
+is still under preparation. Whole-graph resource,
+failure-scope and builtin span mixtures remain excluded. Core code/ABI and
+reviewed `399b92509` stay unchanged. Actual Core tools were built at `b8998d33d`.
+No guarded count-iteration runtime/native or token gate has run. A development
+interpreted Reference batch timed out at 180 seconds; the isolated empty case
+and tiny endpoints zero/four pass. The compiled scalar Reference route is being
+reviewed without changing any answer. Commit the feature and then run the
+independent candidate/while full flow. Preserve the first failing receipt.
+
+## Previous: private projection groups pass finite native replay
 
 The independent packet `9bdabd7ed` precedes implementation `6ab7f9b03` of
 contextual `core {host_order_count,host_index_count}->CountRead;`. It derives

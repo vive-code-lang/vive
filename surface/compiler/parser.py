@@ -393,6 +393,11 @@ class Parser:
         if self.accept('while'):
             condition = self.expression()
             return Node('while', token, children=[condition, self.block()])
+        if self.accept('for'):
+            index = self.name()
+            self.take('in'); self.take('0'); self.take('..')
+            bound = self.expression()
+            return Node('for', token, value=index, children=[bound, self.block()])
         if token.text in ('break', 'continue'):
             self.take(); self.take(';'); return Node(token.text, token)
         if token.text in RESERVED or token.text == '{':

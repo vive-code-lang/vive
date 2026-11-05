@@ -456,3 +456,23 @@ precede actual Source forms and current-refusal qualification. The checked
 Source→Core→Reference/native, tool/editor/freshness and host gates must all pass
 before public admission is described as implemented. The current Core interfaces
 suffice; no Core operation or host ABI extension is selected.
+
+
+## Checked serial count iteration
+
+Adopt the bounded development rule S-ITER-001 after the independent packet
+`d577ad32a` and explicit supported-arithmetic correction `5786c00c5`. Prefer a
+captured endpoint and dedicated continue latch over duplicating mutable-index
+bookkeeping in each body/continue. Infer the endpoint/index through ordinary
+constraints, then require one concrete nominal domain starting at zero. No
+machine-width default or anonymous literal domain is added. Binding identity
+controls index immutability; nested shadowing and ordinary scalar copies remain
+legal. The singleton zero domain does not need Source literal one.
+
+Keep sequence traversal, effects, resource/failure-scope composition and builtin
+byte/word roots outside this first count profile. Ordinary host lookups retain
+their independent bounds/refusal contracts. Core slots/control/addition and the
+existing ABI suffice; paired D88/C99 records the unchanged Core boundary. Full
+Reference/native and complete source/agent cost gates remain unrun at the
+initial implementation checkpoint. Syntax convenience is not an efficiency
+result, and the earlier complete-token losses remain retained.

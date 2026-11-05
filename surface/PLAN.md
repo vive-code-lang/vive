@@ -4,6 +4,19 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The next concrete body-composition slice is checked serial count iteration
+(S-ITER-001), with [independent semantics](tests/count-iteration/CONTRACT.md)
+frozen at `d577ad32a` and an explicit supported-arithmetic fixture correction
+at `5786c00c5`. Existing-while controls pass 21 admission/API commands. Implement
+and qualify captured bounds, deferred exact nominal domains, immutable index
+bindings and a dedicated continue latch before any source-cost experiment.
+Run the sixty supported histories and thirty-five refusals through actual
+Surface/Core/native paths, preserving the three deferred division predictions.
+Count comparisons grant no host-storage bounds. Resource/span/failure-scope
+composition and effectful endpoint trace witnesses require separate contracts.
+This is a development syntax addition, not a production freeze or predicted
+2× result. The previous negative complete-cost evidence remains below.
+
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls
 pass 115 Reference/230 native observations over 23 histories. Group Source costs

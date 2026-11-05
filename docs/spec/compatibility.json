@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.87",
+  "edition": "0.1-draft.88",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 98,
+  "contract_revision": 99,
   "core_reviewed_commit": "399b925093b9a9c90461153f3d9a88c225d51051",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -53,7 +53,8 @@
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
         "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
-      }
+      },
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
     },
     {
       "id": "VC-003",
@@ -853,7 +854,8 @@
         "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
         "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
         "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
-      }
+      },
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
     },
     {
       "id": "VC-016",
@@ -946,7 +948,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -995,7 +997,8 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
-      }
+      },
+      "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
     },
     {
       "id": "VC-020",
@@ -4201,6 +4204,17 @@
       "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
       "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
       "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
+    },
+    "count_iteration": {
+      "rule": "S-ITER-001",
+      "status": "development-implementation-full-flow-pending",
+      "corpus": "surface/tests/count-iteration/cases.json",
+      "refusals": "surface/tests/count-iteration/rejections.json",
+      "correction": "surface/tests/count-iteration/corrections.json",
+      "contract": "surface/tests/count-iteration/CONTRACT.md",
+      "scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns.",
+      "limits": "No default machine integer, resource/failure-scope/builtin Bytes/Words mixtures, host-storage bound/purity, unrolling, parallelism, generic iterator or native theorem; full-flow and efficiency evidence pending.",
+      "companion_review": "Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change."
     }
   }
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.87 / contract 98.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.88 / contract 99.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -11,6 +11,17 @@ This reference describes the implemented Core language and the separately identi
 The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
+
+Surface's bounded [serial count statement](../../surface/spec/SPEC.md#vc-002)
+uses ordinary Core slots, comparisons, checked domain guards, branches and word
+addition. Its fresh endpoint snapshot and separate continue latch require no
+new Core instruction, calling convention or ABI. A nominal zero-based count
+does not authorize a host-storage access: the called accessor retains its own
+checked bounds and ordinary refusal. Surface excludes resource/failure-scope
+and builtin byte/word mixtures in this initial profile. Existing Core resource,
+storage and theorem boundaries remain unchanged; the source-level increment
+argument does not establish native refinement. The first count-iteration
+implementation checkpoint has no full-flow qualification claim.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

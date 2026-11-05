@@ -523,6 +523,32 @@ class Emitter:
                 # path still has entry custody and must retain its cleanup.
                 self.trap = before
                 self.mark(done)
+            elif node.kind == 'for':
+                # A fresh snapshot is required even when the endpoint is just
+                # a local: assignments in the body cannot change the trip count.
+                before = self.trap
+                value = self.expression(node.children[0], env)
+                bound = self.slot()
+                self.emit(f'set {bound} {value}', token)
+                kind = node.binding.type.root().name
+                self.guard(bound, kind, token)
+                index = env[node.binding]
+                self.emit(f'set {index} 0', node.value)
+                header, body, latch, done = (self.label() for _ in range(4))
+                self.emit(f'jump {header}'); self.mark(header)
+                self.emit(f'lt {index} {bound} -> {body} {done}', token)
+                self.mark(body)
+                if self.statements(node.children[1], env, result, returned, (done, latch)):
+                    self.emit(f'jump {latch}')
+                # Continue always visits this latch; break and return bypass it.
+                # The internal word literal is not a Source value of the index
+                # domain (in particular, the singleton domain 0..0 is valid).
+                self.trap = before
+                self.mark(latch)
+                self.emit(f'add {index} {index} 1', token)
+                self.guard(index, kind, token)
+                self.emit(f'jump {header}')
+                self.mark(done)
             elif node.kind in ('break', 'continue'):
                 self.emit(f'jump {loop[0 if node.kind == "break" else 1]}', token)
                 return False

@@ -65,6 +65,10 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
+        from .count_iteration import preflight as preflight_counts
+        preflight_counts([(functions, parser.sums, parser.resources,
+                           set(domains) | set(parser.sums) | set(parser.resources))],
+                         source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
         self._initialize_module(source, library, module, domains, functions, parser.sums,
@@ -96,6 +100,7 @@ class Checked:
                     self.variant_providers[fn.name] = plan
                     self.variant_types.add(outcome)
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
+        self.count_indices, self.count_loops = set(), []
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
             if self.owns(kind) and kind not in self.variant_types:
@@ -313,6 +318,8 @@ class Checked:
             if node.kind == 'binary' and node.value in ('+', '-', '*', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
+        from .count_iteration import validate as validate_counts
+        validate_counts(self)
         for node in reversed(self.nodes):
             self.constant_value(node)
         for node in self.stored:
@@ -528,6 +535,8 @@ class Checked:
                     node.binding = Binding(node.token.text, node.token, kind)
                 else:
                     node.binding = self.lookup(scopes, node)
+                    if node.binding in getattr(self, 'count_indices', ()):
+                        fail('S_CONTROL', 'count iteration indices cannot be assigned', node.token)
                 expected = node.binding.type.root().name
                 if is_readonly_type(self,expected):
                     fail('S_VIEW','an incoming read-only root cannot be rebound or assigned',node.token)
@@ -607,6 +616,9 @@ class Checked:
                 condition, body = node.children
                 self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
                 self.statements(body, scopes, loop_depth + 1)
+            elif node.kind == 'for':
+                from .count_iteration import check
+                check(self, node, scopes, loop_depth)
             elif node.kind in ('break', 'continue'):
                 if not loop_depth:
                     fail('S_CONTROL', f'{node.kind} outside a loop', node.token)

@@ -45,7 +45,7 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
 outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
@@ -55,6 +55,7 @@ place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
+count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
 arm = pattern, "=>", block ;

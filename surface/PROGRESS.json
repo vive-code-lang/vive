@@ -217,8 +217,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.87",
-    "contract_revision": 98,
+    "edition": "0.1-draft.88",
+    "contract_revision": 99,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "projection-joint-and-source-counts-pass-2x-open",
-    "summary": "Fresh G/E/K23 passes 115 Reference / 230 native observations at Source eff5 / actual Core 22e66. Exact gated source counts: group 157/159 root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189, below 2x. All 80 new Rust outputs retired. Broader whole-agent target open; prioritize useful composition and required context.",
+    "status": "count-iteration-qualification-preparation",
+    "summary": "Count syntax/checker/inference/lowering implemented with 11 focused groups normal/-O and 76 unit tests. Paired D88/C99 static checks pass. Large interpreted Reference development pilot timed out180seconds; tiny0/4 and isolated empty big case pass; compiled Core scalar Reference route under review for the same frozen literals. Full guarded/native gate has not run.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Validate and publish exact joint/control/source-count guides and paired readers with verified push receipt.",
-      "Freeze one useful body-level or scoped-composition contract before implementation; retain explicit domains, errors, guards and complete costs.",
-      "Prepare actual distinct-task/context evaluation and preserve the old full-ordering negative result, all resource/concurrency/traversal obligations and the minimum2x whole-agent gate."
+      "Finish checked count iteration and focused semantic/refusal tests.",
+      "Commit the feature with paired D88/C99 contracts, then qualify frozen candidate/while histories through real Core/reference/native paths.",
+      "Retain failures and cleanup receipts, publish focused commits with verified board receipt, then continue useful body/context work; minimum2x and whole-agent gates remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "22e66a487fd52793bab22f7f565afc87662860cc",
+    "published_checkpoint": "b8998d33df8771f5248c614ec44833a239592cfb",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -467,7 +467,7 @@
         },
         "full_unit_tests": 499,
         "source_costs": "docs/spec/results/surface-settlement-source-counts.json",
-        "source_cost_gate": "Local factors1.94\u20132.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
+        "source_cost_gate": "Local factors1.94–2.45x; provider/context savings much smaller; aggregate and whole-agent gates open.",
         "admission_constraint": "Legacy S-OWNER-009 return lists assert membership, whereas the isolated positional candidate can reorder the same source. Counterexample frozen2e5aca25; preserve public behavior and require an explicit result-frame/named-value design before admission.",
         "legacy_ordering_report": "docs/spec/results/surface-legacy-return-order.json",
         "d56_replay": "docs/spec/results/surface-operation-d56-replay.json",
@@ -1131,7 +1131,7 @@
       "owner_native": 300,
       "mutations": "Both strategies: two Core refusals, two admitted wrong-code detections, one equivalent guard-order boundary control",
       "unit_tests": 715,
-      "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
+      "measurement": "Resource O2 text replace 4553→4505, keep 4569→4537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
       "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
     },
     "lazy_scalar_locals": {
@@ -1153,7 +1153,7 @@
       "owner_reference": 100,
       "owner_native": 300,
       "mutation_result": "Core rejects two missing-definition controls; premature result zero remains admitted but loses tag/payload in three cases and is detected by Reference/all native profiles",
-      "measurement": "Eight helper exports: Core 7789\u21925947 B and C 16905\u219213121 B; O0 text 80\u2013192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
+      "measurement": "Eight helper exports: Core 7789→5947 B and C 16905→13121 B; O0 text 80–192 B smaller, O2 text and ELF unchanged. Resource C loses 4531 B but O2 is unchanged. Warm 21-round compilation results are mixed; no overall speed claim.",
       "unit_tests": 719
     },
     "slot_budget_regression": {
@@ -1170,7 +1170,7 @@
       "source": "d49f9eaa",
       "contract": "surface/tests/temporary-words/terminal-drops/CONTRACT.md",
       "behavior": "80 Reference/240 native helper-loop and532 Reference/1596 native resource observations pass; not full qualification",
-      "timing": "Warm21-round replacement Core-to-C13.009\u219211.512ms and preservation14.048\u219212.578ms; optimized text/files unchanged. Local receipts not yet archived.",
+      "timing": "Warm21-round replacement Core-to-C13.009→11.512ms and preservation14.048→12.578ms; optimized text/files unchanged. Local receipts not yet archived.",
       "next": "Resume review/qualification only after repairing the earlier output-only slot regression"
     },
     "output_slot_budget_repair": {
@@ -2416,7 +2416,7 @@
       "fresh_core_tools": "vive/nativeC/declarations build passed with Lean4.19.0",
       "profile": "existing retained-owner Surface fixture;24literal cases,not the prospective pin/duty vocabulary",
       "python_optimization": 0,
-      "scope": "Source\u2192Core admission\u2192Reference andnativeO0/O2/sanitizers;await complete report before result claims",
+      "scope": "Source→Core admission→Reference andnativeO0/O2/sanitizers;await complete report before result claims",
       "context": "docs/research/results/value-contracts/retained-native-context.json",
       "receipt": "docs/research/results/value-contracts/retained-native.json.gz",
       "reference_observations": 48,
@@ -3419,6 +3419,10 @@
         "target": "unmet-in-small-diagnostic",
         "review": "Independent direct tiktoken 0.12 recount verifies five Git UTF-8 files, sixteen fractions, eight flags, two ceilings and retained bytes; no scope blocker. Different task from the previous full-ordering A3 loss."
       }
+    },
+    "previous_active_work": {
+      "status": "projection-joint-and-source-counts-pass-2x-open",
+      "summary": "Fresh G/E/K23 passes 115 Reference / 230 native observations at Source eff5 / actual Core 22e66. Exact gated source counts: group 157/159 root and 1,093/1,096 complete versus Core 251/252 and 1,187/1,189, below 2x. All 80 new Rust outputs retired. Broader whole-agent target open; prioritize useful composition and required context."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3600,7 +3604,7 @@
     "native_strategy_cases": 64,
     "core_admission": "separate runner; not performed by editor",
     "source_revision": "Git blob bytes; compiler/dependency context not bound",
-    "concurrency": "advisory lock among this checkout\u2019s editor instances",
+    "concurrency": "advisory lock among this checkout’s editor instances",
     "implementation_commit": "d0bc24ca1997da4ac5adab5bc555489de76e59d0",
     "native_evidence": "docs/spec/results/surface-edits.json",
     "format_evidence": "docs/spec/results/surface-edit-cost.json",
@@ -5414,5 +5418,21 @@
     "inputs": "retained words",
     "payloads": "domain-checked words and admitted named resources",
     "public_abi": "existing scalar word exports"
+  },
+  "count_iteration": {
+    "status": "implemented-source-checks-full-flow-pending",
+    "packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
+    "correction": "5786c00c523fce38f30f35e211c01bfe0507ea26",
+    "actual_core_build": "b8998d33df8771f5248c614ec44833a239592cfb",
+    "effective_histories": 60,
+    "original_division_histories_deferred": 3,
+    "planned_refusals": 35,
+    "full_flow": "not-run",
+    "source_costs": "not-run",
+    "focused_tests": {
+      "normal_and_optimized_groups": 11,
+      "unit_suite": 76,
+      "scope": "Python semantics/synthetic metadata; not native qualification"
+    }
   }
 }

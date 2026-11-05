@@ -90,6 +90,12 @@ def infer_outcome_inputs(checked):
             elif node.kind == 'while':
                 expression(node.children[0], scopes, 'Bool')
                 block(node.children[1], scopes, result)
+            elif node.kind == 'for':
+                # Resolve the endpoint before introducing its lexical index.
+                # Both share constraints; this pass still learns outcomes only.
+                bound = expression(node.children[0], scopes, defer_untyped_tag=False)
+                block(node.children[1], scopes + [{node.value.text: bound}],
+                      result, nested=False)
             elif node.kind == 'pattern_bind':
                 kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
                 # RHS and else see the old lexical environment. The pattern

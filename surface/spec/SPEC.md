@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.87 / contract 98.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.88 / contract 99.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `399b925093b9a9c90461153f3d9a88c225d51051`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -34,7 +34,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -170,7 +170,7 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | iteration | match | scope
+statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
 outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
@@ -180,6 +180,7 @@ place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
+count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
 arm = pattern, "=>", block ;
@@ -256,7 +257,65 @@ Value duplication depends on its copy contract. Binding, assignment, calls and r
 
 `return` exits the nearest function or spawned body. Returning through an ordinary nested block or task scope still performs its required cleanup/join policy. A child cannot use `break` or `continue` to escape into its parent's loop.
 
-`for item in values` visits the sequence in order. `view` requests read access; `edit` requests exclusive element access; `take` consumes elements under the sequence's contract. An optional second binding is the original logical index. Mutation cannot invalidate a live iteration witness unless the iterator contract specifically admits it.
+**S-ITER-001 - Checked serial count iteration.** The development statement
+`for i in 0..endpoint { body }` uses exactly the decimal start token `0` and a
+half-open interval. It has no trailing semicolon. The endpoint MUST be evaluated
+once in the environment preceding the index binding, with its ordinary guards,
+and copied into fresh hidden storage before testing the first iteration. Body
+assignments to the original endpoint variable MUST NOT change the captured count.
+
+Endpoint and index share one exact nominal numeric domain. Ordinary body, call,
+return and delayed-conversion constraints resolve that domain before emission;
+it MUST have lower bound zero and upper bound at most `4294967295`. No anonymous
+literal domain or machine-integer default is inferred. Unresolved contracts
+reject with `S_INFERENCE`; Bool, outcomes, host roots and nonzero-based domains
+reject with `S_TYPE`. Equal bounds do not equate distinct nominal domains. The
+singleton domain `0..0` is valid.
+
+For example, the [bounded sum](examples/count-iteration.vive) adds the indices
+strictly before `n`; `sum_before(4)` returns six. Its explicit conversion keeps
+the Count and Total contracts distinct.
+
+The index occupies the body's lexical frame and is immutable by binding
+identity. Redeclaring it in that frame rejects; a nested scope may introduce a
+distinct mutable binding of the same name. Assigning through a lookup that
+still resolves the index rejects with `S_CONTROL`. Its name is unavailable
+after the loop. Ordinary scalar copies, helper arguments and returns remain
+permitted; immutability is not a borrowed-value lifetime.
+
+Execution visits zero through captured endpoint minus one in order.
+Fallthrough and `continue` advance exactly once through a dedicated latch;
+`break` and return bypass the latch. Nested control addresses the innermost
+loop. The internal increment uses a Core word literal, rather than requiring
+the Source domain to contain one. On a reached latch, `i < bound <= max`
+implies `i + 1 <= bound <= max < 2^64`; emitted domain guards remain in place.
+This local argument is not a proof of native translation.
+
+The entire body MUST typecheck even for a constant zero endpoint. Existing
+recursion, source, call, slot and instruction limits apply. The compiler MUST
+NOT unroll proportional to the endpoint. Return analysis conservatively treats
+every count loop as nonterminal, including a known positive endpoint.
+
+Only the normal scalar and existing read-only-host Source profiles admit this
+statement. Before special-profile dispatch, the complete source graph,
+including unused imports/functions, rejects failure-scope mixtures with
+`S_SCOPE`, otherwise resource mixtures with `S_RESOURCE`, otherwise builtin
+Bytes/Words mixtures with `S_VIEW`. Nominal declarations named Bytes or Words
+retain their lexical identity. Raw CONTROL admission rejects with
+`S_UNSUPPORTED`. No resource cleanup, element view, parallelism or iterator
+protocol is added. In particular, `i < bound` establishes no host-storage bound,
+stability or purity fact; accessor refusal and selected payload guards remain.
+The [independent contract packet](../tests/count-iteration/CONTRACT.md) and
+[explicit fixture correction](../tests/count-iteration/CORRECTION.md) precede
+implementation. Full-flow qualification is pending at this edition's initial
+implementation checkpoint; no token, speed or size result follows from syntax.
+
+**Candidate sequence iteration.** `for item in values` visits a sequence in
+order. `view` requests read access; `edit` requests exclusive element access;
+`take` consumes elements under the sequence's contract. An optional second
+binding is the original logical index. Mutation cannot invalidate a live
+iteration witness unless its contract admits it. This broader sequence form
+remains outside the count-iteration development subset.
 
 ## Functions, outcomes and failure
 

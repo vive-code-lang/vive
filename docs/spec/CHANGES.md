@@ -1,5 +1,31 @@
 # Specification changes
 
+## 0.1-draft.88 - checked serial count iteration
+
+Contract 99 adds S-ITER-001: `for i in 0..endpoint { body }` captures and guards
+its endpoint once, infers one exact zero-based nominal domain using ordinary
+constraints, checks an immutable lexical index and advances fallthrough or
+continue through a dedicated latch. Break/return bypass advancement. The
+singleton zero domain is valid without manufacturing Source literal one.
+Zero-trip bodies remain fully checked; existing budgets and conservative
+return analysis apply. No machine integer default or implicit domain conversion
+is introduced. Existing supported source needs no migration.
+
+VC-002, VC-015 and VC-019 retain existing Core slot/control/arithmetic admission
+and ABI. Reviewed Core `399b92509` and its source inventory remain unchanged;
+Core implementation has not changed. The first profile refuses whole-graph
+failure-scope, resource and builtin Bytes/Words mixtures before specialized
+dispatch. Read-only-host count comparisons imply no host bounds or stability.
+Candidate sequence iteration remains separate and unimplemented. Preserve all
+VC/SF/RP mappings, including SSH and the broader typed concurrency/resource plan.
+
+Independent scalar/host/refusal contracts were frozen at `d577ad32a`; the
+explicit `5786c00c5` fixture correction preserves the first unsupported-division
+preflight and defers its three runtime predictions. Corrected existing-while
+controls pass 21 Source/API commands. Reference/native, source costs, observable
+effectful endpoint counts and whole-agent qualification remain pending at this
+initial implementation checkpoint.
+
 ## 0.1-draft.87 - private checked host projection groups
 
 Contract 98 adds S-CATALOG-001 beside the existing host-input rule. Contextual

@@ -159,6 +159,10 @@ class Graph:
         return True
 
     def check(self, entry, library=None):
+        from .count_iteration import preflight as preflight_counts
+        preflight_counts(((module.functions, module.parser.sums, module.parser.resources,
+                           set(module.domains) | set(module.parser.sums) | set(module.parser.resources))
+                          for module in self.modules.values()), self.source_profile)
         from .projection_catalog import expand as expand_projections
         for module in self.modules.values():
             expand_projections(module.parser, module.functions, library)

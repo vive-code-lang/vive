@@ -1,0 +1,12 @@
+module spec.counts;
+
+domain Count = 0..4;
+domain Total = 0..6;
+
+pub sum_before(n: Count) -> Total {
+    total := 0;
+    for i in 0..n {
+        total = total + Total(i);
+    }
+    return total;
+}
