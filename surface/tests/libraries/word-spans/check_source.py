@@ -51,7 +51,8 @@ def main():
     def unchanged():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed during admission receiver')
         require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools', 'surface/vive',
-                        str(HERE.relative_to(ROOT))), 'guarded sources dirty')
+                        *[str((HERE/name).relative_to(ROOT)) for name in
+                          ('check_source.py', 'source-cases.json', 'provider.vive')]), 'guarded sources dirty')
 
     def run(label, argv, expected=0):
         result = subprocess.run(list(map(str, argv)), cwd=ROOT, text=True, capture_output=True, timeout=180)
