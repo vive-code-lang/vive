@@ -1,23 +1,140 @@
 {
-  "status": "passed-core-only",
+  "format": "word-span-qualification-2",
+  "status": "passed-bounded-source-qualification",
   "issue": 303,
-  "source_revision": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
-  "core_tools_built_from": "2d46327e5e24e3dd85a427ed0c16c961f9832360",
-  "behavior_freeze": "2d46327e5",
-  "projection_freeze": "40fcc7069cf41f8ce2c060c9cf80951ce898ba61",
-  "core_reference_observations": 43,
-  "adapter_reference_observations": 5,
-  "byte_binding_refusals": 3,
-  "provider_admissions": 2,
-  "raw_receipt": "docs/research/results/readonly-word-spans/core.json.gz",
-  "source_execution": false,
-  "native_execution": false,
-  "host_boundary_cases_executed": false,
-  "source_spelling": null,
-  "limits": [
-    "Original internal-error expectations preserved;explicit projection applies publicHost false/empty and a checked tag/value observer.",
-    "Prospective Source guards,effects,host negatives,native execution and no-copy observations remain unrun.",
-    "No numeric default change,narrow element promise,general borrow or efficiency result."
+  "implementation": "07f7fd7ed",
+  "source_spelling": "view input:Words (development trial;production syntax open)",
+  "source_profile": "scalar-0-readonly-words",
+  "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+  "integrated_core": "3599b2de763b4cc3128f89cf1895a9ef890e9344",
+  "paired_contract_revision": 92,
+  "gates": {
+    "source": {
+      "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+      "status": "passed-candidate-admission-only",
+      "core_admissions": 82,
+      "commands": 357,
+      "raw_receipt": "source-candidate.json.gz"
+    },
+    "runtime": {
+      "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+      "status": "passed-bounded-source-runtime",
+      "core_admissions": 48,
+      "provider_admissions": 3,
+      "authority_refusals": 8,
+      "reference_observations": 160,
+      "native_observations": 954,
+      "commands": 1379,
+      "raw_receipt": "runtime.json.gz"
+    },
+    "host": {
+      "source_revision": "7032bfe042a46e8edb093d94061795f89d6ec701",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+      "status": "passed-bounded-native-host",
+      "core_admissions": 6,
+      "provider_admissions": 2,
+      "authority_refusals": 4,
+      "native_observations": 180,
+      "commands": 224,
+      "raw_receipt": "host.json.gz"
+    },
+    "tools": {
+      "source_revision": "2aef2892f7495918187f50efe06f9fa3172c8381",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+      "status": "passed",
+      "core_admissions": 12,
+      "reference_observations": 64,
+      "native_observations": 384,
+      "stale_refusals": 8,
+      "invalid_edit_refusals": 3,
+      "target_refusals": 8,
+      "commands": 531,
+      "raw_receipt": "tools.json.gz"
+    },
+    "mutations": {
+      "source_revision": "2aef2892f7495918187f50efe06f9fa3172c8381",
+      "core_tools_built_from": "7936fc6683b98a42c6161d65f7cf430c59a01d13",
+      "status": "passed-bounded-admitted-mutations",
+      "core_admissions": 20,
+      "provider_admissions": 3,
+      "authority_refusals": 4,
+      "reference_observations": 10,
+      "native_observations": 10,
+      "commands": 113,
+      "raw_receipt": "mutations.json.gz"
+    }
+  },
+  "historical_core_preparation": {
+    "status": "passed-core-only",
+    "issue": 303,
+    "source_revision": "ef98abfe56380e658a1cdd7af19524e07dae49a3",
+    "core_tools_built_from": "2d46327e5e24e3dd85a427ed0c16c961f9832360",
+    "behavior_freeze": "2d46327e5",
+    "projection_freeze": "40fcc7069cf41f8ce2c060c9cf80951ce898ba61",
+    "core_reference_observations": 43,
+    "adapter_reference_observations": 5,
+    "byte_binding_refusals": 3,
+    "provider_admissions": 2,
+    "raw_receipt": "docs/research/results/readonly-word-spans/core.json.gz",
+    "source_execution": false,
+    "native_execution": false,
+    "host_boundary_cases_executed": false,
+    "source_spelling": null,
+    "limits": [
+      "Original internal-error expectations preserved;explicit projection applies publicHost false/empty and a checked tag/value observer.",
+      "Prospective Source guards,effects,host negatives,native execution and no-copy observations remain unrun.",
+      "No numeric default change,narrow element promise,general borrow or efficiency result."
+    ],
+    "normalization": "Local repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no outcomes relabeled or Source execution implied."
+  },
+  "frozen_inputs": {
+    "behavior": "2d46327e5",
+    "source": "a90fe09f6",
+    "effects": "c1a7a2bda",
+    "effect_correction": "c93018c91",
+    "runtime_shapes": "144130162",
+    "host": "ecd07d4be",
+    "host_core_review": "7936fc668",
+    "editors": "192bed067",
+    "mutations": "30c450b39",
+    "grouped_target_correction": "967984e32"
+  },
+  "verification": {
+    "all_python_tests_at_implementation": 1152,
+    "focused_word_span_groups": 40,
+    "focused_optimized_python_groups": 40,
+    "admission_corruption_groups": 6,
+    "runtime_corruption_groups": 8,
+    "fault_anchor_groups": 5,
+    "late_lexical_holdout_groups": 2
+  },
+  "failures": [
+    {
+      "receipt": "runtime-failed-01.json.gz",
+      "reason": "Invalid authored provider exit masks rejected before Source execution;explicit effect-corrections.json preserves original tape and all values/traces."
+    },
+    {
+      "receipt": "runtime-failed-02.json.gz",
+      "reason": "Stopped after64Reference/384native before scoring imported Fault diagnostics;checked alpha-renaming/source-anchor mapping repaired receiver only."
+    },
+    {
+      "receipt": "tools-failed-01.json.gz",
+      "reason": "Test provider used a forbidden absolute Core import;relative rebasing preserves resolved provider identity."
+    },
+    {
+      "receipt": "tools-failed-02.json.gz",
+      "reason": "Existing output directory preflight precedes Source planning;explicit tool-corrections.json preserves S_OUTPUT_EXISTS and independently checks absent-target S_EXPORT_GROUP."
+    }
   ],
-  "normalization": "Local repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no outcomes relabeled or Source execution implied."
+  "limits": [
+    "80 frozen functional histories are replayed through two call-strategy requests;160Reference observations are not160independent oracles.",
+    "Source scalar domains remain capped at2^32-1;raw input elements carry all unsigned64 values without a narrower domain promise or scan.",
+    "One synchronous whole-root readonly input;no Source windows,mixed builtinBytes/Words,stored/returned/mutable/escaping views,generics or resource/concurrency connector.",
+    "Native observations cover Linux x86_64 Clang18 O0/O2/ASan+UBSan;mutation witnesses use O2/right guard placement only.",
+    "Host input backing/liveness and output alignment/writability are caller duties;integer-pointer probes have selected-target limits.",
+    "No universal no-copy theorem,native refinement,performance,binary-size or minimum whole-agent2x claim."
+  ],
+  "normalization": "Raw repository/run prefixes become $VIVE_ROOT/$RUN_ROOT;no observations relabeled. Receipt consistency is not external execution attestation."
 }
