@@ -96,14 +96,8 @@ def transcript():
             text = json.dumps(answer)
         elif kind == 'provider':
             provider = next(p for p in data['fixtures'] if p['id'] == spec['provider'])
-            host = FROZEN['packet']['host_diagnostic']['provider']
-            path, revision = ((host['host_path'], host['host_revision']) if spec['provider'] != 'resource'
-                              else ('surface/tests/resources/exit-policy-foreign.vive',
-                                    next(r['provider']['revision'] for r in FROZEN['refusals']['cases']
-                                         if r['id'] == 'resource-composition')))
             text = json.dumps(dict(version=1, entry=provider['path'], interface={},
-                                   sources=[[provider['path'], provider['text']],
-                                            ['$VIVE_ROOT/' + path, REAL_GIT('show', revision + ':' + path)]]))
+                                   sources=e.provider_sources(FROZEN, data['fixtures'], spec['provider'])))
         elif kind == 'refusal':
             code = 2
             expected = spec['refusal']['expected']['code']
@@ -180,6 +174,15 @@ class CountIterationRuntime(unittest.TestCase):
         self.assertEqual(len(FROZEN['correction']['deferred_original_division_rows']), 3)
         self.assertEqual(sum(len(c['rows']) for c in contexts), 120)
         self.assertEqual(len(e.refusals(FROZEN)), 37)
+
+    def test_reviewed_resource_dependency_preserves_every_body(self):
+        dependency = FROZEN['resource_dependency']['dependency']
+        before = REAL_GIT('show', dependency['original_revision'] + ':' + dependency['path'])
+        after = REAL_GIT('show', dependency['reviewed_revision'] + ':' + dependency['path'])
+        self.assertTrue(before.startswith('import storage\n\n'))
+        self.assertEqual(before[len('import storage\n\n'):], after)
+        sources = e.provider_sources(FROZEN, self.receipt['fixtures'], 'resource')
+        self.assertEqual(sources[-1], ['$VIVE_ROOT/' + dependency['path'], after])
 
     def test_observers_use_input_values_without_embedding_answers(self):
         for item in e.units(FROZEN):

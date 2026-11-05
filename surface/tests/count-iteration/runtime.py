@@ -17,9 +17,11 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = 'surface/tests/count-iteration/'
 PACKET = 'd577ad32a0f678c57f13adcdbe1cf1fb5348cb1d'
 CORRECTION = '5786c00c523fce38f30f35e211c01bfe0507ea26'
+DEPENDENCY_REVIEW = 'acd628b19dab4bad81c7cfaf987d2c1243207505'
 FREEZES = {HERE + name: PACKET for name in
            ('CONTRACT.md', 'cases.json', 'program.vive', 'rejections.json')}
 FREEZES[HERE + 'corrections.json'] = CORRECTION
+FREEZES[HERE + 'resource-dependency.json'] = DEPENDENCY_REVIEW
 INITIALIZERS = tuple(path + '/__init__.py' for path in
                     ('surface', 'surface/tests', 'surface/tests/cross_layer',
                      'surface/tests/host-ordering', 'surface/tests/count-iteration'))
@@ -91,6 +93,13 @@ def contracts():
     packet = decode(frozen(HERE + 'cases.json'))
     correction = decode(frozen(HERE + 'corrections.json'))
     refusals = decode(frozen(HERE + 'rejections.json'))
+    migration = decode(frozen(HERE + 'resource-dependency.json'))
+    dependency = migration['dependency']
+    before = git_read('show', dependency['original_revision'] + ':' + dependency['path'])
+    after = git_read('show', dependency['reviewed_revision'] + ':' + dependency['path'])
+    marker = 'import storage\n\n'
+    require(before.startswith(marker), 'resource dependency lacks the reviewed legacy marker')
+    same(before[len(marker):], after, 'resource dependency migration changes procedure bodies')
     require(len(packet['cases']) == 45 and len(packet['additional_programs']) == 6
             and len(refusals['cases']) == 35, 'changed frozen cohort')
     original = next(row for row in packet['additional_programs']
@@ -100,6 +109,7 @@ def contracts():
     same(correction['observations'][:3], original['observations'][:3],
          'original addition answers changed')
     result = dict(packet=packet, correction=correction, refusals=refusals,
+                  resource_dependency=migration,
                   source=frozen(HERE + 'program.vive'))
     rows = contexts(result)
     require(len(rows) == 18 and len(units(result)) == 40, 'changed runtime grouping')
@@ -265,7 +275,9 @@ def provider_files(f, relative, *, verify_worktree=False):
     require(original.count(old) == 1, 'ambiguous resource provider import')
     target = 'surface/tests/resources/exit-policy-foreign.vive'
     if verify_worktree:
-        same(git_read('show', resource['revision'] + ':' + target), (ROOT / target).read_text(),
+        reviewed = f['resource_dependency']['dependency']
+        same(target, reviewed['path'], 'resource dependency selected another path')
+        same(git_read('show', reviewed['reviewed_revision'] + ':' + target), (ROOT / target).read_text(),
              'resource provider dependency changed')
     result.append(dict(id='resource', path='$RUN_ROOT/providers/resource/provider.vive',
         text=original.replace(old, 'import ' + posixpath.relpath(target, relative + '/providers/resource') + '\n', 1)))
@@ -357,9 +369,8 @@ def provider_sources(f, fixtures, provider):
     fixture = next(row for row in fixtures if row['id'] == provider)
     host = f['packet']['host_diagnostic']['provider']
     path, revision = ((host['host_path'], host['host_revision']) if provider != 'resource'
-                      else ('surface/tests/resources/exit-policy-foreign.vive',
-                            next(row['provider']['revision'] for row in f['refusals']['cases']
-                                 if row['id'] == 'resource-composition')))
+                      else (f['resource_dependency']['dependency']['path'],
+                            f['resource_dependency']['dependency']['reviewed_revision']))
     return [[fixture['path'], fixture['text']],
             ['$VIVE_ROOT/' + path, git_read('show', revision + ':' + path)]]
 
