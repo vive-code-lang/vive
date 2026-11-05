@@ -2,35 +2,23 @@
 # pre-skip counts use the 48 kHz clock. This profile accepts version 1 and
 # the single-stream mono/stereo channel mapping family (family zero).
 proc opus_head in src:bytes at:word size:word channels?:word preSkip?:word inputRate?:word gain?:word ok = channels preSkip inputRate gain err =
-  locals n:word available:word p:word value:word ch:word skip:word rate:word volume:word
-  bytes.len n src
-  le at n ?
-  sub available n at
+  locals header:bytes value:word
+  stage results
+  bytes.window header src at size ?
   eq size 19 ?
-  le size available ?
-  bytes.read value src at u64be ?
+  bytes.read value header 0 u64be ?
   eq value 0x4f70757348656164 ?
-  add p at 8
-  bytes.load value src p ?
+  bytes.load value header 8 ?
   eq value 1 ?
-  add p p 1
-  bytes.load ch src p ?
-  lt 0 ch ?
-  le ch 2 ?
-  add p p 1
-  bytes.read skip src p u16le ?
-  add p p 2
-  bytes.read rate src p u32le ?
-  add p p 4
-  bytes.read volume src p u16le ?
-  sar volume volume 0 16
-  add p p 2
-  bytes.load value src p ?
+  bytes.load value header 18 ?
   eq value 0 ?
-  set channels ch
-  set preSkip skip
-  set inputRate rate
-  set gain volume
+  bytes.load channels header 9 ?
+  lt 0 channels ?
+  le channels 2 ?
+  bytes.read preSkip header 10 u16le ?
+  bytes.read inputRate header 12 u32le ?
+  bytes.read gain header 16 u16le ?
+  sar gain gain 0 16
   return ok
 end
 
@@ -44,14 +32,11 @@ end
 # Decode the TOC byte and the optional count byte. Container packet timing can
 # inspect this prefix without asserting that the compressed frames are valid.
 private proc opus_prefix in src:bytes at:word size:word pos:word end:word code:word count:word flags:word samples:word ok = err =
-  locals n:word room:word toc:word config:word
-  bytes.len n src
-  le at n ?
-  sub room n at
-  le size room ?
+  locals packet:bytes toc:word config:word
+  bytes.window packet src at size ?
   lt 0 size ?
   add end at size
-  bytes.load toc src at ?
+  bytes.load toc packet 0 ?
   add pos at 1
   shr config toc 3
   call opus_frame_samples config ?
@@ -67,8 +52,7 @@ pair:
   set count 2
   jump clock
 multiple:
-  lt pos end ?
-  bytes.load flags src pos ?
+  bytes.load flags packet 1 ?
   add pos pos 1
   and count flags 63
 clock:

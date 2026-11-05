@@ -1,216 +1,135 @@
 import ../../../core/std/packed_bytes.vive
 import utf8.vive
 
-# The constructor and projections own the private tags. Scalar fields have no
-# text allocation. Text is packed in the standard library's owned byte format.
-private record Field tag:word number:word texts:slots<PackedBytes>
-
-private proc scalar_field in tag:word number:word field?:Field ok = field err =
-  locals texts:slots<PackedBytes> k:word n:word
-  slots.init texts 0 else refused
-  set k tag
-  set n number
-  pack field k n texts
-  return ok
-refused:
-  return err
-end
+# A scalar occupies its active payload. Text owns the packed bytes directly.
+private variant Field = Null | Integer bits:word | Boolean flag:word | Text text:PackedBytes
 
 proc field_null in field?:Field ok field err -
-  locals tag:word number:word
-  set tag 0
-  set number 0
-  call scalar_field tag number field else refused
-  return ok
-refused:
-  return err
+  return field Null
 end
 
 # Integer words carry the signed 64-bit two's-complement bit pattern.
 proc field_integer in bits:word field?:Field ok = field err =
-  locals tag:word
-  set tag 1
-  call scalar_field tag bits field else refused
-  return ok
-refused:
-  return err
+  locals value:word
+  dup value bits
+  return field Integer value
 end
 
 proc field_boolean in flag:word field?:Field ok = field err =
-  locals tag:word
-  le flag 1 else refused
-  set tag 2
-  call scalar_field tag flag field else refused
-  return ok
-refused:
-  return err
+  locals value:word
+  le flag 1 ?
+  dup value flag
+  return field Boolean value
 end
 
 private proc packed_field in src:bytes field?:Field ok = field err =
-  locals texts:slots<PackedBytes> text:PackedBytes size:word zero:word tag:word number:word
-  set zero 0
+  locals size:word text:PackedBytes
   bytes.len size src
-  call packed_from src zero size text else refused
-  slots.init texts 1 else release
-  slots.put texts 0 text else release_slots
-  set tag 3
-  set number 0
-  pack field tag number texts
-  return ok
-release_slots:
-  drop texts
-release:
-  drop text
-refused:
-  return err
+  call packed_from src 0 size text ?
+  return field Text text
 end
 
 proc field_text in src:bytes limit:word field?:Field ok = field err =
   locals size:word
   bytes.len size src
-  le size limit else refused
-  call valid_utf8 src else refused
-  call packed_field src field else refused
+  le size limit ?
+  call valid_utf8 src ?
+  call packed_field src field ?
   return ok
-refused:
-  return err
-end
-
-private proc word_if in field:ref<Field> expected:word value?:word ok = value err =
-  locals tag:word
-  set tag field.tag
-  eq tag expected else wrong_kind
-  set value field.number
-  return ok
-wrong_kind:
-  return err
 end
 
 proc read_null in field:ref<Field> ok = err =
-  locals tag:word ignored:word
-  set tag 0
-  call word_if field tag ignored else wrong_kind
+  case field Null ?
   return ok
-wrong_kind:
-  return err
 end
 
 proc read_integer in field:ref<Field> value?:word ok = value err =
-  locals tag:word
-  set tag 1
-  call word_if field tag value else wrong_kind
+  locals bits:ref<word>
+  case field Integer bits ?
+  dup value bits
   return ok
-wrong_kind:
-  return err
 end
 
 proc read_boolean in field:ref<Field> value?:word ok = value err =
-  locals tag:word
-  set tag 2
-  call word_if field tag value else wrong_kind
+  locals flag:ref<word>
+  case field Boolean flag ?
+  dup value flag
   return ok
-wrong_kind:
-  return err
 end
 
 private proc text_ref in field:ref<Field> text?:ref<PackedBytes>@field ok field text err field
-  locals texts:ref<slots<PackedBytes>>
-  ref.field texts field texts
-  slots.borrow text texts 0 else wrong_kind
-  drop texts
+  case field Text text ?
   return ok
-wrong_kind:
-  drop texts
-  return err
 end
 
 proc text_length in field:ref<Field> size?:word ok = size err =
   locals text:ref<PackedBytes>
-  call text_ref field text else wrong_kind
-  call packed_len text size else release
-  drop text
+  call text_ref field text ?
+  call packed_len text size ?
   return ok
-release:
-  drop text
-wrong_kind:
-  return err
 end
 
 proc text_byte in field:ref<Field> index:word byte?:word ok = byte err =
   locals text:ref<PackedBytes>
-  call text_ref field text else wrong_kind
-  call packed_get text index byte else release
-  drop text
+  call text_ref field text ?
+  call packed_get text index byte ?
   return ok
-release:
-  drop text
-wrong_kind:
-  return err
 end
 
-# Clone the packed source through caller-provided scratch. The copy owns its
-# text, and refusal preserves the original field.
 proc field_copy in source:ref<Field> scratch:mutbytes copy?:Field ok = copy err =
-  locals tag:word number:word text:ref<PackedBytes> size:word zero:word
-  set tag source.tag
-  eq tag 3 -> copy_text scalar
-scalar:
-  set number source.number
-  call scalar_field tag number copy else refused
+  locals scalar:ref<word> value:word text:ref<PackedBytes> size:word
+  match source Null -> null | Integer scalar -> integer | Boolean scalar -> boolean | Text text -> clone_text
+null:
+  return copy Null
+integer:
+  dup value scalar
+  return copy Integer value
+boolean:
+  dup value scalar
+  return copy Boolean value
+clone_text:
+  call packed_len text size ?
+  call packed_write text scratch 0 ?
+  call packed_field scratch[0,size] copy ?
   return ok
-copy_text:
-  call text_ref source text else refused
-  set zero 0
-  call packed_len text size else release
-  call packed_write text scratch zero else release
-  drop text
-  call packed_field scratch[0,size] copy else refused
-  return ok
-release:
-  drop text
-refused:
-  return err
 end
 
-# A type mismatch takes the ordinary error exit before comparing values.
 proc field_same_kind in left:ref<Field> right:ref<Field> ok = err =
-  locals a:word b:word
-  set a left.tag
-  set b right.tag
-  eq a b else wrong_kind
-  return ok
-wrong_kind:
-  return err
+  locals scalar:ref<word> text:ref<PackedBytes>
+  match left Null -> null | Integer scalar -> integer | Boolean scalar -> boolean | Text text -> string
+null:    case right Null -> same different
+integer: case right Integer scalar -> same different
+boolean: case right Boolean scalar -> same different
+string:  case right Text text -> same different
+same: return ok
+different: return err
 end
 
+# Comparing unlike fields refuses before publishing an equality result.
 proc field_equal in left:ref<Field> right:ref<Field> equal?:word ok = equal err =
-  locals tag:word x:word y:word l:ref<PackedBytes> r:ref<PackedBytes>
-  call field_same_kind left right else wrong_kind
-  set tag left.tag
-  eq tag 3 -> text scalar
-scalar:
-  call word_if left tag x else wrong_kind
-  call word_if right tag y else wrong_kind
+  locals scalar:ref<word> l:ref<PackedBytes> r:ref<PackedBytes> x:word y:word
+  match left Null -> null | Integer scalar -> integer | Boolean scalar -> boolean | Text l -> text
+null:
+  call read_null right ?
+  set equal 1
+  return ok
+integer:
+  call read_integer right y ?
+  jump words
+boolean:
+  call read_boolean right y ?
+words:
+  dup x scalar
   select.eq equal x y 1 0
   return ok
 text:
-  call text_ref left l else wrong_kind
-  call text_ref right r else drop_left
-  call packed_len l x else drop_both
-  call packed_len r y else drop_both
+  call text_ref right r ?
+  call packed_len l x ?
+  call packed_len r y ?
   eq x y else different_size
-  call packed_starts_with l r equal else drop_both
-  jump done
+  call packed_starts_with l r equal ?
+  return ok
 different_size:
   set equal 0
-done:
-  drop r
-  drop l
   return ok
-drop_both:
-  drop r
-drop_left:
-  drop l
-wrong_kind:
-  return err
 end

@@ -1,6 +1,6 @@
 # Typed bootstrap document fields
 
-`TypedDocument` has a caller-selected number of field slots. An occupied slot owns a `Field`. Its constructors accept a signed 64-bit integer carried as a two's-complement word, a boolean with value 0 or 1, UTF-8 text, or explicit null. The corresponding projections refuse a different kind. An empty slot has no value. Clearing an occupied slot destroys its field. [Field operations](fields.vive) · [Document operations](document.vive)
+`TypedDocument` has a caller-selected number of field slots. An occupied slot owns a `Field` variant. Scalar alternatives store their own word and the text alternative owns its `PackedBytes` directly. Readers borrow the active payload. Its constructors accept a signed 64-bit integer carried as a two's-complement word, a boolean with value 0 or 1, UTF-8 text, or explicit null. The corresponding projections refuse a different kind. An empty slot has no value. Clearing an occupied slot destroys its field. [Field operations](fields.vive) · [Document operations](document.vive)
 
 The text constructor checks the caller's byte limit and validates complete UTF-8 scalars before copying into the standard library's privately owned `PackedBytes`. `field_copy` uses a caller-provided byte scratch area for text because the packed representation exposes a checked writer and constructor. A successful clone owns its storage. The scratch area must fit the text and can be overwritten. A refused copy leaves its source readable. Scalars require no text scratch. [UTF-8 validation](utf8.vive)
 
