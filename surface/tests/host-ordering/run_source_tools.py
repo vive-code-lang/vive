@@ -244,6 +244,7 @@ def main():
         report['freezes'] = [dict(path=path, revision=revision) for path, revision in evidence.FREEZES.items()]
         plan, source_plan, behavior, providers = evidence.contracts()
         report['contracts'] = dict(plan=plan, source_plan=source_plan, behavior=behavior, providers=providers)
+        report['fixture_corrections'] = decode(evidence.frozen(evidence.CORRECTIONS))
         report['base_protection'] = normalized({path: targets.capture_tree(ROOT / path) for path in (evidence.HOST, evidence.PROVIDER)})
         paths = [shutil.which(str(value)) for value in (sys.executable, args.lake, args.rustc)]
         require(all(paths), 'Python/Lake/Rust tool is unavailable')

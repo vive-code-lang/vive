@@ -70,7 +70,8 @@ def synthetic_receipt():
                 contracts=dict(plan=PLAN, source_plan=SOURCE, behavior=BEHAVIOR, providers=PROVIDERS),
                 freezes=[dict(path=path, revision=revision) for path, revision in e.FREEZES.items()],
                 coverage=deepcopy(e.COUNTS), commands=[], artifacts=[], git_commands=[], cleanup=[], recovered_allocated_bytes=0)
-    data.update(artifacts_verified=True, environment=dict(VIVE_LOOP_PROFILE=None, child_RUSTUP_AUTO_INSTALL='0'))
+    data.update(artifacts_verified=True, environment=dict(VIVE_LOOP_PROFILE=None, child_RUSTUP_AUTO_INSTALL='0'),
+                fixture_corrections=e.decode(e.frozen(e.CORRECTIONS)))
     base = {path: [dict(path='.', resolved='$VIVE_ROOT/' + path, kind='regular-file', mode='0644', hex=e.frozen(path).encode().hex())]
             for path in (e.HOST, e.PROVIDER)}
     data['base_protection'] = base
@@ -142,7 +143,21 @@ class HostToolsReceiver(unittest.TestCase):
 
     def test_complete_synthetic_program_has_exact_actor_and_runtime_counts(self):
         self.assertEqual(self.validate(self.receipt), dict(commands=204, units=8, Reference=24, builds=16, native=48, stale=6, invalid=2, schema=1, provider_free=3))
-        self.assertEqual((len(self.receipt['commands']), len(self.receipt['git_commands'])), (204, 849))
+        self.assertEqual((len(self.receipt['commands']), len(self.receipt['git_commands'])), (204, 851))
+
+    def test_symbolic_import_localization_preserves_repository_targets(self):
+        import posixpath
+        for relative in ('.local/short', '.local/object-model-research/deeper/run'):
+            name = 'example/core/provider.vive'
+            target = 'surface/tests/host-ordering/provider.vive'
+            text = e.localize_imports('import $VIVE_ROOT/' + target + '\n', name, relative)
+            source = '/vive/' + relative + '/fixtures/' + name
+            actual = posixpath.normpath(posixpath.join(posixpath.dirname(source), text.strip().removeprefix('import ')))
+            self.assertEqual(actual, '/vive/' + target)
+            self.assertEqual(e.localize_imports(text, name, relative), text)
+        for target in ('/absolute.vive', '../escape.vive', 'x/./ambiguous.vive', 'has space.vive'):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                e.localize_imports('import $VIVE_ROOT/' + target + '\n', 'x/core/provider.vive', '.local/run')
 
     def test_git_blob_matches_existing_protocol_known_empty_object(self):
         self.assertEqual(e.blob(''), 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391')

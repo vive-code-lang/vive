@@ -11,6 +11,7 @@ import hashlib
 from importlib import import_module
 import json
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 
 runtime = import_module('surface.tests.host-ordering.run_source_runtime')
@@ -21,17 +22,19 @@ PLAN = 'surface/tests/host-ordering/tools-plan.json'
 SOURCE = 'surface/tests/host-ordering/source-plan.json'
 PROVIDER = 'surface/tests/host-ordering/provider.vive'
 HOST = 'core/bench/defradb-ordering/host.vive'
+CORRECTIONS = 'surface/tests/host-ordering/tools-corrections.json'
 FREEZES = {PLAN: 'b4ef5fc0dc8a6f19250e2c9735440e23f8afb5b2', SOURCE: runtime.SOURCE_FREEZE,
            'surface/tests/host-ordering/behavior.json': runtime.FREEZES['surface/tests/host-ordering/behavior.json'],
            'surface/tests/host-ordering/provider-cases.json': runtime.FREEZES['surface/tests/host-ordering/provider-cases.json'],
-           PROVIDER: runtime.SOURCE_FREEZE, HOST: runtime.SOURCE_FREEZE}
+           PROVIDER: runtime.SOURCE_FREEZE, HOST: runtime.SOURCE_FREEZE,
+           CORRECTIONS: '307e40f16bcc9388e04245792d632355a9168e46'}
 DEPENDENCIES = ('core', 'surface/compiler', 'surface/tools', 'surface/vive',
     'surface/tests/cross_layer/processes.py', PLAN, SOURCE, PROVIDER,
     'surface/tests/host-ordering/behavior.json', 'surface/tests/host-ordering/provider-cases.json',
     'surface/tests/host-ordering/HostReference.lean', 'surface/tests/host-ordering/check_core.py',
     'surface/tests/host-ordering/evidence.py', 'surface/tests/host-ordering/run_native.py', 'surface/tests/host-ordering/run_source_runtime.py',
     'surface/tests/host-ordering/check_targets.py', 'surface/tests/host-ordering/source_tools_evidence.py',
-    'surface/tests/host-ordering/run_source_tools.py')
+    'surface/tests/host-ordering/run_source_tools.py', CORRECTIONS)
 PASSED = 'passed-Source-host-tools-edits-and-freshness'
 COUNTS = dict(commands=204, core_admissions=18, snapshots=20, source_checks=6, source_apis=14,
               contexts=27, inspections=13, direct_inspections=4, successful_edits=2,
@@ -40,7 +43,7 @@ COUNTS = dict(commands=204, core_admissions=18, snapshots=20, source_checks=6, s
               rust_exports=8, rust_builds=16, native_observations=48)
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=7)
 def frozen(path):
     require(path in FREEZES, 'unknown host tools freeze')
     return runtime.git_read('show', FREEZES[path] + ':' + path)
@@ -65,6 +68,24 @@ def path_basis(value, relative):
 
 def expand(value, basis):
     return value.replace('$RUN_ROOT', basis['artifacts']).replace('$VIVE_ROOT', basis['repository'])
+
+
+def localize_imports(text, name, relative):
+    """Materialize reviewed symbolic imports as Core's relative .vive paths."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if not line.startswith('import $VIVE_ROOT/'):
+            lines.append(line)
+            continue
+        target = line.removeprefix('import $VIVE_ROOT/').removesuffix('\n')
+        path = PurePosixPath(target)
+        require(target.endswith('.vive') and not any(c.isspace() for c in target) and
+                not path.is_absolute() and path.as_posix() == target and
+                all(part not in ('.', '..') for part in target.split('/')), 'ambiguous symbolic Core import')
+        source = PurePosixPath('/vive') / relative / 'fixtures' / name
+        resolved = PurePosixPath('/vive') / path
+        lines.append('import ' + posixpath.relpath(resolved, source.parent) + ('\n' if line.endswith('\n') else ''))
+    return ''.join(lines)
 
 
 def blob(data):
@@ -176,10 +197,17 @@ def actor_program(plan, source_plan, behavior, providers, tools, basis):
     events, files = [], {}
     histories = plan['histories']
     same([h['id'] for h in histories], ['direct-error-body-edit', 'imported-helper-body-edit'], 'changed tools histories')
+    relative = str(PurePosixPath(basis['artifacts']).relative_to(basis['repository']))
+    for template in plan['provider_templates'].values():
+        text = template['files']['core/provider.vive']
+        same(sum(line.startswith('import $VIVE_ROOT/') for line in text.splitlines()), 1,
+             'reviewed provider template must have exactly one symbolic repository import')
     original_provider = [['$VIVE_ROOT/' + PROVIDER, frozen(PROVIDER)], ['$VIVE_ROOT/' + HOST, frozen(HOST)]]
     original_ordering = [['$VIVE_ROOT/' + HOST, frozen(HOST)]]
 
     def write(name, text=None, target=None):
+        if text is not None:
+            text = localize_imports(text, name, relative)
         entry = dict(kind='symlink', mode='0777', target=target) if target is not None else dict(kind='regular-file', mode='0640', text=text)
         files[name] = entry
         events.append(dict(action='write', path=name, entry=deepcopy(entry)))
@@ -189,7 +217,7 @@ def actor_program(plan, source_plan, behavior, providers, tools, basis):
         template = plan['provider_templates'][provider_name or history['provider_template']]
         for name, text in template['files'].items(): write(identity + '/' + name, text)
         entry = '$RUN_ROOT/fixtures/' + identity + '/core/provider.vive'
-        closure = [[entry, template['files']['core/provider.vive']], *(
+        closure = [[entry, files[identity + '/core/provider.vive']['text']], *(
             original_provider if (provider_name or history['provider_template']) == 'controls' else original_ordering)]
         return entry, closure
 
@@ -450,6 +478,7 @@ def _validate_report(data, plan, source_plan, behavior, providers):
     same(data['contracts'], dict(plan=plan, source_plan=source_plan, behavior=behavior, providers=providers), 'changed retained tools contracts')
     same(data['freezes'], [{'path': path, 'revision': revision} for path, revision in FREEZES.items()], 'wrong tools freezes')
     same(data['coverage'], COUNTS, 'tools counters differ')
+    same(data['fixture_corrections'], decode(frozen(CORRECTIONS)), 'unreviewed fixture correction')
     require(data['artifacts_verified'] is True, 'retained generated input verification did not finish')
     same(data['environment'], dict(VIVE_LOOP_PROFILE=None, child_RUSTUP_AUTO_INSTALL='0'), 'changed tools environment policy')
     require(data['source_execution'] is True and data['reference_execution'] is True and data['native_execution'] is True,
