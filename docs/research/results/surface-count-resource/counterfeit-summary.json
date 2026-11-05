@@ -1,0 +1,47 @@
+{
+  "format": "surface-count-resource-informed-counterfeit-summary-1",
+  "status": "passed-informed-Source-break-and-Core-latch-controls",
+  "source_revision": "dc9c4635f988d4c8906888270d39643d3316e0cf",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "fixture_freeze": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
+  "reviewed_intake": "1f9f2625832bb2e704a56cf918e8bbb28ca1c33e",
+  "coverage": {
+    "informed_controls": 2,
+    "units": 4,
+    "Source_checks": 1,
+    "Source_APIs": 2,
+    "Source_emissions": 2,
+    "reused_nativeC_products": 1,
+    "nativeC_translations": 3,
+    "Reference": 4,
+    "native": 12,
+    "builds": 12,
+    "original_oracle_rejections": 12
+  },
+  "actors": 64,
+  "Git_operations": 421,
+  "guards": 130,
+  "retained_files": 19,
+  "retirements": 12,
+  "remaining_outputs": [],
+  "recovered_bytes": 8658560,
+  "recovered_allocated_bytes": 8691712,
+  "source_mutation": "Add the already-read value before the existing break; both Source call styles, exact original row [3,3,0].",
+  "Core_mutation": "Unique stride1 to2 in the actual shared product; new informed success-provider row [2,0,0], original guard/map/provider unchanged.",
+  "independent_review": "All 12 wrong-success and four correct-baseline streams, exact one-line mutations, Source APIs, 19 physical artifacts and 12 absent outputs checked. No independent reconstruction of every setup-seal binding.",
+  "first_attempt": {
+    "status": "failed-before-first-actor",
+    "source_revision": "98831c90660b0cf57942d5839c30ec1a5d99847e",
+    "actors": 0,
+    "reason": "Updated README instructions were incorrectly included among e8-frozen semantic inputs; narrow inventory fix preserves all six Source/JSON bytes and answers.",
+    "raw": "counterfeit-first-intake-failure.json.gz"
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-counterfeits-20261105.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "download_verification": "All downloaded member paths/bytes equal originals; gzip/JSON readers passed."
+  },
+  "limits": "Two informed controls outside original75/45; four Reference and 12 native observations at O0/O2/fatal sanitizers. Three wrong units must match exact wrong ordinary successes and reject the original oracle; baseline has four preserved streams. No generic mutation coverage, resource expansion, normal-editor result, native theorem, performance, binary-size, token or whole-agent claim."
+}

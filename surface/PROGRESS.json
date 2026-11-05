@@ -443,6 +443,30 @@
       "atlas_pages": 507,
       "local_links": 89921,
       "limits": "Selected Chromium light/dark mobile/tablet/desktop guide font/theme/overflow checks; static paths and selected contrast, not a complete accessibility or cross-engine audit."
+    },
+    "informed_counterfeits": {
+      "status": "passed-informed-Source-break-and-Core-latch-controls",
+      "source_revision": "dc9c4635f988d4c8906888270d39643d3316e0cf",
+      "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "fixture_freeze": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
+      "coverage": {
+        "informed_controls": 2,
+        "units": 4,
+        "Source_checks": 1,
+        "Source_APIs": 2,
+        "Source_emissions": 2,
+        "reused_nativeC_products": 1,
+        "nativeC_translations": 3,
+        "Reference": 4,
+        "native": 12,
+        "builds": 12,
+        "original_oracle_rejections": 12
+      },
+      "actors": 64,
+      "retirements": 12,
+      "remaining_outputs": [],
+      "recovered_allocated_bytes": 8691712,
+      "summary": "docs/research/results/surface-count-resource/counterfeit-summary.json"
     }
   },
   "active_work": {

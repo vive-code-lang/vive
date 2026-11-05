@@ -3,7 +3,8 @@
 These inputs were authored after implementation and before their executions.
 They test whether the qualification detects two specific admitted wrong programs;
 they neither amend the original 75 histories / 45 refusals nor establish general
-mutation coverage. No counterfeit execution is claimed by this freeze.
+mutation coverage. Execution was unrun at the freeze. The later committed replay
+now passes at Source `dc9c4635f` / actual Core `a60355743`.
 
 | Control | Correct outcome | Required wrong outcome |
 | --- | --- | --- |
@@ -37,6 +38,11 @@ actual Core build and unchanged sealed primary; use `--help` for the interface.
 The planned four Reference / 12 native observations use 12 new C builds, two
 fresh Source emissions, three nativeC translations and one reused baseline C
 product. Pure harness tests are not executions of these clients.
+
+The completed replay passes all 64 actors: four Reference and 12 native
+observations, including 12 exact wrong-success streams rejected by the original
+oracle and four correct baseline streams. All 12 binaries are retired.
+[Summary and immutable raw evidence](../../../../../docs/research/results/surface-count-resource/counterfeit-summary.json)
 
 The first committed attempt at `98831c906` stopped before any actor because its
 input list also bound this subsequently updated instruction page to the earlier

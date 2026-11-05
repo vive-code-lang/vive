@@ -81,6 +81,13 @@
       "directory": "docs/research/results",
       "bytes": 111703,
       "source_revision": "1f9f2625832bb2e704a56cf918e8bbb28ca1c33e"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-resource-counterfeits-20261105.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 231849,
+      "source_revision": "dc9c4635f988d4c8906888270d39643d3316e0cf"
     }
   ]
 }

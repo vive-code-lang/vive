@@ -313,3 +313,9 @@
 /surface-count-resource/alias-audit.json.gz
 /surface-count-resource/first-guard.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-counterfeits-20261105.tar.gz
+/surface-count-resource/counterfeit-first-intake-failure.json.gz
+/surface-count-resource/counterfeit-runtime.json.gz
+/surface-count-resource/counterfeit-audit.json.gz
+# end
