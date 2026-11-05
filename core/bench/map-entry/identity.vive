@@ -3,12 +3,13 @@ import ../../std/owned_hash_map.vive
 # Equal candidates use distinct allocations. Observe which one is returned
 # by a vacant cancellation and by both occupied removal paths.
 proc key_identity in rank:word mode:word result?:word ok = result err =
-  locals map:HashMap<owner,word> occ:MapEntry<owner,word> vac:MapVacant<owner,word> key:owner stored:owner old:word value:word view:ref<MapEntry<owner,word>> original:ref<owner> second:word reserve:word
+  locals map:HashMap<owner,word> occ:MapEntry<owner,word> vac:MapVacant<owner,word> key:owner stored:owner old:word value:word view:ref<MapEntry<owner,word>> original:ref<owner> second:word reserve:word selection:HashMapLookup<owner,word>
   set reserve 0
   call map_init<owner,word> map reserve else refused
   xor second rank 90
   owner.from key rank second else clear
-  call map_entry<owner,word> map key occ old vac -> broken_occ first
+  call map_entry<owner,word> map key selection ?
+  match selection Occupied occ old -> broken_occ | Vacant vac -> first
 first:
   eq mode 1 -> cancel insert
 cancel:
@@ -20,7 +21,8 @@ insert:
   set value 13
   call map_vacant_insert<owner,word> vac value map else broken_insert
   owner.from key rank second else clear
-  call map_entry<owner,word> map key occ old vac -> hit broken_vac
+  call map_entry<owner,word> map key selection ?
+  match selection Occupied occ old -> hit | Vacant vac -> broken_vac
 hit:
   ref.local view occ
   call map_occupied_key<owner,word> view original else broken_view

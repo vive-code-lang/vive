@@ -49,8 +49,9 @@ end
 # Insert or replace, settling the old value on a hit. An insertion refusal
 # can retry the same ticket or recover the candidate and settle the input.
 private proc place in map:HashMap<EntryKey,EntryPending> candidate:EntryKey item:EntryPending retry:word h:word ok map retry h err map retry h
-  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> old:EntryPending ov:ref<MapEntry<EntryKey,EntryPending>> vv:ref<MapVacant<EntryKey,EntryPending>> key:ref<EntryKey>
-  call map_entry<EntryKey,EntryPending> map candidate occ old vac -> hit miss
+  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> old:EntryPending ov:ref<MapEntry<EntryKey,EntryPending>> vv:ref<MapVacant<EntryKey,EntryPending>> key:ref<EntryKey> selection:HashMapLookup<EntryKey,EntryPending>
+  call map_entry<EntryKey,EntryPending> map candidate selection ?
+  match selection Occupied occ old -> hit | Vacant vac -> miss
 hit:
   ref.local ov occ
   call map_occupied_key<EntryKey,EntryPending> ov key else release_occupied
@@ -88,8 +89,9 @@ end
 
 # Exercise cancellation and occupied removal without allocating a value.
 private proc inspect in map:HashMap<EntryKey,EntryPending> candidate:EntryKey erase:word h:word ok map erase h err map erase h
-  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> item:EntryPending
-  call map_entry<EntryKey,EntryPending> map candidate occ item vac -> found cancel
+  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> item:EntryPending selection:HashMapLookup<EntryKey,EntryPending>
+  call map_entry<EntryKey,EntryPending> map candidate selection ?
+  match selection Occupied occ item -> found | Vacant vac -> cancel
 found:
   mul h h 33
   add h h 3

@@ -71,7 +71,7 @@ A vacant ticket saves the leaf and insertion position. When there is room in tha
 
 ## Replacing an equal key
 
-`btree_set_replace` stores the incoming key even when it compares equal to a resident. If the key is new, the ordinary exit returns the set. The other exit returns the set and a `BTreeSetReturned<K>`. Pass this result to `btree_set_replace_result`. Its ordinary exit transfers the former resident after a successful replacement. Its refusal exit transfers the original incoming key after a failed insertion. The caller may edit the set before consuming the result. A key that requires explicit settlement remains the caller's responsibility on either exit. [Resource-key example](../bench/btree-order/keys.vive)
+`btree_set_replace` returns a `BTreeSetReplace<K>`. Match `Inserted`, `Displaced old`, or `Refused candidate` directly, or keep the result while editing the set. A displaced key is the previous resident. An insertion refusal returns the original candidate. Both transfer their full settlement duty. [Resource-key example](../bench/btree-order/keys.vive)
 
 For maps, `btree_replace_or_vacant` replaces an equal key in its existing entry slot, preserves its value and returns the former key. This path needs no allocation. On a miss, the caller receives a vacant ticket holding the map and the incoming key, and can insert a value or recover both through `btree_vacant_close`. [Replacement checks and timings](../bench/btree-order/README.md#replacing-a-resident-set-key)
 

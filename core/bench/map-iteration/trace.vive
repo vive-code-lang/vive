@@ -19,8 +19,9 @@ private proc settle in value:IterPending ok - err -
 end
 
 private proc insert in map:HashMap<owner,IterPending> key:owner value:IterPending ok map err map key value
-  locals occ:MapEntry<owner,IterPending> vac:MapVacant<owner,IterPending> prior:IterPending
-  call map_entry<owner,IterPending> map key occ prior vac -> replace vacant
+  locals occ:MapEntry<owner,IterPending> vac:MapVacant<owner,IterPending> prior:IterPending selection:HashMapLookup<owner,IterPending>
+  call map_entry<owner,IterPending> map key selection ?
+  match selection Occupied occ prior -> replace | Vacant vac -> vacant
 replace:
   call settle prior -> close close
 close:
