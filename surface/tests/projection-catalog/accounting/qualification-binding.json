@@ -1,0 +1,46 @@
+{
+  "format": "projection-accounting-binding-1",
+  "gates": {
+    "runtime13": {
+      "source_revision": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+      "core_tools_built_from": "7856338a35da40cf8fd55fe1b848b29c2759f520",
+      "validator": {
+        "path": "surface/tests/projection-catalog/runtime.py",
+        "git_blob": "102538aa796e29f19c5c25bbeedfb4fd37cfac6e"
+      },
+      "receipt": {
+        "path": "docs/research/results/surface-projection-catalog/runtime.json.gz",
+        "git_blob": "cb4b64b7f95d64729ace61acc2640b1320ae947c"
+      }
+    },
+    "tools2": {
+      "source_revision": "a329020d1d0b8c4e76852199816e203ee82777ff",
+      "core_tools_built_from": "e69828444bd477e887a22edbef0c44a25e837ff0",
+      "validator": {
+        "path": "surface/tests/projection-catalog/tools.py",
+        "git_blob": "dfde27fca5c79d3f853fbb8ee0fda8b894ab68f0"
+      },
+      "receipt": {
+        "path": "docs/research/results/surface-projection-catalog/tools.json.gz",
+        "git_blob": "6bcdc561427c27061dbf4eabeae8878334b4ddc9"
+      }
+    },
+    "joint23": {
+      "source_revision": "eff5a75c22cddb689aba38447f604b2ad2cfe31c",
+      "core_tools_built_from": "22e66a487fd52793bab22f7f565afc87662860cc",
+      "validator": {
+        "path": "surface/tests/projection-catalog/accounting/qualification.py",
+        "git_blob": "db5e86e3f91513f20656a0bafbcce26bc5ae7c82"
+      },
+      "receipt": {
+        "path": "docs/research/results/surface-projection-catalog/joint23.json.gz",
+        "git_blob": "b702e84f96a28bece01dbb22eec86d8d8f31e7f7"
+      }
+    }
+  },
+  "plan": {
+    "revision": "ad03ecaa800e0921fd9775e129e3e650cd074acf",
+    "path": "surface/tests/projection-catalog/accounting/PLAN.md",
+    "git_blob": "6696857598776538963425c8cc7eb538f3e94b79"
+  }
+}
