@@ -1,0 +1,576 @@
+{
+  "format": "surface-projection-catalog-cases-1",
+  "status": "informed preimplementation proposal; Source/Core/native/tokenizer execution unrun",
+  "provenance": "Literal outcomes were authored from the frozen host inputs, getter meanings and existing Count/ordinary-error contracts before a catalogue compiler exists. No compiler, parser, reference/native program or tokenizer was executed to choose answers.",
+  "freezes": {
+    "provider": {
+      "path": "surface/tests/host-ordering/algorithm/provider.vive",
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959"
+    },
+    "host": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+    },
+    "host_schema": {
+      "path": "surface/tests/host-ordering/source-plan.json",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "section": "host_schema"
+    },
+    "inputs": {
+      "path": "surface/tests/host-ordering/behavior.json",
+      "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a"
+    },
+    "getter_contract": {
+      "path": "surface/tests/host-ordering/algorithm/plan.json",
+      "revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0"
+    },
+    "controlled": {
+      "path": "surface/tests/host-ordering/algorithm/controlled-source-plan.json",
+      "revision": "d4a1f4cb11011ae44a72c6ca27b28fc623cf908f"
+    },
+    "fixture_builder": {
+      "path": "surface/tests/host-ordering/algorithm/controlled_evidence.py",
+      "revision": "e8b27e4f51ed7b3865a03045a8f2296c6451b600",
+      "symbol": "provider_fixture"
+    }
+  },
+  "treatments": [
+    {
+      "id": "catalog",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      }
+    },
+    {
+      "id": "explicit-prototypes",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\nhost_order_count(view order:host Order)->CountRead;\nhost_index_count(view index:host Index)->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      }
+    }
+  ],
+  "control_transformation": {
+    "before": "core {host_order_count,host_index_count}->CountRead;",
+    "after": "host_order_count(view order:host Order)->CountRead;\nhost_index_count(view index:host Index)->CountRead;",
+    "occurrences": 1,
+    "other_bytes": "Identical. Both isolated programs keep the same root module, entry, body and public type declarations."
+  },
+  "public_contract": {
+    "module": "projection_catalog",
+    "profile": "scalar-0-readonly-host",
+    "domains": {
+      "Case": [
+        0,
+        3
+      ],
+      "Count": [
+        0,
+        4294967295
+      ]
+    },
+    "sums": {
+      "CountRead": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Count"
+          ]
+        ]
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "mode",
+            "Case"
+          ],
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ],
+          [
+            "index",
+            {
+              "host": "Index"
+            }
+          ]
+        ],
+        "result": "CountRead",
+        "access": {
+          "order": "view",
+          "index": "view"
+        }
+      }
+    },
+    "hosts": "The exact four-record public schema from host_schema, in provider order.",
+    "full_selected": "Full and --entry run APIs agree for these programs and equal the explicit-prototype control; use the existing canonical fingerprint, not a new hash.",
+    "Core_inputs": [
+      {
+        "type": "word",
+        "source": "mode",
+        "entry": true,
+        "ok": true,
+        "err": true
+      },
+      {
+        "type": "host-record.Order",
+        "source": "order",
+        "entry": true,
+        "ok": true,
+        "err": true,
+        "valueInput": true
+      },
+      {
+        "type": "host-record.Index",
+        "source": "index",
+        "entry": true,
+        "ok": true,
+        "err": true,
+        "valueInput": true
+      }
+    ],
+    "Core_outputs": [
+      {
+        "type": "word",
+        "role": "tag",
+        "entry": false,
+        "ok": true,
+        "err": false
+      },
+      {
+        "type": "word",
+        "role": "payload",
+        "entry": false,
+        "ok": true,
+        "err": false
+      }
+    ],
+    "word_input_limit": "The source dispatcher explicitly declares mode. Catalogue members still admit no incoming Core word, and infer no scalar input policy.",
+    "publication": "Named Err tag0 has zero inactive padding; Ok tag1 carries Count. Domain trap is public false/[] with fault:null."
+  },
+  "generated_private_signatures": [
+    {
+      "name": "host_order_count",
+      "parameters": [
+        [
+          "order",
+          {
+            "host": "Order"
+          },
+          "view"
+        ]
+      ],
+      "result": "CountRead",
+      "public": false,
+      "body": "Core binding"
+    },
+    {
+      "name": "host_index_count",
+      "parameters": [
+        [
+          "index",
+          {
+            "host": "Index"
+          },
+          "view"
+        ]
+      ],
+      "result": "CountRead",
+      "public": false,
+      "body": "Core binding"
+    }
+  ],
+  "cases": [
+    {
+      "id": "order-zero",
+      "entry": "run",
+      "mode": 0,
+      "input": "empty-both",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "order-one",
+      "entry": "run",
+      "mode": 0,
+      "input": "one-ascending-forward",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          1
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "index-zero",
+      "entry": "run",
+      "mode": 1,
+      "input": "empty-both",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "index-one",
+      "entry": "run",
+      "mode": 1,
+      "input": "one-ascending-forward",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          1
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "count-upper-bound",
+      "entry": "run",
+      "mode": 0,
+      "input": "empty-both",
+      "provider_history": "count-upper-bound",
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          4294967295
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          4294967295
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "selected-order-overflow",
+      "entry": "run",
+      "mode": 0,
+      "input": "one-ascending-forward",
+      "provider_history": "count-overflow",
+      "source": {
+        "alternative": "domain-trap",
+        "payload": []
+      },
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "order-error",
+      "entry": "run",
+      "mode": 0,
+      "input": "one-ascending-forward",
+      "provider_history": "ordinary-error-host_order_count",
+      "source": {
+        "alternative": "Err",
+        "payload": []
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "index-error",
+      "entry": "run",
+      "mode": 1,
+      "input": "one-ascending-forward",
+      "provider_history": "ordinary-error-host_index_count",
+      "source": {
+        "alternative": "Err",
+        "payload": []
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "discard-valid-order",
+      "entry": "run",
+      "mode": 2,
+      "input": "one-ascending-forward",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "discard-overflow",
+      "entry": "run",
+      "mode": 2,
+      "input": "one-ascending-forward",
+      "provider_history": "count-overflow",
+      "source": {
+        "alternative": "domain-trap",
+        "payload": []
+      },
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "empty-skips-index-overflow",
+      "entry": "run",
+      "mode": 3,
+      "input": "empty-both",
+      "provider_history": "empty-skips-index-overflow",
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "nonempty-selects-index-overflow",
+      "entry": "run",
+      "mode": 3,
+      "input": "one-ascending-forward",
+      "provider_history": "queried-index-overflow",
+      "source": {
+        "alternative": "domain-trap",
+        "payload": []
+      },
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "nonempty-selects-index",
+      "entry": "run",
+      "mode": 3,
+      "input": "one-ascending-forward",
+      "provider_history": null,
+      "source": {
+        "alternative": "Ok",
+        "payload": [
+          1
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "words": [
+          1,
+          1
+        ],
+        "fault": null
+      }
+    }
+  ],
+  "provider_materialization": "No substitution for null provider_history. Otherwise reuse the exact named controlled history and existing provider_fixture builder: one procedure body change and recorded relative import rebase, preserving all six headers, other five bodies and exact H target. The new dispatcher may use a different Source result mapping than the older policy; this packet explicitly freezes its own nullary Err and public words.",
+  "admission_controls": [
+    {
+      "id": "ordinary-function-named-core",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n\ncore(n:Count)->Count { return n; }\n"
+      },
+      "expected": {
+        "status": "accepted"
+      },
+      "reason": "core followed by ( is an ordinary function; the contextual group does not reserve the name core."
+    },
+    {
+      "id": "result-name-is-not-magic",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum Observation { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->Observation;\n\npub run(mode:Case, view order:host Order, view index:host Index)->Observation {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "accepted"
+      },
+      "reason": "Observation has the same explicit ordinary host-outcome shape; CountRead is not a magic identifier."
+    },
+    {
+      "id": "domain-bounds-are-explicit-policy",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..0;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "accepted"
+      },
+      "prospective_observation": {
+        "mode": 0,
+        "input": "one-ascending-forward",
+        "provider_history": null,
+        "expected": {
+          "ok": false,
+          "words": [],
+          "fault": null
+        }
+      },
+      "reason": "The tighter existing numeric domain is legal; returned one traps. No Count domain is inferred from getter names."
+    },
+    {
+      "id": "bool-payload-remains-guarded",
+      "files": {
+        "source.vive": "module bool_catalog; pub sum Bits { Err, Ok(Bool) } core {host_order_count}->Bits; pub run(view order:host Order)->Bits { return host_order_count(order); }\n"
+      },
+      "expected": {
+        "status": "accepted"
+      },
+      "prospective_observations": [
+        {
+          "input": "empty-both",
+          "provider_history": null,
+          "expected": {
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "input": "one-ascending-forward",
+          "provider_history": "count-upper-bound",
+          "expected": {
+            "ok": false,
+            "words": [],
+            "fault": null
+          }
+        }
+      ],
+      "reason": "Existing scalar host-outcome rules permit Bool. The group does not prove a count meaning or remove the selected guard."
+    },
+    {
+      "id": "imported-public-wrapper-keeps-group-private",
+      "files": {
+        "source.vive": "module client; import worker as w; pub run(view order:host Order)->w.CountRead { return w.read(order); }\n",
+        "worker.vive": "module worker; pub domain Count = 0..4294967295; pub sum CountRead { Err, Ok(Count) } core {host_order_count}->CountRead; pub read(view order:host Order)->CountRead { return host_order_count(order); }\n"
+      },
+      "expected": {
+        "status": "accepted"
+      },
+      "reason": "Existing public wrappers remain the supported export path; the catalogue supplies only their private typed binding."
+    }
+  ],
+  "parser_controls": [
+    {
+      "id": "legacy-equals-core-target",
+      "source": "module legacy; domain N = 0..10; domain E = 0..2; legacy(n:N)->Result[N,E] = core; pub run(n:N)->N { return n; }\n",
+      "expected": {
+        "phase": "parse-only",
+        "function": "legacy",
+        "Core_target": "core",
+        "Core_arguments": []
+      },
+      "limits": "No provider named core is invented and no binding/runtime success is claimed."
+    },
+    {
+      "id": "domain-named-core",
+      "source": "module legacy; domain core = 0..10; pub run(n:core)->core { return n; }\n",
+      "expected": {
+        "phase": "parse-only",
+        "domain": "core"
+      },
+      "limits": "The contextual marker must not globally reserve core."
+    }
+  ],
+  "follow_up_gates": [
+    {
+      "id": "modules-and-freshness",
+      "status": "required and unrun",
+      "contract": "Imported private catalogue members cannot be called externally; existing public wrappers may forward them. Catalogue expansion occurs before module linking/global host preflight. Provider/body/parameter/schema edits and alias retargeting invalidate provider-bound edit tokens; stale/rejected writes preserve bytes, modes, siblings and API products."
+    },
+    {
+      "id": "scripted-call-traces",
+      "status": "required and unrun",
+      "contract": "Observe exactly-once ordered calls and skipped getter effects independently. The short-circuit output here is not an instrumented call trace."
+    },
+    {
+      "id": "fair-costs",
+      "status": "required and unrun",
+      "contract": "Count actual catalogue declarations, explicit domains/outcomes, provider/host, imports and query/repair/setup. Compare compact independently authored Core with equal reuse; no token/speed/deployment claim from short spelling."
+    }
+  ],
+  "limits": [
+    "Thirteen proposed runtime histories, two Source treatments and both requested emission styles; exact actor/build totals await a separate receiver plan.",
+    "Four admission-only and two parse-only controls are not extra qualified runtime histories.",
+    "No generated prototype or metadata shape authenticates getter meaning, stability, purity, Sorted, external grants or native behavior."
+  ]
+}

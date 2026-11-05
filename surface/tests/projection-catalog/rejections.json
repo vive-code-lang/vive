@@ -1,0 +1,689 @@
+{
+  "format": "surface-projection-catalog-rejections-1",
+  "status": "informed preimplementation proposal; all source/metadata/tool cases unrun",
+  "source_cases": [
+    {
+      "id": "empty-group",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "There is no implicit select-all or empty binding declaration."
+    },
+    {
+      "id": "duplicate-member",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_order_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "Reserve each listed name once before metadata expansion."
+    },
+    {
+      "id": "member-and-function-collision",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\nhost_order_count(view order:host Order)->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "A group member cannot silently overwrite an explicit prototype."
+    },
+    {
+      "id": "member-and-domain-collision",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\ndomain host_order_count = 0..1;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_DUPLICATE"
+      },
+      "reason": "Group members join the ordinary declaration namespace even before expansion."
+    },
+    {
+      "id": "public-group",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\npub core {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      },
+      "reason": "This first group declares private bindings only, not public adapters."
+    },
+    {
+      "id": "member-alias",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count as read_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "No per-member alias syntax or implicit forwarding is introduced."
+    },
+    {
+      "id": "qualified-member",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {lib.host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Members are bare exact provider procedure names, not module/member selection."
+    },
+    {
+      "id": "generic-member",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count[word],host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "No generic call or instance selection is introduced."
+    },
+    {
+      "id": "missing-explicit-result",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count};\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_SYNTAX"
+      },
+      "reason": "Core word metadata cannot infer the semantic Source outcome."
+    },
+    {
+      "id": "unknown-provider-member",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {absent_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Every requested exact public procedure must exist in the selected checked provider."
+    },
+    {
+      "id": "word-input-member",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_path_length,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The real path getter has an incoming word. This profile must not invent its Source numeric domain."
+    },
+    {
+      "id": "unknown-result",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->Missing;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_TYPE"
+      },
+      "reason": "The explicit Source result must resolve normally."
+    },
+    {
+      "id": "scalar-result",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->Count;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "A scalar is not an existing structured host outcome."
+    },
+    {
+      "id": "wrong-alternatives",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Refused, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The current structured host binder requires exactly Ok/Err alternatives; names are not guessed."
+    },
+    {
+      "id": "missing-success-payload",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "One physical success word cannot be dropped from the declared outcome contract."
+    },
+    {
+      "id": "extra-error-payload",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err(Count), Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "A physical nullary refusal cannot fabricate an error word."
+    },
+    {
+      "id": "missing-provider",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "A group requires a fresh checked Source-host provider; parsing does not grant authority.",
+      "provider": "none"
+    },
+    {
+      "id": "resource-mixture",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\nresource Ticket;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "The complete Source graph host/resource exclusion applies before pending-duty preparation; no resource exception is added."
+    },
+    {
+      "id": "word-view-mixture",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\nunused(view values:Words)->Count { return 0; }\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Even an unreachable builtin Words root remains outside the host-only Source graph profile."
+    },
+    {
+      "id": "imported-group-member-is-private",
+      "files": {
+        "source.vive": "module client; import worker as w; pub run(view order:host Order)->w.CountRead { return w.host_order_count(order); }\n",
+        "worker.vive": "module worker; pub domain Count = 0..4294967295; pub sum CountRead { Err, Ok(Count) } core {host_order_count}->CountRead; pub read(view order:host Order)->CountRead { return host_order_count(order); }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VISIBILITY"
+      },
+      "reason": "Linking must see expanded private prototypes but never expose them as imported public functions."
+    },
+    {
+      "id": "unused-group-roots-precede-resource-routing",
+      "files": {
+        "source.vive": "module private_roots; domain Count = 0..4294967295; sum CountRead { Err, Ok(Count) } core {host_order_count}->CountRead; resource Ticket; pub run()->Bool { return true; }\n"
+      },
+      "expected": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Only the expanded private group introduces a host root. Global preflight must still reject the resource before pending-duty preparation; this isolates expansion timing."
+    }
+  ],
+  "metadata_controls": [
+    {
+      "id": "raw-host-option-does-not-grant-catalogue",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {},
+      "changes": [
+        {
+          "object": "CoreLibrary",
+          "field": "source_host_bindings",
+          "value": false
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Raw/default library options do not grant this Source-host profile."
+    },
+    {
+      "id": "duplicate-procedure",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count"
+      },
+      "changes": [
+        {
+          "operation": "duplicate selected procedure"
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Select exactly one public declaration, never the first duplicate."
+    },
+    {
+      "id": "ordinary-nominal-input",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "ty",
+          "value": {
+            "kind": "nominal",
+            "name": "Order",
+            "arguments": []
+          }
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "A matching name/shape is not host-record authority."
+    },
+    {
+      "id": "no-host-input",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "ty",
+          "value": {
+            "kind": "word"
+          }
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "No scalar or word-input fallback/inference is permitted."
+    },
+    {
+      "id": "second-host-input",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count"
+      },
+      "changes": [
+        {
+          "operation": "insert formal before result",
+          "formal": {
+            "name": "second",
+            "ty": {
+              "kind": "host-record",
+              "name": "Index"
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "valueInput": true,
+            "loanFrom": null
+          }
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The first catalogue profile is exactly one incoming host per selected procedure."
+    },
+    {
+      "id": "host-not-val",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "valueInput",
+          "value": false
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The input must have exact retained val authority."
+    },
+    {
+      "id": "host-lost-on-error",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "err",
+          "value": false
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Both ordinary exits must retain the incoming host."
+    },
+    {
+      "id": "host-loan-origin",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "loanFrom",
+          "value": "other"
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "An origin-bearing borrow requires another profile, not type erasure."
+    },
+    {
+      "id": "output-live-on-entry",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "result"
+      },
+      "changes": [
+        {
+          "field": "entry",
+          "value": true
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The output must be fresh on entry."
+    },
+    {
+      "id": "output-present-on-error",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "result"
+      },
+      "changes": [
+        {
+          "field": "err",
+          "value": true
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "The explicit nullary Err must match actual vacancy."
+    },
+    {
+      "id": "nonboolean-occupancy",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "entry",
+          "value": 1
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Truthy integers are not checked Boolean occupancy facts."
+    },
+    {
+      "id": "generic-procedure",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count"
+      },
+      "changes": [
+        {
+          "field": "params",
+          "value": [
+            "T"
+          ]
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "No type/key/order specialization follows from the group."
+    },
+    {
+      "id": "reserved-Source-parameter",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "procedure": "host_order_count",
+        "formal": "order"
+      },
+      "changes": [
+        {
+          "field": "name",
+          "value": "return"
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Metadata-derived parameters must be representable Surface names in this profile."
+    },
+    {
+      "id": "missing-host-marker",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "nominal": "Order"
+      },
+      "changes": [
+        {
+          "field": "hostView",
+          "operation": "delete"
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Require exact Boolean hostView:true and a complete public schema before manufacturing HostType annotations."
+    },
+    {
+      "id": "false-host-marker",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "nominal": "Order"
+      },
+      "changes": [
+        {
+          "field": "hostView",
+          "operation": "set",
+          "value": false
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Require exact Boolean hostView:true and a complete public schema before manufacturing HostType annotations."
+    },
+    {
+      "id": "integer-host-marker",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "nominal": "Order"
+      },
+      "changes": [
+        {
+          "field": "hostView",
+          "operation": "set",
+          "value": 1
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "Require exact Boolean hostView:true and a complete public schema before manufacturing HostType annotations."
+    },
+    {
+      "id": "transitive-schema-omission",
+      "kind": "synthetic checked-metadata corruption control; not a supported invalid Core program",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "select": {
+        "nominal": "Condition"
+      },
+      "changes": [
+        {
+          "operation": "delete selected nominal"
+        }
+      ],
+      "expected": {
+        "status": "rejected",
+        "code": "S_LIBRARY"
+      },
+      "reason": "No reconstruction of hidden/missing fields from snapshot source text."
+    }
+  ],
+  "metadata_basis": "Fresh checked interface/snapshot of the pinned six-accessor provider and original H. Apply the explicit selection and changes to an independent copy only. These controls test consumer refusal, never claim Core admits malformed metadata.",
+  "metadata_positive_controls": [
+    {
+      "id": "procedure-name-is-not-magic",
+      "kind": "synthetic metadata-only expansion control",
+      "files": {
+        "source.vive": "module renamed; domain Count = 0..4294967295; sum Observation { Err, Ok(Count) } core {observed_length}->Observation; pub run(view order:host Order)->Observation { return observed_length(order); }\n"
+      },
+      "changes": [
+        {
+          "select": {
+            "procedure": "host_order_count"
+          },
+          "field": "name",
+          "value": "observed_length"
+        }
+      ],
+      "expected": {
+        "phase": "metadata expansion/binding only",
+        "status": "accepted"
+      },
+      "limits": "No actual provider procedure named observed_length is invented; no Core/native admission result is claimed."
+    }
+  ],
+  "tool_controls": [
+    {
+      "id": "provider-body-comment-makes-edit-stale",
+      "files": {
+        "source.vive": "module projection_catalog;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n"
+      },
+      "entry": "run",
+      "provider": "Pinned P copied with its exact resolved H import; no source change before inspect.",
+      "steps": [
+        "Inspect through the existing provider-aware public edit route and retain its complete revision and source tree.",
+        "Append exactly # catalogue freshness comment plus newline to the owned provider. This changes no declaration or getter behavior.",
+        "Apply the unchanged frozen run body using the retained old revision."
+      ],
+      "expected": {
+        "code": "E_STALE",
+        "source_bytes_preserved": true,
+        "source_mode_preserved": true,
+        "no_edit_residue": true,
+        "public_API_contract_unchanged": true
+      },
+      "limits": "Freshness refusal only, not native execution."
+    },
+    {
+      "id": "imported-unreachable-resource-is-still-a-mixture",
+      "files": {
+        "source.vive": "module projection_catalog;\nimport unused;\n\npub domain Case = 0..3;\npub domain Count = 0..4294967295;\npub sum CountRead { Err, Ok(Count) }\n\ncore {host_order_count,host_index_count}->CountRead;\n\npub run(mode:Case, view order:host Order, view index:host Index)->CountRead {\n  if mode == 0 { return host_order_count(order); }\n  if mode == 1 { return host_index_count(index); }\n  if mode == 2 {\n    ignored := host_order_count(order);\n    return Ok(0);\n  }\n  Ok(n) := host_order_count(order) else { return Err(); }\n  if n == 0 { return Ok(0); }\n  return host_index_count(index);\n}\n",
+        "unused.vive": "module unused; resource Ticket; pub ignored()->Bool { return true; }\n"
+      },
+      "expected": {
+        "code": "S_VIEW",
+        "source_bytes_preserved": true
+      },
+      "limits": "Whole-graph admission refusal. Expansion must precede preflight; no pending-duty cleanup implementation is implied."
+    }
+  ],
+  "diagnostic_policy": "The listed codes are intended frozen candidate diagnostics, not observed baseline results. Source parse/duplicate/result failures, synthetic binding failures and stale-editor failures remain separate counts.",
+  "limits": [
+    "No expected answer was obtained from a compiler/metadata execution.",
+    "No arbitrary Core-source reconstruction, public adapter, alias, word-domain inference or weakened graph rule is permitted."
+  ]
+}

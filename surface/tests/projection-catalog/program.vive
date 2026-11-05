@@ -1,0 +1,19 @@
+module projection_catalog;
+
+pub domain Case = 0..3;
+pub domain Count = 0..4294967295;
+pub sum CountRead { Err, Ok(Count) }
+
+core {host_order_count,host_index_count}->CountRead;
+
+pub run(mode:Case, view order:host Order, view index:host Index)->CountRead {
+  if mode == 0 { return host_order_count(order); }
+  if mode == 1 { return host_index_count(index); }
+  if mode == 2 {
+    ignored := host_order_count(order);
+    return Ok(0);
+  }
+  Ok(n) := host_order_count(order) else { return Err(); }
+  if n == 0 { return Ok(0); }
+  return host_index_count(index);
+}
