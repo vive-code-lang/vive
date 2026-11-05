@@ -353,6 +353,17 @@ def library_options(tools, provider):
              '--core-query', 'compiled', '--lake', tools['lake']] if provider else [])
 
 
+def provider_sources(f, fixtures, provider):
+    fixture = next(row for row in fixtures if row['id'] == provider)
+    host = f['packet']['host_diagnostic']['provider']
+    path, revision = ((host['host_path'], host['host_revision']) if provider != 'resource'
+                      else ('surface/tests/resources/exit-policy-foreign.vive',
+                            next(row['provider']['revision'] for row in f['refusals']['cases']
+                                 if row['id'] == 'resource-composition')))
+    return [[fixture['path'], fixture['text']],
+            ['$VIVE_ROOT/' + path, git_read('show', revision + ':' + path)]]
+
+
 def validate_actor(spec, row, f, artifact, apis):
     kind = spec['kind']
     if kind == 'refusal':
@@ -393,6 +404,8 @@ def validate_actor(spec, row, f, artifact, apis):
     elif kind == 'snapshot':
         data = decode(text)
         require(data['version'] == 1 and data['sources'], 'invalid checked source snapshot')
+        same(data['entry'], '$RUN_ROOT/' + spec['unit']['id'] + '/generated.vive',
+             'snapshot selected another generated entry')
         check_declaration(data['interface'], spec['unit'])
         same(data['sources'][0], [data['entry'], artifact['core']], 'Core snapshot text changed')
     elif kind == 'provider':
@@ -459,8 +472,10 @@ def validate_report(data, f=None):
         require(type(index) is int and index >= 2 and index <= len(guards), 'missing actor guard')
         head, status = guards[index - 2:index]
         same(head['argv'], ['git', 'rev-parse', 'HEAD'], 'wrong HEAD guard command')
+        same(head['cwd'], '$VIVE_ROOT', 'HEAD guard ran outside the repository')
         same(head['stdout'].strip(), data['source_revision'], 'HEAD changed during replay')
         same(status['argv'], ['git', 'status', '--porcelain', '--', *DEPENDENCIES], 'wrong dependency guard command')
+        same(status['cwd'], '$VIVE_ROOT', 'status guard ran outside the repository')
         same(status['stdout'], '', 'dirty execution inputs')
     artifacts = {row['id']: row for row in data['artifacts']}
     require(len(artifacts) == len(data['artifacts']) == 40, 'missing or duplicate emitted artifact')
@@ -500,6 +515,12 @@ def validate_report(data, f=None):
         validate_actor(spec, row, f, artifact, apis)
         if item:
             prefix = '$RUN_ROOT/' + item['id'] + '/'
+            if spec['kind'] == 'snapshot':
+                sources = [[prefix + 'generated.vive', artifact['core']]]
+                if item['host']:
+                    sources.extend(provider_sources(f, data['fixtures'], item['provider']))
+                same(decode(row['stdout'])['sources'], sources,
+                     'generated snapshot source closure differs')
             same(files[prefix + 'generated.vive']['text'], artifact['core'], 'changed emitted Core file')
             same(decode(files[prefix + 'source-map.json']['text']), artifact['map'], 'changed source map')
             same(decode(files[prefix + 'inputs.json']['text']), reference_inputs(item), 'changed Reference input tape')
@@ -508,14 +529,7 @@ def validate_report(data, f=None):
                 same(files[prefix + 'generated.rs']['text'], row['stdout'], 'native export/file mismatch')
                 same(artifact['rust'], row['stdout'], 'retained native export changed')
         elif spec['kind'] == 'provider':
-            provider = next(p for p in data['fixtures'] if p['id'] == spec['provider'])
-            sources = [[provider['path'], provider['text']]]
-            host = f['packet']['host_diagnostic']['provider']
-            path, revision = ((host['host_path'], host['host_revision']) if spec['provider'] != 'resource'
-                              else ('surface/tests/resources/exit-policy-foreign.vive',
-                                    next(r['provider']['revision'] for r in f['refusals']['cases']
-                                         if r['id'] == 'resource-composition')))
-            sources.append(['$VIVE_ROOT/' + path, git_read('show', revision + ':' + path)])
+            sources = provider_sources(f, data['fixtures'], spec['provider'])
             same(decode(row['stdout'])['sources'], sources, 'provider snapshot source closure differs')
     retired = data['cleanup']
     expected = [(spec['argv'][0], spec['label']) for spec in specs if spec.get('retire_after')]

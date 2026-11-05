@@ -122,8 +122,11 @@ def transcript():
             else:
                 artifact = artifacts[item['id']]
             if kind == 'snapshot':
+                sources = [[prefix + 'generated.vive', artifact['core']]]
+                if item['host']:
+                    sources.extend(e.provider_sources(FROZEN, data['fixtures'], item['provider']))
                 text = json.dumps(dict(version=1, entry=prefix + 'generated.vive',
-                    sources=[[prefix + 'generated.vive', artifact['core']]], interface=interface(item)))
+                    sources=sources, interface=interface(item)))
             elif kind == 'reference':
                 text = json.dumps(e.reference_expected(item))
             elif kind == 'reference-word':
@@ -273,6 +276,19 @@ class CountIterationRuntime(unittest.TestCase):
         self.refused(lambda d: d['cleanup'][0].__setitem__('active_consumers',[123]))
         self.refused(lambda d: d['cleanup'][0].__setitem__('removed',False))
         self.refused(lambda d: d.__setitem__('recovered_allocated_bytes',1))
+
+    def test_snapshot_dependencies_and_guard_directories_are_bound(self):
+        def change(data, host, edit):
+            specs = e.obligations(TOOLS, FROZEN)
+            index = next(i for i, spec in enumerate(specs)
+                         if spec['kind'] == 'snapshot' and spec['unit']['host'] is host)
+            value = json.loads(data['commands'][index]['stdout']); edit(value)
+            data['commands'][index]['stdout'] = json.dumps(value)
+        self.refused(lambda d: change(d, True, lambda v: v['sources'].pop()))
+        self.refused(lambda d: change(d, True, lambda v: v['sources'][1].__setitem__(1, 'changed provider')))
+        self.refused(lambda d: change(d, False, lambda v: v['sources'].append(['extra', 'extra'])))
+        self.refused(lambda d: d['git_commands'][0].__setitem__('cwd', '/another-repository'))
+        self.refused(lambda d: d['git_commands'][1].__setitem__('cwd', '/another-repository'))
 
     def test_malformed_revision_refuses_before_creating_output(self):
         with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as parent:
