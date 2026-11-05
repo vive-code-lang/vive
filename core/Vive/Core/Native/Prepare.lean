@@ -7,8 +7,8 @@ namespace Vive.Core.Native
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
     (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
-    (policy : Loops.PolicyFile := {}) : Result Lowering := do
-  let optimized ← Optimizer.run graph root freshBanks policy
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) : Result Lowering := do
+  let optimized ← Optimizer.run graph root freshBanks policy options
   let graph := optimized.graph
   let layout ← match hostLayout with
     | some layout => pure layout

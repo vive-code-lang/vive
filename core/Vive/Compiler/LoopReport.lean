@@ -39,13 +39,13 @@ private structure View where
   admittedByteLoans : Bool
   intervalStores : List Ty := []
 
-private def views (program graph : Checked) (r : Request) (policy : PolicyFile) : Result (List View) := do
+private def views (program graph : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) : Result (List View) := do
   match r.target with
   | .rust =>
     return (← Rust.plansFor program r.root r.goal (some graph) policy).map fun (w,s) => ⟨w,"safe",s,true,[]⟩
   | .c =>
     checkForeignOrigins graph r.trusted
-    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy
+    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
     let tables := PreparedTables.forExports program false
     let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
     let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
@@ -204,14 +204,16 @@ private def failure (r : Request) (status diagnostic : String) (details : List (
   else IO.eprintln diagnostic
   return 1
 
-def run (path : String) (r : Request) : IO UInt32 := do
-  let program ← try load path catch e => return ← failure r "input-error" (toString e)
-  let trusted ← try r.trusted.mapM fun (file : String) => System.FilePath.toString <$> IO.FS.realPath file
+def runChecked (program : Checked) (r : Request) (options : Optimizer.Options := {})
+    (write : String → IO Unit := IO.println) : IO UInt32 := do
+  let trusted ← try r.trusted.mapM fun (file : String) => do
+      if file.startsWith "asm:" then return file
+      System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
   let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
   let preparation : Result _ := do
     let (graph,renamed) ← program.reachableNamed r.root
-    return (← views program graph {r with trusted} policy, renamed)
+    return (← views program graph {r with trusted} policy options, renamed)
   match preparation with
   | .error msg => failure r "export-error" msg
   | .ok (all,renamed) =>
@@ -249,21 +251,25 @@ def run (path : String) (r : Request) : IO UInt32 := do
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info
           (factLookup v.worker) v.selection (describe r.target v))]
-      IO.println (envelope r "ok" (("profiles",encode profiles) :: details)).compress
+      write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
-      IO.println s!"{Report.name r.target} export {r.root}, {Report.name r.goal}"
+      write s!"{Report.name r.target} export {r.root}, {Report.name r.goal}"
       for v in rows do
         let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
-        IO.println s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe r.target v)}"
+        write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe r.target v)}"
         unless v.worker.loops.entryBounds.isEmpty do
           let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
-          IO.println ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))
-        for assessment in v.worker.loops.affineAssessments.get do IO.println (Report.affineText assessment)
+          write ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))
+        for assessment in v.worker.loops.affineAssessments.get do write (Report.affineText assessment)
         for s in v.worker.loops.storage.sites do
           let occupied := if s.liveLinks then s!" and ^{s.cell} (occupied cell)" else ""
-          IO.println s!"  storage guard on place {s.root}: mask < metadata extent and capacity <= extent - mask - 1"
-          IO.println s!"    proves ^{s.metadata} (metadata extent){occupied}"
-          if let some reason := s.missingLivenessReason? then IO.println s!"    cell check retained: {reason}"
+          write s!"  storage guard on place {s.root}: mask < metadata extent and capacity <= extent - mask - 1"
+          write s!"    proves ^{s.metadata} (metadata extent){occupied}"
+          if let some reason := s.missingLivenessReason? then write s!"    cell check retained: {reason}"
     return 0
+
+def run (path : String) (r : Request) : IO UInt32 := do
+  let program ← try load path catch e => return ← failure r "input-error" (toString e)
+  runChecked program r
 
 end Vive.Compiler.LoopReport

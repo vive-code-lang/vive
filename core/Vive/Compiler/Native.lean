@@ -8,12 +8,12 @@ import Vive.Core.Reference.WordEntry
 
 namespace Vive.Compiler
 
-def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) (trusted : List String := []) : Frontend.Result C.TranslationUnit := do
+def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
   discard <| p.entry "main"
   if observe || Service.selected p then
     return ← Service.executable (← p.reachable "main") trusted
   Core.Reference.checkMain p
-  let entry ← Core.renderExport p "main" "vive_core_main" trusted .external policy
+  let entry ← Core.renderExport p "main" "vive_core_main" trusted .external policy options
   return { entry.unit with
     declarations := entry.unit.declarations ++ ["#include <inttypes.h>", "#include <stdio.h>"],
     definitions := entry.unit.definitions ++ [C.function "int main(void)"
@@ -25,8 +25,8 @@ abbrev Exporter := String → String → C.Placement → Frontend.Result C.Expor
 /-- Specialize reachable procedures for each export. Exports from one checked
     region share its instance and table analysis without sharing host grants. -/
 def exporter (p : Core.Checked) (symbols trusted valueRoots : List String)
-    (policy : Core.Loops.PolicyFile := {}) : Frontend.Result Exporter := do
-  Core.prepareExports p trusted (symbols.length > 1) valueRoots policy
+    (policy : Core.Loops.PolicyFile := {}) (options : Core.Optimizer.Options := {}) : Frontend.Result Exporter := do
+  Core.prepareExports p trusted (symbols.length > 1) valueRoots policy options
 
 
 end Vive.Compiler

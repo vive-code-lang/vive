@@ -1,8 +1,10 @@
 import Vive.Source.Module
+import Vive.Core.Optimize.Options
 
 namespace Vive.Compiler
 
 structure ExportOptions where
+  optimizer : Core.Optimizer.Options := {}
   trusted : List String := []
   valueRoots : List String := []
   modules : Source.Implementations := {}
@@ -10,6 +12,9 @@ structure ExportOptions where
 /-- Module selection and foreign-code trust are independent and local to an export group. -/
 def exportOptions (symbols : List String) : List String → IO ExportOptions
   | [] => pure {}
+  | "--without" :: pass :: rest => do
+    let options ← exportOptions symbols rest
+    return {options with optimizer := ← IO.ofExcept (options.optimizer.disable pass)}
   | "--trust-asm-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
     let options ← exportOptions symbols rest

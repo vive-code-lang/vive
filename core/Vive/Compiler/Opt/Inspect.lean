@@ -1,0 +1,167 @@
+import Vive.Compiler.LoopReport
+import Vive.Core.SSA.Print
+import Vive.Compiler.Opt.Evidence
+
+namespace Vive.Compiler.Opt
+open Core Lean
+open Core.Optimizer
+
+structure Request where
+  root : String
+  worker : Option String := none
+  stage : String := "bounds"
+  site : Option String := none
+  options : Optimizer.Options := {}
+  output : Option System.FilePath := none
+  json : Bool := false
+  emit : String := "ssa"
+  replacement : Option String := none
+  oracle : Option String := none
+  policy : Loops.PolicyFile := {}
+  runtime : Option String := none
+  nativeFlags : List String := []
+  trusted : List String := []
+  inputs : List String := []
+  predicate : String := "kept"
+
+def stages := ["input","borrows","constants","accesses","calls","bounds","loops","c"]
+
+def parse (r : Request) : List String → Result Request
+  | [] => pure r
+  | "--proc" :: w :: rest => parse {r with worker := some w} rest
+  | "--through" :: s :: rest => do
+    unless stages.contains s do throw s!"unknown stage '{s}'"
+    parse {r with stage := s} rest
+  | "--without" :: p :: rest => do parse {r with options := ← r.options.disable p} rest
+  | "--use-module" :: src :: impl :: rest =>
+    parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
+  | "--trust-asm-module" :: path :: rest =>
+    parse {r with nativeFlags := r.nativeFlags ++ ["--trust-asm-module",path]} rest
+  | "--trust-foreign-module" :: path :: rest =>
+    parse {r with nativeFlags := r.nativeFlags ++ ["--trust-foreign-module",path]} rest
+  | "--runtime" :: path :: rest => parse {r with runtime := some path} rest
+  | "--replace" :: op :: rest => parse {r with replacement := some op} rest
+  | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest
+  | "--at" :: a :: rest => parse {r with site := some a} rest
+  | "--out" :: p :: rest => parse {r with output := some p} rest
+  | "--emit" :: e :: rest => do
+    unless ["ssa","c","bounds","reference"].contains e do throw "expected --emit ssa, bounds, c or reference"
+    parse {r with emit := e} rest
+  | "--keep" :: p :: rest => do
+    unless ["proved","kept","mismatch"].contains p do throw "expected --keep proved, kept or mismatch"
+    parse {r with predicate := p} rest
+  | "--json" :: rest => parse {r with json := true} rest
+  | "--" :: args => pure {r with inputs := args}
+  | other => throw s!"unexpected option {other.head!}"
+
+def selectedSite (p : CheckedProc) (pc : Nat) (atSite : Option String) := atSite.all fun sel =>
+  if let some n := sel.toNat? then n == pc else
+    (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
+
+private def rewrite (p : CheckedProc) (inputs : InputPlan) (r : Request) : Result CheckedProc := do
+  let p := rewriteBorrows p inputs r.options
+  if r.stage == "borrows" then return p
+  let p := rewriteConstants p inputs r.options
+  if r.stage == "constants" then return p
+  return (← rewriteAccesses p inputs r.options).1
+
+def cSource (p : Checked) (r : Request) : Result String := do
+  let emit ← prepareExports p r.trusted (policy := r.policy) (options := r.options)
+  return (← emit r.root "vive_probe" .external).code
+
+private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
+  g.certificates.flatMap fun c =>
+    (c.table[q.pc]?.join).toList.flatMap fun f =>
+      let toHigh := f.gaps.filter (·.high == q.high)
+      (toHigh ++ f.gaps.filter (fun e => e.low == q.low && toHigh.any (·.low == e.high))).map fun e =>
+        s!"{endpoint p e.low} + {e.width} <= {endpoint p e.high}"
+
+/-- Name the first producer on the actual ordinary-worker decision path. -/
+def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.run do
+  let some trace := w.inspection | return []
+  let p := w.proc
+  let mut preds := Array.replicate p.code.size []
+  for h : i in [:p.code.size] do
+    for dst in p.code[i].successors do preds := preds.modify dst (i :: ·)
+  let mut rows := #[]
+  for h : pc in [:p.code.size] do
+    let some a := Access.atInstr p.code[pc] | continue
+    unless selectedSite p pc sel do continue
+    let q := GapPlan.Demand.indexed pc a.owner a.index a.width
+    let inBounds := w.inBounds pc
+    let producer := match trace.localProof[pc]! with
+      | .simplified => "access simplification"
+      | .preflight => "fixed-group preflight"
+      | .range => "worker range"
+      | .window => "window bound"
+      | .unknown => if trace.differences.proves q then "difference-bounds"
+        else if trace.loopEntries.contains pc then "loop entry" else "checked fallback"
+    let line := p.decl.body[pc]!
+    let evidence := if sel.isSome then facts p trace.differences q else []
+    let (history,groups) := if sel.isSome then Opt.evidence p trace.differences q else ([],[])
+    let incoming := preds[pc]!.eraseDups
+    rows := rows.push <| Json.mkObj [("pc",toJson pc),("location",toJson line.location),
+      ("source",toJson (String.intercalate " " line.words)),("proved",toJson inBounds),
+      ("guarded",toJson (w.inBounds pc .guarded)),("full",toJson (w.inBounds pc .full)),
+      ("producer",toJson producer),("required",toJson s!"{endpoint p q.low} + {q.width} <= {endpoint p q.high}"),
+      ("evidence",toJson history),("certifiedGroups",toJson groups),
+      ("facts",toJson evidence.eraseDups),("predecessors",toJson incoming)]
+  return rows.toList
+
+def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
+  let (graph,names) ← source.reachableNamed r.root
+  let name := r.worker.getD r.root
+  let spelling := fun (i : ProcInstance) => if i.types.isEmpty then i.name else
+    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
+  let resolved ← if (graph.findProc? name).isSome then pure name else
+    match names.filter (fun (i,_) => spelling i == name || i.name == name) with
+    | [(_,symbol)] => pure symbol
+    | [] => pure name
+    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => spelling i))
+  return (graph,resolved,names.map fun (i,n) => (spelling i,n))
+
+def report (source : Checked) (r : Request) : Result Json := do
+  let (graph,resolved,instances) ← concreteWorker source r
+  let stage := r.stage
+  let (p,rows,stats) ← if ["input","borrows","constants","accesses"].contains stage then do
+    let input ← graph.procedure resolved
+    let p ← if stage == "input" then pure input else rewrite input (Optimizer.retainedInputs graph) r
+    pure (p,[],Json.null)
+  else if stage == "calls" then do
+    let plan ← throughCalls graph r.root true r.options
+    pure (← plan.called.graph.procedure resolved,[],Json.null)
+  else do
+    let plan ← Optimizer.run graph r.root (policy := r.policy) (options := {r.options with inspect := true})
+    let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
+    let some t := w.inspection | throw "missing optimizer inspection"
+    pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson t.differences.certificates.length),
+      ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
+  let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
+  if r.site.isSome && selected.isEmpty then throw s!"no instruction matches {r.site.get!} in {resolved}"
+  let ir := p.graph.format p.decl
+  let ir := if r.site.isNone then ir else String.intercalate "\n" <|
+    (ir.splitOn "\n").filter fun line => selected.any fun pc => line.startsWith s!"  [{pc}]"
+  return Json.mkObj [("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
+    ("accesses",toJson rows),("solver",stats),("instances",toJson instances)]
+
+def display (j : Json) (r : Request) : Result String := do
+  if r.json then return j.pretty
+  let ir ← j.getObjValAs? String "ssa"
+  let rows ← j.getObjValAs? (List Json) "accesses"
+  let mut lines := #[ir]
+  if r.stage == "bounds" then
+    lines := lines.push s!"solver {(← j.getObjVal? "solver").compress}"
+    for row in rows do
+      lines := lines ++ #[s!"[{← row.getObjValAs? Nat "pc"}] {← row.getObjValAs? String "location"}  {← row.getObjValAs? String "required"}  {← row.getObjValAs? String "producer"}",
+        "  available: " ++ String.intercalate ", " (← row.getObjValAs? (List String) "facts")]
+      if r.site.isSome && !(← row.getObjValAs? Bool "proved") then
+        let groups ← row.getObjValAs? (List Json) "certifiedGroups"
+        if groups.isEmpty then
+          lines := lines.push (if r.options.differenceBounds then "  no certified group covers this relation" else "  difference-bounds disabled")
+        for g in groups do
+          lines := lines.push s!"  guaranteed gap {(← g.getObjVal? "gap").compress}, incoming {(← g.getObjVal? "incoming").compress}"
+      for e in ← row.getObjValAs? (List Json) "evidence" do
+        lines := lines.push s!"  {← e.getObjValAs? String "effect"} on {← e.getObjValAs? String "edge"} [{← e.getObjValAs? Nat "pc"}] {← e.getObjValAs? String "source"}: {← e.getObjValAs? String "relation"}"
+  return String.intercalate "\n" lines.toList
+
+end Vive.Compiler.Opt

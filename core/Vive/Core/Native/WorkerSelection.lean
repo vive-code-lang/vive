@@ -45,7 +45,7 @@ def Emitter.loopContext (e : Emitter) (folds : List LinearByteFold.Plan) (varian
 def Emitter.profileSelections (e : Emitter) (c : Loops.Worker.Context e.proc) (v : WorkerVariant) :=
   let extras := c.offers e.loops.info
   ([.size,.speed] : List LoopTarget).map fun t =>
-    (t, Loops.Worker.select e.toProcedure extras t v.mode e.banked)
+    (t, if e.loopLowering then Loops.Worker.select e.toProcedure extras t v.mode e.banked else {})
 
 structure SelectedFrame (p : CheckedProc) where
   variant : WorkerVariant

@@ -1,0 +1,203 @@
+import Vive.Compiler.Opt.Inspect
+
+namespace Vive.Compiler.Opt
+open Core Lean
+
+structure Block where
+  instruction : String
+  success : Option Nat := none
+  refusal : Option Nat := none
+  sourceLine : Option Nat := none
+  template : Option Nat := none
+  deriving FromJson, ToJson, Inhabited, BEq
+
+structure FrameSlot where
+  name : String
+  type : String
+  entry : Bool
+  success : Bool
+  refusal : Bool
+  origins : List String
+  deriving FromJson, ToJson, Inhabited, BEq
+
+structure Frame where
+  name : String
+  slots : List FrameSlot
+  blocks : Array Block
+  deriving FromJson, ToJson, Inhabited
+
+structure ModuleImage where
+  origin : String
+  dependencies : List String
+  lines : Array String
+  deriving FromJson, ToJson, Inhabited
+
+/-- Linked declarations authenticate frame layouts and compiler-issued operations.
+    The editable graph contains executable instructions and both ordinary exits. -/
+structure Snapshot where
+  root : String
+  modules : Array ModuleImage
+  frames : Array Frame
+  deriving FromJson, ToJson
+
+private def Snapshot.source (s : Snapshot) : Result Checked :=
+  let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
+  Compiler.fromFiles ⟨texts,Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))⟩
+
+private def label (n : Nat) := s!"ir{n}"
+
+private structure Names where
+  print : Std.HashMap String String
+  read : Std.HashMap String String
+
+private def names (d : Proc) : Names := Id.run do
+  let body := ValueInputs.bodyScope d
+  let mut prefix_ := "%"
+  while d.slots.any (fun s => s.name.startsWith prefix_) do prefix_ := prefix_ ++ "%"
+  let mut spell := {}
+  let mut read := {}
+  for ((inside,actual),i) in (body.slots.zip d.slots).zipIdx do
+    let external := if actual.name.contains ' ' then prefix_ ++ toString i else actual.name
+    spell := spell.insert inside.name external
+    read := read.insert external actual.name
+  return ⟨spell,read⟩
+
+private def raw (p : CheckedProc) (pc : Nat) :=
+  p.decl.body[pc]!.words.takeWhile fun w => !["->","else","?"].contains w
+
+private def blockOf (p : CheckedProc) (n : Names) (pc : Nat) (ins : Instr) : Block := Id.run do
+  let loc := (p.decl.body[pc]!.location.splitOn ":").getLast?.bind String.toNat?
+  match ins with
+  | .ret ok => return ⟨if ok then "return ok" else "return err",none,none,loc,some pc⟩
+  | .jump dst => return ⟨"jump",some dst,none,loc,some pc⟩
+  | .fault => return ⟨"fault",none,none,loc,some pc⟩
+  | .step op yes no =>
+    let words := raw p pc
+    let words := match op, words with
+      | .call callee _ _ _, _ :: _ :: args => ["call",callee] ++ args.map (fun w => n.print.getD w w)
+      | _, head :: args => head :: args.map (fun w => n.print.getD w w)
+      | _, [] => []
+    return ⟨String.intercalate " " words,some yes,if op.mayFail then some no else none,loc,some pc⟩
+
+private def frameOf (p : CheckedProc) : Frame :=
+  let n := names p.decl
+  let slots := ((ValueInputs.bodyScope p.decl).slots.zip p.decl.slots).zipIdx.map fun ((inner,s),i) =>
+    let formal := i < p.decl.args.length
+    ⟨n.print.get! inner.name,s.ty.spelling,formal && s.live,formal && p.decl.liveOnExit true s,
+      formal && p.decl.liveOnExit false s,s.loanFrom.toList ++ s.otherOrigins⟩
+  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p n)⟩
+
+private def wordsOf (text : String) : Result (List String) := do
+  let parsed ← Source.parse ("proc fragment in dummy:word ok dummy err dummy\n" ++ text ++ "\nend")
+  let [d] := parsed.declarations.toList | throw "expected one instruction"
+  let [line] := d.body.toList | throw "expected one instruction"
+  return line.words
+
+private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
+  let n := names p.decl
+  let mut body := #[]
+  let mut labels := []
+  unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
+    throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
+  for h : pc in [:f.blocks.size] do
+    let b := f.blocks[pc]
+    labels := (label pc,body.size) :: labels
+    for dst in b.success.toList ++ b.refusal.toList do
+      unless dst < f.blocks.size do throw s!"{f.name} [{pc}]: edge outside the procedure"
+    let prev := b.template.bind (original.blocks[·]?)
+    if b.template.isSome && prev.isNone then throw s!"{f.name} [{pc}]: unknown instruction template"
+    if let some template := prev then
+      unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
+    let old := b.template.bind (p.decl.body[·]?)
+    let words ← if prev.any (·.instruction == b.instruction) && b.success.isSome && b.instruction != "jump" then do
+      -- Internal tokens come only from the admitted instruction, never the file.
+      let pc := b.template.get!
+      let spell := fun w => n.read.getD (n.print.getD w w) w
+      match p.code[pc]!, raw p pc with
+      | .step (.call callee _ _ _) .., _ :: _ :: args => pure (["call",callee] ++ args.map spell)
+      | _, op :: args => pure (op :: args.map spell)
+      | _, [] => throw "missing instruction"
+    else do
+      match ← wordsOf b.instruction with
+      | "call" :: callee :: args => pure (["call",callee] ++ args.map fun w => n.read.getD w w)
+      | op :: args => pure (op :: args.map fun w => n.read.getD w w)
+      | [] => throw "missing instruction"
+    if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
+      throw s!"{f.name} [{pc}]: terminal instruction has a successor"
+    if words == ["jump"] && (b.success.isNone || b.refusal.isSome) then
+      throw s!"{f.name} [{pc}]: jump needs one successor"
+    let ops ← match b.success,b.refusal with
+      | some yes, some no => pure [words ++ ["->",label yes,label no]]
+      | some yes, none =>
+        if words == ["jump"] then pure [["jump",label yes]]
+        else pure ([words] ++ (if yes == pc+1 then [] else [["jump",label yes]]))
+      | none, none =>
+        if [["return","ok"],["return","err"],["fault"]].contains words then pure [words]
+        else throw s!"{f.name} [{pc}]: missing successor"
+      | none, some _ => throw "refusal requires a success edge"
+    for op in ops do body := body.push {words := op,location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
+  return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
+
+def Snapshot.admit (s : Snapshot) : Result Checked := do
+  let source ← s.source
+  let graph ← source.reachable s.root
+  unless s.frames.map (·.name) == graph.procs.toArray.map (·.decl.name) do
+    throw "concrete closure disagrees with the linked declarations; use opt refresh after editing a module"
+  let mut edits : Std.HashMap String Proc := {}
+  for (f,p) in s.frames.toList.zip graph.procs do
+    let original := frameOf p
+    unless original.slots == f.slots do throw s!"{f.name}: frame disagrees with its linked declaration"
+    if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
+  if edits.isEmpty then return source
+  let procs ← graph.procs.mapM fun p => do
+    if let some changed := edits[p.decl.name]? then return changed
+    if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
+      let frame := frameOf p
+      return ← frame.declaration frame p
+    return p.decl
+  let result ← Core.check {records := graph.records,procs}
+  unless reprStr graph.residentEdits == reprStr result.residentEdits do
+    throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
+  for p in graph.procs do
+    unless edits.contains p.decl.name do
+      let other ← result.procedure p.decl.name
+      unless reprStr p.code == reprStr other.code do
+        throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
+  return result
+
+def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
+  let graph ← (← s.source).reachable s.root
+  return {s with frames := graph.procs.toArray.map frameOf}
+
+def capture (path root : String) (choices : Source.Implementations := {}) : IO Snapshot := do
+  let files ← Source.load path (choices := choices)
+  let modules := files.texts.toArray.map fun (name,text) =>
+    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
+  IO.ofExcept (Snapshot.refresh ⟨root,modules,#[]⟩)
+
+def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
+  if r.worker.isNone then return r
+  let (_,name,_) ← concreteWorker (← s.source) r
+  return {r with worker := some name}
+
+def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result Snapshot := do
+  let (graph,name,_) ← concreteWorker (← s.source) r
+  let p ← graph.procedure name
+  let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"
+  let blocks := s.frames[i]!.blocks
+  let some site := r.site | throw "select an instruction with --at"
+  let selected := fun (pc : Nat) =>
+    if let some index := site.toNat? then index == pc else
+      let b := blocks[pc]!
+      (b.instruction.splitOn site).length > 1 || b.template.any (fun n => selectedSite p n r.site)
+  let [pc] := (List.range blocks.size).filter selected
+    | throw "edit needs exactly one saved block; use --at PC or a unique source selector"
+  return {s with frames := s.frames.modify i fun f => {f with blocks := f.blocks.modify pc fun b => {b with instruction := replacement}}}
+
+def readSnapshot (path : System.FilePath) : IO Snapshot := do
+  IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
+
+def writeSnapshot (s : Snapshot) (path : System.FilePath) :=
+  IO.FS.writeFile path ((toJson s).pretty ++ "\n")
+
+end Vive.Compiler.Opt

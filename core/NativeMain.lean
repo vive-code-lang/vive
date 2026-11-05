@@ -17,7 +17,7 @@ private def withExports (path : String) (symbols flags : List String)
     (write : (String → String → Frontend.Result C.Export) → IO Unit) : IO UInt32 := do
   try
     let options ← Compiler.exportOptions symbols flags
-    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path (choices := options.modules)) symbols options.trusted options.valueRoots (← Compiler.loopPolicy))
+    let emit ← IO.ofExcept (Compiler.exporter (← Compiler.load path (choices := options.modules)) symbols options.trusted options.valueRoots (← Compiler.loopPolicy) options.optimizer)
     write fun proc symbol => emit proc symbol .external
     return (0 : UInt32)
   catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
@@ -58,7 +58,7 @@ private def executable (path : String) (flags : List String) (observe := false) 
   try
     let options ← Compiler.exportOptions [] flags
     let graph ← Compiler.load path (choices := options.modules)
-    let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted)
+    let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted options.optimizer)
     IO.println unit.render
     return 0
   catch e => IO.eprintln s!"{path}: {e}"; return 1
@@ -73,4 +73,4 @@ def main : List String → IO UInt32
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true
   | "export-many" :: path :: out :: args => exportMany path out args
   | path :: flags => executable path flags
-  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --without PASS | --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
