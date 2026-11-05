@@ -3,6 +3,7 @@ from copy import deepcopy
 from contextlib import ExitStack
 import gzip
 from importlib import import_module
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -44,7 +45,7 @@ class ProjectionAccounting(unittest.TestCase):
                 calls.append(label)
                 if edit == 'validator-failure' and label == 'joint23': raise ValueError('synthetic incomplete native gate')
                 return {'synthetic': label}
-            validators[module] = SimpleNamespace(validate_report=validate)
+            validators[module] = SimpleNamespace(validate_report=validate, __file__=str(e.ROOT / path))
         binding = dict(format='projection-accounting-binding-1', gates=gates,
                        plan=dict(revision=e.PLAN_PIN, path=plan_path, git_blob='9' * 40))
         if edit == 'archive': gates['tools2']['receipt']['git_blob'] = 'f' * 40
@@ -53,6 +54,7 @@ class ProjectionAccounting(unittest.TestCase):
         elif edit == 'current-code': current[str(e.ROOT / e.MODULES['runtime13'][0])] = b'changed validator'
         elif edit == 'missing-gate': del gates['joint23']
         elif edit == 'wrong-plan': binding['plan']['revision'] = 'f' * 40
+        elif edit == 'module-origin': validators[e.MODULES['runtime13'][1]].__file__ = '/another/validator.py'
         table[binding_pin, 'binding.json'] = '7' * 40, json.dumps(binding).encode()
         stack.enter_context(patch.object(e, 'frozen_file', side_effect=lambda rev, path: table[rev, path]))
         stack.enter_context(patch.object(e.shared, 'read_regular', side_effect=lambda path: current[str(path)]))
@@ -73,7 +75,7 @@ class ProjectionAccounting(unittest.TestCase):
         self.assertEqual(list(result['gates']), calls)
 
     def test_raw_binding_or_validator_failures_never_load_counter(self):
-        for edit in ('archive', 'execution', 'validator', 'current-code', 'missing-gate', 'wrong-plan', 'validator-failure'):
+        for edit in ('archive', 'execution', 'validator', 'current-code', 'missing-gate', 'wrong-plan', 'validator-failure', 'module-origin'):
             factory = Mock(side_effect=AssertionError('counter must stay unloaded'))
             with self.subTest(edit=edit), ExitStack() as stack:
                 binding, _ = self.gate_fixture(stack, edit)
@@ -185,6 +187,50 @@ class ProjectionAccounting(unittest.TestCase):
             with patch.object(e, 'ROOT', root), patch.object(e, 'measure') as measure, self.assertRaises(ValueError):
                 e.main(['--binding', 'unused', '--report', str(outside)])
             measure.assert_not_called()
+
+    def test_shared_helper_parent_initializers_refuse_before_import_or_count(self):
+        for parent in ('surface/tests/host-ordering/algorithm/ablation',
+                       'surface/tests/host-ordering/algorithm/ablation/accounting'):
+            with self.subTest(parent=parent), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                initializer = root / parent / '__init__.py'
+                initializer.parent.mkdir(parents=True)
+                initializer.write_text('raise AssertionError("must never execute")\n')
+                factory = Mock(side_effect=AssertionError('must never load'))
+                with patch.object(e, 'ROOT', root), self.assertRaisesRegex(ValueError, 'unreviewed Python initializer'):
+                    e.measure('unused', factory)
+                factory.assert_not_called()
+
+    def test_failed_cli_keeps_binding_stage_and_error_without_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / e.HERE / 'accounting/account.py'
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b'synthetic source\n')
+            out = root / '.local/object-model-research/counter-run/report.json'
+            def git(*argv):
+                if argv == ('rev-parse', 'HEAD'): return b'a' * 40 + b'\n'
+                if argv[0] == 'status': return b''
+                if argv[0] == 'check-ignore': return argv[1].encode() + b'\n'
+                raise ValueError('unexpected synthetic Git')
+            def fail(binding, progress):
+                progress('qualification')
+                raise ValueError('synthetic missing joint receipt')
+            with patch.object(e, 'ROOT', root), patch.object(e, 'git', side_effect=git), \
+                    patch.object(e, 'frozen_file', return_value=('b' * 40, source.read_bytes())), \
+                    patch.object(e, 'measure', side_effect=fail), patch('sys.stderr', io.StringIO()):
+                self.assertEqual(e.main(['--binding', 'requested-binding', '--report', str(out)]), 1)
+            receipt = json.loads(out.read_text())
+            self.assertEqual(receipt['status'], 'failed')
+            self.assertEqual(receipt['requested_binding'], 'requested-binding')
+            self.assertEqual(receipt['stage'], 'qualification')
+            self.assertIn('synthetic missing joint receipt', receipt['error'])
+            self.assertFalse(receipt['measurements_released'])
+            self.assertNotIn('totals', receipt)
+            self.assertNotIn('tokenizer', receipt)
+            self.assertFalse(out.with_name('report.json.tmp').exists())
+            with patch.object(e, 'ROOT', root), self.assertRaises(ValueError):
+                e.main(['--binding', 'requested-binding', '--report', str(out)])
 
 
 if __name__ == '__main__':

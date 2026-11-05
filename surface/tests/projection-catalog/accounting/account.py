@@ -4,12 +4,25 @@ import argparse
 from copy import deepcopy
 from fractions import Fraction
 from importlib import import_module, metadata
-import json
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
+IMPORT_PARENTS = ('surface', 'surface/tests', 'surface/tests/projection-catalog',
+    'surface/tests/projection-catalog/accounting', 'surface/tests/host-ordering',
+    'surface/tests/host-ordering/algorithm', 'surface/tests/host-ordering/algorithm/ablation',
+    'surface/tests/host-ordering/algorithm/ablation/accounting', 'surface/tests/cross_layer', 'surface/tools')
+
+
+def guard_imports():
+    for parent in IMPORT_PARENTS:
+        initializer = ROOT / parent / '__init__.py'
+        if initializer.exists() or initializer.is_symlink():
+            raise ValueError('unreviewed Python initializer: ' + parent)
+
+
+guard_imports()  # In particular, check shared helper parents before importing it.
 shared = import_module('surface.tests.host-ordering.algorithm.ablation.accounting.account')
 require, same, decode, git = shared.require, shared.same, shared.decode, shared.git
 frozen_file, immutable, relative = shared.frozen_file, shared.immutable, shared.relative
@@ -18,6 +31,8 @@ PLAN_PIN = 'ad03ecaa800e0921fd9775e129e3e650cd074acf'
 PACKET_PIN = '9bdabd7ed6c9713dd8d4bb913df891afc35eacac'
 HELPER_PIN = '7911b1f974b9b203a89f96ce4296ccc2e162c505'
 HELPER_PATH = 'surface/tests/host-ordering/algorithm/ablation/accounting/account.py'
+if Path(shared.__file__).absolute() != ROOT / HELPER_PATH or Path(shared.__file__).resolve() != ROOT / HELPER_PATH:
+    raise ValueError('shared accountant was imported from another path')
 MODULES = {
     'runtime13': (HERE + 'runtime.py', 'surface.tests.projection-catalog.runtime'),
     'tools2': (HERE + 'tools.py', 'surface.tests.projection-catalog.tools'),
@@ -62,6 +77,8 @@ def inputs():
 
 
 def qualify(spec):
+    guard_imports()
+    same(str(Path(shared.__file__).absolute()), str(ROOT / HELPER_PATH), 'shared accountant module origin changed')
     require(type(spec) is str and spec.count(':') == 1, 'use an immutable binding REV:PATH')
     revision, path = spec.split(':', 1)
     immutable(revision)
@@ -101,12 +118,11 @@ def qualify(spec):
                 same(shared.read_regular(ROOT / leaf), actual_raw, 'current Python dependency differs: ' + leaf)
                 require(git('status', '--porcelain', '--', leaf) == b'', 'dirty Python dependency')
         require(git('status', '--porcelain', '--', validator_path) == b'', 'dirty validator')
-        for parent in ('surface', 'surface/tests', 'surface/tests/projection-catalog',
-                       'surface/tests/projection-catalog/accounting', 'surface/tests/host-ordering',
-                       'surface/tests/host-ordering/algorithm', 'surface/tests/cross_layer', 'surface/tools'):
-            initializer = ROOT / parent / '__init__.py'
-            require(not initializer.exists() and not initializer.is_symlink(), 'unreviewed initializer')
-        gates[name] = import_module(module_name).validate_report(receipt)
+        guard_imports()
+        module = import_module(module_name)
+        same(str(Path(module.__file__).absolute()), str(ROOT / validator_path), 'validator module origin changed')
+        same(str(Path(module.__file__).resolve()), str(ROOT / validator_path), 'validator module origin is aliased')
+        gates[name] = module.validate_report(receipt)
     return dict(binding=dict(revision=revision, path=path, git_blob=binding_blob), gates=gates)
 
 
@@ -146,10 +162,14 @@ def load_counter():
     return lambda encoding, text: len(encoders[encoding].encode_ordinary(text))
 
 
-def measure(binding, counter_factory=load_counter):
+def measure(binding, counter_factory=load_counter, progress=lambda stage: None):
+    progress('qualification')
     qualification = qualify(binding)
+    progress('source-extraction')
     files, origins = inputs()
+    progress('tokenizer-loading')
     counter = counter_factory()  # Loading a tokenizer before the exact gates is forbidden.
+    progress('counting')
     counts = {name: {encoding: counter(encoding, raw.decode('utf-8')) for encoding in ENCODINGS}
               for name, raw in files.items()}
     return dict(format='projection-complete-source-counts-1', qualification=qualification,
@@ -160,21 +180,52 @@ def measure(binding, counter_factory=load_counter):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binding', required=True, help='reviewed immutable REV:PATH binding')
-    parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--report', type=Path, required=True, help='JSON path inside a new owned run directory')
     args = parser.parse_args(argv)
     out = args.report.absolute()
     require(out.resolve() == out and out.is_relative_to(ROOT / '.local/object-model-research')
-            and out.suffix == '.json' and not out.exists(), 'use a fresh owned ignored JSON report')
-    source = git('rev-parse', 'HEAD').decode().strip()
-    own_path = HERE + 'accounting/account.py'
-    own_blob, own_raw = frozen_file(source, own_path)
-    same(shared.read_regular(ROOT / own_path), own_raw, 'uncommitted accountant')
-    require(git('status', '--porcelain', '--', own_path) == b'', 'dirty accountant')
-    result = dict(source_revision=source, accountant=dict(path=own_path, git_blob=own_blob),
-                  **measure(args.binding))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open('x', encoding='utf-8') as stream:
-        stream.write(json.dumps(result, indent=2, allow_nan=False) + '\n')
+            and out.suffix == '.json' and not out.parent.exists(), 'use a JSON path in a fresh owned ignored run directory')
+    relative_out = out.parent.relative_to(ROOT).as_posix()
+    same(git('check-ignore', relative_out).decode().strip(), relative_out, 'report directory is not ignored')
+    out.parent.mkdir(parents=True, mode=0o700)
+    report = dict(format='projection-complete-source-counts-1', status='running',
+                  measurements_released=False, requested_binding=args.binding, stage='accountant-source-pin')
+    shared._save(out, report)
+    result = None
+    try:
+        source = git('rev-parse', 'HEAD').decode().strip()
+        own_path = HERE + 'accounting/account.py'
+        own_blob, own_raw = frozen_file(source, own_path)
+        report.update(source_revision=source, accountant=dict(path=own_path, git_blob=own_blob))
+        same(shared.read_regular(ROOT / own_path), own_raw, 'uncommitted accountant')
+        require(git('status', '--porcelain', '--', own_path) == b'', 'dirty accountant')
+        def checkpoint(stage):
+            report['stage'] = stage
+            shared._save(out, report)
+        result = measure(args.binding, progress=checkpoint)
+        checkpoint('final-source-and-input-retention')
+        same(git('rev-parse', 'HEAD').decode().strip(), source, 'HEAD changed during accounting')
+        same(shared.read_regular(ROOT / own_path), own_raw, 'accountant changed during counting')
+        files, _ = inputs()
+        retained = out.parent / 'inputs'
+        retained.mkdir()
+        for role, raw in files.items():
+            with (retained / (role + '.vive')).open('xb') as stream:
+                stream.write(raw)
+        report.update(result, status='passed-qualified-projection-source-counts', measurements_released=True,
+                      retained_inputs={role: 'inputs/' + role + '.vive' for role in ROLES})
+        shared._save(out, report)
+    except BaseException as error:
+        for key in result or {}:
+            report.pop(key, None)
+        report.pop('retained_inputs', None)
+        report['format'] = 'projection-complete-source-counts-1'
+        report.update(status='failed', measurements_released=False, error=type(error).__name__ + ': ' + str(error))
+        shared._save(out, report)
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        print('FAIL:', error, file=sys.stderr)
+        return 1
     print('Qualified complete-file source counts written; whole-agent gate remains open.')
     return 0
 
