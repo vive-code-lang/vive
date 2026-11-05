@@ -3008,7 +3008,16 @@
           "histories": 6,
           "status": "frozen informed asymmetric index data; receiver unrun"
         },
-        "remaining": "Controlled8/ordinaryerror6, asymmetric role6, remaining binding/direct-Core boundary misuse, admitted wrong-policy controls and complete matched costs. No general host theorem, token gate or performance result."
+        "remaining": "Controlled8/ordinaryerror6, asymmetric role6, remaining binding/direct-Core boundary misuse, admitted wrong-policy controls and complete matched costs. No general host theorem, token gate or performance result.",
+        "reader_validation": {
+          "git_base": "c5cce5f224726805ef86f33eb941fc77641f1e2a",
+          "guide_layouts": 42,
+          "exact_downloads": 34,
+          "paired_layouts": 16,
+          "atlas_pages": 476,
+          "local_links": 84546,
+          "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, reduced-motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
+        }
       }
     }
   },
