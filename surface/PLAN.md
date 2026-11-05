@@ -79,8 +79,10 @@ backend targets, four admission-only host cases and full host language remain
 open. The [algorithm contract](tests/host-ordering/algorithm/CONTRACT.md) is now
 frozen with 36 preserved policy cases, 16 accessor literals and separate domain,
 error and misuse controls. The development Source client and six transparent
-accessors pass checking and both Core admissions; guarded main-cohort/native
-qualification is in progress. The [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
+accessors now pass the guarded first-36 cohort with 72 Reference/144 native
+observations, four builds, 167 actors and 699 guards. Both requested modes
+produce identical Rust. Indexed accessor and separate domain/error/misuse
+cohorts remain open. The [initial component counts](RESEARCH.md#host-policy-authoring-measure-the-boundary-ceremony)
 make the handwritten boundary cost visible. Evaluate generated checked scalar
 projections and reusable ordinary-error handling after qualification, preserving
 guards, failure distinctions and complete costs. No syntax choice is made by

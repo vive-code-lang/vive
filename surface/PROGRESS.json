@@ -297,8 +297,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "Source-owned-ordering-development-main-cohort-receiver-underway",
-    "summary": "Bounded host connector gates are published. The new six-accessor provider and Source-owned ordering client pass Source/Core admission; a development Reference pilot matches the 36 original literals per requested emission style. Guarded main-cohort/native qualification and separate accessor/domain/misuse/cost gates are pending.",
+    "status": "Source-ordering-main-cohort-passes-indexed-accessor-receiver-next",
+    "summary": "The Surface-owned ordering policy passes its guarded first36 cohort through actual Core/Reference/native Rust. Both requested modes generate identical Rust. Indexed accessor entry-boundary, controlled-provider, ordinary-error, misuse and complete cost gates remain separate and open.",
     "paths": [
       "surface/compiler/host_schemas.py",
       "surface/compiler/host_views.py",
@@ -317,9 +317,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Review and commit the new guarded main-cohort receiver, then execute36 frozen Source-owned ordering histories through real Core/Reference/native Rust using fresh matching tools.",
-      "Review separate Source accessor wrappers and independent scalar-argument ABI/data packet. Qualify accessor/domain/refusal/misuse controls separately; do not count them in the main36 cohort.",
-      "Measure complete matched provider/prototype/setup/generated/runtime and task costs; preserve bounded-count, repeated-getter and whole-agent token limits."
+      "Review and commit the separately owned indexed accessor receiver, then execute16 frozen Source wrapper literals and one physical-u64/Count entry boundary through Core/Reference/native using fresh matching tools.",
+      "Qualify the separately frozen eight domain/short-circuit and six ordinary-error substitutions plus misuse and admitted wrong-policy controls.",
+      "Compare complete matched source/provider/prototype/setup/generated/runtime and failure-inclusive task costs. Evaluate generated checked projections and reusable typed error handling only through independent contracts and measurements."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2909,7 +2909,7 @@
         "limits": "Selected Chromium reader/theme/mobile/tablet/desktop, motion, offline and keyboard checks; not a complete accessibility or cross-engine audit."
       },
       "source_ordering": {
-        "status": "development-admission-passes-guarded-runtime-unrun",
+        "status": "passed-first36-Source-owned-ordering-cohort",
         "contract_revision": "9910aa9791f86adaaf333be6a3b71f49dc1c7ea0",
         "provider_revision": "c642f77a8",
         "source_revision": "871d511da",
@@ -2925,7 +2925,41 @@
           "Source check/API passed, plus both requested emitted Core admissions",
           "Development Reference pilot matches36 original literals per requested style; unguarded, no qualified native result"
         ],
-        "limits": "Bounded Count and stable projections. Sixteen accessor/eight controlled-provider/six ordinary-error controls and misuse/cost gates remain separate and unrun. No new grammar/compiler admission, direct field syntax or performance/token result."
+        "limits": "Bounded Count and stable projections. Sixteen accessor/eight controlled-provider/six ordinary-error controls and misuse/cost gates remain separate and unrun. No new grammar/compiler admission, direct field syntax or performance/token result.",
+        "campaign_source_revision": "b0d4d5617b1d62ccaa929eab2f94f35adf635abd",
+        "summary": "docs/research/results/host-source-algorithm/summary.json",
+        "coverage": {
+          "commands": 167,
+          "source_programs": 1,
+          "source_checks": 1,
+          "source_apis": 1,
+          "contexts": 1,
+          "provider_admissions": 1,
+          "provider_snapshots": 2,
+          "core_units": 2,
+          "core_admissions": 2,
+          "unit_snapshots": 2,
+          "Reference_observations": 72,
+          "rust_exports": 2,
+          "rust_builds": 4,
+          "native_observations": 144
+        },
+        "git_guards": 699,
+        "recovered_allocated_bytes": 15204352,
+        "remaining_owned_binaries": 0,
+        "identical_generated_rust_between_requested_styles": true,
+        "independent_review": "Astra compared actual raw outputs, original values/UTF-8, API/ABI/context, call graph and cleanup without a compiler rerun; no blocker found for the finite first36 claim.",
+        "synthetic_orchestration_groups": 12,
+        "actual_receipt_groups": 3,
+        "accessor_wrapper_preflight": {
+          "plan_revision": "8151c063337ddf4ce80d449cad6d1de76431e447",
+          "source_revision": "2d069a776",
+          "observer_revision": "58bdb7894",
+          "Source_checks": "passed; whole and all six selected APIs match authored contracts",
+          "observer_tests": "nine text-only groups pass ordinary and optimized Python",
+          "actual_runtime": "unrun;16 literals and one separate Count entry boundary",
+          "other_controls": "eight controlled-provider and six ordinary-error cases plus misuse remain unrun"
+        }
       }
     }
   },

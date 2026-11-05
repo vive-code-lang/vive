@@ -17,7 +17,10 @@ The editor campaign adds 24 Reference/48 native observations; mutations add
 14 Reference/14 O3 native observations. Their exact receipts preserve the first
 editor import-preflight failure and its fixture-only correction. Source-authored
 ordering, backend-extension leads and complete costs remain open. Four admitted
-cases still have admission-only evidence. These updates add finite evidence without changing
+cases still have admission-only evidence. A later Source-owned ordering client
+passes its first 36 histories through 72 Reference/144 native observations;
+the two requested modes generate identical Rust. Its separate accessor,
+domain/error, misuse and cost cohorts remain open. These updates add finite evidence without changing
 contract 95, Core implementation/ABI or the reviewed Core pin.
 
 Contract 95 adds S-LIBRARY-005: explicit whole `view input:host Record` inputs,

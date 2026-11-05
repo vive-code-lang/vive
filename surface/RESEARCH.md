@@ -135,8 +135,9 @@ are:
 | New Core accessor provider, including its import | 489 | 490 |
 
 These static counts exclude the imported schema/control file, discovery,
-contexts, generated artifacts and repairs. The development admission/Reference
-pilot precedes guarded/native qualification. There is no matched Core cost
+contexts, generated artifacts and repairs. The subsequent first-36
+[guarded/native qualification](tests/host-ordering/algorithm/CONTRACT.md#development-implementation)
+preserves that finite input scope. There is no matched Core cost
 control or whole-agent result for this client yet; do not convert this table
 into an efficiency ratio.
 

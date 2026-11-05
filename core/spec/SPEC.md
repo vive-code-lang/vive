@@ -37,8 +37,12 @@ Source's bounded exclusions and public schema/fingerprint rules belong to its
 Source checking and emission are implemented, and its bounded
 [Source runtime replay](../../surface/tests/host-ordering/README.md#first-source-runtime-replay)
 passes separately, as do bounded provider/editor freshness, target product
-preservation and ABI/behavior mutation controls. Source-authored ordering,
-backend-extension leads and complete costs remain open; four admitted cases
+preservation and ABI/behavior mutation controls. Its
+[Source-owned ordering policy](../../surface/tests/host-ordering/algorithm/CONTRACT.md)
+passes 36 histories in two requested modes with identical generated Rust:
+72 Reference and 144 native observations over six transparent projection
+accessors. Indexed accessor/domain/error/misuse controls, backend-extension
+leads and complete costs remain open; four earlier admitted cases
 have admission-only evidence. Earlier Core-only host receipts retain their
 actual pins. None of these finite controls establishes a native theorem or
 changes Core semantics, ABI, grants or the reviewed source boundary.

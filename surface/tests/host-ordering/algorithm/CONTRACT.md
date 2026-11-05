@@ -113,10 +113,21 @@ Any later authorized commit must use `type(scope): imperative summary`.
 The six [accessors](provider.vive) at `c642f77a8` and complete
 [Source policy](source.vive) at `871d511da` pass Source checking, exact public
 API checks and both requested Core emissions/admissions using tools refreshed
-at `9910aa979`. A development Reference pilot agrees with all 36 original
-literals per requested style. It is unguarded; the committed-source/native
-receiver is under review. Both requested styles have one Source function,
-so they are not independent algorithm implementations.
+at `9910aa979`. The [guarded first-cohort receipt](../../../../docs/research/results/host-source-algorithm/summary.json)
+at `b0d4d5617` passes all 36 original histories in each requested style:
+72 Reference and 144 O0/O3 native observations, four builds, 167 actors and
+699 ordered Git guards. Generated Rust is byte-identical between styles;
+this is one Source implementation. The earlier unguarded development pilot
+remains separate from that receipt.
+
+The Source and generated call graphs call only the six new accessors; the
+historical `ordering_host` declaration is imported but never called. An
+independent read-only audit checked raw outputs, original host values/UTF-8,
+API/context, exact masks and cleanup. All four executables are retired,
+recovering 15,204,352 allocated bytes. Twelve synthetic/orchestration and three
+retained-receipt groups pass ordinary and optimized Python. These are finite
+functional observations with trusted input/allocator observers, with no
+no-copy, getter-purity, lifetime, native-refinement or performance theorem.
 
 The separate [wrapper controls](accessor-source-plan.json), frozen at
 `8151c0633`, map the 16 accessor cases and full-word entry boundary to

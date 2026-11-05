@@ -57,8 +57,12 @@ S-LIBRARY-005 adds a bounded development host-input profile through explicit
 checking, closed API/context retrieval and callable Core emission are implemented.
 A bounded guarded Reference/native replay, provider/editor freshness,
 target product preservation and separate ABI/behavior mutation controls pass.
-The backend-extension leads, Source-authored ordering and complete cost gates
-remain open; four admitted cases have admission-only evidence. Parsing or checking
+The [Source-owned ordering policy](../tests/host-ordering/algorithm/CONTRACT.md)
+also passes its first 36 histories through 72 Reference and 144 native
+observations using six transparent accessors. Both emission requests produce
+identical Rust; this is one implementation. Separate indexed accessor,
+controlled-error/domain, misuse, backend-extension and complete cost gates
+remain open; four earlier admitted cases have admission-only evidence. Parsing or checking
 does not grant construction, field access or native target authority. The
 [frozen trial and baseline](../tests/host-ordering/README.md) remain distinct from
 this implementation and from the earlier Core-only runtime controls.

@@ -20,26 +20,38 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: Source-owned ordering client; guarded receiver underway
+## Current: Source ordering policy passes; indexed accessor receiver next
 
-Published host checkpoint: `12d3dab6c`, with verified board notification
-`1567795480711135314`. The next contract was frozen at `9910aa979` before
-implementation. Six transparent accessors are committed at `c642f77a8`, and the
-Source-owned policy at `871d511da`. Core tool refresh at `9910aa979` passed.
-Source check/API, exact provider masks/snapshot and both emitted Core admissions
-pass. A development Reference pilot matches all 36 original literals for each
-requested emission style. It is unguarded and not a qualified/native campaign.
-One development nullary-pattern syntax repair changed `Err() =>` to `Err =>`;
-no compiler, frozen answer or semantic contract changed.
+Published host checkpoint: `12d3dab6c`, verified board notification
+`1567795480711135314`. Local Source ordering contract `9910aa979`, transparent
+provider `c642f77a8` and client `871d511da` precede the guarded campaign at
+`b0d4d5617`, with actual Core tools built at `9910aa979`.
 
-Root owns shared state/docs, the Source client and actual campaigns.
-Codex-Ordering-Receiver owns only new algorithm/evidence.py, run_algorithm.py and
-its component test, for the main 36 histories; no campaign/commit until review.
-Astra-Accessor-Source owns only the new accessor-wrappers.vive and
-accessor-source-plan.json for separately counted indexed-call controls. No
-source/HEAD guard is active. Keep actual Core/Rust runs serialized and freeze
-complete contracts before scoring. Count bounds, provider duties and complete
-costs remain explicit; direct Source field/index syntax is not implemented.
+The first guarded campaign passes 36 original histories per requested mode:
+72 Reference and 144 O0/O3 native observations, four builds, 167 actors and
+699 ordered Git guards. The generated Rust is identical between modes, so this
+is one implementation. Source/generated calls reach only the six new accessors;
+the historical Core policy is imported but never called. Astra's independent
+read-only raw/literal/input/UTF-8/API/ABI/context/call-graph audit found no blocker.
+All four binaries are retired, recovering 15,204,352 allocated bytes; none remain.
+Twelve synthetic/orchestration and three actual-receipt groups pass normal/-O.
+[Actual receipt](../docs/research/results/host-source-algorithm/summary.json)
+
+Accessor wrapper plan `8151c0633` and source `2d069a776` pass Source checking,
+whole and all six independently specified selected APIs. Input-only observer
+`58bdb7894` passes nine text-only groups normal/-O. Its 16 literals and one
+separate full-word Count-entry boundary have no qualified runtime result yet.
+Eight controlled-provider and six ordinary-error substitutions, misuse and
+complete cost comparisons also remain open. Initial component counts are a
+static diagnostic, not a matched Core or whole-agent efficiency result.
+
+Root owns shared state/docs, sources and real campaigns. Codex-Accessor-Receiver
+owns only new algorithm/accessor_evidence.py, run_accessors.py and its component
+test; no compiler execution or commits until Root review. Astra's receipt audit
+is complete and read-only. No source/HEAD guard is active. The latest paired
+spec evidence update changes Core documentation; refresh actual Core tools at
+the next committed source before qualification instead of relabeling the old
+991 build. No Core implementation, ABI, grant or semantic contract changes.
 
 ### Published bounded connector qualification
 
