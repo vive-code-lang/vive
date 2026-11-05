@@ -40,6 +40,15 @@ def Emitter.bankActuals (e : Emitter) (target : String) (args : List Nat) : List
 def Emitter.arg (e : Emitter) : Arg → String :=
   C.word fun i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
 
+/-- The last permitted start is length minus count. Test count first so the
+    subtraction is exact. A valid empty window retains its parent's pointer. -/
+def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : Arg) : String × String :=
+  let off := e.arg start
+  let n := e.arg count
+  let outside := s!"{n} > {parent}.len || {off} > {parent}.len - {n}"
+  let data := s!"({n} ? {parent}.data + (size_t){off} : {parent}.data)"
+  (outside,"(" ++ e.layout.ctype ty ++ "){ " ++ data ++ ", (size_t)" ++ n ++ " }")
+
 namespace Instructions
 export C (label go)
 end Instructions

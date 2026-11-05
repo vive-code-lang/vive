@@ -11,6 +11,12 @@ def arg : Arg → String
   | .lit n => s!"{n}u64"
   | .reg i => s!"v{i}"
 
+/-- A checked half-open slice. Empty windows retain the parent's start. -/
+def byteWindow (parent : String) (start count : Arg) : String :=
+  s!"usize::try_from({arg start}).ok().zip(usize::try_from({arg count}).ok())" ++
+    ".and_then(|(off, n)| { let slice = " ++ parent ++ ".get(off..)?.get(..n)?; " ++
+    "Some(if slice.is_empty() { &" ++ parent ++ "[..0] } else { slice }) })"
+
 def comparison (f : Cmp) (a b : String) : String :=
   let sign := match f with | .eq => "==" | .lt => "<" | .le => "<="
   s!"{a} {sign} {b}"
@@ -89,9 +95,7 @@ def primitive (schema : List Record) (decl : Proc) (values : Values) : Op → Re
   | .scalar d (.wordOfBool src) => pure fun k => k.next s!"v{d} = u64::from(v{src});"
   | .clear _ | .endLoans _ => pure (·.yes)
   | .openWindow dst src start count => pure fun k =>
-    let range := s!"usize::try_from({arg start}).ok().zip(usize::try_from({arg count}).ok()).and_then(|(off, n)| v{src}.get(off..)?.get(..n))"
-    "if let Some(child) = " ++ range ++ " { " ++ k.next (s!"v{dst} = if child.is_empty() " ++
-      ("{ &v" ++ toString src ++ "[..0] } else { child };")) ++ " } " ++ k.no
+    "if let Some(child) = " ++ byteWindow s!"v{src}" start count ++ " { " ++ k.next s!"v{dst} = child;" ++ " } " ++ k.no
   | .set dst a => pure fun k => k.next s!"v{dst} = {arg a};"
   | .bin f dst a b => pure fun k => k.next s!"v{dst} = {binary f a b};"
   | .cmp f a b => pure fun k => k.decision.elim (k.branch (pred f a b)) (fun take => if take then k.yes else k.no)

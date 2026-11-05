@@ -27,10 +27,7 @@ def call (workers : Workers) (name : String) (args : List Nat)
   let children := windows.map fun w =>
     let parent := s!"v{args[w.position]!}"
     let child := s!"child{w.position}"
-    let range := s!"{parent}.get({arg w.start} as usize..).and_then(|tail| tail.get(..{arg w.count} as usize))"
-    -- The reference keeps the parent address for an empty child.
-    s!"let Some({child}) = {range} else " ++ "{ " ++ refused ++ " }; " ++
-      s!"let {child} = if {child}.is_empty() " ++ "{ &" ++ parent ++ "[..0] } else { " ++ child ++ " };"
+    "let Some(" ++ child ++ ") = " ++ byteWindow parent w.start w.count ++ " else { " ++ refused ++ " };"
   let inputs := (worker.decl.args.zip args).zipIdx.filterMap fun ((s,i),j) =>
     if s.live then some (if narrowed j then s!"child{j}" else s!"v{i}") else none
   let returned := worker.writebacks.map fun j => if narrowed j then "_" else s!"r{j}"

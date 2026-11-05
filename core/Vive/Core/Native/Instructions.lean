@@ -303,11 +303,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         | some false => go no
         | none => guarded (active ++ " == " ++ toString tag) body
   | .openWindow dst src start count =>
-    let parent := r src
-    let off := a start
-    let n := a count
-    let fit := s!"{off} <= {parent}.len && {n} <= {parent}.len - {off}"
-    return guarded fit (s!"{r dst}.data = {n} ? {parent}.data + (size_t){off} : {parent}.data; {r dst}.len = (size_t){n};")
+    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count
+    return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do

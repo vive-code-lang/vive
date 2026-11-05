@@ -21,7 +21,6 @@ def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : Result (List String
 def Emitter.callActuals (e : Emitter) (name : String) (formals : List Slot) (args : List Nat)
     (windows : List CallWindow) : Result (Array String × Array String) := do
   let r := e.place
-  let a := e.arg
   let valueInputs := e.inputs[name]?.getD []
   let mut actuals : Array String := #[]
   let mut guards : Array String := #[]
@@ -29,18 +28,9 @@ def Emitter.callActuals (e : Emitter) (name : String) (formals : List Slot) (arg
     let parent := r i
     let address := if valueInputs.contains pos then "" else "&"
     if let some w := windows.find? (·.position == pos) then
-      let start := a w.start
-      let count := a w.count
-      if w.needsBounds args windows then
-        let test := match w.start, w.count with
-          | .lit 0, _ => s!"{count} > {parent}.len"
-          | .reg _, .lit _ => s!"{parent}.len < {count} || {start} > {parent}.len - {count}"
-          | _, _ => s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
-        guards := guards.push test
-      -- Empty windows keep the parent's pointer, including null or an extent
-      -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
-      let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
-      actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
+      let (outside,child) := e.byteWindow formal.ty parent w.start w.count
+      if w.needsBounds args windows then guards := guards.push outside
+      actuals := actuals.push (address ++ child)
     else if (← e.typeAt i).reborrowsAs formal.ty then
       actuals := actuals.push (address ++ readOnlyBytes parent)
     else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
