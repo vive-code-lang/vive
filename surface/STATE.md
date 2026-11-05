@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: bounded scalar pattern-binding implementation
+## Current: scalar pattern-binding runtime passes; provider protection follow-up
 
 Published checkpoint `a620faafb` has verified board receipt `1567855371803041902`.
 Frozen packet `a320a980c` precedes the new parser/checker work: 43 literal
@@ -39,12 +39,19 @@ D86/C97 adds no Core implementation, ABI or review-pin change.
 
 One hundred focused groups pass normal and optimized Python, including the
 corrected resource setup, acquired-owner and live-owner refusal holdouts,
-imported else calls, inference and depth controls. Actual Source/Core/native
-replay and the two provider-bound frozen refusals remain pending. Root owns
-compiler/spec/status and real execution; independent review is read-only.
-No source/HEAD guard is active. No new binaries were built; the active Lean
-cache remains about 1.3 GiB. Continue the actual qualification, then same-accessor
-source costs and separate provider/tool/whole-agent gates.
+imported else calls, inference and depth controls. Committed-source replay at `4929013ad` now passes 70 actors/142 guards: all
+43 literals in candidate/control × inline/shared, 172 Reference/344 native
+observations, eight C builds. All eight executables are retired, recovering
+163,840 allocated bytes. Final 1,459 Python regressions pass. Independent raw
+review found no scalar mismatch; the exact using-location refusal also agrees.
+The original 28 refusals/four admissions were observed, but four provider-backed
+checks omitted part of their fixture closure from the guards. Their source
+protection remains pending a focused replay; the scalar runtime units have no
+provider dependency. [Exact receipt](../docs/research/results/surface-pattern-bindings/summary.json)
+Root owns compiler/spec/status and real execution; independent review is read-only.
+No source/HEAD guard is active. No owned executables remain; the active Lean
+cache remains about 1.3 GiB. Continue the focused provider qualification, then
+same-accessor source costs and separate provider/tool/whole-agent gates.
 
 ## Earlier ordering checkpoint: source accounting exposes compression work
 

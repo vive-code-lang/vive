@@ -115,7 +115,9 @@ minimum 2x source and whole-agent gates.
 
 The bounded refutable-binding packet is now frozen at `a320a980c` and its
 Source implementation is under qualification; see S-OUTCOME-007. The existing
-same-accessor comparison remains the unchanged negative control. Actual native,
+same-accessor comparison remains the unchanged negative control. The frozen
+[A0/A1/A2/A3 ablation plan](tests/host-ordering/algorithm/ablation/PLAN.md) separates
+syntax from existing module reuse and charges complete closures on both sides. Actual native,
 provider, tooling and source-cost results must precede a savings claim.
 
 Prioritize repeated local outcome handling and boundary declarations. Review
