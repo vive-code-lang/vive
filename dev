@@ -78,6 +78,7 @@ def main():
                  '-r', ROOT/'surface/authoring/requirements.txt'], stdout=sys.stderr)
             python = str(surface_python)
             if args.match:
+                run([python, ROOT/'scripts/artifacts.py', 'restore', 'research'])
                 run([python, '-m', 'unittest', 'discover', '-s', 'surface/tests', '-p', 'test_*.py',
                      '-k', args.match])
                 return

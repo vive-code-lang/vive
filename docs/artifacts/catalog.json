@@ -1,0 +1,56 @@
+{
+  "benchmarks": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "benchmarks.tar.gz",
+      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+      "directory": "benchmarks/results",
+      "bytes": 23457439
+    }
+  ],
+  "core": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core.tar.gz",
+      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+      "directory": "core/bench",
+      "bytes": 16230527
+    }
+  ],
+  "ports": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ports.tar.gz",
+      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+      "directory": "ports/ffmpeg/results",
+      "bytes": 833383
+    }
+  ],
+  "research": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "research.tar.gz",
+      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+      "directory": "docs/research/results",
+      "bytes": 94337586,
+      "tracked_members": [
+        "docs/research/results/borrowed-byte-calls/host-publication.json",
+        "docs/research/results/borrowed-byte-calls/issued-reconciliation.json",
+        "docs/research/results/borrowed-byte-calls/surface-qualification.json",
+        "docs/research/results/structured-word-calls/admitted-mutations.json",
+        "docs/research/results/structured-word-calls/core-reconciliation.json",
+        "docs/research/results/structured-word-calls/qualification.json",
+        "docs/research/results/surface-projection-catalog/runtime.json.gz"
+      ]
+    }
+  ],
+  "studies": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "studies.tar.gz",
+      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
+      "directory": "benchmarks/studies",
+      "bytes": 1644226
+    }
+  ]
+}

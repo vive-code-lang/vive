@@ -1,5 +1,7 @@
 # Vive performance suite
 
+Historical raw samples can be restored by group with `python3 scripts/artifacts.py restore benchmarks core studies`. [Evidence storage](../docs/artifacts/README.md)
+
 To measure an optimizer decision on one compiler revision, run
 `./benchmarks/bench run CASE --before . --after . --after-without PASS`.
 The before arm uses the normal pipeline. The after arm disables the named pass.

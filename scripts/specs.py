@@ -15,6 +15,7 @@ import tempfile
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import markdown
+from artifacts import ensure as ensure_artifacts
 from spec_grammar import Grammar
 from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence, check_nested_evidence
 
@@ -176,6 +177,7 @@ class References(HTMLParser):
 
 
 def check():
+    ensure_artifacts("research")
     manifest = read_json(SHARED / 'compatibility.json')
     lock = read_json(SHARED / 'sources.lock.json')
     ids = {r['id'] for r in manifest['contracts']}

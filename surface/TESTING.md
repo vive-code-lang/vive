@@ -1,5 +1,7 @@
 # Surface behavior and integration tests
 
+The component and retained-evidence Make targets restore archived research receipts automatically. For direct Python discovery, first run `python3 scripts/artifacts.py restore research` at the repository root. [Evidence storage](../docs/artifacts/README.md)
+
 Use the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points) to choose a scope. `make test-surface-unit` exercises isolated components. `make test-surface-component` runs several Surface stages together. `make test-surface-python` discovers those suites and the retained validators from `make test-surface-evidence`. The real Core and native routes have separate targets.
 
 For compiler iteration, start with the unit and affected component tests. Run retained validators when changing reports or their validation, and use `test-surface-python` for the complete Python suite. Shared provider data and source transformations live in `tests/fixtures/`. Tests construct fixtures directly, so a suite can run independently of another test class's setup.

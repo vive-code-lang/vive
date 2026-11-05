@@ -7,6 +7,7 @@ local research atlas and browser editions.
 
 | Area | Contents |
 | --- | --- |
+| [Evidence storage](artifacts/README.md) | Restore archived receipts and timing samples or publish a new evidence asset |
 | [Research](research/README.md) | Cross-layer studies, prior art, experiments and deferred leads |
 | [Repository architecture](repository-architecture.md) | Module interfaces, test ownership, scoped commands and migration order |
 | [Surface plan](../surface/PLAN.md) | Current frontend work, acceptance gates and implementation sequence |
