@@ -155,11 +155,45 @@ Reproduce with fresh matching Core tools, clean guarded inputs, their full
   --artifacts .local/host-source-runtime
 ```
 
-Editor/provider freshness, unsupported-target product preservation, admitted
+Editor/provider freshness, the separate backend-target extension, admitted
 wrong-translation controls and complete costs remain required. Do not relabel
 the earlier baseline or Core-only receipts as Source execution. The
 Source-authored ordering algorithm and whole-agent minimum 2x gate stay open
 under #74.
+
+## Unsupported target product preservation
+
+The [eight-control receipt](../../../docs/research/results/host-source-targets/targets.json.gz)
+at `a026f6ace`, using actual matching Core tools `211114b2e`, passes 28 actors
+and 131 ordered source guards. Fresh checking/API prerequisites establish the
+valid host Source before each refusal. Standalone `emit-core`, `run` and `build`
+return `S_VIEW` with existing or absent product/map files preserved. Grouped
+existing output returns `S_OUTPUT_EXISTS` before planning; grouped absent output
+returns `S_LIBRARY` because that route supplies no provider. These are distinct
+publication boundaries, not additional host admissions.
+
+Every protected Source/provider byte, permission mode, recursive product entry,
+empty directory and absent path is unchanged. The
+[summary](../../../docs/research/results/host-source-targets/summary.json) retains
+the exact source/tool pins and scope. Fourteen synthetic/filesystem observer
+groups and three actual-receipt groups pass ordinary and optimized Python.
+No Source program, Reference/native observer, Rust build or backend-extension
+case executes in this gate. Product checks and reviewed control flow do not
+constitute process tracing or a universal publication theorem.
+
+```sh
+.venv/bin/python surface/tests/host-ordering/check_targets.py \
+  --lake /path/to/core/lake --core-tools-built-from BUILD_REVISION \
+  --artifacts .local/host-source-targets
+```
+
+The [target packet](targets-plan.json) keeps five backend-body leads separately
+unqualified. The [editor/provider histories](tools-plan.json) and
+[ABI/behavior mutations](mutations-plan.json) are independently frozen, informed
+and unrun. The [prerequisite review](mutations-dependency-review.json) permits
+only two exact, reviewed Core documentation deltas, requires the whole reviewed
+Core tree, and records the unknown historical compiler environment rather than
+asserting equivalence. These plans add no runtime or performance evidence.
 
 Reproduce the Core-only gate with clean guarded inputs and a fresh ignored
 output directory:

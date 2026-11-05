@@ -297,7 +297,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "host-source-runtime-replayed-tools-mutations-pending",
+    "status": "host-target-products-preserved-tools-mutations-underway",
     "summary": "Bounded explicit host frontend and its first guarded Source/Core/Reference/nativeRust runtime replay pass. Provider/editor freshness, target preservation, mutations and authored ordering/cost gates remain pending.",
     "paths": [
       "surface/compiler/host_schemas.py",
@@ -317,13 +317,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve actual runtime receipt3ab with matching tools69b, all frozen Source cases and older baseline pins.",
-      "Freeze provider/editor freshness, target product preservation and ABI/behavior mutation controls independently, then implement their receivers.",
-      "Qualify Source-authored ordering and complete matched costs before accepting issue74 or the minimum2x whole-agent gate."
+      "Publish exact target product-preservation receipt without counting it as Source execution or backend-extension qualification.",
+      "Review and commit the separately owned editor/provider and ABI/behavior mutation receivers, then execute guarded campaigns serially with independently frozen literals.",
+      "Keep the exact reviewed Core dependency tree until mutation qualification; other implementation changes require a fresh functional prerequisite. Authored ordering and complete costs remain open under issue74."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5c95d2cea5d5b1ca3f010a38fd3731be06ef4090",
+    "published_checkpoint": "601d4ca1857d7397b3878e6cb8adfa2b27be31cd",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2799,6 +2799,29 @@
           "local_links": 84338,
           "limits": "Selected Chromium checks; not a complete accessibility or cross-engine audit."
         }
+      },
+      "targets": {
+        "status": "passed-eight-product-preservation-controls",
+        "source_revision": "a026f6acec9fd25d8e5d8ab427bdd7b292d0ee60",
+        "core_tools_built_from": "211114b2ecdbf3409378c88c13ed70607cc8877b",
+        "summary": "docs/research/results/host-source-targets/summary.json",
+        "cases": 8,
+        "commands": 28,
+        "git_guards": 131,
+        "synthetic_receiver_groups": 14,
+        "actual_receipt_groups": 3,
+        "ordinary_and_optimized_python": "passed",
+        "source_runtime": false,
+        "native": false,
+        "rust_builds": 0,
+        "backend_extension_cases": 0
+      },
+      "followup_packets": {
+        "targets": "b545e21a3",
+        "tools": "b4ef5fc0d",
+        "mutations": "211114b2e",
+        "dependency_review": "19d4304d1",
+        "status": "frozen informed data; editor and mutation receivers under construction, unrun"
       }
     }
   },
