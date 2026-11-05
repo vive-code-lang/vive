@@ -135,6 +135,8 @@ def main():
             require(subprocess.check_output(['git','show',freeze+':'+frozen_path.relative_to(ROOT).as_posix()],cwd=ROOT)
                     == frozen_path.read_bytes(),'changed editor/provider freeze: '+name)
         contract = json.loads(path.read_text())
+        require(len(contract['cases']) == 3 and len({c['id'] for c in contract['cases']}) == 3 and
+                sum(len(c['observations']) for c in contract['cases']) == 16, 'editor corpus coverage differs')
         for case in contract['cases']:
             directory = out/case['id']; directory.mkdir()
             for name, text in case['files'].items():
@@ -173,6 +175,7 @@ def main():
                     report['invalid_edit_refusals'] += 1
                 check = cli(label+'-check',['check'],source,provider)
                 api = cli(label+'-api',['api'],source,provider,['--entry','run'])
+                runtime.check_api(api, {**shape, 'entry':'run', 'expected_profile':'scalar-0-readonly-words'})
                 inspection = cli(label+'-inspect',['edit','inspect'],source,provider,['--entry','run'])
                 extra = ['--core-library',provider,'--core-query','compiled','--lake',lake] if provider else []
                 context = json.loads(run(label+'-context',[sys.executable,ROOT/'surface/tools/context.py',source,
@@ -231,6 +234,9 @@ def main():
             else:
                 require(not grouped.exists(),'refused group created output directory')
             report['target_refusals'] += 1
+        same([report[key] for key in ('reference_observations','native_observations','core_admissions',
+              'stale_refusals','invalid_edit_refusals','target_refusals')], [64,384,12,8,3,8],
+             'editor execution coverage differs from authored scope')
         unchanged(); report['status']='passed'; save()
         print('PASS:',report['reference_observations'],'Reference/',report['native_observations'],
               'native editor observations;',report['stale_refusals'],'stale/',report['invalid_edit_refusals'],
