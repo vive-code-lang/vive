@@ -79,5 +79,43 @@
     "Git_guards": 125,
     "limits": "Two frozen public-tool histories only: provider-comment stale edit and unreachable imported-resource refusal. No Reference/native execution, build, context-origin qualification or general freshness theorem. Original canonical path components are retained to recompute the existing provider-bound Git-blob edit identities; label normalization is not anonymization.",
     "independent_review": "Read-only audit independently recomputed Source/provider/combined Git-blob identities and checked all 21 actual streams, 125 guards, four checked closures, unchanged APIs, exact single comment mutation, E_STALE preservation, S_VIEW check/inspection and physical file inventories/modes without invoking the report validator. No finite-scope blocker."
+  },
+  "joint_qualification": {
+    "record": "joint23.json.gz",
+    "status": "passed-fresh-projection-G-E-K-23",
+    "source_revision": "eff5a75c22cddb689aba38447f604b2ad2cfe31c",
+    "core_tools_built_from": "22e66a487fd52793bab22f7f565afc87662860cc",
+    "coverage": {
+      "commands": 585,
+      "provider_groups": 8,
+      "source_checks": 16,
+      "full_APIs": 16,
+      "selected_APIs": 16,
+      "provider_admissions": 16,
+      "provider_snapshots": 16,
+      "core_units": 40,
+      "source_emissions": 32,
+      "manual_controls": 8,
+      "core_admissions": 40,
+      "unit_snapshots": 40,
+      "Reference_processes": 40,
+      "Reference_observations": 115,
+      "rust_exports": 40,
+      "rust_builds": 80,
+      "native_observations": 230
+    },
+    "Git_guards": 2398,
+    "recovered_bytes": 298558064,
+    "recovered_allocated_bytes": 298651648,
+    "remaining_outputs": [],
+    "limits": "Fresh joint G/E/K diagnostic: original13 and ten separately frozen boundaries. No old785 receipt is relabeled. No tokenizer, cost, call trace, general host purity, native theorem, performance, size or whole-agent result. Metadata/Source refusals and tools remain separate; original-object construction/allocator/native rendering are trusted.",
+    "independent_review": "Independent read-only audit restated all 13 original answers and 10 frozen boundary rows, checked all 585 streams / 2,398 guards, 8 provider fixtures and manual bodies, APIs, ordered ABI, 192 physical artifacts, 21 protected sources, 2,432 map points, all 40 input-only observers and immediate retirements without invoking validate_report. No finite-scope blocker.",
+    "product_comparison": {
+      "G_E_provider_style_pairs": 16,
+      "G_E_Core_Rust_observer_equal": true,
+      "K_Core_Rust_differ_from_corresponding_Source_in_all_16_pairs": true,
+      "K_observers_ABI_and_frozen_behaviors_agree": true,
+      "limits": "Text equality/difference in one selected compiler, without timing or binary-size inference. Original13 histories overlap the first runtime cohort; do not sum case counts as distinct tasks."
+    }
   }
 }
