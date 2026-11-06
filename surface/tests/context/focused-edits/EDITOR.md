@@ -103,3 +103,14 @@ execution from an editor workspace if separately required; matched static Core
 guarantees and fair agent/task costs. Source-only context tokens, existing combined
 editor revisions and historical focused receipts retain distinct meanings. No
 runtime replay, public basis/edit grant, native theorem or minimum2x result follows.
+
+The first normal attempt at `5781e5c3a` completed inspection and both API actors,
+then stopped on the first structured context, before applying any edit. The
+receiver incorrectly expected linked-module `source`/`module_public` fields on
+all five standalone function records. `Graph.check` returns plain `Checked` for
+this standalone private resource profile; `context.describe` adds those fields
+only when linked `function_sources` metadata exists. Correct only the receiver
+literal and preserve exact whole-record comparison. Source fixtures, the twelve
+custody expectations, all behavior literals and compiler code stay unchanged.
+The first report/streams remain retained; its remaining actors and optimized
+mode were unrun. Corrected qualification uses a fresh output directory.

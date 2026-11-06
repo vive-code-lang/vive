@@ -136,7 +136,7 @@ def context_literal(source,packet):
         close_reader=([['reader','Reader','take']],'Result[Done,Code]',False))
     functions={}
     for name,(parameters,result,public) in signatures.items():
-        f=dict(parameters=parameters,result=result,public=public,source='source.vive',module_public=public)
+        f=dict(parameters=parameters,result=result,public=public)
         if name in ('run','relay'):
             f['body']=body(source,name)
             f['calls']=(['close_reader','open_reader','read_reader']+
