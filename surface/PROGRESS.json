@@ -922,7 +922,15 @@
       "edited_cases": 6,
       "edited_history_rows": 19,
       "edited_status": "Unrun; independently authored literal before/after transformations, selections and observer expectations. Fair Core controls and actual current tool qualification pending.",
-      "next": "Manual wire examples/byte framing; pure protocol; actual receiver; edited runtime; complete costs. No new public authority."
+      "next": "Qualify pure prepare/store/lookup and expanded-wire behavior against the frozen literals and trusted storage faults; then actual receiver and edited runtime. No public authority or task-cost claim.",
+      "wire_packet_revision": "b7fe35bd57343af153b258a1c2e233329d7be721",
+      "wire_oracle_revision": "5b7ba5e695a3c0fde054f7c74d148420e844ce41",
+      "wire_status": "Twelve literal W/R/F frames and eighteen exact boundary recipes frozen before presenter implementation; synthetic metadata is protocol-only. Actual presenter-source approval remains a separate post-commit gate.",
+      "atlas_static": {
+        "html_pages": 563,
+        "local_links": 99395,
+        "scope": "Static paths/selected contrast at549d99d7b; no fresh browser or complete accessibility audit."
+      }
     }
   },
   "history": {

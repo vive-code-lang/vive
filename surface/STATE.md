@@ -106,7 +106,10 @@ Generated failure-scope origins/B06 also remain unsupported. New Source admissio
 alone grants no public facts, freshness basis or edit authority.
 
 The [focused delivery contract](tests/context/focused-delivery/CONTRACT.md) is
-frozen provisionally; manual wire examples and protocol implementation are next.
+frozen provisionally. [Wire examples](tests/context/focused-delivery/WIRE.md) and
+twelve literal frames/eighteen boundary recipes are fixed before implementation
+at `5b7ba5e69`. Pure protocol code and independent tests are next; actual presenter
+source approval is still an unfulfilled separate gate.
 The [six independent edits](tests/context/focused-edits/CONTRACT.md) freeze nineteen
 behavior rows, including repairs, retained helpers, error zero and cleanup order.
 They remain unrun; equally factored Core counterparts are being authored.
