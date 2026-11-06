@@ -1,0 +1,2299 @@
+{
+  "schema": "independent-focused-edited-entry-facts/1",
+  "status": "hand-authored complete expectations before edited-fact collection; unrun",
+  "owner": "Shahzad/EditedFactsOracle",
+  "independence": "Authored only from frozen Source line recipes, original eleven literal custody states, manual authored traversal and the existing complete fact-record contract. No compiler, index, collector, query or observed fact output supplies expectations. Repeated literal references are expanded to complete JSON records; no executable semantic model is part of this packet.",
+  "inputs": {
+    "cases": {
+      "git": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+      "path": "surface/tests/context/focused-edits/cases.json",
+      "blob": "1fa1e9faa0b865c57f7440c22649c31ccf6c75df"
+    },
+    "runtime_plan": {
+      "git": "883c45a7edcd1c9130f96296528a78725d10c8a4",
+      "path": "surface/tests/context/focused-edits/runtime-plan.json",
+      "blob": "b71ccebf646f106a0620b2b718078277cf99dc12"
+    },
+    "original_source": {
+      "git": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+      "path": "surface/tests/context/custody/oracle.json",
+      "blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f"
+    },
+    "original_eleven_states": {
+      "git": "aee3e3790d26a8841af0f2dcc642bf3a7185057e",
+      "path": "surface/tests/context/captured-bridge/oracle.json",
+      "blob": "e0f8d610117d526a49d9c3de3578bb6c981810fb",
+      "member": "source_oracle.expected_states"
+    },
+    "provider": {
+      "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    }
+  },
+  "materialization": "Join original fixtures.client.vive's exactly53 strings with LF and final LF. For each case independently apply its exact one-based prepare old/new replacements; apply after old/new to that before. Require the already frozen runtime-plan byte counts/Git blobs listed per record. Do not use emitted Core, saved checked snapshots, observed facts or compiler printing to construct Source.",
+  "path_rule": "In every record /oracle/source.vive is one literal substitution slot for that record's actual captured canonical Source file, including all repeated function.file fields in site/loop/Binding/trap/name-resolution references. Substitute only those function.file leaf values, never arbitrary strings. Before and after may use the same physical edit-workspace path, but their source objects remain distinct. No other expected value is a wildcard.",
+  "comparison": "Compare the entire expected_facts object, including all keys/types/list order/null and exact text. Dictionary key order is immaterial. Never infer omitted fields, substitute equal names for identities, collapse loop:null with an active loop having entry_requires:[], or treat a wrong/unsupported/refused selection as an accepted observation.",
+  "wire_selection": "Each selection has exactly function/function_span/statement/head_span. kind is expected fact data, never an extra request key.",
+  "success_boundary": {
+    "worker_result_status": "collected-internal-captured-bridge",
+    "query_admission": "checked-provider-observations",
+    "core_admission": "not-run",
+    "public_basis": false,
+    "not_evidence": "These are expected values, not an actual worker/admission/runtime result. Complete dependencies/runtime/installation/receipt framing must be checked separately by the eventual receiver."
+  },
+  "records": [
+    {
+      "id": "E01-before",
+      "case": "E01-shadow-scalar-repair",
+      "edition": "before",
+      "selected_from_original_state": "A04",
+      "source": {
+        "path": "Source/E01-shadow-scalar-repair/before.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "bddde6195479280563636e429ba9534d067b3418"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 7,
+        "head_span": [
+          22,
+          11,
+          22,
+          19
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {
+          "h": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 5,
+            "name_span": [
+              20,
+              11,
+              20,
+              12
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        },
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          },
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 5,
+            "name_span": [
+              20,
+              11,
+              20,
+              12
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 7,
+          "head_span": [
+            22,
+            11,
+            22,
+            19
+          ],
+          "kind": "continue"
+        }
+      }
+    },
+    {
+      "id": "E01-after",
+      "case": "E01-shadow-scalar-repair",
+      "edition": "after",
+      "selected_from_original_state": "A04",
+      "source": {
+        "path": "Source/E01-shadow-scalar-repair/after.vive",
+        "lines": 53,
+        "bytes": 1229,
+        "blob": "5a8fd4e9abc7b9f691df328939b7ba5bfaa4c89c"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 7,
+        "head_span": [
+          22,
+          11,
+          22,
+          16
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {
+          "h": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 5,
+            "name_span": [
+              20,
+              11,
+              20,
+              12
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        },
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          },
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 5,
+            "name_span": [
+              20,
+              11,
+              20,
+              12
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 7,
+          "head_span": [
+            22,
+            11,
+            22,
+            16
+          ],
+          "kind": "assign"
+        }
+      }
+    },
+    {
+      "id": "E02-before",
+      "case": "E02-consuming-continue-repair",
+      "edition": "before",
+      "selected_from_original_state": "A06",
+      "source": {
+        "path": "Source/E02-consuming-continue-repair/before.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "bddde6195479280563636e429ba9534d067b3418"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 12,
+        "head_span": [
+          32,
+          13,
+          32,
+          18
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 12,
+          "head_span": [
+            32,
+            13,
+            32,
+            18
+          ],
+          "kind": "assign"
+        }
+      }
+    },
+    {
+      "id": "E02-after",
+      "case": "E02-consuming-continue-repair",
+      "edition": "after",
+      "selected_from_original_state": "A06",
+      "source": {
+        "path": "Source/E02-consuming-continue-repair/after.vive",
+        "lines": 53,
+        "bytes": 1209,
+        "blob": "7889ea90cc43c1ceef7bd73e21b336ffed7fa11d"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 12,
+        "head_span": [
+          32,
+          13,
+          32,
+          18
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 12,
+          "head_span": [
+            32,
+            13,
+            32,
+            18
+          ],
+          "kind": "assign"
+        }
+      }
+    },
+    {
+      "id": "E03-before",
+      "case": "E03-keep-read-error-zero",
+      "edition": "before",
+      "selected_from_original_state": "A05",
+      "source": {
+        "path": "Source/E03-keep-read-error-zero/before.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "bddde6195479280563636e429ba9534d067b3418"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 9,
+        "head_span": [
+          26,
+          13,
+          26,
+          18
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 9,
+          "head_span": [
+            26,
+            13,
+            26,
+            18
+          ],
+          "kind": "match"
+        }
+      }
+    },
+    {
+      "id": "E03-after",
+      "case": "E03-keep-read-error-zero",
+      "edition": "after",
+      "selected_from_original_state": "A05",
+      "source": {
+        "path": "Source/E03-keep-read-error-zero/after.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "fe4ea135789c691a2562f7727bfeb1f0a50d1b2a"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 9,
+        "head_span": [
+          26,
+          13,
+          26,
+          18
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 9,
+          "head_span": [
+            26,
+            13,
+            26,
+            18
+          ],
+          "kind": "match"
+        }
+      }
+    },
+    {
+      "id": "E04-before",
+      "case": "E04-close-before-narrowing",
+      "edition": "before",
+      "selected_from_original_state": "A06",
+      "source": {
+        "path": "Source/E04-close-before-narrowing/before.vive",
+        "lines": 53,
+        "bytes": 1289,
+        "blob": "d048a20567a327cf716bb51130e18902dd33534f"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 12,
+        "head_span": [
+          32,
+          13,
+          32,
+          20
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 12,
+          "head_span": [
+            32,
+            13,
+            32,
+            20
+          ],
+          "kind": "bind"
+        }
+      }
+    },
+    {
+      "id": "E04-after",
+      "case": "E04-close-before-narrowing",
+      "edition": "after",
+      "selected_from_original_state": "A06",
+      "source": {
+        "path": "Source/E04-close-before-narrowing/after.vive",
+        "lines": 53,
+        "bytes": 1289,
+        "blob": "0cff5dfc92e387a66c37a331c4035182cf4d97e0"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 12,
+        "head_span": [
+          32,
+          13,
+          32,
+          18
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "loop": {
+          "site": {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "head_span": [
+              18,
+              7,
+              18,
+              10
+            ],
+            "kind": "for"
+          },
+          "kind": "for",
+          "entry_requires": [
+            {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            }
+          ]
+        },
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                5,
+                11,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 2,
+            "name_span": [
+              16,
+              8,
+              16,
+              9
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  5,
+                  11,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 2,
+              "name_span": [
+                16,
+                8,
+                16,
+                9
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 12,
+          "head_span": [
+            32,
+            13,
+            32,
+            18
+          ],
+          "kind": "match"
+        }
+      }
+    },
+    {
+      "id": "E05-before",
+      "case": "E05-retained-helper-error-zero",
+      "edition": "before",
+      "selected_from_original_state": "A11",
+      "source": {
+        "path": "Source/E05-retained-helper-error-zero/before.vive",
+        "lines": 53,
+        "bytes": 1321,
+        "blob": "adb5afc0000102f213ec1c3a75bde0649f2e8ca4"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 5,
+        "function_span": [
+          51,
+          1,
+          51,
+          6
+        ],
+        "statement": 0,
+        "head_span": [
+          52,
+          3,
+          52,
+          9
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "loop": null,
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 5,
+                "name_span": [
+                  51,
+                  1,
+                  51,
+                  6
+                ],
+                "name": "relay"
+              },
+              "ordinal": 0,
+              "name_span": [
+                51,
+                12,
+                51,
+                13
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": "edit"
+            },
+            "action": "retain-to-caller",
+            "authority": "retained-input"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 5,
+            "name_span": [
+              51,
+              1,
+              51,
+              6
+            ],
+            "name": "relay"
+          },
+          "ordinal": 0,
+          "head_span": [
+            52,
+            3,
+            52,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    {
+      "id": "E05-after",
+      "case": "E05-retained-helper-error-zero",
+      "edition": "after",
+      "selected_from_original_state": "A11",
+      "source": {
+        "path": "Source/E05-retained-helper-error-zero/after.vive",
+        "lines": 53,
+        "bytes": 1322,
+        "blob": "438775f4ccd7c1a0762268fdb1f3bf0128465e5b"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 5,
+        "function_span": [
+          51,
+          1,
+          51,
+          6
+        ],
+        "statement": 0,
+        "head_span": [
+          52,
+          3,
+          52,
+          9
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "loop": null,
+        "bindings": [
+          {
+            "function": {
+              "file": "/oracle/source.vive",
+              "ordinal": 5,
+              "name_span": [
+                51,
+                1,
+                51,
+                6
+              ],
+              "name": "relay"
+            },
+            "ordinal": 0,
+            "name_span": [
+              51,
+              12,
+              51,
+              13
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": "edit"
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "/oracle/source.vive",
+                "ordinal": 5,
+                "name_span": [
+                  51,
+                  1,
+                  51,
+                  6
+                ],
+                "name": "relay"
+              },
+              "ordinal": 0,
+              "name_span": [
+                51,
+                12,
+                51,
+                13
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": "edit"
+            },
+            "action": "retain-to-caller",
+            "authority": "retained-input"
+          }
+        ],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 5,
+            "name_span": [
+              51,
+              1,
+              51,
+              6
+            ],
+            "name": "relay"
+          },
+          "ordinal": 0,
+          "head_span": [
+            52,
+            3,
+            52,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    {
+      "id": "E06-before",
+      "case": "E06-open-refusal-to-zero",
+      "edition": "before",
+      "selected_from_original_state": "A01",
+      "source": {
+        "path": "Source/E06-open-refusal-to-zero/before.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "bddde6195479280563636e429ba9534d067b3418"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 1,
+        "head_span": [
+          14,
+          7,
+          14,
+          13
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [],
+        "loop": null,
+        "bindings": [],
+        "trap_duty": [],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            14,
+            7,
+            14,
+            13
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    {
+      "id": "E06-after",
+      "case": "E06-open-refusal-to-zero",
+      "edition": "after",
+      "selected_from_original_state": "A01",
+      "source": {
+        "path": "Source/E06-open-refusal-to-zero/after.vive",
+        "lines": 53,
+        "bytes": 1199,
+        "blob": "1c8b972054fb105107b6b44ca8c9975ab8490e36"
+      },
+      "classification": "informed edited-source expectation; original state semantics reused only where explicitly unchanged",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 1,
+        "head_span": [
+          14,
+          7,
+          14,
+          13
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Total",
+            "Code"
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "live": [],
+        "loop": null,
+        "bindings": [],
+        "trap_duty": [],
+        "domains": {
+          "Code": [
+            0,
+            63
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "site": {
+          "function": {
+            "file": "/oracle/source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              5,
+              11,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            14,
+            7,
+            14,
+            13
+          ],
+          "kind": "return"
+        }
+      }
+    }
+  ],
+  "ambiguities": [],
+  "limits": [
+    "All12 records are internal authored statement-entry expectations after complete normal checking, not runtime reachability or pre-guard certificates.",
+    "No public fact basis, edit grant, new default, new syntax, new installed compiler approval or client Core admission is selected.",
+    "The full Source and provider/compiler/profile/query/selection dependency observation remains mandatory; equal facts do not justify reuse after an edit.",
+    "Only the ordinary standalone private Reader profile is proposed. Imports/B06, core instances, marked/ambiguous origins, host/pending/SSH owners and broader resources remain excluded.",
+    "E03/E05/E06 retain identical before/after custody facts while behavior changes; exact bodies and original19 independent runtime histories stay separate.",
+    "No native theorem, physical FILE identity, native refinement/static guarantee parity, trap-site authentication, lossless Both policy or whole-agent/token claim follows.",
+    "The original35-oracle/11-state and19 history inventories are unchanged; this is a separate informed12-record edited-source cohort."
+  ]
+}
