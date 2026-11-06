@@ -23,3 +23,17 @@ edited. The separate R3 map deliberately adopts X1/X3/X4; X2 is unchanged.
 Tests must exercise each with its actual provider and compare its while API.
 The proposed runtime receiver and all new behavior cases still need independent
 execution. No token, speed, size, native theorem or minimum-2x claim follows.
+
+## Admission implementation review
+
+A separate source-only review found that the direct normal-profile scope probe
+could erase a raw marker before ordinary typing. The implementation now runs
+the same count preflight before that expansion; the regression requires
+`S_SCOPE` at `using`. Existing CONTROL and no-count semantics remain unchanged.
+The review found no remaining concrete admission bypass or new helper ban.
+A separately informed test confirms that a scalar-only explicit target does
+not exclude an ordinary R2 scope/count program. It is outside the frozen cohort.
+
+Full Python discovery passed 1,799 tests before that additive test; the focused
+additive group passes separately. The actual shared-call counted emission passes
+Core admission. These are not Reference/native qualification or cost evidence.

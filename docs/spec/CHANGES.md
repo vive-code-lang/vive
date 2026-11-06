@@ -1,5 +1,22 @@
 # Specification changes
 
+## 0.1-draft.95 - counted closed-instance composition
+
+Contract 106 extends development S-ITER-002 with the existing S-LIBRARY-002
+closed word-instance binding. One standalone private Source family, exact
+continuing owner custody, scalar snapshots and Source-visible acquisition
+restrictions remain unchanged. Explicit owner families with raw failure-scope
+markers reject before expansion, including through the direct internal probe.
+Scalar-only targets do not exclude ordinary R2 scopes. The separate preregistered
+R3 map adopts X1/X3/X4 while preserving their original R1 answers and receipts.
+
+Both references were reviewed. Existing Core calls, closed owner types, occupancy,
+word transport and consuming finalizers suffice; no Core implementation, ABI or
+source-lock refresh is needed. Full Python regression passed 1,799 tests before
+one additional informed false-ban test; 28 focused optimized tests pass. Actual
+changed-client Reference/native and complete normal tools remain pending. No
+token, performance, size, native theorem or broader resource claim follows.
+
 ## 0.1-draft.94 - bounded count and failure-scope composition
 
 Contract 105 implements the development R2 intersection of S-ITER-002 and

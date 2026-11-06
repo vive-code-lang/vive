@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b3fd1b745eee48000fc84bc73769fd561afe95a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b3fd1b745eee48000fc84bc73769fd561afe95a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -335,7 +335,10 @@ No token, speed, deployment-size or native-theorem claim follows.
 <a id="s-iter-002"></a>
 **S-ITER-002 - Count loops preserve synchronous owner custody.** The first
 composition profile permits one standalone module with at most one ordinary
-private, nongeneric, unanchored resource nominal and a checked consuming terminal.
+private Source resource family and a checked consuming terminal. Implicit binding
+uses an opaque nongeneric unanchored Core nominal. The R3 development extension
+also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
+instances; it does not add general Source generics or new owner transport.
 Zero or one Source owner may be live. Private `edit` helpers retain their exact
 input on either ordinary outcome; public boundaries remain scalar/copyable.
 
@@ -358,11 +361,28 @@ Complete parsed authority MUST establish the profile before specialized dispatch
 Pending/no-terminal/view duties and actual private
 operation units reject with `S_OPERATION`; owner/host, builtin span and currently
 host-only projection-group mixtures reject with `S_VIEW`. Imports, multiple
-resource nominals, public owner boundaries, owning stored sums/transitions and
-resource-role explicit CoreTarget instances reject with `S_RESOURCE`. Ordinary
-private acquisition Result prototypes and scalar-only explicit CoreTargets retain
-their existing roles. An imported scalar forwarder, including an alias named
-`core`, is not a provider-operation declaration after linking.
+resource nominals, public owner boundaries and owning stored sums/transitions
+reject with `S_RESOURCE`. A family with explicit owner targets MUST satisfy the
+unchanged S-LIBRARY-002 binding rules: its terminal determines the exact closed
+Core owner type, every bodyless owner operation selects a matching public target,
+and both-exit occupancy and scalar snapshots remain checked. Private `edit`
+bodies are not missing-target prototypes. Unused declarations undergo the same
+validation; a resource declaration need not acquire an owner to be eligible.
+A raw failure-scope marker combined with an explicit owner family rejects with
+`S_SCOPE` before expansion, including through the internal normal-profile probe.
+Ordinary private acquisition Result prototypes and scalar-only explicit
+CoreTargets retain their existing roles, including the existing R2 scope profile.
+An imported scalar forwarder, including an alias named `core`, is not a
+provider-operation declaration after linking.
+
+The [R3 contract](../tests/collections/counted/CONTRACT.md), frozen at `07353f6a4`,
+preserves the original 32 vector allocator/value/trap histories and adds seven
+separate behavior cases and nine refusals. Its separate migration map adopts the
+original X1/X3/X4 representation witnesses without changing their historical R1
+answers; X2 remains checked. Source component regressions and an initial Core
+emission pass, while the changed client's actual Reference/native and complete
+normal-tool qualification remain pending. Existing direct/opaque collection
+qualifications and source-cost losses remain separate evidence.
 
 The existing selected finalizer handles modeled Surface traps. A consuming call
 removes custody on both ordinary exits before guarding its payloads; a malformed

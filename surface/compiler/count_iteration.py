@@ -103,14 +103,23 @@ def preflight(groups, profile):
     owns = lambda kind: isinstance(kind, str) and kind in group.resources
     if any(_has(kind, owns) for kind in group.sums.values()):
         fail('S_RESOURCE', 'owner/count composition excludes stored owning sums and transitions', loop.token)
+    explicit_family = False
     for fn in group.functions.values():
         roles = (*fn.annotations.values(), fn.result)
         owner_role = any(_has(kind, owns) for kind in roles)
-        if owner_role and (fn.public or fn.core_target is not None):
-            fail('S_RESOURCE', 'owner/count boundaries exclude public owners and explicit resource instances', loop.token)
+        if owner_role and fn.public:
+            fail('S_RESOURCE', 'owner/count boundaries exclude public owners', loop.token)
+        explicit_family |= owner_role and fn.core_target is not None
         if _has(fn.result, owns) and not (isinstance(fn.result, ResultType) and
                 owns(fn.result.ok) and not owns(fn.result.err) and fn.body is None):
             fail('S_RESOURCE', 'owner/count results require a private ordinary acquisition prototype', loop.token)
+    if explicit_family:
+        # Normal instance binding still checks every operation, closed owner
+        # type and both-exit disposition. R3 does not extend the R2 marker
+        # profile; inspect raw syntax before expansion can erase that boundary.
+        marker = next((node for node in syntax if node.kind == 'failure_scope'), None)
+        if marker is not None:
+            fail('S_SCOPE', 'count failure scopes exclude explicit resource instances', marker.token)
     return True
 
 

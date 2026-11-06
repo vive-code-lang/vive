@@ -223,6 +223,11 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
+    if source_profile is SourceProfile.READONLY_BYTES:
+        # Direct internal probes must preserve the same raw count/profile
+        # boundary as Graph.check before markers become ordinary matches.
+        from .count_iteration import parsed_group, preflight
+        preflight([parsed_group(functions, domains, parsed)], source_profile)
     from .pattern_bindings import refuse_failure_scope_mix
     refuse_failure_scope_mix(functions.values())
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.94",
+  "edition": "0.1-draft.95",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 105,
+  "contract_revision": 106,
   "core_reviewed_commit": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -64,7 +64,7 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes and explicit owner instances; the R2 scope and R3 closed-instance development extensions have separate gates. No imported owners, owning sums/transitions, pending operations or host/span mixtures. Explicit-family failure scopes remain excluded. No provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
@@ -86,6 +86,16 @@
           "runtime_evidence": "docs/research/results/surface-count-scopes/runtime-summary.json",
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
+        },
+        "closed_instance_extension": {
+          "rule": "S-ITER-002 / S-LIBRARY-002",
+          "status": "implemented-source-regressions; actual-backend-and-normal-tools-qualification-pending",
+          "contract": "surface/tests/collections/counted/CONTRACT.md",
+          "cases": "surface/tests/collections/counted/cases.json",
+          "semantic_freeze": "07353f6a435d7b3b212a5e0edba45b09fb505722",
+          "scope": "One standalone private ordinary Source family; existing closed word-buffer/opaque nominal instances; exact continuing custody and existing acquisition context. Raw explicit-family scopes reject before expansion.",
+          "compatibility": "Existing Core calls, owner types, masks, scalar snapshots and word ABI; no Core implementation or source-lock refresh.",
+          "limits": "Original32 retained; seven additive behavior cases and nine refusals remain separately classified. No new deque runtime, general generics, native theorem, token/speed/size or whole-agent gain."
         }
       },
       "count_latch_elision": {
