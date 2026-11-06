@@ -54,6 +54,10 @@ Six new binaries are retired, reclaiming 4,317,184 allocated bytes. A candidate
 query build record binds actual artifact bytes to an explicit trusted owner/build
 assertion; it is not the future loaded-code/query basis or a proof.
 
+Current readers pass 16 paired-spec and 18 custody/provenance/state theme-layout
+checks at `f14fb9cad`; the atlas passes 547 pages and 96,645 local links.
+These are selected Chromium/static checks, not complete accessibility coverage.
+
 Continue #307 while preserving the current default replies. A separate
 basis review compares conservative checkout binding with an installed compiler
 bundle/query artifact: the latter can name actual immutable executable inputs

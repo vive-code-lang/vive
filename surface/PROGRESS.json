@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "selected-custody-and-private-group-integration-qualified-public-tool-next",
-    "summary": "Internal custody fix a806 passes18 focused groups and1728 full tests. Fresh Source0b3/Core540c integration passes7target builds8checks,83 client actors8Reference24native6grant denials/retirements,11 actual-provider metadata states and D94/C105 conformance231/23/47/4 at1b380. Reader/site and publication remain next. Public context/basis/edit gates307 and minimum2x remain open.",
+    "status": "selected-custody-and-private-group-qualified-ready-to-publish",
+    "summary": "Internal custody fix a806 passes18 focused groups and1728 full tests. Fresh Source0b3/Core540c integration passes7target builds8checks,83 client actors8Reference24native6grant denials/retirements,11 actual-provider metadata states and D94/C105 conformance231/23/47/4 at1b380. Reader16/guide18/atlas547 and96645links pass; publication remains next. Public context/basis/edit gates307 and minimum2x remain open.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,7 +556,7 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Check current documentation readers/site, publish small main commits and verify the mandatory push receipt; update307 with recoverable evidence.",
+      "Publish the tested small main commits and verified board receipt; update307, then qualify the captured compiler/query execution contract before public context or edit integration.",
       "Qualify the loaded compiler/query artifact basis and full interface freshness before opt-in public context. Preserve existing Source-only/edit revisions and default replies.",
       "Freeze and compare explicit lossless ordinary-exit alternatives with independent Report3/Err0/consumption cases and equally factored Core; whole-agent/minimum2x remains open."
     ],
@@ -564,13 +564,13 @@
     "continue_after_checkpoint": true,
     "published_checkpoint": "8d73d22ccfe7bca5ebc15b563522fb8b62aa6a8f",
     "reader_validation": {
+      "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
       "guide_layouts": 18,
-      "atlas_pages": 545,
-      "local_links": 96283,
-      "scope": "Chromium paired reader/motion/offline/keyboard and scope/state/owner-policy guides at both themes and mobile/tablet/desktop; static links and selected contrast.",
-      "first_failure": "New editor guide was linked but omitted from atlas source inventory; two-line source mapping fix c484e16ff, full static check passed.",
-      "limits": "Selected checks, not complete accessibility or cross-engine coverage; historical browser reports preserved."
+      "atlas_pages": 547,
+      "local_links": 96645,
+      "scope": "Chromium paired specs and custody/provenance/state guides; static paths and selected contrast.",
+      "limits": "Not complete accessibility or cross-engine coverage; historical tracked reports restored."
     },
     "manual_Core_control": {
       "candidate_revision": "0f0169443",

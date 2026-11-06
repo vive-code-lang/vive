@@ -83,5 +83,23 @@
     "Source provider masks, value snapshots, Result2 transport and grants unchanged; package placement native correctness remains trusted.",
     "Public facts, compiler/query basis, context-format and actual edit gates remain open in307.",
     "No new performance, compile-time, size, whole-agent/minimum2x or native-proof result. Peer M5 measurements have separate producing pins and platforms."
-  ]
+  ],
+  "reader_validation": {
+    "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
+    "paired_spec_layouts": 16,
+    "guide_layouts": 18,
+    "atlas_pages": 547,
+    "local_links": 96645,
+    "commands": [
+      "./vive docs --build-only",
+      ".venv/bin/python scripts/check_site.py",
+      "node scripts/spec_browser_check.cjs"
+    ],
+    "guides": [
+      "Surface custody prototype",
+      "checked-context provenance",
+      "Surface resume state"
+    ],
+    "limits": "Selected Chromium geometry/theme/font/image, reader/motion/offline/keyboard and static-link checks; not a complete accessibility or cross-engine audit. Screenshots and UI traces remain disposable local validation output."
+  }
 }
