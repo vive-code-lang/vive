@@ -327,5 +327,31 @@
       "source_revision": "7adbe6deef73db7d85b7bdc4072cfffde81eea78",
       "source_revision_scope": "Evidence packaging and corruption-control checkout; per-cohort producing revisions are retained in summary.json and raw receipts."
     }
+  ],
+  "installed-refresh": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-installed-refresh-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/installed-refresh",
+      "bytes": 20689392,
+      "source_revision": "a5f7b6ec01cc519c933904fc61bae15de7662338",
+      "source_revision_scope": "Corruption-control and evidence-packaging checkout; primary, FIFO, cache/framing, approval and reader pins are retained separately in the summary and raw receipts."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-installed-refresh-verification-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/installed-refresh",
+      "bytes": 327280,
+      "source_revision": "a5f7b6ec01cc519c933904fc61bae15de7662338",
+      "source_revision_scope": "Raw primary-asset download verification and offline reader receipts, without worker/native replay."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-installed-refresh-notices-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/installed-refresh",
+      "bytes": 13292,
+      "source_revision": "a5f7b6ec01cc519c933904fc61bae15de7662338",
+      "source_revision_scope": "Project LICENSE and NOTICE accompanying the retained source evidence; restore the whole installed-refresh group."
+    }
   ]
 }

@@ -1,0 +1,157 @@
+{
+  "schema": "installed-refresh-qualification/1",
+  "status": "selected-execution-offline-and-verified-retention-gates-pass",
+  "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
+  "installation": {
+    "name": "captured-source-provider-bridge-regular-io-r3/1",
+    "identity": "a57801d2cec8831db44bc567f965162e8f57142f",
+    "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
+    "compiler_members": 34,
+    "compiler_bytes": 334924,
+    "captured_members": 38,
+    "captured_source_bytes": 369899,
+    "separate_bootstrap_bytes": 9766,
+    "policy_revision": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
+    "external_approval_revision": "63601a853ed65ed45521d780369a0ae8f788be77",
+    "producer_revision": "9d512f819433c0e798ecc391c69c4c21acd275db",
+    "old_80f26_eff28_unchanged": true
+  },
+  "qualification": {
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "primary": {
+      "source": "6494e23db72c2f7cc274e724eb6345403727a23a",
+      "requests_per_mode": 33,
+      "original_states": 11,
+      "real_providers": 2,
+      "separate_ordinary_controls": 11,
+      "positive_queries_per_mode": 44,
+      "query_count_authority": "worker-reported, not independent inner-process creation traces"
+    },
+    "fifo": {
+      "source": "7326903ae22efde737730e3f5a68f86f0c504d96",
+      "workers_per_mode": 3,
+      "causes": [
+        "complete same-path A11 baseline",
+        "actual initial FIFO without writer: S_IMPORT",
+        "separately approved before-second-decode FIFO replacement: source-changed; completed marker and inode/kind records required"
+      ]
+    },
+    "cache_framing": {
+      "source": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+      "actors_per_mode": 5,
+      "causes": [
+        "all 34 approved compiler objects; actual model unchanged except appended sentinel; optimization-matched valid UNCHECKED_HASH cache B with source A; ordinary import prints B",
+        "unchanged installed-A and refreshed installed-B preserve original full A11 facts/dependencies",
+        "short full A04; same Source/provider/selection at nine long path segments returns only outer exit2/reply-budget,52 bytes including LF,stderr empty"
+      ]
+    },
+    "approval_faults": {
+      "source": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+      "workers_per_mode": 5,
+      "external_comparisons_per_mode": 1,
+      "causes": [
+        "full A11 baseline",
+        "each of three single old members refused under fixed new policy: captured-member-approval",
+        "self-waiving policy/profile rejected by fixed external production comparison before fault-bundle encoding or worker launch",
+        "separately approved late loader identity mutation: captured-module-identity plus completed marker"
+      ]
+    },
+    "producer_components": {
+      "source": "9d512f819433c0e798ecc391c69c4c21acd275db",
+      "methods_per_mode": 4,
+      "pure_neighbor": "Only namespaces list becomes tuple; old helper accepts, corrected strict shape refuses. This Python-only direct-call neighbor is not expressible on ordinary JSON wire."
+    }
+  },
+  "first_failures": [
+    {
+      "source": "b636c3c021b61c13c2441b0e6fb563df6986198f",
+      "scope": "primary setup; no workers or queries started",
+      "cause": "Raw bytes passed into JSON comparison. 6494 compares object ID and bytes separately without changing policy/oracles."
+    },
+    {
+      "source": "ca6d0bb4c4252df4b94d4f8a7ac8a09acd5a6e1d",
+      "scope": "offline audit path reconstruction",
+      "cause": "Reader assumed an absolute original CLI output. 9332 resolves the recorded relative .local path against recorded cwd. Original tool-returned failure and explicitly labeled unchanged logged repeat remain distinct."
+    }
+  ],
+  "offline_audit": {
+    "source": "8edc22f42117fcf1f9dff8044098495a9385a407",
+    "status": "passes normal and optimized Python",
+    "coverage": "All eight successful execution run records, first failed primary setup, complete original facts/dependencies, exact Source/request offers, process/approval/object/helper provenance and causal FIFO/loader records. No compiler, worker or native execution.",
+    "corruption_controls": {
+      "source": "a5f7b6ec01cc519c933904fc61bae15de7662338",
+      "controls_per_mode": 18,
+      "unchanged_copy_baselines_per_mode": 18,
+      "reader_processes_per_mode": 36,
+      "all_corruptions_refused": true,
+      "scope": "Missing/altered source/provenance, wrong offers, partial/typed diagnostics, paired wrong commands/cwd, loaded inventory, hooks, second AP member, build record, FIFO identity and erased first failure. Only mechanical stdout lengths repaired for reply faults. Completed owned copies retire; ordered mutation bytes/recipes retained."
+    }
+  },
+  "retention": {
+    "group": "installed-refresh",
+    "tag": "evidence-2026-11-05",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "assets": [
+      {
+        "asset": "surface-installed-refresh-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/installed-refresh",
+        "files": 1248,
+        "bytes": 20689392,
+        "archive_bytes": 4867323
+      },
+      {
+        "asset": "surface-installed-refresh-verification-20261106.tar.gz",
+        "files": 12,
+        "bytes": 327280,
+        "archive_bytes": 29273
+      },
+      {
+        "asset": "surface-installed-refresh-notices-20261106.tar.gz",
+        "files": 2,
+        "bytes": 13292,
+        "archive_bytes": 4894
+      }
+    ],
+    "main_asset_standard_restore": "1248 regular files / 20689392 bytes; every byte and permission verified; four FIFO nodes are identity receipts only, never opened/extracted.",
+    "downloaded_readers": "Both modes pass, with output byte-identical to staged audits. This is offline receipt checking, not relocated worker/native replay.",
+    "verification_asset": "Standard restore verifies all 12 files / 327,280 bytes and modes; downloaded primary verification record parsed and checked. No self-authenticating or native replay claim.",
+    "notices": "Whole-group standard restore also supplies exact project LICENSE and NOTICE: two files /13,292 bytes, with bytes/modes verified against the packaging revision."
+  },
+  "historical_native_input": {
+    "build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "artifact_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "artifact_bytes": 37839408,
+    "build_record_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "not_duplicated": true,
+    "trust": "Historical owner/build correspondence, Python/stdlib/bootstrap, kernel execution/seals, dynamic runtime and filesystem remain trusted; no fresh binary-source or native-correctness proof."
+  },
+  "compatibility": "Internal tooling research only. Surface D95/Core C106 and shared source lock remain unchanged; paired static20 contracts/42 features/24 resource profiles/796 sources/8 examples pass. No Core implementation or Rust-consumer change.",
+  "remaining": [
+    "No public facts default, new revision/basis or edit authority. Freeze opt-in facts/dependency delivery and qualify independently expected edits through actual Surface/Core/Reference/native before new preconditions.",
+    "Explicit instances pass normal checking but authored indexing still refuses unavailable/profile. Preserve both CoreTarget/core_instances exclusions and unsupported Instance.library structural freezing; no twelfth facts state.",
+    "B06 imported-owner overlay and broader resource/concurrency/runtime gates remain open. Preserve SSH among all24 profiles.",
+    "No token, compile-time, speed, binary-size, deployment-parity or minimum2x whole-agent result. Charge complete failure-inclusive tasks and equally focused Core controls; continue beyond the minimum target."
+  ],
+  "cleanup": {
+    "allocated_file_bytes_reclaimed": 52027392,
+    "scope": "Nine closed original run trees, two completed corruption-control trees, staged duplicates and verified uploaded archives. Every original retained file matched the downloaded bytes/modes; four FIFO identities matched lstat. Open-file preflight found no active consumer.",
+    "retained": "Downloaded corpus, compact local verification records, historical query ELF/build record and shared 2.0 GiB Lake cache for upcoming Core work. No Cargo or Rust build outputs created."
+  },
+  "verification_checks": {
+    "paired_specs": {
+      "contracts": 20,
+      "retained_features": 42,
+      "resource_profiles": 24,
+      "reviewed_sources": 796,
+      "candidate_examples": 8
+    },
+    "atlas": {
+      "html_pages": 559,
+      "local_links": 98700,
+      "scope": "Static paths and selected token contrast; no fresh browser audit or complete WCAG claim."
+    }
+  }
+}
