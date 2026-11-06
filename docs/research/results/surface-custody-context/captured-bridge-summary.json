@@ -5,8 +5,8 @@
   "independent_bridge_oracle_revision": "aee3e3790d26a8841af0f2dcc642bf3a7185057e",
   "original_Source_oracle_blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f",
   "captured_worker_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
-  "descriptor_receiver_revision": "439fe5a72",
-  "fault_and_framing_receiver_revision": "2695b6380",
+  "descriptor_receiver_revision": "439fe5a72b9e0a998333b0e5bb66a4bd90cd09a0",
+  "fault_and_framing_receiver_revision": "2695b638043ec5c20e611fe6ff1aafc746834f5a",
   "restored_reader_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf",
   "qualification": {
     "python_modes": [
@@ -89,7 +89,8 @@
   "compatibility": "Internal captured fixture/tests only. Both maintained specs, D94/C105,796-source lock, grammar, ABI, normal admission and public context/edit revision defaults remain unchanged.",
   "validation": {
     "paired_static_spec_check": "passed20contracts/42features/24resources/796sources/8candidateexamples",
-    "new_native_conformance": "not-run; no language/Core/Rust-consumer changes"
+    "new_native_conformance": "not-run; no language/Core/Rust-consumer changes",
+    "static_atlas": "passed554pages/97,853local-links; static paths/selected contrast only"
   },
   "cleanup": {
     "retired_directories": 21,
@@ -103,9 +104,9 @@
   },
   "open_gates": [
     "B06 Source module overlay; remaining combined B10 collection failures, B11 mutable-checkout isolation and B12 approval/session/profile variants are not qualified by this packet. Existing lower-level controls stay distinct.",
-    "No public context/facts basis, CLI route, receipt API or edit authority. Independently expected actual Source→Core→Reference/native edits remain later.",
+    "No public context/facts basis, CLI route, receipt API or edit authority. Independently expected actual Source → Core → Reference/native edits remain later.",
     "Frozen Graph filesystem reads retain blocking/race behavior; final checks are not atomic hostile-filesystem immutability, a global deadline or malicious-code/detached-process sandbox.",
     "Separate trusted loader/launcher/Python/stdlib, kernel seals/exec, dynamic runtime and historical build correspondence remain trust boundaries.",
-    "No token, speed, binary-size, native-proof, whole-application or minimum2x result. Complete failure-inclusive equally focused Core/full-source costs remain open; compact facts/receipt retrieval is only an unimplemented design lead."
+    "No token, speed, binary-size, native-proof, whole-application or minimum 2x result. Complete failure-inclusive equally focused Core/full-source costs remain open; compact facts/receipt retrieval is only an unimplemented design lead."
   ]
 }

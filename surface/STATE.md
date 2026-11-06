@@ -101,16 +101,45 @@ retarget deliberately passes old-file byte checks before the final real loader
 reveals the different canonical dependency. The verified 111-member asset reuses
 the prior native binary rather than adding another payload.
 
-Next freeze/review/promote the private combined captured Source bridge and
-qualify complete normal checking, exact facts, final freshness and failure
-discard. Public context/edit authority and final races/budgets remain open.
-The launcher/interpreter/stdlib, dynamic runtime and historical owner/build
-assertion remain explicitly trusted; no native source-equivalence proof follows.
-No public basis/default or spec edition/lock has changed. Retired verified copies
-reclaim 215,109,632 allocated file bytes; one approved 37,839,408-byte native input
-and the active Core Lake cache are retained for imminent work. No Cargo outputs.
-No efficiency gain is claimed. Explicit lossless ordinary-exit mapping remains
-a separate candidate against the existing factored Source/Core controls.
+The [bounded captured bridge checkpoint](../docs/research/results/surface-custody-context/captured-bridge-summary.json)
+now passes. Its 38 approved members use the exact `eff28c083` worker and frozen
+`80f26bfb8` compiler plus sealed query/decoder/policy. Each normal/optimized mode
+passes 45 basic requests including all 11 states against both actual providers,
+16 fault variants/32 worker invocations, and an admitted A04 plus actual long-path
+framing overflow. The overflow returns only 52 bytes/exit2; it is separate from
+unsupported request-limit refusal. The independent complete descriptor receiver
+at `439fe5a72` detects 144 saved-output corruptions per mode. These are receiver
+controls, not additional real programs. Existing 72 focused groups still pass.
+
+B08 admits actual provider/helper closure before equal-byte import retarget,
+then old-byte checks pass while the final real loader exposes a new canonical
+dependency. Five B09 cases supply altered final interfaces; forced rejection is
+a class control, not actual Core exit65. B06's Source overlay still fails normal
+S_RESOURCE admission before mutation and remains open. Remaining combined B10
+collection failures, B11 checkout-isolation and B12 approval/session/profile
+controls precede opt-in context. Public basis/CLI/edit authority and actual edited
+Source → Core → Reference/native gates remain open.
+
+Evidence commit `5cbaaf28b` catalogs two corrected `-02` release assets:
+2,031 members/25,457,375 bytes. Both pass actual standard restore and all-byte/mode
+comparison; downloaded captured installations replay 45 fresh requests and 144
+receiver corruptions per mode. Exact native input reuses the prior sealed-query
+asset. First wrong-prefix uploads are retained unchanged; the inventory mismatch
+and failed local wrapper probes are separately recorded rather than hidden.
+Original late-config source and a bad-response rerun survive; the overwritten
+first debug stdout is explicitly absent.
+
+The launcher/interpreter/stdlib, dynamic runtime, historical owner/build assertion
+and frozen Graph filesystem behavior remain trust boundaries. Final observations
+are not atomic hostile-filesystem immutability, a global deadline or native proof.
+Both specs/D94/C105 and the 796-source lock remain unchanged; paired static checks
+pass. No token, speed, size, whole-agent or minimum 2x result follows.
+
+After verified final consumers, 21 owned temporary/raw duplicate directories were
+retired, reclaiming 143,314,944 allocated file bytes. Root's original basic runs,
+one approved 37,839,408-byte native input and the shared 2.0 GiB Core Lake cache are
+retained for imminent work; no Cargo or Rust outputs were created. Continue #307
+with the remaining combined controls, then explicit opt-in interface design.
 
 ## Current: bounded count and failure scopes qualify
 

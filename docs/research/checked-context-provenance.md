@@ -69,6 +69,14 @@ freezes the first internal loading contract and proposed checker inventory.
 Literal loader probes, actual Source-only checker parity and real compiled-query
 qualification are separate gates; the packet selects no public response or basis.
 
+The [bounded captured Source bridge](results/surface-custody-context/captured-bridge-summary.json)
+now qualifies the 38-member installation with actual provider queries, complete
+normal Source checking, exact internal facts and final suppression under the
+retained finite faults. Full independent descriptor comparison, actual framing
+overflow and standard-restored replay pass in both Python modes. B06 and remaining
+combined collection/checkout/session controls remain open. This installation has
+no public facts basis or edit authority.
+
 Freeze the chosen profile and exact dependency inventory first. Test stale helper
 and provider bodies, equal-byte retargets, query replacement, compiler loading,
 profile changes and final-check races. For installed mode, add separate cases

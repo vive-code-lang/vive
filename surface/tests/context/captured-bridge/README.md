@@ -85,8 +85,8 @@ Restore `custody-context`, then run `replay.py` with `--evidence` pointing to
 `docs/research/results/surface-custody-context/captured-bridge/integrity-normal`
 (or `integrity-optimized`) plus artifact/build-record/output paths. Repeat with
 Python `-O`. It executes the downloaded captured loader/profile/bundle after
-comparing them against producing Git objects, then checks all45 fresh requests
-and144 saved-output corruptions. Reuse the prior exact native payload.
+comparing them against producing Git objects, then checks all 45 fresh requests
+and 144 saved-output corruptions. Reuse the prior exact native payload.
 
 The frozen worker's first-line "Unrun" docstring describes its original candidate
 state. Its bytes are preserved for this qualified installation; the results and

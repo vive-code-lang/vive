@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "complete-snapshots-qualified-next-captured-Source-bridge",
-    "summary": "At4b93:72 focused groups per mode include18 frozen snapshot plus3 additive controls. Five actual loader/decoder histories pass9 queries per normal/optimized mode and restored replay, covering equal-byte import/root retargets, changed helper body and well-formed-header body-slot rejection. Combined Source bridge/public basis remains open.",
+    "status": "bounded-captured-Source-bridge-qualified-next-combined-controls",
+    "summary": "Frozen 38-member bridge now qualifies real provider plus complete normal Source checking and exact internal facts. Per normal/-O: 45 basic requests/22 real positives, 16 fault variants/32 workers, two framing workers and 144 saved-reply receiver corruptions pass; 72 focused groups pass. Corrected release assets standard-restore all 2,031 members/25,457,375 bytes/modes and replay 45 requests per mode. B06 and remaining combined B10/11/12, public basis/edit and whole-agent costs stay open.",
     "paths": [
       "surface/compiler/authored_sites.py",
       "surface/compiler/custody_facts.py",
@@ -554,13 +554,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze independent captured Source bridge cases, then review/promote the private38-member worker draft and qualify actual provider+Source checking/facts with final full freshness and no-partial-facts controls.",
-      "Integrate the sealed query into a separately named captured compiler execution profile, then qualify final Source/provider/config races, budgets and opt-in context before actual edited-client authority. Preserve current defaults/revisions and coordinate Native Bindings.",
-      "Compare compact facts and site-local edits against equally focused Core with full failure-inclusive agent costs; separately investigate explicit lossless ordinary-exit mapping. Minimum2x remains open."
+      "Freeze independent remaining combined B10 collection-failure, B11 checkout-isolation and B12 approval/session/profile controls; preserve bounded unsupported B06 rather than broadening admission.",
+      "Design explicit opt-in context/facts presentation and basis only after remaining installation/selection/race/budget checks. Coordinate query/ABI handoff with Native Bindings; preserve public defaults/revisions.",
+      "Qualify independently expected actual edits through Surface → Core → Reference/native before edit authority, then measure full failure-inclusive tasks against equally focused Core and full-source controls. Minimum 2x remains open; compact receipt retrieval and explicit lossless ordinary-exit mapping are unimplemented leads."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "37635cce1fd168752a52b8ffa01c14815a5c8a8f",
+    "published_checkpoint": "5cbaaf28be0fd2c35e92ddbd232acc4089baf423",
     "reader_validation": {
       "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
@@ -796,6 +796,35 @@
       "real_histories": 5,
       "real_queries_per_mode": 9,
       "public_basis": "unimplemented"
+    },
+    "captured_bridge": {
+      "source_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf",
+      "evidence_revision": "5cbaaf28be0fd2c35e92ddbd232acc4089baf423",
+      "summary": "docs/research/results/surface-custody-context/captured-bridge-summary.json",
+      "worker_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "basic_requests_per_mode": 45,
+      "real_positive_requests_per_mode": 22,
+      "fault_variants_per_mode": 16,
+      "fault_workers_per_mode": 32,
+      "framing_workers_per_mode": 2,
+      "saved_output_corruptions_per_mode": 144,
+      "focused_groups_per_mode": 72,
+      "standard_restore_members": 2031,
+      "standard_restore_member_bytes": 25457375,
+      "standard_restored_replay_requests_per_mode": 45,
+      "public_basis": "unimplemented",
+      "client_execution": "not-run",
+      "open_combined_groups": [
+        "B06",
+        "remaining-B10",
+        "B11",
+        "B12"
+      ],
+      "static_site_validation": {
+        "html_pages": 554,
+        "local_links_checked": 97853,
+        "scope": "Static paths and selected contrast; no new browser or complete accessibility audit"
+      }
     }
   },
   "history": {
