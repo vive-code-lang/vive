@@ -49,8 +49,11 @@ from a committed producing revision, supplying explicit artifact/record paths.
 standalone owner/count profile before its freshness mutation; it is unqualified,
 not a stale-detection success. The unsupported `max_reply_utf8_bytes` request
 receives a schema refusal and does not test framing exhaustion; the outer loader
-owns the actual complete 16 KiB cap. Full race/fault coverage and independent
-descriptor controls remain separate from a smoke or basic positive cohort.
+owns the actual complete 16 KiB cap. `framing.py` runs an ordinary admitted A04
+control, then the same valid Source and selection under a long path. That path
+expands the real complete reply beyond the cap and must produce only the outer
+52-byte `reply-budget` refusal with exit 2. No request limit override is used.
+Full race/fault coverage remains separate from the basic positive cohort.
 
 Frozen Graph filesystem reads retain their existing blocking/race behavior.
 Query deadlines do not give a global worker deadline or detached-process sandbox.
@@ -59,3 +62,6 @@ correspondence remain trusted. Query admission checks its provider, not generate
 client Core, foreign operations, runtime reachability or native correctness.
 Both language specs remain compatible; no grammar, ABI, default or lock changes.
 No token, speed, binary-size, proof or whole-agent gain follows.
+
+Run `framing.py` with the same four required arguments as `check.py`, using a
+new output directory. Both normal and optimized Python modes are required.
