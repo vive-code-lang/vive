@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 106,
-  "core_reviewed_commit": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
+  "core_reviewed_commit": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -881,7 +881,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, module-authorized native assembly, ambient floating instructions and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted.",
+      "core_status": "C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, ambient floating instructions and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -1568,9 +1568,9 @@
     },
     {
       "id": "rust-host",
-      "entry": "Vive.Core.Rust.prepareChecked / nativeRust export",
-      "status": "implemented-readonly",
-      "excludes": "Non-64-bit targets, mutable storage, allocation, escaping references, recursive calls, foreign leaves, explicit faults and unsupported operations. Arbitrary host projections remain trusted."
+      "entry": "nativeC bind-rust / core/tools/rust_host.py",
+      "status": "implemented-native-borrowing",
+      "excludes": "Escaping borrows, freestanding owning results, writes through shared owners, reachable foreign providers, explicit faults and scheduler banks. Field access uses Rust host methods. Floating-control admission precedes execution."
     },
     {
       "id": "owning-rust-host",
@@ -1814,9 +1814,8 @@
       "id": "borrowed-rust-writer",
       "path": "core/spec/examples/storage-u48.vive",
       "profile": "rust-host",
-      "kind": "negative",
+      "kind": "positive",
       "procedure": "swap_field",
-      "diagnostic": "borrowed Rust export takes words and shared word or byte views",
       "contracts": [
         "VC-007",
         "VC-013"
@@ -2803,13 +2802,13 @@
       "profile": "rust-host",
       "kind": "negative",
       "procedure": "begin_file",
-      "diagnostic": "host entry requires concrete scalar results and scalar or borrowed inputs",
+      "diagnostic": "requires host trust",
       "contracts": [
         "VC-005",
         "VC-007",
         "VC-013"
       ],
-      "note": "Core admits the file position. The Rust export cannot represent its typed slice input or attached result."
+      "note": "The Rust borrowing interface admits a synchronous borrow and scalar exit fields. The file position requires host trust."
     },
     {
       "id": "sqrt-negative-zero",
@@ -2848,12 +2847,11 @@
       ]
     },
     {
-      "id": "sqrt-rust-values-refusal",
+      "id": "sqrt-rust-word-binding",
       "path": "core/bench/ieee/sqrt.vive",
       "profile": "rust-host",
-      "kind": "negative",
+      "kind": "positive",
       "procedure": "root32",
-      "diagnostic": "word or initialized immutable byte locals",
       "contracts": [
         "VC-013",
         "VC-016"
@@ -2934,9 +2932,8 @@
       "id": "borrowed-rust-recursion",
       "path": "core/spec/examples/borrowed-rust-boundaries.vive",
       "profile": "rust-host",
-      "kind": "negative",
+      "kind": "positive",
       "procedure": "recursive",
-      "diagnostic": "borrowed Rust export needs acyclic procedure calls",
       "contracts": [
         "VC-013"
       ]
@@ -2947,7 +2944,7 @@
       "profile": "rust-host",
       "kind": "negative",
       "procedure": "external",
-      "diagnostic": "borrowed Rust export cannot call a foreign procedure",
+      "diagnostic": "requires host trust",
       "contracts": [
         "VC-013"
       ]
@@ -2958,7 +2955,7 @@
       "profile": "rust-host",
       "kind": "negative",
       "procedure": "faulting",
-      "diagnostic": "borrowed Rust export cannot lower a faulting instruction",
+      "diagnostic": "ordinary return without scheduler banks or faults",
       "contracts": [
         "VC-013"
       ]
@@ -3295,9 +3292,8 @@
       "id": "byte-position-rust-local",
       "path": "core/bench/utf8/raw-view.vive",
       "profile": "rust-host",
-      "kind": "negative",
+      "kind": "positive",
       "procedure": "raw_first",
-      "diagnostic": "borrowed Rust export cannot store a scoped position",
       "contracts": [
         "VC-013"
       ]
