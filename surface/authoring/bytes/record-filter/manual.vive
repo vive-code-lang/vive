@@ -1,0 +1,131 @@
+import provider.vive
+
+private proc field in input:bytes kind?:word value?:word ok input kind value err input
+  call read_first input value -> selected refused
+selected:
+  le value 255 else invalid
+  set kind 1
+  return ok
+refused:
+  set kind 0
+  set value 0
+  return ok
+invalid:
+  drop value
+  return err
+end
+
+private proc record in input:bytes kind?:word value?:word ok input kind value err input
+  locals status:word byte:word
+  call field input[0,1] status byte else failed
+  eq status 0 -> refused tag
+tag:
+  eq byte 0 -> skip nonzero
+nonzero:
+  eq byte 1 -> take unknown
+skip:
+  set kind 1
+  set value 0
+  return ok
+unknown:
+  set kind 0
+  set value 1
+  return ok
+take:
+  drop status
+  call field input[1,1] status value else failed
+  eq status 0 -> refused selected
+selected:
+  set kind 2
+  return ok
+refused:
+  set kind 0
+  set value 2
+  return ok
+failed:
+  return err
+end
+
+proc run in input:bytes val records:word tag?:word count?:word total?:word ok = tag count total err =
+  locals size:word needed:word limit:word index:word accepted:word sum:word base:word last:word kind:word value:word code:word
+  le records 4 else failed
+  call read_size input size else size_error
+  le size 16 else failed
+  mul needed records 2
+  le needed 16 else failed
+  eq size needed else length_error
+  set limit records
+  set index 0
+  set accepted 0
+  set sum 0
+loop:
+  lt index limit -> body finish
+body:
+  mul base index 2
+  le base 16 else failed
+  add last base 2
+  le last 16 else failed
+  call record input[base,2] kind value else failed
+  eq kind 0 -> record_error classify
+classify:
+  eq kind 1 -> skip take
+skip:
+  jump advance
+take:
+  eq kind 2 else failed
+  add sum sum value
+  le sum 511 else failed
+  add accepted accepted 1
+  le accepted 4 else failed
+advance:
+  drop kind
+  drop value
+  add index index 1
+  le index 4 else failed
+  jump loop
+finish:
+  set tag 1
+  set count accepted
+  set total sum
+  return ok
+length_error:
+  set code 0
+  jump ordinary_error
+size_error:
+  set code 2
+  jump ordinary_error
+record_error:
+  le value 2 else failed
+  set code value
+ordinary_error:
+  set tag 0
+  set count code
+  set total 0
+  return ok
+failed:
+  return err
+end
+
+proc probe in input:bytes val first:word val last:word tag?:word count?:word total?:word ok = tag count total err =
+  locals extent:word length:word kind:word value:word
+  le first 16 else failed
+  le last 16 else failed
+  le first last else failed
+  bytes.len extent input
+  le last extent else failed
+  sub length last first
+  call field input[first,length] kind value else failed
+  eq kind 0 -> refused selected
+selected:
+  set tag 1
+  set count 1
+  set total value
+  return ok
+refused:
+  set tag 0
+  set count 2
+  set total 0
+  return ok
+failed:
+  return err
+end
