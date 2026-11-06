@@ -58,11 +58,15 @@ Current readers pass 16 paired-spec and 18 custody/provenance/state theme-layout
 checks at `f14fb9cad`; the atlas passes 547 pages and 96,645 local links.
 These are selected Chromium/static checks, not complete accessibility coverage.
 
-Continue #307 while preserving the current default replies. A separate
+Published checkpoint: `80f26bfb8`, with verified push notification. Continue
+#307 while preserving the current default replies. A separate
 basis review compares conservative checkout binding with an installed compiler
 bundle/query artifact: the latter can name actual immutable executable inputs
 without rereading unrelated mutable sources. Loader/query seals, full interface
 freshness, budgets and actual Source→Core→native edit tests precede public use.
+The next loading gate freezes the [captured compiler packet](tests/context/captured-compiler/README.md)
+and tests captured source against real stale bytecode, fallback and reused modules.
+Actual checker parity and real query provenance are separate later gates.
 No efficiency gain is claimed. Explicit lossless ordinary-exit mapping remains
 a separate candidate against the existing factored Source/Core controls.
 

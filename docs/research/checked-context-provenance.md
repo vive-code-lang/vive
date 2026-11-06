@@ -64,6 +64,11 @@ the facts basis; source-format fallback cannot discard an explicit request.
 
 ## Gates before an opt-in context tool
 
+The [captured compiler qualification packet](../../surface/tests/context/captured-compiler/README.md)
+freezes the first internal loading contract and proposed checker inventory.
+Literal loader probes, actual Source-only checker parity and real compiled-query
+qualification are separate gates; the packet selects no public response or basis.
+
 Freeze the chosen profile and exact dependency inventory first. Test stale helper
 and provider bodies, equal-byte retargets, query replacement, compiler loading,
 profile changes and final-check races. For installed mode, add separate cases
