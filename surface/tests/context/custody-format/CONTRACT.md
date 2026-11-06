@@ -132,3 +132,17 @@ as the strongest baseline. The new expanded envelope has its own framing cost;
 it must not inflate that control. Auto mode compares only its two explicit codec
 envelopes. Whole-reply dependency preservation, all eleven original semantic
 states and agent behavior/cost remain separate qualification steps.
+
+`qualify.py` supplies the next offline gate over one explicit retained `eff28`
+45-reply cohort. It compares all 22 positives against the original eleven
+semantic literals, verifies the copied historical Source/provider inputs, keeps
+23 failures unchanged, and round-trips complete replies with unchanged outer
+dependencies and runtime data. Five valid-shaped semantic/whole-reply corruption
+controls remain separate from the seven codec test methods. It executes no
+Source checker, provider query or client program.
+
+The driver compiles exact committed formatter/helper bytes, avoids project pyc
+selection, and uses pinned cached tiktoken encodings without network fallback.
+Complete-reply byte/token counts are diagnostic on historical debug envelopes,
+with the original unwrapped reply as baseline. They establish no production or
+whole-agent gain. Use separate normal/optimized inputs and fresh output paths.
