@@ -69,7 +69,9 @@ application runtime dependency. The original unqualified stack attempt crashed
 before its first native observation. Its generated Core, map, Rust and observer
 are byte-identical to the successful first unit; the program was not replaced.
 [Failure and explicit probe](../../../docs/research/generated-control-depth.md) ·
-[Open Core issue #304](https://github.com/vive-code-lang/vive/issues/304)
+[Core issue #304](https://github.com/vive-code-lang/vive/issues/304)
+
+The current C-backed Rust interface passed the same 480 observations on Linux with the default compiler stack at O0 and O2 on rustc 1.87 and 1.99. [Linux replay and compile costs](../../../benchmarks/results/2026-11-06-core-followups/README.md#rust-default-stack-compilation-on-linux)
 
 The [fixture corrections](CORRECTION.md) separately preserve the unsupported
 division pilot and zero-actor legacy-import prerequisite. Original answers stay
