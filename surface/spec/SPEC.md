@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `600e35227e3992029c28c248139f393f2dda5c34`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -402,9 +402,19 @@ The [R2 semantic packet](../tests/resources/count-iteration/scopes/README.md)
 freezes 31 Reader and three conditional Lease histories, with five separate
 additions. The closed baseline passes 226 admission/API/emission actors at
 Source `26c395be6` / actual Core build `b9856e35b`; typed Result transport and
-raw-leaf controls have separate prerequisites. Candidate Source regression
-checks pass, but fresh candidate Core admission, Reference/native behavior and
-tool/editor/grant qualification remain pending. The
+raw-leaf controls have separate prerequisites. The
+[candidate admission](../../docs/research/results/surface-count-scopes/admission-summary.json)
+passes 322 actors at Source `b6e01ce1d`. The separate
+[runtime gate](../../docs/research/results/surface-count-scopes/runtime-summary.json)
+passes 1,358 actors at Source `43280c3cd`, including 156 Reference and 468 native
+observations over the 39 histories, with exact physical identity, publication
+and declaring-provider grants. Its saved audit and 13 corruption groups pass
+normally and under optimized Python. The
+[source-tool gate](../../docs/research/results/surface-count-scopes/tools-summary.json)
+passes 90 actors at Source `8d9a7d886`; the separate informed Ok7 edit passes
+44 actors at `da740f611`, including two Reference and six native observations.
+All these qualification runs retain actual Core build `b9856e35b`; they are not
+relabelled as runs on a later backend. The
 [explicit adoption record](../tests/resources/count-iteration/scopes/adoption.json)
 preserves three original refusal offers and their historical answers while
 preregistering the new admission/binding outcomes. These fixtures are not new
@@ -1377,8 +1387,9 @@ complete parsed graph selects that composition; it does not widen no-count
 byte/word/view or imported-scope admission. A private retained worker's return
 is still a function return. A dynamic Result return with a live owner remains
 unsupported settlement and fails ordinary custody checking. The initial R2
-development implementation has a frozen admission receiver; its broader
-execution and normal-tool gates remain pending as recorded in S-ITER-002.
+development implementation passes the separate finite admission, execution and
+normal-tool gates recorded in S-ITER-002. These results do not admit broader
+resource profiles or establish native refinement, performance or whole-agent cost.
 
 An implementation MAY share a typed terminal tail only when owner/binding
 identity, the complete returned expression, guard order, provider effects and

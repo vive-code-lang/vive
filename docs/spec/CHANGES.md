@@ -13,13 +13,26 @@ preflight forwards the normal profile through preparation and final rechecking.
 
 The unchanged Core control flow, calls, masks, word ABI and provider grants
 already express this composition. Both specifications were reviewed; no Core
-implementation or interface-lock change is needed. Count-tail sharing, new
+implementation change is needed for R2. Count-tail sharing, new
 lossless error mappers, flow-sensitive tool facts and broader profiles are not
-included. Core/native/tool qualification is pending for the candidate; the
-226-actor closed baseline and separately pinned transport/raw prerequisites
-remain distinct. Three old refusal offers have an additive preregistered
+included. The 226-actor closed baseline and separately pinned transport/raw
+prerequisites remain distinct. Candidate admission passes 322 actors; the
+separate 39-history runtime passes 1,358 actors, 156 Reference/468 native
+observations and 144 grant denials/retirements at Source `43280` / actual Core `b985`.
+Its saved reader and 13 corruption groups pass normally and under optimized
+Python. Normal tools pass 90 actors at `8d9a`; the separate informed Ok7 follow-through
+passes 44 actors at `da740`, including two Reference/six native observations. Each compact
+summary preserves exact producing pins and release restores. Three old refusal offers have an additive preregistered
 adoption record, preserving their original source and historical answers.
 This admission extension establishes no token, performance, size or proof gain.
+
+The normal merge at `600e35227` preserves upstream `561bf1c03` and all Surface
+commits. Incoming `aafe65571` changes only private disjoint-copy/workspace
+implementation and its guard-page regression; source grammar, checked masks,
+Surface snapshots and public transport remain compatible. Six Core targets
+were built at the merge. Fresh copy/scan bounds, workspace, copied-owner,
+bounds-invalidation and host/Rust-FFI checks pass separately. The interface
+review advances for this internal change; old R2 backend pins remain unchanged.
 
 ## 0.1-draft.93 - integrated unit-latch and native-host contracts
 
@@ -2290,3 +2303,5 @@ Interface review at `de8a09f8671eff5182afd40a71cf24d6f362dd7f`: Reviewed native 
 Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible.
 
 Interface review at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`: Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible
+
+Interface review at `600e35227e3992029c28c248139f393f2dda5c34`: Reviewed merge600e35227 and incoming aafe65571 private disjoint-copy/workspace C changes plus guard-page tests. Six targets and five focused copy, workspace, copied-owner, bounds and host/Rust-FFI checks pass; public grammar, custody, snapshots, masks and ABI remain compatible. R2 evidence keeps actual b985 tool pins; package-compiler work is not included.

@@ -78,10 +78,17 @@ frontend/native bridge; accumulator bounds need their own recurrence argument.
 Fresh integration with the incoming native-host ABI has separate build pins.
 No token, performance or size advantage follows from these functional checks.
 
+The bounded count/keep-replace R2 composition now passes
+[candidate admission](../docs/research/results/surface-count-scopes/admission-summary.json),
+[39-history runtime](../docs/research/results/surface-count-scopes/runtime-summary.json)
+and [normal-tool/edited-client qualification](../docs/research/results/surface-count-scopes/tools-summary.json)
+at their distinct source/tool pins. Acquisitions inside active loops and the
+other profile exclusions stay closed. Original R1, 34 R2 histories, five additive
+histories and one informed edited program remain separate; no new cost or
+performance result follows.
+
 Next, follow the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
-First freeze count composition with existing keep/replace scopes; retain the
-current rejection until its deliberate bounded R2 migration. Then investigate
-an explicit ordinary-exit mapper and separately scoped custody/exit facts for
+Freeze independent contracts for an explicit ordinary-exit mapper and separately scoped custody/exit facts for
 real edits. Preserve all causes required by the task, complete parsed-graph
 checking and equally factored Core controls. No new spelling or ratio is promised.
 Keep public adapters and incoming-word projection policies as

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+  "reviewed_commit": "600e35227e3992029c28c248139f393f2dda5c34",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2362,5 +2362,5 @@
       "path": "core/tests/integration/place_values/copy_elements.vive"
     }
   ],
-  "review_reason": "Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible"
+  "review_reason": "Reviewed merge600e35227 and incoming aafe65571 private disjoint-copy/workspace C changes plus guard-page tests. Six targets and five focused copy, workspace, copied-owner, bounds and host/Rust-FFI checks pass; public grammar, custody, snapshots, masks and ABI remain compatible. R2 evidence keeps actual b985 tool pins; package-compiler work is not included."
 }

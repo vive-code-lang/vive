@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `600e35227e3992029c28c248139f393f2dda5c34`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -446,8 +446,13 @@ owner. Its single marked acquisition stays outside active loops, while retained
 workers preserve their incoming owner. It expands to the same Core calls,
 branches and outcome masks; no Core instruction, ABI, grant or model change is
 needed. Every fresh generated graph must still pass Core admission. The separate
-Source checks and frozen fixtures do not establish Reference/native behavior or
-a native-renderer theorem. [Count/scope gates](../../surface/tests/resources/count-iteration/scopes/ADMISSION.md)
+[finite Source/runtime qualification](../../docs/research/results/surface-count-scopes/runtime-summary.json)
+checks 39 frozen histories through 156 Reference and 468 native observations,
+with physical identity, selected payloads, Result publication and provider grants.
+The [normal source-tool and edited-client gates](../../docs/research/results/surface-count-scopes/tools-summary.json)
+have their own producing revisions. Their actual Core build remains `b9856e35b`;
+later backend review does not relabel those observations. This finite evidence
+establishes no general native-renderer theorem or broader resource admission.
 
 ## Calls, partitions and loans
 

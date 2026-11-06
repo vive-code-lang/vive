@@ -10,8 +10,11 @@ is a language feature, selected production syntax or a promised token result.
 
 S-OWNER-012 already supports bounded normal `keep`/`replace` scopes around while
 work. The [bounded count/scope candidate](../../tests/resources/count-iteration/scopes/README.md)
-has frozen independent cases and passing Source regressions; Core/runtime/tool
-qualification is pending. It admits only the intersection
+passes its separate [admission](../../../docs/research/results/surface-count-scopes/admission-summary.json),
+[runtime](../../../docs/research/results/surface-count-scopes/runtime-summary.json)
+and [normal-tool/edited-client gates](../../../docs/research/results/surface-count-scopes/tools-summary.json).
+Original 34, additive five and one informed changed program retain their own
+classification and producing pins. It admits only the intersection
 of the existing profiles: one ordinary private resource, at most one live
 owner, and the marked acquisition outside every active loop. Check the complete
 parsed graph, including unused helpers and imports. A count body must never
@@ -82,6 +85,22 @@ can show whether reduced retrieval and repair repay that cost. Use one bounded
 deterministic walk with a fact/dependency budget, not global search or full-library
 context at every state. Preserve Core `val`/marked copies, formal writeback and
 occupancy, and Surface snapshots; this selects no new read default.
+
+Implementation review identifies a concrete reuse boundary in
+[`check_ownership`](../../compiler/ownership.py): its existing walk already
+tracks exact live/expected Binding tuples, loop entry and continuing joins.
+Its private `failure_site` callback can acknowledge a prospective failing exit
+before expansion; it MUST NOT certify public context facts. Collect facts only
+from complete normal rechecking without that callback. Preserve `None` for no
+enclosing loop versus an empty tuple for an active owner-free loop.
+
+Use revision-local function/Binding ordinal/span identities, not equal names or
+process object IDs. Expanded cleanup can assign several nodes the same authored
+`using` origin; a cursor cannot silently select its first generated event.
+Specify acquisition success/refusal, continuing edges and function-terminal
+obligations separately. Budget collection and reply size; failure or budget
+exhaustion must not fabricate an empty valid state. Bind the new fact basis
+explicitly rather than silently strengthening today's Source-only revision.
 
 ## Admission before accounting
 

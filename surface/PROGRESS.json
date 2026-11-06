@@ -47,9 +47,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+  "reviewed_core_revision": "600e35227e3992029c28c248139f393f2dda5c34",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "S1",
+  "next_milestone": "Publish qualified bounded R2 after current merged-Core conformance/readers; continue lossless policy/context compression with independently tested equal-Core controls.",
   "milestones": [
     {
       "id": "S0",
@@ -214,7 +214,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+    "reviewed_core_revision": "600e35227e3992029c28c248139f393f2dda5c34",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "repository_architecture": "docs/repository-architecture.md",
@@ -496,13 +496,53 @@
     },
     "remaining_gates": [
       "Fair complete-source and held-out whole-agent costs; minimum 2x remains open",
-      "Broader resource/SSH families, R2, owning imports/sums, pending operations, host/span composition and concurrency",
+      "Broader resource/SSH families beyond bounded R2, owning imports/sums, pending operations, host/span composition and concurrency",
       "Native refinement, foreign/OS fault recovery, default-stack Rust depth, runtime speed, complete deployment size and application parity"
-    ]
+    ],
+    "failure_scope_extension": {
+      "issue": 306,
+      "status": "finite-admission-runtime-tools-and-edited-client-qualified",
+      "candidate_revision": "b6e01ce1d701299133dc57669adfc98a109111c7",
+      "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+      "admission": "docs/research/results/surface-count-scopes/admission-summary.json",
+      "runtime": "docs/research/results/surface-count-scopes/runtime-summary.json",
+      "tools": "docs/research/results/surface-count-scopes/tools-summary.json",
+      "actual_Core_build": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+      "histories": {
+        "original_Reader": 31,
+        "original_Lease": 3,
+        "additive": 5,
+        "informed_edited_client": 1
+      },
+      "candidate_admission_actors": 322,
+      "primary_runtime": {
+        "source_revision": "43280c3cd7f2365d56f9e556325044cfa90bf0c2",
+        "actors": 1358,
+        "Reference": 156,
+        "native": 468,
+        "retired": 144,
+        "grant_denials": 144
+      },
+      "normal_tools": {
+        "source_revision": "8d9a7d886b7e220a8b5c7ced5d141c1891f4cf45",
+        "actors": 90,
+        "query_engines": 2
+      },
+      "edited_client": {
+        "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127",
+        "actors": 44,
+        "Reference": 2,
+        "native": 6,
+        "retired": 6,
+        "grant_denials": 6
+      },
+      "source_regressions": "1,710 full Python tests at candidate; 47 focused groups and 9 runtime / 13 saved-receipt / 5 tool / 4 edited controls pass normally and under optimized Python.",
+      "limits": "Finite scope only; original34/additive5 and the separate informed edit are not multiplied into new holdouts. No minimum2x, performance, size, native theorem or broader resource/SSH/async claim."
+    }
   },
   "active_work": {
-    "status": "count-scope-candidate-implemented-qualification-next",
-    "summary": "The original latch and merged-Core integrations remain qualified at their exact pins; all selected source2x gates still miss. R2 now has a development candidate in three Surface compiler files,1710passingPython tests,47focusedgroups, frozen34+additive5 histories,226actorclosedbaseline, and separately qualifiedResulttransport/Lease raw prerequisites. Fresh candidate Core admission, realReference/native, tools and grants are next; no new cost/performance/proof result.",
+    "status": "bounded-count-scope-qualified-incoming-Core-reviewed-publication-checks",
+    "summary": "Bounded R2 passes 322 candidate admission actors, the separate 39-history Reference/native gate, normal Source tools and one informed edited-client follow-through at exact recorded pins. Original latch and negative complete-source accounting remain intact. Incoming main561 was merged normally; six Core targets and five focused copy/workspace/host checks pass at600e. Paired conformance/readers and publication remain next. No new token, performance, size or proof claim.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -511,12 +551,14 @@
       "surface/PROGRESS.json",
       "surface/spec/",
       "core/spec/",
-      "docs/spec/"
+      "docs/spec/",
+      "surface/tests/resources/count-iteration/scopes/",
+      "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Complete full Python regression validation, then commit the cohesive candidate with both specs and run the frozen candidate admission receiver at its actual Source pin.",
-      "Qualify real Source/Core/Reference/native O0/O2/fatal sanitizer histories, selected payload/trap provenance, exact physical identity and grants; then normal context/editor/freshness gates. Preserve original34+additive5 and all prior negative source-cost studies.",
-      "Reconcile incoming main561bf1c03 normally after controlled b985 comparisons; review/rebuild changed Core tools separately without relabeling any old receipt. Continue explicit lossless policies and focused context as later independent experiments."
+      "Regenerate/check both D94/C105 specs after deliberate review of merged Core600e; run conformance and reader/site checks, preserving historical reports and exact pins.",
+      "Publish the small tested commits on main and verify the mandatory message-board push receipt. Keep issue306 evidence and next steps resumable.",
+      "Continue the explicit lossless ordinary-exit and bounded custody/exit-context experiments with independent contracts, equal Core factoring and failure-inclusive costs; minimum2x remains open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -574,7 +616,7 @@
       "inventory_revision": "9b2b4f1813f1c0ca9bb6fc479db67e365908129e",
       "results": "surface/authoring/count-resource/accounting/RESULTS.md",
       "raw_asset": "surface-count-resource-accounting-20261106.tar.gz",
-      "whole_agent": "open-unmeasured"
+      "whole_agent": "open-unmeasured; all selected complete-source2x gates still miss"
     },
     "latch": {
       "status": "finite-scalar-owner-and-actual-artifact-gates-passed-at-original-pins",
@@ -601,12 +643,60 @@
     "next_design": "surface/authoring/resources/scope-and-context.md",
     "r2": {
       "issue": 306,
-      "status": "candidate-implemented-Core-runtime-tools-pending",
+      "status": "finite-admission-runtime-tools-and-edited-client-qualified",
+      "candidate_revision": "b6e01ce1d701299133dc57669adfc98a109111c7",
       "contract": "surface/tests/resources/count-iteration/scopes/README.md",
-      "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
-      "Source_regressions": "1710fullPython tests pass in308.225s usingprojectvenv;47focusedgroups passnormal/-O. Workingcandidate subsequently committed; realCore/runtime gates pending.",
-      "transport": "Source d9cefe1b9:36directCobservations9paddingrefusals9retired",
-      "raw_Lease": "Source993cda54e/Coreb985:69actors24native8ordinaryReference2exactFaults6retired; firstcwdlaunchfailurepreserved"
+      "admission": "docs/research/results/surface-count-scopes/admission-summary.json",
+      "runtime": "docs/research/results/surface-count-scopes/runtime-summary.json",
+      "tools": "docs/research/results/surface-count-scopes/tools-summary.json",
+      "actual_Core_build": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+      "histories": {
+        "original_Reader": 31,
+        "original_Lease": 3,
+        "additive": 5,
+        "informed_edited_client": 1
+      },
+      "candidate_admission_actors": 322,
+      "primary_runtime": {
+        "source_revision": "43280c3cd7f2365d56f9e556325044cfa90bf0c2",
+        "actors": 1358,
+        "Reference": 156,
+        "native": 468,
+        "retired": 144,
+        "grant_denials": 144
+      },
+      "normal_tools": {
+        "source_revision": "8d9a7d886b7e220a8b5c7ced5d141c1891f4cf45",
+        "actors": 90,
+        "query_engines": 2
+      },
+      "edited_client": {
+        "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127",
+        "actors": 44,
+        "Reference": 2,
+        "native": 6,
+        "retired": 6,
+        "grant_denials": 6
+      },
+      "source_regressions": "1,710 full Python tests at candidate; 47 focused groups and 9 runtime / 13 saved-receipt / 5 tool / 4 edited controls pass normally and under optimized Python.",
+      "limits": "Finite scope only; original34/additive5 and the separate informed edit are not multiplied into new holdouts. No minimum2x, performance, size, native theorem or broader resource/SSH/async claim."
+    },
+    "incoming_Core": {
+      "merge_revision": "600e35227e3992029c28c248139f393f2dda5c34",
+      "upstream": "561bf1c03089240baa1f8d4c3e39878892be70f1",
+      "actual_build": "600e35227e3992029c28c248139f393f2dda5c34",
+      "Core_tree": "26575fa9eed7a7442a7500b0ca0621a1295d1252",
+      "build_targets": 6,
+      "focused_checks": [
+        "copy/scan guard pages",
+        "host storage/workspace",
+        "copied-owner memory",
+        "bounds invalidation",
+        "host views and Rust FFI"
+      ],
+      "catalog_conflict": "Preserved every entry from both parents; retained published patch context unchanged.",
+      "status": "build-and-five-focused-checks-passed; paired-conformance-and-reader-checks-next",
+      "limits": "Separate fresh integration. Original b985 R2 and d849 latch receipts retain their actual pins."
     }
   },
   "history": {
