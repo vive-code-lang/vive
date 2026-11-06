@@ -1,0 +1,8 @@
+import ../../control.vive
+
+proc bad in h:Reader kind:word work:word tag?:word primary?:word secondary?:word ok kind work tag primary secondary err kind work
+  call close_report h kind work tag primary secondary else failed
+  return ok
+failed:
+  return err
+end

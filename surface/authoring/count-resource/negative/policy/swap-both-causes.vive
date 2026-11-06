@@ -1,0 +1,106 @@
+import ../../../../tests/resources/count-iteration/preserved/provider.vive
+
+private proc close_report in h:Reader kind:word work:word tag?:word primary?:word secondary?:word ok kind work tag primary secondary err kind work
+  locals code:word
+  call close_reader h code else close_error
+  eq code 0 else failed
+  set tag kind
+  set primary work
+  set secondary 0
+  return ok
+close_error:
+  le code 63 else failed
+  set tag 2
+  set primary code
+  set secondary 0
+  eq kind 0 -> complete both
+both:
+  set tag 3
+  set primary code
+  set secondary work
+complete:
+  return ok
+failed:
+  return err
+end
+
+proc run in val limit:word val mode:word val value:word tag?:word primary?:word secondary?:word ok = tag primary secondary err =
+  locals h:Reader data:word i:word total:word kind:word
+  le limit 3 else failed
+  le mode 5 else failed
+  le value 63 else failed
+  call open_reader h data else open_error
+  set i 0
+  set total 0
+  set kind 0
+  eq limit 0 -> finish prepare
+prepare:
+  eq mode 5 else loop
+  le value 3 else unwind
+loop:
+  lt i limit -> body finish
+body:
+  eq mode 1 else read
+  eq i 0 -> latch read
+read:
+  drop data
+  call read_reader h data -> read_ok read_error
+read_ok:
+  le data 63 else unwind
+  eq mode 2 else after_small
+  le data 3 else unwind
+after_small:
+  eq mode 3 else accumulate
+  eq i 1 -> finish accumulate
+accumulate:
+  add total total data
+  eq mode 4 else latch
+  eq i 1 -> finish latch
+latch:
+  add i i 1
+  jump loop
+read_error:
+  le data 63 else unwind
+  set kind 1
+  set total data
+finish:
+  call close_report h kind total tag primary secondary else failed
+  return ok
+unwind:
+  drop data
+  call close_reader h data -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 4
+  set primary data
+  set secondary 0
+  return ok
+failed:
+  return err
+end
+
+proc early in val limit:word val mode:word val value:word tag?:word primary?:word secondary?:word ok = tag primary secondary err =
+  locals h:Reader data:word work:word
+  le limit 3 else failed
+  le mode 5 else failed
+  le value 63 else failed
+  call open_reader h data else open_error
+  set work 0
+  eq limit 0 else finish
+  le value 3 else unwind
+  set work value
+finish:
+  call close_report h 0 work tag primary secondary else failed
+  return ok
+unwind:
+  drop data
+  call close_reader h data -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 4
+  set primary data
+  set secondary 0
+  return ok
+failed:
+  return err
+end

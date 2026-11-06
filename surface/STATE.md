@@ -56,11 +56,11 @@ the long suite for editorial changes. No execution hold remains.
 
 ## Next work
 
-Paired evidence/readers are complete locally at `e76c571a8`; ordinary GitHub
-pushes currently fail with `commit_refs_rules`, leaving main at `98831c906`.
-A verified private-release Git bundle preserves the completed checkpoint and
-its original commits; it is not a published-main claim. Preserve the pending
-push receipt and retry ordinary publication without changing rules or history.
+Paired evidence/readers and the adapter qualification are published on main at
+`bcd540951`. Ordinary push recovered without force, rule or authentication
+changes. Preserve the earlier `commit_refs_rules` failures and verified
+private-release source bundle as recovery history; the server cause is unknown.
+The successful push notice was read back and the pending ledger reconciled.
 
 The independently reviewed [handwritten Core control](authoring/count-resource/CONTROL.md)
 passes actual admission and declaration snapshots at `0f0169443`. The
@@ -75,6 +75,14 @@ exact source line rather than accepting an arbitrary diagnostic. All12 owned
 C products from both attempts are retired. Independent receipt review passes;
 the immutable private release archive and all12 downloaded members are verified.
 See the [compact summary](../docs/research/results/surface-count-resource/adapter-summary.json).
+
+The [negative admission controls](authoring/count-resource/negative/README.md)
+pass14 commands at `2e1612225`: six deliberately wrong policies admit, six
+custody/privacy violations refuse, and an admitted ABI counterfeit exposes the
+selected bad public output masks. The first missing empty-input marker in five
+fixtures remains a separate failed attempt; only their signature syntax changed.
+Actual wrong-policy behavior and the positive ABI validator's countercheck remain
+unrun. Do not treat successful static admission as correct runtime behavior.
 
 Then qualify the control before counting the complete owner/count source task. Preserve both
 `run` and `early` and all twenty original legacy histories. Keep a fully guarded

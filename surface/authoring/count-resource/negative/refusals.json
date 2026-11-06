@@ -1,0 +1,91 @@
+{
+  "format": "owner-count-manual-Core-custody-refusals-1",
+  "status": "informed-authored-unrun",
+  "source_contract_revision": "0f0169443",
+  "cases": [
+    {
+      "id": "discard-opaque-owner",
+      "import_from": "provider",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop h\nfailed:\n  drop data\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "Reader is an opaque declared resource with no implicit disposer; a plain drop cannot satisfy consuming close.",
+      "path": "surface/authoring/count-resource/negative/refusals/discard-opaque-owner.vive",
+      "expected_diagnostic_fragment": "'Reader' has no implicit disposer",
+      "expected_class": "resource-disposal-obligation",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/IR/Declarations.lean",
+        "line": 213
+      }
+    },
+    {
+      "id": "copy-opaque-owner",
+      "import_from": "provider",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader other:Reader data:word\n  call open_reader h data else failed\n  set other h\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "The scalar set primitive cannot copy an opaque Reader. This is a rejected typed copy attempt, not an executed duplication.",
+      "path": "surface/authoring/count-resource/negative/refusals/copy-opaque-owner.vive",
+      "expected_diagnostic_fragment": "'other': expected word",
+      "expected_class": "scalar-word-type-mismatch",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/Check/Resolve.lean",
+        "line": 118
+      }
+    },
+    {
+      "id": "close-twice",
+      "import_from": "provider",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  call close_reader h data -> again again\nagain:\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "Both ordinary close exits consume h; a second close needs a live owner.",
+      "path": "surface/authoring/count-resource/negative/refusals/close-twice.vive",
+      "expected_diagnostic_fragment": "'h' is not definitely live",
+      "expected_class": "consumed-owner-not-live",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/Check/Effects.lean",
+        "line": 17
+      }
+    },
+    {
+      "id": "closed-backedge",
+      "import_from": "provider",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\nloop:\n  call close_reader h data -> next next\nnext:\n  drop data\n  jump loop\nfailed:\n  drop data\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "The loop expects live h but its backedge follows consuming close; ownership states cannot join.",
+      "path": "surface/authoring/count-resource/negative/refusals/closed-backedge.vive",
+      "expected_diagnostic_fragment": "different ownership states for 'h' at join",
+      "expected_class": "ownership-state-join",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/Check/Flow.lean",
+        "line": 23
+      }
+    },
+    {
+      "id": "unpack-private-reader",
+      "import_from": "provider",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  unpack h data\n  drop data\n  return ok\nfailed:\n  drop data\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "Reader fields are private to the declaring provider, even though its type and ordinary wrappers are public.",
+      "path": "surface/authoring/count-resource/negative/refusals/unpack-private-reader.vive",
+      "expected_diagnostic_fragment": "record 'Reader' is private to its module",
+      "expected_class": "representation-privacy",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/Check/Resolve.lean",
+        "line": 29
+      }
+    },
+    {
+      "id": "import-private-policy-helper",
+      "import_from": "manual",
+      "source_body": "proc bad in h:Reader kind:word work:word tag?:word primary?:word secondary?:word ok kind work tag primary secondary err kind work\n  call close_report h kind work tag primary secondary else failed\n  return ok\nfailed:\n  return err\nend\n",
+      "expected_admission": "refused",
+      "obligation": "A separate importing module cannot call manual Core private close_report; export reachability alone is not a privacy check.",
+      "path": "surface/authoring/count-resource/negative/refusals/import-private-policy-helper.vive",
+      "expected_diagnostic_fragment": "procedure 'close_report' is private to its module",
+      "expected_class": "procedure-privacy",
+      "diagnostic_source_reference": {
+        "path": "core/Vive/Core/SourceScope.lean",
+        "line": 64
+      }
+    }
+  ]
+}
