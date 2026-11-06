@@ -1,0 +1,60 @@
+{
+  "schema": "focused-edit-authored-source-screen-summary/1",
+  "status": "source-screen-complete;minimum-source-floor-missed",
+  "source_revision": "184f4553545633387cb0b7090b69d3d3f97cd127",
+  "Source_cases": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+  "Source_plan": "883c45a7edcd1c9130f96296528a78725d10c8a4",
+  "Core_packet": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
+  "tokenizer": {
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "network": "forbidden on cache miss",
+    "package": "tiktoken",
+    "special_tokens": "ordinary text; disallowed_special=()",
+    "version": "0.12.0"
+  },
+  "paired_units": 12,
+  "token_ratio_rows": 48,
+  "rows_at_or_below_half": 0,
+  "frames": "Exact program bytes, then one additional LF, then exact provider bytes. No path/filename envelope. Count the combined frame directly; component token counts are nonadditive.",
+  "ranges": {
+    "program_only": {
+      "Surface_over_Core": [
+        0.7217391304347827,
+        0.8181818181818182
+      ],
+      "C_minus_2S": [
+        -280,
+        -204
+      ]
+    },
+    "with_provider": {
+      "Surface_over_Core": [
+        0.820979020979021,
+        0.8848920863309353
+      ],
+      "C_minus_2S": [
+        -535,
+        -459
+      ]
+    }
+  },
+  "retention": {
+    "group": "focused-edit-source-counts",
+    "asset": "surface-focused-edit-source-counts-20261106.tar.gz",
+    "files": 36,
+    "bytes": 171413,
+    "archive_bytes": 33163,
+    "verification": "All36 standard-restored regular member bytes/modes match. Saved report successful; all48 margins remain negative.",
+    "restore": "python3 scripts/artifacts.py restore focused-edit-source-counts --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05"
+  },
+  "limits": [
+    "Raw complete authored-source screen over six informed tasks/twelve editions. Source programs are compared with independently handwritten Core, never generated Core. No model/provider evaluation, admission/runtime replay, static-guarantee parity or task-cost claim. Repeated baseline bytes and unchanged E02 Core are reuse, not independent algorithms. C-2S is a source-token margin only; it cannot establish minimum2x whole-agent efficiency.",
+    "Source-token observations only. Engineering, schema/teaching/context/retrieval/failures/repairs/verification and actual task work are not scored; no source-guarantee or whole-agent comparison is qualified.",
+    "No agent/provider requests or client/native execution. Informed repeated editions are not independent held-out tasks. Exact complete program+LF+provider frames exclude filename envelopes; cold teaching/context/tool costs remain separate."
+  ],
+  "next": "Do not claim2x or amortize unchanged negative-margin clients into a pass. Keep E05 context/repair trial separately labeled; remove more real algorithm/lifecycle work in later language experiments with equally factored Core and preserved guarantees."
+}

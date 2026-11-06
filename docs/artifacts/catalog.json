@@ -519,5 +519,15 @@
       "bytes": 92729,
       "source_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e"
     }
+  ],
+  "focused-edit-source-counts": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-edit-source-counts-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-edit-source-counts",
+      "bytes": 171413,
+      "source_revision": "184f4553545633387cb0b7090b69d3d3f97cd127",
+      "source_revision_scope": "Informed twelve-edition complete authored Surface/Core source screen; two encodings/two explicit frames,48 comparisons allmiss0.50. No model/provider, runtime or matched-static-guarantee acceptance."
+    }
   ]
 }
