@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
+  "reviewed_commit": "122688c04fb99aa0986a42c044119e5aec325048",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2369,7 +2369,19 @@
     },
     {
       "path": "core/tools/rust_host.py"
+    },
+    {
+      "path": "core/Vive/HostView/Member.lean"
+    },
+    {
+      "path": "core/runtime/rust_views.h"
+    },
+    {
+      "path": "core/tools/rust_views.rs"
+    },
+    {
+      "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Review the native Rust borrowing interface, synchronous host projections, shared and mutable slices, exit-specific scalar fields and pre-call floating-control admission. Surface source and checked declarations keep their existing meaning."
+  "review_reason": "VC-013 concrete Rust bindings may borrow declared members using target-checked offsets and strides; computed getters retain their effects, and Surface syntax, Core outcomes and the public host contract remain compatible."
 }

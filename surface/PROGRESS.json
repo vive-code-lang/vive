@@ -48,7 +48,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
+  "reviewed_core_revision": "122688c04fb99aa0986a42c044119e5aec325048",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Qualify actual focused delivery and all nineteen edited Source/Core behaviors, then freeze complete fair agent-cost trials; continue beyond minimum2x.",
   "milestones": [
@@ -215,7 +215,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
+    "reviewed_core_revision": "122688c04fb99aa0986a42c044119e5aec325048",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "repository_architecture": "docs/repository-architecture.md",
