@@ -1,0 +1,61 @@
+{
+  "format": "surface-integrated-Core-qualification-1",
+  "status": "passed-bounded-current-Core-integration",
+  "source_revision": "d849cd99a4ea858dd157f01205877370f6e8599e",
+  "actual_Core_tools_built_from": "d849cd99a4ea858dd157f01205877370f6e8599e",
+  "build_targets": [
+    "Vive",
+    "vive",
+    "nativeC",
+    "nativeRust",
+    "nativeOwn",
+    "declarations"
+  ],
+  "targeted_checks": {
+    "loop_facts": "passed",
+    "copied_owner_ordinary_runs": 9,
+    "copied_owner_exported_calls": 32,
+    "bounds_invalidation_cases": 15,
+    "first_attempt": "Bundled Clang lacked stdbool.h after PATH change; original failure retained. Corrected CC to /usr/sbin/clang; no Core change."
+  },
+  "Surface_native_smoke": {
+    "commands": 212,
+    "histories": 56,
+    "treatments": [
+      "inline",
+      "shared",
+      "manual"
+    ],
+    "native_observations": 168,
+    "optimization": "O2",
+    "Source_emissions": 4,
+    "typed_C_exports": 6,
+    "foreign_grant_denials": 12,
+    "retired_binaries": 6,
+    "recovered_allocated_bytes": 147456,
+    "Reference_executed": false,
+    "tokenizers_executed": false,
+    "producer": "Captured development source in the evidence archive; not the historical public qualifier."
+  },
+  "paired_specs": {
+    "edition": "0.1-draft.91",
+    "contract_revision": 102,
+    "conformance_source": "e0bab613b3ee91ae63e192b32eb2b3dee1ff35e7",
+    "fixtures": 231,
+    "bounded_oracle_inputs": 23,
+    "native_storage_examples": 47,
+    "native_Rust_host_inputs": 4,
+    "reserved_C_wrapper_symbol": "vive_allocation_policy"
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-core-integration-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "members": 29,
+    "member_bytes": 650582,
+    "download_verification": "Archive and every member byte/mode match the captured source inventory.",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release"
+  },
+  "cleanup": "No Cargo target was built. Direct temporary Rust/C outputs retired. Core .lake/build1.5GiB retained for imminent work.",
+  "limits": "Current O2 smoke is separate from historical a603 full Reference/O0/O2/sanitized qualification. Selected conformance is not a general native theorem, performance/binary result or complete language acceptance."
+}

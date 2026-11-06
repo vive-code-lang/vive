@@ -544,6 +544,10 @@ def conformance(lake=None):
             out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
             if status:
                 assert not out, 'refused Rust export produced code'
+        elif fixture['profile'] == 'c-host':
+            out = run([binaries['nativeC'], 'export', path, fixture['procedure'], fixture['symbol']], status, fixture.get('diagnostic'))
+            if status:
+                assert not out, 'refused C export produced code'
         elif fixture['profile'] == 'owning-rust-host':
             check_owning_fixture(fixture, binaries['nativeOwn'], run)
         else:

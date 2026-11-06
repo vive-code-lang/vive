@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "de8a09f8671eff5182afd40a71cf24d6f362dd7f",
+  "reviewed_commit": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2362,5 +2362,5 @@
       "path": "core/tests/integration/place_values/copy_elements.vive"
     }
   ],
-  "review_reason": "Reviewed native checked slot-state custody, stable copied-input workspaces and bounded Rust host text equality. Surface keeps its scalar and borrowed export contracts."
+  "review_reason": "Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible."
 }

@@ -1,0 +1,434 @@
+{
+  "format": "owner-count-complete-source-results-1",
+  "status": "independently-recounted-finite-diagnostic-minimum-unmet",
+  "inventory": {
+    "revision": "9b2b4f1813f1c0ca9bb6fc479db67e365908129e",
+    "path": "surface/authoring/count-resource/accounting/inventory.json",
+    "git_blob": "acdb834a003f77cb5291785a13a27879c9e6d58f"
+  },
+  "accountant": {
+    "revision": "e271d4dfe740fa8d1e8f69b334180666f5c2f911",
+    "path": "surface/authoring/count-resource/accounting/account.py",
+    "git_blob": "66d6e57e52b23cfa6e10f329b36ab826cb95240d"
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "method": "encode_ordinary per exact UTF-8 file"
+  },
+  "components": {
+    "S": {
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "tokens": {
+        "cl100k_base": 548,
+        "o200k_base": 549
+      }
+    },
+    "K": {
+      "path": "surface/authoring/count-resource/control.vive",
+      "tokens": {
+        "cl100k_base": 700,
+        "o200k_base": 701
+      }
+    },
+    "P": {
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "tokens": {
+        "cl100k_base": 255,
+        "o200k_base": 255
+      }
+    },
+    "H0": {
+      "path": "surface/tests/resources/count-iteration/observer.c",
+      "tokens": {
+        "cl100k_base": 2657,
+        "o200k_base": 2700
+      }
+    },
+    "H1": {
+      "path": "surface/authoring/count-resource/observer.c",
+      "tokens": {
+        "cl100k_base": 190,
+        "o200k_base": 190
+      }
+    },
+    "C0": {
+      "path": "surface/authoring/count-resource/PLAN.md",
+      "tokens": {
+        "cl100k_base": 3515,
+        "o200k_base": 3515
+      }
+    },
+    "C1": {
+      "path": "surface/authoring/count-resource/binding.json",
+      "tokens": {
+        "cl100k_base": 1211,
+        "o200k_base": 1224
+      }
+    },
+    "SDK0": {
+      "path": "core/runtime/vive_core.h",
+      "tokens": {
+        "cl100k_base": 10139,
+        "o200k_base": 10138
+      }
+    },
+    "SDK1": {
+      "path": "core/runtime/allocation.h",
+      "tokens": {
+        "cl100k_base": 117,
+        "o200k_base": 118
+      }
+    }
+  },
+  "ledgers": {
+    "authored_root": {
+      "files": {
+        "Surface": [
+          "S"
+        ],
+        "Core": [
+          "K"
+        ]
+      },
+      "encodings": {
+        "cl100k_base": {
+          "common_setup": 0,
+          "Surface_root": 548,
+          "Core_root": 700,
+          "Surface_total": 548,
+          "Core_total": 700,
+          "Surface_over_Core": {
+            "numerator": 137,
+            "denominator": 175
+          },
+          "Core_over_Surface": {
+            "numerator": 175,
+            "denominator": 137
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -396,
+            "required_common_B": 0,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        },
+        "o200k_base": {
+          "common_setup": 0,
+          "Surface_root": 549,
+          "Core_root": 701,
+          "Surface_total": 549,
+          "Core_total": 701,
+          "Surface_over_Core": {
+            "numerator": 549,
+            "denominator": 701
+          },
+          "Core_over_Surface": {
+            "numerator": 701,
+            "denominator": 549
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -397,
+            "required_common_B": 0,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        }
+      }
+    },
+    "root_and_provider": {
+      "files": {
+        "Surface": [
+          "S",
+          "P"
+        ],
+        "Core": [
+          "K",
+          "P"
+        ]
+      },
+      "encodings": {
+        "cl100k_base": {
+          "common_setup": 255,
+          "Surface_root": 548,
+          "Core_root": 700,
+          "Surface_total": 803,
+          "Core_total": 955,
+          "Surface_over_Core": {
+            "numerator": 803,
+            "denominator": 955
+          },
+          "Core_over_Surface": {
+            "numerator": 955,
+            "denominator": 803
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -396,
+            "required_common_B": 255,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        },
+        "o200k_base": {
+          "common_setup": 255,
+          "Surface_root": 549,
+          "Core_root": 701,
+          "Surface_total": 804,
+          "Core_total": 956,
+          "Surface_over_Core": {
+            "numerator": 201,
+            "denominator": 239
+          },
+          "Core_over_Surface": {
+            "numerator": 239,
+            "denominator": 201
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -397,
+            "required_common_B": 255,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        }
+      }
+    },
+    "native_fixture_authored_inputs": {
+      "files": {
+        "Surface": [
+          "S",
+          "P",
+          "H0",
+          "H1"
+        ],
+        "Core": [
+          "K",
+          "P",
+          "H0",
+          "H1"
+        ]
+      },
+      "encodings": {
+        "cl100k_base": {
+          "common_setup": 3102,
+          "Surface_root": 548,
+          "Core_root": 700,
+          "Surface_total": 3650,
+          "Core_total": 3802,
+          "Surface_over_Core": {
+            "numerator": 1825,
+            "denominator": 1901
+          },
+          "Core_over_Surface": {
+            "numerator": 1901,
+            "denominator": 1825
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -396,
+            "required_common_B": 3102,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        },
+        "o200k_base": {
+          "common_setup": 3145,
+          "Surface_root": 549,
+          "Core_root": 701,
+          "Surface_total": 3694,
+          "Core_total": 3846,
+          "Surface_over_Core": {
+            "numerator": 1847,
+            "denominator": 1923
+          },
+          "Core_over_Surface": {
+            "numerator": 1923,
+            "denominator": 1847
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -397,
+            "required_common_B": 3145,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        }
+      }
+    },
+    "native_fixture_with_semantic_sidecar": {
+      "files": {
+        "Surface": [
+          "S",
+          "P",
+          "H0",
+          "H1",
+          "C0",
+          "C1"
+        ],
+        "Core": [
+          "K",
+          "P",
+          "H0",
+          "H1",
+          "C0",
+          "C1"
+        ]
+      },
+      "encodings": {
+        "cl100k_base": {
+          "common_setup": 7828,
+          "Surface_root": 548,
+          "Core_root": 700,
+          "Surface_total": 8376,
+          "Core_total": 8528,
+          "Surface_over_Core": {
+            "numerator": 1047,
+            "denominator": 1066
+          },
+          "Core_over_Surface": {
+            "numerator": 1066,
+            "denominator": 1047
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -396,
+            "required_common_B": 7828,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        },
+        "o200k_base": {
+          "common_setup": 7884,
+          "Surface_root": 549,
+          "Core_root": 701,
+          "Surface_total": 8433,
+          "Core_total": 8585,
+          "Surface_over_Core": {
+            "numerator": 8433,
+            "denominator": 8585
+          },
+          "Core_over_Surface": {
+            "numerator": 8585,
+            "denominator": 8433
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -397,
+            "required_common_B": 7884,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        }
+      }
+    },
+    "derived_expanded_fixture_plus_full_SDK": {
+      "files": {
+        "Surface": [
+          "S",
+          "P",
+          "H0",
+          "H1",
+          "C0",
+          "C1",
+          "SDK0",
+          "SDK1"
+        ],
+        "Core": [
+          "K",
+          "P",
+          "H0",
+          "H1",
+          "C0",
+          "C1",
+          "SDK0",
+          "SDK1"
+        ]
+      },
+      "encodings": {
+        "cl100k_base": {
+          "common_setup": 18084,
+          "Surface_root": 548,
+          "Core_root": 700,
+          "Surface_total": 18632,
+          "Core_total": 18784,
+          "Surface_over_Core": {
+            "numerator": 2329,
+            "denominator": 2348
+          },
+          "Core_over_Surface": {
+            "numerator": 2348,
+            "denominator": 2329
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -396,
+            "required_common_B": 18084,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        },
+        "o200k_base": {
+          "common_setup": 18140,
+          "Surface_root": 549,
+          "Core_root": 701,
+          "Surface_total": 18689,
+          "Core_total": 18841,
+          "Surface_over_Core": {
+            "numerator": 18689,
+            "denominator": 18841
+          },
+          "Core_over_Surface": {
+            "numerator": 18841,
+            "denominator": 18689
+          },
+          "meets_local_source_2x": false,
+          "setup_feasibility": {
+            "client_margin_C_minus_2S": -397,
+            "required_common_B": 18140,
+            "cold_inequality_holds": false,
+            "unchanged_repetition_can_ever_meet_inequality": false
+          }
+        }
+      },
+      "derivation": "Frozen expanded semantic-sidecar fixture plus both complete frozen SDK headers; no new component selection."
+    }
+  },
+  "SDK_reproduction": {
+    "cl100k_base": 10256,
+    "o200k_base": 10256
+  },
+  "qualification_source_union": {
+    "versions": 50,
+    "utf8_bytes": 526751,
+    "tokens": {
+      "cl100k_base": 128071,
+      "o200k_base": 129057
+    }
+  },
+  "independent_checks": {
+    "source_roles": 59,
+    "secondary_origins": 159,
+    "all_counts_and_fractions": "exactly equal in blind recount; accountant source/report unread by recount author",
+    "preflight_controls": 10,
+    "failed_gate_load_counter_calls": 0,
+    "historical_reader_processes_before_counter": 4
+  },
+  "evidence": {
+    "group": "count-resource",
+    "asset": "surface-count-resource-accounting-20261106.tar.gz",
+    "members": 130,
+    "bytes": 1539738,
+    "download_verification": "Archive and all130 member bytes/modes equal the source inventory.",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05"
+  },
+  "conclusion": "No selected source scope reaches2x. C-2S is negative on both tokenizers; unchanged repeated clients cannot repair this shortfall.",
+  "limits": [
+    "Finite guarded-word behavioral diagnostic retains stronger Source static nominal/refinement/index checks; no full matched-guarantee acceptance.",
+    "Symmetric semantic sidecars are prose/contracts, not executable source. SDK/qualification totals are separately disclosed.",
+    "No actual model/context/retrieval/repair/whole-agent cost, compile/runtime performance, native theorem or binary-size result."
+  ]
+}

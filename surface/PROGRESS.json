@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "qualified-owner-count-authoring-cost-controls",
+  "phase": "qualified-owner-count-cost-diagnostic-latch-baseline-next",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -47,7 +47,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "de8a09f8671eff5182afd40a71cf24d6f362dd7f",
+  "reviewed_core_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -206,15 +206,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.90",
-    "contract_revision": 101,
+    "edition": "0.1-draft.92",
+    "contract_revision": 103,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "de8a09f8671eff5182afd40a71cf24d6f362dd7f",
+    "reviewed_core_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "repository_architecture": "docs/repository-architecture.md",
@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "compact-owner-count-Core-admitted-full-behavior-gate-next",
-    "summary": "R1 finite qualification, paired readers and the independently audited close-payload adapter are published at bcd540951. Ordinary main publication recovered without force, rule or authentication changes; earlier server failures remain recorded. The handwritten two-export Core candidate is admitted,36 informed boundary literals are frozen, and a separate static negative-control gate passes after one preserved fixture empty-input syntax error. Full56-history behavior, actual wrong-policy execution and complete counts remain next.",
+    "status": "source-cost-shortfall-confirmed-latch-baseline-next",
+    "summary": "The finite two-export behavior and informed negative gates pass. Whole-file accounting at e271d4dfe and a blind independent recount agree:548/549 Surface root versus700/701 handwritten Core;803/804 versus955/956 with shared provider. Every selected local2x threshold fails, and unchanged repetition cannot repair the negative C-2S margin. Static nominal/refinement differences and complete-agent acceptance remain open. Frozen structured-latch scalar/writeback/refusal cases and Lean arithmetic lemmas prepare a separate compiler optimization; baseline execution is next and all compiler guards remain.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,13 +514,13 @@
       "docs/spec/"
     ],
     "next": [
-      "Review and execute the complete Source/manual-Core56-history Reference/native gate using the independently qualified adapter and precise ABI/grant checks.",
-      "Execute the six actually admitted wrong-policy controls and verify the real positive ABI validator rejects the admitted refusal-output counterfeit; preserve all first failures and static/refinement differences.",
-      "Publish focused tested checkpoints with verified board receipts; then count complete source/setup and real failure-inclusive agent work. R2, broad resources/concurrency, native refinement and performance/size remain separate gates."
+      "Qualify the frozen structured-latch corpus against the unchanged guarded compiler, preserving first fixture failure/correction. Then review exact before/after artifacts before any local For guard elision; preserve all other guards and cleanup.",
+      "Use the negative source-cost screen to prioritize larger policy-body composition and necessary-context reduction; new candidates need equally factored Core controls and independent behavior before counting. Do not pursue repeated unchanged clients or hidden setup.",
+      "Keep matched-static-guarantee and held-out failure-inclusive model/retrieval/repair costs separate from this finite diagnostic; general resources/SSH, R2, concurrency, native refinement and performance/deployment remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "bcd54095186fd17a0f8a24e348a1c8b8c7d5f969",
+    "published_checkpoint": "9b2b4f1813f1c0ca9bb6fc479db67e365908129e",
     "reader_validation": {
       "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
       "paired_spec_layouts": 16,
@@ -535,8 +535,8 @@
       "path": "surface/authoring/count-resource/control.vive",
       "admission": "passed-actual-check-and-declaration-snapshot",
       "Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "behavior": "unrun",
-      "counts": "unrun"
+      "behavior": "passed-full56-Reference-O0-O2-fatal-sanitizers; independent historical reader",
+      "counts": "completed-independent-recount-local2x-unmet"
     },
     "cost_adapter": {
       "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
@@ -557,14 +557,31 @@
     },
     "negative_admission": {
       "revision": "2e1612225",
-      "status": "passed-static-controls-policy-behavior-unrun",
+      "status": "passed-static-controls; separate-policy-runtime-qualified",
       "commands": 14,
       "admitted_wrong_policies": 6,
       "obligation_refusals": 6,
       "admitted_ABI_counterfeit": 1,
       "detected_public_ABI_mismatches": 2,
-      "positive_ABI_validator_countercheck": "pending",
+      "positive_ABI_validator_countercheck": "passed-two-actual-rejections-before-any-C-at7db7139b0",
       "first_failure": "Seven-command first attempt retained: five no-input fixtures missed explicit in -; parser refusal correctly failed the obligation-specific gate. Fixed signature syntax only."
+    },
+    "cost_qualification": "docs/research/results/surface-count-resource/cost-summary.json",
+    "integrated_Core": "docs/research/results/surface-count-resource/integrated-Core-summary.json",
+    "accounting": {
+      "status": "independently-recounted-minimum-unmet",
+      "source_revision": "e271d4dfe740fa8d1e8f69b334180666f5c2f911",
+      "inventory_revision": "9b2b4f1813f1c0ca9bb6fc479db67e365908129e",
+      "results": "surface/authoring/count-resource/accounting/RESULTS.md",
+      "raw_asset": "surface-count-resource-accounting-20261106.tar.gz",
+      "whole_agent": "open-unmeasured"
+    },
+    "latch": {
+      "status": "arithmetic-proved-source-admitted-behavior-unrun-guards-retained",
+      "fixtures": "352bc8e73f4b534e47fd8f2cbcdb916f50dc438b",
+      "contract": "surface/tests/count-iteration/latch/CONTRACT.md",
+      "research": "surface/tests/count-iteration/latch/RESEARCH.md",
+      "proof": "Lean4.19 Init only; both arithmetic lemmas have no axioms; frontend/native connection remains unproved"
     }
   },
   "history": {

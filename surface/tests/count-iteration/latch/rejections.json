@@ -1,0 +1,26 @@
+{
+  "format": "private-for-latch-review-refusals-1",
+  "status": "authored-unrun",
+  "cases": [
+    {
+      "id": "exact-index-write",
+      "source": "module bad; domain N=0..3; pub run(n:N)->N { for i in 0..n { i=0; } return 0; }",
+      "expected_code": "S_CONTROL"
+    },
+    {
+      "id": "nested-write-resolves-original",
+      "source": "module bad; domain N=0..3; pub run(n:N)->N { for i in 0..n { if true { i=0; } } return 0; }",
+      "expected_code": "S_CONTROL"
+    },
+    {
+      "id": "zero-trip-write-still-checked",
+      "source": "module bad; domain Z=0..0; pub run(n:Z)->Z { for i in 0..n { i=0; } return 0; }",
+      "expected_code": "S_CONTROL"
+    },
+    {
+      "id": "same-frame-duplicate",
+      "source": "module bad; domain N=0..3; pub run(n:N)->N { for i in 0..n { i:N:=0; } return 0; }",
+      "expected_code": "S_DUPLICATE"
+    }
+  ]
+}

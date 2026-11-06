@@ -1,10 +1,11 @@
 # Owner/count complete-source cost protocol
 
-Selected development diagnostic; handwritten Core is authored and admitted,
-and additional informed boundary literals are frozen. Neither has a behavior or
-source-cost qualification yet. The existing Surface receipts do not
-qualify a new Core treatment. `binding.json` identifies the preserved semantic
-inputs. This is a source-cost design, not a language feature or acceptance result.
+Selected development diagnostic. The unchanged two-export Surface module and
+handwritten Core now pass the separate [complete behavior and negative gates](../../../docs/research/results/surface-count-resource/cost-summary.json).
+Whole-file source accounting remains unrun. `binding.json` identifies the
+preserved semantic inputs; the historical protocol at `5547f9ec7` remains the
+frozen semantic sidecar. This is a diagnostic, not a language feature or
+matched-guarantee/whole-agent acceptance result.
 
 ## Select the task before authoring or counting
 

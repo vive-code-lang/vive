@@ -1,0 +1,13 @@
+# Private target-free draft. Scalar ordinary formal is really rewritten.
+# This is a call-snapshot test, not a new range fact about the provider.
+proc probe in value:word result?:word ok value result err value result
+  eq value 1 -> refused accepted
+accepted:
+  set value 3
+  set result 0
+  return ok
+refused:
+  set value 3
+  set result 0
+  return err
+end

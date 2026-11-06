@@ -1,0 +1,16 @@
+// Supply the separate checked writeback-provider.vive as Core library.
+// Private draft only: admission/metadata/Reference/native are UNRUN.
+module latch_writeback;
+domain N = 0..3;
+domain Total = 0..255;
+probe(value:N) -> Result[N,N];
+pub run(n:N) -> Total {
+  total:Total := 0;
+  for i in 0..n {
+    match probe(i) {
+      Ok(v) => { total = total + Total(i); }
+      Err(e) => { total = total + Total(i); }
+    }
+  }
+  return total;
+}

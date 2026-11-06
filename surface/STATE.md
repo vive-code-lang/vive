@@ -49,53 +49,71 @@ revisions. Immutable release evidence uses catalog group `count-resource`;
 maintained fixtures and required Git objects remain in Git. Both first harness
 setup failures remain separate from later successes.
 
-Paired D90/C101 retains reviewed Core `a932be806` and 786 interface paths.
-The latest full implementation suite passed 1,643 Python tests before import;
-later focused harness/reader checks retain their own results. No need to rerun
-the long suite for editorial changes. No execution hold remains.
+Paired D91/C102 reviews integrated Core `d849cd99a`. All six Core build targets,
+LoopFacts, copied-owner checks and 15 bounds/invalidation cases pass. Full spec
+conformance at `e0bab613b` passes 231 admission fixtures, 23 bounded oracle
+inputs, 47 native storage examples and four Rust-host inputs. The reserved
+`vive_allocation_policy` C wrapper has positive/negative fixtures and migration
+guidance. The Core procedure name and callable word ABI remain compatible.
 
-## Next work
+The [current-Core smoke](../docs/research/results/surface-count-resource/integrated-Core-summary.json)
+adds 168 O2 native observations across inline, shared and handwritten Core over
+all 56 literals. Its six binaries are retired. This does not relabel the earlier
+three-profile replay as a current-Core replay. No execution hold remains.
 
-Paired evidence/readers and the adapter qualification are published on main at
-`bcd540951`. Ordinary push recovered without force, rule or authentication
-changes. Preserve the earlier `commit_refs_rules` failures and verified
-private-release source bundle as recovery history; the server cause is unknown.
-The successful push notice was read back and the pending ledger reconciled.
+## Immediate work: measure the qualified authoring diagnostic
 
-The independently reviewed [handwritten Core control](authoring/count-resource/CONTROL.md)
-passes actual admission and declaration snapshots at `0f0169443`. The
-[36 informed boundaries](authoring/count-resource/boundaries/README.md) are
-frozen; no new client behavior or token result is claimed. The separate
-[close-payload adapter](authoring/count-resource/ADAPTERS.md) now passes its
-direct qualification at `5d082c914`:65 commands,24 native and eight ordinary
-Reference observations, two exact Faults and seven refused ABI selections.
-Its first diagnostic-name mismatch is preserved separately. Source review
-maps the raw-close Fault through Reference Host specialization, retaining the
-exact source line rather than accepting an arbitrary diagnostic. All12 owned
-C products from both attempts are retired. Independent receipt review passes;
-the immutable private release archive and all12 downloaded members are verified.
-See the [compact summary](../docs/research/results/surface-count-resource/adapter-summary.json).
+The unchanged two-export [cost study](authoring/count-resource/PLAN.md) now has
+[complete finite behavior and negative qualification](../docs/research/results/surface-count-resource/cost-summary.json):
+168 Reference / 504 native observations, 18 retired builds, four actual Source
+emissions/maps, exact callable masks and 12 foreign-grant denials. The first
+721-command run stopped during conservative process inspection after all 168
+Reference and 466 native observations matched. A bounded reinspection fix keeps
+persistent uncertainty and active consumers fatal to deletion. Its fresh repeat
+passes all 763 commands without a retry; both original receipts remain intact.
 
-The [negative admission controls](authoring/count-resource/negative/README.md)
-pass14 commands at `2e1612225`: six deliberately wrong policies admit, six
-custody/privacy violations refuse, and an admitted ABI counterfeit exposes the
-selected bad public output masks. The first missing empty-input marker in five
-fixtures remains a separate failed attempt; only their signature syntax changed.
-Actual wrong-policy behavior and the positive ABI validator's countercheck remain
-unrun. Do not treat successful static admission as correct runtime behavior.
+Six admitted wrong policies additionally produce six Reference / 18 native
+streams that match independent wrong literals and differ from the correct
+answers. Both admitted ABI counterfeits are rejected by the actual positive
+validator before C. The earlier six custody/privacy refusals and fixture syntax
+failure remain separately recorded. Static admission alone is never behavior.
 
-Then qualify the control before counting the complete owner/count source task. Preserve both
-`run` and `early` and all twenty original legacy histories. Keep a fully guarded
-word-protocol diagnostic distinct from matched static nominal/refinement guarantees
-and the held-out source/whole-agent minimum 2× gate. Use actual equal setup,
-contracts, adapters and tool contexts; generated Core is not the authoring control.
+Raw evidence is in the private release's optional `count-resource` restore group.
+The complete 358-member cost archive and 29-member integration archive were
+downloaded and compared byte for byte. Public independent readers accept the
+restored positive/negative trees normally and under optimized Python without
+requiring old installed tool inodes. Use the original canonical path basis
+recorded in the summary; a wrong basis refuses. Keep generated products out of
+Git and out of the direct authoring baseline.
 
-Broader resources/SSH, R2 failure scopes, imported owners, owning sums, pending
-operations, host/span mixtures, concurrency, native refinement, performance and
-complete deployment parity remain separate gates. Default-stack Rust compilation
-remains open in #304; its earlier scalar-count replay used an explicit 16 MiB
-compiler-thread setting. Complete agent costs remain #76. This finite R1 result
-establishes none of those broader claims.
+The [frozen complete-source accounting](authoring/count-resource/accounting/RESULTS.md)
+and blind recount agree: Surface root548/549 tokens versus compact Core700/701;
+with the shared provider803/804 versus955/956. Every selected scope misses 2×.
+The client margin C−2S is negative, so repeating these clients cannot meet the
+source threshold. Root/provider/host/sidecar/SDK and qualification ledgers remain
+separate and explicit. All59 source roles and159 secondary origins were checked;
+normal/optimized preflight passes ten controls before tokenizer import.
+The 130-member raw accounting archive is downloaded and byte/mode verified.
+No matched-static-guarantee or whole-agent acceptance is inferred.
+
+Next qualify the frozen structured-For latch cases against the unchanged guarded
+compiler, then inspect the exact prospective elision. Both scalar Source files
+admit after a preserved fixture-only reserved-helper correction; no behavior
+qualification yet. Two Lean4.19/Init arithmetic lemmas have empty axiom reports,
+but actual slot/call/routing premises and native correspondence remain trusted.
+Keep captured bounds, Binding identities, scalar snapshots, every other guard
+and trap restoration. General accumulation needs its own recurrence argument.
+
+For source efficiency, prioritize larger policy-body composition and necessary
+agent context with distinct tasks and equal Core factoring. Do not rename,
+prune or hide setup to make this diagnostic win. The next measured mechanism
+must preserve ordinary causes, zero errors, custody and trap timing.
+
+Broader resources/SSH, R2, imported owners, owning sums, pending operations,
+host/span mixtures, concurrency, native refinement, performance and complete
+deployment parity remain separate gates. Default-stack Rust remains #304;
+complete agent costs remain #76. No new Cargo target was built. Core's 1.5 GiB
+Lean cache is retained for imminent work; completed owned native outputs are gone.
 
 ## Historical checkpoints
 

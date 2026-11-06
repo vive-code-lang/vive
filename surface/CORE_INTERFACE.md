@@ -652,6 +652,20 @@ Construction/projection, stored or escaping hosts, implicit inputs, generic
 provider aliases and builtin byte/word/resource mixtures remain outside this
 first bridge. [Implementation and next gate](tests/host-ordering/README.md)
 
+## Integrated Core checkpoint
+
+The ordinary main integration at `d849cd99a` preserves the callable word masks,
+`val` inputs, foreign grants and Surface custody boundary. All six Core build
+targets and the selected copied-owner/bounds checks pass. A fresh 56-history
+Surface/native O2 smoke passes across inline, shared and handwritten Core.
+[Exact scope and restored evidence](../docs/research/results/surface-count-resource/integrated-Core-summary.json)
+
+Paired draft91/contract102 documents `vive_allocation_policy` as a reserved C
+wrapper symbol for banked/copied-owner export. Choose another C symbol; the
+Core procedure name need not change. Positive/negative public export fixtures
+and full selected spec conformance pass. Core optimization facts grant no new
+Surface numeric, host-validity, resource or performance guarantee.
+
 ## Nominal variant results
 
 The normal provider query describes visible alternatives with their payload types. A Source sum binds by case name and payload, including closed generic Core types. The executable B-tree caller stores the actual replacement result and matches it later. The ticket caller keeps an owning variant across a domain guard. Its failure path settles the active resource before returning to the host. Both inline and shared exports exercise these paths. [Sources and replay](tests/libraries/variant-results/)

@@ -1,0 +1,68 @@
+{
+  "format": "surface-count-resource-complete-cost-qualification-1",
+  "status": "finite-behavior-and-informed-negative-gates-passed",
+  "source_revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "scope": "Unchanged two-export Surface module and handwritten guarded-word Core; original20 plus informed36 histories. Static nominal/refinement differences remain.",
+  "complete": {
+    "commands": 763,
+    "Reference_batches": 57,
+    "Reference_observations": 168,
+    "native_observations": 504,
+    "Source_emissions": 4,
+    "Source_maps": 4,
+    "typed_C_exports": 6,
+    "foreign_grant_denials": 12,
+    "checked_snapshots": 78,
+    "retired_binaries": 18,
+    "recovered_allocated_bytes": 12967936,
+    "retained_files": 152
+  },
+  "first_attempt": {
+    "source_revision": "be86f130f562398debb36895e351da9b62553a36",
+    "status": "stopped-on-conservative-transient-process-inspection",
+    "commands": 721,
+    "Reference_observations": 168,
+    "native_observations": 466,
+    "retired_binaries": 16,
+    "recovered_allocated_bytes": 10838016,
+    "unrun_commands": 42,
+    "correction": "Bounded four-inspection recheck with25ms pauses and output identity validation; persistent unknown/consumer/replacement still refuses deletion."
+  },
+  "informed_negative": {
+    "source_revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+    "commands": 102,
+    "Reference": 6,
+    "native": 18,
+    "wrong_vs_original_streams": 24,
+    "actual_positive_ABI_rejections": 2,
+    "ABI_counterfeit_C_exports": 0,
+    "prior_static_refusals": 6,
+    "retired_binaries": 18,
+    "recovered_allocated_bytes": 12926976
+  },
+  "independent_readers": {
+    "positive": "surface/authoring/count-resource/audit.py",
+    "negative": "surface/authoring/count-resource/negative/audit.py",
+    "checks": "Normal/optimized interpretation agrees on downloaded/restored153-file positive and42-file negative trees; original path basis required; old installed tool identities not reasserted.",
+    "positive_corruption_controls": 24
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-cost-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "members": 358,
+    "member_bytes": 23318247,
+    "archive_bytes": 1555234,
+    "download_verification": "Archive and every member byte/mode match the source inventory.",
+    "original_repository_basis": "/home/shahzad/~~/vive",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release"
+  },
+  "source_costs": "Independently recounted; every selected local2x threshold fails. See surface/authoring/count-resource/accounting/results.json.",
+  "limits": [
+    "Finite guarded-word diagnostic, not matched static nominal/refinement guarantees or minimum2x acceptance.",
+    "Scripted Reference and physical native FILE/token evidence are distinct; C/compiler/OS adapters remain trusted.",
+    "Informed boundary and negative controls are not new preimplementation holdouts.",
+    "No native theorem, broad resource support, performance, binary/deployment-size or complete-agent result."
+  ]
+}
