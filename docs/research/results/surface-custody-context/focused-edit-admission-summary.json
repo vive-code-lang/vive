@@ -1,0 +1,122 @@
+{
+  "schema": "focused-edited-Source-admission/1",
+  "status": "passed-ordinary-Source-preflight-and-verified-retention",
+  "source_revision": "9186c098cdca7a3f46d5cdc3924878eede4b121f",
+  "original_Source_packet": "46f73cb9fe27816b219243a5811e2b0827c63385",
+  "corrected_Source_packet": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+  "original_runtime_plan": "503055a340b53a8443a7edee2fee18f031f2dff4",
+  "corrected_runtime_plan": "883c45a7edcd1c9130f96296528a78725d10c8a4",
+  "per_Python_mode": {
+    "valid_versions": 12,
+    "intended_refusals": 3,
+    "outer_CLI_actors": 15
+  },
+  "refusals": [
+    {
+      "case": "E01",
+      "code": "S_TYPE",
+      "cause": "close_reader requires Reader; visible h holds Code"
+    },
+    {
+      "case": "E02",
+      "code": "S_RESOURCE",
+      "cause": "loop control must preserve entry owner custody"
+    },
+    {
+      "case": "E05",
+      "code": "S_RESOURCE",
+      "cause": "ordinary return must retain the helper input owner"
+    }
+  ],
+  "first_failure": {
+    "source_revision": "9034be50eca7b26cb7895afa6eb100e6cf8dcddb",
+    "actors_attempted": 11,
+    "valid_completed": 8,
+    "intended_refusals_completed": 2,
+    "last_actor": "E05-retained-helper-error-zero-before",
+    "observed": "S_UNSUPPORTED at line43, pub idle: prepared line32 lacks final closing brace for match relay.",
+    "repair": "Append only missing closing brace to E05 preparation; preserve53 lines and all19 expected behaviors/controls/selections. Only E05 before/after materialized blobs grow2 bytes. Original failure and packet retained.",
+    "remaining_original_actors": "unrun; no original optimized run counted"
+  },
+  "Core_build": {
+    "source_revision": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
+    "core_tree": "f25b8ddd32e7e835a79a28dd756f4694e100454e",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "exit_code": 0,
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174242080,
+        "blob": "95769430686594bd0298cf767b0be1d10a3457b2",
+        "identity": [
+          2096,
+          2393965,
+          174242080,
+          1793988581204599997,
+          1793988581208599997,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37839408,
+        "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+        "identity": [
+          2096,
+          2402778,
+          37839408,
+          1793945512937406364,
+          1793945512941406365,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 172055824,
+        "blob": "e899d0a7e4f7bf37e6b0a9fe96461cabf38cf386",
+        "identity": [
+          2096,
+          2614896,
+          172055824,
+          1793988571304600074,
+          1793988571312600074,
+          33261
+        ]
+      }
+    ],
+    "trust": "Actual successful integrated Lake build with post-build ELF identities, stat/hash guarded through Source preflight. Not reproducible-build, captured-execution or native correctness proof."
+  },
+  "retention": {
+    "group": "focused-edit-admission",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-focused-edit-admission-20261106.tar.gz",
+    "files": 161,
+    "bytes": 354485,
+    "archive_bytes": 70649,
+    "restore": "python3 scripts/artifacts.py restore focused-edit-admission --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "verification": {
+      "status": "passed-standard-restore-all-bytes-modes-and-saved-admission-inspection",
+      "files": 161,
+      "bytes": 354485,
+      "normal_valid": 12,
+      "normal_refused": 3,
+      "optimized_valid": 12,
+      "optimized_refused": 3,
+      "original_attempts": 11,
+      "original_qualified": 10,
+      "limits": "Saved-record inspection only; no fresh Source/compiler/native replay."
+    }
+  },
+  "limits": [
+    "Ordinary CLI import/pyc trust; no captured compiler-source seal. Provider queries nest Lake build work, which is not counted as separate outer actors. No generated client Core admission.",
+    "All19 histories still need actual Source/Core exports, full APIs/snapshots, Reference/native Result2 behavior/grants/retirement. Editor application remains a later separate gate.",
+    "No changed compiler acceptance rule, public default/edit authority, static-guarantee parity, whole-agent minimum2x, performance/size or native theorem."
+  ]
+}

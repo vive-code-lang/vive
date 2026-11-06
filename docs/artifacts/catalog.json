@@ -390,5 +390,15 @@
       "bytes": 147993,
       "source_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24"
     }
+  ],
+  "focused-edit-admission": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-edit-admission-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-edit-admission",
+      "bytes": 354485,
+      "source_revision": "9186c098cdca7a3f46d5cdc3924878eede4b121f",
+      "source_revision_scope": "Ordinary CLI Source admission:12 repaired valid versions and3 intended refusals per Python mode; original E05 missing-brace failure and fresh63560 Core build receipt retained. No generated client/Reference/native/editor gate."
+    }
   ]
 }
