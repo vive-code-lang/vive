@@ -30,8 +30,21 @@ def study(out, args):
         "-o", binary)
     arms = ("vive-fresh", "cpp-fresh", "rust-fresh", "vive-reused", "cpp-reused", "rust-reused")
     rows = csv.reader(run(binary, str(args.samples), str(args.calls)).splitlines())
-    return {"observations": [{"fields": int(n), "arm": arms[int(a)], "repeat": int(r),
-                              "calls": args.calls, "elapsed_ns": int(t)} for n,a,r,t in rows],
+    observations = [{"fields": int(n), "arm": arms[int(a)], "repeat": int(r),
+                     "calls": args.calls, "elapsed_ns": int(t)} for n,a,r,t in rows]
+    if args.workspace_go:
+        go = out / "workspace-go"
+        run("go", "build", "-o", go, base / "workspace.go")
+        cases = [(r["fields"], r["repeat"]) for r in observations if r["arm"] == "vive-reused"]
+        inputs = "".join(f"{n} {args.calls}\n" for n, _ in cases)
+        totals = run(go, input=inputs).splitlines()
+        for (n, repeat), line in zip(cases, totals, strict=True):
+            ns, accepted = map(int, line.split())
+            if accepted != args.calls // 4 * 3 + sum((1, 2, 0)[:args.calls % 4]):
+                raise ValueError("Go returned a different ordering decision total")
+            observations.append(dict(fields=n, arm="go-reused", repeat=repeat, calls=args.calls,
+                                     elapsed_ns=ns))
+    return {"observations": observations,
             "scope": "Every call takes a private snapshot. Reused arms each own a warmed workspace. "
                      "Forward, reverse, first-name and last-name rejections have equal weight."}
 

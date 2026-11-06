@@ -195,15 +195,22 @@ def order_plans(out, args):
     if not args.plan_drivers:
         raise ValueError("provide the two release planner examples with --plan-drivers BEFORE AFTER")
     arms = list(zip(("before", "after"), map(Path.resolve, args.plan_drivers)))
-    rows = []
-    for width, indexes, winner in ((2, 1, 0), (16, 1, 0), (16, 4, 3), (16, 32, 0), (16, 32, 31)):
-        for state in ("warm", "cold"):
+    rows, allocations = [], []
+    for width, indexes, winner in ((2, 1, 0), (16, 1, 0), (16, 4, 3), (16, 32, 0),
+                                    (16, 32, 31), (8, 0, 0), (8, 12, 6)):
+        for state in ("warm", "cold", "pair"):
+            inputs = (str(width), str(indexes), str(winner), state, str(args.calls))
+            if args.plan_allocation_drivers:
+                for (name, _), driver in zip(arms, args.plan_allocation_drivers):
+                    count, size = map(int, run(driver.resolve(), *inputs).split())
+                    allocations.append(dict(fields=width, indexes=indexes, winner=winner, state=state,
+                                            arm=name, calls=args.calls, allocations=count, bytes=size))
             for repeat in range(args.samples):
                 for name, driver in (arms if repeat % 2 == 0 else reversed(arms)):
-                    ns = run(driver, str(width), str(indexes), str(winner), state, str(args.calls))
+                    ns = run(driver, *inputs)
                     rows.append(dict(fields=width, indexes=indexes, winner=winner, state=state,
                                      repeat=repeat, arm=name, calls=args.calls, elapsed_ns=int(ns)))
-    return {"observations": rows,
-            "scope": "Full plan_with_index_info on a prepared Select. Cold includes schema cloning "
-                     "and Planner construction for every call. Warm reuses the planner."}
+    return {"observations": rows, "allocation_observations": allocations,
+            "scope": "Warm reuses a planner after two untimed requests. Cold and pair include schema "
+                     "cloning, construction, and one or two plans per measured iteration."}
 
