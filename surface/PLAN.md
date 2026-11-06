@@ -64,7 +64,8 @@ policies and both actual ABI counterchecks also pass their separate gates.
 The first incomplete cleanup attempt remains separate. Freeze the whole-file
 accounting inventory before counting, charge shared setup symmetrically and
 report SDK and qualification infrastructure separately. Then investigate
-general structured-loop latch facts in shadow mode: retain the guard while
+general [structured-loop latch facts](tests/count-iteration/latch/RESEARCH.md)
+in shadow mode: retain the guard while
 checking actual index/bound identities, isolated call snapshots and continuing
 routes. Accumulator bounds require a separate recurrence argument. No wider
 numeric admission or token/performance acceptance follows.

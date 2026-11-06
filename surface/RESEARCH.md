@@ -37,6 +37,14 @@ These are retained results, not new runs performed by this documentation consoli
 
 ## How to resume
 
+The [structured-latch review](tests/count-iteration/latch/RESEARCH.md) identifies
+one local construction fact before considering a general range engine. Two
+Lean 4.19/Init arithmetic lemmas check with empty axiom footprints; the frontend
+premises and native correspondence remain trusted/unproved. Independent scalar,
+real Core writeback and refusal fixtures are frozen before guard changes.
+The compiler still emits its latch guard. Recurrence elimination, wider domains,
+performance and whole-agent acceptance are separate work.
+
 Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult the relevant decision IDs and retrieve only the source sections needed. Keep the original requirement/finding IDs in tests, design changes and measurement reports. Update implementation and evidence status independently; document unrun or unsupported behavior explicitly.
 
 Jeff's recovered design synthesis at [20-vive-2-design.md](../docs/vive/20-vive-2-design.md) is published and reviewed. [FEATURES.md](FEATURES.md) tracks 38 extracted entries from its seven substantive sections, plus four current/retained owner directions. [SYNTAX.md](SYNTAX.md) records how its interface and compositional-value ideas inform the next candidate. This does not silently freeze its sketches as production grammar or import the earlier Rust/LLVM compiler.
