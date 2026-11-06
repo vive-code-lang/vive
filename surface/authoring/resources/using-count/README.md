@@ -1,0 +1,52 @@
+# Explicit cleanup policies in a counted reader
+
+These two new informed clients use existing S-OWNER-012/R2 syntax: one marked
+acquisition outside the loops, explicit keep/replace on ordinary failure, and an
+explicit consuming close on success. No new grammar, import facade or runtime
+root is proposed. **Admission and behavior are unrun at source freeze.**
+
+Both retain all five domains, three typed bindings, trap finalizer, exact
+shadow/count/continue algorithm, public idle control and real private relay.
+The policies differ only in the selected word. Compare replace with compact
+handwritten Core E03-before and keep with E03-after at `c3536d893`; keep their
+settle/unwind helpers and legitimate constant folding. Generated Core is no
+handwritten baseline.
+
+| Complete source frame | Replace cl100k/o200k | Keep cl100k/o200k |
+| --- | ---: | ---: |
+| Source program | 245 / 246 | 245 / 246 |
+| Matched Core program | 434 / 434 | 460 / 460 |
+| Source + provider | 500 / 501 | 500 / 501 |
+| Core + provider | 689 / 689 | 715 / 715 |
+
+The preliminary offline screen uses tiktoken0.12.0, ordinary text tokens, and
+exact program bytes plus one LF plus the unchanged provider. Components are
+not added after tokenization. All ratios still miss 0.50: this is less authored
+source, not a qualified token-efficiency win or actual model usage. Teaching,
+context, SDK/observer, failures and repairs remain separate task costs.
+
+## Freeze the outcomes before execution
+
+[cases.json](cases.json) copies independent existing literals, never observations
+from these programs. It keeps seven histories for each policy: zero trips,
+shadow/continue and two reads, primary Err0 versus closeErr9, malformed byte,
+selected Done1, ignored-but-selected Code64 and pending malformed-read cleanup.
+Keep must preserve Err0 without skipping payload guards. A consuming close
+removes its handler before later payload traps; no second close is permitted.
+Reference is scripted; native validation must retain real FILE/token identity,
+ordered events, exact custody and unchanged trap output sentinels.
+
+Use the unchanged 7a9 provider and normal compiled-query route. The proposed
+shape is already present in the qualified
+[count/scope worker](../../../tests/resources/count-iteration/scopes/worker.vive.in).
+First check full/selected API and actual Source→Core admission; then exercise
+these literal histories with the existing Result2 observer/transport. Preserve
+first failures and exact source/tool revisions. No old b10 facts, statement
+ordinals, Source53 line count or receipt becomes evidence about these new bytes.
+
+E04's close-before-narrowing edit, E06 acquisition-error remapping, and lossless
+Both cannot be silently replaced with either policy. Imported marked owners,
+pending/SSH/retry duties, active-loop acquisition and retained-error finalizers
+remain outside this bounded comparison. Static Core nominal/refinement/original-
+owner gaps remain explicit. No compile-speed, native theorem, deployment or
+minimum 2× whole-agent result follows from a source recount.

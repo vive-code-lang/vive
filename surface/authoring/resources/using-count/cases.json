@@ -1,0 +1,239 @@
+{
+  "schema": "existing-failure-binding-counted-reader/1",
+  "status": "independent-expectations-frozen;language-admission-and-execution-unrun",
+  "Source_basis": {
+    "git": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+    "path": "surface/tests/context/custody/oracle.json",
+    "blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f"
+  },
+  "original_histories": {
+    "git": "5802fd4c3cc054ea6265c3473a2c4b8ae74d0192",
+    "path": "surface/tests/context/custody/native-smoke.json",
+    "blob": "368da9f6dd14320287b2373fb847868c798b7b2a"
+  },
+  "policy_histories": {
+    "git": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+    "path": "surface/tests/context/focused-edits/cases.json",
+    "blob": "1fa1e9faa0b865c57f7440c22649c31ccf6c75df"
+  },
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+  },
+  "controls_default": {
+    "bytes": [
+      2,
+      3,
+      5
+    ],
+    "open_refused": false,
+    "open_code": 0,
+    "read_error_at": 0,
+    "read_code": 0,
+    "close_refused": false,
+    "close_code": 0
+  },
+  "cases": [
+    {
+      "id": "zero",
+      "limit": 0,
+      "control_changes": {},
+      "replace": [
+        "Ok",
+        0
+      ],
+      "keep": [
+        "Ok",
+        0
+      ],
+      "events": [
+        "open:ok",
+        "close:ok"
+      ],
+      "custody": [
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "origin": "Original M01"
+    },
+    {
+      "id": "shadow-and-two-reads",
+      "limit": 3,
+      "control_changes": {},
+      "replace": [
+        "Ok",
+        5
+      ],
+      "keep": [
+        "Ok",
+        5
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "read:ok:3",
+        "close:ok"
+      ],
+      "custody": [
+        1,
+        2,
+        1,
+        1,
+        0
+      ],
+      "origin": "Original M02"
+    },
+    {
+      "id": "primary-zero-close-nine",
+      "limit": 2,
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "replace": [
+        "Err",
+        9
+      ],
+      "keep": [
+        "Err",
+        0
+      ],
+      "events": [
+        "open:ok",
+        "read:err:0",
+        "close:err:9"
+      ],
+      "custody": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "origin": "Original M03 for replace; E03-primary-zero-over-close-nine after for keep"
+    },
+    {
+      "id": "malformed-byte-pending-cleanup",
+      "limit": 2,
+      "control_changes": {
+        "bytes": [
+          64
+        ],
+        "close_refused": true,
+        "close_code": 64
+      },
+      "replace": [
+        "Trap"
+      ],
+      "keep": [
+        "Trap"
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:64",
+        "close:err:64"
+      ],
+      "custody": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "origin": "Original M04"
+    },
+    {
+      "id": "selected-Done-one",
+      "limit": 2,
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_code": 1
+      },
+      "replace": [
+        "Trap"
+      ],
+      "keep": [
+        "Trap"
+      ],
+      "events": [
+        "open:ok",
+        "read:err:0",
+        "close:ok"
+      ],
+      "custody": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "origin": "E03-selected-Done1"
+    },
+    {
+      "id": "selected-Code-64-even-ignored",
+      "limit": 2,
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "replace": [
+        "Trap"
+      ],
+      "keep": [
+        "Trap"
+      ],
+      "events": [
+        "open:ok",
+        "read:err:0",
+        "close:err:64"
+      ],
+      "custody": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "origin": "E03-selected-Code64-even-ignored"
+    },
+    {
+      "id": "malformed-primary-pending-cleanup",
+      "limit": 2,
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 64,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "replace": [
+        "Trap"
+      ],
+      "keep": [
+        "Trap"
+      ],
+      "events": [
+        "open:ok",
+        "read:err:64",
+        "close:err:64"
+      ],
+      "custody": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "origin": "E03-malformed-read-cleanup-discard"
+    }
+  ],
+  "limits": "Two informed clients using existing S-OWNER-012/R2. No new syntax/default; do not reuse old facts ordinals or claim static Core parity/whole-agent result. E04/E06/Both remapping excluded."
+}

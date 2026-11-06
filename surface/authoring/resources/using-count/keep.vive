@@ -1,0 +1,36 @@
+module custody_context;
+domain Count = 0..3;
+domain Byte = 0..63;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+pub run(limit:Count) -> Result[Total,Code] {
+  using keep h := open_reader();
+  total:Total := 0;
+  for i in 0..limit {
+    if i == 0 {
+      h:Code := 0;
+      total = Total(h);
+      continue;
+    }
+    v := read_reader(h)?;
+    total = total + Total(v);
+  }
+  done := close_reader(h)?;
+  return Ok(total);
+}
+pub idle(limit:Count) -> Result[Total,Code] {
+  for i in 0..limit {
+    while false {
+      continue;
+    }
+  }
+  return Ok(0);
+}
+relay(edit h:Reader) -> Result[Total,Code] {
+  return Ok(0);
+}
