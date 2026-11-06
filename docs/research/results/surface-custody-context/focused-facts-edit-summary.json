@@ -1,0 +1,87 @@
+{
+  "schema": "focused-facts-edit-summary/1",
+  "status": "passed-bounded-facts-edit-integration-and-retention",
+  "source_revision": "b204a11ff2adc376070204861ae0463a942cfa23",
+  "receiver_revision": "57b9e3a6d967568ac0736265fa1767664ebb3e80",
+  "receiver_approval": "85e90da30a4a12fb72acec805693ad1e9401aebf",
+  "ordinary_build_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "actual_ordinary_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "contract_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+  "manual_oracle_revision": "b10c8283c99bcb169a96b2d6ada0830b2fb67a27",
+  "per_mode": {
+    "outer_actors": 26,
+    "fresh_worker_captures": 12,
+    "actual_CLI_inspect_apply_pairs": 6,
+    "current_provider_snapshots": 2,
+    "expanded_and_focused_paths": 24,
+    "publications_with_reopened_histories": 12,
+    "local_association_refusals": 2
+  },
+  "W_bytes": {
+    "normal": [
+      8376,
+      10224
+    ],
+    "optimized": [
+      8403,
+      10272
+    ],
+    "original_full_frame_limit": 16384
+  },
+  "first_producer_failure": null,
+  "association_controls": [
+    {
+      "label": "old-E05-history-as-after",
+      "reason": "source-association"
+    },
+    {
+      "label": "E01-after-W-with-before-request",
+      "reason": "request-association"
+    }
+  ],
+  "controls_scope": "Each local offering follows unchanged fresh-after admission; zero additional workers/publications/successful references. Old E05 selected facts are equal but Source association differs.",
+  "current_Core_intake": {
+    "build_seconds": 19.1357,
+    "smoke_actors": 10,
+    "proof_public_theorems": 9906,
+    "proof_axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "scope": "Actual ab2 three-tool/Vive library build and axiom audit plus complete Reader/edited E04 Source smoke. First smoke output-directory setup failure occurred before targets and is retained; fresh02 passes. Earlier8563 host/text/protocol checks retain their own pins."
+  },
+  "retention": {
+    "group": "focused-facts-edit",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "assets": [
+      {
+        "asset": "surface-focused-facts-edit-20261106.tar.gz",
+        "files": 437,
+        "bytes": 38518378,
+        "archive_bytes": 2033383
+      },
+      {
+        "asset": "surface-focused-facts-edit-verification-20261106.tar.gz",
+        "files": 7,
+        "bytes": 151648,
+        "archive_bytes": 24827
+      }
+    ],
+    "restore": "python3 scripts/artifacts.py restore focused-facts-edit --from release",
+    "primary_verification": "Every437 regular member byte/mode matches standard restore. Bounded saved inspection passes both modes: manual complete facts, retained dependency expectations, streams/W/R relationships, final catalogs, physical Source transitions and local control records.",
+    "first_inspector_failure": "All437 member checks passed; JSON serialization of sets failed in inventory comparison. Original reader/result retained; direct set equality fixes inspector only. Producer/source/oracle unchanged."
+  },
+  "limits": [
+    "These are informed maintenance fixtures; no held-out or whole-agent minimum2x result.",
+    "No language syntax/default, compiler or Core ABI changed; paired contracts remain unchanged.",
+    "No fresh client/native replay. Runtime bc47/63560 and captured query540 remain separately retained historical prerequisites.",
+    "Context revision, provider-bound edit revision and captured dependency observation remain distinct. Historical publication grants no freshness/public basis/edit authority.",
+    "Saved inspection checks retained dependency expectations, not independent dependency derivation; codec decoding was checked by the producer, not repeated by this inspector.",
+    "Historical Python/Lake/query tool stat maps and per-control catalog pre/post stat tuples were checked by the approved producer but not serialized; final catalogs, tool build objects and Source transitions remain inspectable.",
+    "Core static nominal/refinement/exact-owner parity, general resources/concurrency, native refinement and complete deployment claims remain open."
+  ],
+  "next": "Freeze and meter complete bounded agent edit tasks against equally focused/factored Core; charge all teaching/context/retrieval/verification/failures/repairs and preserve negative outcomes.",
+  "cleanup": "No Cargo/Rust/native outputs created by these facts runs. Keep actual Core Lake cache and historical query ELF for imminent grading; verified archive staging remains until its last consumer."
+}
