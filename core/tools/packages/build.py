@@ -59,7 +59,9 @@ def build(args, packages, store, work):
     native_config = [cc, stamp(cc), flags, platform.system(), platform.machine(),
                      os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
                      file_stamps(sorted((CORE / "runtime").glob("*.h")))]
-    plan_base = [compiler_id, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile]
+    index = images.call_index(packages) if args.action == "pack" else None
+    archive_workers = index.archive_workers() if index else []
+    plan_base = [compiler_id, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers]
     output_key = encode([root.key, native_config, args.kind, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
@@ -76,7 +78,11 @@ def build(args, packages, store, work):
     if valid_plan:
         plan = store.json("link-plan", plan_key)
     else:
-        req = dict(packages=images.link_inputs(packages, [e["name"] for e in exports]), exports=exports, trusted=root.trusted, optimize=args.profile=="release")
+        index = index or images.call_index(packages)
+        needed = index.reachable(e["name"] for e in exports)
+        req = dict(packages=images.link_inputs(packages, needed), exports=exports,
+                   trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
+                   objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
         dest = work / "plan.json"
         execute([compiler, "plan", write(work / "link-request", req), dest])
         result = json.loads(dest.read_bytes())

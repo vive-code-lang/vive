@@ -238,5 +238,14 @@
       "bytes": 43302,
       "source_revision": "a806eb03222b42cddf835edb189e29bb28eeaadc"
     }
+  ],
+  "core-private-helpers-m5": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-private-helpers-m5-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-packages",
+      "bytes": 124237,
+      "source_revision": "c1a0df675290ca71c4316ddfd4e8d7f04114d58b"
+    }
   ]
 }

@@ -1,5 +1,6 @@
 """Measure which native call boundaries cost time in the separate-package readers."""
 import argparse
+import ctypes
 from itertools import combinations
 import json
 import os
@@ -9,8 +10,11 @@ import random
 import re
 import shutil
 from statistics import median
+import struct
 import subprocess
 import sys
+import tempfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from benchmarks.studies.core.compiler_exports.packages import FIXTURE, READERS, ROOT, whole_library
@@ -19,12 +23,18 @@ HERE = Path(__file__).resolve().parent
 RANKER = ROOT/"ports/defradb/index_ranker/rank.vive"
 
 
+def build(cc, project, cache, library, *flags, toolchain=(ROOT/"vive", None)):
+    driver, compiler = toolchain
+    env = dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)) if compiler else None
+    return json.loads(subprocess.check_output([driver, "package", "build", project, "--cc", cc,
+                                               "--cache", cache, "-o", library, *flags], env=env))
+
+
 def package_builds(cc, project, work):
     libraries = {}
     for arm, flags in (("separate", []), ("thin", ["--thinlto"])):
         library = work/(arm+".so")
-        subprocess.run([ROOT/"vive", "package", "build", project, "--cc", cc, "--cache", work/"cache",
-                        "--emit-dir", work/arm, "-o", library, *flags], stdout=subprocess.DEVNULL, check=True)
+        build(cc, project, work/"cache", library, "--emit-dir", work/arm, *flags)
         libraries[arm] = library
     return libraries
 
@@ -110,11 +120,14 @@ def reader_builds(cc, work):
     return libs
 
 
-def ranker_builds(cc, work):
+def ranker_project(work):
     work.mkdir(exist_ok=True)
     shutil.copyfile(RANKER, work/"rank.vive")
     (work/"vive.toml").write_text('[package]\nname="ranker"\nversion="1"\nsources=["rank.vive"]\n'
                                   '[exports]\nrank_select="vive_rank_select"\n')
+
+
+def ranker_builds(cc, work):
     libs = package_builds(cc, work, work)
     libs["monolithic"] = whole_library(cc, work, [RANKER], {"rank_select": "vive_rank_select"})
     units, imports, flags = object_inputs(work, ["vive_rank_select"])
@@ -127,6 +140,74 @@ def ranker_builds(cc, work):
              for k, src in units.items()}
     libs["local"] = build_groups(cc, work, "local", local, edges, flags)
     return libs
+
+
+def revision_tools(work, revision, binary):
+    # Pair each package compiler with its own shipping CLI, cache driver and headers.
+    before = work/"before-driver"
+    before.mkdir(exist_ok=True)
+    with tempfile.TemporaryFile() as archive:
+        subprocess.run(["git", "-C", ROOT, "archive", revision, "vive", "core/tools/packages", "core/runtime"],
+                       stdout=archive, check=True)
+        archive.seek(0)
+        subprocess.run(["tar", "-xf", "-", "-C", before], stdin=archive, check=True)
+    return {"before": (before/"vive", Path(binary).resolve()), "after": (ROOT/"vive", None)}
+
+
+def revision_builds(cc, project, work, toolchains):
+    libraries = {}
+    for arm, tools in toolchains.items():
+        library = work/(arm+".so")
+        build(cc, project, work/(arm+"-cache"), library, "--emit-dir", work/arm, toolchain=tools)
+        libraries[arm] = library
+    return libraries
+
+
+def bonus_winner(library):
+    # Both indexes qualify. Their first fields match equality and membership
+    # respectively, so crossing the membership weight of four changes the winner.
+    indexes = b"".join(struct.pack("<BQQQ", 0, 0, 8, field) for field in (3, 7))
+    conditions = struct.pack("<QBBQBB", 3, 1, 0, 7, 7, 0)
+    word = ctypes.c_uint64
+    with tempfile.TemporaryDirectory(dir=library.parent) as temp:
+        # Load each freshly linked image even while the previous one is mapped.
+        path = Path(temp)/library.name
+        shutil.copyfile(library, path)
+        rank = ctypes.CDLL(str(path)).vive_rank_select
+        rank.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t,
+                         ctypes.POINTER(word), ctypes.POINTER(word)]
+        rank.restype = ctypes.c_bool
+        winner, wide = word(), word()
+        if not rank(indexes, len(indexes), conditions, len(conditions), ctypes.byref(winner), ctypes.byref(wide)) or wide.value:
+            raise ValueError("ranker refused the helper-edit witness or reported a wide prefix")
+        return winner.value
+
+
+def rebuild_samples(cc, work, toolchains, args):
+    source = work/"rank.vive"
+    original = source.read_text()
+    edited = original.replace("eq_set: set equality 5", "eq_set: set equality 3")
+    rows = []
+    changed = False
+    for seed in args.seeds:
+        rng = random.Random(seed)
+        for block in range(args.blocks):
+            changed = not changed
+            source.write_text(edited if changed else original)
+            for arm in rng.sample(list(toolchains), len(toolchains)):
+                library = work/(arm+"-edited.so")
+                start = time.perf_counter_ns()
+                stats = build(cc, work, work/(arm+"-cache"), library, toolchain=toolchains[arm])
+                wall_ms = (time.perf_counter_ns() - start)/1e6
+                winner = bonus_winner(library)
+                if winner != (2 if changed else 1) or not stats["linked"]:
+                    raise ValueError(f"{arm} failed to rebuild the edited bonus, winner {winner}")
+                rows.append(dict(seed=seed, block=block, arm=arm, wall_ms=wall_ms, winner=winner,
+                                 driver_ms=stats["seconds"]*1000, check_ms=stats["check_seconds"]*1000,
+                                 checked=stats["checked"], objects=stats["objects"]))
+    if changed:
+        source.write_text(original)
+    return rows
 
 
 def disassemble(library):
@@ -142,12 +223,21 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[17, 53])
     parser.add_argument("--calls", type=int, default=4000000, help="reads per sample")
     parser.add_argument("--decisions", type=int, default=60000, help="ranker decisions per sample")
+    parser.add_argument("--compare", nargs=2, metavar=("BEFORE_REV", "BEFORE_PACKAGE_CORE"),
+                        help="compare two ordinary release builds and time edits to a private ranker helper")
     args = parser.parse_args()
     cc, cxx = os.getenv("CC", "clang"), os.getenv("CXX", "clang++")
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    readers = reader_builds(cc, work)
-    rankers = ranker_builds(cc, work/"ranker")
+    rank_work = work/"ranker"
+    ranker_project(rank_work)
+    if args.compare:
+        toolchains = revision_tools(work, *args.compare)
+        readers = revision_builds(cc, FIXTURE/"application", work, toolchains)
+        rankers = revision_builds(cc, rank_work, rank_work, toolchains)
+    else:
+        readers = reader_builds(cc, work)
+        rankers = ranker_builds(cc, rank_work)
     for lib in [*readers.values(), *rankers.values()]:
         disassemble(lib)
     dl = [] if sys.platform == "darwin" else ["-ldl"]
@@ -179,6 +269,11 @@ def main():
                   cxx=subprocess.check_output([cxx, "--version"], text=True).splitlines()[0],
                   deployment_target=os.getenv("MACOSX_DEPLOYMENT_TARGET"), calls=args.calls, decisions=args.decisions,
                   blocks=args.blocks, seeds=args.seeds, samples=samples)
+    if args.compare:
+        result["before_revision"] = args.compare[0]
+        result["rebuilds"] = rebuild_samples(cc, rank_work, toolchains, args)
+        print("helper edit ms", {arm: round(median(r["wall_ms"] for r in result["rebuilds"] if r["arm"]==arm), 2)
+                                 for arm in toolchains})
     (work/"samples.json").write_text(json.dumps(result, indent=2)+"\n")
     for workload in dict.fromkeys(r["workload"] for r in samples):
         times = {}

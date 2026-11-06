@@ -6,6 +6,47 @@ from threading import Lock
 from manifest import encode
 
 
+class CallIndex:
+    def __init__(self, headers):
+        self.calls, self.methods = {}, {}
+        self.private, self.templates = set(), set()
+        for header in headers:
+            for m in header["members"]:
+                decl = m["signature"]
+                n = decl["name"]
+                self.calls[n] = m["calls"]
+                if decl["isPrivate"]:
+                    self.private.add(n)
+                if decl["params"]:
+                    self.templates.add(n)
+            for n, row in header["methods"]:
+                self.methods.setdefault(n, []).extend(target for _, target in row["targets"])
+            for n, edit in header["residents"]:
+                self.calls[n] = [*self.calls.get(n, []), edit["target"]]
+
+    def reachable(self, roots):
+        pending = list(roots)
+        needed = set()
+        while pending:
+            name = pending.pop()
+            if name not in needed:
+                needed.add(name)
+                pending.extend(self.calls.get(name, []))
+                pending.extend(self.methods.get(name, []))
+        return needed
+
+    def archive_workers(self):
+        # Archives can reach different roots of the same dependency. Decide
+        # placement from its complete producer index before slicing the graph.
+        callers = {}
+        separate = {target for targets in self.methods.values() for target in targets}
+        for name, callees in self.calls.items():
+            for n in callees:
+                if n != name and (name in self.templates or callers.setdefault(n, name) != name):
+                    separate.add(n)
+        return sorted(self.private & separate)
+
+
 class Images:
     def __init__(self, store, work):
         self.store = store
@@ -60,28 +101,14 @@ class Images:
                 self.paths[key] = str(path)
             return self.paths[key]
 
-    def link_inputs(self, packages, roots):
-        calls, methods = {}, {}
-        for p in packages:
-            header = self.header(p)
-            for m in header["members"]:
-                calls[m["signature"]["name"]] = m["calls"]
-            for n, row in header["methods"]:
-                methods.setdefault(n, []).extend(target for _, target in row["targets"])
-            for n, edit in header["residents"]:
-                calls[n] = [*calls.get(n, []), edit["target"]]
-        pending = list(roots)
-        needed = set()
-        while pending:
-            name = pending.pop()
-            if name in needed:
-                continue
-            needed.add(name)
-            pending.extend(calls.get(name, []))
-            pending.extend(methods.get(name, []))
+    def call_index(self, packages):
+        return CallIndex(self.header(pkg) for pkg in packages)
+
+    def link_inputs(self, packages, needed):
         paths = []
         for i, pkg in enumerate(packages):
             path = self.work / f"link-{i}.json"
             path.write_text(encode(self.unit(pkg, names=needed)))
             paths.append(str(path))
         return paths
+

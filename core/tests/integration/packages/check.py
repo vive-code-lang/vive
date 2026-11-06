@@ -195,6 +195,72 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def helper_objects(work):
+    src, cache = work/"helpers", work/"helper-cache"
+    shutil.copytree(HERE/"helpers", src)
+    exports = '[exports]\ncompute="vive_compute"\nother="vive_other"\n'
+    (src/"vive.toml").write_text('[package]\nname="helpers"\nversion="1"\n' + exports)
+    source = src/"lib.vive"
+    archive = work/"helpers.vpkg"
+    invoke(src, cache, "pack", "-o", archive)
+    with ZipFile(archive) as ar:
+        members = {m["signature"]["name"].split("@")[0]: m for m in json.loads(ar.read("interface.json"))["members"]}
+        symbol = {n: m["abi"]["symbol"] for n, m in members.items()}
+        assert set(json.loads(ar.read("package.json"))["objects"]) == {symbol["compute"], symbol["other"]}
+
+    def observe(project, stage, expected, build_cache=cache):
+        path = work/(stage+".so")
+        stats = invoke(project, build_cache, "build", "-o", path)
+        lib = ctypes.CDLL(str(path))
+        word = ctypes.c_uint64
+        for name, want in zip(("vive_compute", "vive_other"), expected):
+            proc = getattr(lib, name)
+            proc.argtypes, proc.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+            out = word()
+            assert proc(7, ctypes.byref(out)) and out.value == want
+        return set(stats["objects"])
+
+    def wrapper_package(name, targets):
+        pkg = work/name
+        pkg.mkdir()
+        (pkg/"vive.toml").write_text(f'[package]\nname="{name}"\nversion="1"\n[dependencies]\nhelpers={{path="../helpers"}}\n')
+        (pkg/"lib.vive").write_text("".join(f"proc {name}_{t} in n:word out?:word ok = out err =\n"
+                                           f"  call {t} n out ?\n  return ok\nend\n" for t in targets))
+        return pkg
+
+    observe(src, "one-caller", (9, 17))
+    source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
+    assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    one = wrapper_package("single", ["compute"])
+    invoke(one, cache, "pack", "-o", work/"single.vpkg")
+    source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))
+    assert symbol["bump"] in observe(src, "two-callers", (11, 9))
+
+    # The edit to other also changes placement for a distributor that only
+    # reaches compute. Both archives must agree on their common native object.
+    both = wrapper_package("pair", ["compute", "other"])
+    for pkg in (one, both):
+        invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
+    diamond = work/"helper-diamond"
+    diamond.mkdir()
+    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\nsources=[]\n[dependencies]\n'
+                                     'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
+                                     '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
+    observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
+
+    source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
+    assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
+
+    # The object for other still calls bump when only compute and its helpers
+    # have checked bodies in this consumer.
+    invoke(src, cache, "pack", "-o", archive, "--body", "compute", "--body", members["bump"]["signature"]["name"])
+    consumer = work/"helper-consumer"
+    consumer.mkdir()
+    (consumer/"vive.toml").write_text('[package]\nname="consumer"\nversion="1"\nsources=[]\n'
+                                      '[dependencies]\nhelpers={artifact="../helpers.vpkg"}\n' + exports)
+    assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         suite(Path(directory))
@@ -203,4 +269,5 @@ if __name__ == "__main__":
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))
+        helper_objects(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")
