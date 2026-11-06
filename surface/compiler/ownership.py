@@ -3,13 +3,23 @@ from .core_calls import OwnerCall, TransitionCall, VariantCall
 from .model import ResultType, fail
 
 
-def check_ownership(checked, *, failure_site=None):
+def check_ownership(checked, *, failure_site=None, entry_observer=None):
     """Check ordinary custody, optionally recording eligible experimental exits.
 
     The private planner may acknowledge a failure exit for later expansion. It
     must then re-type and re-check the complete expanded program without this
     callback; the normal Checked constructor never supplies it.
+
+    An internal statement-entry observer may replay an already completed normal
+    check. It cannot observe the planner's prospective failure acknowledgements.
+    Observers are read-only consumers; their collected data must be discarded
+    unless the entire ordinary walk returns successfully.
     """
+    if entry_observer is not None:
+        if failure_site is not None:
+            raise ValueError('custody observation cannot use prospective failure exits')
+        if getattr(checked, '_ownership_validated', False) is not True:
+            raise ValueError('custody observation requires complete normal admission')
     # Live obligations are ordered by acquisition. Consuming only the last
     # entry preserves the existing nested trap-cleanup continuations.
     acquiring = {name for name, plan in checked.externals.items()
@@ -80,8 +90,10 @@ def check_ownership(checked, *, failure_site=None):
             error('continuing branches disagree about owner custody', node)
         return continuing[0]
 
-    def statements(nodes, live, loop_entry=None):
+    def statements(nodes, live, loop_entry=None, loop_node=None):
         for node in nodes:
+            if entry_observer is not None:
+                entry_observer(fn, node, live, expected_exit, loop_node, loop_entry)
             if node.kind in ('bind', 'assign', 'return'):
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
@@ -100,7 +112,7 @@ def check_ownership(checked, *, failure_site=None):
                     return None
             elif node.kind == 'if':
                 live = expression(node.children[0], live, loop_entry)
-                live = join([statements(branch, live, loop_entry) for branch in node.children[1:]], node)
+                live = join([statements(branch, live, loop_entry, loop_node) for branch in node.children[1:]], node)
                 if live is None:
                     return None
             elif node.kind in ('match', 'owner_match', 'transition_match'):
@@ -125,7 +137,7 @@ def check_ownership(checked, *, failure_site=None):
                     owners = tuple(b for b in arm.binding if b is not None and b.type.root().name in checked.resources)
                     if acquire or transition or variant:
                         arm_live += owners
-                    state = statements(arm.children, arm_live, loop_entry)
+                    state = statements(arm.children, arm_live, loop_entry, loop_node)
                     if state is not None and any(b in state for b in owners):
                         error('owner must be consumed before leaving its acquisition arm', arm)
                     states.append(state)
@@ -135,7 +147,7 @@ def check_ownership(checked, *, failure_site=None):
             elif node.kind == 'while':
                 if expression(node.children[0], live, live) != live:
                     error('loop condition must preserve entry owner custody', node)
-                after = statements(node.children[1], live, live)
+                after = statements(node.children[1], live, live, node)
                 if after is not None and after != live:
                     error('loop back edge must preserve entry owner custody', node)
             elif node.kind == 'for':
@@ -143,7 +155,7 @@ def check_ownership(checked, *, failure_site=None):
                 # empty tuple is still an active enclosing loop, unlike None.
                 if expression(node.children[0], live, loop_entry) != live:
                     error('count endpoint must preserve entry owner custody', node)
-                after = statements(node.children[1], live, live)
+                after = statements(node.children[1], live, live, node)
                 if after is not None and after != live:
                     error('count back edge must preserve entry owner custody', node)
             elif node.kind in ('break', 'continue'):

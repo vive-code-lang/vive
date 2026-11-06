@@ -45,6 +45,12 @@ count preheaders, tree aliases and invalid selections normally and under
 optimized Python. Its input must already have complete normal admission.
 The tests use explicit synthetic Reader metadata; they run no Core query.
 
+The selected collector adds nine Source-only groups covering all 11 literal
+entry states, normal-admission gates, prospective-callback exclusion, exact
+shadow identity, budgets, a later custody failure and ambiguous marked origins.
+These pass normally and under optimized Python alongside 37 existing resource
+and scope groups. Full regression and public tooling remain separate gates.
+
 Both language references were reviewed against VC-004, VC-018 and VC-019.
 This internal observation work changes no grammar, admission permission,
 custody semantics, ABI, public context response or revision definition. Core's

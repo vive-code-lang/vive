@@ -18,6 +18,35 @@ published baseline, and read `.local/LOCAL_AGENTS.md` when present.
 5. Save focused Conventional Commits, reconcile main, push and verify its board
    receipt. Continue the next authorized slice after publication.
 
+## Active: one selected custody entry
+
+The independent [custody-site packet](tests/context/custody/README.md) is frozen
+at `ee961c252`: 35 proposed scenarios and one hand-authored 53-line source.
+The authored index at `f06a03bc0` maps function/Binding/statement ordinals and
+spans to actual checked objects without relying on container order or names.
+
+The internal selected collector now replays the complete ordinary ownership
+walk after normal type/custody admission. It retains only one selected entry,
+including exact live/return/nearest-loop obligations and same-name shadows.
+No-loop and active empty-loop states stay distinct; a retained helper has no
+caller-owned finalization authority. A failure anywhere discards observations,
+and the planner's prospective failure callback is forbidden. Generated scope
+origins conservatively remain unavailable.
+
+Fifteen focused groups (six identity, nine collection) and 37 existing resource/
+scope groups pass normally and under optimized Python. Their provider metadata
+is explicit synthetic input; no Core query or native program ran. Full Python
+regression is next. There is no public context response, freshness token or edit
+precondition yet, and `core_admission` stays `not-run`.
+
+Next qualify the collector and preserve the current default replies. A separate
+basis review compares conservative checkout binding with an installed compiler
+bundle/query artifact: the latter can name actual immutable executable inputs
+without rereading unrelated mutable sources. Loader/query seals, full interface
+freshness, budgets and actual Source→Core→native edit tests precede public use.
+No efficiency gain is claimed. Explicit lossless ordinary-exit mapping remains
+a separate candidate against the existing factored Source/Core controls.
+
 ## Current: bounded count and failure scopes qualify
 
 The R2 development frontend composes existing `using keep`/`replace` scopes with

@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "bounded-count-scope-and-package-Core-qualified-ready-to-publish",
-    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Relocated receipt reader/seven corruptions, paired reader16, guide18 and atlas545/96283 checks pass. Publication remains next. No new token, performance, size or proof claim.",
+    "status": "selected-custody-collector-focused-controls-passed-full-regression-next",
+    "summary": "Published R2 and package-Core integration at8d73; issue306 closed. Independent custody-site oracle35 is frozen at ee961 and authored index f06 is implemented. Internal selected-entry collector passes15 new and37 existing focused groups normally/-O. Full regression, source/bundle/query-bound public facts and edited-client runtime gates remain next. No token/performance/size/proof gain.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,13 +556,13 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Publish the small tested commits on main and verify the mandatory push receipt; preserve incoming benchmark-only history and both evidence catalogs.",
-      "Publish the small tested commits on main and verify the mandatory message-board push receipt. Keep issue306 evidence and next steps resumable.",
-      "Continue the explicit lossless ordinary-exit and bounded custody/exit-context experiments with independent contracts, equal Core factoring and failure-inclusive costs; minimum2x remains open."
+      "Run full Python regression on the stable internal-collector candidate, preserving first failures and exact Source pins.",
+      "Qualify the loaded compiler/query artifact basis and full interface freshness before opt-in public context. Preserve existing Source-only/edit revisions and default replies.",
+      "Freeze and compare explicit lossless ordinary-exit alternatives with independent Report3/Err0/consumption cases and equally factored Core; whole-agent/minimum2x remains open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a96068287bcdebb4e2caed6530af2181e51c2cd7",
+    "published_checkpoint": "8d73d22ccfe7bca5ebc15b563522fb8b62aa6a8f",
     "reader_validation": {
       "paired_spec_layouts": 16,
       "guide_layouts": 18,
@@ -738,6 +738,26 @@
       "limits": "Existing ordinary Source/provider cases only, not Surface package publishing, a second full39 qualification, benchmark, minimum2x or native proof.",
       "summary": "docs/research/results/surface-count-scopes/package-summary.json",
       "relocated_reader": "Public saved audit and seven corruptions pass normally and under optimized Python; no historical tools needed."
+    },
+    "custody_site": {
+      "status": "internal-only-focused-controls-passed",
+      "oracle": "surface/tests/context/custody/oracle.json",
+      "oracle_revision": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+      "authored_index_revision": "f06a03bc0",
+      "proposed_scenarios": 35,
+      "literal_entry_states": 11,
+      "identity_groups": 6,
+      "collector_groups": 9,
+      "existing_resource_scope_groups": 37,
+      "python_modes": [
+        "normal",
+        "optimized"
+      ],
+      "provider_metadata": "explicit synthetic input; no actual Core query",
+      "public_tool": "unimplemented",
+      "basis": "unimplemented; checkout-vs-captured-installed-tool profiles under review",
+      "client_Core_admission": "not-run",
+      "limits": "Internal normal-check observation only. Does not qualify all35 future scenarios, Source/provider/compiler freshness, a public edit precondition, runtime events, agent costs or native correctness."
     }
   },
   "history": {
