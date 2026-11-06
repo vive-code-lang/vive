@@ -2269,3 +2269,5 @@ Interface review at `de8a09f8671eff5182afd40a71cf24d6f362dd7f`: Reviewed native 
 Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible.
 
 Interface review at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`: Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible
+
+Interface review at `4bbe67c9b3fc8ce5078574ce997d6e4218675ecc`: Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers.

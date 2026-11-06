@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+  "reviewed_commit": "4bbe67c9b3fc8ce5078574ce997d6e4218675ecc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2360,7 +2360,37 @@
     },
     {
       "path": "core/tests/integration/place_values/copy_elements.vive"
+    },
+    {
+      "path": "core/PackageMain.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/Admission.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ImportBody.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/ABI.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Admission.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Command.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Image.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Native.lean"
+    },
+    {
+      "path": "core/tools/packages/manifest.py"
+    },
+    {
+      "path": "core/tools/packages/distribution.py"
     }
   ],
-  "review_reason": "Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible"
+  "review_reason": "Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers."
 }

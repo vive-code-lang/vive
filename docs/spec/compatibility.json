@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 104,
-  "core_reviewed_commit": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+  "core_reviewed_commit": "4bbe67c9b3fc8ce5078574ce997d6e4218675ecc",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -34,7 +34,8 @@
       "profiles": [
         "system",
         "storage",
-        "rust-host"
+        "rust-host",
+        "core-packages"
       ],
       "surface": "surface/spec/SPEC.md#vc-002",
       "core": "core/spec/SPEC.md#vc-002",
@@ -93,7 +94,8 @@
         "system",
         "storage",
         "rust-host",
-        "owning-rust-host"
+        "owning-rust-host",
+        "core-packages"
       ],
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
@@ -189,7 +191,8 @@
       "profiles": [
         "system",
         "storage",
-        "owning-rust-host"
+        "owning-rust-host",
+        "core-packages"
       ],
       "surface": "surface/spec/SPEC.md#vc-004",
       "core": "core/spec/SPEC.md#vc-004",
@@ -283,7 +286,8 @@
         "system",
         "traversal",
         "storage",
-        "owning-rust-host"
+        "owning-rust-host",
+        "core-packages"
       ],
       "surface": "surface/spec/SPEC.md#vc-005",
       "core": "core/spec/SPEC.md#vc-005",
@@ -1392,6 +1396,12 @@
       "entry": "nativeC export / Vive.Core.Native.exportWrapper",
       "status": "implemented-typed",
       "excludes": "Unsupported host layouts, runtime-reserved banked/copied-owner wrapper symbols, ungranted foreign modules and operations outside the selected target. Native compilers and OS adapters remain trusted."
+    },
+    {
+      "id": "core-packages",
+      "entry": "vive package check/build/pack and checked native workers",
+      "status": "implemented",
+      "excludes": "Surface publishing, a network registry and a native equivalence theorem are outside this profile."
     }
   ],
   "fixtures": [
