@@ -30,7 +30,10 @@ establish the rest of the packet as passing.
 The basic `check.py` receiver attempts 45 fresh requests per mode: 22 real
 positives (all eleven literal states against both real providers), exact Source
 refusals, strict selections and request/worker-budget controls. It retains the
-actual installation, requests and streams. Successful workers report two checked
+actual installation, requests and streams. Every positive compares the whole dependency descriptor with independently
+addressed captured members, literal provider interface and offered input bytes.
+Receiver controls corrupt four facts and remove/change every descriptor component
+and leaf; these must fail the literal verifier. Successful workers report two checked
 queries; these are not independent inner-process creation traces. Run it only
 from a committed producing revision, supplying explicit artifact/record paths.
 

@@ -7,6 +7,7 @@ import subprocess
 import sys
 sys.dont_write_bytecode = True
 from installation import HERE, FREEZE, capture, git, blob, write, require
+from integrity import expected_dependencies, verify_dependencies, corruption_controls
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'AGENTS.md').is_file() and (p / 'surface/vive').is_file())
 KINDS = dict(zip(('open-err', 'open-ok', 'count-preheader', 'shadow-continue', 'read-err-retained',
@@ -119,7 +120,8 @@ def main():
         limits='No mutation/fault/race hooks. max_reply_utf8_bytes is rejected as unknown, not framing exhaustion. '
                'Worker streams only; no separate inner-query process trace. No public facts/edit/client Core/native/cost claim.')
     def save(): write(out / 'report.json', report)
-    save()
+    save(); positives = {}
+    bundle = json.loads((installed / 'bundle.json').read_text())
     try:
         for label, kind, lines, selected, extra, expected in scenarios(oracle, bridge):
             guard()
@@ -154,6 +156,11 @@ def main():
                 same(dep['selection'], selected, 'wrong descriptor selection'); same(dep['anchor'], str(directory), 'wrong library anchor')
                 same(dep['source']['canonical_entry'], str(source), 'wrong Source target'); same(dep['query']['checked_queries'], 2, 'missing two-query path')
                 same(dep['provider']['canonical_entry'], str(providers[kind]), 'wrong declaring provider')
+                expected_dep = expected_dependencies(request, metadata, bundle, retained=kind == 'retained')
+                verify_dependencies(dep, expected_dep)
+                if kind == 'ordinary':
+                    positives[expected[1]['id']] = dict(facts=result['facts'], dependencies=dep,
+                        expected_dependencies=expected_dep, source=source)
             else:
                 require(not {'facts', 'dependencies', 'descriptor'}.intersection(result), 'partial facts/descriptor on failure')
                 if expected[0] == 'source':
@@ -164,6 +171,8 @@ def main():
                 else: same((result['status'], result['reason']), expected, 'wrong unavailable cause')
             guard(); actor['validated'] = True; save()
         require(len(report['actors']) == 45 and all(a.get('validated') is True for a in report['actors']), 'incomplete receiver')
+        states = {state['id']: state for state in bridge['source_oracle']['expected_states']}
+        report['receiver_corruptions_detected'] = corruption_controls(positives, oracle, states, verify_facts)
         report.update(status='passed-real-captured-bridge-basic', positive_requests=22, positive_checked_query_calls_reported=44)
         save()
     except BaseException as error:
