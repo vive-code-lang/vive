@@ -63,3 +63,12 @@ Both language references were reviewed against VC-004, VC-018 and VC-019.
 This internal observation work changes no grammar, admission permission,
 custody semantics, ABI, public context response or revision definition. Core's
 companion remains compatible; no contract revision or Core source lock changes.
+
+The separate [four-history client smoke](native-smoke.json) freezes actual
+Source→Core integration expectations before its receiver runs. It uses this same
+source's explicit policy: zero trips still close; a same-name shadow/continue
+leaves the real owner live; a read Err0 followed by close Err9 returns Err9; a
+read-payload trap discards even a malformed trap-cleanup payload. Both emitters,
+scripted Reference, physical native observations, exact grants and Result2
+sentinels are separate from the internal facts checks. These informed histories
+are not new blind holdouts or proof that a fact describes a runtime event.

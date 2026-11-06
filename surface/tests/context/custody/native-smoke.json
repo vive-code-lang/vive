@@ -1,0 +1,102 @@
+{
+  "format": "custody-client-current-Core-smoke-1",
+  "status": "frozen-independent-literals-unrun",
+  "source_oracle_revision": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+  "source_oracle_path": "surface/tests/context/custody/oracle.json",
+  "entry": "run",
+  "provider_revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+  "provider_path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+  "raw_adapter_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+  "typed_transport_revision": "d9cefe1b98b08d908433bfe20e99a087be62404a",
+  "controls": {
+    "bytes": [
+      2,
+      3,
+      5
+    ],
+    "open_refused": false,
+    "open_code": 0,
+    "read_error_at": 0,
+    "read_code": 0,
+    "close_refused": false,
+    "close_code": 0
+  },
+  "cases": [
+    {
+      "id": "M01-zero-trips-still-close",
+      "inputs": [
+        0
+      ],
+      "control_changes": {},
+      "result": [
+        "Ok",
+        0
+      ],
+      "events": [
+        "open:ok",
+        "close:ok"
+      ]
+    },
+    {
+      "id": "M02-shadow-continue-two-reads",
+      "inputs": [
+        3
+      ],
+      "control_changes": {},
+      "result": [
+        "Ok",
+        5
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:2",
+        "read:ok:3",
+        "close:ok"
+      ]
+    },
+    {
+      "id": "M03-read-zero-close-nine",
+      "inputs": [
+        2
+      ],
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "result": [
+        "Err",
+        9
+      ],
+      "events": [
+        "open:ok",
+        "read:err:0",
+        "close:err:9"
+      ]
+    },
+    {
+      "id": "M04-read-guard-trap-discards-close-payload",
+      "inputs": [
+        2
+      ],
+      "control_changes": {
+        "bytes": [
+          64
+        ],
+        "close_refused": true,
+        "close_code": 64
+      },
+      "result": [
+        "Trap"
+      ],
+      "events": [
+        "open:ok",
+        "read:ok:64",
+        "close:err:64"
+      ]
+    }
+  ],
+  "expectations": "Every acquired native FILE/token is used and finalized exactly once. Result2 outputs publish only on success; modeled traps preserve91/92/93. Reference state is separately scripted, not a physical observer.",
+  "limits": "Four informed client compatibility histories from the frozen53-line Source; not new blind holdouts, public context/edit qualification, native refinement, cost or performance evidence."
+}
