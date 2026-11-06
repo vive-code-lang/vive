@@ -97,6 +97,15 @@ def suite(work):
     assert not any("wire_5f_read" in name for name in binary["objects"])
     thin, lib = build("thin", "--thinlto")
     readers(lib, "little", 4)
+    for name in ("guarded", "direct"):
+        invoke(source/name,cache,"pack","-o",work/(name+".vpkg"))
+        shutil.rmtree(source/name)
+    (app/"vive.toml").write_text((app/"vive.toml").read_text().replace(
+        'path = "../guarded"', 'artifact = "../../guarded.vpkg"').replace(
+        'path = "../direct"', 'artifact = "../../direct.vpkg"'))
+    diamond, lib = build("binary-diamond")
+    readers(lib, "little", 4)
+    assert len(diamond["objects"]) <= 2
     return cold, clean, private, order, generic, binary, thin
 
 
@@ -164,6 +173,25 @@ def host_grants(work):
     assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
 
 
+def propagated_effect(work):
+    leaf, client = work/"leaf", work/"forwarder"
+    leaf.mkdir()
+    client.mkdir()
+    (leaf/"vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n')
+    (client/"vive.toml").write_text('[package]\nname="forwarder"\nversion="1"\n[dependencies]\nleaf={path="../leaf"}\n')
+    source = leaf/"lib.vive"
+    source.write_text("proc touch in data:mutbytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp data idx ?\n  return ok\nend\n")
+    (client/"lib.vive").write_text("proc forward in data:mutbytes idx:word ok = err =\n  call touch data idx ?\n  return ok\nend\n")
+    cache = work/"effects-cache"
+    before = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
+    assert not before["writes"]
+    source.write_text(source.read_text().replace("bytes.load tmp data idx", "bytes.store data idx 9"))
+    changed = invoke(client,cache,"check")
+    assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
+    after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
+    assert after["writes"] == 1
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         suite(Path(directory))
@@ -171,4 +199,5 @@ if __name__ == "__main__":
         partial_write(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
+        propagated_effect(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")

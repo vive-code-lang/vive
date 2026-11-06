@@ -48,21 +48,31 @@ def dependencies_of(product, available):
     return {name: value for name, value in available.items() if name in used}
 
 
+def native_facts(image):
+    return {m["signature"]["name"]: [m["abi"],m["effects"]] for m in image["members"]}
+
+
 def admit(packages, compiler, compiler_id, store, work, stats):
     images = Images(store, work)
-    indices, installed, body_versions, structure = {}, {}, {}, {}
+    indices, installed, body_versions, structure, exported_facts = {}, {}, {}, {}, {}
     def admit_one(pair):
         idx, p = pair
-        checked, reused, admitted = [], [], []
+        checked, reused, admitted, refreshed = [], [], [], []
         if p.binary:
             old = store.json("admission", p.key, {})
             info = distribution.metadata(p.path)
-            installed.update({name: (p.path, info["target"], row) for name, row in info["objects"].items()})
+            for name, row in info["objects"].items():
+                previous = installed.get(name)
+                if previous is not None and previous[0] != p.path:
+                    other_path, other_target, other_row = previous
+                    if other_target != info["target"] or distribution.object_bytes(other_path,other_row) != distribution.object_bytes(p.path,row):
+                        raise ValueError(f"conflicting prebuilt workers for {name}")
+                installed[name] = (p.path, info["target"], row)
             files = file_stamps([p.path])
             if old.get("files") != files:
                 _, image = distribution.read(p.path)
                 index = contracts(image)
-                old = dict(files=files, index=index, revision=old.get("revision", 0)+1)
+                old = dict(files=files, index=index, native=native_facts(image), revision=old.get("revision", 0)+1)
                 store.save("admission", p.key, encode(old))
                 images.put(p, image)
             indices[p.key] = old["index"]
@@ -70,15 +80,18 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if name.startswith("proc/"):
                     body_versions[name[5:]] = [p.key, old["revision"]]
             structure[p.key] = old["revision"]
-            return checked, reused, admitted
+            exported_facts[p.key] = old["native"]
+            return checked, reused, admitted, refreshed
         deps = closure(p)
         available = {}
+        facts = {}
         for d in deps:
+            facts.update(exported_facts[d.key])
             for name, value in indices[d.key].items():
                 if name in ("vocabulary", "bindings"):
                     if value:
                         available.setdefault(name, []).append([d.identity, value])
-                elif name in available:
+                elif name in available and available[name] != value:
                     raise ValueError(f"duplicate visible declaration {name} in dependencies of {p.identity}")
                 else:
                     available[name] = value
@@ -92,43 +105,59 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         env_same = all(available.get(k) == v for k, v in used.items())
         # An empty vocabulary/binding set can gain its first member.
         env_same = env_same and all(available.get(k) == used.get(k) for k in ("vocabulary", "bindings"))
-        if same_files and inputs == old["inputs"] and env_same:
+        same_admission = same_files and inputs == old["inputs"] and env_same
+        observed = old.get("native_uses", {})
+        same_native = observed == {n: facts.get(n) for n in observed}
+        if same_admission and same_native:
             index = old["index"]
             versions = old["versions"]
+            summaries = old["summaries"]
             structure_version = old["structure_version"]
             revision = old["revision"]
         else:
-            previous = store.get("memo", p.key)
-            prev = work / f"{idx}.previous"
-            if old.get("inputs", [None])[0] != compiler_id:
-                previous = None
-            if previous:
-                prev.write_text(previous)
-            req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources,
-                       providers=sorted(p.providers.items()), imports=[images.admission_path(d) for d in deps],
-                       previous=str(prev) if previous else None)
-            dest = work / f"{idx}.admitted"
-            request = write(work / f"{idx}.request", req)
-            while True:
-                start = time.time_ns()
-                try:
-                    execute([compiler, "admit", request, dest])
-                except ValueError:
-                    # Compile-time execution of an imported initializer can
-                    # require its body. Give the checker the available definitions.
-                    if not deps:
-                        raise
-                    full = dict(req, imports=[images.admission_path(d, full=True) for d in deps])
-                    execute([compiler, "admit", write(work / f"{idx}.full", full), dest])
-                result = json.loads(dest.read_bytes())
-                files = file_stamps(result["files"])
-                if all(st[4] <= start for st in files.values()):
-                    break
-            image = result["image"]
-            checked, reused, admitted = result["checked"], result["reused"], [p.identity]
+            if same_admission:
+                paths = [images.admission_path(p, full=True), *[images.admission_path(d) for d in deps]]
+                dest = work / f"{idx}.refreshed"
+                execute([compiler,"refresh",write(work / f"{idx}.refresh-request",paths),dest])
+                image = json.loads(dest.read_bytes())
+                files, uses = old["files"], old["uses"]
+                observed = {n: facts.get(n) for n in observed}
+                refreshed = [p.identity]
+            else:
+                previous = store.get("memo", p.key)
+                prev = work / f"{idx}.previous"
+                if old.get("inputs", [None])[0] != compiler_id:
+                    previous = None
+                if previous:
+                    prev.write_text(previous)
+                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources,
+                           providers=sorted(p.providers.items()), imports=[images.admission_path(d) for d in deps],
+                           previous=str(prev) if previous else None)
+                dest = work / f"{idx}.admitted"
+                request = write(work / f"{idx}.request", req)
+                while True:
+                    start = time.time_ns()
+                    try:
+                        execute([compiler, "admit", request, dest])
+                    except ValueError:
+                        # Compile-time execution of an imported initializer can
+                        # require its body. Give the checker the available definitions.
+                        if not deps:
+                            raise
+                        full = dict(req, imports=[images.admission_path(d, full=True) for d in deps])
+                        execute([compiler, "admit", write(work / f"{idx}.full", full), dest])
+                    result = json.loads(dest.read_bytes())
+                    files = file_stamps(result["files"])
+                    if all(st[4] <= start for st in files.values()):
+                        break
+                checked, reused, admitted = result["checked"], result["reused"], [p.identity]
+                image = result["image"]
+                uses = dependencies_of(result, available)
+                observed = {c["name"]: facts[c["name"]] for _, row in result["cache"]
+                            for c, _ in row["key"]["calls"] if c["name"] in facts}
+                store.save("memo", p.key, encode(result["cache"]))
             revision = old.get("revision", 0) + 1
             images.put(p, image)
-            store.save("memo", p.key, encode(result["cache"]))
             index = contracts(image)
             old_versions = old.get("versions", {})
             changed_procs = set(checked)
@@ -145,14 +174,15 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                                  declarations(index) == declarations(old.get("index", {})) else revision)
             store.save("admission", p.key, encode(dict(inputs=inputs, files=files, index=index,
                          structure_version=structure_version, versions=versions, summaries=summaries,
-                         uses=dependencies_of(result, available), revision=revision)))
+                         uses=uses, native_uses=observed, revision=revision)))
         collision = (index.keys() & available.keys()) - {"bindings", "vocabulary"}
         if collision:
             raise ValueError(f"{p.identity} redeclares imported {min(collision)}")
         indices[p.key] = index
         structure[p.key] = structure_version
         body_versions.update({n: [p.key, v] for n, v in versions.items()})
-        return checked, reused, admitted
+        exported_facts[p.key] = {n: s[:2] for n,s in summaries.items()}
+        return checked, reused, admitted, refreshed
 
     # Package dependencies determine admission order. Slots within a level
     # are independent. Consume results in declaration order for diagnostics.
@@ -163,8 +193,9 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         levels.setdefault(depth[pkg.key], []).append(pair)
     with ThreadPoolExecutor() as pool:
         for batch in levels.values():
-            for checked, reused, admitted in pool.map(admit_one, batch):
+            for checked, reused, admitted, refreshed in pool.map(admit_one, batch):
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)
+                stats["refreshed_packages"].extend(refreshed)
     return images, indices, installed, body_versions, structure

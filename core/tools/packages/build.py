@@ -28,7 +28,7 @@ def build(args, packages, store, work):
     if not compiler.is_file():
         raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
     compiler_id = [str(compiler), stamp(compiler)]
-    stats = dict(checked=[], reused=[], admitted_packages=[], optimized=[], objects=[], imported_bodies={},
+    stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
     images, indices, installed, body_versions, structure = admit(packages, compiler, compiler_id, store, work, stats)
     stats["check_seconds"] = time.perf_counter() - args.started

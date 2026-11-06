@@ -12,6 +12,7 @@ class Images:
         self.work = work
         self.units = {}
         self.paths = {}
+        self.sequence = 0
         self.lock = Lock()
 
     def put(self, pkg, image):
@@ -25,7 +26,10 @@ class Images:
             members.append(head)
         header = dict(image, members=members)
         self.store.save("header", pkg.key, encode(header))
-        self.units[pkg.key] = header
+        with self.lock:
+            self.units[pkg.key] = header
+            self.paths.pop((pkg.key,True), None)
+            self.paths.pop((pkg.key,False), None)
 
     def header(self, pkg):
         if pkg.key not in self.units:
@@ -50,7 +54,8 @@ class Images:
         key = (pkg.key, full)
         with self.lock:
             if key not in self.paths:
-                path = self.work / f"dependency-{len(self.paths)}.json"
+                path = self.work / f"dependency-{self.sequence}.json"
+                self.sequence += 1
                 path.write_text(encode(self.unit(pkg, admission=not full)))
                 self.paths[key] = str(path)
             return self.paths[key]

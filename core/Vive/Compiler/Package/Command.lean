@@ -59,6 +59,11 @@ def command : List String → IO UInt32
           let old ← r.previous.elim (pure []) (fun f => read f)
           let result ← IO.ofExcept (admit r.identity modules deps old)
           pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths)])
+        | "refresh" => do
+          let paths : List String ← read input
+          let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
+          let units ← imports.mapM (fun f => read (α := Unit) f)
+          pure <| toJson (← IO.ofExcept (refresh (← read source) units))
         | "plan" => do
           let r : LinkRequest ← read input
           let units ← r.packages.mapM (fun f => read (α := Unit) f)
