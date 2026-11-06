@@ -14,7 +14,7 @@ private def rustName (name : String) : String :=
     "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv",
     "pub", "ref", "return", "safe", "self", "Self", "static", "struct", "super", "trait", "true",
     "try", "type", "typeof", "union", "unsafe", "unsized", "use", "virtual", "where", "while", "yield"]
-  if name.startsWith "ViveEsc_" || reserved.contains name ||
+  if name == "INLINE_TEXT" || name.startsWith "ViveEsc_" || reserved.contains name ||
       !name.toList.all (fun c => c.toNat < 128 && (c.isAlphanum || c == '_')) then
     "ViveEsc_" ++ encodedName name
   else name
@@ -29,12 +29,33 @@ def ty : Kind → String
   | .record n => s!"&'call H::{rustName n}"
   | .slice (.record n) => s!"&'call [H::{rustName n}]" | .slice .text => "&'call [String]"
 
-def trait (schema : List Record) : String :=
+/-- A host with bounded short text can opt into fixed-size, in-bounds loads.
+    Both paths compare the full byte strings even if a longer value is supplied. -/
+private def textSupport := r#"pub const INLINE_TEXT_BYTES: usize = 2 * std::mem::size_of::<u64>();
+#[inline]
+fn vive_text_equal<H: Host>(left: &str, right: &str) -> bool {
+    if !H::INLINE_TEXT { return left == right; }
+    let (a, b) = (left.as_bytes(), right.as_bytes());
+    if a.len() != b.len() { return false; }
+    #[inline]
+    fn ends<const N: usize>(a: &[u8], b: &[u8]) -> bool {
+        (a.first_chunk::<N>().unwrap() == b.first_chunk::<N>().unwrap()) &
+        (a.last_chunk::<N>().unwrap() == b.last_chunk::<N>().unwrap())
+    }
+    match a.len() {
+        4..=7 => ends::<4>(a, b),
+        8..=INLINE_TEXT_BYTES => ends::<8>(a, b),
+        _ => a == b,
+    }
+}"#
+
+def trait (schema : List Record) (comparesText := false) : String :=
   let records := schema.flatMap fun r =>
     s!"type {rustName r.name};" :: r.fields.map fun f =>
       let output := match f.ty with | .host h => (ty h).replace "H::" "Self::" | .boolean => "bool" | _ => "u64"
       s!"fn {accessor schema r.name f.name}<'call>(x: &'call Self::{rustName r.name}) -> {output};"
-  String.intercalate "\n" ("pub trait Host {" :: records ++ ["}"])
+  String.intercalate "\n" (["pub trait Host {"] ++ (if comparesText then ["const INLINE_TEXT: bool = false;"] else []) ++
+    records ++ ["}"] ++ (if comparesText then [textSupport] else []))
 
 def bounds (schema : List Record) : String :=
   if schema.isEmpty then "" else " where " ++ String.intercalate ", " (schema.map fun r => s!"H::{rustName r.name}: 'call")
@@ -54,6 +75,8 @@ def operation (schema : List Record) (decl : Proc) (word : Vive.Core.IR.Arg → 
     let view := read decl s
     if bounded then return next (s!"let item = &{view}[{word i} as usize]; " ++ assign d item)
     return s!"if let Some(item) = {view}.get({word i} as usize) " ++ "{ " ++ assign d item ++ " " ++ yes ++ " } " ++ no
-  | .textEq a b => return branch s!"{read decl a} == {read decl b}"
+  | .textEq a b =>
+    if schema.isEmpty then return branch s!"{read decl a} == {read decl b}"
+    return branch s!"vive_text_equal::<H>({read decl a}, {read decl b})"
 
 end Vive.HostView.Rust

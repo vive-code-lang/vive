@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+mod names { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/equal_names.rs")); }
 mod observed { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/observe_status.rs")); }
 mod split { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/split_status.rs")); }
 mod scan { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/scan_status.rs")); }
@@ -18,6 +19,8 @@ impl dynamic::Host for Binding {
 }
 
 fn main() {
+    assert_eq!(names::evaluate("field\0α", "field\0β"), Some(0));
+    assert_eq!(names::evaluate("field\0α", "field\0α"), Some(1));
     assert_eq!(scan::evaluate(&[3, 17, 200, 2], 4), (false, 2, 200));
     assert_eq!(scan::evaluate(&[3, 17], 4), (false, 2, 17));
     assert_eq!(scan::evaluate(&[], 0), (true, 0, 999));

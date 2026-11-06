@@ -115,7 +115,10 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
       used := source.uses ++ used
       code := source.code :: code
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
-  return String.intercalate "\n" (header :: prepared.values.declarations ++ (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema]) ++ code)
+  let comparesText := prepared.concrete.procs.any fun p => p.code.any fun
+    | .step (.host (.textEq ..)) .. => true
+    | _ => false
+  return String.intercalate "\n" (header :: prepared.values.declarations ++ (if prepared.schema.isEmpty then [] else [HostView.Rust.trait prepared.schema comparesText]) ++ code)
 
 def emit (program : Checked) (name : String) : Result String :=
   emitUsing program (lowerKeys program ·) .empty .speed {} name
