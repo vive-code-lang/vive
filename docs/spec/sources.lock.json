@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4bbe67c9b3fc8ce5078574ce997d6e4218675ecc",
+  "reviewed_commit": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2392,5 +2392,5 @@
       "path": "core/tools/packages/distribution.py"
     }
   ],
-  "review_reason": "Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers."
+  "review_reason": "Reviewed package-capable Core at merge 05ad2fed8; full Core tree is identical at this review. Seven targets, theorem audit and seven package/ordinary checks pass. A fresh selected-nine Surface replay preserves ordinary masks, Result2 ABI, value-input snapshots, grants and cleanup. Warm package source locations refresh 4 to 5 with 24 unchanged native observations. Packages remain a separate trusted-product profile; historical R2 tools retain b985 pins."
 }

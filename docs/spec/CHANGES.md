@@ -34,6 +34,19 @@ were built at the merge. Fresh copy/scan bounds, workspace, copied-owner,
 bounds-invalidation and host/Rust-FFI checks pass separately. The interface
 review advances for this internal change; old R2 backend pins remain unchanged.
 
+The subsequent normal merge `05ad2fed8` preserves the package compiler,
+incremental libraries, optional effect summaries and portable editor grammar
+from upstream `884d683c4`. Packages remain a separate trusted compiler-product
+profile; ordinary Surface library admission still requires source. Seven Core
+targets, the theorem audit and seven package/ordinary-call checks pass. At
+Source `0bb7d3918`, a separate replay of nine existing R2 histories passes
+434 actors, 36 Reference/108 native observations and 60 exact grant denials.
+It checks Result2 transport, style-specific input snapshots and physical cleanup
+without changing the historical 39-case qualification. A location-only package
+edit refreshes both access remarks from line 4 to 5 while reusing occupancy
+admission and preserving 24 native observations. No semantic revision, cache
+defect, Surface package-publishing support or performance gain follows.
+
 ## 0.1-draft.93 - integrated unit-latch and native-host contracts
 
 Contract104 records the implemented Surface For lowering and its exact limits.
@@ -2308,3 +2321,5 @@ Interface review at `600e35227e3992029c28c248139f393f2dda5c34`: Reviewed merge60
 
 
 Interface review at `4bbe67c9b3fc8ce5078574ce997d6e4218675ecc`: Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers.
+
+Interface review at `0bb7d3918f2213da4be40626d1f3fe17dc5c2e16`: Reviewed package-capable Core at merge 05ad2fed8; full Core tree is identical at this review. Seven targets, theorem audit and seven package/ordinary checks pass. A fresh selected-nine Surface replay preserves ordinary masks, Result2 ABI, value-input snapshots, grants and cleanup. Warm package source locations refresh 4 to 5 with 24 unchanged native observations. Packages remain a separate trusted-product profile; historical R2 tools retain b985 pins.
