@@ -23,9 +23,10 @@ HERE = Path(__file__).resolve().parent
 RANKER = ROOT/"ports/defradb/index_ranker/rank.vive"
 
 
-def build(cc, project, cache, library, *flags, compiler=None):
+def build(cc, project, cache, library, *flags, toolchain=(ROOT/"vive", None)):
+    driver, compiler = toolchain
     env = dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)) if compiler else None
-    return json.loads(subprocess.check_output([ROOT/"vive", "package", "build", project, "--cc", cc,
+    return json.loads(subprocess.check_output([driver, "package", "build", project, "--cc", cc,
                                                "--cache", cache, "-o", library, *flags], env=env))
 
 
@@ -141,11 +142,23 @@ def ranker_builds(cc, work):
     return libs
 
 
-def revision_builds(cc, project, work, compilers):
+def revision_tools(work, revision, binary):
+    # Pair each package compiler with its own shipping CLI, cache driver and headers.
+    before = work/"before-driver"
+    before.mkdir(exist_ok=True)
+    with tempfile.TemporaryFile() as archive:
+        subprocess.run(["git", "-C", ROOT, "archive", revision, "vive", "core/tools/packages", "core/runtime"],
+                       stdout=archive, check=True)
+        archive.seek(0)
+        subprocess.run(["tar", "-xf", "-", "-C", before], stdin=archive, check=True)
+    return {"before": (before/"vive", Path(binary).resolve()), "after": (ROOT/"vive", None)}
+
+
+def revision_builds(cc, project, work, toolchains):
     libraries = {}
-    for arm, compiler in compilers.items():
+    for arm, tools in toolchains.items():
         library = work/(arm+".so")
-        build(cc, project, work/(arm+"-cache"), library, "--emit-dir", work/arm, compiler=compiler)
+        build(cc, project, work/(arm+"-cache"), library, "--emit-dir", work/arm, toolchain=tools)
         libraries[arm] = library
     return libraries
 
@@ -170,7 +183,7 @@ def bonus_winner(library):
         return winner.value
 
 
-def rebuild_samples(cc, work, compilers, args):
+def rebuild_samples(cc, work, toolchains, args):
     source = work/"rank.vive"
     original = source.read_text()
     edited = original.replace("eq_set: set equality 5", "eq_set: set equality 3")
@@ -181,10 +194,10 @@ def rebuild_samples(cc, work, compilers, args):
         for block in range(args.blocks):
             changed = not changed
             source.write_text(edited if changed else original)
-            for arm in rng.sample(list(compilers), len(compilers)):
+            for arm in rng.sample(list(toolchains), len(toolchains)):
                 library = work/(arm+"-edited.so")
                 start = time.perf_counter_ns()
-                stats = build(cc, work, work/(arm+"-cache"), library, compiler=compilers[arm])
+                stats = build(cc, work, work/(arm+"-cache"), library, toolchain=toolchains[arm])
                 wall_ms = (time.perf_counter_ns() - start)/1e6
                 winner = bonus_winner(library)
                 if winner != (2 if changed else 1) or not stats["linked"]:
@@ -219,10 +232,9 @@ def main():
     rank_work = work/"ranker"
     ranker_project(rank_work)
     if args.compare:
-        compilers = {"before": Path(args.compare[1]).resolve(),
-                     "after": Path(os.getenv("VIVE_PACKAGE_CORE", ROOT/"core/.lake/build/bin/packageCore")).resolve()}
-        readers = revision_builds(cc, FIXTURE/"application", work, compilers)
-        rankers = revision_builds(cc, rank_work, rank_work, compilers)
+        toolchains = revision_tools(work, *args.compare)
+        readers = revision_builds(cc, FIXTURE/"application", work, toolchains)
+        rankers = revision_builds(cc, rank_work, rank_work, toolchains)
     else:
         readers = reader_builds(cc, work)
         rankers = ranker_builds(cc, rank_work)
@@ -259,9 +271,9 @@ def main():
                   blocks=args.blocks, seeds=args.seeds, samples=samples)
     if args.compare:
         result["before_revision"] = args.compare[0]
-        result["rebuilds"] = rebuild_samples(cc, rank_work, compilers, args)
+        result["rebuilds"] = rebuild_samples(cc, rank_work, toolchains, args)
         print("helper edit ms", {arm: round(median(r["wall_ms"] for r in result["rebuilds"] if r["arm"]==arm), 2)
-                                 for arm in compilers})
+                                 for arm in toolchains})
     (work/"samples.json").write_text(json.dumps(result, indent=2)+"\n")
     for workload in dict.fromkeys(r["workload"] for r in samples):
         times = {}
