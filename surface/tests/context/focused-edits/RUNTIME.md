@@ -13,6 +13,12 @@ E02's unchanged Core remain explicit reuse. Expected answers/events/custody come
 only from the original history pointers or the explicit new literal answers.
 No target or scripted provider evaluator generates an expected answer.
 
+The first Source admission attempt exposed a missing closing brace in prepared
+E05. Corrected packet `6a7f38305` adds only that brace; this plan refresh changes
+only its before/after blobs (+2 bytes each). All controls, grouped histories,
+answers and planned counts remain unchanged. Keep original plan `503055a34` and
+the first failed preflight as evidence; this is an informed fixture repair.
+
 Before targets, verify every planned materialization and record all additional
 setup/check/query/CLI actors separately. Per Python mode, the planned finite gate
 has 36 exports, 114 Reference observations in 102 batches, 342 native observations,

@@ -1,7 +1,7 @@
 {
   "schema": "focused-edited-runtime-pretarget-plan/1",
   "status": "literal-only authoring; no compiler/query/runtime input feedback",
-  "Source_packet_revision": "46f73cb9fe27816b219243a5811e2b0827c63385",
+  "Source_packet_revision": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
   "Core_packet_revision": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
   "Source_units": [
     {
@@ -72,16 +72,16 @@
       "case": "E05-retained-helper-error-zero",
       "edition": "before",
       "lines": 53,
-      "bytes": 1319,
-      "blob": "3b02ec082c813cd031bde131dc329281feeb79ae",
+      "bytes": 1321,
+      "blob": "adb5afc0000102f213ec1c3a75bde0649f2e8ca4",
       "path": "Source/E05-retained-helper-error-zero/before.vive"
     },
     {
       "case": "E05-retained-helper-error-zero",
       "edition": "after",
       "lines": 53,
-      "bytes": 1320,
-      "blob": "355156800a76ab494a4057b509b0b99acee3ef67",
+      "bytes": 1322,
+      "blob": "438775f4ccd7c1a0762268fdb1f3bf0128465e5b",
       "path": "Source/E05-retained-helper-error-zero/after.vive"
     },
     {
