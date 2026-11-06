@@ -1,0 +1,83 @@
+{
+  "schema": "independent-focused-edits-direct-Core-controls/1",
+  "status": "informed handwritten source-only draft; all Core admission/Reference/native/cost work unrun",
+  "owner": "Shahzad/FairCoreEditControls",
+  "surface_packet": {"git": "46f73cb9fe27816b219243a5811e2b0827c63385", "path": "surface/tests/context/focused-edits/cases.json", "blob": "030694ab131eed7fe01842c65a2f20968977ba67", "cases": ["E01-shadow-scalar-repair", "E02-consuming-continue-repair", "E03-keep-read-error-zero", "E04-close-before-narrowing", "E05-retained-helper-error-zero", "E06-open-refusal-to-zero"], "expected_values": "Use exactly the frozen19 history rows and original M01-M04 pointers. This packet adds no expected runtime answers."},
+  "provenance": {
+    "handwritten_pattern_seed": {"git": "5d082c9142a4f1dfafbf8233c9741bfcb844e050", "path": "surface/authoring/count-resource/control.vive", "blob": "22305b645db2c65228f1b650c9ddbd237862c4e7", "reuse": "Typed Reader calls, private consuming close helper, selected Done0/Code63 guards, strict loop/latch and separate payload-discarding unwind; new task-specific bodies/Result2 policy are informed authored adaptations, not old qualified bytes."},
+    "unchanged_provider": {"git": "7a9aa1b858579e54110695b1252e3bf868365551", "path": "surface/tests/resources/count-iteration/preserved/provider.vive", "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614", "local_snapshot": "provider.vive"},
+    "generated_Surface_products": "Not inspected or used to author these Core controls.",
+    "mechanisms": "Existing Core word/val, typed opaque Reader, checked calls/exit masks, comparisons, branches and ordinary return. No new API/ABI/grammar or Core capability is assumed."
+  },
+  "materialize": "Each task starts from exact baseline.vive. Apply prepare replacements once each to obtain its before.vive; apply after replacements once each to that before to obtain after.vive. Exact old blocks must occur once. Empty after means byte-identical Core before/after. This is a fixture file-copy/string-replacement recipe, not new Core include syntax or Surface compilation. Each isolated unit has its own byte-identical adjacent provider.vive. Retain actual materialized bytes and pins before qualification/cost feedback; charge only the selected complete unit plus its provider/helpers, not the union of all six task variants.",
+  "entry_contract": {"entry": "run", "inputs": ["limit"], "input_guard": "unsigned word <=3 before open", "ordinary_outputs": ["tag", "payload"], "encoding": "Core ok publishes tag0/value for Surface Ok and tag1/code for Surface Err; Core err encodes modeled Surface Trap with both outputs absent. No Core fault is used.", "C": "bool entry(uint64_t,uint64_t*,uint64_t*) with separate exact declaring-provider grant", "metadata": "Check actual direct-Core full declarations, including valueInput:true and retained entry/ok/err occupancy for val inputs. The '=' exit spelling lists non-val slots; do not impose a generated Surface signature template. The existing physical transport is reusable only after actual snapshot/C export validation.", "other_Source_exports": "idle retained with Count guard and Result2; private relay actual body included in every full unit"},
+  "guard_and_owner_invariants": [
+    "read_reader returns the same typed Reader on both exits; validate read Byte/Code <=63 before its authored branch body",
+    "settle consumes h on both close exits; validate selected Done==0 or Code<=63 before setting public result words",
+    "unwind is used only with live h and already pending modeled trap; drop old data then close to either failed edge, discarding payload without guards",
+    "read Err0 uses explicit kind1; no zero-value test can turn it into success",
+    "strict i<limit and limit<=3 keep i+1 within Count0..3; separate latch retains h, including explicit continue",
+    "zero trips still reach finish/settle; acquisition refusal has no h and never goes through unwind/settle",
+    "typed private relay restores the same h on its actual bodies; its Core err exit retains h for owning caller cleanup",
+    "publish happens after required guards; no failed path finalizes a consumed owner twice or exposes partial tag/payload"
+  ],
+  "cases": [
+    {
+      "id": "E01-shadow-scalar-repair", "before": "baseline.vive", "prepare": [],
+      "after": [{"old": "body:\n  eq i 0 -> latch read\n", "new": "body:\n  eq i 0 -> shadow read\nshadow:\n  set total 1\n  jump latch\n"}],
+      "selection": {"Surface": "A04; live Reader binding2 and visible Code binding5 both spelled h", "Core_before": "run body branch to latch at i0", "Core_after": "run shadow block, then latch", "mapping": "Source shadow is literal0 and Source total was just set from0; 0+0+1 becomes Core set total1. No padding scalar shadow slot is introduced."},
+      "bad_neighbor": {"base": "before", "replace": [{"old": "body:\n  eq i 0 -> latch read\n", "new": "body:\n  eq i 0 -> bad_shadow read\nbad_shadow:\n  drop data\n  call close_reader 0 data -> latch latch\n"}], "intended_Core_admission": "refused: word literal0 cannot supply opaque Reader; exact diagnostic spelling unrun", "Surface_code": "S_TYPE"},
+      "histories": "All E01 rows from frozen Surface packet; altered sum6 and one-trip1 stay informed additions, original reused M01/M02 stimuli remain labeled."
+    },
+    {
+      "id": "E02-consuming-continue-repair", "before": "baseline.vive", "prepare": [], "after": [],
+      "selection": {"Surface": "A06 read-ok assignment followed by newly explicit continue", "Core": "run read_ok jump latch", "mapping": "The idiomatic Core fall-through already jumps to the same latch; repaired Source requires no Core change."},
+      "bad_neighbor": {"base": "before", "replace": [{"old": "read_ok:\n  le data 63 else unwind\n  add total total data\n  le total 255 else unwind\n  jump latch\n", "new": "read_ok:\n  le data 63 else unwind\n  drop data\n  call close_reader h data -> latch latch\n"}], "intended_Core_admission": "refused: h is consumed on a continuing edge whose loop input needs live Reader", "Surface_code": "S_RESOURCE", "runtime": "None; rejected source has no callable runtime meaning."},
+      "histories": "Exact reused E02 M02/M04 expectations. No artificial changed Core body or new holdout is counted."
+    },
+    {
+      "id": "E03-keep-read-error-zero", "before": "baseline.vive", "prepare": [],
+      "after": [{"old": "close_error:\n  le code 63 else failed\n  set tag 1\n  set payload code\n  return ok\n", "new": "close_error:\n  le code 63 else failed\n  set tag 1\n  eq kind 1 -> keep_read cleanup_error\nkeep_read:\n  set payload work\n  return ok\ncleanup_error:\n  set payload code\n  return ok\n"}],
+      "selection": {"Surface": "A05 read error enters explicit close match", "Core_caller": "run read_error passes kind1 and validated read code to settle", "Core_callee": "settle close_error; exact helper body must be shown", "roles": "work is read e, code is cleanup c; both are word carriers for Code, never collapsed by their numeric zero"},
+      "histories": "All four frozen E03 histories, including selected Done1, selected unused Code64 and malformed-read/pending-trap cleanup Code64. Kind0 normal finish keeps cleanup error; kind1 read error keeps work. This remains explicit lossy precedence, not Both."
+    },
+    {
+      "id": "E04-close-before-narrowing", "before": "informed preparation of baseline",
+      "prepare": [{"old": "read_ok:\n  le data 63 else unwind\n  add total total data\n  le total 255 else unwind\n  jump latch\n", "new": "read_ok:\n  le data 63 else unwind\n  le data 3 else unwind\n  call settle h 0 data tag payload else failed\n  return ok\n"}],
+      "after": [
+        {"old": "  locals h:Reader data:word i:word total:word\n", "new": "  locals h:Reader data:word i:word total:word result_tag:word result_value:word\n"},
+        {"old": "read_ok:\n  le data 63 else unwind\n  le data 3 else unwind\n  call settle h 0 data tag payload else failed\n  return ok\n", "new": "read_ok:\n  le data 63 else unwind\n  call settle h 0 data result_tag result_value else failed\n  eq result_tag 1 -> publish narrow\nnarrow:\n  le result_value 3 else failed\npublish:\n  set tag result_tag\n  set payload result_value\n  return ok\n"}
+      ],
+      "selection": {"Surface": "A06 descendant, Count(v) before close becomes close match before Count(v)", "Core_before": "run read_ok le data3 with h live", "Core_after": "run read_ok call settle; h absent at narrow/publish", "guards": "Byte63 before close in both; selected Done0/Code63 in settle; Count3 only on ordinary close success after. Work0 status permits cleanup Err0 without applying Count guard to its code."},
+      "histories": "All four frozen E04 histories. v4/closeErr9 changes Trap to ordinary Err9; zero trips still reach finish. Local Result words keep public outputs absent when the later Count guard fails. No second cleanup is reachable after consuming settle."
+    },
+    {
+      "id": "E05-retained-helper-error-zero", "before": "informed preparation of baseline",
+      "prepare": [
+        {"old": "  locals h:Reader data:word i:word total:word\n", "new": "  locals h:Reader data:word i:word total:word result_tag:word result_value:word\n"},
+        {"old": "read_ok:\n  le data 63 else unwind\n  add total total data\n  le total 255 else unwind\n  jump latch\n", "new": "read_ok:\n  le data 63 else unwind\n  call relay h result_tag result_value else unwind\n  eq result_tag 0 -> relay_ok relay_error\nrelay_ok:\n  drop result_tag\n  drop result_value\n  jump latch\nrelay_error:\n  call settle h 1 result_value tag payload else failed\n  return ok\n"}
+      ],
+      "after": [{"old": "private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h\n  set tag 0\n  set payload 0\n  return ok\nend\n", "new": "private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h\n  set tag 1\n  set payload 0\n  return ok\nend\n"}],
+      "selection": {"Surface": "A11 actual retained relay body plus its prepared caller dependency", "Core": "relay literal tag construction; run relay_ok/relay_error and unwind", "mapping": "Actual helper payload is constant0 on both versions, so the caller's total+0 requires no extra add/range test; read payload guard is retained even though v is unused. Err0 is encoded inside Core ok; Core err retains h and means modeled helper trap."},
+      "bad_neighbor": {"base": "before", "replace": [{"old": "private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h\n  set tag 0\n  set payload 0\n  return ok\nend\n", "new": "private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h\n  locals code:word\n  call close_reader h code -> consumed consumed\nconsumed:\n  set tag 1\n  set payload 0\n  return ok\nend\n"}], "intended_Core_admission": "refused: return context requires retained h that the body consumed", "Surface_code": "S_RESOURCE", "gap": "A live-on-both-exits Core signature alone cannot prohibit consuming h and reacquiring another Reader into the slot. These exact helper bodies touch neither provider nor owner; do not generalize that body fact."},
+      "histories": "All three frozen E05 histories. Owning caller explicitly settles retained helper Err0; original M04 traps before helper entry and cleanup remains caller-owned. Real helper bodies, not signatures, belong in focused context and costs."
+    },
+    {
+      "id": "E06-open-refusal-to-zero", "before": "baseline.vive", "prepare": [],
+      "after": [{"old": "open_error:\n  le data 63 else failed\n  set tag 1\n  set payload data\n  return ok\n", "new": "open_error:\n  le data 63 else failed\n  set tag 1\n  set payload 0\n  return ok\n"}],
+      "selection": {"Surface": "A01 acquisition refusal return", "Core": "run open_error after Code63 guard", "owner": "vacant h; no settle/unwind/close on open refusal", "guard": "Code64 remains a trap before normalization even though after ignores the data word"},
+      "histories": "All three frozen E06 histories; error0 is explicit tag1/payload0, never a missing owner or a trap."
+    }
+  ],
+  "focused_context": {"Core": "The selected procedure/label and its checked SSA frame; exact owner occupancy at loop/latch/return; public typed provider declarations; actual settle/relay body when called; relevant word bounds/guard order and shared terminal tails.", "Surface": "Equally selected Source declaration/body, exact Binding/loop/return obligations and actual helper body. Preserve full-source controls on both sides and charge schema/teaching/envelope/retrieval/failure/repair/verification costs.", "full_source_scope": "Each complete materialized unit includes run, effect-free folded idle, real private relay and settle, plus unchanged typed provider. Do not give Core six unrelated variants in a single charged full-source file."},
+  "guarantee_limits": [
+    "These are guarded-word behavioral controls. Core word formals do not natively establish Surface Count/Byte/Total/Code nominal distinctions or immutable authored count indices.",
+    "Explicit guards enforce these programs' runtime bounds; strict-loop and constant-folding facts are explained from these exact bodies, not a new Core refinement certificate.",
+    "Typed opaque Reader and call/exit contexts check owner occupancy and resource/word separation. No general theorem equates returned nominal occupancy with unchanged physical identity or bans all temporary owner replacement.",
+    "Private relay's closed Result tag and zero payload follow its actual literal body. A word signature alone does not state the Source closed-outcome/refinement contract; do not infer it from type names.",
+    "Source acyclic-call, one-live-owner/count acquisition exclusions and arbitrary future-edit rejection guarantees are not recreated by a general Core graph checker.",
+    "All static gaps must remain explicit for a matched-guarantee task/cost claim. Six finite program pairs cannot establish all language guarantees, native refinement, an optimum, a ratio or minimum2x."
+  ],
+  "next_gate": "Root reviews/freeze materialized Source-independent Core units and negative-neighbor intent before feedback. Then actual Core check/snapshots, identical original scripted-provider Reference projections and physical native O0/O2/fatal-sanitizer histories, exact Result2 ABI/declaring-provider grants and owned-output retirement. Resolve first admission errors openly; never derive/rewrite expected Source history answers from Core results. No Core/source/API/ABI redesign is authorized here.",
+  "author_execution": {"imports": false, "queries": false, "tests_or_builds": false, "runtime": false, "shared_edits_or_commits": false}
+}
