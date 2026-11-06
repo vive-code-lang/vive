@@ -89,7 +89,8 @@ private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : Lis
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String Loops.CallSummary := {}) (optimize := true)
-    (objects : Std.HashMap String (List String) := {}) : Result (List Recipe × List String) := do
+    (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {}) :
+    Result (List Recipe × List String) := do
   let (g,named) ← program.specializeRoots (exports.map (·.name))
   checkForeignOrigins g trusted
   checkNativeOrigins g trusted
@@ -97,13 +98,16 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let providers ← selectedProviders program named
   let mut names := {}
   let mut workers := []
+  let mut published := []
   for q in g.procs do
     if !named.isEmpty && !links.contains q.decl.name then continue
     let inst := links[q.decl.name]?.getD ⟨q.decl.name,[]⟩
     if let some original := program.findProc? inst.name then
       let n := workerSymbol program.records original inst (if inst.types.isEmpty then [] else (providers.getD q.decl.name []).mergeSort)
       names := names.insert q.decl.name n
-      if q.decl.nativeLeaf.isNone then workers := n :: workers
+      if q.decl.nativeLeaf.isNone then
+        workers := n :: workers
+        if archiveWorkers.contains inst.name then published := n :: published
   let change := fun (n : String) => names.getD n n
   let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
   let g := {g with
@@ -122,7 +126,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let exportRoot := fun (entry : Export) => change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
-  let entries := objectRoots byName workers (exports.map exportRoot) dependencies objects
+  let entries := objectRoots byName workers (published ++ exports.map exportRoot) dependencies objects
   let boundaries := Std.HashSet.ofList entries
   let mut recipes := []
   for member in entries do

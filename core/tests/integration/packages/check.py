@@ -220,11 +220,34 @@ def helper_objects(work):
             assert proc(7, ctypes.byref(out)) and out.value == want
         return set(stats["objects"])
 
+    def wrapper_package(name, targets):
+        pkg = work/name
+        pkg.mkdir()
+        (pkg/"vive.toml").write_text(f'[package]\nname="{name}"\nversion="1"\n[dependencies]\nhelpers={{path="../helpers"}}\n')
+        (pkg/"lib.vive").write_text("".join(f"proc {name}_{t} in n:word out?:word ok = out err =\n"
+                                           f"  call {t} n out ?\n  return ok\nend\n" for t in targets))
+        return pkg
+
     observe(src, "one-caller", (9, 17))
     source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
     assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    one = wrapper_package("single", ["compute"])
+    invoke(one, cache, "pack", "-o", work/"single.vpkg")
     source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))
     assert symbol["bump"] in observe(src, "two-callers", (11, 9))
+
+    # The edit to other also changes placement for a distributor that only
+    # reaches compute. Both archives must agree on their common native object.
+    both = wrapper_package("pair", ["compute", "other"])
+    for pkg in (one, both):
+        invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
+    diamond = work/"helper-diamond"
+    diamond.mkdir()
+    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\nsources=[]\n[dependencies]\n'
+                                     'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
+                                     '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
+    observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
+
     source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
 
