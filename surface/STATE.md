@@ -58,21 +58,23 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
 
 ## Continue in this order
 
-1. The [complete-source screen](tests/context/focused-edits/SOURCE-COUNTS.md)
-   preserves all 48 ratios above 0.50: programs 0.722–0.818, provider-inclusive
-   0.821–0.885. New complete keep/replace candidates using existing S-OWNER-012
-   syntax count 245/246 tokens versus concise Core 434/460 before qualification.
-   They improve source but still miss the floor. Freeze/admit these new bytes,
-   then check explicit error policy, Err0, consumed guards and trap cleanup.
-2. The [arbitrary-candidate grader](authoring/resources/maintenance/results/summary.json)
-   now qualifies eight conditions across the original six completed cases and
-   corrected two-case Core suffix: 12 Reference/12 O2 observations, exact wrong-
-   result and consuming-owner refusals, four retired binaries. Preserve the
-   first CRLF receiver failure; no fresh full eight-case run is claimed.
-   Freeze fair full/focused packets and actual settings before model requests.
-3. Improve measured whole-task costs without masking the separate source
-   shortfall. Minimum 2× remains unmet and is a floor. Broader resource,
-   concurrency and 24-task/two-model acceptance work remains open.
+1. The [counted cleanup policies](authoring/resources/using-count/results/summary.json)
+   now pass 208 commands at `c599152ab`, with 28 paired Reference/28 native
+   Source/Core observations, exact wrong-policy refusals and default-grader
+   regressions. Each new Source program uses 245/246 tokens, 87 fewer than its
+   explicit form. With provider500/501 the minimum source floor remains missed.
+2. Freeze an independent useful byte-record validator/filter contract and
+   finite oracles, then implement the existing while route and strong factored
+   Core control. Keep one read-only byte root, nested windows and all algorithm
+   policy in the clients; do not hide work in the provider.
+3. Investigate owner-free for×Bytes as one optional bounded composition. Existing
+   preflight refuses builtin carriers; a narrower admission requires source,
+   emitter, independent misuse and paired-spec review. It must not delay the
+   useful while client or imply a new ABI/resource/view family.
+4. The [E05 grader](authoring/resources/maintenance/results/summary.json) remains
+   qualified across its original prefix/corrected suffix. Actual model/context
+   cost trials await frozen packets/settings/meters; none has run. Preserve all
+   negative source findings, minimum2x and broader capability/acceptance gates.
 
 Core nominal/refinement/exact-owner static gaps prevent a matched-guarantee
 acceptance claim from these finite guarded-word clients. Explicit instances and
@@ -84,7 +86,7 @@ No grammar/default/Core ABI change was made in these qualifications.
 ## Evidence and cleanup
 
 ```sh
-python3 scripts/artifacts.py restore e05-maintenance-grader focused-facts-edit focused-editor focused-edited-runtime focused-real-full --from release
+python3 scripts/artifacts.py restore using-count e05-maintenance-grader focused-facts-edit focused-editor focused-edited-runtime focused-real-full --from release
 ```
 
 Facts/edit restores 437 primary and seven verification members with exact bytes
@@ -96,7 +98,8 @@ tuples were checked by the approved producer but not serialized. Preserve this
 limit and the inspector's first set-serialization failure/correction.
 
 The earlier 216 completed native outputs reclaimed 155,385,856 allocated file
-bytes; four grader outputs reclaimed another 98,304.
+bytes; four initial grader outputs reclaimed another 98,304 and five counted-
+policy outputs another 122,880.
 Verified staging retirement reclaimed another 176,037,888, including 82,698,240
 from the completed editor/facts/intake/source-screen copies after byte/mode and
 active-consumer checks. Keep shared Core Lake outputs and the separately retained historical query ELF/build record

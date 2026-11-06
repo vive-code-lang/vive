@@ -1633,3 +1633,20 @@ and pending-trap cleanup. Count full providers and concise Core helpers; keep th
 old fixtures unchanged. E04 ordering, E06 acquisition remapping and lossless Both
 are counterexamples to a universal keep/replace rewrite, not feature deletions.
 No new grammar or import-facade project is needed for this first comparison.
+
+### Counted-policy result and the next useful client
+
+[Explicit cleanup bindings](authoring/resources/using-count/results/summary.json)
+now remove87 source tokens while preserving seven literal histories per policy
+in Source/handwritten Core on Reference and native O2. The208-command flow and
+wrong-policy/default-regression controls pass. No new syntax or ABI was needed;
+provider-inclusive500/501 tokens still miss the minimum floor.
+
+Move to a distinct bounded byte-record validator/filter using the existing
+read-only connector and nested helper windows. Freeze independent errors, skip/
+accept policy and counts/totals before client implementation. Start with existing
+while and a factored direct-Core control. Owner-free for×Bytes is one optional
+S2 composition candidate: preserve one root, all bounds/return guards and full
+graph preflight; retain Words/resources/host/import mixtures outside the slice.
+Review both specs/compatibility before changing its current S_VIEW refusal.
+S1–S7 order and whole-task/compile/deployment gates remain unchanged.

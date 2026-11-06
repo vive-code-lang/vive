@@ -578,7 +578,8 @@
       "Core_projection_intake": "docs/research/results/surface-custody-context/core-projection-intake-summary.json",
       "facts_edit": "docs/research/results/surface-custody-context/focused-facts-edit-summary.json",
       "authored_source_counts": "docs/research/results/surface-custody-context/focused-edit-source-counts-summary.json",
-      "maintenance_grader": "surface/authoring/resources/maintenance/results/summary.json"
+      "maintenance_grader": "surface/authoring/resources/maintenance/results/summary.json",
+      "counted_cleanup_policies": "surface/authoring/resources/using-count/results/summary.json"
     },
     "constraints": [
       "No language/default/Core ABI change in these qualifications. Both paired specs and compatibility contracts remain unchanged.",
@@ -588,18 +589,18 @@
     ],
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
-      "native_allocated_bytes_reclaimed": 155484160,
+      "native_allocated_bytes_reclaimed": 155607040,
       "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240
     },
-    "status": "E05-grader-qualified-across-prefix-suffix; existing-cleanup-compression-next",
-    "published_checkpoint": "efcf282da2f1a5cbe6c6d605e62822a2e81f9d6e",
-    "summary": "Facts/editor gates and bounded arbitrary-candidate grading are qualified at their exact pins. Complete-source floor remains missed. Next test existing explicit cleanup syntax as actual shorter programs; meter informed model tasks separately.",
+    "status": "counted-cleanup-policy-qualified; useful-byte-client-contract-next",
+    "published_checkpoint": "640f9136339013f04d77cf000fb0ed6739d3afde",
+    "summary": "Existing explicit cleanup bindings remove87 source tokens while preserving seven independently expected histories in Source/Core on Reference/native.208 target qualification passes; complete-source and whole-agent minimum2x remain unmet.",
     "next_design": "surface/authoring/resources/focused-maintenance.md",
     "next": [
-      "Freeze and admit complete using keep/replace clients using existing S-OWNER-012/R2 syntax. Pure count245/246 vs Core434/460 improves source but still misses0.50, especially provider-inclusive. Qualify independent policy/trap/owner histories before any correctness claim.",
-      "E05 grader conditions now qualify across six original conditions and a corrected two-Core suffix; preserve first CRLF receiver failure. Freeze equivalent full/focused packets, host publication and exact provider settings before model requests. No actual model-cost trial has run.",
-      "Continue broader S1/S2 capabilities and remove real repeated work. Preserve all negative margins, Core static-guarantee limits and minimum2x/broad24-task acceptance gates."
+      "Freeze independent policy/oracles for a distinct bounded byte-record validator/filter, then implement existing while fallback and equally factored Core control. Use existing byte windows, named scalar outcomes and provider; keep algorithm in clients.",
+      "Inspect owner-free for\u00d7Bytes composition as one bounded optional S2 admission gap, not a prerequisite for the client or a new ABI. Review both specs/compatibility before changing its current refusal.",
+      "Prepare fair actual model/context trials only after packets, settings/meters and candidate/infrastructure policy are frozen. No provider-metered trial has run; preserve negative complete-source findings and broaderS1-S7 gates."
     ],
     "facts_edit_integration": {
       "source": "b204a11ff2adc376070204861ae0463a942cfa23",
