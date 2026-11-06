@@ -10,8 +10,8 @@ import subprocess
 import sys
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p/'surface/vive').is_file())
-PACKET = '46f73cb9fe27816b219243a5811e2b0827c63385'
-PLAN = '503055a340b53a8443a7edee2fee18f031f2dff4'
+PACKET = '6a7f3830568132c2a3f2b62048d32d1a43cfe4a6'
+PLAN = '883c45a7edcd1c9130f96296528a78725d10c8a4'
 HERE = 'surface/tests/context/focused-edits/'
 
 
@@ -79,6 +79,7 @@ def main():
         retain(out/'build.json', args.build_report.read_bytes())
         packet_raw = git('show', PACKET+':'+HERE+'cases.json'); packet = json.loads(packet_raw)
         plan_raw = git('show', PLAN+':'+HERE+'runtime-plan.json'); plan = json.loads(plan_raw)
+        need(plan['Source_packet_revision'] == PACKET, 'plan selects another Source packet')
         retain(out/'cases.json', packet_raw); retain(out/'runtime-plan.json', plan_raw)
         seed = packet['seed']; raw = git('show', seed['git']+':'+seed['path'])
         need(blob(raw) == seed['blob'], 'wrong original Source oracle')
