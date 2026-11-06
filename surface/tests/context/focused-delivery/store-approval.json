@@ -1,25 +1,35 @@
 {
   "schema": "focused-store-source-approval/0",
-  "scope": "Explicit Root review after13 independent component tests per Python mode. Source identity only, no authentication of ordinary imports, worker provenance or public authority.",
+  "scope": "Explicit Root review after14 independent component methods per Python mode on Linux, including simulated unsupported-host refusal. Source identity only; ordinary imports authenticate no source or worker provenance.",
   "module": {
-    "git": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
+    "git": "67b6d3e8357b6791ede3b9b8e17306d374fd9503",
     "path": "surface/tools/focused_store.py",
-    "blob": "9086716cf7808d06081a69b6c16f3ba3530535e5",
-    "bytes": 14373
+    "blob": "754087fc35190a05348d809ad4ab9d8035a57fbf",
+    "bytes": 14505
   },
   "dependency_approval": {
     "git": "d0e8b2ae5a714f2f6d75d3985a842d0ca9dc5699",
     "path": "surface/tests/context/focused-delivery/presenter-approval.json"
   },
   "qualification": {
-    "source_revision": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
-    "normal_methods": 13,
-    "optimized_methods": 13,
-    "first_failures": "none"
+    "source_revision": "67b6d3e8357b6791ede3b9b8e17306d374fd9503",
+    "normal_methods": 14,
+    "optimized_methods": 14,
+    "original_Linux_methods": 13,
+    "simulated_unsupported_platform_methods": 1,
+    "first_failures": "none",
+    "other_OS_execution": "not-run"
   },
   "remaining": [
     "Actual receiver must bind approved loaded source and separately checked worker/request freshness.",
     "Host fsync observations are not universal power-loss durability.",
     "No public default, edit grant, runtime behavior or whole-agent result."
-  ]
+  ],
+  "previous_approval": {
+    "git": "bd1a90f2f50e9b988a3df750af2684c5d5b4e43d",
+    "source_revision": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
+    "normal_methods": 13,
+    "optimized_methods": 13,
+    "scope": "Original Linux component qualification; retained unchanged."
+  }
 }
