@@ -1,0 +1,44 @@
+{
+  "schema": "focused-facts-edit-receiver-source-approval/1",
+  "contract_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+  "oracle_revision": "b10c8283c99bcb169a96b2d6ada0830b2fb67a27",
+  "receiver": {
+    "git": "57b9e3a6d967568ac0736265fa1767664ebb3e80",
+    "path": "surface/tests/context/focused-edits/facts/check.py",
+    "blob": "9e83c4ab7c6a5aa181ed3b5eb5fdb6b3f27173ca",
+    "bytes": 43651
+  },
+  "helpers": [
+    {
+      "module": "_facts_editor",
+      "git": "9a2c55b5521ae3dae9521ac679112e9b575ba330",
+      "path": "surface/tests/context/focused-edits/editor.py",
+      "blob": "2f15387e1462010c8287b1f5a0a4390e4d04f9cb"
+    },
+    {
+      "module": "_facts_recipe",
+      "git": "9d512f819433c0e798ecc391c69c4c21acd275db",
+      "path": "surface/tests/context/installed-refresh/installation.py",
+      "blob": "c19b20325e177cc27f5d18b14091d72db56a34dd"
+    },
+    {
+      "module": "installation",
+      "git": "e53031890cf3d1091eb92e395b5bd0a898a0a84b",
+      "path": "surface/tests/context/captured-bridge/installation.py",
+      "blob": "acf3529cd917c72879995d9fe8833c22206d101e"
+    },
+    {
+      "module": "integrity",
+      "git": "e53031890cf3d1091eb92e395b5bd0a898a0a84b",
+      "path": "surface/tests/context/captured-bridge/integrity.py",
+      "blob": "ed923f92c103f19643a0d3a0dd351e00a614a499"
+    },
+    {
+      "module": "_facts_process",
+      "git": "27800c1e6745f940e8da5b67ea48c8da7ce5cefa",
+      "path": "surface/tests/cross_layer/processes.py",
+      "blob": "068764492394d721521cdf14211d2a74af07c828"
+    }
+  ],
+  "trust": "Root independently selects this fixed Git record outside worker requests after independent source review. Current ordinary build and historical audited prerequisites require separate approvals. No completed run, public basis/edit authority or native theorem follows."
+}
