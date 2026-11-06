@@ -69,7 +69,10 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    generated Core admissions/snapshots pass fourteen commands; the handwritten
    Core passes its own check/snapshot. Two original fixture-spelling failures
    remain retained. Runtime is next: 49 Reference/294 guarded native observations,
-   plus 156 separately classified host controls. No behavior pass is claimed yet.
+   plus 120 separately classified host controls. The first 47-command attempt
+   exposed an incorrect test assumption about caller-provided alignment, with a
+   separate scanner cleanup failure; both remain retained. The explicit host
+   correction preserves all sixteen application outcomes. No full pass yet.
 3. Investigate owner-free for×Bytes as one optional bounded composition. Existing
    preflight refuses builtin carriers; a narrower admission requires source,
    emitter, independent misuse and paired-spec review. It must not delay the

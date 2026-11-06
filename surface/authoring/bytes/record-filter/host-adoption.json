@@ -1,0 +1,23 @@
+{
+  "format": "byte-record-host-contract-correction/1",
+  "original_revision": "e3d4369608c22f050a19edab1f4277e743f935f6",
+  "original_packet": "surface/authoring/bytes/record-filter/host-cases.json",
+  "failed_producer": "e75416cadd90ef06e47158fb29a6eaca5ae8f820",
+  "original_outcome": "47 commands; first misaligned-out-0 stops with observer failure4. Preserve original packet/streams; not a full qualification pass.",
+  "omit": [
+    "misaligned-out-0",
+    "misaligned-out-1",
+    "misaligned-out-2"
+  ],
+  "reason": "Core host ABI requires aligned writable result storage from caller. Interval range guards do not establish alignment. The original packet incorrectly assumed an extra defensive refusal outside the ABI precondition; no language/application result oracle or Core implementation changes.",
+  "source_basis": {
+    "revision": "e3d4369608c22f050a19edab1f4277e743f935f6",
+    "path": "core/spec/SPEC.md",
+    "anchor": "vc-005",
+    "exact_rule": "The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment."
+  },
+  "preserve": "All sixteen application/diagnostic cases, byte/provider literals, both clients, valid same-process baselines, null/range/alias/overlap guards and expected publication remain unchanged.",
+  "remaining_host_cases": 10,
+  "host_observations": 120,
+  "future": "Defensive alignment guards remain a separate unselected Core enhancement; coordinate before implementation and measure/check affected wrappers. Do not invoke unaligned uint64_t outputs in this qualification."
+}

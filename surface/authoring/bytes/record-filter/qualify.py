@@ -28,23 +28,13 @@ def git(*args):return subprocess.check_output(['git',*args],cwd=ROOT,timeout=60)
 def write(path,raw):
     path.parent.mkdir(parents=True,exist_ok=True)
     with path.open('xb') as stream:stream.write(raw)
-def consumers(path):
-    found=[];wanted=str(path)
-    for p in Path('/proc').iterdir():
-        if not p.name.isdecimal():continue
-        try:
-            if p.stat().st_uid!=os.getuid():continue
-        except FileNotFoundError:continue
-        try:
-            if os.path.realpath(p/'exe')==wanted:found.append(str(p/'exe'))
-            if wanted in (p/'maps').read_text():found.append(str(p/'maps'))
-            for fd in (p/'fd').iterdir():
-                try:
-                    if os.readlink(fd).removesuffix(' (deleted)')==wanted:found.append(str(fd))
-                except FileNotFoundError:pass
-        except (FileNotFoundError,ProcessLookupError):pass
-        except PermissionError:raise ValueError('cannot verify output consumer '+str(p))
-    return found
+RETIREMENT=ROOT/'surface/tests/resources/count-iteration/runtime.py'
+def consumers(path,inspections):
+    # Reuse the qualified same-UID executable/cmdline scanner. Execute its exact
+    # source directly: no cached bytecode or package initializer substitution.
+    namespace={'__file__':str(RETIREMENT),'__name__':'_byte_record_retirement_helper'}
+    exec(compile(RETIREMENT.read_bytes(),str(RETIREMENT),'exec'),namespace)
+    return namespace['active_consumers'](path,inspections)
 
 def formal(name,kind,entry=True,err=True,value=False):
     d=dict(name=name,ty=dict(kind=kind),entry=entry,ok=True,err=err,loanFrom=None)
@@ -121,15 +111,15 @@ def main():
         for mode,flags in MODES.items():
             binary=program.parent/(label+'-'+mode+'.bin')
             need(not binary.exists(),'owned binary already exists');owned_paths.append(binary);report.setdefault('owned_outputs',[]).append(str(binary));save()
-            run(label+'-'+mode+'-build',[Path('/usr/sbin/clang').resolve(),'-std=c11',*flags,'-Werror=implicit-function-declaration','-Werror=incompatible-pointer-types','-DRECORD_SCALARS='+str(inputs),'-I',CORE/'runtime',c,'-o',binary]);binaries.append(snap(binary));save()
+            run(label+'-'+mode+'-build',[Path('/usr/sbin/clang').resolve(),'-std=c11',*flags,'-Werror=implicit-function-declaration','-Werror=incompatible-pointer-types','-DRECORD_SCALARS='+str(inputs),'-I',CORE/'runtime',c,'-o',binary]);binaries.append(snap(binary));report['built_outputs']=binaries;save()
             for placement in ('left','right'):
                 for row in rows:
                     actual=json.loads(run(label+'-'+mode+'-'+placement+'-'+row['id'],[binary,'observe',row['hex'],*row['inputs'],placement]));need(actual==dict(ok=row['expected']['ok'],words=row['expected']['words'],trace=[]),'native mismatch '+label+'/'+row['id']);report['native'].append(dict(label=label,mode=mode,placement=placement,id=row['id'],actual=actual));save()
             if label.startswith('Source-inline-values-'):
-                host=json.loads((HERE/'host-cases.json').read_bytes())
+                host=json.loads((HERE/'host-cases.json').read_bytes());adoption=json.loads((HERE/'host-adoption.json').read_bytes());need(adoption['omit']==['misaligned-out-0','misaligned-out-1','misaligned-out-2'] and adoption['host_observations']==120,'wrong explicit host correction')
                 entry_name='run' if inputs==1 else 'probe'
                 for placement in ('left','right'):
-                    for case in host['cases']:
+                    for case in (c for c in host['cases'] if c not in adoption['omit']):
                         actual=json.loads(run(label+'-'+mode+'-host-'+placement+'-'+case,[binary,'host',case,placement]))
                         expected=dict(kind='host',case=case,placement=placement,baseline_ok=True,baseline_words=host['baseline_words'][entry_name],ok=False,unchanged_outputs=True,unchanged_input=True)
                         need(actual==expected,'host boundary mismatch')
@@ -142,7 +132,7 @@ def main():
                 report['cleanup'].append(dict(path=str(p),absent=True,never_completed=True));save();continue
             row=snap(p);expected=completed.get(str(p))
             need((expected is None or row==expected) and p.is_relative_to(out) and p.lstat().st_uid==os.getuid() and stat.S_ISREG(p.lstat().st_mode) and p.lstat().st_nlink==1,'retirement identity')
-            used=consumers(p);need(not used,'output still active');s=p.stat();need(snap(p)==row,'retirement output changed');p.unlink();report['cleanup'].append(dict(path=str(p),snapshot=row,completed=expected is not None,consumers=used,allocated_bytes=s.st_blocks*512,absent=not p.exists()));save()
+            inspections=[];used=consumers(p,inspections);report.setdefault('retirement_inspections',[]).append(dict(path=str(p),fallbacks=inspections));need(not used,'output still active');s=p.stat();need(snap(p)==row,'retirement output changed');p.unlink();report['cleanup'].append(dict(path=str(p),snapshot=row,completed=expected is not None,consumers=used,allocated_bytes=s.st_blocks*512,absent=not p.exists()));save()
 
     try:
         save();guard();approval_raw=git('show',BUILD_APPROVAL+':'+BUILD_PATH);approval=json.loads(approval_raw)['build'];build_raw=args.build_report.read_bytes();build=json.loads(build_raw)
@@ -155,8 +145,8 @@ def main():
         for p in (Path(sys.executable).resolve(),args.lake.resolve(),args.lake.with_name('lean').resolve(),Path('/usr/sbin/clang').resolve()):
             tools[p]=identity(p);report['tools'].append(snap(p))
         producer=HERE/'qualify.py';need(Path(__file__).resolve()==producer and git('show',pin+':'+producer.relative_to(ROOT).as_posix())==producer.read_bytes(),'producer not at selected Git source');protect(producer)
-        protect(REFERENCE);contract=json.loads((HERE/'cases.json').read_bytes());need(git('show',FREEZE+':surface/authoring/bytes/record-filter/cases.json')==(HERE/'cases.json').read_bytes(),'oracle changed');need(len(contract['cases'])==16,'wrong cohort')
-        for name in ('cases.json','program.vive','manual.vive','observer.c','host-cases.json','source-api.json'):protect(HERE/name)
+        protect(REFERENCE);protect(RETIREMENT);need(git('show',pin+':'+RETIREMENT.relative_to(ROOT).as_posix())==RETIREMENT.read_bytes(),'retirement helper differs');contract=json.loads((HERE/'cases.json').read_bytes());need(git('show',FREEZE+':surface/authoring/bytes/record-filter/cases.json')==(HERE/'cases.json').read_bytes(),'oracle changed');need(len(contract['cases'])==16,'wrong cohort')
+        for name in ('cases.json','program.vive','manual.vive','observer.c','host-cases.json','host-adoption.json','source-api.json'):protect(HERE/name)
         # Calibrate the causal provider before the skipped-value client witness.
         d=out/'calibration';provider=d/'provider.vive';write(provider,contract['providers']['fault-on-255']['source'].encode());protect(provider);run('calibration-provider-check',[CORE/'.lake/build/bin/vive','check',provider])
         calibration=[dict(id='leaf-255',hex='ff',inputs=[],expected=dict(ok=False,words=[],fault=dict(source_procedure='read_first',line=5)))]
@@ -176,7 +166,7 @@ def main():
                     else:write(program,(HERE/'manual.vive').read_bytes());selected=entry
                     protect(program);run(label+'-Core-check',[CORE/'.lake/build/bin/vive','check',program]);snapshot=run(label+'-Core-snapshot',[CORE/'.lake/build/bin/declarations','--snapshot',program]);write(d/'client-snapshot.json',snapshot);check_snapshot(json.loads(snapshot),program,provider,language,entry)
                     reference(label,program,selected,rows,provider);native(label,program,selected,rows,len(contract['entries'][entry]['word_inputs']),provider)
-        need(sum(r['actual']['cases'] for r in report['reference'])==49 and len(report['native'])==294 and len(report['host'])==156 and len(binaries)==57,'incomplete behavior matrix');guard()
+        need(sum(r['actual']['cases'] for r in report['reference'])==49 and len(report['native'])==294 and len(report['host'])==120 and len(binaries)==57,'incomplete behavior matrix');guard()
         report['final_tools']=[snap(Path(r['path'])) for r in report['tools']];need(report['final_tools']==report['tools'],'final actual tool bytes changed');report['behavior_status']='passed';save()
     except BaseException as error:
         report.update(status='failed-byte-record-qualification',first_failure=dict(type=type(error).__name__,message=str(error)));save();raise

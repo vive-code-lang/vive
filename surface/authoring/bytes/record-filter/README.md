@@ -2,7 +2,7 @@
 
 A bounded development client: validate a fixed-width frame, skip tagged records,
 reject unknown tags and aggregate selected values with a checked total. The
-[contract](CONTRACT.md) and [sixteen literal histories](cases.json) were frozen
+[initial contract](CONTRACT.md) and [sixteen literal histories](cases.json) were frozen
 at `369ba76b7` before either implementation or execution. These are informed
 development controls, not blind holdouts.
 
@@ -30,7 +30,9 @@ Two original six-command attempts remain retained: `45a9393d5` used the reserved
 helper name `record`; `122ae5375` still constructed `Skip` without parentheses.
 Only fixture spellings changed. The compiler and sixteen expected outcomes did
 not change. The final fourteen-command suffix reuses the exact already-admitted
-provider literals. No runtime result is claimed by this admission checkpoint.
+provider literals. No runtime result is claimed by this admission checkpoint. The initial contract
+and host packet assumed defensive misalignment refusal; the explicit correction
+below supersedes only that outside-ABI assumption.
 
 ## Remaining qualification
 
@@ -53,13 +55,30 @@ must compile in one translation unit so incompatible prototypes fail compilation
 It checks read-only guard-page inputs, false-return output sentinels and unchanged
 input bytes. Normal observations contain no synthetic provider traces.
 
-[Thirteen host controls](host-cases.json) run separately against only the values
-provider, both Source-inline entries, all three native modes and both placements.
+The original [thirteen-host packet](host-cases.json) is retained unchanged.
+The [explicit correction](host-adoption.json) selects ten controls against only
+the values provider, both Source-inline entries, all three native modes and both placements.
 Each process first publishes the independent B03/B13 baseline, then makes one
-malformed call. Null inputs/outputs, misaligned outputs, each output alias pair
-and input/output overlap must refuse without changing outputs, the writable
+malformed call. Null inputs/outputs, each output alias pair and input/output overlap must refuse without changing outputs, the writable
 misalignment arena or input. Signals/timeouts fail. Accessible backing remains
 a caller obligation; arbitrary dangling-pointer recovery is not claimed.
+
+The first runtime at `e75416cad` stopped after 47 commands on the first
+misaligned-output call (observer failure 4). Its prefix has eleven Reference,
+26 native and four host observations; it is not a full pass. Core's existing
+host ABI requires aligned writable result storage from the caller. Its interval
+guards do not establish alignment. The test incorrectly assumed a stronger
+contract; no further misaligned `uint64_t` output calls belong in this run.
+Defensive alignment guards are a separate unselected Core enhancement.
+
+That attempt also retained four binaries because a new `/proc` map scanner
+could not inspect an unrelated nondumpable process. A saved follow-up using the
+existing qualified executable/cmdline scanner checked fresh identities and
+consumers twice, then retired all four (2,154,496 allocated bytes). The producer
+had not serialized its completed ELF identities, so the follow-up does not
+claim to reconstruct historical inodes. The corrected producer reuses the
+qualified scanner and persists completed output identities before their use.
+The original behavior and cleanup failures remain separate, immutable receipts.
 
 The [producer](qualify.py) binds the Root-selected `e4d45d7e` build approval,
 exact three actual Core tools and the pinned Lean toolchain. It records commands,
@@ -70,7 +89,7 @@ Timeouts and interrupts kill/join the process group with bounded waits, without
 an implicit context-exit wait. Success and failure paths
 retire only owned outputs after identity/consumer checks, retaining first failure
 and cleanup failure separately. Expected cohort: 49 Reference observations,
-294 normal native observations, 156 separate host controls and 57 binaries.
+294 normal native observations, 120 separate host controls and 57 binaries.
 
 ```sh
 .venv/bin/python surface/authoring/bytes/record-filter/qualify.py \
