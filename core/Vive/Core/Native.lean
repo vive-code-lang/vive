@@ -91,7 +91,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
     (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
   let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b.host
+    | some b => Native.BorrowedABI.render l.toModule decl symbol b
     | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header

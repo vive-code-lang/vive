@@ -30,6 +30,13 @@ def main():
         run([CORE / "tools/rust_host.py", "export-many", CORE / "spec/examples/storage-u48.vive", "swap_field",
              out / "swap.rs", CORE / "bench/ieee/sqrt.vive", "root32", out / "root32.rs",
              CORE / "spec/examples/borrowed-rust-boundaries.vive", "recursive", out / "recursive.rs"], check=True)
+        probe_test = out / "rust-view-probe-test"
+        run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "--test", CORE / "tools/rust_views.rs",
+             "-o", probe_test], check=True)
+        run([probe_test], check=True)
+        with (out / "members.rs").open("w") as binding:
+            run([CORE / "tools/rust_host.py", "export", FIXTURES / "members.vive", "inspect",
+                 "--host", "super::MemberHost", "--members", FIXTURES / "members.txt"], stdout=binding, check=True)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:
             obj = out / (src.stem + ".o")

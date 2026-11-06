@@ -73,6 +73,11 @@ private def executable (path : String) (flags : List String) (observe := false) 
   catch e => IO.eprintln s!"{path}: {e}"; return 1
 
 def main : List String → IO UInt32
+  | "bind-rust" :: "--host" :: host :: "--members" :: file :: path :: out :: args => do
+    try
+      let members ← IO.ofExcept (HostView.Member.parse (← IO.FS.readFile file))
+      exportMany path out args (.borrowed {host := some host, members})
+    catch e => IO.eprintln (toString e); return (1 : UInt32)
   | "bind-rust" :: "--host" :: host :: path :: out :: args => exportMany path out args (.borrowed {host := some host})
   | "bind-rust" :: path :: out :: args => exportMany path out args (.borrowed {})
   | "export-local" :: args => Compiler.exportLocal args
@@ -84,4 +89,4 @@ def main : List String → IO UInt32
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args .raw
   | "export-many" :: path :: out :: args => exportMany path out args
   | path :: flags => executable path flags
-  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC bind-rust [--host RUST_TYPE] FILE OUT_DIR (PROCEDURE C_SYMBOL)... | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --without PASS | --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL | --workspace-root C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC bind-rust [--host RUST_TYPE [--members FILE]] FILE OUT_DIR (PROCEDURE C_SYMBOL)... | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nnative flags: --without PASS | --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL | --workspace-root C_SYMBOL"; return 2
