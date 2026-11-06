@@ -6,11 +6,7 @@
 using Word = std::uint64_t;
 extern "C" Word *db_ordering_copy(const Word *, std::size_t);
 
-extern "C" bool cpp_db_ordering(const Word *data, std::size_t count, Word *out) {
-    if (!out) return false;
-    std::unique_ptr<Word, decltype(&std::free)> owned(db_ordering_copy(data, count), std::free);
-    if (!owned) return false;
-    const auto *words = owned.get();
+static bool ordering(const Word *words, std::size_t count, Word *out) {
     const Word fields = words[0];
     Word decision = 0;
     if (fields != 0 && fields <= words[1]) {
@@ -28,3 +24,16 @@ extern "C" bool cpp_db_ordering(const Word *data, std::size_t count, Word *out) 
     *out = decision;
     return true;
 }
+
+extern "C" bool cpp_db_ordering(const Word *data, std::size_t count, Word *out) {
+    if (!out) return false;
+    std::unique_ptr<Word, decltype(&std::free)> owned(db_ordering_copy(data, count), std::free);
+    if (!owned) return false;
+    return ordering(owned.get(), count, out);
+}
+
+#ifdef VIVE_BENCH_WORKSPACE
+extern "C" bool cpp_ordering_words(const Word *words, std::size_t count, Word *out) {
+    return ordering(words, count, out);
+}
+#endif

@@ -117,17 +117,10 @@ def prefix(out,args):
 def direct_host(out,args):
     core=select_core(args)
     source=ROOT/"core/bench/defradb-ordering"
-    pinned=run("git","-C",rust_repo(args),"show",PIN+":"+CONDITIONS)
-    start=pinned.index("pub fn can_be_ordered_by_index(")
-    helper=pinned[start:pinned.index("/// Equality-fixed scalar fields",start)]
-    prelude=(source/"borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__",helper)
-    generated=run(core/".lake/build/bin/nativeRust","export",source/"host.vive","ordering_host",cwd=core)
-    harness=(source/"host_harness.rs").read_text().replace("0..7 {","0..args[2].parse::<usize>().unwrap() {")
-    harness=harness.replace("sample(2000000,","sample(args[3].parse().unwrap(),")
-    program=out/"direct.rs";program.write_text(prelude+generated+harness)
+    harness=runpy.run_path(str(source/"host_check.py"))
     exe=out/"direct"
-    run(os.environ.get("RUSTC","rustc"),"--edition=2021","-Awarnings","-Copt-level=3","-Ccodegen-units=1",
-        program,"-o",exe)
+    harness["build_host"](core,rust_repo(args),exe,os.environ.get("RUSTC","rustc"))
+    methods=harness["METHODS"]
     cases=[]
     for order,index,(usable,reverse) in corpus_rows():
         fields=[str(1+int(reverse) if usable else 0),str(len(order)),str(len(index))]
@@ -137,12 +130,12 @@ def direct_host(out,args):
     checked=run(exe,"check",input="\n".join(cases)+"\n").strip()
     observations=[]
     for n,kind,method,repeat,elapsed in csv.reader(run(exe,"bench",str(args.samples),str(args.calls)).splitlines()):
-        observations.append({"fields":int(n),"shape":kind,"arm":("original-rust","short-circuit-rust","generated-rust-host")[int(method)],
+        observations.append({"fields":int(n),"shape":kind,"arm":methods[int(method)],
                              "repeat":int(repeat),"calls":args.calls,"elapsed_ns":int(elapsed)})
-    assert len(observations)==24*3*args.samples
+    assert len(observations)==27*len(methods)*args.samples
     return {"source":"live nativeRust-generated typed host module and original Rust caller harness",
             "rust_revision":PIN,"checks":checked,"observations":observations,
-            "scope":"The helpers borrow the same original strings and slices. Only repeat/call bounds in the original driver change. Field interning, FFI and actual query planner construction are outside these calls."}
+            "scope":"Borrowed original names, schema-qualified short text, prepared field keys, and query binding plus comparison are distinct arms. Index binding and complete planning are outside the timed calls."}
 
 
 def compact(out,args):

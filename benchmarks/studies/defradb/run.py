@@ -9,9 +9,10 @@ import tempfile
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from benchmarks.studies.defradb.common import ROOT, run
-from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo, ordering_observers
+from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo, ordering_observers, ordering_workspace
 
 STUDIES = {
+    "workspace-ordering":ordering_workspace.study,
     "direct-host-observers":ordering_observers.study,
     "go-helpers":legacy.go_helpers, "number-projection":legacy.number_projection, "compiler-exports":legacy.compiler_exports,
     "doc-fifo-query":fifo.study, "doc-fifo-component":fifo.component,

@@ -1,5 +1,7 @@
 # DefraDB historical studies
 
+Run `python3 benchmarks/studies/defradb/run.py workspace-ordering --core core --samples 12 --calls 200000` to compare fresh and reused snapshots in Vive, C++ and Rust. The `direct-host` study measures ordinary and schema-qualified text equality, prepared field IDs and query binding plus comparison separately. It includes long names and checks the Rust controls and Vive implementations against the original-string corpus.
+
 The durable patch study runs the live Vive, Go and Rust REST servers on the same Linux filesystem. It patches the same natural document over loopback and reopens each server after a process kill. The Go build enables Badger's synchronous writes through a source overlay. Rust uses immediate durability. The study also times ordinary and grouped writes through Vive's framed journal client. Build the stock Rust server with its release profile before timing. The natural-document fixture pins Go at `a19570c8200a4e4d98fb572183157e828379cb98` and Rust at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
 
 ```sh
