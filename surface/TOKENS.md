@@ -268,3 +268,14 @@ teaching, retrieval, requests and repairs; actual distinct reuse remains
 unmeasured. Prioritize abstractions that remove useful application plumbing
 and unnecessary required context, with equally factored Core controls and
 independent semantics frozen before implementation.
+
+## Complete focused-maintenance source screen
+
+The [six informed edit fixtures](tests/context/focused-edits/SOURCE-COUNTS.md)
+retain all twelve before/after pairs. Both encodings and explicit program/provider
+frames yield 48 ratios; none meets the 0.50 threshold. Program-only ranges 0.722–0.818 and
+provider-inclusive 0.821–0.885, with every C−2S negative. Unchanged repetition
+cannot reach the source floor. The planned E05 context/repair diagnostic must
+remain separately labeled; smaller context does not fix this source result.
+No actual provider usage, native replay or matched-static-guarantee acceptance
+is measured by this recount.

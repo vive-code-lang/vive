@@ -576,7 +576,8 @@
       "full_delivery": "docs/research/results/surface-custody-context/focused-real-full-summary.json",
       "atomic_editor": "docs/research/results/surface-custody-context/focused-editor-summary.json",
       "Core_projection_intake": "docs/research/results/surface-custody-context/core-projection-intake-summary.json",
-      "facts_edit": "docs/research/results/surface-custody-context/focused-facts-edit-summary.json"
+      "facts_edit": "docs/research/results/surface-custody-context/focused-facts-edit-summary.json",
+      "authored_source_counts": "docs/research/results/surface-custody-context/focused-edit-source-counts-summary.json"
     },
     "constraints": [
       "No language/default/Core ABI change in these qualifications. Both paired specs and compatibility contracts remain unchanged.",
@@ -589,12 +590,12 @@
       "native_allocated_bytes_reclaimed": 155385856,
       "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created."
     },
-    "status": "facts-edit-qualified; complete-task-cost-development-next",
-    "published_checkpoint": "b204a11ff2adc376070204861ae0463a942cfa23",
+    "status": "complete-source-screen-misses-floor; candidate-grader-and-context-cost-next",
+    "published_checkpoint": "efcf282da2f1a5cbe6c6d605e62822a2e81f9d6e",
     "summary": "Atomic editor and fresh complete facts/edit integration pass both Python modes at their recorded pins. Next measure complete informed maintenance tasks against equally focused/factored Core; minimum2x remains unmet.",
     "next_design": "surface/authoring/resources/focused-maintenance.md",
     "next": [
-      "Recount all six canonical complete Source/Core fixtures and explicit setup/context; preserve unfavorable rows. This is a source/message diagnostic, not agent usage.",
+      "Complete-source screen184f passes accounting but all48 ratios miss0.50; preserve its negative margins. Do not repeat unchanged clients as a proposed path to the source floor.",
       "Freeze the small E05 arbitrary-candidate grader and full-source/focused packets, then run separately labeled informed provider-metered development sessions. Do not repeat the1064-actor runtime campaign.",
       "Continue S1/S2 integration and lower complete agent cost without weakening static/resource guarantees. Broad24-task/two-model acceptance awaits missing capabilities."
     ],

@@ -13,7 +13,7 @@ its addressed objects before promotion.
   --output .local/object-model-research/focused-edit-source-counts-01
 ```
 
-The output must be fresh. Use tiktoken0.12.0 and cached cl100k_base/o200k_base;
+The output must be fresh. Use tiktoken 0.12.0 and cached cl100k_base/o200k_base;
 a cache miss refuses network access. Complete program-only and program-plus-one-LF-
 plus-provider frames are tokenized directly. Provider-only counts are disclosed
 separately; component counts are not additive. Retain all twelve pair rows,
@@ -30,8 +30,8 @@ No whole-agent, held-out, runtime or deployment result follows.
 
 ## Observed result
 
-The first run at `184f45535` passes all byte-identity/accounting checks. All48
-source rows miss0.50. Across both editions/encodings, program-only ratios range
+The first run at `184f45535` passes all byte-identity/accounting checks. All 48
+source rows miss the 0.50 threshold. Across both editions/encodings, program-only ratios range
 0.722–0.818 and provider-inclusive ratios0.821–0.885. These are source counts,
 not provider usage. The following after-edition counts retain every task; each
 cell gives Surface/Core.

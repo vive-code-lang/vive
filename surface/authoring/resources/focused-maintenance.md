@@ -8,10 +8,12 @@ and failure-inclusive ratios in [TOKENS.md](../../TOKENS.md) remain open.
 
 ## Prepare cheaply, then meter the real task
 
-First recount all six canonical complete fixture closures, both editions, with
+The [complete-source screen](../../tests/context/focused-edits/SOURCE-COUNTS.md)
+now counts all six canonical fixture closures, both editions, with
 the two existing pinned tokenizers. Include actual declarations, private helper
 bodies and the same provider. Report root-only and complete-closure costs;
-patch-only counts are supplemental. Preserve Core's identical E02 before/after,
+patch-only counts are supplemental. Every ratio misses the 0.50 threshold.
+Preserve Core's identical E02 before/after,
 valid E01 folding and concise settle/relay helpers. Generated Surface Core is
 not the direct-Core baseline. Setup algebra is a screen, never model usage.
 

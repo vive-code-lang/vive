@@ -58,10 +58,10 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
 
 ## Continue in this order
 
-1. Recount the six complete informed Source/Core fixture closures and actual
-   proposed message/setup bytes. Preserve equally factored Core, no-op E02,
-   real helper bodies and all unfavorable results. A payload recount is not
-   provider usage or held-out acceptance.
+1. The [complete-source screen](tests/context/focused-edits/SOURCE-COUNTS.md)
+   now passes accounting at `184f45535`; all 48 ratios miss the 0.50 threshold. Program ratios
+   are 0.722–0.818, provider-inclusive 0.821–0.885. Preserve negative margins;
+   unchanged repetition cannot reach the source floor. This is not provider usage.
 2. Follow the [bounded maintenance trial](authoring/resources/focused-maintenance.md):
    qualify a small arbitrary-candidate E05 grader and equivalent full/focused
    packets; then freeze model/settings/budgets before actual provider requests.
