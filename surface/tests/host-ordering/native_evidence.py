@@ -20,6 +20,8 @@ FREEZES = {
 }
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=3)
 def frozen_source(path):
     revision = ('783c0d500be2ef0e769f42051193913746fb0e98'
@@ -37,7 +39,7 @@ def unique(rows, field, label):
 
 
 def validate(data):
-    require(data['status'] == 'passed-Core-nativeRust-host-controls-only', 'incomplete native host gate')
+    require(data['status'] == ('passed-Core-native-bindings-host-controls-only' if data.get('native_backend') == 'c' else 'passed-Core-nativeRust-host-controls-only'), 'incomplete native host gate')
     require(data['source_execution'] is False and data['reference_execution'] is False and
             data['native_execution'] is True, 'native host evidence scope changed')
     for key in ('source_revision', 'core_tools_built_from'):
@@ -74,6 +76,7 @@ def validate(data):
     wanted_commands, wanted_observations = set(), set()
 
     def command(label, argv=None):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
         wanted_commands.add(label)
         require(label in commands, 'missing native command: '+label)
         row = commands[label]
@@ -129,7 +132,7 @@ def validate(data):
                         inputs=[{k:r[k] for k in ('order', 'index') if k in r} for r in unit['rows']])
         same({key:artifact[key] for key in expected}, expected, 'changed native artifact contract')
         same(artifact['observer'], runner.render_observer(unit, unit['rows']), 'changed authored Rust observer')
-        exported = command(unit['id']+'-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export',
+        exported = command(unit['id']+'-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export',
                            '$VIVE_ROOT/'+unit['source'], unit['entry']])
         require(bool(artifact['generated'].strip()), 'empty generated Rust')
         same(exported['stdout'], artifact['generated'], 'generated Rust differs from actual export')

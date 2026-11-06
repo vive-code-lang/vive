@@ -58,7 +58,10 @@ def cargo_products(source, target):
     return libraries, json.loads(run(executable))
 
 
-def codegen(work, policy, original, integration, libraries, rustc, source):
+from benchmarks.toolchain_sources import rust_interface
+
+
+def codegen(work, policy, original, integration, libraries, rustc, source, link=()):
     work.mkdir(parents=True, exist_ok=True)
     wrapper = (PROBE / "probe.rs").read_text()
     early = (PROBE / "early_reject.rs").read_text()
@@ -82,7 +85,7 @@ def codegen(work, policy, original, integration, libraries, rustc, source):
     flags = ["--edition=2024", "--crate-type=bin", "--crate-name", "ordering_codegen_probe",
              "-O", "-C", "overflow-checks=true", "-C", "codegen-units=1", "-C", "lto=fat",
              "-C", "embed-bitcode=yes", "-C", "strip=none", "--emit=asm,obj,link"]
-    run(rustc, *flags, "--out-dir", work, "-L", f"dependency={libraries['query'].parent}",
+    run(rustc, *link, *flags, "--out-dir", work, "-L", f"dependency={libraries['query'].parent}",
         "--extern", f"query={libraries['query']}", "--extern", f"schema={libraries['schema']}",
         work / "probe.rs", cwd=source)
     return observe_codegen(work, policy)
@@ -97,11 +100,13 @@ def host_module(out, args):
     if args.ordering_emission:
         artifact = args.ordering_emission
         issuer = json.loads((artifact / "report.json").read_text())["result"]["core_revision"]
-        return issuer, (artifact / "default/ordering_host_generated.rs").read_text()
+        return issuer, (artifact / "default/ordering_host_generated.rs").read_text(), []
+    link = []
     if args.core:
         core = select_core(args)
         revision = run("git", "-C", core, "rev-parse", "HEAD").strip()
-        command = [core / ".lake/build/bin/nativeRust"]
+        exporter, _, link = rust_interface(core)
+        command = [exporter]
     else:
         issuer = out / "historical-issuer"
         git_archive(ROOT, HOST_COMPILER, issuer, "core/Vive", "core/Vive.lean", "core/RustHostMain.lean",
@@ -115,7 +120,7 @@ def host_module(out, args):
     source = (ROOT / "ports/defradb/index_order_prefix/ordering.vive") if args.core else core / "bench/defradb-ordering/host.vive"
     module = run(*command, "export", source,
                  "ordering_host", cwd=core)
-    return revision, module
+    return revision, module, link
 
 
 def study(out, args):
@@ -128,7 +133,7 @@ def study(out, args):
         return {key: producer[key] for key in ("rust_revision", "rustc", "core_revision", "scope")} | {
             "product_mode": "prepared", "global_allocator": allocation, "controls": controls}
     upstream = rust_repo(args)
-    revision, generated = host_module(out, args)
+    revision, generated, link = host_module(out, args)
     conditions = run("git", "-C", upstream, "show", f"{PIN}:{CONDITIONS}")
     original = conditions[conditions.index("pub fn can_be_ordered_by_index("):
                           conditions.index("/// Equality-fixed scalar fields")].strip() + "\n"
@@ -141,7 +146,7 @@ def study(out, args):
         integration = source / "crates/query/src/planner/index_selection"
         (integration / "ordering_host_generated.rs").write_text(generated)
         libraries, allocation = cargo_products(source, target)
-        controls = [codegen(out / policy, policy, original, integration, libraries, rustc, source)
+        controls = [codegen(out / policy, policy, original, integration, libraries, rustc, source, link)
                     for policy in POLICIES]
         compiler = run(rustc, "-Vv", cwd=source).strip()
     return {"product_mode": "source-build", "rust_revision": PIN, "rustc": compiler, "core_revision": revision,

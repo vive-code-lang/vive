@@ -26,6 +26,8 @@ from surface.tests.cross_layer.processes import run_process
 evidence = import_module('surface.tests.host-ordering.evidence')
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def require(condition,message):
     if not condition:
         raise RuntimeError(message)
@@ -344,7 +346,7 @@ def main():
             'native artifacts must use an isolated ignored .local directory')
     out.mkdir(parents=True,exist_ok=False)
     controls_root = controls_path.parent
-    report = dict(status='running',commands=[],snapshots=[],artifacts=[],observations=[],core_admissions=0,
+    report = dict(native_backend="c", status='running',commands=[],snapshots=[],artifacts=[],observations=[],core_admissions=0,
         declaration_snapshots=0,exports=0,builds=0,native_observations=0,source_execution=False,
         reference_execution=False,native_execution=False,
         limits='Finite Core-to-safe-Rust host observations with trusted allocator instrumentation. '
@@ -367,6 +369,7 @@ def main():
         require(not git('status','--porcelain','--',*dependencies),'guarded native host dependency dirty')
 
     def run(label,argv,cwd=ROOT):
+        argv = interface_command(argv, native=True, root=ROOT)
         try:
             result = run_process(argv,cwd=cwd,timeout=180)
         except BaseException as error:
@@ -382,7 +385,7 @@ def main():
     try:
         report.update(source_revision=git('rev-parse','HEAD'),core_tools_built_from=git('rev-parse',args.core_tools_built_from))
         unchanged(); require(not git('diff',report['core_tools_built_from'],report['source_revision'],'--','core'),
-                             'Core differs from recorded nativeRust tool build')
+                             'Core differs from recorded native binding tool build')
         require(bool(git('check-ignore',str(out.relative_to(ROOT)))),'native artifact directory is not ignored')
         report['freezes'] = []
         for freeze,names in [(PLAN_FREEZE,['native-plan.json']),(BEHAVIOR_FREEZE,['behavior.json']),
@@ -469,8 +472,8 @@ def main():
         for unit in units:
             directory = out/unit['id']; directory.mkdir()
             source = ROOT/unit['source']
-            generated = run(unit['id']+'-export',[CORE/'.lake/build/bin/nativeRust','export',source,unit['entry']],cwd=CORE)
-            require(bool(generated.strip()),'nativeRust emitted an empty program')
+            generated = run(unit['id']+'-export',[CORE/'tools/rust_host.py','export',source,unit['entry']],cwd=CORE)
+            require(bool(generated.strip()),'the Rust binding is empty')
             (directory/'generated.rs').write_text(generated); report['exports'] += 1
             observer = render_observer(unit,unit['rows']); path = directory/'observer.rs'; path.write_text(observer)
             report['artifacts'].append(dict(unit=unit['id'],entry=unit['entry'],source=unit['source'],
@@ -495,8 +498,8 @@ def main():
         unique(report['artifacts'],lambda artifact:artifact['unit'],'native artifact')
         unique(report['observations'],lambda row:(row['unit'],row['mode'],row['case']),'native observation')
         unique(report['commands'],lambda row:row['label'],'native command')
-        unchanged(); report['status'] = 'passed-Core-nativeRust-host-controls-only'; save()
-        print('PASS:13 nativeRust exports/26 sequential Rust builds/120 host observations;no Surface execution')
+        unchanged(); report['status'] = 'passed-Core-native-bindings-host-controls-only'; save()
+        print('PASS:13 native Rust bindings/26 sequential Rust builds/120 host observations;no Surface execution')
     except BaseException as error:
         report.update(status='failed',error=type(error).__name__+': '+str(error)); save()
         if isinstance(error,(KeyboardInterrupt,SystemExit)):

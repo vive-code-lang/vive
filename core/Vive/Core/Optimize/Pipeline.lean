@@ -172,8 +172,8 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let procedures := procedures.map fun w =>
     {w with callContext := choices[w.proc.decl.name]?}
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
-    let policies := policy.getD w.proc.decl.name {}
-    {w with loops := {w.loops with policies}}
+    let policy := policy.getD w.proc.decl.name {}
+    {w with loops := {w.loops with policy}}
   return ⟨called,inputs,procedures⟩
 
 end Vive.Core.Optimizer

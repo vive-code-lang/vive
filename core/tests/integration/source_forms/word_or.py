@@ -44,9 +44,9 @@ with TemporaryDirectory() as scratch:
 
     unit = root / "mask.rs"
     assertions = [f"assert_eq!(evaluate({a}, {b}), Some({a | b}));" for a, b in CASES]
-    unit.write_text(output(TOOLS / "nativeRust", "export", SOURCE, "combine") +
+    unit.write_text(output(CORE / "tools/rust_host.py", "export", SOURCE, "combine") +
                     "fn main() {\n" + "\n".join(assertions) + "\n}\n")
     exe = root / "mask-rust"
-    subprocess.run(["rustc", "--edition=2021", "-O", unit, "-o", exe], check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", unit, "-o", exe], check=True)
     subprocess.run([exe], check=True)
-print("Word masks agreed in checked execution, native C and direct Rust.")
+print("Word masks agreed in checked execution, native C and its Rust binding.")

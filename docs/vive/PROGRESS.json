@@ -40,7 +40,7 @@
       "remaining": "General CLI, most codecs and containers, broad filtering, network protocols and devices remain to be ported. Source-token measurements do not measure total agent work. Core execution and the native host boundary have separate assurance levels."
     },
     "rust_module_probe": {
-      "implementation": "core/Vive/Core/Rust.lean; core/bench/defradb-ordering/rust_export_check.py",
+      "implementation": "core/Vive/Core/Native/BorrowedABI.lean and core/bench/defradb-ordering/rust_export_check.py. The measured renderer below is pinned to its original revision.",
       "scope": "Compact ordering control over a retained word buffer admitted by the read-only Rust ABI.",
       "checks": "251199 compact ordering cases; nested loops, empty/truncated slices, wrapping arithmetic, and rejection of owner writes passed.",
       "measurements": "core/bench/defradb-ordering/results/rust-module-macos.json: 504 unpinned prepared-input samples. Generated code remains slower than compact Rust on forward cases.",

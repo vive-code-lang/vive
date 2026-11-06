@@ -1,17 +1,13 @@
-host Byte value:word
-
 # Legacy head values retain the partial priority at EOF. An eleventh byte clears it.
-proc head_priority in val input:slice.Byte value?:word ok value:word err value:word
-  locals i:word shift:word octet:word chunk:word byte:Byte
+proc head_priority in input:bytes value?:word ok = value err = value
+  locals i:word shift:word octet:word chunk:word
   set value 0
   set i 0
   set shift 0
   set octet 0
   set chunk 0
 next:
-  get byte input i else done
-  field octet byte Byte.value
-  clear byte
+  bytes.load octet input i else done
   lt i 10 -> accumulate overflow
 accumulate:
   and chunk octet 127

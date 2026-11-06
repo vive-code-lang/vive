@@ -12,7 +12,7 @@ with TemporaryDirectory() as temp:
 
     def emit(name, module):
         with (build / f"{module}.rs").open("w") as output:
-            subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, name],
+            subprocess.run([CORE / "tools/rust_host.py", "export", source, name],
                            stdout=output, check=True, cwd=CORE)
         modules.append(f"mod {module};")
 
@@ -44,7 +44,7 @@ wide:
   return ok
 end
 """ + wrapper("cached", "run_cached", recovery=True) + wrapper("cached", "strict_cached"))
-    subprocess.run([CORE / ".lake/build/bin/nativeRust", "export-many",
+    subprocess.run([CORE / "tools/rust_host.py", "export-many",
                     source, "run_cached", build / "cached.rs",
                     source, "strict_cached", build / "strict.rs"], check=True, cwd=CORE)
     modules.extend(["mod cached;", "mod strict;"])
@@ -53,11 +53,11 @@ end
         strict = "None" if x == 7 else f"Some({value}u64)"
         cases.append(f"assert_eq!(strict::evaluate({x}u64), {strict});")
     source.write_text(source.read_text().replace("mul x x x", "mul x x x\n  add x x 254"))
-    failed = subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, "run_cached"],
+    failed = subprocess.run([CORE / "tools/rust_host.py", "export", source, "run_cached"],
                             capture_output=True, text=True, cwd=CORE)
     assert failed.returncode and not failed.stdout and "value 258 does not fit in u8" in failed.stderr
     main = build / "main.rs"
     main.write_text("\n".join(modules + ["fn main() {"] + cases + ["}"]))
-    subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", build / "run"], check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", main, "-o", build / "run"], check=True)
     subprocess.run([build / "run"], check=True)
     print(f"{len(cases)} checked Rust table outcomes")

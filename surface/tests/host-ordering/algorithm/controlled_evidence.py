@@ -42,6 +42,8 @@ PASSED = 'passed-controlled8-and-ordinary-errors6'
 SEPARATE = dict(role6='unrun', misuse='unrun')
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=10)
 def frozen(path):
     require(path in FREEZES, 'unreviewed controlled input')
@@ -171,7 +173,9 @@ def check_snapshot(snapshot, old_plan, fixture, item=None, artifact=None):
 
 def obligations(data, plan, old_plan, behavior):
     tools = data['tools']; result = []; all_units = units(plan, behavior)
-    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts): result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
+    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
+        result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
     add('rustc-version', [tools['rustc'], '-vV'], 'rust-version')
     add('rustc-target-cfg', [tools['rustc'], '--print', 'cfg', '--target', tools['target']], 'rust-cfg')
@@ -189,7 +193,7 @@ def obligations(data, plan, old_plan, behavior):
             add(unit + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', generated], 'admit', history=row, unit=item)
             add(unit + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', generated], 'snapshot', history=row, unit=item)
             add(unit + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', generated, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', history=row, unit=item)
-            add(unit + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', generated, rt.SYMBOL], 'export', '$VIVE_ROOT/core', history=row, unit=item)
+            add(unit + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', generated, rt.SYMBOL], 'export', '$VIVE_ROOT/core', history=row, unit=item)
             for mode, flags in rt.MODES.items():
                 binary = directory + '/' + mode + '.bin'
                 add(unit + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags, '-Dwarnings', directory + '/observer.rs', '-o', binary], 'build', history=row, unit=item)

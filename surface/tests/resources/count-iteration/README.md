@@ -45,7 +45,7 @@ Build Core's pinned tools and record the actual source revision before running:
 
 ```sh
 VIVE_CHECKPOINT=$(git rev-parse HEAD)
-(cd core && lake build vive nativeC nativeRust nativeOwn declarations)
+(cd core && lake build vive nativeC nativeOwn declarations)
 python3 surface/tests/resources/count-iteration/runtime.py \
   --artifacts "$PWD/.local/count-resource-R1-01" \
   --source-revision "$VIVE_CHECKPOINT" \

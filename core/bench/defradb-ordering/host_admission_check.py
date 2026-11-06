@@ -30,7 +30,7 @@ end
         for label,body,diagnostic in cases:
             path.write_text(body)
             proc='escaped' if label=='borrow escape' else 'ordering_host'
-            result=subprocess.run([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),proc],cwd=CORE,capture_output=True,text=True)
+            result=subprocess.run([str(CORE/'tools/rust_host.py'),'export',str(path),proc],cwd=CORE,capture_output=True,text=True)
             assert result.returncode!=0, label
             assert diagnostic in result.stdout+result.stderr,(label,result.stdout,result.stderr)
             if label == 'large index':
@@ -52,12 +52,12 @@ end
         path.write_text('\n'.join(body)+'\n')
         with path.open('a') as mixed:
             mixed.write("\nproc successor in val x:word out?:word ok = out err =\n  add out x 1\n  return ok\nend\n")
-        scalar = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'), 'export', str(path), 'successor'], text=True)
+        scalar = subprocess.check_output([str(CORE/'tools/rust_host.py'), 'export', str(path), 'successor'], text=True)
         rust = Path(tmp)/'ordinary.rs'
         rust.write_text(scalar + "\nfn main() { assert_eq!(evaluate(41), Some(42)); }\n")
-        subprocess.run(['rustc','--edition=2021','-Awarnings',str(rust),'-o',str(rust.with_suffix(''))],check=True)
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Awarnings',str(rust),'-o',str(rust.with_suffix(''))],check=True)
         subprocess.run([str(rust.with_suffix(''))],check=True)
-        generated = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),'names'],cwd=CORE,text=True)
+        generated = subprocess.check_output([str(CORE/'tools/rust_host.py'),'export',str(path),'names'],cwd=CORE,text=True)
         types=re.findall(r'^type (\w+);$',generated,re.M)
         methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::(\w+)\) -> u64;$',generated,re.M)
         implementation=['struct Binding;','impl Host for Binding {']
@@ -66,7 +66,7 @@ end
         implementation += ['}',f"fn main() {{ assert_eq!(evaluate::<Binding>({', '.join('&()' for _ in records)}), (true,{expected})); }}"]
         rust=Path(tmp)/'names.rs';binary=Path(tmp)/'names'
         rust.write_text(generated+'\n'+'\n'.join(implementation))
-        subprocess.run(['rustc','--edition=2021','-Awarnings',str(rust),'-o',str(binary)],check=True)
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Awarnings',str(rust),'-o',str(binary)],check=True)
         subprocess.run([str(binary)],check=True)
     print(f'{len(cases)} typed host admission rejections passed')
     print('Commented host declarations and Rust keyword, punctuation and colliding host names executed correctly')

@@ -4,10 +4,10 @@ use schema::{IndexDescription, IndexedFieldDescription};
 #[path = "vive_ordering_generated.rs"]
 mod generated;
 
-struct DefraHost<const SHORT: bool>;
+struct DefraHost;
 
-impl<const SHORT: bool> generated::Host for DefraHost<SHORT> {
-    const INLINE_TEXT: bool = SHORT;
+impl generated::Host for DefraHost {
+    const INLINE_TEXT: bool = true;
     type Order = OrderBy;
     type Condition = OrderCondition;
     type Index = IndexDescription;
@@ -64,25 +64,12 @@ fn decision((ok, value): (bool, u64)) -> (bool, bool) {
     }
 }
 
-fn compare_names<const SHORT: bool>(order: &OrderBy, index: &IndexDescription) -> (bool, bool) {
-    decision(generated::evaluate::<DefraHost<SHORT>>(order, index))
-}
-
 pub(super) fn evaluate(order: &OrderBy, index: &IndexDescription) -> (bool, bool) {
-    compare_names::<false>(order, index)
-}
-
-fn short_names(index: &IndexDescription) -> bool {
-    index.fields.iter().all(|f| f.name.len() <= generated::INLINE_TEXT_BYTES)
-}
-
-fn compare_index(order: &OrderBy, index: &IndexDescription, bounded: bool) -> (bool, bool) {
-    if bounded { compare_names::<true>(order, index) } else { evaluate(order, index) }
+    decision(generated::evaluate(order, index))
 }
 
 struct Candidate {
     ordinal: usize,
-    short_names: bool,
     keys: Vec<u64>,
 }
 
@@ -111,7 +98,7 @@ impl BoundIndexes {
                 keys.push(id << 1 | u64::from(field.descending));
             }
             if let Some(&first) = keys.first() {
-                by_first[(first >> 1) as usize].push(Candidate { ordinal, keys, short_names: short_names(index) });
+                by_first[(first >> 1) as usize].push(Candidate { ordinal, keys });
             }
         }
         Self { names, by_first }
@@ -131,7 +118,7 @@ impl BoundIndexes {
         let only = probe.next()?;
         if probe.next().is_none() {
             // A single candidate needs no query-key allocation.
-            let (ok, reverse) = compare_index(order, &indexes[only.ordinal], only.short_names);
+            let (ok, reverse) = evaluate(order, &indexes[only.ordinal]);
             return ok.then_some((only.ordinal, reverse));
         }
         let mut query = Vec::with_capacity(order.conditions.len());
@@ -180,7 +167,7 @@ impl Planner {
         }
         // A single candidate costs one borrowed comparison, regardless of reuse.
         indexes.iter().find_map(|index| {
-            let (ok, reverse) = compare_names::<true>(order, index);
+            let (ok, reverse) = evaluate(order, index);
             ok.then_some((index, reverse))
         })
     }

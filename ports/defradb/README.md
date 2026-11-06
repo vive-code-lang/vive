@@ -34,9 +34,9 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 
 The query planner shares each registered collection version with its scan nodes. A single candidate index uses a borrowed comparison. When several candidates can compete, the planner prepares field IDs on reuse and keeps them with that schema. Scan and projection nodes share the field-position map until a projection adds a field or alias.
 
-The Core procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
+Core procedures borrow slices directly from DefraDB. The installer generates native C workers and Rust modules for each consuming crate. Cargo builds the C for its selected target and profile, then links it into the crate. Rust accessors lend native records and nested strings to a call. Byte-oriented procedures receive the original byte slice.
 
-With `--native-core`, the query crate calls two [checked word-span entries](native_query/borrowed.vive). Rust passes the same pointer, element count and separate output word for each synchronous call. The native entry borrows the live input directly. Only a successful return publishes the output. A short input leaves the output untouched.
+The optional `--native-core` port also compiles the index ranker and selected storage workers. Limit and cursor nodes use the same direct scalar binding in both configurations. The [packed-word adapters](native_query/borrowed.vive) remain benchmark controls.
 
 Limit reads five unsigned words and selects stop (0), skip (1) or emit (2). The backward cursor reads four words and selects indexed fill (0), scanned fill (1), emit (2) or drain (3). A populated cursor in the forward-only skip state refuses. The [Rust adapter](native_query/binding.rs) then obtains the original scalar result, including `(false, 4)` for this invalid state. Rust retains the deque, child polling, errors and cancellation.
 
@@ -55,7 +55,7 @@ hash providers and IEEE CRC32 in journal framing. Omit it for a portable build.
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root. Use an empty Cargo target directory for each checkout when comparing builds. A shared target can retain Rust artifacts from another checkout even when Cargo picks up the new native archive.
 
 ```sh
-(cd core && lake build nativeRust)
+(cd core && lake build nativeC)
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
@@ -66,7 +66,7 @@ To use native C for limit, backward cursor and unique-index decisions, build `na
 When concurrent live documents claim the same unique value, pinned Rust assigns the index entry to the smaller public document ID. The DB passes both UTF-8 strings directly to the native comparison. Equality keeps the current holder. A refused native call uses Rust’s original string comparison. Ordinary local duplicate writes still return a unique-constraint error.
 
 ```sh
-(cd core && lake build nativeRust nativeC)
+(cd core && lake build nativeC)
 python3 -m ports.defradb.tests.bindings.borrowed_query core
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query storage db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)

@@ -48,6 +48,8 @@ INDEX_UPPER = dict(id='index-upper', accessor='host_index_count',
                    replacement_body='  set result 4294967295\n  return ok\n')
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=32)
 def frozen(path):
     require(path in FREEZES, 'unknown joint qualification input')
@@ -134,6 +136,7 @@ def filenames(item):
 def obligations(report, f):
     tools, result = report['tools'], []
     def add(label, argv, kind, cwd='$VIVE_ROOT', **details):
+        argv = interface_command(argv, native=report.get('native_backend') == 'c')
         result.append(dict(label=label, argv=argv, cwd=cwd, kind=kind,
             timeout=300 if kind == 'build' else 30 if kind in ('lean', 'rust-version', 'rust-cfg', 'native') else 180, **details))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
@@ -159,7 +162,7 @@ def obligations(report, f):
             add(uid + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', path], 'admit', unit=item)
             add(uid + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', path], 'snapshot', unit=item, fixture=fixture)
             add(uid + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', path, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', unit=item)
-            add(uid + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', path, item['entry']], 'export', '$VIVE_ROOT/core', unit=item)
+            add(uid + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', path, item['entry']], 'export', '$VIVE_ROOT/core', unit=item)
             for mode, flags in r.rt.MODES.items():
                 binary = directory + '/' + mode + '.bin'
                 add(uid + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags, '-Dwarnings', directory + '/observer.rs', '-o', binary], 'build', unit=item)
@@ -310,7 +313,7 @@ def main(argv=None):
     require(out.resolve() == out and out.is_relative_to(ROOT / '.local/object-model-research')
             and out != ROOT / '.local/object-model-research', 'use a fresh canonical owned ignored directory')
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(format='projection-catalog-joint-qualification-1', status='running', commands=[], git_commands=[],
+    report = dict(native_backend="c", format='projection-catalog-joint-qualification-1', status='running', commands=[], git_commands=[],
         artifacts=[], cleanup=[], fixtures=[], source_files=[], manual_sources=[], source_objects={}, freezes=[],
         artifacts_relative=out.relative_to(ROOT).as_posix(), artifacts_verified=False,
         recovered_bytes=0, recovered_allocated_bytes=0, remaining_outputs=[],

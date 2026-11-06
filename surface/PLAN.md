@@ -1023,7 +1023,7 @@ runtime, new syntax freeze, performance win or general completion proof follows
 from this research. The [independent test families](../docs/research/async-operation-contracts.md#independent-tests-before-implementation)
 define the required failure and mutation controls.
 
-For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `nativeRust export` / `lake exe nativeRust export FILE PROCEDURE`, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
+For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `nativeC bind-rust` and the linked C worker, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
 
 ## Acceptance and limits
 

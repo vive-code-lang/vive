@@ -1,11 +1,9 @@
-host Byte value:word
-
 # A percent first consumes zero bytes. On mismatch, extend the most recent
 # percent by one byte and retry the pattern that follows it.
-proc like_pattern in val text:slice.Byte val pattern:slice.Byte matched?:bool ok matched:bool err matched:bool
-  locals text_len:word i:word j:word after_percent:word retry_at:word byte:Byte literal:word actual:word
+proc like_pattern in text:bytes pattern:bytes matched?:bool ok = matched err = matched
+  locals text_len:word i:word j:word after_percent:word retry_at:word literal:word actual:word
   bool-set matched false
-  len text_len text
+  bytes.len text_len text
   set i 0
   set j 0
   set after_percent 0
@@ -13,9 +11,7 @@ proc like_pattern in val text:slice.Byte val pattern:slice.Byte matched?:bool ok
   set literal 0
   set actual 0
 scan:
-  get byte pattern j else pattern_end
-  field literal byte Byte.value
-  clear byte
+  bytes.load literal pattern j else pattern_end
   # ASCII 37 is percent. Every other byte, including underscore, is literal.
   eq literal 37 -> percent compare
 percent:
@@ -24,9 +20,7 @@ percent:
   set retry_at i
   jump scan
 compare:
-  get byte text i else retry
-  field actual byte Byte.value
-  clear byte
+  bytes.load actual text i else retry
   eq actual literal -> advance retry
 advance:
   add i i 1

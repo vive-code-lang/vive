@@ -3,16 +3,6 @@ mod generated {
     include!("vive_lww_generated.rs");
 }
 
-struct BytesHost;
-
-impl generated::Host for BytesHost {
-    type Byte = u8;
-
-    fn byte_value(byte: &u8) -> u64 {
-        u64::from(*byte)
-    }
-}
-
 pub(super) enum Stage {
     Update = 0,
     Priority = 1,
@@ -37,7 +27,7 @@ pub(super) fn decide(
     incoming: &[u8],
 ) -> Action {
     let (_, action) =
-        generated::evaluate::<BytesHost>(stage as u64, priority, incoming_priority, current, incoming);
+        generated::evaluate(stage as u64, priority, incoming_priority, current, incoming);
     match action {
         0 => Action::ReadPriority,
         1 => Action::ReadValue,

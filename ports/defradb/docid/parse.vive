@@ -1,15 +1,11 @@
-host Byte value:word
-
 # Only the first ASCII hyphen ends the multibase version. UUID hyphens remain
 # in the second slice that Rust passes to its UUID parser.
-proc split_doc_id in val text:slice.Byte offset?:word ok offset:word err offset:word
-  locals byte:Byte value:word
+proc split_doc_id in text:bytes offset?:word ok = offset err = offset
+  locals value:word
   set offset 0
   set value 0
 scan:
-  get byte text offset else missing
-  field value byte Byte.value
-  clear byte
+  bytes.load value text offset else missing
   eq value 45 -> found advance
 advance:
   add offset offset 1
@@ -22,13 +18,13 @@ end
 
 # Both formats read one unsigned LEB128 version. Binary IDs reject short input
 # before reporting a bad version and locate the UUID by canonical version size.
-proc doc_id_version in val input:slice.Byte val binary:bool val expected:word version?:word uuid_start?:word unsupported?:bool ok version:word uuid_start:word unsupported:bool err version:word uuid_start:word unsupported:bool
-  locals mode:word length:word i:word shift:word b:word chunk:word high:word uuid_end:word byte:Byte
+proc doc_id_version in input:bytes val binary:bool val expected:word version?:word uuid_start?:word unsupported?:bool ok = version uuid_start unsupported err = version uuid_start unsupported
+  locals mode:word length:word i:word shift:word b:word chunk:word high:word uuid_end:word
   set version 0
   set uuid_start 0
   bool-set unsupported false
   bool-word mode binary
-  len length input
+  bytes.len length input
   set i 0
   set shift 0
   set b 0
@@ -41,9 +37,7 @@ minimum:
 scan:
   lt i 10 -> read malformed
 read:
-  get byte input i else malformed
-  field b byte Byte.value
-  clear byte
+  bytes.load b input i else malformed
   lt b 128 -> last continuation
 continuation:
   and chunk b 127

@@ -27,7 +27,7 @@ SELECTED=['R06-work-err0-close-err9','R08-work-err7-close-err0','R11-zero-trip-s
     'L02-renamed-lease-primary0-release9','A02-retained-worker-trap-before-read','A04-local-mutation-preserves-captured-count']
 COUNTS=dict(version=2,**{'Source-check':10},api=10,emit=20,admit=58,snapshot=58,
     Reference=28,**{'grant-denial':60},export=20,build=60,native=108)
-TARGETS=['Vive','vive','nativeC','nativeRust','nativeOwn','declarations','packageCore']
+TARGETS=['Vive','vive','nativeC','nativeOwn','declarations','packageCore']
 MODES=('O0','O2','sanitized')
 
 

@@ -27,7 +27,7 @@ CORE_DELTA_REVIEW = 'd9cefe1b98b08d908433bfe20e99a087be62404a'
 CORE_DELTA_PATHS = ['core/spec/SPEC.html', 'core/spec/SPEC.md',
     *['core/tests/integration/host_text/' + name for name in
       ('README.md', 'check.py', 'driver.rs', 'equal.vive', 'record.vive', 'record_driver.rs')]]
-TARGETS = ['Vive', 'vive', 'nativeC', 'nativeRust', 'nativeOwn', 'declarations']
+TARGETS = ['Vive', 'vive', 'nativeC', 'nativeOwn', 'declarations']
 MODULES = {
     'policy.vive.in': ('policy',), 'reader.vive.in': ('run', 'early'),
     'worker.vive.in': ('via_worker',),

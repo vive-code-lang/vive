@@ -23,7 +23,13 @@ def main():
              "--value-root", "vive_observe_status"], check=True)
         rust_exports = [(source, name, out / f"{name}.rs")
                         for name in ("guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
-        run([binary / "nativeRust", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
+        run([CORE / "tools/rust_host.py", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
+        with (out / "concrete.rs").open("w") as binding:
+            run([CORE / "tools/rust_host.py", "export", source, "dynamic", "--host", "super::Observed"],
+                stdout=binding, check=True)
+        run([CORE / "tools/rust_host.py", "export-many", CORE / "spec/examples/storage-u48.vive", "swap_field",
+             out / "swap.rs", CORE / "bench/ieee/sqrt.vive", "root32", out / "root32.rs",
+             CORE / "spec/examples/borrowed-rust-boundaries.vive", "recursive", out / "recursive.rs"], check=True)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:
             obj = out / (src.stem + ".o")
@@ -32,7 +38,7 @@ def main():
         run([cc, "-std=c11", "-pthread", "-I", runtime, "-I", out, FIXTURES / "host_driver.c",
              *objects, "-o", out / "c-driver"], check=True)
         run([out / "c-driver"], check=True)
-        run(["rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
+        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
@@ -41,7 +47,7 @@ def main():
         scalar = CORE / "tests/integration/linked_calls/main.vive"
         run([binary / "nativeC", "export-many", scalar, out, "run_twice", "vive_guarded"], check=True)
         assert not (out / "vive_guarded.h").exists()
-    print("Reference, native C, direct Rust and the C FFI agreed on host access and refusal.")
+    print("Reference, native C and both Rust binding interfaces agreed on host access and refusal.")
 
 
 if __name__ == "__main__":

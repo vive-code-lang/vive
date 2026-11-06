@@ -73,7 +73,7 @@ on private Rust layouts or introducing per-field callback overhead.
 
 ## Compact Rust export
 
-The compact fixture lends a retained word buffer to `nativeRust export` as a Rust slice. The ordinary Core checker validates the loop, helper calls and both exits. The Rust ABI admits read-only uses and scalar outputs. It requires a 64-bit target. The semantic checks cover nested loops, short slices, wrapping arithmetic, divergent control flow and a refused write through the borrow.
+The compact fixture lends a retained word buffer to the native worker as a Rust slice. The ordinary Core checker validates the loop, helper calls and both exits. The Rust ABI admits read-only uses and scalar outputs. It requires a 64-bit target. The semantic checks cover nested loops, short slices, wrapping arithmetic, divergent control flow and a refused write through the borrow.
 
 The retained 251,199-case compact comparison and timing samples record the renderer and toolchains used for those measurements. [Measured renderer](https://github.com/vive-code-lang/vive/blob/e37fc17951b2129f77b4fa42d79a3aeb6afb125e/core/bench/defradb-ordering/RustProbe.lean)
 
@@ -110,7 +110,7 @@ first-call cost and pinned Linux timing remain required.
 
 ## Direct Rust host data
 
-The byte-exact `host.vive` fixture remains the input to pinned Surface admission and token comparisons. The current port and its benchmarks use `ports/defradb/index_order_prefix/ordering.vive`. It declares borrowed fields on `OrderBy` and `IndexDescription` and makes the ordering decision in Core. The shared checker resolves projections, verifies operands and tracks both exits. `nativeRust` consumes the optimized graph and emits a lifetime-bound trait for reachable records. DefraDB implements its accessors directly on the original objects. Strings and slices remain borrowed throughout the call.
+The byte-exact `host.vive` fixture remains the input to pinned Surface admission and token comparisons. The current port and its benchmarks use `ports/defradb/index_order_prefix/ordering.vive`. It declares borrowed fields on `OrderBy` and `IndexDescription` and makes the ordering decision in Core. The shared checker resolves projections, verifies operands and tracks both exits. The native C worker consumes the optimized graph. Its Rust interface borrows the input and decodes the status and output words. DefraDB implements its accessors directly on the original objects. Strings and slices remain borrowed throughout the call.
 
 The direct Rust ABI admits words, booleans, immutable records, slices and strings. A checked `get` follows its refusal edge unless the optimizer establishes the index is in range. Scalar and host operations can call ordinary acyclic helpers. Rust checks the lifetimes and memory safety of the generated code and provider bindings. Getter purity is not checked: safe Rust can mutate interior state through a
 shared reference. The supplied DefraDB bindings are direct field projections;
@@ -120,9 +120,8 @@ There is no new Lean proof of native correspondence or general Rust ABI layout.
 From `core/`, build and use the compiler entry point:
 
 ```sh
-lake build nativeRust
-.lake/build/bin/nativeRust export \
-  ../ports/defradb/index_order_prefix/ordering.vive ordering_host > generated.rs
+lake build nativeC
+tools/rust_host.py export ../ports/defradb/index_order_prefix/ordering.vive ordering_host > generated.rs
 ```
 
 If the pinned Lean distribution's bundled linker produces an executable that

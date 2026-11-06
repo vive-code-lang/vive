@@ -11,7 +11,7 @@ private def number (s : String) : Except String Nat :=
 private def kind (s : String) : Except String Kind := do
   let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.structured,.short,.counted,.strip,
     .version,.copy,.repeatStore,.move,.countShifts,.byteRun,.record,.finiteFma,.linearFold,.counterCycle,
-    .tableScan,.predicate,.stridePair,.equalFields]
+    .predicate,.equalFields]
   let some k := supported.find? fun k => ((reprStr k).splitOn ".").getLast! == s
     | throw s!"unknown loop offer '{s}'"
   return k
@@ -53,12 +53,9 @@ def loopPolicy : IO PolicyFile := do
     if tag != "history" then
       if seen.contains key then throw <| IO.userError s!"{at_}: repeated {tag} for {proc}/{target}"
       seen := seen.insert key
-    let pair := file.getD proc {}
-    let p ← match target with
-      | "c" => pure pair.c | "rust" => pure pair.rust
-      | _ => throw <| IO.userError s!"{at_}: unknown loop target '{target}'"
-    let priced ← IO.ofExcept ((update p tag fields).mapError fun msg => s!"{at_}: {msg}")
-    file := file.insert proc (if target == "c" then {pair with c := priced} else {pair with rust := priced})
+    unless target == "c" do throw <| IO.userError s!"{at_}: unknown loop target '{target}'"
+    let priced ← IO.ofExcept ((update (file.getD proc {}) tag fields).mapError fun msg => s!"{at_}: {msg}")
+    file := file.insert proc priced
   return file
 
 end Vive.Compiler

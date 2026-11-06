@@ -65,18 +65,13 @@ def main():
     assert {i["typeArguments"][-1] for i in dual["sourceInstances"] if i["source"] == "policy_find"} == {
         "RotateBuilder", "ConstantBuilder"}
 
-    status, scan = report(binary, HOSTS, "scan_status", "scan_status", "rust")
+    status, scan = report(binary, HOSTS, "scan_status", "scan_status", "c")
     assert status == 0 and scan["profiles"][0]["plan"]["regions"]
-    status, missing = report(binary, HOSTS, "scan_status", "guarded", "rust")
+    status, missing = report(binary, HOSTS, "scan_status", "guarded", "c")
     assert status and missing["status"] == "missing-instance"
     assert "guarded" not in missing["preparedInstances"]
 
-    ordinary = subprocess.run([binary / "nativeRust", "export", PCM, "pcm_packet"],
-                              capture_output=True, text=True)
-    status, refused = report(binary, PCM, "pcm_packet", "pcm_16_ll", "rust")
-    assert ordinary.returncode and status and refused["status"] == "export-error"
-    assert refused["diagnostic"] in ordinary.stderr
-    print("Loop reports followed C and Rust export roots, selections and admission.")
+    print("Loop reports followed the native export roots, selections and admission.")
 
 
 if __name__ == "__main__":

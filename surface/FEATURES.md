@@ -61,6 +61,6 @@ The 38 recovered items cover all seven substantive sections of the recovered not
 
 Every implementation proposal must name the relevant SF IDs, preserve their accepted/rejected examples and state the exact Core/host entry used. Data-model extensions must carry field/variant duties, validity and mobility through generic wrappers. Concurrency extensions must preserve scope ownership, observation/result policy, disjoint access, cancellation/quiescence and the applicable progress assumptions.
 
-Use `nativeRust export` for checked Core procedures that read host records. Scoped mutable traversal has a separately admitted Plan and benchmark adapter. Surface must select an interface that supplies its values and preserves its exit contract. [Core interface](CORE_INTERFACE.md)
+Use `nativeC bind-rust` for checked Core procedures that borrow Rust host records. Link the generated C worker with its Rust binding. Scoped mutable traversal has a separately admitted Plan and benchmark adapter. Surface must select an interface that supplies its values and preserves its exit contract. [Core interface](CORE_INTERFACE.md)
 
 The recovered joint handoff supplies useful first Surface targets: an ordering procedure plus a mutable-slice traversal, with scalar/domain fixtures as controls. Broader index, probe, scan, resource execution and deployment phases remain explicit separate milestones.

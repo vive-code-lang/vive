@@ -17,7 +17,7 @@ TOOLS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(TOOLS))
 from benchmarks.build import lake_for
 from benchmarks.studies.surface.named_peer import CANDIDATE, MODULES, emit_modules, expected, native
-from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
+from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core, rust_interface
 
 ROOT = Path(os.environ.get("VIVE_BENCH_CHECKOUT", TOOLS)).resolve()
 HISTORICAL = "c0364581fb5185861e797878245af33db96ee5b2"
@@ -47,16 +47,17 @@ def measure(args, core, candidate, mode, directory, inputs):
     directory.mkdir(parents=True, exist_ok=True)
     graph = emit_modules(candidate, mode, directory)
     env = os.environ | {"VIVE_STDLIB": str(core / "std")}
+    exporter, _, link = rust_interface(core)
     modules = {}
     for leaf, entry in {**MODULES, "composed": "composed"}.items():
         unit = directory / (leaf + ".rs")
         with unit.open("wb") as out:
-            subprocess.run([core / ".lake/build/bin/nativeRust", "export", directory / (leaf + ".vive"), entry],
+            subprocess.run([exporter, "export", directory / (leaf + ".vive"), entry],
                            cwd=core, env=env, stdout=out, check=True)
         modules[leaf] = unit.stat().st_size
     shutil.copyfile(HOST, directory / "host.rs")
     library = directory / "rust-actions.so"
-    subprocess.run([args.rustc, "--edition=2021", "--crate-type=cdylib", "-C", "opt-level=3", "-C",
+    subprocess.run([args.rustc, *link, "--edition=2021", "--crate-type=cdylib", "-C", "opt-level=3", "-C",
                     "codegen-units=1", "-C", "panic=abort", directory / "host.rs", "-o", library], check=True)
     observed = wrapper_calls(library, inputs)
     symbols = subprocess.check_output(["nm", "-D", "--defined-only", "--print-size", library], text=True)
@@ -103,9 +104,10 @@ def main():
         p.error("The original dynamic-symbol footprint requires Linux nm and ELF.")
     core = args.issuer_core or prepare_core(ROOT, args.cache, HISTORICAL)
     core = core.resolve()
-    with issuer_lock(core / ".lake/build/bin/nativeRust"):
-        if not all((core / ".lake/build/bin" / name).is_file() for name in ("nativeRust", "nativeC")):
-            subprocess.run([lake_for(core, args.lake), "build", "nativeRust", "nativeC"], cwd=core, check=True)
+    _, target, _ = rust_interface(core)
+    with issuer_lock(core / ".lake/build/bin" / target):
+        if not all((core / ".lake/build/bin" / name).is_file() for name in {target, "nativeC"}):
+            subprocess.run([lake_for(core, args.lake), "build", *sorted({target, "nativeC"})], cwd=core, check=True)
     inputs = list(itertools.product((4, 6, 8, 255, 256), (4, 6, 8, 255, 256), range(6), range(3)))
     if not args.original:
         inputs = inputs[::19]

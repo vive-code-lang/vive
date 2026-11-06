@@ -1,9 +1,7 @@
-host Byte value:word
-
 # Stage 0 begins an update, 1 supplies its priority, 2 supplies the tied
 # value, and 3 begins a create. Only a tied update needs to read its value.
-proc merge_action in val stage:word val priority:word val incoming_priority:word val current:slice.Byte val incoming:slice.Byte action?:word ok action:word err action:word
-  locals i:word byte:Byte a:word b:word size:word
+proc merge_action in val stage:word val priority:word val incoming_priority:word current:bytes incoming:bytes action?:word ok = action err = action
+  locals i:word a:word b:word size:word
   set i 0
   set a 0
   set b 0
@@ -17,12 +15,8 @@ higher:
 tied:
   eq stage 1 -> read_value next
 next:
-  get byte incoming i else reject_tie
-  field a byte Byte.value
-  clear byte
-  get byte current i else apply
-  field b byte Byte.value
-  clear byte
+  bytes.load a incoming i else reject_tie
+  bytes.load b current i else apply
   lt a b -> reject_tie greater
 greater:
   lt b a -> apply advance
@@ -30,7 +24,7 @@ advance:
   add i i 1
   jump next
 apply:
-  len size incoming
+  bytes.len size incoming
   eq size 0 -> delete_value write_value
 read_priority:
   set action 0

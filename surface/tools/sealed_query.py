@@ -24,7 +24,8 @@ MAX_STDOUT = 32 * 1024 * 1024
 MAX_STDERR = 64 * 1024
 MAX_SECONDS = 120
 _BLOB = re.compile(r'[0-9a-f]{40}\Z')
-_SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+if sys.platform == 'linux':
+    _SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
 _ENV = {'LC_ALL': 'C', 'TZ': 'UTC'}
 # This explicit trusted child-launch source is an additional execution input.
 _EXEC = "import os,sys; os.execve(int(sys.argv[1]), ['declarations','--snapshot',sys.argv[2]], {'LC_ALL':'C','TZ':'UTC'})"

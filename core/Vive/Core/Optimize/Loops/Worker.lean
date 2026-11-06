@@ -40,8 +40,8 @@ structure Context (p : CheckedProc) where
 def Context.offers (c : Context p) (info : Info p) : Array Offer := Id.run do
   let offer := fun head kind (cost : Cost) => do
     let region ← info.regions.find? (·.header == head)
-    return (⟨head, kind, region.members, [.c], cost, 0⟩ : Offer)
-  let mut out := Observed.recordOffers info c.records .c
+    return (⟨head, kind, region.members, cost, 0⟩ : Offer)
+  let mut out := Observed.recordOffers info c.records
   for trip in c.short do
     let cost : Cost := {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length}
     if let some o := offer trip.head .short cost then out := out.push o
@@ -64,7 +64,7 @@ def context (w : Optimizer.Procedure) (outputs : Optimizer.FrameOutputs) (record
 
 def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
     (mode : Optimizer.Body) (banked : Bool) : Selection :=
-  Loops.select w.loops .c goal extras fun o => match o.kind with
+  Loops.select w.loops goal extras fun o => match o.kind with
     | .counted => w.loops.counted.any fun l => l.head == o.entry &&
         (l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode)
     | .structured => w.loops.structuredLoops.any fun l =>

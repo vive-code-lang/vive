@@ -9,7 +9,7 @@ with TemporaryDirectory() as tmp:
     build = Path(tmp)
     for name in ("observe", "nested_read", "scanned_state"):
         with (build / (name + ".rs")).open("wb") as dest:
-            subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", HERE / "borrowed.vive", name],
+            subprocess.run([CORE / "tools/rust_host.py", "export", HERE / "borrowed.vive", name],
                            cwd=CORE, stdout=dest, check=True)
     main = build / "main.rs"
     main.write_text("""mod observe;
@@ -43,5 +43,5 @@ fn main() {
     }
 }
 """)
-    subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", build / "run"], check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", main, "-o", build / "run"], check=True)
     subprocess.run([build / "run"], check=True)

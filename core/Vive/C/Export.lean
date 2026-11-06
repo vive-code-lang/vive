@@ -13,6 +13,7 @@ structure Export where
   fpEnvironment : Bool
   requiresUnsafe : Bool := false
   header : Option String := none
+  rustBinding : Option String := none
   valueSignature : Option Core.Native.HostABI.ValueSignature := none
 
 def Export.code (e : Export) := e.unit.render

@@ -7,16 +7,6 @@ mod generated {
     include!("vive_counter_delta_generated.rs");
 }
 
-struct BytesHost;
-
-impl generated::Host for BytesHost {
-    type Byte = u8;
-
-    fn byte_value(byte: &u8) -> u64 {
-        u64::from(*byte)
-    }
-}
-
 fn kind_tag(kind: NumericKind) -> u64 {
     match kind {
         NumericKind::Int64 => 0,
@@ -30,7 +20,7 @@ pub(super) fn checked_value(
     kind: NumericKind,
     allow_decrement: bool,
 ) -> Result<NormalValue> {
-    let result = generated::evaluate::<BytesHost>(
+    let result = generated::evaluate(
         kind_tag(kind), kind_tag(delta.kind), allow_decrement, &delta.data,
     );
     match result {

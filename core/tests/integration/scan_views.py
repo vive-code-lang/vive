@@ -63,7 +63,7 @@ def main():
         for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find"),
                                         ("byte_search", "byte_rfind", "rfind")):
             path = CORE / "std" / (source + ".vive")
-            for backend, suffix, extra in (("nativeRust", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
+            for backend, suffix, extra in ((CORE / "tools/rust_host.py", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
                 with (out / (name + suffix)).open("w") as file:
                     subprocess.run([BIN / backend, "export", path, procedure, *extra], check=True, stdout=file)
             obj = out / (name + ".o")
@@ -78,7 +78,7 @@ def main():
         subprocess.run([guard_test], check=True)
         driver = out / "driver.rs"
         driver.write_text(DRIVER)
-        subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "-Awarnings", "-O", driver,
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-O", driver,
                         *objects, "-o", out / "driver"], check=True)
         subprocess.run([out / "driver"], check=True)
 

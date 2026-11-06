@@ -3,8 +3,8 @@
   "edition": "0.1-draft.95",
   "contract_revision": 106,
   "passed": true,
-  "git_base": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
-  "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
+  "git_base": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
+  "reviewed_core_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -345,7 +345,7 @@
       "id": "borrowed-rust-writer",
       "profile": "rust-host",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "host-escape",
@@ -822,10 +822,10 @@
       "expected": "negative"
     },
     {
-      "id": "sqrt-rust-values-refusal",
+      "id": "sqrt-rust-word-binding",
       "profile": "rust-host",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "private-word-buffer-transfer",
@@ -867,7 +867,7 @@
       "id": "borrowed-rust-recursion",
       "profile": "rust-host",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "borrowed-rust-foreign",
@@ -1041,7 +1041,7 @@
       "id": "byte-position-rust-local",
       "profile": "rust-host",
       "outcome": "passed",
-      "expected": "negative"
+      "expected": "positive"
     },
     {
       "id": "quoted-byte-call",
@@ -1707,9 +1707,9 @@
     "u64::MAX"
   ],
   "toolchains": {
-    "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "lean": "Lean (version 4.19.0, arm64-apple-darwin23.6.0, commit 6caaee842e94, Release)",
+    "c": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",

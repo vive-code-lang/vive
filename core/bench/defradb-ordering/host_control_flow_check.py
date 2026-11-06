@@ -34,7 +34,7 @@ def main():
             path.write_text('\n'.join(source)+'\n')
             cases.append((path, ops))
         entries = [arg for path, _ in cases for arg in (str(path), 'review', str(path)+'.rs')]
-        subprocess.run([str(CORE/'.lake/build/bin/nativeRust'), 'export-many', *entries], cwd=CORE, check=True)
+        subprocess.run([str(CORE/'tools/rust_host.py'), 'export-many', *entries], cwd=CORE, check=True)
         source, tests = [], []
         admitted = 0
         for path, ops in cases:
@@ -60,7 +60,7 @@ def main():
         program = work / 'main.rs'
         program.write_text('\n'.join(source))
         # No optimization is needed for this semantic check.
-        subprocess.run(['rustc','--edition=2021','-Awarnings',str(program),'-o',str(work/'run')],check=True)
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Awarnings',str(program),'-o',str(work/'run')],check=True)
         subprocess.run([str(work/'run')],check=True)
         report = dict(generated=160, admitted=admitted, rejected=160-admitted, assertions=len(tests), result='passed')
         print(json.dumps(report))

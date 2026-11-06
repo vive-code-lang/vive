@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -13,7 +14,7 @@ PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 SOURCE = "crates/query/src/planner/index_selection/conditions.rs"
 
 
-METHODS = ("original-rust", "short-circuit-rust", "generated-rust-host", "schema-text-bound",
+METHODS = ("original-rust", "short-circuit-rust", "native-rust-binding", "schema-text-bound",
            "bound-keys", "bind-and-compare")
 
 
@@ -23,13 +24,13 @@ def build_host(core, rust_repo, output, rustc="rustc"):
     prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
     port = HERE.parents[2] / "ports/defradb/index_order_prefix"
     def emit(file, entry):
-        return subprocess.check_output([core / ".lake/build/bin/nativeRust", "export", port / file, entry], text=True)
+        return subprocess.check_output([core / "tools/rust_host.py", "export", port / file, entry], text=True)
     module = emit("ordering.vive", "ordering_host")
     keys = emit("keys.vive", "ordering_keys")
     program = output.with_suffix(".rs")
     program.write_text(prelude + module + "\nmod keys {\n" + keys + "\n}\n" + (HERE / "host_harness.rs").read_text())
     flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1"]
-    subprocess.run([rustc, *flags, program, "-o", output], check=True)
+    subprocess.run([rustc, "-L", "native=" + os.environ.get("VIVE_RUST_LIB_DIR", str(core / ".lake/build/rust-host")), *flags, program, "-o", output], check=True)
     return flags
 
 

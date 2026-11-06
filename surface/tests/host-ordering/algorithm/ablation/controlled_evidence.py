@@ -28,6 +28,8 @@ SEPARATE = dict(main36='separate-matching-prerequisite', misuse='not-qualified-h
 PROTECTED_ORIGINALS = main.PROTECTED_ORIGINALS
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def contracts():
     frozen = main.contracts(); plan = frozen['runtime_plan']['checkpoints'][1]
     same([plan[k] for k in ('actors', 'units', 'contexts', 'rust_builds')], [1797, 158, 79, 316], 'changed controlled checkpoint')
@@ -119,6 +121,7 @@ def prerequisite(main_receipt, report, frozen):
 def obligations(report, frozen):
     tools = report['tools']; result = []
     def add(label, argv, kind, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=report.get('native_backend') == 'c')
         timeout = 300 if kind == 'build' else 30 if kind in ('lean', 'rust-version', 'rust-cfg', 'native') else 180
         result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, timeout=timeout, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
@@ -145,7 +148,7 @@ def obligations(report, frozen):
                 add(unit + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', core], 'admit', unit=item)
                 add(unit + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', core], 'snapshot', unit=item)
                 add(unit + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', core, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', unit=item)
-                add(unit + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', core, rt.SYMBOL], 'export', '$VIVE_ROOT/core', unit=item)
+                add(unit + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', core, rt.SYMBOL], 'export', '$VIVE_ROOT/core', unit=item)
                 for mode, flags in rt.MODES.items():
                     binary = directory + '/' + mode + '.bin'
                     add(unit + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags,
@@ -220,7 +223,7 @@ def git_obligations(report):
     rows = [head, (['rev-parse', '--verify', build + '^{commit}'], build + '\n'), head, status,
         (['diff', build, rev, '--', 'core'], ''), (['check-ignore', report['artifacts_relative']], report['artifacts_relative'] + '\n')]
     rows += [(['rev-parse', rev + ':' + p], report['source_objects'][p] + '\n') for p in DEPENDENCIES]
-    rows += [(['show', pin + ':' + p], c.frozen_text(p)) for p, pin in FREEZES.items()]
+    rows += [(['show', pin + ':' + p], c.frozen_text(p, pin)) for p, pin in c.receipt_freezes(report).items()]
     for _ in range(1797): rows += [head, status, head, status]
     return [*rows, head, status]
 
@@ -245,7 +248,7 @@ def _validate(report, frozen, main_receipt):
     for p in DEPENDENCIES: same(rt.git_read('rev-parse', report['source_revision'] + ':' + p).strip(), report['source_objects'][p], 'wrong source object')
     same(report['source_files'], source_files(frozen), 'changed Source inventories')
     same(report['main_prerequisite'], prerequisite(main_receipt, report, frozen), 'wrong prerequisite binding')
-    same(report['freezes'], [dict(path=p, revision=r) for p, r in FREEZES.items()], 'wrong freezes')
+    same(report['freezes'], [dict(path=p, revision=r) for p, r in c.receipt_freezes(report).items()], 'wrong freezes')
     same(report['fixtures'], fixtures(frozen, report['artifacts_relative']), 'wrong one-body fixtures')
     same(report['protection'], protection(frozen, report['artifacts_relative']), 'wrong source/provider protection')
     same(report['protection_after'], report['protection'], 'changed final protection')

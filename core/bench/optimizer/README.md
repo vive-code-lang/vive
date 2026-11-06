@@ -6,7 +6,7 @@ Inspect loop selection from the `core/` directory with the same root and target 
 
 ```sh
 lake exe vive loops ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive pcm_packet --proc pcm_16_ll --target c
-lake exe vive loops tests/integration/checked_optimizer/hosts.vive scan_status --target rust --goal size --json
+lake exe vive loops tests/integration/checked_optimizer/hosts.vive scan_status --target c --goal size --json
 ```
 
 Each worker profile reports source locations and checked PCs, induction and access facts, exit bindings, candidate costs, and the selection decision. The export root determines the reachable specializations and ABI. `--proc` accepts a source procedure, a typed instance such as `name<word>`, or its concrete symbol. Omit it to inspect every prepared worker. JSON includes the source-to-symbol mapping and distinguishes an export rejection from a requested instance outside that root. Saved work, setup and growth are selection estimates. Use the [performance suite](../../../benchmarks/README.md) for compile and native execution clocks.
@@ -40,7 +40,7 @@ The same final graph determines whether a word-buffer export needs a library. Fo
 
 The compiler tracks which banks can hold saved words across actual-to-formal bindings, slot moves and each procedure’s control flow. Private banks start empty. A failed restore empties only its own row. Cleanup empties every row. The original stress study resolved 256 dependent restores in one analysis. Its measured compiler revisions took 81.58 ms and 25.61 ms with identical emitted C. The study’s original control took 20.09 ms on that input. [Proof](../../Vive/Model/Optimization/ScratchReach.lean) · [Measurements and controls](scratch-reach/RESULTS.md)
 
-On macOS, `make test-core-loops PYTHON=python3` sets the deployment target for a fresh link with the pinned Lean toolchain. To build the executables directly on the M5 development host, run `MACOSX_DEPLOYMENT_TARGET=14.0 lake build vive nativeC nativeRust` from `core/`.
+On macOS, `make test-core-loops PYTHON=python3` sets the deployment target for a fresh link with the pinned Lean toolchain. To build the executables directly on the M5 development host, run `MACOSX_DEPLOYMENT_TARGET=14.0 lake build vive nativeC` from `core/`.
 
 ## Native measurements
 

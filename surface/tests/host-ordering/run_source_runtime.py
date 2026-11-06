@@ -41,6 +41,7 @@ STYLES = ('inline', 'shared')
 MODES = {'O0': ['-C', 'opt-level=0'], 'O3': ['-C', 'opt-level=3']}
 SYMBOL = 'surface_export'
 PASSED = 'passed-Source-host-Reference-nativeRust-runtime'
+NATIVE_PASSED = 'passed-Source-host-Reference-native-bindings-runtime'
 # Source signatures, independently transcribed from the frozen plan. No emitted
 # declaration or API chooses these roots, output widths or named tag order.
 CASE_SHAPES = {
@@ -65,6 +66,8 @@ COUNTS = dict(source_cases=15, histories=74, source_checks=15, source_apis=15,
               core_admissions=30, declaration_snapshots=30, reference_observations=148,
               exports=30, builds=60, native_observations=296, commands=545)
 
+
+from surface.tests.cross_layer.native_commands import interface_command
 
 def require(condition, message):
     if not condition:
@@ -320,7 +323,7 @@ def validate_report(data, plan, behavior, controls):
 
 
 def _validate_report(data, plan, behavior, controls):
-    same(data['status'], PASSED, 'not a complete passing Source runtime receipt')
+    same(data['status'], NATIVE_PASSED if data.get('native_backend') == 'c' else PASSED, 'not a complete passing Source runtime receipt')
     require(data['source_execution'] is True and data['reference_execution'] is True and data['native_execution'] is True,
             'runtime execution scope differs')
     for key in ('source_revision', 'core_tools_built_from'):
@@ -353,6 +356,7 @@ def _validate_report(data, plan, behavior, controls):
     wanted_commands = []
 
     def command(label, argv, cwd='$VIVE_ROOT'):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
         wanted_commands.append(label)
         require(label in commands, 'missing command: ' + label)
         return _command(commands[label], argv, cwd)
@@ -420,7 +424,7 @@ def _validate_report(data, plan, behavior, controls):
             '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', source, directory + '/reference-inputs.json'], '$VIVE_ROOT/core'))
         same(actual, expected, 'actual Source/Core Reference observations differ')
         same(artifact['reference_actual'], actual, 'raw Reference output/summary differs')
-        generated = command(unit['id'] + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', source, SYMBOL], '$VIVE_ROOT/core')
+        generated = command(unit['id'] + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', source, SYMBOL], '$VIVE_ROOT/core')
         require(bool(generated.strip()), 'empty native Rust export')
         same(artifact['generated_rust'], generated, 'raw/generated Rust differs')
         same(artifact['observer'], render_observer(unit), 'trusted Rust input observer changed')
@@ -474,7 +478,7 @@ def main():
     out = args.artifacts.resolve()
     require(out.is_relative_to(ROOT / '.local') and out != ROOT / '.local', 'use an isolated ignored .local directory')
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(status='running', commands=[], git_commands=[], providers=[], cases=[], subjects=[], observations=[],
+    report = dict(native_backend="c", status='running', commands=[], git_commands=[], providers=[], cases=[], subjects=[], observations=[],
                   coverage={key: 0 for key in COUNTS}, cleanup=[], recovered_allocated_bytes=0,
                   source_execution=False, reference_execution=False, native_execution=False,
                   artifacts_relative=out.relative_to(ROOT).as_posix(),
@@ -496,6 +500,7 @@ def main():
         temporary.replace(out / 'report.json')
 
     def command(label, argv, cwd=ROOT, git=False):
+        argv = interface_command(argv, native=True, root=ROOT)
         collection = report['git_commands' if git else 'commands']
         row = dict(label=label, argv=list(map(norm, argv)), cwd=norm(cwd))
         try:
@@ -627,7 +632,7 @@ def main():
             artifact['reference_actual'] = actual
             same(actual, artifact['reference_expected'], 'Reference observations differ from literal Source outcomes')
             report['coverage']['reference_observations'] += len(tape)
-            rust = command(unit['id'] + '-export', [CORE / '.lake/build/bin/nativeRust', 'export', source, SYMBOL], CORE)
+            rust = command(unit['id'] + '-export', [CORE / 'tools/rust_host.py', 'export', source, SYMBOL], CORE)
             require(bool(rust.strip()), 'empty generated Rust')
             artifact['generated_rust'] = rust; (directory / 'generated.rs').write_text(rust)
             observer = render_observer(unit); (directory / 'observer.rs').write_text(observer)
@@ -656,7 +661,7 @@ def main():
             record['after'] = after; report['coverage']['provider_snapshots'] += 1
         unchanged(); cleanup()
         report['coverage']['commands'] = len(report['commands'])
-        report['status'] = PASSED
+        report['status'] = NATIVE_PASSED
         report['validated'] = validate_report(normalized(report), plan, behavior, controls)
         save()
         print('PASS:15 Source cases/30 Core units/148 Reference/60 Rust builds/296 native observations; '

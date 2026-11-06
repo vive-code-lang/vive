@@ -1,6 +1,8 @@
-# Direct Rust host integration
+# Historical direct Rust host integration
 
-This isolated patch targets `sourcenetwork/defradb.rs` at
+This patch records the standalone Rust control measured below. For the current port, run [the DefraDB installer](../../../../../ports/defradb/README.md). It generates the C workers, installs their Rust bindings and configures Cargo.
+
+The historical patch targets `sourcenetwork/defradb.rs` at
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. It replaces the public ordering
 helper with the Rust module compiled from the port’s `index_order_prefix/ordering.vive`. Existing root and
 child planner calls remain intact. There is no fallback, caller-side packing,
@@ -12,7 +14,7 @@ the binding chain and avoids an out-of-line adapter in hot callers.
 
 The patch includes the host field bindings, existing planner/fetch fixtures,
 an original-string corpus driver and a counting-allocator probe. It intentionally
-omits generated Rust. From the Vive `core/` directory, generate that source into
+omits generated Rust. From the original run’s pinned Vive `core/` checkout, generate that source into
 the isolated Rust checkout after applying the patch:
 
 ```sh

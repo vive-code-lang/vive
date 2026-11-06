@@ -35,6 +35,8 @@ ENVIRONMENT = dict(VIVE_LOOP_PROFILE=None, historical_VIVE_LOOP_PROFILE='unrecor
                    child_RUSTUP_AUTO_INSTALL='0')
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def git_read(*argv):
     return runtime.git_read(*argv)
 
@@ -350,6 +352,7 @@ def _validate_report(data):
     wanted = []
 
     def command(label, argv, code=0, cwd='$VIVE_ROOT'):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
         wanted.append(label); require(label in commands, 'missing actor: ' + label)
         return _command(commands[label], argv, code, cwd)
 
@@ -397,7 +400,7 @@ def _validate_report(data):
         same(original['imports'], expected_imports, 'original import binding differs')
         same([r['target'] for r in expected_imports], ['$VIVE_ROOT/' + source_plan['providers'][unit['provider']]['source']], 'wrong original provider target')
         if unit['id'] in semantic_units:
-            rust = command(unit['id'] + '-original-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', source, runtime.SYMBOL], cwd='$VIVE_ROOT/core')
+            rust = command(unit['id'] + '-original-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', source, runtime.SYMBOL], cwd='$VIVE_ROOT/core')
             same(rust, old_subjects[unit['id']]['generated_rust'], 'fresh original Rust differs: new functional replay required')
             same(original['rust'], rust, 'original Rust summary differs')
         else:
@@ -433,7 +436,7 @@ def _validate_report(data):
         actual = decode(command(spec['id'] + '-reference', [tools['lake'], 'env', 'lean', '--run',
              '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', source, execution + '/reference-inputs.json'], cwd='$VIVE_ROOT/core'))
         same(actual, expected, 'wrong changed/sibling Reference answer'); same(artifact['reference'], actual, 'Reference summary differs')
-        rust = command(spec['id'] + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', source, runtime.SYMBOL], cwd='$VIVE_ROOT/core')
+        rust = command(spec['id'] + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', source, runtime.SYMBOL], cwd='$VIVE_ROOT/core')
         require(bool(rust.strip()), 'empty mutant Rust'); same(artifact['rust'], rust, 'mutant Rust summary differs')
         same(artifact['observer'], observer(unit, rows), 'input-only Rust observer changed')
         binary = execution + '/O3.bin'

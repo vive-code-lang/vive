@@ -30,7 +30,7 @@ class AblationMainRunner(unittest.TestCase):
             elif request[:2] == ['rev-parse', '--verify']: text = BUILD + '\n'
             elif request[0] in ('status', 'diff'): text = ''
             elif request[0] == 'check-ignore': text = request[1] + '\n'
-            elif request[0] == 'show': text = c.frozen_text(request[1].split(':', 1)[1])
+            elif request[0] == 'show': text = c.frozen_text(request[1].split(':', 1)[1], request[1].split(':', 1)[0])
             else: text = objects[request[1].split(':', 1)[1]] + '\n'
             return subprocess.CompletedProcess(args, 0, text, '')
         output = directory / 'receipt'
@@ -58,7 +58,7 @@ class AblationMainRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='ablation-complete-', dir=r.ROOT / '.local/object-model-research') as temp:
             output = Path(temp) / 'receipt'
             relative = output.relative_to(r.ROOT).as_posix()
-            specs = e.obligations(dict(tools=tools), frozen)
+            specs = e.obligations(dict(tools=tools, native_backend="c"), frozen)
             index = 0
             cores = {}
             def normal(value):
@@ -72,7 +72,7 @@ class AblationMainRunner(unittest.TestCase):
                     elif request[:2] == ['rev-parse', '--verify']: text = BUILD + '\n'
                     elif request[0] in ('status', 'diff'): text = ''
                     elif request[0] == 'check-ignore': text = request[1] + '\n'
-                    elif request[0] == 'show': text = c.frozen_text(request[1].split(':', 1)[1])
+                    elif request[0] == 'show': text = c.frozen_text(request[1].split(':', 1)[1], request[1].split(':', 1)[0])
                     else: text = objects[request[1].split(':', 1)[1]] + '\n'
                     return subprocess.CompletedProcess(args, 0, text, '')
                 spec = specs[index]; index += 1

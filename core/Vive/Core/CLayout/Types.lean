@@ -1,4 +1,4 @@
-import Vive.HostView.C
+import Vive.HostView.Projection
 import Vive.Core.IR
 
 namespace Vive.Core.Native
@@ -45,6 +45,7 @@ structure Layout where
   recursiveDrops : Bool := false
   runStores : List Ty := []
   separate : Bool := false
+  projectedHost : Bool := false
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   let order ← roots.foldlM (visitType (typeDependencies p) []) {}
@@ -78,7 +79,7 @@ private def Layout.typeId (l : Layout) (t : Ty) :=
 
 def Layout.ctype (l : Layout) : Ty → String
   | .boolean => "bool"
-  | .host h => HostView.C.ctype l.namePrefix h
+  | .host h => if l.projectedHost then HostView.Projection.ctype h else HostView.C.ctype l.namePrefix h
   | .octet => "uint8_t"
   | .fp .binary32 => "uint32_t"
   | .word | .fp .binary64 => "uint64_t"

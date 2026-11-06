@@ -81,9 +81,9 @@ def _git(*args):
 
 
 @lru_cache(maxsize=64)
-def _frozen(path):
+def _frozen(path, revision=None):
     require(path in FREEZES, 'unregistered ablation input')
-    revision = FREEZES[path]
+    revision = revision or FREEZES[path]
     require(re.fullmatch('[0-9a-f]{40}', revision) is not None, 'mutable freeze revision')
     row = _git('ls-tree', revision, '--', path).decode('utf-8')
     match = re.fullmatch(r'100644 blob ([0-9a-f]{40})\t' + re.escape(path) + r'\n', row)
@@ -91,8 +91,14 @@ def _frozen(path):
     return match[1], _git('show', revision + ':' + path).decode('utf-8')
 
 
-def frozen_text(path):
-    return _frozen(path)[1]
+def frozen_text(path, revision=None):
+    return _frozen(path, revision)[1]
+
+
+def receipt_freezes(report):
+    if report.get('native_backend') != 'c':
+        return FREEZES
+    return {**FREEZES, BASE + 'evidence.py': 'e8ebd2e06396e0e541523fa06781ed4c988f01a8'}
 
 
 def _unique_json(text):

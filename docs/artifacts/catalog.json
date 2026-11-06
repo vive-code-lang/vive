@@ -373,5 +373,14 @@
       "source_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
       "source_revision_scope": "Pure protocol and disk-store normal/optimized component controls, preserved first protocol setup/recorder failure, and independent Core edit admission/snapshots with original settle refusal plus corrected runs. No edited runtime or real worker delivery."
     }
+  ],
+  "core-rust-bindings": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-rust-bindings-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-rust-bindings",
+      "bytes": 147993,
+      "source_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24"
+    }
   ]
 }

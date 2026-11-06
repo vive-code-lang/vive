@@ -513,7 +513,7 @@ def check_owning_fixture(fixture, binary, run):
 def conformance(lake=None):
     manifest = read_json(SHARED / 'compatibility.json')
     core = ROOT / 'core'
-    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeRust', 'nativeOwn')}
+    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeOwn')}
     env = os.environ.copy()
     if lake:
         lake = str(Path(lake).resolve())
@@ -541,7 +541,7 @@ def conformance(lake=None):
         path = relative(ROOT / fixture['path'], core)
         status = 1 if fixture['kind'] == 'negative' else 0
         if fixture['profile'] == 'rust-host':
-            out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
+            out = run([(core / 'tools/rust_host.py'), 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
             if status:
                 assert not out, 'refused Rust export produced code'
         elif fixture['profile'] == 'c-host':
@@ -587,13 +587,13 @@ def conformance(lake=None):
             exe = temporary / (example + '.exe')
             run([compiler, '-std=c11', '-O2', '-pthread', '-Iruntime', c, 'runtime/runtime.c', '-o', exe])
             assert run([exe]).strip() == str(fixture['expected_result']), example
-        host = run([binaries['nativeRust'], 'export', 'spec/examples/host.vive', 'read_point'])
+        host = run([(core / 'tools/rust_host.py'), 'export', 'spec/examples/host.vive', 'read_point'])
         rust = temporary / 'host.rs'
         rust.write_text(host + '\nstruct Point { value: u64 }\nstruct Binding;\nimpl Host for Binding { type Point = Point; fn point_value<\'call>(p: &\'call Point) -> u64 { p.value } }\nfn main() { for n in [0, 1, 42, u64::MAX] { let p=Point{value:n}; assert_eq!(evaluate::<Binding>(&p),(true,n)); } }\n')
         exe = temporary / 'host'
-        run([rustc, '--edition=2021', '-O', rust, '-o', exe])
+        run([core / 'tools/rust_host.py', 'rustc', '--edition=2021', '-O', rust, '-o', exe])
         run([exe])
-        borrowed = run([binaries['nativeRust'], 'export', 'spec/examples/borrowed-fields.vive', 'field_pair'])
+        borrowed = run([(core / 'tools/rust_host.py'), 'export', 'spec/examples/borrowed-fields.vive', 'field_pair'])
         rust.write_text(borrowed + '''
 fn main() {
     let bytes = [0xaa, 1, 2, 0x80, 0xfe, 0xff, 0x7f];
@@ -602,7 +602,7 @@ fn main() {
     assert_eq!(evaluate(&bytes, u64::MAX), None);
 }
 ''')
-        run([rustc, '--edition=2021', '-O', rust, '-o', exe])
+        run([core / 'tools/rust_host.py', 'rustc', '--edition=2021', '-O', rust, '-o', exe])
         run([exe])
         borrowed_frames = run([sys.executable, core / 'bench/optimizer/byte-equality/rust_check.py']).strip()
         env['CC'] = compiler

@@ -27,15 +27,15 @@ def main(directory):
     path = directory/'profile.tsv'
     measured = {**plain,'VIVE_LOOP_PROFILE':str(path)}
     rows = []
-    for target in ('c','rust'):
+    for target in ('c',):
         picked = next(o for o in plans(target,plain) if o['disposition']=='selected')
         rows.append(["history","sum_range",target,picked["entry"],picked["kind"],picked["index"],"*",64,64,0,0,0,64])
     path.write_text("".join("\t".join(map(str,row))+"\n" for row in rows))
-    for target in ('c','rust'):
+    for target in ('c',):
         priced = next(o for o in plans(target,measured) if o['cost']['observedWork'] is not None)
         assert priced['disposition']=='cost' and priced['cost']['score']<0
 
-    rust = emit([BIN/'nativeRust','export',SOURCE,'sum_range'],measured)
+    rust = emit([CORE / "tools/rust_host.py",'export',SOURCE,'sum_range'],measured)
     driver = '''
 fn main() {
     let x: Vec<u8> = (0..16).collect();
@@ -48,7 +48,7 @@ fn main() {
 }
 '''
     (directory/'sum.rs').write_text(rust+driver)
-    subprocess.run([os.environ.get('RUSTC','rustc'),'-Awarnings','-O',directory/'sum.rs','-o',directory/'rust'],check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", '-Awarnings','-O',directory/'sum.rs','-o',directory/'rust'],check=True)
     subprocess.run([directory/'rust'],check=True)
 
     c = emit([BIN/'nativeC','export',SOURCE,'sum_range','vive_sum'],measured)
