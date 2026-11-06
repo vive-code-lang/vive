@@ -31,6 +31,8 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
   let mut frames : Frames := {saved := optimized.saved, silent := optimized.silent}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
+    if let some (.linked w) := p.decl.nativeLeaf then
+      if w.banks then frames := {frames with banks := frames.banks.insert p.decl.name, runtime := true}
     for ins in p.code do
       if let .step op _ _ := ins then
         if let .call name .. := op then

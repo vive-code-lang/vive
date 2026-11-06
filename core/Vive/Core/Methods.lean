@@ -30,9 +30,9 @@ def sameFrame (a : Proc) (bindings : List (String × Ty)) (b : Proc) :=
   formals a bindings == formals b [] && a.capabilities.entry == b.capabilities.entry &&
   a.capabilities.yes == b.capabilities.yes && a.capabilities.no == b.capabilities.no
 
-def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
-  let mut table : MethodTable := scope.procs.filterMap fun d =>
-    if d.isMethod then some (d.name, { hasDefault := false }) else none
+def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
+  let mut table : MethodTable := imported ++ scope.procs.filterMap fun d =>
+    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, { hasDefault := false }) else none
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
+import Lean.Util.SCC
 
 namespace Vive.Core.Loops
 
@@ -39,7 +40,7 @@ structure CallSummary where
   during : Footprint := {}
   mayFault : Bool := false
   mayDiverge : Bool := false
-  deriving Inhabited, Repr
+  deriving Inhabited, Repr, BEq
 
 def CallSummary.readOnly (s : CallSummary) : Bool :=
   !s.during.observable && s.during.writes == 0 && s.during.descriptors == 0
@@ -49,7 +50,7 @@ def CallSummary.pure (s : CallSummary) : Bool := s.readOnly && s.during.reads ==
 def CallSummary.total (s : CallSummary) : Bool :=
   s.success.isSome && s.refusal.isNone && !s.mayFault && !s.mayDiverge
 
-private def unknown (arity : Nat) : CallSummary :=
+def CallSummary.unknown (arity : Nat) : CallSummary :=
   let all := bit arity - 1
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
   ⟨some e, some e, e, true, true⟩
@@ -212,7 +213,7 @@ private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Na
   return ends
 
 private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) : CallSummary := Id.run do
-  if p.decl.nativeLeaf.isSome || p.code.isEmpty then return unknown p.decl.args.length
+  if p.decl.nativeLeaf.isSome || p.code.isEmpty then return CallSummary.unknown p.decl.args.length
   let slots := p.decl.slots.toArray
   let rows := p.code.map (transfer lookup inputs slots)
   let (live,cycle) := reachable rows
@@ -239,31 +240,53 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) :
 
 private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
 
-/-- Resolve the call graph once. Each thunk holds only its direct callees.
-    A recursive dependency gets the conservative summary. -/
-private partial def visit (graph : Std.HashMap String CheckedProc) (inputs : InputPlan)
-    (active : List String) (name : String) (known : Summaries) : Summaries := Id.run do
-  if known.contains name || active.contains name then return known
-  let some p := graph[name]? | return known
-  let calls := (p.graph.flow.get.toOption.map (·.calls.map Prod.fst)).getD []
-  let mut known := known
-  let mut deps : List (String × Thunk CallSummary) := []
-  for n in calls.eraseDups do
-    known := visit graph inputs (name :: active) n known
-    if let some callee := known[n]? then deps := (n,callee) :: deps
-  let result := Thunk.mk fun _ => summarize p inputs fun n arity =>
-    (deps.lookup n).elim (unknown arity) (·.get)
-  return known.insert name result
+/-- Returning paths and effects grow monotonically from the empty set. An
+    intra-component call may diverge even before a returning path is known. -/
+private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
+    (outside : Lookup) : Std.HashMap String CallSummary := Id.run do
+  let mut rows := Std.HashMap.ofList (members.map fun p => (p.decl.name, {mayDiverge := true : CallSummary}))
+  repeat
+    let mut changed := false
+    for p in members do
+      let s := summarize p inputs fun n k => (rows[n]?).getD (outside n k)
+      let s := {s with mayDiverge := true}
+      if rows[p.decl.name]! != s then
+        rows := rows.insert p.decl.name s
+        changed := true
+    unless changed do break
+  return rows
+
+private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) : Summaries := Id.run do
+  let procs := graph.proceduresByName
+  let calls := fun n => (procs[n]?.bind (·.graph.flow.get.toOption)).elim [] (·.calls.map Prod.fst)
+  let components := Lean.SCC.scc (graph.procs.map (·.decl.name)) (fun n => (calls n).filter procs.contains)
+  let mut known : Summaries := {}
+  for component in components do
+    let before := known
+    let lookup := fun n k => (before[n]?).elim (imported n k) (·.get)
+    match component with
+    | [n] =>
+      let d := procs[n]!.decl
+      if d.nativeLeaf matches some (.linked _) then
+        known := known.insert n (Thunk.mk fun _ => imported n d.args.length)
+        continue
+      if !(calls n).contains n then
+        known := known.insert n (Thunk.mk fun _ => summarize procs[n]! inputs lookup)
+        continue
+    | _ => pure ()
+    let fixed := Thunk.mk fun _ => recursiveSummaries (component.map (procs[·]!)) inputs lookup
+    for n in component do known := known.insert n (Thunk.mk fun _ => fixed.get[n]!)
+  return known
 
 structure EffectPlan where
   private procedures : Thunk (Std.HashMap String CheckedProc)
   private summaries : Thunk Summaries
   private inputs : InputPlan
+  private imported : Lookup
 
-def EffectPlan.build (graph : Checked) (inputs : InputPlan) : EffectPlan :=
-  let procs := Thunk.mk fun _ => graph.proceduresByName
-  ⟨procs,Thunk.mk (fun _ =>
-    graph.procs.foldl (fun known p => visit procs.get inputs [] p.decl.name known) {}),inputs⟩
+def EffectPlan.build (graph : Checked) (inputs : InputPlan)
+    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : EffectPlan :=
+  ⟨Thunk.mk (fun _ => graph.proceduresByName),Thunk.mk (fun _ => indexSummaries graph inputs imported),inputs,imported⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 
@@ -271,7 +294,7 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
   plan.inputs.writes name args
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
-  (plan.summaries.get[name]?).elim (unknown arity) (·.get)
+  (plan.summaries.get[name]?).elim (plan.imported name arity) (·.get)
 
 def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
   match p.code[pc]? with

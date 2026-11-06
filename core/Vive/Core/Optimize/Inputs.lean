@@ -14,6 +14,9 @@ def analyze (p : Checked) : InputPlan := Id.run do
   for (name,words) in ScalarInputs.buildPlan p do
     unless words.isEmpty do plan := plan.insert name (words ++ plan.getD name [])
   for proc in p.procs do
+    if let some (.linked worker) := proc.decl.nativeLeaf then
+      plan := plan.insert proc.decl.name worker.retained
+      continue
     let refs := proc.decl.args.zipIdx.filterMap fun (s,i) =>
       if s.sharedReferenceInput then some i else none
     unless refs.isEmpty do plan := plan.insert proc.decl.name (refs ++ plan.getD proc.decl.name [])

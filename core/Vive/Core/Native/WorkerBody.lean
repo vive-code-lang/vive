@@ -481,6 +481,13 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
     Result String := do
   let e := w.toEmitter
+  if let some (.linked worker) := e.proc.decl.nativeLeaf then
+    let slots := List.range e.proc.decl.args.length
+    let params := String.intercalate ", " ("struct vive_row *const *" :: slots.map fun _ => "void *")
+    let args := slots.map fun i => (if e.valueInputs.contains i then "(void *)&a" else "(void *)a") ++ toString i
+    let args := (if worker.banks then "banks" else "NULL") :: args
+    return s!"struct vive_row;\nextern int {worker.symbol}({params});\n" ++
+      C.function prototype [.text ("  return " ++ worker.symbol ++ "(" ++ String.intercalate ", " args ++ ");")]
   if let some (.ambient op) := e.proc.decl.nativeLeaf then
     return ambientBody op prototype (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
   if let some (.assembly variants) := e.proc.decl.nativeLeaf then

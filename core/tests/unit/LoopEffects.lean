@@ -79,3 +79,20 @@ private def joinedWindows : Bool := Id.run do
     (b.at? 7 4).isNone
 
 #guard joinedWindows
+
+-- A mutual recursion may run forever. Its returning paths can still be
+-- read-only, and a write before a refused return reaches both callers.
+private def recursiveExits : Bool := Id.run do
+  let args := [formal "dst" .mutbytes, formal "n" .word]
+  let bDecl := { (default : Proc) with name := "b", args, yes := args.map (·.name), no := args.map (·.name) }
+  let a := proc "a" args #[.step (.cmp .eq (.reg 1) (.lit 0)) 1 2, .ret true,
+    .step (.call "b" [] [0,1] []) 3 4, .ret true, .ret false] (callees := [bDecl])
+  let b := proc "b" args #[.step (.cmp .eq (.reg 1) (.lit 1)) 1 3,
+    .step (.byteStore 0 (.lit 0) (.lit 17) .u8) 2 2, .ret false,
+    .step (.call "a" [] [0,1] []) 4 2, .ret true] (callees := [a.decl])
+  let graph : Checked := {records := [],procs := [a,b]}
+  let effect := (EffectPlan.build graph (InputPlan.analyze graph)).summary "a" 2
+  return effect.mayDiverge && !effect.mayFault && !effect.during.external &&
+    effect.success.any (·.writes == 0) && effect.refusal.any (·.writes == 1)
+
+#guard recursiveExits

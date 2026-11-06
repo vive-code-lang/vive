@@ -32,13 +32,14 @@ private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q 
 private def workerRestrictions (p : Checked) (instances : List ProcInstance) : Result (Option CallRestrictions) :=
   if hasWorkers p then some <$> p.callRestrictions instances true else pure none
 
-def infer (p : Checked) (instances : List ProcInstance) : Result Table :=
+def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||
       p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
     let faulty ← p.callRestrictions instances false
     let workers ← workerRestrictions p instances
     let nodes ← p.procs.mapM (prepare p (select p.proceduresByName faulty) workers)
-    (Graph.ofBodies nodes).solve p
+    let graph := Graph.ofBodies nodes
+    {graph with roots := seeds ++ graph.roots}.solve p
   else pure {}
 
 end Vive.Core.Requirements

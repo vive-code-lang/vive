@@ -25,7 +25,7 @@ private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := I
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
-private def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
+def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
   let p := l.graph
   let namePrefix := l.layout.namePrefix
   let generated := l.emitters.zip (l.names.map l.toModule.symbol)
@@ -88,7 +88,8 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol
-  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
+  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
+    (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
   let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header

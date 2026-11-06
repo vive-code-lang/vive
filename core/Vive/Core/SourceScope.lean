@@ -45,14 +45,16 @@ private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope ×
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
   discard <| ProcedureScope.index procs
 
-def ProcedureScope.bind (procs : List Proc) : Result ProcedureScope := do
+def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result ProcedureScope := do
   let (scope, shared) ← ProcedureScope.index procs
-  if shared.isEmpty then return scope
+  if shared.isEmpty && !stablePrivate then return scope
   let mut locals := scope.locals
   let mut linked := #[]
   let mut ids : Std.HashSet String := {}
   for (p, i) in procs.zipIdx do
-    let d := if p.isPrivate && shared.contains p.name then
+    let d := if stablePrivate && p.isPrivate then
+        {p with name := s!"{p.name}@{p.origin}"}
+      else if p.isPrivate && shared.contains p.name then
         { p with name := s!"{p.name}@{i}" } else p
     if d.name != p.name then locals := locals.insert (p.origin, p.name) d
     -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
@@ -60,6 +62,19 @@ def ProcedureScope.bind (procs : List Proc) : Result ProcedureScope := do
     ids := ids.insert d.name
     linked := linked.push d
   return { scope with procs := linked.toList, locals }
+
+/-- Imported bodies have already bound their private names in their defining module. -/
+def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Result ProcedureScope := do
+  if procs.isEmpty then return scope
+  let mut out := scope
+  let mut ids := Std.HashSet.ofList (scope.procs.map (·.name))
+  for d in procs do
+    if ids.contains d.name then throw s!"{d.location}: duplicate linked procedure '{d.name}'"
+    ids := ids.insert d.name
+    out := {out with
+      names := out.names.insert d.name
+      publics := if d.isPrivate then out.publics else out.publics.insert d.name d}
+  return {out with procs := scope.procs ++ procs}
 
 def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
     (kind := "procedure") : Result Proc := do

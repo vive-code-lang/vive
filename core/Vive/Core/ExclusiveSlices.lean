@@ -222,6 +222,16 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
 structure Authored where
   scope : ProcedureScope
   targets : Std.HashMap String (String × String)
+  importedNames : List (String × String) := []
+
+def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInterface :=
+  a.scope.procs.filterMap fun d => do
+    guard (!d.isPrivate && !(children d).isEmpty)
+    let (origin, base) ← a.targets[d.name]?
+    let entries := ["","_split","_split_child","_ranges","_ranges_child"].filterMap fun suffix => do
+      let entry ← scope.locals[(origin,base ++ suffix)]?
+      return (suffix,entry.name)
+    return ⟨{d with body := #[], labels := [], locals := []},entries⟩
 
 /-- Resolve the checked body for an authored signature, including an exclusive child worker. -/
 def Authored.target? (a : Authored) (finalScope : ProcedureScope) (name : String) : Option String := do
@@ -232,21 +242,32 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     (methods : MethodTable) : Result MethodTable := do
   let linked := fun name => match authored.target? finalScope name with
     | some id => pure id
-    | none => throw s!"missing authored method target '{name}'"
+    | none => if finalScope.procs.any (·.name == name) then pure name else throw s!"missing authored method target '{name}'"
   methods.mapM fun (name, bindings) => do
     let targets ← bindings.targets.mapM fun (types, target) => do return (types, ← linked target)
     return (← linked name, {bindings with targets})
 
 /-- Only freshly generated workers may link across their source modules. -/
-def lower (p : Program) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
-  unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
-  let scope ← ProcedureScope.bind p.procs
-  let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
+def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
+    (packageName := "") : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
+  let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
+  let usesSplit := !external.isEmpty && p.procs.any fun d =>
+    d.body.any fun line => ["split.call","ranges.call"].contains (line.words.headD "")
+  unless hasChild || usesSplit do return (p,[],none,[])
+  let locals ← ProcedureScope.bind p.procs
+  let scope ← locals.addImports (headers ++ external.map (·.source))
+  let words := scope.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
   let stem := freshPrefix words
   let n := names stem
-  let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
+  let ids := locals.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
+  let imported := external.zipIdx.map fun (e,i) => (e,stem++"import_"++toString i)
+  let ids := ids ++ imported.map fun (e,name) => (e.source.name,name)
+  let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
   let pairs ← pairTargets scope p.procs
+  let publicPairs := if packageName.isEmpty then [] else
+    (locals.procs.filter fun d => !d.isPrivate && (children d).length == 2).map (·.name)
+  let pairs := {nestedSplits := publicPairs ++ pairs.nestedSplits, ranges := publicPairs ++ pairs.ranges : PairTargets}
   let (edits, editWorkers) ← editTargets scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => do
     let generic ← scope.resolve b.origin b.method "procedure"
@@ -257,9 +278,11 @@ def lower (p : Program) : Result (Program × List Proc × Option Authored × Lis
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
+  let operations := if packageName.isEmpty then operations else operations.map fun d =>
+    if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
   let targets : Std.HashMap String (String × String) :=
-    (p.procs.zip scope.procs).foldl (init := {}) fun names (source, linked) =>
+    (p.procs.zip locals.procs).foldl (init := {}) fun names (source, linked) =>
       names.insert linked.name (source.origin, (ids.lookup linked.name).getD source.name)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets⟩, editWorkers)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets, aliases⟩, editWorkers)
 
 end Vive.Core.ExclusiveSlices

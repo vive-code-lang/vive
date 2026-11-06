@@ -44,6 +44,7 @@ structure Layout where
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
   runStores : List Ty := []
+  separate : Bool := false
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   let order ← roots.foldlM (visitType (typeDependencies p) []) {}
@@ -72,6 +73,9 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
+private def Layout.typeId (l : Layout) (t : Ty) :=
+  if l.separate then Vive.Identifier.component t.spelling else toString (l.types.idxOf t)
+
 def Layout.ctype (l : Layout) : Ty → String
   | .boolean => "bool"
   | .host h => HostView.C.ctype l.namePrefix h
@@ -86,8 +90,8 @@ def Layout.ctype (l : Layout) : Ty → String
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
-  | t@(.ref _) => l.namePrefix ++ "ref_" ++ toString (l.types.idxOf t)
-  | t => l.namePrefix ++ "type_" ++ toString (l.types.idxOf t)
+  | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
+  | t => l.namePrefix ++ "type_" ++ l.typeId t
 
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"

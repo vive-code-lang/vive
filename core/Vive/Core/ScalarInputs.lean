@@ -48,9 +48,22 @@ def expandLiterals (d : Proc) : Result Proc := do
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
+/-- Callable language-level permission also covers scalars carried in an
+    address ABI. A published worker owns the evidence for its formals. -/
+def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat) : Bool := Id.run do
+  if let some (.linked w) := target.decl.nativeLeaf then return w.readOnly.contains i
+  if target.decl.nativeLeaf.isSome then return Foreign.retainedInput target.decl i
+  if preserves p target i then return true
+  unless p.procs.any (fun q => q.decl.nativeLeaf matches some (.linked _)) do return false
+  let key := (target.decl.name,i)
+  let formals := forwardingPlan p key
+  return formals.contains key && formals.all fun pair =>
+    match (p.findProc? pair.1).bind (·.decl.nativeLeaf) with
+    | some (.linked w) => w.readOnly.contains pair.2
+    | _ => validates p formals pair
+
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
-  let accepted := if target.decl.nativeLeaf.isSome then Foreign.retainedInput target.decl position
-    else preserves p target position
+  let accepted := acceptsReadOnly p target position
   if accepted then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
 

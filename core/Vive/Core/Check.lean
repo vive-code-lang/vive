@@ -1,3 +1,4 @@
+import Vive.Core.Check.Admission
 import Vive.Core.Check.Dispatch
 import Vive.Core.Check.Capabilities
 import Vive.Core.ByteMap
@@ -31,8 +32,17 @@ private def sourceRequirements (a : ExclusiveSlices.Authored) (scope : Procedure
     | some row => out.insert source (row.map (·.rename sourceName))
     | none => out
 
-private def checkBindings (p : Program) (rechecking : Bool)
-    (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → α) : Result α := do
+structure Admission.Prepared where
+  sourceScope : ProcedureScope
+  sourceMethods : MethodTable
+  checked : Checked
+  sources : List Proc
+  project : Requirements.Table → Requirements.Table
+  rows : List Admission.Row
+  slices : List SliceInterface
+
+private def prepareBindings (p : Program) (rechecking : Bool)
+    (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.Prepared := do
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
@@ -45,17 +55,22 @@ private def checkBindings (p : Program) (rechecking : Bool)
       if d.floatFamily then pure d
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
-  let (p, workers, authored, residents) ← ExclusiveSlices.lower {p with procs := sources}
-  let scope ← ProcedureScope.bind p.procs
+  let headers := imports.members.map (·.signature)
+  let (p, workers, authored, residents) ← ExclusiveSlices.lower {p with procs := sources} headers imports.slices ((memo.map (·.package)).getD "")
+  let localScope ← ProcedureScope.bind p.procs memo.isSome
+  let scope ← localScope.addImports headers
   -- Generated names are fresh across every input declaration and call token.
   -- Expose only these private workers while resolving the synthesized bodies.
-  let bodyCalls := {scope with publics := workers.foldl (fun names (d : Proc) => names.insert d.name d) scope.publics}
+  let published := workers.foldl (fun names (d : Proc) => names.insert d.name (scope.locals.getD (d.origin,d.name) d)) scope.publics
+  let published := ((authored.map (·.importedNames)).getD []).foldl (init := published) fun names (alias,target) =>
+    (imports.members.find? (·.signature.name == target)).elim names fun m => names.insert alias m.signature
+  let bodyCalls := {scope with publics := published}
   -- Private names are assigned after all generated workers enter the program.
   let residentEdits ← residents.mapM fun (worker, edit) => do
     let target ← bodyCalls.resolve worker.origin edit.target
-    pure (worker.name, {edit with target := target.name})
+    pure ((scope.locals.getD (worker.origin,worker.name) worker).name, {edit with target := target.name})
   let mut bodies := []
-  for d in scope.procs do
+  for d in localScope.procs do
     if d.floatFamily then
       for body in ← Check.floatImplementations scope d do bodies := body :: bodies
     else if let some spec := d.byteMap then
@@ -63,17 +78,18 @@ private def checkBindings (p : Program) (rechecking : Bool)
       bodies := { d with byteMap := some { spec with mapper := mapper.name } } :: bodies
     else
       bodies := d :: bodies
-  let p : Program := { p with procs := bodies.reverse }
-  let records ← Check.checkDeclarations p
+  let localBodies := bodies.reverse
+  let p : Program := { p with procs := localBodies ++ headers }
+  let records ← Check.checkDeclarations p (some localBodies) rechecking
   let sourceScope := (authored.map (·.scope)).getD scope
-  let sourceMethods ← Methods.link p sourceScope
+  let sourceMethods ← Methods.link p sourceScope imports.methods
   let methods ← match authored with
     | none => pure sourceMethods
     | some source => source.linkMethods scope sourceMethods
   -- Resolve each body once. Retain errors in declaration order while making
   -- the actual exits of a later callee available to an earlier caller.
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
-  let resolved := p.procs.map fun d => show Result (Proc × Array Instr × Proc) from do
+  let resolved := localBodies.map fun d => show Result (Proc × Array Instr × Proc) from do
     if d.nativeLeaf.isSome || d.isMethod then
       return (d, #[], d)
     let d ← Check.dispatch bodyCalls d
@@ -100,47 +116,75 @@ private def checkBindings (p : Program) (rechecking : Bool)
       code := code.push ins
     let (placed, graph) := PlaceOperands.lower places bodyCalls d code
     return (placed, graph, body)
-  let mut withoutErr : Std.HashSet String := {}
+  let mut withoutErr := Std.HashSet.ofList ((imports.members.filter (·.withoutRefusal)).map (·.signature.name))
   for result in resolved do
     if let .ok (decl, code, _) := result then
       if !code.isEmpty && !code.any (fun ins => ins matches .ret false) then
         withoutErr := withoutErr.insert decl.name
   let signatures := SSA.signatures p.procs
-  let procs ← resolved.mapM fun result => do
-    let (decl, code, body) ← result
+  let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) => do
     if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
-    let (decl,code) := LoanLiveness.elaborate callees withoutErr decl code
     let (unwind, occupied, implicitForgets) ← Check.flow p {body with body := decl.body} code withoutErr
     return {(CheckedProc.ofCode decl code unwind occupied signatures) with implicitForgets}
-  let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
-  let specialized := methods.any (·.2.hasDefault)
-  unless specialized do ScalarInputs.checkCalls checked p.procs
+  let mut procs := #[]
+  let mut rows := #[]
+  for (signature, result) in localBodies.zip resolved do
+    let (decl, code, body) ← result
+    let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
+      LoanLiveness.elaborate callees withoutErr decl code
+    if let some cache := memo then
+      let key := Admission.inputs p callees withoutErr decl body code
+      let old := cache.restore key signatures
+      let proc ← old.elim (admit decl code body) pure
+      rows := rows.push ⟨⟨signature, proc, withoutErr.contains signature.name⟩, key, old.isSome⟩
+      procs := procs.push proc
+    else procs := procs.push (← admit decl code body)
+  let checked := ByteLiterals.intern {
+    records, procs := procs.toList ++ imports.members.map (·.checked),
+    methods, residentEdits := residentEdits ++ imports.residents}
+  let slices := if memo.isSome then (authored.map (·.interfaces scope)).getD [] else []
+  return ⟨sourceScope,sourceMethods,checked,p.procs,
+    (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
+    rows.toList,slices⟩
+
+private def checkBindings (p : Program) (rechecking : Bool)
+    (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
+    (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none) : Result α := do
+  let unit ← prepareBindings p rechecking imports memo
+  let checked := unit.checked
+  let specialized := checked.methods.any (·.2.hasDefault)
+  unless specialized do ScalarInputs.checkCalls checked unit.sources
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
   let (safety, instances) ← if specialized then do
     Requirements.checkInstances checked instances
-    let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
+    let (safety, visits, sources) ← AdmissionInstances.prepare checked instances unit.sources
     ScalarInputs.checkCalls safety sources
     pure (safety, visits)
   else pure (checked, instances)
-  let requirements ← Requirements.infer safety instances
+  let requirements ← Requirements.infer safety instances imports.requirements
   checkTables checked
   Capabilities.check checked
-  return finish sourceScope sourceMethods checked fun () =>
-    authored.elim requirements fun a => sourceRequirements a scope requirements
+  return finish unit.sourceScope unit.sourceMethods checked (fun () => unit.project requirements) unit.rows unit.slices
+
+/-- Package admission checks local bodies against independently admitted dependencies.
+    Global method selection and requirement discharge still see the linked declarations. -/
+def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo)
+    (finish : Checked → Requirements.Table → List Admission.Row → List SliceInterface → α) : Result α :=
+  checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
-  checkBindings p false fun scope methods checked _ => finish scope methods checked
+  checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
-    Result α := checkBindings p false fun scope methods checked rows => finish scope methods checked (rows ())
+    Result α := checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  checkBindings image.program true fun _ _ checked _ => checked
+  checkBindings image.program true fun _ _ checked _ _ _ => checked
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

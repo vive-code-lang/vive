@@ -153,10 +153,11 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
 
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
-def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {}) : Result Program := do
+def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
+    (imported : String → Nat → Loops.CallSummary := fun _ => Loops.CallSummary.unknown) : Result Program := do
   let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options
   let inputs := InputPlan.analyze called.graph
-  let effects := Loops.EffectPlan.build called.graph inputs
+  let effects := Loops.EffectPlan.build called.graph inputs imported
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun
