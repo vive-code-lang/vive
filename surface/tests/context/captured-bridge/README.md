@@ -79,6 +79,33 @@ controls; B06 remains open. The captured worker baseline is pinned to `eff28c083
 the driver records its separate producing revision and guards baseline sources.
 Run with the same four arguments and separate normal/optimized output paths.
 
+The separate [seven-cause packet](combined-cases.json) is qualified by
+`combined.py`. At `4728a1571`, each normal/optimized mode passes 15 captured
+workers plus one ordinary-import sentinel control. It observes actual final
+Core exit65, closes the real query session, runs installed A over a changed and
+partly deleted fake checkout B, and submits byte-distinct artifact/record and
+self-consistent but unapproved compiler inputs. A pass-through ordinary custody
+observer records A01 before a real walk budget exhausts. All failures discard
+facts; every positive checks the full independent facts and dependency descriptor.
+
+Original `489f2e0ec` runs retain the same passing causes but label modified
+manifest rows with their original Git pins. The corrected receiver distinguishes
+original origins from actual approved variant bytes; those runs remain separate.
+These finite causes do not qualify all possible session/profile permutations or
+broaden B06's rejected Source overlay.
+
+`audit_combined.py --root RESTORED_COMBINED_CONTROLS --output NEW_REPORT.json`
+checks downloaded receipts offline, without opening recorded absolute paths or
+executing captured code. It is **not relocated execution or native replay**:
+approved fault variants contain original scratch paths. C04's retired corrupt
+artifact is represented by an exact byte-patch/blob reconstruction receipt; the
+approved original remains in the earlier native release asset.
+
+The current checkout's [Source IO fix](../../modules/README.md#source-file-availability)
+passes its nine cases and wider regressions. The captured `80f26bfb8` compiler
+still uses its original reader; installing that fix needs explicit new source
+approval. Public context/basis/edit and whole-agent cost gates remain open.
+
 The [qualified checkpoint](../../../../docs/research/results/surface-custody-context/captured-bridge-summary.json)
 records exact source pins, finite passing cohorts, standard restore and replay.
 Restore `custody-context`, then run `replay.py` with `--evidence` pointing to
