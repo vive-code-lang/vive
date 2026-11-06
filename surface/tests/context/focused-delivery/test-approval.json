@@ -1,0 +1,28 @@
+{
+  "base_worker_blob": "1dc13e068d04025d73474296b9f4ab03b3068e45",
+  "boundary": "            current = _decode(query, request['provider'], anchor, limits)\n",
+  "contract_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
+  "controls": [
+    "source/profile authority faults",
+    "request/W binding faults",
+    "R01 Source rejection",
+    "IO02 causal late FIFO",
+    "store capacity refusal",
+    "actual long-frame refusal"
+  ],
+  "insertion_blob": "4b0fdb3bcaf6d7e2cf71499db5b930a4270d3588",
+  "io_recipe_blob": "e72541607a612c6004cfd0ef0cd2abd0e7bd3588",
+  "io_recipe_git": "7326903ae22efde737730e3f5a68f86f0c504d96",
+  "marker": "/home/shahzad/~~/vive/.local/object-model-research/focused-real-full-normal-01/IO02-late-FIFO/fifo-hook.json",
+  "output": "/home/shahzad/~~/vive/.local/object-model-research/focused-real-full-normal-01",
+  "production_approval_git": "63601a853ed65ed45521d780369a0ae8f788be77",
+  "production_installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+  "python_optimize": 0,
+  "receiver_blob": "f86fb819b5bae53720555c3f0ddc5f066c615dd8",
+  "receiver_git": "38ca95e2004c6bd543c5ba60decc9ff8f99bbce3",
+  "schema": "focused-real-test-approval/0",
+  "source": "/home/shahzad/~~/vive/.local/object-model-research/focused-real-full-normal-01/IO02-late-FIFO/client.vive",
+  "test_worker_blob": "47d8792fdf1bde558a7103473843fa31c1218960",
+  "test_worker_bytes": 13175,
+  "trust": "Independent Root test approval only; no production waiver or request callback"
+}
