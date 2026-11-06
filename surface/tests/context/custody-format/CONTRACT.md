@@ -117,3 +117,15 @@ revisions. Before integration, all eleven original semantic literals and complet
 outer replies need their own gates. Dependency omission is never a permitted
 format optimization. Preserve original independent four-pair expectations and
 controls; add informed coverage separately instead of relabeling it as a holdout.
+
+The first helper is `surface/tools/custody_format.py`. Its `encode`/`decode`
+functions operate only on bounded JSON facts. It is disconnected from public
+context, captured workers and edits. Component checks compare the four manual
+pairs independently in both directions and distinguish malformed references from
+structurally valid semantic corruption. Codec success is no type admission.
+
+For later size diagnostics, use the original **unwrapped** complete expanded reply
+as the strongest baseline. The new expanded envelope has its own framing cost;
+it must not inflate that control. Auto mode compares only its two explicit codec
+envelopes. Whole-reply dependency preservation, all eleven original semantic
+states and agent behavior/cost remain separate qualification steps.
