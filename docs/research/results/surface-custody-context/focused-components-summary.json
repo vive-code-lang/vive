@@ -1,0 +1,96 @@
+{
+  "schema": "focused-protocol-store-Core-controls/1",
+  "status": "passed-bounded-components-and-Core-admission-with-verified-retention",
+  "protocol": {
+    "source_revision": "1b497730a7e8d3f42e02183db34eabaec3ef85e1",
+    "implementation_revision": "ee9b8d0548997666906e6153f24eddff7dbce92e",
+    "normal_methods": 23,
+    "optimized_methods": 23,
+    "new_protocol_methods": 16,
+    "existing_codec_methods": 7,
+    "approval_revision": "d0e8b2ae5a714f2f6d75d3985a842d0ca9dc5699",
+    "oracles_revision": "5b7ba5e695a3c0fde054f7c74d148420e844ce41"
+  },
+  "disk_store": {
+    "source_revision": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
+    "approval_revision": "bd1a90f2f50e9b988a3df750af2684c5d5b4e43d",
+    "normal_methods": 13,
+    "optimized_methods": 13,
+    "publication": "Atomic replacement publishes; later directory-fsync OSError reports durability uncertainty without rollback.",
+    "scope": "Single task-owned Linux snapshot; no multiwriter/recovery service, executable provenance or universal power-loss guarantee."
+  },
+  "Core_controls": {
+    "original_packet_revision": "59131054b24e342f4724e291d33449525269212b",
+    "corrected_packet_revision": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
+    "source_revision": "a70b6cc2cf14cf845398f17c2c78e3d151484964",
+    "per_Python_mode": {
+      "checks": 15,
+      "valid": 12,
+      "refused": 3,
+      "complete_public_snapshots": 12
+    },
+    "negative_causes": "Exact raw diagnostics manually confirm wrong word/Reader type, inconsistent loop-owner join and consumed relay owner at return.",
+    "build_revision": "4dbeef4ffe4990f2179bae07af820f1d0b80f5a7",
+    "build_Core_tree": "de649e8b1aca8aed3fb56dd483750838c222d7fa",
+    "current_Core_tree": "2098823cefee82deefbe662a2eab9fe6fe1a778d",
+    "build_correspondence": "Explicit trusted existing-tool correspondence assertion; receipt names source/tree/command but contains no build-time ELF hashes. Current ELF hashes/identity guards establish run stability. Full Core delta changes only SPEC.md/html; whole trees are not equal.",
+    "byte_reuse": "Twelve named valid inputs include identical baselines and E02 before/after; they are not twelve independent algorithms.",
+    "runtime": "not-run;19 frozen behavior rows and static-guarantee gaps remain separate"
+  },
+  "first_failures": [
+    {
+      "scope": "pure protocol",
+      "source_revision": "ee9b8d0548997666906e6153f24eddff7dbce92e",
+      "observation": "Normal first16-method run has one fault-recorder assertion failure: implementation reads both staged objects before refusing a changed first readback. Contract permits this. Optimized first launch started no tests because log-directory setup raced redirection.",
+      "correction": "1b497 changes only fault-hit recording; setup made sequential. Original stderr/setup receipt retained."
+    },
+    {
+      "scope": "Core controls",
+      "source_revision": "e5a7cafb261d0b04baa2a8931293b3cc2112f2b7",
+      "observation": "First normal check rejects original settle/failed return err: inherited exit promises h after consuming close. No optimized original run or later actors counted.",
+      "correction": "c353 changes only settle exit header to ok tag payload err -, preserving automatically retained val inputs. Mechanical control blobs updated, all19 Source expectations and recipes unchanged. Receiver a70 binds new packet; original packet/failed receipt retained."
+    }
+  ],
+  "retention": {
+    "group": "focused-components",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-focused-components-20261106.tar.gz",
+    "files": 228,
+    "bytes": 968496,
+    "archive_bytes": 156734,
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore focused-components --from release",
+    "verification": {
+      "status": "passed-standard-restore-bytes-modes-and-saved-record-inspection",
+      "files": 228,
+      "bytes": 968496,
+      "core_runs": [
+        {
+          "run": "focused-core-admission-normal-02",
+          "actors": 27,
+          "complete_snapshots": 12,
+          "causal_diagnostics": 3
+        },
+        {
+          "run": "focused-core-admission-optimized-01",
+          "actors": 27,
+          "complete_snapshots": 12,
+          "causal_diagnostics": 3
+        }
+      ],
+      "first_control_failure_preserved": true,
+      "limits": "Saved receipt/stream/source closure inspection; no fresh component tests, compiler, worker, Reference or native replay."
+    }
+  },
+  "remaining": [
+    "Real opt-in delivery controls frozen at806630fe046d8da1bbfe7062134ff39ec0039b33; implementation/approval/composition pending. Ordinary imports and synthetic frames confer no provenance.",
+    "All19 edited histories need actual Source/Core/Reference/native outputs, full Result2 ABI and exact declaring-provider grants. Existing generic ABI helper does not alone check valueInput:true.",
+    "Core word/ordinary retained-slot checks do not imply all Surface nominal/refinement or exact original-owner replacement guarantees. Preserve these gaps in fair task comparisons.",
+    "No public default, context basis, edit authority, minimum2x whole-agent savings, native theorem, speed/size or database-parity result."
+  ],
+  "cleanup": {
+    "Cargo_invoked": false,
+    "Rust_outputs_created": false,
+    "retained": "Shared2.0GiB Core Lake cache and materialized current Core controls retained for imminent runtime work."
+  }
+}
