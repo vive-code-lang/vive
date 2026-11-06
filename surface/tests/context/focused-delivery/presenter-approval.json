@@ -1,0 +1,37 @@
+{
+  "schema": "focused-presenter-source-approval/0",
+  "scope": "Explicit Root review of pure in-memory serialization/lookup code only. This approves source identity, not supplied Source/worker provenance, filesystem persistence or public edit authority.",
+  "presenter": {
+    "schema": "custody-focused/0",
+    "source_identity": "git:ee9b8d0548997666906e6153f24eddff7dbce92e:surface/tools/focused_delivery.py@be91851cc95742f6e287311d668905ac38666c84"
+  },
+  "modules": [
+    {
+      "git": "ee9b8d0548997666906e6153f24eddff7dbce92e",
+      "path": "surface/tools/focused_delivery.py",
+      "blob": "be91851cc95742f6e287311d668905ac38666c84",
+      "bytes": 16854
+    },
+    {
+      "git": "efd52ddbbe86c5db87042b5cfce67dc7384fcb52",
+      "path": "surface/tools/custody_format.py",
+      "blob": "96b86103cce856ae6860ed24e6e19d398914dcd2",
+      "bytes": 8224
+    }
+  ],
+  "wire_packet": "b7fe35bd57343af153b258a1c2e233329d7be721",
+  "independent_oracles": "5b7ba5e695a3c0fde054f7c74d148420e844ce41",
+  "qualification": {
+    "source_revision": "1b497730a7e8d3f42e02183db34eabaec3ef85e1",
+    "normal_methods": 23,
+    "optimized_methods": 23,
+    "pure_protocol_methods": 16,
+    "existing_codec_methods": 7,
+    "first_failure": "Original16-method normal run has one control recorder assertion failure; the contract does not prohibit the second staged read after a bad first readback. Optimized first launch never started tests due log-directory setup ordering. Preserve both; only recorder/setup corrected."
+  },
+  "remaining": [
+    "Disk FileStore and actual sealed-worker receiver have not been implemented/qualified.",
+    "Synthetic manual identities never satisfy real receiver provenance.",
+    "No public default, context basis, edit authority, native theorem or whole-agent gain."
+  ]
+}
