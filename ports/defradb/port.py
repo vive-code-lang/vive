@@ -9,6 +9,9 @@ import sys
 
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "core/tools"))
+from rust_host import emit_sources
+
 SHA1 = HERE / "sha1/native_block.vive"
 SHA256 = HERE / "sha256/instructions.vive"
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
@@ -119,27 +122,12 @@ def install_docid_v5(checkout: Path, core: Path, native_providers: bool) -> None
 
 def install_native_query(checkout: Path, core: Path) -> None:
     query = checkout / "crates/query"
-    plan = query / "src/plan"
     native = query / "vive-native"
     native.mkdir()
-    borrowed = HERE / "native_query/borrowed.vive"
-    ranker = HERE / "index_ranker/rank.vive"
-    sources = []
-    for module, procedure, symbol in [
-        (borrowed, "limit_action", "vive_limit_action"),
-        (borrowed, "backward_next", "vive_backward_next"),
-        (ranker, "rank_select", "vive_rank_select"),
-    ]:
-        generated = native / f"{symbol}.c"
-        with generated.open("w") as output:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", module, procedure, symbol],
-                           stdout=output, check=True)
-        sources.append(generated)
-    for scalar, adapter in [("vive_limit_action", "limit"), ("vive_cursor_backward_next", "backward_next")]:
-        rust = plan / f"{scalar}.rs"
-        rust.rename(plan / f"{scalar}_scalar.rs")
-        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::evaluate;\n")
-
+    generated = native / "vive_rank_select.c"
+    with generated.open("w") as output:
+        subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "index_ranker/rank.vive",
+                        "rank_select", "vive_rank_select"], stdout=output, check=True)
     selection = query / "src/planner/index_selection"
     shutil.copyfile(HERE / "index_ranker/binding.rs", selection / "vive_index_ranker_binding.rs")
     shutil.copyfile(HERE / "index_ranker/selector.rs", query / "tests/vive_index_selector.rs")
@@ -147,16 +135,14 @@ def install_native_query(checkout: Path, core: Path) -> None:
     subprocess.run(["git", "apply", HERE / "index_order_prefix/upstream.patch"], cwd=checkout, check=True)
     runtime = core / "runtime"
     objects = []
-    for source in [*sources, runtime / "runtime.c"]:
+    for source in [generated, runtime / "runtime.c"]:
         obj = native / f"{source.stem}.o"
         subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-pthread", "-I", runtime,
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
     subprocess.run(["ar", "rcs", native / "libvive_query.a", *objects], check=True)
     shutil.copyfile(HERE / "native_query/build.rs", query / "build.rs")
-    shutil.copyfile(HERE / "native_query/binding.rs", plan / "vive_query_native.rs")
-    with (plan / "mod.rs").open("a") as module:
-        module.write("\nmod vive_query_native;\n")
+
 
 
 def lower_surface(surface: Path, source: Path, entry: str, output: Path) -> None:
@@ -276,8 +262,20 @@ def install(checkout: Path, compiler: Path, surface: Path, native: bool = False)
     ]
     if not native:
         exports.append(("unique_delete/action.vive", "owner_equal", stored_index / "vive_unique_delete_generated.rs"))
-    args = [arg for source, procedure, target in exports for arg in (HERE / source, procedure, target)]
-    subprocess.run([compiler, "export-many", *args], check=True)
+    crates = {}
+    for source, procedure, target in exports:
+        crate = next(parent for parent in target.parents if (parent / "Cargo.toml").is_file())
+        crates.setdefault(crate, []).append((HERE / source, procedure, target))
+    for crate, entries in crates.items():
+        directory = crate / "vive-bindings"
+        directory.mkdir()
+        # Compile from source in Cargo, using the consumer's target and profile.
+        for header in (HERE.parents[1] / "core/runtime").glob("*.h"):
+            shutil.copy(header, directory)
+        hosts = {HERE / "index_order_prefix/ordering.vive": "super::DefraHost"}
+        for _, symbol, target in emit_sources(entries, directory, "host_" + crate.name.replace("-", "_"), compiler, hosts=hosts):
+            (directory / (symbol + ".rs")).replace(target)
+        shutil.copyfile(HERE / "build_bindings.rs", directory / "build.rs")
 
     for source, target in [
         ("like/binding.rs", operations / "vive_like_binding.rs"),
@@ -343,8 +341,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path, help="local Git repository containing the Rust pin")
     parser.add_argument("output", type=Path, help="new directory for the runnable port")
-    parser.add_argument("--native-rust", type=Path,
-                        default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
+    parser.add_argument("--native-c", type=Path,
+                        default=HERE.parents[1] / "core/.lake/build/bin/nativeC")
     parser.add_argument("--native-providers", action="store_true",
                         help="use Vive SHA instructions in the selected checked hash archives")
     parser.add_argument("--docid-v5-core", type=Path,
@@ -412,7 +410,7 @@ def main() -> None:
     if args.check:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
     surface = args.surface.resolve() if args.surface else HERE.parents[1] / "surface"
-    install(checkout, args.native_rust.resolve(), surface, native=bool(args.native_core))
+    install(checkout, args.native_c.resolve(), surface, native=bool(args.native_core))
     install_core_archives(checkout, args)
     if args.block_verify_core:
         install_block_verify(checkout, args.block_verify_core.resolve(), args.verify_inbound, args.native_providers)
@@ -440,6 +438,11 @@ def main() -> None:
         subprocess.run(["git", "apply", HERE / "operation_names/explain.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
+    for script in checkout.glob("crates/*/vive-bindings/build.rs"):
+        crate_script = script.parents[1] / "build.rs"
+        prior = crate_script.read_text() if crate_script.exists() else "fn main() {\n}\n"
+        crate_script.write_text('#[path = "vive-bindings/build.rs"] mod vive_bindings;\n' +
+                                prior.replace("fn main() {", "fn main() {\n    vive_bindings::compile();", 1))
     if args.check:
         test(checkout, args.check, ported=True, surface=bool(args.surface), go_view_truncate=args.go_view_truncate)
     print(f"Ported DefraDB checkout: {checkout}")
