@@ -1,0 +1,33 @@
+{
+  "format": "count-scope-explicit-preimplementation-adoption-1",
+  "status": "preregistered-before-R2-compiler-change",
+  "basis": "Manual contract and source review after the closed 226-actor baseline. No candidate compiler or application runtime was executed to choose these expectations.",
+  "cases": [
+    {
+      "packet": "surface/tests/count-iteration/rejections.json",
+      "id": "failure-scope-composition",
+      "historical": {"status": "rejected", "code": "S_SCOPE"},
+      "R2_with_matching_provider": {"status": "checked"},
+      "R2_without_provider": {"status": "rejected", "code": "S_LIBRARY"},
+      "reason": "One standalone ordinary private ExitResource, one outside-loop marker and an explicitly consuming terminal fit the bounded R2 intersection. The old unit caller deliberately omits its provider and must expose that binding error after the profile promotion."
+    },
+    {
+      "packet": "surface/tests/resources/count-iteration/rejections/cases.json",
+      "id": "using-marker-R2-stays-closed",
+      "historical": {"status": "rejected", "code": "S_SCOPE"},
+      "R2_with_matching_provider": {"status": "checked"},
+      "R2_without_provider": {"status": "rejected", "code": "S_LIBRARY"},
+      "reason": "The marker is outside the count; its ordinary read error may settle the one owner under replace. No new input or owning-result ABI is admitted."
+    },
+    {
+      "packet": "surface/tests/resources/count-iteration/rejections/cases.json",
+      "id": "unused-using-marker",
+      "historical": {"status": "rejected", "code": "S_SCOPE"},
+      "R2_with_matching_provider": {"status": "checked"},
+      "R2_without_provider": {"status": "rejected", "code": "S_LIBRARY"},
+      "reason": "The complete graph still checks the unused safe marked function; it does not reject a valid graph solely because marker and count occur in different functions. Acquisition inside an active loop remains refused."
+    }
+  ],
+  "preservation": "Keep the original frozen JSON, offered Source, provider objects, expectations and historical receipts byte-identical. Only current callers use this additive exact-ID adoption record. Other refusals retain their original contracts; no generic allow-on-failure or silent fixture rewrite.",
+  "limits": "Admission predictions, not Source/Core/Reference/native execution or a resource/cost theorem. Unsupported public/imported/multiple-owner/async/SSH profiles are not promoted."
+}
