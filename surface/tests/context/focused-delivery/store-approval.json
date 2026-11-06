@@ -1,0 +1,25 @@
+{
+  "schema": "focused-store-source-approval/0",
+  "scope": "Explicit Root review after13 independent component tests per Python mode. Source identity only, no authentication of ordinary imports, worker provenance or public authority.",
+  "module": {
+    "git": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
+    "path": "surface/tools/focused_store.py",
+    "blob": "9086716cf7808d06081a69b6c16f3ba3530535e5",
+    "bytes": 14373
+  },
+  "dependency_approval": {
+    "git": "d0e8b2ae5a714f2f6d75d3985a842d0ca9dc5699",
+    "path": "surface/tests/context/focused-delivery/presenter-approval.json"
+  },
+  "qualification": {
+    "source_revision": "93fc1a791493f02059b88da1f81bdf32b5854e3c",
+    "normal_methods": 13,
+    "optimized_methods": 13,
+    "first_failures": "none"
+  },
+  "remaining": [
+    "Actual receiver must bind approved loaded source and separately checked worker/request freshness.",
+    "Host fsync observations are not universal power-loss durability.",
+    "No public default, edit grant, runtime behavior or whole-agent result."
+  ]
+}
