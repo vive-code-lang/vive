@@ -34,3 +34,20 @@ framing need the later combined bridge. Existing `provider_snapshot` defaults,
 Source-only/edit revisions and language/Core ABI contracts stay unchanged.
 No public basis, generated-client admission, runtime or efficiency claim follows.
 Both specs remain compatible; no edition or lock refresh is needed here.
+
+The internal implementation now passes the original eighteen groups plus three
+[additive review controls](review-controls.json), normally and under optimized
+Python. Its canonical interface profile admits exact integers, booleans, null,
+strings, lists and objects. It rejects the whole observation on fractional
+metadata, including `1.0`: generic float parsing can collapse distinct wire
+numbers before comparison. A lossless fractional codec needs a separate gate;
+no unknown field is silently omitted. The approved Core encoder emits integer
+JSON numbers, and the selected real interfaces retain their existing profile.
+
+Root retained the original fractional collision and a child-process reproduction
+of a regular-to-FIFO replacement blocking freshness reads. Nonblocking open plus
+regular-file checks now refuses that replacement; the regression runs in an
+isolated bounded child. Symlink-loop and NUL paths return named unavailable
+outcomes. These controls qualify the decoder only, without changing old query or
+provider-snapshot APIs. The real equal-byte retarget experiment still needs its
+separate decoder/loader qualification.
