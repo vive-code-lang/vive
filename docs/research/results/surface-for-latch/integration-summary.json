@@ -1,0 +1,119 @@
+{
+  "format": "surface-native-host-integration-1",
+  "status": "passed-fresh-bounded-integration",
+  "source_and_actual_Core_build": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+  "spec_conformance_source": "9151d11b15f1a9ffc45cfa4b414793169262f514",
+  "reviewed_interface_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+  "preserved_original_latch_and_owner_receipts": "docs/research/results/surface-for-latch/summary.json",
+  "build_targets": [
+    "Vive",
+    "vive",
+    "nativeC",
+    "nativeRust",
+    "nativeOwn",
+    "declarations"
+  ],
+  "targeted_Core": [
+    "host_storage",
+    "host_views",
+    "LoopFacts",
+    "copied-owner memory:9 ordinary/32 exported",
+    "bounds and invalidation"
+  ],
+  "generic_text": {
+    "histories": 4490,
+    "policy_observations": 8980,
+    "policies": [
+      "default false",
+      "opt-in true"
+    ],
+    "public_regression_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
+    "additional_control": "Canonical INLINE_TEXT host record without comparisons uses the escaped associated type; actual export/Rust compile/run pass."
+  },
+  "Surface_scalar": {
+    "entries_per_style": 26,
+    "styles": [
+      "inline",
+      "shared"
+    ],
+    "Reference": 786,
+    "Rust_host_calls": 786,
+    "optimization": "O2"
+  },
+  "Surface_owner_count": {
+    "histories": 56,
+    "Source_products": 4,
+    "treatments": [
+      "inline",
+      "shared",
+      "manual"
+    ],
+    "native": 168,
+    "optimization": "O2",
+    "commands": 212,
+    "foreign_grant_denials": 12,
+    "Reference_rerun": false
+  },
+  "Surface_original_object_accessors": {
+    "Reference": 34,
+    "native": 68,
+    "Rust_builds_retired": 24
+  },
+  "Surface_helper_windows": {
+    "Source_Reference": 94,
+    "Source_native": 564,
+    "manual_Reference": 4,
+    "manual_native": 24,
+    "null_empty": 6,
+    "profiles": [
+      "O0",
+      "O2",
+      "ASan+UBSan"
+    ],
+    "placements": [
+      "left guard page",
+      "right guard page"
+    ],
+    "retired_binaries": 147
+  },
+  "paired_specs": {
+    "edition": "0.1-draft.93",
+    "contract_revision": 104,
+    "fixtures": 231,
+    "bounded_oracle_inputs": 23,
+    "native_storage_examples": 47,
+    "native_Rust_host_inputs": 4
+  },
+  "cleanup": {
+    "direct_Rust_and_scalar_linkage_outputs_retired": 57,
+    "owner_count_binaries_retired": 6,
+    "host_accessor_binaries_retired": 24,
+    "helper_binaries_retired": 147,
+    "reported_allocated_bytes_recovered": 204849152,
+    "note": "No Cargo target; temporary Core host tests and public generic text tests clean their own outputs. Core .lake/build1.5GiB retained for imminent work."
+  },
+  "evidence": {
+    "group": "for-latch",
+    "asset": "surface-native-host-integration-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore for-latch --from release",
+    "members": 2511,
+    "member_bytes": 7543689,
+    "archive_bytes": 459149,
+    "verification": "Downloaded archive and every member byte/mode match; restored public accessor/helper readers pass normally and under optimized Python."
+  },
+  "limits": [
+    "Finite current-Core integration, not a native theorem, full resource/host language, getter-purity or performance/size result.",
+    "Original d849 full latch/owner O0/O2/sanitizer receipts retain their Source/build pins; current owner smoke is O2 only.",
+    "Full spec conformance omits host_storage and host_views; these were run explicitly.",
+    "The complete-source minimum2x and whole-agent acceptance remain unmet/open; no source-count claim follows."
+  ],
+  "reader_checks": {
+    "spec_theme_layouts": 16,
+    "guide_theme_layouts": 18,
+    "html_pages": 534,
+    "local_links": 94384,
+    "scope": "Chromium paired reader/motion/offline/keyboard; new guides at375/768/1440 light/dark; static links and selected contrast. One title-overflow failure retained, fixed editorially.",
+    "limits": "Not a complete WCAG or cross-engine audit."
+  }
+}

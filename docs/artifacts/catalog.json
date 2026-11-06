@@ -148,6 +148,13 @@
       "directory": "docs/research/results",
       "bytes": 4645305,
       "source_revision": "4755c3c74da0fdb43fceef2fa39dd4a1fdcc09eb"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-native-host-integration-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 7543689,
+      "source_revision": "b9856e35ba97a1109aade6c564c20d1576bc0a89"
     }
   ],
   "defradb-sessions-ordering": [
