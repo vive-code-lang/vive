@@ -83,3 +83,10 @@ producing Core Git source, except the frozen single prepended LF on that root.
 The actual copied closure is admitted and captured before and after execution.
 This separate two-Reference/six-native cohort creates no new holdout. Other
 source/case combinations and copied provider changes receive no waiver.
+
+The first exact edited run at `3d2b8a12d` completed its two Reference/six native
+observations but failed the final inventory check: that new mode still required
+the full primary cohort. The corrected receiver selects the frozen edited
+inventory (two jobs, no mutations, two Reference/six native observations).
+Original failed receipts remain retained; the correction changes no expected
+value, Source compiler, Core product or primary/baseline inventory.

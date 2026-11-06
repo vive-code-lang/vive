@@ -245,7 +245,8 @@ def main():
         reference_count=sum(len(j['reference']) for j in data['jobs'])
         native_count=sum(len(v) for j in data['jobs'] for v in j['native'].values())
         same((len(data['jobs']),len(data['controls']),reference_count,native_count),
-             (2,4,64,192) if args.baseline else (18,8,142,426),'incomplete emitter/control/runtime inventory')
+             (2,0,2,6) if args.source_file else (2,4,64,192) if args.baseline else (18,8,142,426),
+             'incomplete emitter/control/runtime inventory')
         guard(True);data.update(status='passed-exact-edited-counted-client-runtime' if args.source_file else 'passed-closed-while-runtime-baseline' if args.baseline else 'passed-counted-closed-instance-runtime',
             reference_count=reference_count,native_count=native_count,
             limits='Original32 complete fields and separately authored7; C physical assertions enforce unpublished trap sentinels. No exercised release-refusal, generic resource/default/ABI change, native refinement, token/performance/whole-agent result. No Rust output or new Core build by this runner; Source compiled queries retain their normal Lake refresh.')
