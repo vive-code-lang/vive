@@ -1,0 +1,75 @@
+{
+  "schema": "surface-captured-compiler-qualification/1",
+  "status": "passed-bounded-internal-loading-and-checker",
+  "source_revision": "ba30bab3c28b5de939dc9f1499f860cd6c4e87e9",
+  "contract_revision": "79836b2ac2ef90c3ebf7becd6863393d8afc646d",
+  "independent_literal_members_revision": "1b70db5e346358a0b3b2f24b1417aadb4b828563",
+  "loader_implementation_revision": "fd40031000f35c8ad38b995437f2ef2e30f13ac6",
+  "captured_compiler_git_revision": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+  "configuration": {
+    "compiler_source_members": 34,
+    "explicit_test_adapters": 1,
+    "raw_captured_source_bytes": 335559,
+    "loaded_source_members_on_relay_positive": 33,
+    "launcher": "Explicitly trusted captured_loader.py; no launcher/interpreter/stdlib seal claimed.",
+    "profile_approval": "Trusted explicit qualification profile, separate from byte bundle."
+  },
+  "qualification": {
+    "loader_groups": 15,
+    "captured_checker_groups": 5,
+    "existing_index_collector_groups": 18,
+    "total_per_mode": 38,
+    "worker_modes": [
+      "normal",
+      "optimized"
+    ],
+    "frozen_custody_states": 11,
+    "semantic_refusals": 3,
+    "marked_origin": "explicit ambiguous-origin",
+    "collector_budgets": "unavailable, no partial empty facts",
+    "complete_reply_bytes_max": 16384,
+    "provider_metadata": "synthetic-source-only-test-input",
+    "query": "not-run",
+    "client_Core_Reference_native": "not-run"
+  },
+  "retained_corrections": [
+    "An optimized parent produced opt1 stale pyc while the ordinary negative control imported opt0; explicit fixture optimize=0 preserves the expected stale-cache control.",
+    "Independent source review found a framing LF beyond the reply cap; Root reproduced accepted16,385bytes and fixed complete-frame accounting with exact cap/cap+1 tests.",
+    "The first captured-checker driver omitted the oracle edit-input mode; explicit role translation preserves the frozen expected formal."
+  ],
+  "commands": [
+    ".venv/bin/python -m unittest surface.tests.component.test_captured_loader surface.tests.component.test_captured_checker surface.tests.component.test_authored_sites surface.tests.component.test_custody_entries -v",
+    ".venv/bin/python -O -m unittest surface.tests.component.test_captured_loader surface.tests.component.test_captured_checker surface.tests.component.test_authored_sites surface.tests.component.test_custody_entries -v"
+  ],
+  "evidence": {
+    "group": "custody-context",
+    "asset": "surface-captured-compiler-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "replay": ".venv/bin/python docs/research/results/surface-custody-context/captured-compiler/replay.py",
+    "members": 14,
+    "member_bytes": 527869,
+    "archive_bytes": 134073,
+    "download_all_member_bytes_and_modes_verified": true,
+    "relocated_checker_replay_groups_per_mode": 5,
+    "reader_modes": [
+      "normal",
+      "optimized"
+    ],
+    "reader_limits": "Runs the source-pinned five-group receiver against downloaded captured bundle and launcher, with synthetic declaration input. No real Core query or native execution."
+  },
+  "compatibility": "Reviewed both specifications. Internal test/loader only: no grammar, custody, ABI, admission, public context/edit revision or default change; D94/C105 and source lock remain unchanged.",
+  "limits": [
+    "Not all39 private proposed probe variants or all35 custody scenarios; no arbitrary malicious-code sandbox or hermetic runtime guarantee.",
+    "The34 declared compiler members are captured and verified, not individually qualified across every Source profile.",
+    "Actual sealed query/full provider freshness, public custody basis and real edited-client gates remain open in307.",
+    "No compile-time, binary, latency, performance, minimum2x or complete-agent cost result."
+  ],
+  "cleanup": {
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0,
+    "retained": "Active Core Lake cache for imminent development and peer Native Bindings migration.",
+    "retired_verified_temp_copies": 2,
+    "allocated_file_bytes_reclaimed": 1384448
+  }
+}

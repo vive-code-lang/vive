@@ -244,6 +244,13 @@
       "directory": "docs/research/results",
       "bytes": 1274973,
       "source_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-captured-compiler-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 527869,
+      "source_revision": "ba30bab3c28b5de939dc9f1499f860cd6c4e87e9"
     }
   ],
   "core-private-helpers-m5": [

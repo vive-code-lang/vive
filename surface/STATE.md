@@ -64,9 +64,20 @@ basis review compares conservative checkout binding with an installed compiler
 bundle/query artifact: the latter can name actual immutable executable inputs
 without rereading unrelated mutable sources. Loader/query seals, full interface
 freshness, budgets and actual Source→Core→native edit tests precede public use.
-The next loading gate freezes the [captured compiler packet](tests/context/captured-compiler/README.md)
-and tests captured source against real stale bytecode, fallback and reused modules.
-Actual checker parity and real query provenance are separate later gates.
+The [captured compiler packet](tests/context/captured-compiler/README.md) now
+qualifies at `ba30bab3c`: 15 loader, five captured-checker and 18 existing groups
+pass per normal/optimized mode. All eleven original state literals hold through
+the captured published `80f26bfb8` compiler: 34 declared source members plus one
+explicit test adapter. Provider declarations remain synthetic; no Core query,
+client admission or native run occurs in this gate. Exact-frame overflow and
+two test-construction failures are preserved with their corrections.
+
+The [compact qualification](../docs/research/results/surface-custody-context/captured-compiler-summary.json)
+links the downloaded/verified 14-member asset and successful relocated five-group
+replay in both modes. Next qualify immutable execution of the real compiled
+query and full provider-interface freshness. The launcher/interpreter/stdlib
+and profile approval remain explicit trusted components. No public basis or
+context/edit default has changed; no spec edition/lock refresh was needed.
 No efficiency gain is claimed. Explicit lossless ordinary-exit mapping remains
 a separate candidate against the existing factored Source/Core controls.
 

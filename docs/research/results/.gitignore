@@ -4662,3 +4662,20 @@
 /surface-custody-context/integration/logs/custody-native-smoke-draft/pure-normal01.log
 /surface-custody-context/integration/logs/custody-native-smoke-draft/pure-optimized01.log
 # end
+
+# evidence-2026-11-05/surface-captured-compiler-20261106.tar.gz
+/surface-custody-context/captured-compiler/captured/bundle.json
+/surface-custody-context/captured-compiler/captured/profile.json
+/surface-custody-context/captured-compiler/captured/relay.json
+/surface-custody-context/captured-compiler/counterexamples/frame-observation.json
+/surface-custody-context/captured-compiler/counterexamples/frame-stdout.json
+/surface-custody-context/captured-compiler/counterexamples/loader-before-frame-fix.py
+/surface-custody-context/captured-compiler/first-checker-driver.log
+/surface-custody-context/captured-compiler/first-optimized-pyc-control.log
+/surface-custody-context/captured-compiler/qualification-normal.log
+/surface-custody-context/captured-compiler/qualification-optimized.log
+/surface-custody-context/captured-compiler/replay.py
+/surface-custody-context/captured-compiler/run.json
+/surface-custody-context/captured-compiler/source-loader-review.md
+/surface-custody-context/captured-compiler/source-loader.py
+# end
