@@ -58,3 +58,25 @@ general resources/concurrency, complete equally focused Core/full-source agent
 costs and minimum 2× savings remain separate. Passing this gate would establish
 bounded internal delivery composition, without a source-size, native performance,
 binary-size, database-parity or whole-agent claim.
+
+`check.py` initially implements only source-approval loading and the four positive
+anchors. Freeze its source, then independently commit its exact receiver object
+in `receiver-approval.json`, selected by Root's trusted qualification launch.
+That host-only selection is outside worker requests. The receiver's self-byte
+check is a guard within a trusted bootstrap, not authentication of arbitrary
+already executing Python. Direct compilation loads approved presenter/codec/store
+and the actual byte-preserving process helper from Git; no checkout/pyc fallback.
+
+The six refusal-composition groups in the table remain explicitly open in this
+first slice, even if four positives pass. Each capture supplies two presentation
+paths and counts as one worker. All full-gate claims must wait for the separate
+refusal controls. Example launch after the independent approval is committed:
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-delivery/check.py \
+  --source-revision FULL_CLEAN_PRODUCING_HEAD \
+  --receiver-approval-git FULL_ROOT_APPROVAL_COMMIT \
+  --artifact /absolute/path/to/historical/declarations.elf \
+  --build-record /absolute/path/to/historical/build-record.json \
+  --output .local/object-model-research/focused-real-normal-01
+```
