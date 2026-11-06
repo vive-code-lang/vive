@@ -59,16 +59,20 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
 ## Continue in this order
 
 1. The [complete-source screen](tests/context/focused-edits/SOURCE-COUNTS.md)
-   now passes accounting at `184f45535`; all 48 ratios miss the 0.50 threshold. Program ratios
-   are 0.722–0.818, provider-inclusive 0.821–0.885. Preserve negative margins;
-   unchanged repetition cannot reach the source floor. This is not provider usage.
-2. Follow the [bounded maintenance trial](authoring/resources/focused-maintenance.md):
-   qualify a small arbitrary-candidate E05 grader and equivalent full/focused
-   packets; then freeze model/settings/budgets before actual provider requests.
-   Charge teaching, schemas, retrieval, tool messages, failures and repairs.
-3. Improve the dominant measured cost. Minimum 2× whole-agent efficiency remains
-   unmet and is a floor. Continue S1/S2 capability work; broader resources,
-   checked concurrency and the 24-task/two-model acceptance study remain open.
+   preserves all 48 ratios above 0.50: programs 0.722–0.818, provider-inclusive
+   0.821–0.885. New complete keep/replace candidates using existing S-OWNER-012
+   syntax count 245/246 tokens versus concise Core 434/460 before qualification.
+   They improve source but still miss the floor. Freeze/admit these new bytes,
+   then check explicit error policy, Err0, consumed guards and trap cleanup.
+2. The [arbitrary-candidate grader](authoring/resources/maintenance/results/summary.json)
+   now qualifies eight conditions across the original six completed cases and
+   corrected two-case Core suffix: 12 Reference/12 O2 observations, exact wrong-
+   result and consuming-owner refusals, four retired binaries. Preserve the
+   first CRLF receiver failure; no fresh full eight-case run is claimed.
+   Freeze fair full/focused packets and actual settings before model requests.
+3. Improve measured whole-task costs without masking the separate source
+   shortfall. Minimum 2× remains unmet and is a floor. Broader resource,
+   concurrency and 24-task/two-model acceptance work remains open.
 
 Core nominal/refinement/exact-owner static gaps prevent a matched-guarantee
 acceptance claim from these finite guarded-word clients. Explicit instances and
@@ -80,7 +84,7 @@ No grammar/default/Core ABI change was made in these qualifications.
 ## Evidence and cleanup
 
 ```sh
-python3 scripts/artifacts.py restore focused-facts-edit focused-editor focused-edited-runtime focused-real-full --from release
+python3 scripts/artifacts.py restore e05-maintenance-grader focused-facts-edit focused-editor focused-edited-runtime focused-real-full --from release
 ```
 
 Facts/edit restores 437 primary and seven verification members with exact bytes
@@ -91,11 +95,11 @@ rederivation. Historical tool stat maps and per-control catalog pre/post stat
 tuples were checked by the approved producer but not serialized. Preserve this
 limit and the inspector's first set-serialization failure/correction.
 
-The 216 completed native outputs reclaimed 155,385,856 allocated file bytes;
-verified staging retirement reclaimed another 176,037,888, including 82,698,240
+The earlier 216 completed native outputs reclaimed 155,385,856 allocated file
+bytes; four grader outputs reclaimed another 98,304.
+Verified staging retirement reclaimed another 176,037,888, including 82,698,240
 from the completed editor/facts/intake/source-screen copies after byte/mode and
-active-consumer checks. Keep shared
-Core Lake outputs and the separately retained historical query ELF/build record
-for imminent grading. No Cargo/Rust outputs were created by these facts runs.
+active-consumer checks. Keep shared Core Lake outputs and the separately retained historical query ELF/build record
+for imminent grading. No Cargo/Rust outputs were created by these facts/grader runs.
 Retire verified staging after its last consumer; never clean another agent's
 active cache. Earlier detailed checkpoints remain in [history](history/README.md).

@@ -1622,3 +1622,14 @@ and separately frozen full/focused provider-metered development sessions. Reuse
 the completed behavior/editor/delivery gates rather than repeating their campaigns.
 Keep all teaching, context, failures and repairs, and improve the dominant measured
 cost. This is S2/S3 development evidence; broad held-out acceptance remains open.
+
+The [E05 grader](authoring/resources/maintenance/results/summary.json) now qualifies
+the finite candidate conditions across their recorded revisions, including a
+retained CRLF receiver failure. No model task has run. Separately, the next source
+experiment should first use existing S-OWNER-012/R2 explicit keep/replace failure
+bindings to remove repeated failure-close orchestration. Preserve success close,
+error-zero/close-error policy, post-consumption guards, exact owner/shadow identity
+and pending-trap cleanup. Count full providers and concise Core helpers; keep the
+old fixtures unchanged. E04 ordering, E06 acquisition remapping and lossless Both
+are counterexamples to a universal keep/replace rewrite, not feature deletions.
+No new grammar or import-facade project is needed for this first comparison.
