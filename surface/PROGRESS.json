@@ -548,11 +548,11 @@
     }
   },
   "active_work": {
-    "status": "edited-runtime-and-positive-delivery-qualified; corruption-and-REAL-refusals-next",
+    "status": "edited-runtime-and-bounded-REAL-qualified; atomic-editor-and-fresh-facts-next",
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
-    "summary": "Six informed edited tasks pass both complete runtime modes through current integrated Core. Positive focused delivery passes four actual workers per mode; its six refusal groups remain open. Saved runtime readers pass normal/optimized Python on original and standard-restored datasets. Targeted reader corruptions, actual editor/facts composition and fair complete-task costs remain next.",
+    "published_checkpoint": "c271d17ec1f889d9ddd1b6a56a996434b5c8038c",
+    "summary": "Six informed edited tasks pass both complete runtime modes on integrated Core. The independent reader passes original/restored data and thirteen targeted faults in both reader modes. Full bounded REAL delivery passes eight actual workers/ten controls per mode with verified release retention. Actual atomic editor/facts composition and fair complete-task costs remain next.",
     "paths": [
       "surface/compiler/",
       "surface/tools/",
@@ -564,8 +564,6 @@
     ],
     "next_design": "surface/authoring/resources/scope-and-context.md",
     "next": [
-      "Qualify the thirteen frozen saved-runtime corruption controls, each after an unchanged-copy positive. Preserve exact first failures and retain reader evidence.",
-      "Finish the frozen REAL refusal composition using independently approved receiver source and path-bound test worker. Prepare without workers; approve before encoding or launching the fault variant.",
       "Qualify actual provider-bound atomic edits and rejected/stale edit preservation for the six frozen tasks. Preregister complete before/after facts; use fresh approved worker observations after edits. Receipt lookup grants no edit/freshness authority.",
       "Price failure-inclusive complete agent tasks with equally focused, equally factored Core controls. Charge schemas, teaching, dependencies, receipt retrieval, checking, failed attempts and repairs. Minimum2x is still unmet; continue beyond it."
     ],
@@ -582,7 +580,8 @@
       "positive_delivery": "docs/research/results/surface-custody-context/focused-real-positives-summary.json",
       "components": "docs/research/results/surface-custody-context/focused-components-summary.json",
       "installed_compiler": "docs/research/results/surface-custody-context/installed-refresh-summary.json",
-      "counted_instances": "docs/research/results/surface-count-instances/summary.json"
+      "counted_instances": "docs/research/results/surface-count-instances/summary.json",
+      "full_delivery": "docs/research/results/surface-custody-context/focused-real-full-summary.json"
     },
     "edited_runtime": {
       "source": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
@@ -598,7 +597,14 @@
         "retired": 108
       },
       "offline_reader": "c15eba2ba13f2f9a5f3e49eeb211fbc3c502d02c",
-      "corruption_controls": "frozen; unrun",
+      "corruption_controls": {
+        "revision": "7bd9e27da99b53e37bf50e213e21cec5f6e4aea2",
+        "faults": 13,
+        "mutations": 26,
+        "unchanged_copy_positives": 26,
+        "reader_processes": 52,
+        "retired_clones": 26
+      },
       "standard_restored_files": 4772
     },
     "focused_delivery": {
@@ -608,16 +614,30 @@
       "positive_receiver": "d265473f38ffc5fe90504b82552e8c268bd5895d",
       "positive_workers_per_mode": 4,
       "presentation_paths_per_mode": 8,
-      "refusal_groups_open": 6,
+      "refusal_groups_open": 0,
       "source_approval": "bff24b653b5e85bb46634beb409d143fa4fc4579",
-      "whole_agent_gain": "unmeasured; minimum2x remains unmet"
+      "whole_agent_gain": "unmeasured; minimum2x remains unmet",
+      "full_receiver": "38ca95e2004c6bd543c5ba60decc9ff8f99bbce3",
+      "full_workers_per_mode": 8,
+      "full_control_records_per_mode": 10
     },
     "constraints": [
       "No language/default/Core ABI change in these qualifications. Both paired specs and compatibility contracts remain unchanged.",
       "Explicit instances/CoreTargets and generated failure-scope origins/B06 still lack authored facts support. Preserve unavailable/profile refusals.",
       "Core nominal/refinement/exact-owner static gaps remain explicit. Ordinary Source imports/nested Lake work remain trusted.",
       "General resource profiles including SSH, checked concurrency, native refinement and complete deployment parity retain their independent gates."
-    ]
+    ],
+    "manual_edited_facts": {
+      "revision": "b10c8283c99bcb169a96b2d6ada0830b2fb67a27",
+      "path": "surface/tests/context/focused-edits/facts/oracle.json",
+      "records": 12,
+      "status": "Independent manual source review and pure input/materialization checks only; actual collection unrun."
+    },
+    "cleanup": {
+      "verified_staging_allocated_bytes_reclaimed": 93339648,
+      "native_allocated_bytes_reclaimed": 155385856,
+      "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created."
+    }
   },
   "history": {
     "index": "surface/history/README.md",

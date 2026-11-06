@@ -22,7 +22,9 @@ The [runtime summary](../docs/research/results/surface-custody-context/focused-e
 records exact source/tool pins, receipts, limits and cleanup. The independent
 reader `c15eba2ba` passes under normal/optimized Python on both original and
 standard-restored datasets. Its thirteen corruption controls were frozen before
-first execution; their execution remains next. Receipt inspection is separate
+first execution and now pass both reader modes: 26 unchanged-copy positives,
+26 single semantic mutations and 26 retired owned clones. All exact refusal
+predicates and 90 lossless changed-byte witnesses match the restored records. Receipt inspection is separate
 from compiler/native replay, source sealing and native correctness proofs.
 
 The [Source preflight](../docs/research/results/surface-custody-context/focused-edit-admission-summary.json)
@@ -38,8 +40,10 @@ passes four actual worker captures per Python mode: A04/A09/A01 ordinary and
 A11 retained. Each original wire supplies both expanded and focused/reopened
 paths; this is four workers, not eight. The full 16 KiB outer frame remains a
 prerequisite. The unchanged approved installation is `a57801d2c`.
-Six [REAL refusal-composition groups](tests/context/focused-delivery/REAL.md)
-still require qualification. Historical receipt lookup grants no freshness or
+The complete bounded [REAL refusal composition](../docs/research/results/surface-custody-context/focused-real-full-summary.json)
+now passes eight workers and ten controls per mode, covering all six groups.
+The separately approved FIFO variant, original refusal frames and unchanged
+prior catalogs are retained; actual editor/facts composition remains next. Historical receipt lookup grants no freshness or
 edit authority; `public_basis` remains false and client Core admission not-run.
 
 No language grammar, default, compiler implementation or Core ABI changed in
@@ -51,19 +55,16 @@ No macOS execution was performed here.
 
 ## Continue in this order
 
-1. Qualify the thirteen saved-runtime corruption controls, with an unchanged-copy
-   positive immediately before each mutation. Preserve first failures and exact
-   changed bytes. Retain reader receipts before retiring completed duplicates.
-2. Finish REAL composition with independently approved receiver source and the
-   exact path-bound FIFO test variant. Prepare with zero workers, then commit
-   independent test approval before encoding or launching that variant. Preserve
-   upstream failures and prior catalog bytes; downstream omission cannot rescue
-   an oversized or refused original reply.
-3. Apply the six actual provider-bound body edits through the ordinary editor.
+1. Apply the six actual provider-bound body edits through the ordinary editor.
    Check the three frozen invalid bodies and causal stale revisions preserve
-   source identity, bytes and prior products. Preregister complete before/after
-   facts and collect fresh approved observations after each accepted edit.
-4. Measure complete agent tasks against equally focused, equally factored Core.
+   source identity, bytes and prior products. The twelve complete manually
+   specified [fact records](tests/context/focused-edits/facts/README.md) are frozen
+   after independent source review; actual authored correspondence remains unrun.
+2. Collect fresh approved before/after observations and qualify complete facts,
+   dependencies and delivery. Historical receipt lookup grants no edit or
+   freshness authority. Keep actual edit transactions and runtime byte identity
+   distinct from any separately requested fresh native replay.
+3. Measure complete agent tasks against equally focused, equally factored Core.
    Charge teaching, schemas, dependencies, retrieval, checking, failures and
    repairs. The minimum 2× whole-agent target remains unmet; continue beyond it.
 
@@ -81,14 +82,15 @@ and complete deployment parity retain their own gates.
 ## Evidence and cleanup
 
 ```sh
-python3 scripts/artifacts.py restore focused-real-positives focused-edited-runtime --from release
+python3 scripts/artifacts.py restore focused-real-positives focused-real-full focused-edited-runtime --from release
 .venv/bin/python -B surface/tests/context/focused-edits/audit.py \
   --artifacts "$PWD/docs/research/results/surface-custody-context/focused-edited-runtime/raw/normal/run" \
   --origin-root /original/absolute/checkout --mode normal
 ```
 
-The runtime assets restore 4,772 files, and the positive-delivery asset restores
-153. Every member byte and permission matches. The restored runtime reader
+The runtime assets restore 4,772 primary files and 302 audit/control files.
+Positive delivery restores 153, and full REAL restores 249. Every member byte
+and permission matches. The restored runtime reader
 passes all four producer/reader mode combinations; the positive reader checks
 complete wires, receipts, facts, references and catalogs. These are saved-record
 checks, not relocated execution. Original absolute checkout basis is recorded
@@ -97,9 +99,10 @@ inside each runtime report.
 The 216 completed native outputs are retired, reclaiming 155,385,856 allocated
 file bytes. Keep the shared approximately 2 GiB Core Lake cache for imminent
 query/Reference work and preserve the historical captured-query ELF/build
-record. No Cargo or Rust outputs were created. Original raw/staged duplicates
-remain pending the final reader/control consumers; retire only verified owned
-copies after those consumers finish.
+record. No Cargo or Rust outputs were created. Completed, verified staging copies and uploaded local archives are retired,
+reclaiming another 93,339,648 allocated file bytes after active-consumer
+checks. Original raw runs and restored evidence remain for imminent editor/fact
+consumers; no shared cache or credential/configuration directory was touched.
 
 Earlier R3 counted instances, installed compiler, R1/R2/resource, token-accounting
 and captured-tool qualifications retain their original pins and limits through
