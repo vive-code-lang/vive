@@ -1,6 +1,5 @@
 private foreign trusted nounwind proc read_octet c typed_read_octet in byte?:word ok byte err -
-private foreign trusted nounwind proc write_octet c typed_write_octet in byte:word ok = err =
-private foreign trusted nounwind proc flush c typed_flush in - ok - err -
+private foreign trusted nounwind noescape proc write_reply c typed_send_reply in response:bytes ok = err =
 
 private foreign trusted nounwind proc begin_record c typed_begin_record in mode?:word ok mode err -
 private foreign trusted nounwind proc append_record c typed_append_record in - ok - err -
@@ -26,13 +25,8 @@ proc next_octet in byte?:word ok byte err -
   return ok
 end
 
-proc push_octet in byte:word ok = err =
-  call write_octet byte ?
-  return ok
-end
-
-proc flush_reply in - ok - err -
-  call flush ?
+proc send_reply in response:bytes ok = err =
+  call write_reply response ?
   return ok
 end
 

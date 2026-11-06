@@ -4,6 +4,10 @@ The natural-ID example declares a mapped schema, creates a document, patches it 
 
 This native program owns two collection slots with room for two rows each. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and transports records. EOF releases the registry.
 
+Use `--journal PATH --group-commit` when the client pipelines requests. The server writes each accepted mutation in order and data-syncs the group before releasing its replies. It flushes before waiting for more input, even if the next request is incomplete. A client sending one request at a time still receives a durable reply for each write. Each journal record replays independently. A crash can retain a prefix whose replies had not reached the caller.
+
+On Linux, run the [group commit integration check](../tests/integration/journal_group.py) with the built `typed-client`. It pauses and fails the sync, then checks response ordering and recovery.
+
 ## Version 1
 
 Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1 and an opcode. The next byte selects a local row handle (0 or 1), a query start handle, a batch member count or a schema field count. The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
