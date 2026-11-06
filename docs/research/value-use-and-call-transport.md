@@ -231,6 +231,50 @@ borrowed views and held-out index counts. Surface's compact syntax must preserve
 that same observation ordering. This is a candidate extension of the existing
 S2/S5/S6 gates, without a default object-model or ABI decision.
 
+### Declared members: implemented boundary evidence
+
+The [#309 report](../../benchmarks/results/2026-11-06-rust-bindings/projections/README.md)
+at `8563c838c` addresses the actual remaining no-LTO cost: direct Rust getter
+symbols existed, but their bodies were opaque to the C worker. Declared members
+move corresponding loads into native C. Rust checks stored types/offsets and
+selected strides; a target-library probe recognizes supported String/vector
+accessors. Unrecognized projections retain Rust calls. This is target-checked
+binding information, not an assumption of a stable Rust container layout.
+See [member contracts](../../core/Vive/HostView/Member.lean),
+[projection lowering](../../core/Vive/HostView/Projection.lean) and the
+[target probe](../../core/tools/rust_views.rs).
+
+The map admits actual members only. Unlisted/computed getters retain their
+original reads and effects; the fixture includes an observable Cell getter,
+padding, nested records, enum transport and refusals. Member layout does not
+freeze pointees, prove other accessors pure, authorize eager reads or permit
+caching across callbacks. Both text policies now use complete-byte comparison
+by observed length; default `INLINE_TEXT` remains false. Required source/custody
+contracts and optional physical optimization stay separate.
+
+These are Jeff's measurements, not Root remeasurements. The report retains
+M5/Xeon, LTO-off and held-out controls; stock-Xeon two-field decisions still take
+5.56 ns versus Rust's 4.32 ns. Planner allocation calls/bytes are unchanged, and
+edit/restore rebuild timings are single observations. Root's separate
+[Linux intake](results/surface-custody-context/core-projection-intake-summary.json)
+and [later build/facts intake](results/surface-custody-context/focused-facts-edit-summary.json)
+exercise their actual functional boundaries without reproducing those timings.
+
+The later [PostgreSQL replay](../../benchmarks/results/2026-11-06-core-followups/postgres.md)
+at `762a7a4f4` likewise retains two seeds and matched function placements:
+long-identifier SQL takes 22–24% less time than the frozen compiler, while the
+three short shapes remain 1.24–2.17× slower by the reported median ratios.
+All splitter arms match the 28,000-case oracle; allocations/compile time are
+outside that replay. Faster large scans do not settle small-call boundary cost.
+
+Use this evidence in existing S2/S6 boundary experiments: expose checked
+representation facts where they remove opaque loads, retain effectful fallback,
+and measure tiny calls, held-out sizes, compilation and complete bundles.
+Surface should reuse the binding without inventing a new read meaning or object
+model. No new phase, ABI default, native theorem, whole-agent ratio or general
+performance superiority follows. The active Surface task-cost trial need not
+wait for another backend rewrite.
+
 | Existing phase | Core work | Surface work | Exit / falsification |
 | --- | --- | --- | --- |
 | S1 contracts | Inventory current read/capture/origin/stability/output facts and trusted boundaries. | Freeze common programs under all read and linearity controls, including callbacks and ignored results. | Independent values, custody/events and exact rejection reasons; preserve SSH and the other resource profiles. |
