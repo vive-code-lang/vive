@@ -472,5 +472,14 @@
       "bytes": 4903373,
       "source_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e"
     }
+  ],
+  "core-postgres-having-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-postgres-having-replay-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 92729,
+      "source_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e"
+    }
   ]
 }

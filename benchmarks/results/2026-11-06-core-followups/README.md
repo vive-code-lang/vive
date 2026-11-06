@@ -28,3 +28,5 @@ The original 222-slot Core program and archived observer reproduced SIGSEGV unde
 On each Rust version, the default stack passed all 480 archived native observations from 40 issued units, both call styles, O0 and O2. Clang used the corresponding optimization level. The original observers checked returned values, refusals, input preservation and allocation events. The first inline scalar O0 compilation took 134 ms in rustc and 42 ms in Clang on 1.87, with peak RSS of 122,112 and 96,000 KiB respectively. On 1.99 the corresponding times were 87 and 41 ms and peak RSS was 127,488 and 96,768 KiB. These are separate compile processes and single resource observations. [Original failure and receipt](../../../docs/research/generated-control-depth.md)
 
 The `core-followup-checks` evidence group includes the counter profiles, compiled-interface inputs, allocation histories and individual compiler observations. Restore it with `python3 scripts/artifacts.py restore core-followup-checks --from release`.
+
+The [PostgreSQL HAVING replay](postgres.md) measures the current binding, the historical scanner and the real grouped SQL request on the same Xeon.
