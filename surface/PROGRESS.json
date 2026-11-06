@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "qualified-owner-count-cost-diagnostic-latch-baseline-next",
+  "phase": "selected-custody-tooling-provider-freshness",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "captured-compiler-qualified-next-real-query",
-    "summary": "Captured-source loader and actual published80f26 checker qualify atba30:38 focused groups per normal/optimized mode,11 frozen custody states and explicit refusals/budgets. Downloaded14-member evidence verified and five checker groups replayed bothmodes. Public context/query/edit and minimum2x remain open.",
+    "status": "sealed-query-qualified-next-provider-freshness",
+    "summary": "At7eed:51 focused groups pass per normal/optimized Python mode. Real sealed historical540c query passes5 processes per mode (ordinary/retained literal snapshots and actual invalid-provider exit65), then5 per mode from downloaded bytes. Provider/Source bridge and public context/edit basis remain open.",
     "paths": [
       "surface/compiler/authored_sites.py",
       "surface/compiler/custody_facts.py",
@@ -554,13 +554,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze and qualify immutable execution of the actual compiled query, trusted build seal/config and full provider-interface freshness. Keep query controls separate from a real positive.",
-      "Qualify actual captured checker facts, then real sealed-query/full-provider-interface freshness and budgets before opt-in context or edited-client integration. Coordinate the Native Bindings Rust-consumer migration.",
+      "Implement the separately frozen complete provider snapshot decoder/comparator, ordered closure and full type-sensitive interface freshness with causal retarget/body/unselected-field controls.",
+      "Integrate the sealed query into a separately named captured compiler execution profile, then qualify final Source/provider/config races, budgets and opt-in context before actual edited-client authority. Preserve current defaults/revisions and coordinate Native Bindings.",
       "Compare compact facts and site-local edits against equally focused Core with full failure-inclusive agent costs; separately investigate explicit lossless ordinary-exit mapping. Minimum2x remains open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+    "published_checkpoint": "1755cdb02d9bf63f0c464593ef0ba8d69df334ab",
     "reader_validation": {
       "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
@@ -778,6 +778,15 @@
       "public_basis": "unimplemented",
       "query": "not-run",
       "next": "Real immutable query and full provider snapshot freshness before opt-in public facts."
+    },
+    "sealed_query": {
+      "source_revision": "7eed89a80b9b3c7bc15dbff3c4ce9e0dac1218eb",
+      "summary": "docs/research/results/surface-custody-context/sealed-query-summary.json",
+      "focused_groups_per_mode": 51,
+      "real_query_processes_per_mode": 5,
+      "same_artifact_relocated_replay": "passed-both-modes",
+      "native_application": "not-run",
+      "public_basis": "unimplemented"
     }
   },
   "history": {

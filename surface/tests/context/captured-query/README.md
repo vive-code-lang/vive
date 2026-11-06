@@ -90,6 +90,13 @@ Test executables are task-owned temporary outputs and are retired after use.
 ```
 
 The controls require an actual C compiler and fail explicitly if unavailable.
-They do not replace Q01. A preliminary real ordinary Reader produced two matching
-snapshots; formal real ordinary/retained/refused-provider qualification and the
-complete snapshot/freshness/Source bridge remain separate work.
+They do not replace Q01. The separate real gate now passes at `7eed89a80`:
+ordinary/retained literal interfaces and actual invalid-provider rejection use
+five native query processes per normal/optimized driver mode, with zero builds
+or provider operations. Downloaded exact native bytes also pass five replay
+queries per mode. The
+[qualification summary](../../../../docs/research/results/surface-custody-context/sealed-query-summary.json)
+links both verified payload and notice assets and the restore/replay commands.
+The complete snapshot/freshness/Source bridge remains separate work. This
+standalone gate trusts the executor/launcher/Python path; the combined captured
+tool-source profile is not yet qualified.

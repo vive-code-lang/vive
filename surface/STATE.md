@@ -74,10 +74,27 @@ two test-construction failures are preserved with their corrections.
 
 The [compact qualification](../docs/research/results/surface-custody-context/captured-compiler-summary.json)
 links the downloaded/verified 14-member asset and successful relocated five-group
-replay in both modes. Next qualify immutable execution of the real compiled
-query and full provider-interface freshness. The launcher/interpreter/stdlib
-and profile approval remain explicit trusted components. No public basis or
-context/edit default has changed; no spec edition/lock refresh was needed.
+replay in both modes. The later full-site receiver correction at `ba9d28b10`
+detects all eleven ordinal-only faults that the earlier state-only receiver
+missed; it preserves the original evidence and collector behavior.
+
+The [sealed-query checkpoint](../docs/research/results/surface-custody-context/sealed-query-summary.json)
+passes at `7eed89a80`: 51 focused groups per normal/optimized mode, including
+12 actual C process-control groups. The real approved historical `540c6c0c6`
+declaration tool then passes five queries per mode: two ordinary snapshots,
+two retained snapshots and actual invalid-provider rejection. Five queries per
+mode also pass from downloaded native bytes; all 67 payload/notice members are
+verified. The exposed orphan pipe-writer failure and its correction remain in
+the evidence. No generated client or provider operation runs in this gate.
+
+Next implement the complete provider snapshot decoder/comparator and causal
+full-interface/closure freshness controls, then the combined captured compiler
+bridge. Public context/edit authority and final races/budgets remain open.
+The launcher/interpreter/stdlib, dynamic runtime and historical owner/build
+assertion remain explicitly trusted; no native source-equivalence proof follows.
+No public basis/default or spec edition/lock has changed. Retired verified copies
+reclaim 215,109,632 allocated file bytes; one approved 37,839,408-byte native input
+and the active Core Lake cache are retained for imminent work. No Cargo outputs.
 No efficiency gain is claimed. Explicit lossless ordinary-exit mapping remains
 a separate candidate against the existing factored Source/Core controls.
 

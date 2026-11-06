@@ -251,6 +251,20 @@
       "directory": "docs/research/results",
       "bytes": 527869,
       "source_revision": "ba30bab3c28b5de939dc9f1499f860cd6c4e87e9"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-sealed-query-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 38165639,
+      "source_revision": "7eed89a80b9b3c7bc15dbff3c4ce9e0dac1218eb"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-sealed-query-notices-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 93185,
+      "source_revision": "7eed89a80b9b3c7bc15dbff3c4ce9e0dac1218eb"
     }
   ],
   "core-private-helpers-m5": [
