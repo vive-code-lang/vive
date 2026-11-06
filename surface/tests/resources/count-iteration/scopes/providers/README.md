@@ -1,8 +1,16 @@
 # Checked provider prerequisites
 
-These are source-only fixtures; admission, snapshots, raw-leaf adaptation and
-native qualification are **unrun**. [Provenance](provenance.json) binds the
-original Reader provider, observer and adapters to their Git objects.
+Core admission and declaration checks pass in the closed baseline at Source
+`26c395be6` / actual Core build `b9856e35b`. Raw-leaf adaptation and application
+behavior remain separate gates. [Provenance](provenance.json) binds the original
+Reader provider, observer and adapters to their Git objects.
+
+The separate [raw-leaf receiver](../qualify_lease_adapter.py) has a declared
+69-actor plan: 24 direct-C observations, eight ordinary Reference probes and
+two exact Faults, with provider snapshots, profile refusals and eight reversible
+rename comparisons. Its two pure preflight checks pass normally and under
+optimized Python. A complete producing receipt is required before calling the
+new raw gate qualified; it does not execute a Surface client.
 
 `lease.vive` changes only four declaration lines of the original Reader
 provider: the private nominal becomes Lease, and the public wrapper procedures
