@@ -133,5 +133,21 @@
       "bytes": 53576,
       "source_revision": "5dee995e4a3ac0da68de5ba5ebd593aafeb646fd"
     }
+  ],
+  "for-latch": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-for-latch-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 4396817,
+      "source_revision": "7f86a3e42769e0eb6e9dce92f98a6186ca4c1285"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-for-latch-owner-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 4645305,
+      "source_revision": "4755c3c74da0fdb43fceef2fa39dd4a1fdcc09eb"
+    }
   ]
 }
