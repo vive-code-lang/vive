@@ -129,7 +129,18 @@
     "members": 173,
     "member_bytes": 7202422,
     "archive_bytes": 858959,
-    "download_every_member_bytes_and_modes_verified": true
+    "download_every_member_bytes_and_modes_verified": true,
+    "relocated_reader": {
+      "status": "passed-normal-and-optimized",
+      "Reference": 36,
+      "native": 108,
+      "metadata_snapshots": 48,
+      "retained_files": 119,
+      "retirements": 60,
+      "corruption_groups": 7,
+      "reader": "surface/tests/resources/count-iteration/scopes/package-core/audit.py",
+      "limits": "Finite receipt consistency, not complete independent reconstruction of every actor/API contract or new runtime."
+    }
   },
   "limits": [
     "Ordinary Surface file/provider compatibility only; no Surface package publishing.",

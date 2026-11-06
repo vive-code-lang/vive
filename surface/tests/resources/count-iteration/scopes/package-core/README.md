@@ -24,12 +24,15 @@ plan explicitly. Old Reader/Lease/typed-transport prerequisites retain their old
 producing pins; fresh providers, scripts and emitted clients are checked by the
 new tools. The approved adapter source is Git-bound and captured with the run.
 
-After a clean producing commit, run with a fresh output directory:
+The completed run at Source `0bb7d3918` passes all declared stages; its
+[summary and verified release](../../../../../../docs/research/results/surface-count-scopes/package-summary.json)
+retain the exact tool pins. A full replay requires that producing checkout and
+the recorded Core build, rather than relabelling today's tools. Use fresh output:
 
 ```sh
 python3 surface/tests/resources/count-iteration/scopes/package-core/replay.py \
-  --source-revision FULL_PRODUCING_REVISION \
-  --core-source-review FULL_PRODUCING_REVISION \
+  --source-revision 0bb7d3918f2213da4be40626d1f3fe17dc5c2e16 \
+  --core-source-review 05ad2fed8e279e9b926bccc8fe9a81570b0bee60 \
   --core-tools-built-from 05ad2fed8e279e9b926bccc8fe9a81570b0bee60 \
   --build-report ACTUAL_05AD_BUILD_REPORT --lake PINNED_CORE_LAKE --cc /usr/sbin/clang \
   --reader-adapter-report QUALIFIED_READER_RAW_REPORT \
@@ -39,8 +42,25 @@ python3 surface/tests/resources/count-iteration/scopes/package-core/replay.py \
 ```
 
 Hold producing Source, helpers, HEAD and tools until confirmed exit. Six pure
-controls pass normally and under optimized Python; actual execution is pending
-at this producer checkpoint. Record failures before retrying. Scripted Reference
+controls pass normally and under optimized Python. Record failures before
+retrying. Scripted Reference
 state is separate from native physical FILE/token observations. This establishes
 no native theorem, broader resource/SSH/async connector, new independent holdout,
 whole-agent ratio, speed or size result.
+
+Saved evidence can be checked without historical executables:
+
+```sh
+python3 scripts/artifacts.py restore count-scopes --from release
+python3 surface/tests/resources/count-iteration/scopes/package-core/audit.py \
+  --report docs/research/results/surface-count-scopes/package-core/artifacts/core-packages-Surface-selected9-01/report.json
+python3 surface/tests/resources/count-iteration/scopes/package-core/audit_controls.py \
+  --report docs/research/results/surface-count-scopes/package-core/artifacts/core-packages-Surface-selected9-01/report.json
+```
+
+The saved reader checks producing pins, actor/stream consistency, all literal
+observations, 48 style-aware snapshots, 60 retirements and retained bytes after
+relocation. Seven corruptions cover error zero, trap output publication, input
+metadata, actors, pins and retirement. Both pass normally and under optimized
+Python. This is a finite receipt check, not a full independent reconstruction
+of every actor/API contract or a new execution result.
