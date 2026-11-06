@@ -59,6 +59,17 @@ def approved(root):
 
 def verify_offered_profile(root, offered):
     """Consistency with a bundle is insufficient; compare external authority."""
+    require(type(offered) is dict and set(offered) == {'schema', 'namespaces', 'entrypoint', 'members'},
+            'external-member-approval')
+    require(type(offered['schema']) is str and type(offered['entrypoint']) is str and
+            type(offered['namespaces']) is list and
+            all(type(name) is str for name in offered['namespaces']) and
+            type(offered['members']) is list and len(offered['members']) == 38,
+            'external-member-approval')
+    for row in offered['members']:
+        require(type(row) is dict and set(row) == {'module', 'path', 'package', 'blob'} and
+                all(type(row[key]) is str for key in ('module', 'path', 'blob')) and
+                type(row['package']) is bool, 'external-member-approval')
     _, expected, _ = approved(root)
     require(canonical(offered) == canonical(expected), 'external-member-approval')
 
