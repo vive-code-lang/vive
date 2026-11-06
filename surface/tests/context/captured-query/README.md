@@ -56,6 +56,12 @@ request. Enforce process-stream limits before unbounded buffering or JSON
 parsing; count final reply framing in the existing 16 KiB limit. Source rejection
 (actual Core exit 65), query failure and successful facts are distinct. On any
 failure, timeout, ambiguity or budget exhaustion publish no partial facts/basis.
+The process deadline bounds stream observation and waiting. Artifact IO/hashing,
+process creation, JSON decoding and OS termination are not a hard end-to-end
+wall-clock guarantee; output caps are not a global memory sandbox. On an unfinished
+request, kill the owned process group before reaping its leader: an exited leader
+can leave an inherited pipe writer alive. Deliberately detached descendants are
+outside this trusted-query boundary.
 
 First qualify capture/seals/descriptor execution and bounded process outcomes.
 Then qualify actual ordinary and retained Reader snapshots with their literal
@@ -67,3 +73,23 @@ Both language specs remain compatible: this internal tooling gate changes no
 grammar, custody, public admission, ABI or default response. No SPEC/lock refresh,
 token, latency, binary-size or native-proof claim follows. Preserve all resource
 profiles, including SSH, and the minimum 2× whole-agent goal.
+
+## Internal executor checkpoint
+
+`surface/tools/sealed_query.py` implements approved ELF capture and direct
+descriptor execution. It returns **unvalidated JSON**, not a provider snapshot
+certificate or Source facts. Twelve named C protocol-control groups pass with
+normal and optimized Python. They include actual stale-path replacement/deletion,
+inode seals, exact output caps, malformed JSON, refusal/usage/signal outcomes,
+lost/reused descriptors and the reproduced orphan-writer deadline failure.
+Test executables are task-owned temporary outputs and are retired after use.
+
+```sh
+.venv/bin/python -m unittest surface.tests.component.test_sealed_query -v
+.venv/bin/python -O -m unittest surface.tests.component.test_sealed_query -v
+```
+
+The controls require an actual C compiler and fail explicitly if unavailable.
+They do not replace Q01. A preliminary real ordinary Reader produced two matching
+snapshots; formal real ordinary/retained/refused-provider qualification and the
+complete snapshot/freshness/Source bridge remain separate work.
