@@ -1,0 +1,75 @@
+{
+  "schema": "focused-edited-runtime-summary/1",
+  "status": "passed-finite-runtime-and-independent-saved-receipt-readers",
+  "producing_revision": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
+  "corrected_Source_packet": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+  "frozen_runtime_plan": "883c45a7edcd1c9130f96296528a78725d10c8a4",
+  "Core_packet": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
+  "Core_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
+  "Core_tree": "f25b8ddd32e7e835a79a28dd756f4694e100454e",
+  "per_Python_mode": {
+    "outer_actors": 1064,
+    "full_snapshots": 153,
+    "Source_versions": 12,
+    "Source_emission_styles": 2,
+    "handwritten_Core_versions": 12,
+    "exports": 36,
+    "Reference_observations": 114,
+    "native_observations": 342,
+    "native_profiles": [
+      "O0",
+      "O2",
+      "fatal ASan+UBSan"
+    ],
+    "foreign_grant_refusals": 108,
+    "C_builds_and_safe_retirements": 108,
+    "remaining_outputs": 0,
+    "failures": 0,
+    "final_ELF_objects_rechecked": true
+  },
+  "independent_reader": {
+    "revision": "c15eba2ba13f2f9a5f3e49eeb211fbc3c502d02c",
+    "original_runs": "Both producer datasets pass under normal and optimized reader Python.",
+    "standard_restored_runs": "Both datasets also pass both reader modes after every downloaded member byte and permission matches.",
+    "corruption_controls": "Thirteen targeted controls frozen before first reader execution; execution remains pending.",
+    "trust": "Fixed Git literals/plan and independently committed ELF pairs; no compiler/provider/Reference/native replay, live process reinspection or cryptographic provenance."
+  },
+  "retention": {
+    "group": "focused-edited-runtime",
+    "tag": "evidence-2026-11-05",
+    "assets": [
+      {
+        "asset": "surface-focused-edited-runtime-normal-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/focused-edited-runtime",
+        "mode": "normal",
+        "files": 2386,
+        "bytes": 11984870,
+        "archive_bytes": 879316
+      },
+      {
+        "asset": "surface-focused-edited-runtime-optimized-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/focused-edited-runtime",
+        "mode": "optimized",
+        "files": 2386,
+        "bytes": 11987753,
+        "archive_bytes": 879305
+      }
+    ],
+    "restore": "python3 scripts/artifacts.py restore focused-edited-runtime --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "verification": "Standard restore: all4772 member files match exact bytes and permissions; independent restored-reader checks pass."
+  },
+  "cleanup": {
+    "normal_allocated_bytes": 77692928,
+    "optimized_allocated_bytes": 77692928,
+    "total_retired_binaries": 216,
+    "shared_Core_Lake_cache": "About2GiB retained for imminent query/Reference consumers; no Cargo or Rust outputs created."
+  },
+  "limits": [
+    "Six informed/reused edited tasks,19before/after histories; repeated baselines and E02Core byte reuse are not independent algorithms.",
+    "E05 materialization includes the informed syntax repair; frozen plan883c inherits an obsolete no-feedback status phrase. Its qualified bytes remain preserved; runtime answers, controls and counts were unchanged.",
+    "Ordinary transitive tooling imports and locked Lake refreshes remain trusted; outer actor counts exclude nested processes. Build/source stability is not reproducible-build or native correctness proof.",
+    "Core nominal/refinement/exact-owner static guarantees are not equal to Surface. Trap traces do not necessarily identify an internal trap site.",
+    "Actual atomic editor application/refusal preservation, subsequent facts/context authority and fair complete-task costs remain open. No minimum2x whole-agent, speed, binary-size or production parity claim."
+  ]
+}
