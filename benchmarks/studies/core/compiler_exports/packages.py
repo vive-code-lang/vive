@@ -16,6 +16,24 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.process_memory import RssLauncher
 
 FIXTURE = ROOT / "core/tests/integration/packages"
+READERS = {name+"_read": "vive_"+name+"_read" for name in ("guarded", "direct")}
+READER_SOURCES = [FIXTURE/name for name in ("wire/lib.vive", "direct/client.vive", "guarded/client.vive")]
+
+
+def whole_library(cc, work, sources=READER_SOURCES, exports=READERS):
+    source = work/"together.vive"
+    source.write_text("\n".join(path.read_text() for path in sources))
+    units = []
+    for procedure, symbol in exports.items():
+        unit = work/(symbol+".c")
+        with unit.open("w") as out:
+            subprocess.run([ROOT/"core/.lake/build/bin/nativeC", "export", source, procedure, symbol],
+                           stdout=out, check=True)
+        units.append(unit)
+    library = work/"monolithic.so"
+    subprocess.run([cc, "-O3", "-std=c11", "-fPIC", "-shared", "-I", ROOT/"core/runtime",
+                    *units, "-o", library], check=True)
+    return library
 
 
 def run():
@@ -32,18 +50,7 @@ def run():
         harness = work/"time-read"
         host = [cc, "-O3", Path(__file__).with_name("package_calls.c"), "-o", harness]
         subprocess.run(host + ([] if sys.platform == "darwin" else ["-ldl"]), check=True)
-        mono_src = work/"together.vive"
-        mono_src.write_text("\n".join((FIXTURE/name/file).read_text() for name,file in
-                            (("wire","lib.vive"), ("direct","client.vive"), ("guarded","client.vive"))))
-        mono = work/"monolithic.so"
-        cs = []
-        for client in ("guarded", "direct"):
-            dest = work/(client+".c")
-            with dest.open("w") as out:
-                subprocess.run([ROOT/"core/.lake/build/bin/nativeC","export",mono_src,client+"_read",
-                                "vive_"+client+"_read"], stdout=out, check=True)
-            cs.append(dest)
-        subprocess.run([cc,"-O3","-std=c11","-fPIC","-shared","-I",ROOT/"core/runtime",*cs,"-o",mono], check=True)
+        mono = whole_library(cc, work)
         for trial in range(opts.rounds):
             src = work/f"src-{trial}"
             shutil.copytree(FIXTURE,src)

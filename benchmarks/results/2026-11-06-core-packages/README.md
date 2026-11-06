@@ -29,7 +29,7 @@ Each row uses the same C host signature and the same byte sequence. A native pro
 | Separate objects | 3.94 | 2.51 | 17,160 |
 | Separate objects with ThinLTO | 1.81 | 1.74 | 16,856 |
 
-Ordinary separate linking leaves native call and argument-adaptation costs in this small workload. ThinLTO brings the direct reader close to the whole-source clock. The guarded reader still has a measurable difference in these medians. Both the general worker's retained guard and the imported worker's eliminated guard are independently checked in the package integration test.
+Ordinary separate linking leaves native call and argument-adaptation costs in this small workload. The guarded ThinLTO and whole-source medians differed by 0.21 ns here. A paired follow-up found identical instructions and a median of 1.33 ns for both. It also isolates the cost of each boundary and measures the DefraDB ranker. [Native call boundaries](call-boundaries.md)
 
 The held-out DefraDB ranker compiled four source procedures into five native units. Its status and both outputs matched the whole-source native compiler on 108 combinations of index and condition buffers, including truncated input. These are compiler equivalence cases for the ranker. End-to-end database throughput was outside this measurement. [DefraDB ranker](../../../ports/defradb/index_ranker/rank.vive)
 
