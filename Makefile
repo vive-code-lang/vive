@@ -129,6 +129,12 @@ test-core-host-integration:
 	$(PYTHON) core/tests/integration/scan_views.py
 	$(PYTHON) core/tests/integration/initialization/check.py
 
+.PHONY: test-core-packages
+test-core-packages:
+	cd core && lake build packageCore
+	$(PYTHON) core/tests/integration/packages/check.py
+	cd core && lake env lean --run tests/integration/packages/Effects.lean
+
 .PHONY: test-core-linked-calls
 test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
@@ -138,7 +144,7 @@ test-core-linked-calls:
 
 .PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
 ifeq ($(shell uname -s),Darwin)
-test-core-loop-unit test-core-loop-integration: export MACOSX_DEPLOYMENT_TARGET ?= 14.0
+test-core-packages test-core-loop-unit test-core-loop-integration: export MACOSX_DEPLOYMENT_TARGET ?= 14.0
 endif
 test-core-loops:
 	$(MAKE) test-core-loop-unit

@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeRust", "nativeOwn"]
+defaultTargets = ["Vive", "vive", "nativeC", "nativeRust", "nativeOwn", "packageCore"]
 
 [[input_file]]
 name = "structuralKeys"
@@ -90,3 +90,7 @@ name = "optimizerBufferReference"
 srcDir = "bench/optimizer"
 root = "BufferReference"
 
+
+[[lean_exe]]
+name = "packageCore"
+root = "PackageMain"

@@ -1,0 +1,63 @@
+# Compiling Core packages
+
+A package can be checked and published independently. Its clients can call an installed native worker, instantiate an exported generic, or import a checked body when the caller can prove a useful fact.
+
+## Build two clients of one library
+
+From the repository root, run the following commands. The example has a byte reader, two independently admitted clients and an application that exports both clients.
+
+```sh
+./dev build
+./vive package check core/tests/integration/packages/application
+./vive package build core/tests/integration/packages/application -o /tmp/libreaders.so
+./vive package build core/tests/integration/packages/application --thinlto --emit-dir /tmp/readers-c -o /tmp/libreaders-lto.so
+./vive package interface core/tests/integration/packages/wire
+./vive package pack core/tests/integration/packages/wire -o /tmp/wire.vpkg
+```
+
+The Core executable also accepts `vive package`. A build reports which procedures it checked, which frame proofs it reused, which native units it optimized and compiled, and which bodies it imported. `--emit-dir` writes generated C and its symbol index. `--profile dev` skips body imports and the more expensive Core passes and uses Clang at `-O0`. The release profile uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. Build products default to `.vive-build/` beside the manifest. Shared libraries export the requested C entries. `--kind static` produces a native archive.
+
+## Declare dependencies and exports
+
+```toml
+[package]
+name = "reader"
+version = "1"
+sources = ["client.vive"]
+
+[dependencies]
+wire = { path = "../wire", version = "1" }
+
+[exports]
+guarded_read = "vive_guarded_read"
+```
+
+Core source imports resolve relative to their defining file. Manifest dependencies supply their public declarations. Private functions have module-qualified identities. Each package retains the origin of its nominals, methods and host providers. Public Core declarations must be unambiguous in a linked graph. The resolver diagnoses conflicting identities and package dependency cycles.
+
+A dependency may specify an exact Git `revision` and a list of `features`. A `[features.NAME]` table adds source roots and can select provider files under `providers`. The top-level `[providers]` supplies defaults. `vive package lock DIR` records identities, paths, features, choices and Git revisions. `--locked` checks those selections and revisions. Editable packages use the working-tree files. The resolver accepts local paths and compiled package archives.
+
+The final host supplies foreign and assembly grants with `[native].trust`. Use a module origin such as `wire@1/provider.vive` or `asm:wire@1/instructions.vive`. A compiled worker carries the grants its reachable providers require. Pass native provider objects with `--provider-object FILE`.
+
+## What a library publishes
+
+| Information | Use |
+| --- | --- |
+| Types, entry and exit occupancy, returned-loan origins, grants, method bindings and generic requirements | Core admits calls and type applications. Callers also receive refusal freedom, fault and worker restrictions, and any scalar read-only permission needed to admit an actual. |
+| Formal-position memory effects on success, refusal and the prefix before an exit | The optimizer can preserve facts across a call. Missing optional summaries use conservative effects. |
+| Checked instructions and frame metadata | The linker instantiates generics and can import a body when the caller benefits. |
+| Native objects | Opaque calls preserve the published write-backs, status and cleanup protocol. |
+
+To use a compiled package, replace `path = "../wire"` with `artifact = "../wire.vpkg"`. A package contains an interface, a separate optimization index, checked definitions and target-specific objects. `pack --body NAME` also publishes a selected concrete body. `pack --body '*'` publishes every available body. `--no-summaries` omits optional effects. The interface and native objects are trusted outputs of the producing compiler. Source and editable VIR go through source admission. A bodyless worker needs an object for the selected target configuration.
+
+## What the compiler reuses
+
+1. Independent packages at the same dependency depth check in parallel. Callers receive checked permissions, type templates and any definitions needed for compile-time evaluation.
+2. All requested exports share one concrete instantiation pass. The linker follows a thin index of calls, bindings and resident callbacks to load reachable bodies. A concrete generic worker's identity includes its definition, type arguments, nominal origins and selected providers.
+3. Recursive effects reach a fixed point over formal positions. A recursive procedure may diverge while its successful and refused paths retain different effects. When a caller proves sufficient space for a callee's byte access, the compiler can import the leaf, reconnect both continuations and check the composed frame. The ordinary bounds optimizer proves the access again before removing its check.
+4. The existing C emitter renders each general worker together with its local helpers. The internal ABI passes addresses of checked frame slots and can also pass bank rows. Each worker adapts this to its local calling convention. C host wrappers keep their usual entry checks. Clang compiles independent units in parallel.
+
+The cache defaults to `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. `--cache DIR` selects another location. File identity and change timestamps identify sources to revisit. Within an edited package, the compiler compares resolved procedure inputs, referenced nominals and callee frame facts. It can reuse occupancy and unwind results with current diagnostic locations. The link records the definitions it consumed. A private edit can end in its defining package. An edit to an imported body can also invalidate the caller that used it.
+
+Compiler identity, target, flags, runtime inputs and provider objects participate in native cache selection. Concurrent project builds use SQLite snapshots. A successful build publishes its entries atomically and retries if another build changed a consumed entry. A no-op build can validate an existing output with a file stat. Keep caches, objects and archives outside Git.
+
+Run `make test-core-packages` for integration coverage. The compiler export study measures command latency, rebuild counts, process memory, native runtime and binary size. [Package study](../../benchmarks/studies/core/compiler_exports/README.md)

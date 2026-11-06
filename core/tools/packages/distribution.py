@@ -1,0 +1,70 @@
+"""Portable interfaces and opt-in checked bodies beside target-specific native objects."""
+from io import BytesIO
+import json
+from zipfile import ZipFile, ZIP_DEFLATED
+
+
+def metadata(path):
+    with ZipFile(path) as archive:
+        info = json.loads(archive.read("package.json"))
+        if info.get("format") != "vive-core-package-1":
+            raise ValueError(f"{path} uses an unsupported Core package format")
+        return info
+
+
+def read(path):
+    with ZipFile(path) as archive:
+        info = json.loads(archive.read("package.json"))
+        image = json.loads(archive.read("interface.json"))
+        names = archive.namelist()
+        summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
+        for i, m in enumerate(image["members"]):
+            key = f"bodies/{i}.json"
+            m["body"] = json.loads(archive.read(key)) if key in names else None
+            m["effects"] = summaries.get(m["abi"]["symbol"])
+        return info, image
+
+
+def assemble(pkg, images, objects, body_names, summaries, target, sources):
+    unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
+    for image in images:
+        for field in unit:
+            unit[field].extend(image[field])
+    parts, effects, body_files = [], {}, {}
+    for i, member in enumerate(unit["members"]):
+        item = dict(member)
+        body = item.pop("body")
+        effect = item.pop("effects")
+        symbol = item["abi"]["symbol"]
+        if effect is not None:
+            effects[symbol] = effect
+        # Generic definitions and initializers can be requested at new types
+        # or during compile-time execution in a downstream package.
+        d = item["signature"]
+        required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
+        if body is not None and (required or "*" in body_names or d["name"] in body_names):
+            body_files[f"bodies/{i}.json"] = body
+        parts.append(item)
+    unit["members"] = parts
+    info = dict(format="vive-core-package-1",name=pkg.name, version=pkg.version, features=list(pkg.features), target=target, revision=sources[-1]["revision"],
+                sources=sources, objects={})
+    buf = BytesIO()
+    with ZipFile(buf, "w", compression=ZIP_DEFLATED) as archive:
+        def put(name, item):
+            archive.writestr(name, json.dumps(item, separators=(",", ":")))
+        put("interface.json", unit)
+        if summaries:
+            put("optimization.json", effects)
+        for path, body in body_files.items():
+            put(path, body)
+        for i, (symbol, (payload, deps, runtime)) in enumerate(sorted(objects.items())):
+            path = f"objects/{i}.o"
+            info["objects"][symbol] = dict(path=path, calls=deps, runtime=runtime)
+            archive.writestr(path, payload)
+        put("package.json", info)
+    return buf.getvalue()
+
+
+def object_bytes(path, record):
+    with ZipFile(path) as archive:
+        return archive.read(record["path"])

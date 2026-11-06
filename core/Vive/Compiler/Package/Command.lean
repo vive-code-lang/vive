@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Native
+import Lean.Data.Json.Parser
+
+namespace Vive.Compiler.Package
+open Lean Core
+
+structure SourceRequest where
+  identity : String
+  directory : String
+  sources : List String
+  providers : List (String × String) := []
+  imports : List String := []
+  previous : Option String := none
+  deriving FromJson
+
+structure LinkRequest where
+  packages : List String
+  exports : List Export
+  trusted : List String := []
+  optimize : Bool := true
+  deriving FromJson
+
+private def read [FromJson α] (file : String) : IO α := do
+  let json ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
+  IO.ofExcept (fromJson? json)
+
+private def loadSources (r : SourceRequest) : IO (List Source.Module × List String) := do
+  let dir := (← IO.FS.realPath r.directory).toString ++ "/"
+  let mut seen := ({} : Std.HashSet String)
+  let mut modules := #[]
+  let mut paths := (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
+  let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
+  let mut choices := {}
+  for (a,b) in r.providers do
+    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
+  for source in r.sources do
+    let files ← Source.load (dir ++ source) [] choices
+    for (path,src) in files.texts do
+      unless path.startsWith dir do
+        throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+      unless seen.contains path do
+        seen := seen.insert path
+        paths := paths.push path
+        let m ← IO.ofExcept (Source.parse src (some (origin path)))
+        for dep in m.imports do
+          if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
+        modules := modules.push {m with dependencies := (files.dependencies.getD path []).map origin}
+  return (modules.toList,paths.toList.eraseDups)
+
+def command : List String → IO UInt32
+  | [mode,input,output] => do
+    try
+      let data ← match mode with
+        | "admit" => do
+          let r : SourceRequest ← read input
+          let (modules,paths) ← loadSources r
+          let deps ← r.imports.mapM (fun f => read (α := Unit) f)
+          let old ← r.previous.elim (pure []) (fun f => read f)
+          let result ← IO.ofExcept (admit r.identity modules deps old)
+          pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths)])
+        | "plan" => do
+          let r : LinkRequest ← read input
+          let units ← r.packages.mapM (fun f => read (α := Unit) f)
+          let checked ← IO.ofExcept (link units)
+          let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
+          let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize)
+          pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
+        | "emit" => do
+          let r : Recipe ← read input
+          let c ← IO.ofExcept (render r)
+          IO.FS.writeFile output c
+          return (0 : UInt32)
+        | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
+      IO.FS.writeFile output data.compress
+      return (0 : UInt32)
+    catch e => IO.eprintln (toString e); return (1 : UInt32)
+  | _ => do IO.eprintln "packageCore admit|plan|emit REQUEST OUTPUT"; return (2 : UInt32)
+
+end Vive.Compiler.Package

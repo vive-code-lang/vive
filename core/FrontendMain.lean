@@ -5,8 +5,12 @@ import Vive.Core.SSA.Print
 open Vive
 
 def main (args : List String) : IO UInt32 := do
+  if let "package" :: rest := args then
+    let driver := (← IO.appDir) / "../../.." / "tools/packages/build.py"
+    let child ← IO.Process.spawn {cmd := "python3", args := #[driver.toString] ++ rest.toArray}
+    return ← child.wait
   if let "opt" :: rest := args then return ← Compiler.Opt.run rest
-  let usage := "usage: vive (check | check-exe | run | ssa) FILE [flags or procedure]\n       " ++ Compiler.LoopReport.usage ++ "\n       " ++ Compiler.Opt.usage
+  let usage := "usage: vive (check | check-exe | run | ssa) FILE [flags or procedure]\n       " ++ Compiler.LoopReport.usage ++ "\n       vive package (check|build|pack|interface|lock) MANIFEST\n       " ++ Compiler.Opt.usage
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
   if cmd == "loops" then
     let root :: options := flags | IO.eprintln usage; return 2

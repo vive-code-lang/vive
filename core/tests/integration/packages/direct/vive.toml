@@ -1,0 +1,10 @@
+[package]
+name = "direct"
+version = "1"
+sources = ["client.vive"]
+
+[dependencies]
+wire = { path = "../wire", version = "1" }
+
+[exports]
+direct_read = "vive_direct_read"

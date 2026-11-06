@@ -1,0 +1,174 @@
+"""Build actual consumer libraries across source and binary package boundaries."""
+import ctypes
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+
+
+def invoke(manifest, cache, action="build", *options, success=True):
+    proc = subprocess.run([ROOT/"vive", "package", action, manifest, "--cache", cache, *options],
+                          capture_output=True, text=True)
+    if success:
+        if proc.returncode:
+            raise RuntimeError(proc.stderr)
+        return json.loads(proc.stdout) if action != "lock" else proc.stdout
+    assert proc.returncode and proc.stderr
+    return proc.stderr
+
+
+def readers(path, order, width):
+    lib = ctypes.CDLL(str(path))
+    for name in ("direct", "guarded"):
+        fn = getattr(lib, f"vive_{name}_read")
+        word = ctypes.c_uint64
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, word, ctypes.POINTER(word), ctypes.POINTER(word)]
+        fn.restype = ctypes.c_bool
+        data = b"abcdefg"
+        for index in (0, 1, 3, 4, 7, 2**64-1):
+            a, b = word(13), word(17)
+            result = fn(data, len(data), index, ctypes.byref(a), ctypes.byref(b))
+            assert result == (index <= len(data)-4)
+            expected = (int.from_bytes(data[index:index+4], order), width) if result else (13, 17)
+            assert (a.value, b.value) == expected, (name, index, a.value, b.value, expected)
+
+
+def suite(work):
+    source, cache = work/"src", work/"cache"
+    for name in ("wire", "direct", "guarded", "application"):
+        shutil.copytree(HERE/name, source/name)
+    app = source/"application"
+    wire = source/"wire/lib.vive"
+    original = wire.read_text()
+    def build(stage, *opts):
+        output = work/(stage+".so")
+        return invoke(app, cache, "build", "-o", output, *opts), output
+
+    cold, lib = build("cold", "--emit-dir", work/"c")
+    readers(lib, "little", 4)
+    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 6
+    assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
+    assert any(cold["imported_bodies"].values())
+    clean, _ = build("clean")
+    assert not clean["plan_rebuilt"] and not clean["checked"] and not clean["linked"]
+    wire.write_text(original.replace("add output a 1", "add output a 2"))
+    private, _ = build("private")
+    assert len(private["checked"]) == 1 and not private["plan_rebuilt"] and not private["objects"]
+    wire.write_text(wire.read_text().replace("u32le", "u32be"))
+    order, lib = build("order")
+    assert set(order["checked"]) == {"wire_read"} and len(order["objects"]) == 2
+    readers(lib, "big", 4)
+    wire.write_text(wire.read_text().replace("set consumed 4", "set consumed 8"))
+    generic, lib = build("generic")
+    assert set(generic["checked"]) == {"wire_copy"} and len(generic["objects"]) == 1
+    readers(lib, "big", 8)
+    wire.write_text(wire.read_text().replace("index:word", "val index:word", 1))
+    interface, lib = build("signature")
+    assert set(interface["admitted_packages"]) >= {"wire@1", "guarded@1", "direct@1"}
+    readers(lib, "big", 8)
+    # Changing a public formal invalidates both callers. A failed build leaves
+    # their last successful executable and cache generation usable.
+    last = lib.read_bytes()
+    wire.write_text(wire.read_text().replace("index:word", "index:word extra:word", 1))
+    reason = invoke(app, cache, "build", "-o", lib, success=False)
+    assert lib.read_bytes() == last and reason
+    wire.write_text(original)
+    restored, lib = build("restored")
+    readers(lib, "little", 4)
+    for client in ("direct", "guarded"):
+        m = source/client/"vive.toml"
+        m.write_text(m.read_text().replace('path = "../wire"', 'artifact = "../../wire.vpkg"'))
+
+    invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
+    with ZipFile(work/"wire.vpkg") as ar:
+        meta = json.loads(ar.read("interface.json"))
+        reader = next(i for i, m in enumerate(meta["members"]) if m["signature"]["name"] == "wire_read")
+        assert f"bodies/{reader}.json" not in ar.namelist()
+        assert "optimization.json" not in ar.namelist()
+    shutil.rmtree(source/"wire")
+    binary, lib = build("opaque")
+    readers(lib, "little", 4)
+    assert not any(binary["imported_bodies"].values())
+    assert not any("wire_5f_read" in name for name in binary["objects"])
+    thin, lib = build("thin", "--thinlto")
+    readers(lib, "little", 4)
+    return cold, clean, private, order, generic, binary, thin
+
+
+def ownership(work):
+    owner, client = work/"owner", work/"caller"
+    owner.mkdir()
+    client.mkdir()
+    (owner/"vive.toml").write_text('[package]\nname="owners"\nversion="1"\n')
+    (client/"vive.toml").write_text('[package]\nname="caller"\nversion="1"\n[dependencies]\nowners={path="../owner"}\n')
+    consume = owner/"lib.vive"
+    consume.write_text("proc consume in token:owner x:word ok x err token x\n  drop token\n  return ok\nend\n")
+    (client/"lib.vive").write_text("proc finish in token:owner x:word ok x err x\n  call consume token x ?\n  return ok\nend\n")
+    cache = work/"ownership-cache"
+    invoke(client,cache,"check")
+    consume.write_text(consume.read_text().replace("  drop token", "  eq x 0 else refuse\n  drop token")
+                       .replace("end\n","refuse: return err\nend\n"))
+    failure = invoke(client,cache,"check",success=False)
+    assert "finish" in failure and "token" in failure, failure
+
+
+def partial_write(work):
+    lib, app = work/"writer", work/"observer"
+    lib.mkdir()
+    app.mkdir()
+    (lib/"vive.toml").write_text('[package]\nname="writer"\nversion="1"\n')
+    (lib/"lib.vive").write_text("proc update in n:word ok = err =\n  set n 77\n  return err\nend\n")
+    (app/"vive.toml").write_text('[package]\nname="observer"\nversion="1"\n[dependencies]\nwriter={artifact="../writer.vpkg"}\n[exports]\nobserve="vive_observe"\n')
+    (app/"lib.vive").write_text("proc observe in n:word out?:word ok = out err =\n  call update n -> after after\nafter: set out n\n  return ok\nend\n")
+    cache = work/"write-cache"
+    invoke(lib,cache,"pack","-o",work/"writer.vpkg","--no-summaries")
+    invoke(app,cache,"build","-o",work/"observed.so")
+    val=ctypes.c_uint64(0)
+    f=ctypes.CDLL(str(work/"observed.so")).vive_observe
+    f.argtypes=[ctypes.c_uint64,ctypes.POINTER(ctypes.c_uint64)]
+    f.restype=ctypes.c_bool
+    assert f(1,ctypes.byref(val)) and val.value==77
+
+
+def split_frames(work):
+    cuts, user = work/"cuts", work/"lend"
+    cuts.mkdir()
+    user.mkdir()
+    (cuts/"vive.toml").write_text('[package]\nname="cuts"\nversion="1"\n')
+    (cuts/"lib.vive").write_text("proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
+    (user/"vive.toml").write_text('[package]\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
+    (user/"lib.vive").write_text("proc split_reader in data:buffer<word> cut:word out?:word ok = out err =\n  split.call visit data cut out ?\n  return ok\nend\n")
+    cache = work/"cuts-cache"
+    invoke(cuts,cache,"pack","-o",work/"cuts.vpkg")
+    shutil.rmtree(cuts)
+    result = invoke(user,cache,"check")
+    assert "split_reader" in result["checked"]
+
+
+def host_grants(work):
+    provider, app = work/"provider", work/"importer"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
+    (provider/"lib.vive").write_text("private foreign trusted nounwind proc leaf c external_provider in n:word out?:word ok = out err =\nproc public_leaf in n:word out?:word ok = out err =\n  call leaf n out ?\n  return ok\nend\n")
+    (app/"vive.toml").write_text('[package]\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
+    (app/"lib.vive").write_text("proc call_leaf in n:word out?:word ok = out err =\n  call public_leaf n out ?\n  return ok\nend\n")
+    cache = work/"provider-cache"
+    invoke(provider,cache,"pack","-o",work/"provider.vpkg")
+    reason = invoke(app,cache,"build",success=False)
+    assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
+        suite(Path(directory))
+        ownership(Path(directory))
+        partial_write(Path(directory))
+        split_frames(Path(directory))
+        host_grants(Path(directory))
+    print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")

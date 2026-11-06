@@ -1,0 +1,7 @@
+[package]
+name = "wire"
+version = "1"
+sources = ["lib.vive"]
+
+[exports]
+wire_read = "vive_wire_read"

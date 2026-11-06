@@ -1,0 +1,10 @@
+proc guarded_read in data:bytes index:word out?:word consumed?:word ok = out consumed err =
+  locals length:word remaining:word value:word
+  bytes.len length data
+  le index length ?
+  sub remaining length index
+  le 4 remaining ?
+  call wire_read with data index value ?
+  call wire_copy<word> with value out consumed ?
+  return ok
+end

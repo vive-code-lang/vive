@@ -1,0 +1,12 @@
+[package]
+name = "readers"
+version = "1"
+sources = []
+
+[dependencies]
+guarded = { path = "../guarded" }
+direct = { path = "../direct" }
+
+[exports]
+guarded_read = "vive_guarded_read"
+direct_read = "vive_direct_read"

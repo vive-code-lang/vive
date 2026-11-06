@@ -1,0 +1,6 @@
+proc direct_read in data:bytes index:word out?:word consumed?:word ok = out consumed err =
+  locals value:word
+  call wire_read with data index value ?
+  call wire_copy<word> with value out consumed ?
+  return ok
+end

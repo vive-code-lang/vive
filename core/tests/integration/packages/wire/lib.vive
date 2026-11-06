@@ -1,0 +1,17 @@
+proc wire_read in data:bytes index:word out?:word ok = out err =
+  locals offset:word
+  set offset index
+  bytes.read out data offset u32le ?
+  return ok
+end
+
+proc wire_copy<T> in value:T copy?:T consumed?:word ok = copy consumed err =
+  dup copy value
+  set consumed 4
+  return ok
+end
+
+private proc unused in a:word output?:word ok = output err =
+  add output a 1
+  return ok
+end
