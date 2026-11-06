@@ -542,7 +542,7 @@
   },
   "active_work": {
     "status": "bounded-count-scope-and-package-Core-qualified-ready-to-publish",
-    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Relocated receipt reader/seven corruptions, paired reader16, guide18 and atlas545/96282 checks pass. Publication remains next. No new token, performance, size or proof claim.",
+    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Relocated receipt reader/seven corruptions, paired reader16, guide18 and atlas545/96283 checks pass. Publication remains next. No new token, performance, size or proof claim.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -567,7 +567,7 @@
       "paired_spec_layouts": 16,
       "guide_layouts": 18,
       "atlas_pages": 545,
-      "local_links": 96282,
+      "local_links": 96283,
       "scope": "Chromium paired reader/motion/offline/keyboard and scope/state/owner-policy guides at both themes and mobile/tablet/desktop; static links and selected contrast.",
       "first_failure": "New editor guide was linked but omitted from atlas source inventory; two-line source mapping fix c484e16ff, full static check passed.",
       "limits": "Selected checks, not complete accessibility or cross-engine coverage; historical browser reports preserved."

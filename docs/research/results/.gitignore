@@ -4573,3 +4573,26 @@
 /surface-count-scopes/package-core/tooling/restored-duplicate-retirement.json
 /surface-count-scopes/package-core/tooling/selected9.log
 # end
+
+# evidence-2026-11-05/surface-count-scopes-readers-20261106.tar.gz
+/surface-count-scopes/package-readers/core-integration-05ad/docs-readability.json
+/surface-count-scopes/package-readers/core-integration-05ad/guides.cjs
+/surface-count-scopes/package-readers/core-integration-05ad/reader-checkpoint03.json
+/surface-count-scopes/package-readers/core-integration-05ad/reader-checkpoint03.log
+/surface-count-scopes/package-readers/core-integration-05ad/reader_checkpoint.py
+/surface-count-scopes/package-readers/core-integration-05ad/site-build.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-build02.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-build03.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-check.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-check02.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-check03.log
+/surface-count-scopes/package-readers/core-integration-05ad/site-integrity03.json
+/surface-count-scopes/package-readers/core-integration-05ad/spec-browser03.json
+/surface-count-scopes/package-readers/core-package-integration-release/public-controls-normal01.log
+/surface-count-scopes/package-readers/core-package-integration-release/public-controls-normal02.log
+/surface-count-scopes/package-readers/core-package-integration-release/public-controls-optimized01.log
+/surface-count-scopes/package-readers/core-package-integration-release/reader-normal01.log
+/surface-count-scopes/package-readers/core-package-integration-release/reader-optimized01.log
+/surface-count-scopes/package-readers/core-package-integration-release/restore-retirement.json
+/surface-count-scopes/package-readers/core-package-integration-release/verification.json
+# end

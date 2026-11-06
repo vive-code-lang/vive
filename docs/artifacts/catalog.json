@@ -194,6 +194,13 @@
       "directory": "docs/research/results",
       "bytes": 7202422,
       "source_revision": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-scopes-readers-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 45152,
+      "source_revision": "1995c373ef5167f998fe82833e7d5b2975b3d56e"
     }
   ],
   "defradb-ordering-plan-costs": [

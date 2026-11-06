@@ -148,5 +148,23 @@
     "Original R2 b985 and latch d849 receipts retain their actual tool pins.",
     "Packages remain a separate trusted compiler-product profile; required permissions are distinct from optional effect summaries.",
     "No new benchmark, whole-agent/minimum2x result, native theorem or complete deployment claim."
-  ]
+  ],
+  "reader_validation": {
+    "source_revision": "1995c373ef5167f998fe82833e7d5b2975b3d56e",
+    "public_saved_reader_revision": "cc0a8002e",
+    "paired_spec_layouts": 16,
+    "guide_layouts": 18,
+    "atlas_pages": 545,
+    "local_links": 96283,
+    "evidence_asset": "surface-count-scopes-readers-20261106.tar.gz",
+    "members": 20,
+    "member_bytes": 45152,
+    "archive_bytes": 6496,
+    "download_all_member_bytes_modes_and_restored_summary_readers_verified": true,
+    "first_failures": [
+      "Editor guide link was missing from atlas inventory; fixed by c484e16ff before checks passed.",
+      "First corruption-control draft incorrectly read unit metadata from process records; fixed the selector to use declared actor metadata. No application oracle changed."
+    ],
+    "limits": "Selected Chromium/static checks and finite saved receipt controls; no complete accessibility or cross-engine audit, no compiler/native rerun."
+  }
 }
