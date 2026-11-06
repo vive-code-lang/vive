@@ -72,7 +72,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     for directory in ('fixtures', 'requests', 'units'):
         (out / directory).mkdir(); (out / directory).chmod(0o750)
-    report = dict(status='running', commands=[], git_commands=[], artifacts=[], cleanup=[], recovered_allocated_bytes=0,
+    report = dict(native_backend="c", status='running', commands=[], git_commands=[], artifacts=[], cleanup=[], recovered_allocated_bytes=0,
                   artifacts_verified=False, environment=dict(VIVE_LOOP_PROFILE=os.environ.get('VIVE_LOOP_PROFILE'), child_RUSTUP_AUTO_INSTALL='0'),
                   coverage={key: 0 for key in evidence.COUNTS}, source_execution=False, reference_execution=False, native_execution=False,
                   artifacts_relative=out.relative_to(ROOT).as_posix(),
@@ -250,13 +250,13 @@ def main():
         require(all(paths), 'Python/Lake/Rust tool is unavailable')
         python, lake, rustc = [Path(path).absolute() for path in paths]
         tools = dict(python=norm(python), lake=norm(lake), rustc=norm(rustc), target='pending')
-        preliminary = evidence.actor_program(plan, source_plan, behavior, providers, tools, basis)
+        preliminary = evidence.actor_program(plan, source_plan, behavior, providers, tools, basis, native=True)
         first = [event for event in preliminary if event['action'] == 'command'][:2]
         actor(first[0]); verbose = actor(first[1])
         hosts = [line.removeprefix('host: ') for line in verbose.splitlines() if line.startswith('host: ')]
         require(len(hosts) == 1 and re.fullmatch('[A-Za-z0-9_.-]+', hosts[0]) is not None, 'missing unique actual Rust target')
         tools['target'] = hosts[0]; report['tools'] = tools
-        events = evidence.actor_program(plan, source_plan, behavior, providers, tools, basis)
+        events = evidence.actor_program(plan, source_plan, behavior, providers, tools, basis, native=True)
         for event in events:
             if event['action'] == 'write': materialize(event)
             elif event['label'] not in ('lean-version', 'rustc-version'): actor(event)

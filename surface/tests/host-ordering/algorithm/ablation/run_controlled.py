@@ -62,7 +62,7 @@ def main(argv=None):
     require(out.is_relative_to(ROOT/'.local/object-model-research') and out != ROOT/'.local/object-model-research',
             'use a fresh owned ignored output directory')
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(format='host-ordering-ablation-controlled-1',status='running',commands=[],git_commands=[],
+    report = dict(native_backend="c", format='host-ordering-ablation-controlled-1',status='running',commands=[],git_commands=[],
         artifacts=[],cleanup=[],source_files=[],source_objects={},freezes=[],
         artifacts_relative=out.relative_to(ROOT).as_posix(),artifacts_verified=False,
         recovered_bytes=0,recovered_allocated_bytes=0,remaining_outputs=[],source_execution=False,
@@ -258,7 +258,7 @@ def main(argv=None):
         frozen=e.contracts()
         report['contracts']=frozen
         report['separate_cohorts']=dict(e.SEPARATE)
-        for path,pin in e.FREEZES.items():
+        for path,pin in e.c.receipt_freezes(report).items():
             text=git('show',pin+':'+path)
             same(text,read_exact(ROOT/path),'frozen input changed: '+path)
             report['freezes'].append(dict(path=path,revision=pin))

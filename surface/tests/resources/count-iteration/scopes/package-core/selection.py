@@ -1,7 +1,7 @@
 """Preregistered existing histories; no compiler, evaluator or process imports."""
 CORE_BUILD = '05ad2fed8e279e9b926bccc8fe9a81570b0bee60'
 CORE_TREE = '75887cfbc08c3e317a45636e55c1718166479680'
-TARGETS = ['Vive','vive','nativeC','nativeRust','nativeOwn','declarations','packageCore']
+TARGETS = ['Vive','vive','nativeC','nativeOwn','declarations','packageCore']
 SELECTED = [
     'R06-work-err0-close-err9', 'R08-work-err7-close-err0',
     'R11-zero-trip-skips-body-trap', 'R12-continue-advances-once',

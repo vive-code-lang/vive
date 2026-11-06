@@ -24,6 +24,8 @@ require, same, decode = evidence.require, evidence.same, evidence.decode
 CORE, HERE = evidence.CORE, evidence.HERE
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def read_functional(path):
     raw = path.read_bytes()
     text = gzip.decompress(raw).decode('utf-8') if path.suffix == '.gz' else raw.decode('utf-8')
@@ -42,7 +44,7 @@ def main():
     out = args.artifacts.resolve()
     require(out.is_relative_to(ROOT / '.local') and out != ROOT / '.local', 'use an isolated ignored .local directory')
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(status='running', commands=[], git_commands=[], cases=[], providers=[], originals=[], mutants=[],
+    report = dict(native_backend="c", status='running', commands=[], git_commands=[], cases=[], providers=[], originals=[], mutants=[],
                   observations=[], cleanup=[], recovered_allocated_bytes=0,
                   artifacts_verified=False,
                   artifacts_relative=out.relative_to(ROOT).as_posix(),
@@ -66,6 +68,7 @@ def main():
         temporary.replace(out / 'report.json')
 
     def command(label, argv, *, code=0, cwd=ROOT, git=False):
+        argv = interface_command(argv, native=True, root=ROOT)
         collection = report['git_commands' if git else 'commands']
         row = dict(label=label, argv=list(map(norm, argv)), cwd=norm(cwd))
         try:
@@ -229,7 +232,7 @@ def main():
             report['originals'].append(original)
             report['coverage']['original_core_admissions'] += 1; report['coverage']['total_core_admissions'] += 1
             if unit['id'] in semantic_units:
-                rust = command(unit['id'] + '-original-export', [CORE / '.lake/build/bin/nativeRust', 'export', source, runtime.SYMBOL], cwd=CORE)
+                rust = command(unit['id'] + '-original-export', [CORE / 'tools/rust_host.py', 'export', source, runtime.SYMBOL], cwd=CORE)
                 original['rust'] = rust; (directory / 'original.rs').write_text(rust)
                 same(rust, old_subjects[unit['id']]['generated_rust'], 'fresh original Rust changed; qualify a new functional replay')
                 report['coverage']['original_rust_exports'] += 1
@@ -269,7 +272,7 @@ def main():
                     artifact['reference'] = actual
                     same(actual, evidence.expected_reference(rows), 'changed/sibling Reference prediction failed')
                     report['coverage']['reference_observations'] += len(rows)
-                    rust = command(spec['id'] + '-export', [CORE / '.lake/build/bin/nativeRust', 'export', source, runtime.SYMBOL], cwd=CORE)
+                    rust = command(spec['id'] + '-export', [CORE / 'tools/rust_host.py', 'export', source, runtime.SYMBOL], cwd=CORE)
                     artifact['rust'] = rust; (execution / 'generated.rs').write_text(rust)
                     observer = evidence.observer(unit, rows); artifact['observer'] = observer
                     (execution / 'observer.rs').write_text(observer)

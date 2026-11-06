@@ -30,7 +30,7 @@ def main():
     out = args.artifacts.resolve()
     require(out.is_relative_to(ROOT / '.local') and out != ROOT / '.local', 'use an isolated ignored directory')
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(status='running', commands=[], git_commands=[], artifacts=[], cleanup=[], recovered_allocated_bytes=0,
+    report = dict(native_backend="c", status='running', commands=[], git_commands=[], artifacts=[], cleanup=[], recovered_allocated_bytes=0,
         artifacts_verified=False, artifacts_relative=out.relative_to(ROOT).as_posix(), coverage={k: 0 for k in e.COUNTS},
         source_execution=False, reference_execution=False, native_execution=False,
         environment=dict(VIVE_LOOP_PROFILE=os.environ.get('VIVE_LOOP_PROFILE'), RUSTUP_AUTO_INSTALL='0'),

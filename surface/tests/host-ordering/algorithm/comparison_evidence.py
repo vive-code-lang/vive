@@ -27,6 +27,8 @@ PASSED = 'passed-Core-A-original36-controlled14'
 ORIGINALS = (CONTROL, PROVIDER, HOST, c.SOURCE, c.WRAPPERS)
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=12)
 def frozen(path):
     require(path in FREEZES, 'unreviewed comparison input')
@@ -112,7 +114,9 @@ def check_snapshot(value, plan, old, provider, item=None):
 
 def obligations(data, controlled, behavior):
     tools = data['tools']; result = []
-    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts): result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
+    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
+        result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
     add('rustc-version', [tools['rustc'], '-vV'], 'rust-version')
     add('rustc-target-cfg', [tools['rustc'], '--print', 'cfg', '--target', tools['target']], 'rust-cfg')
@@ -123,7 +127,7 @@ def obligations(data, controlled, behavior):
         add(name + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', control], 'admit', unit=item)
         add(name + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', control], 'snapshot', unit=item)
         add(name + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', control, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', unit=item)
-        add(name + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', control, item['entry']], 'export', '$VIVE_ROOT/core', unit=item)
+        add(name + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', control, item['entry']], 'export', '$VIVE_ROOT/core', unit=item)
         for mode, flags in rt.MODES.items():
             binary = directory + '/' + mode + '.bin'
             add(name + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags, '-Dwarnings', directory + '/observer.rs', '-o', binary], 'build', unit=item)

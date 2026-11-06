@@ -43,6 +43,8 @@ COUNTS = dict(commands=204, core_admissions=18, snapshots=20, source_checks=6, s
               rust_exports=8, rust_builds=16, native_observations=48)
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=7)
 def frozen(path):
     require(path in FREEZES, 'unknown host tools freeze')
@@ -192,7 +194,7 @@ def tree(files, basis):
     return sorted(result, key=lambda row: row['path'])
 
 
-def actor_program(plan, source_plan, behavior, providers, tools, basis):
+def actor_program(plan, source_plan, behavior, providers, tools, basis, *, native=False):
     """A deterministic input-only program: writes are explicit setup, not actors."""
     events, files = [], {}
     histories = plan['histories']
@@ -225,6 +227,7 @@ def actor_program(plan, source_plan, behavior, providers, tools, basis):
         return ['--core-library', entry, '--core-query', 'compiled', '--lake', tools['lake']]
 
     def command(label, argv, kind, *, code=0, cwd='$VIVE_ROOT', after=None, request=None, **facts):
+        argv = interface_command(argv, native=native)
         before = deepcopy(files)
         if after is not None:
             files.update(deepcopy(after))
@@ -304,7 +307,7 @@ def actor_program(plan, source_plan, behavior, providers, tools, basis):
                 command(item['id'] + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', generated], 'unit-snapshot', **facts)
                 command(item['id'] + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', generated,
                         directory + '/reference-inputs.json'], 'reference', cwd='$VIVE_ROOT/core', **facts)
-                command(item['id'] + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', generated, 'surface_export'], 'rust-export', cwd='$VIVE_ROOT/core', **facts)
+                command(item['id'] + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', generated, 'surface_export'], 'rust-export', cwd='$VIVE_ROOT/core', **facts)
                 for mode, flags in runtime.MODES.items():
                     binary = directory + '/' + mode + '.bin'
                     command(item['id'] + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags,
@@ -498,7 +501,7 @@ def _validate_report(data, plan, source_plan, behavior, providers):
     tools = data['tools']
     require(set(tools) == {'python', 'lake', 'rustc', 'target'} and all(type(v) is str and bool(v) for v in tools.values()), 'missing tools identity')
     require(re.fullmatch('[A-Za-z0-9_.-]+', tools['target']) is not None, 'invalid actual Rust target')
-    events = actor_program(plan, source_plan, behavior, providers, tools, basis)
+    events = actor_program(plan, source_plan, behavior, providers, tools, basis, native=data.get("native_backend") == "c")
     actors = [event for event in events if event['action'] == 'command']
     records = unique(data['commands'], lambda row: row['label'], 'tools actor')
     same(list(records), [event['label'] for event in actors], 'missing/extra/misordered tools actor')

@@ -53,7 +53,7 @@ def main():
     require(re.fullmatch('[0-9a-f]{40}', args.core_tools_built_from) is not None, 'supply the full actual Core build revision')
     out = args.artifacts.resolve(); relative = out.relative_to(ROOT).as_posix() if out.is_relative_to(ROOT) else ''
     e.c.artifact_relative(relative); out.mkdir(parents=True, exist_ok=False)
-    report = dict(status='running', commands=[], git_commands=[], artifacts=[], fixtures=[], cleanup=[], recovered_allocated_bytes=0,
+    report = dict(native_backend="c", status='running', commands=[], git_commands=[], artifacts=[], fixtures=[], cleanup=[], recovered_allocated_bytes=0,
         artifacts_relative=relative, artifacts_verified=False, coverage={k: 0 for k in e.COUNTS},
         source_compilation=False, source_execution=False, reference_execution=False, native_execution=False,
         environment=dict(VIVE_LOOP_PROFILE=os.environ.get('VIVE_LOOP_PROFILE'), RUSTUP_AUTO_INSTALL='0'),

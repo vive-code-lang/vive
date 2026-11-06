@@ -43,6 +43,8 @@ FILES = ('generated.vive', 'source-map.json', 'inputs.json', 'generated.rs', 'ob
 PROTECTED_ORIGINALS = (c.PROVIDER, c.HOST)
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def decode(text):
     require(type(text) is str, 'JSON stream must be text')
     def fields(pairs):
@@ -149,6 +151,7 @@ def obligations(report, frozen):
     options = ['--core-library', provider, '--core-query', 'compiled', '--lake', tools['lake']]
     result = []
     def add(label, argv, kind, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=report.get('native_backend') == 'c')
         timeout = 300 if kind == 'build' else 30 if kind in ('lean', 'rust-version', 'rust-cfg', 'native') else 180
         result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, timeout=timeout, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
@@ -170,7 +173,7 @@ def obligations(report, frozen):
             add(identity + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', generated], 'admit', unit=item)
             add(identity + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', generated], 'snapshot', unit=item)
             add(identity + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', generated, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', unit=item)
-            add(identity + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', generated, rt.SYMBOL], 'export', '$VIVE_ROOT/core', unit=item)
+            add(identity + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', generated, rt.SYMBOL], 'export', '$VIVE_ROOT/core', unit=item)
             for mode, flags in rt.MODES.items():
                 binary = directory + '/' + mode + '.bin'
                 add(identity + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *flags,
@@ -267,7 +270,7 @@ def git_obligations(report):
     result = [head, (['rev-parse', '--verify', build + '^{commit}'], build + '\n'), head, status,
         (['diff', build, revision, '--', 'core'], ''), (['check-ignore', report['artifacts_relative']], report['artifacts_relative'] + '\n')]
     result += [(['rev-parse', revision + ':' + path], report['source_objects'][path] + '\n') for path in DEPENDENCIES]
-    result += [(['show', freeze + ':' + path], c.frozen_text(path)) for path, freeze in FREEZES.items()]
+    result += [(['show', freeze + ':' + path], c.frozen_text(path, freeze)) for path, freeze in c.receipt_freezes(report).items()]
     for _ in range(COUNTS['commands']): result += [head, status, head, status]
     return [*result, head, status]
 
@@ -309,7 +312,7 @@ def _validate_report(report, frozen):
         value = report['source_objects'][path]
         require(type(value) is str and re.fullmatch('[0-9a-f]{40}', value) is not None, 'invalid source object')
         same(rt.git_read('rev-parse', report['source_revision'] + ':' + path).strip(), value, 'source object differs')
-    same(report['freezes'], [dict(path=p, revision=r) for p, r in FREEZES.items()], 'wrong frozen pins')
+    same(report['freezes'], [dict(path=p, revision=r) for p, r in c.receipt_freezes(report).items()], 'wrong frozen pins')
     same(report['source_files'], source_files(frozen), 'wrong exact arm source inventories')
     same(report['protection'], protection(frozen), 'wrong source/provider protection')
     same(report['protection_after'], report['protection'], 'final source/provider protection changed')

@@ -33,7 +33,7 @@ def interface(control=False):
     return value
 
 
-def transcript(relative='.local/synthetic-Core-A'):
+def transcript(relative='.local/synthetic-Core-A', *, native=False):
     items = e.units(CONTROLLED, BEHAVIOR); fixtures = [e.fixture(u, CONTROLLED, relative) for u in items]
     providers = {f['id']: f for f in fixtures}
     protected = {p: dict(kind='regular-file', canonical='$VIVE_ROOT/' + p, mode='0644', text=BLOBS[p]) for p in e.ORIGINALS}
@@ -50,6 +50,7 @@ def transcript(relative='.local/synthetic-Core-A'):
         protection=protected, artifacts=list(artifacts.values()), commands=[], git_commands=[], cleanup=[], recovered_allocated_bytes=0,
         tools=deepcopy(TOOLS), freezes=[dict(path=p, revision=r) for p, r in e.FREEZES.items()],
         initializers_before=[dict(path=p, present=False) for p in e.INITIALIZERS], initializers_after=[dict(path=p, present=False) for p in e.INITIALIZERS])
+    if native: data["native_backend"] = "c"
     for spec in e.obligations(data, CONTROLLED, BEHAVIOR):
         kind = spec['kind']; item = spec.get('unit'); answer = None; text = ''
         if kind == 'lean': text = 'Lean (version synthetic)\n'
@@ -197,7 +198,7 @@ class HostComparisonReceiver(unittest.TestCase):
     def test_fake_orchestration_retains_failed_streams_and_retires_owned_output(self):
         """All actors are fake; a small marker file stands in for a Rust binary."""
         with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as temporary:
-            out = Path(temporary) / 'fake'; expected = transcript(out.relative_to(e.ROOT).as_posix())
+            out = Path(temporary) / 'fake'; expected = transcript(out.relative_to(e.ROOT).as_posix(), native=True)
             actors = iter(expected['commands']); seen = []
             def fake_process(argv, *, cwd, timeout, **kwargs):
                 if argv[0] == 'git': return subprocess.CompletedProcess(argv, 0, synthetic_git(*argv[1:]), '')

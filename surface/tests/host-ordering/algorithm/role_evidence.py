@@ -22,6 +22,8 @@ COUNTS = dict(commands=107, correct_units=2, correct_Reference=12, correct_nativ
 PASSED = 'passed-six-role-cases-and-ten-admitted-routing-mutants'
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 @lru_cache(maxsize=9)
 def frozen(path):
     require(path in FREEZES, 'unreviewed role input')
@@ -131,7 +133,9 @@ def obligations(data, plan, wrapper_plan, old_plan):
     tools = data['tools']; source = '$VIVE_ROOT/' + SOURCE; provider = '$VIVE_ROOT/' + PROVIDER
     options = ['--core-library', provider, '--core-query', 'compiled', '--lake', tools['lake']]
     result = []
-    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts): result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
+    def add(label, argv, kind, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=data.get('native_backend') == 'c')
+        result.append(dict(label=label, argv=argv, kind=kind, cwd=cwd, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', '$VIVE_ROOT/core')
     add('rustc-version', [tools['rustc'], '-vV'], 'rust-version')
     add('rustc-target-cfg', [tools['rustc'], '--print', 'cfg', '--target', tools['target']], 'rust-cfg')
@@ -148,7 +152,7 @@ def obligations(data, plan, wrapper_plan, old_plan):
         add(identity + '-admit', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', generated], 'admit', unit=item)
         add(identity + '-snapshot', ['$VIVE_ROOT/core/.lake/build/bin/declarations', '--snapshot', generated], 'snapshot', unit=item)
         add(identity + '-reference', [tools['lake'], 'env', 'lean', '--run', '$VIVE_ROOT/surface/tests/host-ordering/HostReference.lean', generated, directory + '/inputs.json'], 'reference', '$VIVE_ROOT/core', unit=item)
-        add(identity + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', generated, 'surface_export'], 'export', '$VIVE_ROOT/core', unit=item)
+        add(identity + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', generated, 'surface_export'], 'export', '$VIVE_ROOT/core', unit=item)
         for mode in (('O0', 'O3') if item['cohort'] == 'correct' else ('O3',)):
             binary = directory + '/' + mode + '.bin'
             add(identity + '-' + mode + '-build', [tools['rustc'], '--edition=2021', '--target', tools['target'], *a.rt.MODES[mode], '-Dwarnings', directory + '/observer.rs', '-o', binary], 'build', unit=item)

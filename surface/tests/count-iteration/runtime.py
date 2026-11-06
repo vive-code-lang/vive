@@ -27,6 +27,8 @@ INITIALIZERS = tuple(path + '/__init__.py' for path in
                      'surface/tests/host-ordering', 'surface/tests/count-iteration'))
 
 
+from surface.tests.cross_layer.native_commands import interface_command
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -291,9 +293,10 @@ def refusals(f):
     return [*deepcopy(f['refusals']['cases']), *deepcopy(f['correction']['division_admission_controls'])]
 
 
-def obligations(tools, f):
+def obligations(tools, f, *, native=False):
     specs = []
     def add(label, argv, kind, *, cwd='$VIVE_ROOT', **facts):
+        argv = interface_command(argv, native=native)
         specs.append(dict(label=label, argv=argv, kind=kind, cwd=cwd,
                           timeout=300 if kind == 'build' else 180, **facts))
     add('lean-version', [tools['lake'], 'env', 'lean', '--version'], 'lean', cwd='$VIVE_ROOT/core')
@@ -333,7 +336,7 @@ def obligations(tools, f):
                         ['$VIVE_ROOT/core/.lake/build/bin/vive', 'run', generated,
                          SYMBOL, *map(str, row['inputs'])], 'reference-word', unit=item,
                         row=row, prepare_tape=index == 0)
-            add(item['id'] + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeRust', 'export', generated, SYMBOL],
+            add(item['id'] + '-export', ['$VIVE_ROOT/core/tools/rust_host.py', 'export', generated, SYMBOL],
                 'export', unit=item, cwd='$VIVE_ROOT/core')
             for mode, flags in MODES.items():
                 binary = directory + '/' + mode + '.bin'
@@ -467,7 +470,7 @@ def validate_report(data, f=None):
             'runtime phase skipped')
     require(data['failures'] == [] and not data.get('cleanup_errors') and data['remaining_outputs'] == [],
             'failed or incomplete native cleanup')
-    specs = obligations(data['tools'], f)
+    specs = obligations(data['tools'], f, native=data.get('native_backend') == 'c')
     require(len(specs) == len(data['commands']) == 1064, 'missing or duplicate actor')
     same(data['coverage'], dict(contexts=18, units=40, distinct_histories=60, Reference=240,
         scalar_Reference_processes=228, host_Reference_processes=8,
@@ -573,7 +576,7 @@ def main(argv=None):
     require(out.resolve() == out and out.is_relative_to(ROOT / '.local') and out != ROOT / '.local',
             'use a fresh canonical ignored .local directory')
     out.mkdir(parents=True, mode=0o700, exist_ok=False)
-    report = dict(format='surface-count-iteration-runtime-1', status='running',
+    report = dict(native_backend="c", format='surface-count-iteration-runtime-1', status='running',
         source_revision=args.source_revision, core_tools_built_from=args.core_tools_built_from,
         artifacts_relative=out.relative_to(ROOT).as_posix(), commands=[], git_commands=[],
         artifacts=[], files=[], cleanup=[], failures=[], limits=LIMITS,
@@ -717,13 +720,13 @@ def main(argv=None):
         python, lake, rustc = map(lambda path: str(Path(path).absolute()), paths)
         tools = dict(python=norm(python), lake=norm(lake), rustc=norm(rustc), target='pending')
         report['tools'] = tools
-        first = obligations(tools, f)
+        first = obligations(tools, f, native=True)
         actor(first[0], f)
         version = actor(first[1], f)
         targets = re.findall(r'^host: ([A-Za-z0-9_.-]+)$', version, re.M)
         require(len(targets) == 1, 'missing unique actual Rust host target')
         tools['target'] = targets[0]
-        for spec in obligations(tools, f)[2:]:
+        for spec in obligations(tools, f, native=True)[2:]:
             actor(spec, f)
         guard()
         report['coverage'] = dict(contexts=18, units=40, distinct_histories=60, Reference=240,

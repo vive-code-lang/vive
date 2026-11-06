@@ -32,7 +32,7 @@ class ControlledLaunchBarriers(unittest.TestCase):
                         elif request[:2] == ['rev-parse', '--verify']: text = h.BUILD + '\n'
                         elif request[0] in ('status', 'diff'): text = ''
                         elif request[0] == 'check-ignore': text = request[1] + '\n'
-                        elif request[0] == 'show': text = e.c.frozen_text(request[1].split(':', 1)[1])
+                        elif request[0] == 'show': text = e.c.frozen_text(request[1].split(':', 1)[1], request[1].split(':', 1)[0])
                         else: text = objects[request[1].split(':', 1)[1]] + '\n'
                         return subprocess.CompletedProcess(args, 0, text, '')
                     language_calls.append(args)
@@ -41,13 +41,13 @@ class ControlledLaunchBarriers(unittest.TestCase):
                 with (patch.object(r, 'run_process', side_effect=process),
                       patch.object(e.rt, 'git_read', side_effect=h.synthetic_git),
                       patch.object(r, 'verify_main_files') as verify_files,
-                      patch.object(r.shutil, 'which', side_effect=lambda value: '/synthetic/' + Path(value).name),
+                      patch.object(r.shutil, 'which', side_effect=lambda value: '/synthetic/python' if value == r.sys.executable else '/synthetic/' + Path(value).name),
                       patch.dict(r.os.environ, {}, clear=True), patch('sys.stderr', io.StringIO())):
                     self.assertEqual(r.main(['--artifacts', str(output), '--main-report', str(prior_file),
                         '--lake', '/synthetic/lake', '--rustc', '/synthetic/rustc',
                         '--core-tools-built-from', h.BUILD]), 1)
                     if case == 'changed-shared-object': verify_files.assert_not_called()
-                    else: verify_files.assert_called_once()
+                    else: self.assertEqual(verify_files.call_count, 1, json.loads((output / 'report.json').read_text())['error'])
                 report = json.loads((output / 'report.json').read_text())
                 self.assertEqual(report['status'], 'failed')
                 self.assertFalse(report['source_execution']); self.assertFalse(report['native_execution'])

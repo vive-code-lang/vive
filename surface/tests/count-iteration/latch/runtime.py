@@ -37,7 +37,7 @@ ENV={'ASAN_OPTIONS':'detect_leaks=1:halt_on_error=1:abort_on_error=1',
      'UBSAN_OPTIONS':'halt_on_error=1:print_stacktrace=1'}
 PASSED='passed-finite-normal-for-latch-25-inline-shared'
 FAILED='failed-finite-normal-for-latch'
-BUILD_TARGETS=['Vive','vive','nativeC','nativeRust','nativeOwn','declarations']
+BUILD_TARGETS=['Vive','vive','nativeC','nativeOwn','declarations']
 
 CALLER=r'''#include <stdbool.h>
 #include <stdint.h>

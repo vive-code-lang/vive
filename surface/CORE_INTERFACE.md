@@ -69,7 +69,7 @@ Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single sourc
 
 `Vive.Compiler.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
 
-`lake exe nativeRust export FILE PROCEDURE` admits a read-only Rust entry from that graph. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
+`lake exe nativeC bind-rust FILE OUT_DIR PROCEDURE SYMBOL` writes a checked C worker and its borrowing Rust interface. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
 
 ## Development connector
 
@@ -131,12 +131,12 @@ The implemented pilot accepts a host-owned word buffer, copies it into Core-owne
 
 Jeff's interop work targets original Rust host data without caller-visible repacking/cache rewrites, with enforced borrow/lifetime/mutation contracts and first-call costs included. Borrowed views and structured Rust rendering are separate experiments. Their implementation and measurements must be checked at their exact revisions; prepared-input controls do not meet the complete target by themselves. Surface must coordinate before overlapping that work.
 
-## Experimental direct Rust host exports
+## Rust callers of native Core
 
-The ordering port reads Rust records, slices and strings through the host schema declared in its Core source. It passes ordinary checked values through calls and uses the shared bounds decisions. The Rust target generates the required accessors as a trait with call-scoped borrows. [Direct host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
+The ordering port reads Rust records, slices and strings through the host schema declared in its Core source. It passes ordinary checked values through calls and uses the shared bounds decisions. The binding generates a trait for the host’s call-scoped projections and lends their results to the native worker. [Direct host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
 ```sh
-lake exe nativeRust export bench/defradb-ordering/host.vive ordering_host > /tmp/vive-ordering-host.rs
+lake exe nativeC bind-rust bench/defradb-ordering/host.vive /tmp/vive-ordering ordering_host vive_ordering
 ```
 
 Core admission and Rust lifetime checking cover different obligations. Host implementations supply the declared field values and keep the borrowed objects alive for the call. A general preservation theorem for arbitrary host providers remains open.
