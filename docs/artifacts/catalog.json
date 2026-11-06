@@ -300,6 +300,13 @@
       "directory": "docs/research/results",
       "bytes": 46628,
       "source_revision": "4d0822d224b2c757fa01c7802c069a17ebcd8c54"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-custody-format-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 3093035,
+      "source_revision": "412c40d96da3b80d08ce7c67c524b39d0a8a44ff"
     }
   ],
   "core-private-helpers-m5": [
