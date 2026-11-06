@@ -80,3 +80,29 @@ prospective agent/cost protocol and include teaching, schemas, envelopes, retrie
 dependencies, failures/repairs and complete verification. This draft predicts no
 ratio, token win, unique optimum, minimum 2×, native proof or deployment result.
 No shared Core files, build outputs or Rust caches were modified or created.
+
+## Admission and interface receiver
+
+`check.py` reconstructs and verifies all fifteen frozen materializations before
+any target call. It then runs fifteen compiled Core checks and twelve complete
+public declaration snapshots for valid inputs. It binds the actual existing
+`4dbeef4ffe4990f2179bae07af820f1d0b80f5a7` build receipt and records the current
+Core tree plus its reviewed documentation-only delta. It guards the committed
+receiver, inputs, tool identities and clean producing HEAD. It does not rebuild
+Core, run Reference/native clients, invoke Cargo or certify an executable seal.
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-edits/core-controls/check.py \
+  --source-revision FULL_PRODUCING_COMMIT \
+  --build-report .local/object-model-research/counted-instances-build-02/build.json \
+  --artifacts .local/object-model-research/focused-core-admission-normal-01
+```
+
+Use a fresh task directory and add `-O` for the optimized Python control. Every
+attempt records exact argv/environment and byte streams before judging success.
+The complete expected interface is hand-authored from the documented schema;
+generated Surface products supply no oracle. Refusal exit status and a nonempty
+diagnostic do not prove an intended cause: the three negative diagnostics need
+explicit causal review, and successful machine status preserves that pending
+review. First failures remain evidence. All nineteen runtime rows and fair
+static-guarantee/cost comparisons remain separate gates.
