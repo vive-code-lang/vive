@@ -5,10 +5,11 @@ descriptors from the frozen literal oracles. It reads saved process streams,
 requests, Source offers, production approval, captured objects and producer/helper
 bytes. It neither imports a compiler nor executes a worker or native query.
 
-The initial reader covers **primary 33 and FIFO 3 per mode**, plus the preserved
-zero-worker setup failure. Cache/framing and approval-fault observations have
-their own producing receivers; they are not covered by this initial offline
-reader. See [PROGRESS.json](PROGRESS.json) for qualified stages. A procedure in
+The reader and its exact-source companion cover **primary 33, FIFO 3,
+cache/framing 5 and approval-fault 5 workers plus one external comparison per
+mode**, plus the preserved zero-worker setup failure. The companion reconstructs
+the unchanged old capture, actual model/cache fixture and every approved fault
+variant without executing their code. See [PROGRESS.json](PROGRESS.json) for qualified stages. A procedure in
 this document is not a passing audit or a release-retention result.
 
 ```sh
@@ -17,7 +18,8 @@ this document is not a passing audit or a release-retention result.
 ```
 
 The corpus has `runs/primary-{normal-01,normal-02,optimized-01}` and
-`runs/io-{normal,optimized}-01`. Original absolute paths remain evidence strings;
+`runs/io-{normal,optimized}-01`, `runs/cache-framing-{normal,optimized}-01` and
+`runs/ap-{normal,optimized}-01`. Original absolute paths remain evidence strings;
 the reader never follows them. Its exact runtime check describes these recorded
 CPython 3.12.7 processes, not a requirement on future supported runtimes.
 

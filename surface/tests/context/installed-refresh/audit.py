@@ -1,14 +1,15 @@
-"""Offline primary/FIFO receipt audit; no compiler, worker or native execution.
+"""Offline installed-refresh receipt audit; no compiler, worker or native execution.
 
 The downloaded corpus uses runs/<original run name>. This reader reconstructs
 literal facts and complete dependencies without following historical live paths.
-Other refreshed-installation gates remain separate until explicitly added.
+The companion reader covers the separately frozen cache/framing and approval gates.
 """
 import argparse
 import base64
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 
 HERE = 'surface/tests/context/installed-refresh/'
 CONTRACT = 'a36bd7337cf504500730355e71ad0d234a2e6f88'
@@ -275,6 +276,7 @@ def primary(directory, mode):
     same(report['special_controls'],'not-run; FIFO/pyc/member faults/framing remain separate','primary makes false wider claim')
     oracle, bridge = oracles(directory); states = bridge['source_oracle']['expected_states']
     approval, sources = approved(directory/'installation')
+    same(report['installation'],read(directory/'installation/manifest.json'),'primary capture receipt changed')
     labels = [kind+'-'+s['id'] for kind in ('ordinary','retained') for s in states]
     labels += [r['id'] for r in packet['source_schema_profile_controls']]
     same([r['label'] for r in report['actors']], labels, 'primary actor inventory changed')
@@ -300,6 +302,7 @@ def primary(directory, mode):
         reply = read(case/'stdout.bin'); need(set(reply['loaded_members']) <= members, 'unknown loaded member')
         if index < 22:
             kind = 'ordinary' if index < 11 else 'retained'; state = states[index % 11]
+            same(row['expected'],dict(status='collected-internal-captured-bridge'),'positive expected category changed')
             same((case/'client.vive').read_bytes(),literal,'positive Source changed')
             same(request['selection'],selection(oracle,state['select']),'selected entry changed')
             same(request['source'],str(base/row['label']/'client.vive'),'Source request path changed')
@@ -346,6 +349,7 @@ def fifo(directory, mode):
     same([r['label'] for r in report['actors']], ['A11-baseline','IO01-initial-FIFO','IO02-late-FIFO'], 'FIFO actor inventory changed')
     same([report['worker_actors'],report['no_timeout_accepted']], [3,True], 'FIFO count/timeout gate changed')
     oracle, bridge = oracles(directory); approval,sources = approved(directory/'installation')
+    same(report['production'],read(directory/'installation/manifest.json'),'FIFO production receipt changed')
     literal = ('\n'.join(oracle['fixtures']['client.vive'])+'\n').encode()
     same((directory/'original-client.vive').read_bytes(),literal,'original late Source changed')
     provider = (directory/'provider.vive').read_bytes(); same(blob(provider),'aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614','FIFO provider changed')
@@ -373,6 +377,11 @@ def fifo(directory, mode):
     same(read(directory/'test-variant/profile.json'),profile,'variant profile changed more than approved worker')
     same(read(directory/'test-variant/bundle.json'),bundle,'variant bundle changed more than approved worker')
     same(variant['installation'],blob(canonical(profile,ascii=True)),'variant installation identity changed')
+    same(variant,dict(installation=blob(canonical(profile,ascii=True)),worker_blob=blob(modified),
+        worker_bytes=len(modified),base_origin=next(r for r in approval['members'] if r['module']=='surface.tools.worker'),
+        source='test-variant/worker.py',approval_blob=blob((directory/'external-test-approval.json').read_bytes()),
+        classification='approved transformed test bytes; no eff28 Git-origin claim for changed worker'),
+        'FIFO changed worker retains false origin or authority')
     marker = read(directory/'late-source/fifo-hook.json')
     same(marker,report['completed_hook'],'completed marker differs')
     same(marker,dict(stage='before-second-decode',kind='FIFO',device=report['late_fifo_after']['device'],inode=report['late_fifo_after']['inode']),'missing causal FIFO hook')
@@ -422,8 +431,14 @@ def main():
         results.append(primary(root/'runs'/('primary-'+mode+('-02' if index==0 else '-01')),index))
         results.append(fifo(root/'runs'/('io-'+mode+'-01'),index))
     fifo_inventory(root)
-    result = dict(status='passed-offline-primary-and-FIFO-receipt-audit', runs=results,
-        execution='No compiler, worker, query or native execution. Other installed-refresh gates are not covered by this reader yet.')
+    helper_path=Path(__file__).with_name('special_audit.py')
+    namespace=dict(__name__='_installed_refresh_special_audit',__file__=str(helper_path))
+    # Execute the companion's actual source, avoiding alternate import/pyc paths.
+    # This is trusted audit code, never a captured compiler or worker member.
+    exec(compile(helper_path.read_bytes(),str(helper_path),'exec',dont_inherit=True),namespace)
+    results.extend(namespace['audit_special'](root,SimpleNamespace(**globals())))
+    result = dict(status='passed-offline-installed-refresh-complete-receipt-audit', runs=results,
+        execution='No compiler, worker, query or native execution. Checks the saved primary, FIFO, cache/framing and AP gates only; no public basis or native correctness result.')
     args.output.write_text(json.dumps(result,indent=2)+'\n')
 
 
