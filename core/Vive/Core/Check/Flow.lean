@@ -1,4 +1,4 @@
-import Vive.Core.Check.Effects
+import Vive.Core.Check.SlotEffects
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
