@@ -4,9 +4,11 @@
 The original physical observer and scripted helper always return0 when close
 succeeds. Their existing receipts do not qualify a malformed success payload.
 The [36 informed boundaries](boundaries/README.md) therefore require this
-explicit new profile. Qualification is incomplete: the first attempt passes24
-direct native observations, then stops on a Reference diagnostic-name mismatch.
-Its original report and literal packet remain intact.
+explicit new profile. Its [direct qualification](../../../docs/research/results/surface-count-resource/adapter-summary.json)
+passes at `5d082c914`:65 commands,24 native observations, eight ordinary
+Reference outcomes and two exact Faults. All seven other macro selections refuse;
+all six C builds are retired. An independent read-only receipt audit agrees.
+The first attempt's diagnostic-name mismatch and original literals remain intact.
 
 The additive [fault mapping](adapter-fault-mapping.json) corrects only that
 diagnostic constraint. Reference Host key specialization names the sole callee
@@ -50,7 +52,7 @@ python3 surface/authoring/count-resource/qualify_adapters.py \
 It records source/tool provenance and every attempted command before launch,
 compares complete literal JSON at O0/O2/fatal ASan+UBSan and Reference, and
 retires only its own completed native outputs. Keep first failures. This profile
-must pass independently before any new Surface/Core boundary case is scored.
+has passed independently; the new Surface/Core client boundaries remain unrun.
 It establishes neither a language theorem nor general OS-adapter correctness.
 Both language specifications and the reviewed Core interface remain compatible:
 no source grammar, custody rule, callable ABI or admission rule changes here.

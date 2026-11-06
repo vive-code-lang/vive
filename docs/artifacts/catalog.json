@@ -95,6 +95,13 @@
       "directory": "docs/research/results",
       "bytes": 96283,
       "source_revision": "f2c12d503c467b7f7178a339af557cb8ee3baf28"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-resource-adapters-20261105.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 61438,
+      "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050"
     }
   ]
 }

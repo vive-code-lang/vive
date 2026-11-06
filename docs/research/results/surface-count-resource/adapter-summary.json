@@ -1,0 +1,49 @@
+{
+  "format": "surface-count-resource-close-payload-adapter-summary-1",
+  "status": "passed-direct-raw-leaf-controls-independently-audited",
+  "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+  "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+  "profile": "cost-close-payload-v1",
+  "coverage": {
+    "commands": 65,
+    "versions": 2,
+    "macro_refusals": 7,
+    "C_builds": 6,
+    "native": 24,
+    "provider_admissions": 8,
+    "provider_snapshots": 8,
+    "ordinary_Reference": 8,
+    "exact_Reference_Fault": 2,
+    "observations": 34,
+    "frozen_inputs": 12,
+    "physical_scripted_providers": 8,
+    "retirements": 6
+  },
+  "retired_builds": 6,
+  "recovered_allocated_bytes": 4292608,
+  "first_attempt": {
+    "source_revision": "518ec9b94",
+    "commands": 46,
+    "native_passed": 24,
+    "ordinary_Reference_passed": 2,
+    "outcome": "Stopped on source-name diagnostic expectation; actual explicit raw-close Fault uses Host-specialized private name.",
+    "retired_builds": 6,
+    "recovered_allocated_bytes": 4292608,
+    "correction": "Additive exact source-derived file/line/specialized-name mapping; original case packet and36 client answers unchanged."
+  },
+  "independent_audit": {
+    "status": "passed-read-only-receipt-audit",
+    "scope": "Read-only command/literal/Git/physical-source/snapshot/cleanup review; no target rerun.",
+    "provenance_limit": "The adapter campaign did not re-record binary stat guards before every actor. The inherited original strict-primary build record and tool identities match current physical files; this read-only audit verifies that continuity and source delta, not a cryptographic binary-to-source build proof or an independent rebuild.",
+    "retirement_limit": "Recorded retirement identities and the frozen driver guard were checked; deleted binary identities cannot be independently restatted after retirement."
+  },
+  "evidence": {
+    "catalog_group": "count-resource",
+    "asset": "surface-count-resource-adapters-20261105.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore count-resource --from release",
+    "download_verification": "Complete archive and all12memberbytes match; four gzip/JSON receipts read successfully.",
+    "includes": "Preserved first failure, passing receipt, independent audit, first manual Core admission and eight captured scripted providers."
+  },
+  "limits": "Direct adapter probes only. Original observers/helpers unchanged. No Source/manual comparison client was executed, no36boundary qualification, source/token count, static-nominal equivalence, general resource guarantee, native theorem, speed, size or whole-agent result."
+}

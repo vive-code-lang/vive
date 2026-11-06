@@ -56,8 +56,27 @@ the long suite for editorial changes. No execution hold remains.
 
 ## Next work
 
-Finish paired evidence/readers and publication, then qualify a compact handwritten
-Core control before counting the complete owner/count source task. Preserve both
+Paired evidence/readers are complete locally at `e76c571a8`; ordinary GitHub
+pushes currently fail with `commit_refs_rules`, leaving main at `98831c906`.
+A verified private-release Git bundle preserves the completed checkpoint and
+its original commits; it is not a published-main claim. Preserve the pending
+push receipt and retry ordinary publication without changing rules or history.
+
+The independently reviewed [handwritten Core control](authoring/count-resource/CONTROL.md)
+passes actual admission and declaration snapshots at `0f0169443`. The
+[36 informed boundaries](authoring/count-resource/boundaries/README.md) are
+frozen; no new client behavior or token result is claimed. The separate
+[close-payload adapter](authoring/count-resource/ADAPTERS.md) now passes its
+direct qualification at `5d082c914`:65 commands,24 native and eight ordinary
+Reference observations, two exact Faults and seven refused ABI selections.
+Its first diagnostic-name mismatch is preserved separately. Source review
+maps the raw-close Fault through Reference Host specialization, retaining the
+exact source line rather than accepting an arbitrary diagnostic. All12 owned
+C products from both attempts are retired. Independent receipt review passes;
+the immutable private release archive and all12 downloaded members are verified.
+See the [compact summary](../docs/research/results/surface-count-resource/adapter-summary.json).
+
+Then qualify the control before counting the complete owner/count source task. Preserve both
 `run` and `early` and all twenty original legacy histories. Keep a fully guarded
 word-protocol diagnostic distinct from matched static nominal/refinement guarantees
 and the held-out source/whole-agent minimum 2× gate. Use actual equal setup,

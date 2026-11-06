@@ -324,3 +324,18 @@
 /surface-count-resource/normal-tools-runtime.json.gz
 /surface-count-resource/normal-tools-audit.json.gz
 # end
+
+# evidence-2026-11-05/surface-count-resource-adapters-20261105.tar.gz
+/surface-count-resource/adapter-audit.json.gz
+/surface-count-resource/adapter-first-failure.json.gz
+/surface-count-resource/adapter-runtime.json.gz
+/surface-count-resource/adapter-scripted/cost-close-payload-v1-close-refusal64.vive
+/surface-count-resource/adapter-scripted/cost-close-payload-v1-close-success0.vive
+/surface-count-resource/adapter-scripted/cost-close-payload-v1-close-success1.vive
+/surface-count-resource/adapter-scripted/cost-close-payload-v1-open-refusal64.vive
+/surface-count-resource/adapter-scripted/legacy-close-refusal64.vive
+/surface-count-resource/adapter-scripted/legacy-close-success0.vive
+/surface-count-resource/adapter-scripted/legacy-close-success1.vive
+/surface-count-resource/adapter-scripted/legacy-open-refusal64.vive
+/surface-count-resource/manual-Core-first-admission.json.gz
+# end

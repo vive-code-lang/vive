@@ -96,5 +96,12 @@
     "status": "authored-informed-unrun-adapter-qualification-pending",
     "overlap": "Two Count high-bit vectors repeat the earlier transport supplement; not36 novel independent histories."
   },
-  "counts": null
+  "counts": null,
+  "adapter_qualification": {
+    "profile": "cost-close-payload-v1",
+    "status": "passed-direct-controls-independently-audited",
+    "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+    "summary": "docs/research/results/surface-count-resource/adapter-summary.json",
+    "client_behavior": "unrun"
+  }
 }

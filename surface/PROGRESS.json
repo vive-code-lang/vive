@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "bounded-owner-count-finite-qualification-complete",
-    "summary": "The bounded R1 original75/45 replay and separately informed aliases, immediate guards, admitted counterfeits and normal editor/context/freshness checks pass at their recorded pins. Both specs/HTML and the shared manifest record the finite evidence without a contract or Core-review change. All temporary native outputs are retired. The next study qualifies compact handwritten Core before complete-source accounting; broad language and whole-agent gates remain open.",
+    "status": "compact-owner-count-Core-admitted-full-behavior-gate-next",
+    "summary": "R1 finite qualification and paired readers are complete locally at e76c571a8. Main remains98831c906 because ordinary GitHub pushes fail commit_refs_rules; verified private release Git bundle preserves e76. The independently authored two-export Core candidate passes actual admission/declarations.36 additive informed boundary literals are frozen. Separate close-payload adapter qualification now passes65 commands and34 direct observations after a source-derived diagnostic mapping correction; complete client behavior and counts remain unrun.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,13 +514,13 @@
       "docs/spec/"
     ],
     "next": [
-      "Freeze and independently review the compact two-export/20-history Core word-protocol control and additional boundary literals before real admission. Preserve any first errors and explicit static nominal/refinement differences.",
-      "Qualify actual Source/Core/Reference/native behavior and complete source/setup inventories before token counting; retain stronger eligible controls on both sides.",
-      "Measure actual context/repair costs on declared tasks. Keep the held-out minimum2x source/whole-agent, R2, broad resource/concurrency, native-refinement and performance/size gates separate."
+      "Qualify actual full Source/manual-Core behavior and new custody/privacy/wrong-policy controls before any source count; direct adapter qualification is complete.",
+      "Qualify original20 plus new36 actual Source/Core/Reference/native behavior, custody/privacy, grants and typed ABI before complete source/setup accounting. Keep static nominal/refinement differences explicit.",
+      "Retry ordinary main publication and verify the mandatory board receipt; preserve the current private release bundle handoff and failed-push ledger. Continue stronger source/whole-agent, R2, broad resources/concurrency, native-refinement and performance/size gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
+    "published_checkpoint": "98831c90660b0cf57942d5839c30ec1a5d99847e",
     "reader_validation": {
       "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
       "paired_spec_layouts": 16,
@@ -529,6 +529,31 @@
       "local_links": 90253,
       "scope": "Chromium paired reader/motion/offline/keyboard flows and four current/recovery/cost/editor guides at light/dark375/768/1440; static paths and selected contrast.",
       "limits": "Not a complete accessibility or cross-engine audit."
+    },
+    "manual_Core_control": {
+      "candidate_revision": "0f0169443",
+      "path": "surface/authoring/count-resource/control.vive",
+      "admission": "passed-actual-check-and-declaration-snapshot",
+      "Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "behavior": "unrun",
+      "counts": "unrun"
+    },
+    "cost_adapter": {
+      "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "status": "direct-raw-leaf-qualification-passed-independent-audit-and-release-verified",
+      "native_observations_passed": 24,
+      "Reference_ordinary_observations_passed": 8,
+      "retired_native_builds": 6,
+      "allocated_bytes_reclaimed": 4292608,
+      "raw_evidence": "docs/research/results/surface-count-resource/adapter-summary.json",
+      "commands": 65,
+      "Reference_exact_faults_passed": 2,
+      "rejected_ABI_macro_combinations": 7,
+      "first_attempt": "Preserved46-command report; intended explicit Fault used a Host-specialized private name, while the original diagnostic expectation required the source name. No ordinary behavior answer changed.",
+      "attempts": 2,
+      "total_retired_builds": 12,
+      "total_allocated_bytes_reclaimed": 8585216,
+      "evidence_asset": "surface-count-resource-adapters-20261105.tar.gz"
     }
   },
   "history": {
