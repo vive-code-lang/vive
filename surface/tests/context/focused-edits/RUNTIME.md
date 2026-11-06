@@ -49,3 +49,19 @@ rejected-edit preservation remain a later gate. Some traps share traces and do
 not prove an internal trap site. Core's nominal/refinement/exact-owner static gaps
 remain explicit. No public fact basis/edit authority, minimum 2× whole-agent
 result, native theorem or speed/size claim follows from this finite campaign.
+
+`admission.py` separately preflights the twelve exact Source versions and three
+frozen invalid neighbors through the ordinary CLI. It requires a coherent actual
+build receipt and compiled provider queries, guards the producing HEAD/tools and
+retains raw streams. This is not the captured-source execution seal or generated
+client admission. No runtime observations are counted by this preflight.
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-edits/admission.py \
+  --source-revision FULL_PRODUCING_COMMIT \
+  --build-report .local/object-model-research/focused-integrated-build-01/build.json \
+  --output .local/object-model-research/focused-Source-admission-normal-01
+```
+
+The optimized control adds `-O` and a separate fresh output directory. A timeout,
+build failure or tool error is failure, rather than an intended Source refusal.
