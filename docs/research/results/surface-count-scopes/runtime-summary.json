@@ -1,0 +1,69 @@
+{
+  "format": "surface-count-scopes-runtime-summary-1",
+  "status": "passed-finite-primary39-Source-Core-Reference-native-and-saved-audit",
+  "source_revision": "43280c3cd7f2365d56f9e556325044cfa90bf0c2",
+  "actual_core_tools_built_from": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+  "saved_auditor_revision": "fb7cb7a8a9773d78beed2bf56d29742fbf57552f",
+  "semantic_revisions": {
+    "original34": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+    "additive5": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+    "provider_prerequisites": "d36702a1ae9e5620c516fc8e87aa2e2b0776ca2d"
+  },
+  "histories": {"original_reader": 31, "original_lease": 3, "additive": 5, "total": 39},
+  "coverage": {
+    "actors": 1358,
+    "source_checks": 18,
+    "full_apis": 18,
+    "fresh_exports": 48,
+    "core_checks": 178,
+    "declaration_snapshots": 178,
+    "reference_batches": 112,
+    "reference_observations": 156,
+    "native_exports": 48,
+    "grant_denials": 144,
+    "native_builds": 144,
+    "native_observations": 468,
+    "binaries_retired": 144,
+    "remaining_outputs": 0,
+    "allocated_bytes_reclaimed": 103624704
+  },
+  "profiles": {
+    "policies": ["keep", "replace"],
+    "call_requests": ["inline", "shared"],
+    "native": ["O0", "O2", "fatal ASan+UBSan"],
+    "multiplication": "Policies, call requests and native profiles do not create additional independent histories or imply independent compiler implementations."
+  },
+  "observations": [
+    "Ordinary error zero remains distinct from success and from a modeled trap.",
+    "Selected ordinary payload guards, discarded trap-cleanup payloads and consumed terminal outcomes preserve the frozen policy literals.",
+    "Native raw records retain all three observer words, Result2 publication, sentinels, exact physical FILE/token identity, event order, counters and finalization count.",
+    "Scripted Reference providers change only qualified raw leaves; clients change only their provider import reversibly. Scripted state is not physical identity.",
+    "Each export denies missing, Source-path and generated-Core-path grants; only the actual declaring provider authorizes its leaves.",
+    "Inline val markers and shared explicit private scalar snapshots retain their distinct metadata and mechanisms."
+  ],
+  "audit": {
+    "reader": "surface/tests/resources/count-iteration/scopes/audit.py",
+    "controls": "surface/tests/resources/count-iteration/scopes/audit_controls.py",
+    "status": "passed-original-and-restored-trees",
+    "corruption_groups": 13,
+    "modes": ["normal Python", "optimized Python"],
+    "retained_artifacts_checked": 300,
+    "trust": "Reconstructs pinned plans, literals, source closures, ABI, payload maps, grants, prerequisites and retirement. Consistency does not authenticate recorded process history or prove native correctness."
+  },
+  "evidence": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-count-scopes-runtime-20261106.tar.gz",
+    "restore": "python3 scripts/artifacts.py restore count-scopes --from release",
+    "receipt": "runtime-primary/artifacts/report.json",
+    "members": 311,
+    "member_bytes": 13201911,
+    "archive_bytes": 1038615,
+    "verification": "Downloaded archive and all member bytes/modes match retained originals. The restored completed tree passes the saved reader normally and under optimized Python."
+  },
+  "limits": [
+    "Actual tools remain b985; the reviewed producing-source delta contains paired spec documents and pinned host-text regression fixtures, not a rebuilt later Core claim.",
+    "Normal editor/context/freshness and the one informed edited-client runtime follow-through have separate receipts and producing pins.",
+    "No acquisition inside active loops, broader imported/public owners, async/SSH-dependent duties, new mapper or count-tail-sharing feature follows.",
+    "No native theorem, minimum-2x whole-agent result, runtime speed or deployment-size advantage is established."
+  ]
+}

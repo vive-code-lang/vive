@@ -173,6 +173,13 @@
       "directory": "docs/research/results",
       "bytes": 5455292,
       "source_revision": "b6e01ce1d701299133dc57669adfc98a109111c7"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-scopes-runtime-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 13201911,
+      "source_revision": "43280c3cd7f2365d56f9e556325044cfa90bf0c2"
     }
   ]
 }
