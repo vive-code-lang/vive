@@ -2,6 +2,8 @@
 
 The comparison uses the Rust emitter at [the prior revision](https://github.com/vive-code-lang/vive/commit/8d184e640904e95af4803477198ef1a2f0d9a2ce) and the [integrated native binding](https://github.com/vive-code-lang/vive/commit/ecc7f8a2213162ea53d84553595a6bb1568e8e24). Both ports use the same [DefraDB revision](https://github.com/sourcenetwork/defradb.rs/commit/76e33a06a85d4e5108a59f2aac92070df70e51de). The new byte ports take the input slice directly. The ordering port lends its actual Rust records and strings through named accessors. All 26 Rust interfaces and all 26 optimized C objects matched byte-for-byte after the final cleanup on each architecture.
 
+The [borrowed ordering follow-up](projections/README.md) measures field projections and the public planner with LTO disabled on both architectures.
+
 ## Runtime
 
 Each cell is median time per call or complete plan. Lower is faster. The byte and LIMIT rows run without LTO. The 16-field record rows use the concrete host binding. The short-text setting applies except where the row says general text.

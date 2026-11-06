@@ -454,5 +454,14 @@
       "source_revision": "a23270bcf3a4229693d4049a272fd094470c0acc",
       "source_revision_scope": "Standard restore byte/mode verification and saved-record inspector, including its first bytes-comparison failure and corrected pass. No worker/query/native replay."
     }
+  ],
+  "core-rust-projections": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-rust-projections-309-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-rust-bindings/projections",
+      "bytes": 111335,
+      "source_revision": "e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5"
+    }
   ]
 }
