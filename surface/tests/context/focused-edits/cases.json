@@ -87,7 +87,7 @@
     },
     {
       "id": "E05-retained-helper-error-zero", "selected_from": "A11", "entry_to_edit": "relay",
-      "prepare": [{"line": 32, "old": "            total = total + Total(v);", "new": "            match relay(h) { Ok(n) => { total = total + n; } Err(e) => { match close_reader(h) { Ok(_) => { return Err(e); } Err(c) => { return Err(c); } } }"}],
+      "prepare": [{"line": 32, "old": "            total = total + Total(v);", "new": "            match relay(h) { Ok(n) => { total = total + n; } Err(e) => { match close_reader(h) { Ok(_) => { return Err(e); } Err(c) => { return Err(c); } } } }"}],
       "selection_before": {"function": 5, "function_span": [51,1,51,6], "statement": 0, "head_span": [52,3,52,9], "kind": "return"},
       "selection_after": {"function": 5, "function_span": [51,1,51,6], "statement": 0, "head_span": [52,3,52,9], "kind": "return"},
       "custody_at_selection": {"live": ["relay.owner"], "loop": null, "function_return_requires": ["relay.owner"], "trap_action": "retain-to-caller", "trap_authority": "retained-input"},

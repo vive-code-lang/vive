@@ -1,5 +1,13 @@
 # Focused edits with independently expected behavior — proposal, unrun
 
+Root's first ordinary Source preflight at `9034be50e` accepted the first eight
+valid versions and two intended refusals, then rejected prepared E05 before
+runtime: line32 was missing the final `}` of `match relay(h)`. The explicit
+post-feedback correction appends that single brace, retaining all 53 lines,
+nineteen expected histories, controls, selections and Core counterparts. Preserve
+original packet `46f73cb9f` and its failed receipt; corrected inputs need their
+own fresh qualification. No compiler acceptance rule changes.
+
 Root integrates and owns execution/publication. This packet was authored from
 Source, maintained contracts and frozen literal observers; no compiler imports,
 queries, tests, builds or client executions were performed. Freeze/review it
