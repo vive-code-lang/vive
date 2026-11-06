@@ -510,5 +510,14 @@
       "source_revision": "b204a11ff2adc376070204861ae0463a942cfa23",
       "source_revision_scope": "Standard restore byte/mode verification and bounded saved-record inspector including first set-serialization failure, correction and source-review limitations. No targets replayed."
     }
+  ],
+  "core-postgres-having-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-postgres-having-replay-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 92729,
+      "source_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e"
+    }
   ]
 }

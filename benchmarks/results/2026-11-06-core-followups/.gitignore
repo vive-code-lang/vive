@@ -195,3 +195,33 @@
 /checks/units/singleton-zero-domain-while-run-shared/observer.rs
 /checks/units/singleton-zero-domain-while-run-shared/vive_unit.c
 # end
+# evidence-2026-11-05/core-postgres-having-replay-20261106.tar.gz
+/postgres-replay/splitter-6322.json
+/postgres-replay/splitter-7112026.json
+/postgres-replay/encoder-6322.json
+/postgres-replay/encoder-7112026.json
+/postgres-replay/sql-6322.json
+/postgres-replay/sql-7112026.json
+/postgres-replay/placed-6322.json
+/postgres-replay/placed-7112026.json
+/postgres-replay/placements.json
+/postgres-replay/split-grade.json
+/postgres-replay/pg.py
+/postgres-replay/report181.py
+/postgres-replay/toolchain181.txt
+/postgres-replay/frozen.rs
+/postgres-replay/core-license
+/postgres-replay/core-notice
+/postgres-replay/product-c/vive_having.c
+/postgres-replay/product-c/vive_having.rs
+/postgres-replay/exports/after-selected-scan.rs
+/postgres-replay/exports/after.rs
+/postgres-replay/exports/current.rs
+/postgres-replay/exports/selected-after-scan.rs
+/postgres-replay/exports/selected.rs
+/postgres-replay/hot/after-entry.asm
+/postgres-replay/hot/current-entry.asm
+/postgres-replay/hot/current-worker.asm
+/postgres-replay/hot/selected-entry.asm
+/postgres-replay/hot/selected-worker.asm
+# end
