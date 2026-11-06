@@ -1,0 +1,19 @@
+module r2_policy_selection;
+domain Count = 0..1;
+domain Work = 0..2;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+pub policy(work:Work) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  for i in 0..Count(1) {
+    if work == 1 { return Err(0); }
+    if work == 2 { return Err(7); }
+  }
+  done := close_reader(h)?;
+  return Ok(5);
+}

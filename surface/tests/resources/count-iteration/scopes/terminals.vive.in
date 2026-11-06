@@ -1,0 +1,46 @@
+module r2_terminal_identity;
+domain Count = 0..3;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+pub after_close(limit:Count,value:Byte) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  for i in 0..limit {
+    done := close_reader(h)?;
+    return Ok(Total(Small(value)));
+  }
+  checked := Small(value);
+  done := close_reader(h)?;
+  return Ok(Total(checked));
+}
+pub shadow(limit:Count) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  total:Total := 0;
+  for i in 0..limit {
+    total:Total := 7;
+    done := close_reader(h)?;
+    return Ok(total);
+  }
+  done := close_reader(h)?;
+  return Ok(total);
+}
+pub nested(limit:Count) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  total:Total := 0;
+  for outer in 0..limit {
+    for inner in 0..limit {
+      done := close_reader(h)?;
+      return Ok(total);
+    }
+    total = 1;
+    break;
+  }
+  done := close_reader(h)?;
+  return Ok(total);
+}

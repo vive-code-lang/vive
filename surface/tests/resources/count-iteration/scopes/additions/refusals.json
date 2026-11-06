@@ -1,0 +1,18 @@
+{
+  "format": "owner-count-r2-unused-marker-refusals-1",
+  "status": "authored-unrun-before-R2-implementation",
+  "author": "Shahzad/Codex-R2-Additional-Oracles",
+  "template_expansion":"Replace only @POLICY@ with keep or replace; each file remains a separate complete standalone module.",
+  "provider":{"path":"surface/tests/resources/count-iteration/preserved/provider.vive","revision":"7a9aa1b858579e54110695b1252e3bf868365551"},
+  "cases":[
+    {"id":"U01-unused-marker-count-zero","source":"unused-marker-zero.vive.in","endpoint":"Count(0)","entry":"run","inputs":[],"code":"S_SCOPE","diagnostic_anchor":"using @POLICY@ unused := open_reader();","future_marker_span":{"line":12,"column":5},"reason":"Scope/acquisition is inside active count even when known zero; body must be checked."},
+    {"id":"U02-unused-marker-count-positive","source":"unused-marker-positive.vive.in","endpoint":"Count(1)","entry":"run","inputs":[],"code":"S_SCOPE","diagnostic_anchor":"using @POLICY@ unused := open_reader();","future_marker_span":{"line":12,"column":5},"reason":"Unused marker cannot survive planning or be silently erased by ordinary statement walkers."},
+    {"id":"U03-unused-helper-marker-count","source":"unused-helper-marker.vive.in","endpoint":"Count(1) in unused_helper","entry":"run","inputs":[],"code":"S_SCOPE","diagnostic_anchor":"using @POLICY@ unused := open_reader();","future_marker_span":{"line":12,"column":5},"diagnostic_function":"unused_helper","reason":"The loaded unused helper is checked even though public run neither calls it nor directly contains count/marker."}
+  ],
+  "required_refusal_observations":{"status":"rejected","process_returncode":2,"diagnostic_at_marker":true,"traceback":false,"Source_unchanged":true,"output_absent":true,"map_absent":true,"Reference_attempted":false,"native_attempted":false},
+  "causal_design":"The introduced owner is never referenced after its marker and no close is called in these bodies. The only close_reader occurrences are the required selected-finalizer declaration/prototype. Silent marker erasure would avoid a later unknown-name use, so a name error cannot stand in for the intended marker-location rejection.",
+  "scope_limits":"No acquisition or initial scope inside an active loop is admitted, including Count0 or an empty entry-owner tuple. Existing balanced/transitive acquisition prohibitions are unchanged.",
+  "rules":["S-ITER-001","S-ITER-002","S-OWNER-012"],
+  "execution":{"Source":false,"Core":false,"Reference":false,"native":false,"tests":false},
+  "limits":"Three static refusal neighbors, each policy; zero application runtime observations. Current blanket S_SCOPE and later exact marker-location refusal are separate receipts, not evidence already collected."
+}

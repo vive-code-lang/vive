@@ -1,0 +1,29 @@
+module r2_retained_worker;
+domain Count = 0..3;
+domain Mode = 0..5;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+scan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {
+  total:Total := 0;
+  for i in 0..limit {
+    if mode == 5 { checked := Small(value); }
+    v := read_reader(h)?;
+    total = total + Total(v);
+    if mode == 4 && i == 1 { return Ok(total); }
+  }
+  return Ok(total);
+}
+pub via_worker(limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  total := scan(h,limit,mode,value)?;
+  done := close_reader(h)?;
+  return Ok(total);
+}

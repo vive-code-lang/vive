@@ -1,0 +1,15 @@
+module r2_unused_marker_positive;
+domain Count = 0..1;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+pub run() -> Result[Total,Code] {
+  for i in 0..Count(1) {
+    using @POLICY@ unused := open_reader();
+  }
+  return Ok(0);
+}

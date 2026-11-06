@@ -1,0 +1,24 @@
+module r2_lease_scope;
+domain Count = 0..3;
+domain Mode = 0..2;
+domain Byte = 0..63;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Lease using release_lease;
+acquire_lease() -> Result[Lease,Code];
+pulse_lease(edit lease:Lease) -> Result[Byte,Code];
+release_lease(take lease:Lease) -> Result[Done,Code];
+
+pub run(limit:Count,mode:Mode) -> Result[Total,Code] {
+  using @POLICY@ lease := acquire_lease();
+  total:Total := 0;
+  for tick in 0..limit {
+    if mode == 1 && tick == 0 { continue; }
+    v := pulse_lease(lease)?;
+    total = total + Total(v);
+    if mode == 2 { break; }
+  }
+  done := release_lease(lease)?;
+  return Ok(total);
+}
