@@ -30,9 +30,13 @@ def changed_installation(installed, original_metadata, directory, module, transf
     row['source_b64'] = base64.b64encode(modified).decode('ascii')
     metadata = deepcopy(original_metadata)
     metadata['installation'] = blob(canonical(profile))
-    next(r for r in metadata['members'] if r['module'] == module)['blob'] = approved
+    changed = next(r for r in metadata['members'] if r['module'] == module)
+    changed['original_origin'] = dict(git=changed.pop('git'), physical=changed.pop('physical'),
+                                      blob=changed['blob'])
+    changed.update(blob=approved, variant_source='changed-member.py')
+    metadata['original_capture_revision'] = metadata.pop('producing_revision')
     metadata['change'] = dict(module=module, original_blob=blob(raw), approved_blob=approved,
-                              classification='trusted separately approved test member')
+        classification='trusted separately approved test member; transform is receiver at report.source_revision')
     require(metadata['installation'] != original_metadata['installation'], 'unchanged installation')
     directory.mkdir(); write(directory / 'profile.json', profile); write(directory / 'bundle.json', bundle)
     write(directory / 'manifest.json', metadata); (directory / 'changed-member.py').write_bytes(modified)
