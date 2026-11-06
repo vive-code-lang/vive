@@ -33,3 +33,8 @@ Use `git show feb22521a046de653af2b40b07ae99c2afac737b:surface/PROGRESS.json` or
 compiler, component and Core-intake records removed from current active context.
 `history.additional_snapshots` lists their exact retired field names. The new
 compact summaries preserve subsequent Source repair and runtime qualifications.
+
+The editor/facts-preparation checkpoint is retained at `b204a11ff2adc376070204861ae0463a942cfa23`.
+It preserves detailed runtime, REAL, corruption and editor fields replaced by
+current compact result links. The subsequent facts result has its own summary
+and release inventory; these historical snapshots are never relabeled as fresh runs.

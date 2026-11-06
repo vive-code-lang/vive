@@ -1608,3 +1608,17 @@ whole-agent gate or full deployment parity. An optional value-result ABI trial
 belongs after compatibility controls, including preserved pointer sentinels and
 the value carrier's zero-on-false behavior; it must not silently replace the
 current Surface host convention.
+
+### Qualified facts and the next complete-task slice
+
+The [facts/edit result](../docs/research/results/surface-custody-context/focused-facts-edit-summary.json)
+now qualifies the twelve manual observations around six actual edits in both
+Python modes. Keep historical receipts, current observations and edit preconditions
+distinct; no public facts authority or static Core parity follows.
+
+Next follow [complete maintenance costs](authoring/resources/focused-maintenance.md):
+cheap complete-closure recount first, then a small arbitrary-candidate E05 grader
+and separately frozen full/focused provider-metered development sessions. Reuse
+the completed behavior/editor/delivery gates rather than repeating their campaigns.
+Keep all teaching, context, failures and repairs, and improve the dominant measured
+cost. This is S2/S3 development evidence; broad held-out acceptance remains open.

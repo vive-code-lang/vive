@@ -1,5 +1,10 @@
 # Focused facts/edit integration receiver — qualification contract
 
+**Execution checkpoint:** both modes pass at `b204a11ff`. See the
+[bounded result and evidence limits](../../../../../docs/research/results/surface-custody-context/focused-facts-edit-summary.json).
+The prospective wording below records the pre-run contract; current actual Core
+build approval is `e4d45d7eb` / `ab2abe195`, not the earlier63560 or c64 build.
+
 Root reviews/promotes `check.py` to
 `surface/tests/context/focused-edits/facts/check.py`. It follows independently
 frozen **6cd9775ee** INTEGRATION.md and all12 complete **b10c8283c** manual
