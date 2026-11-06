@@ -1,0 +1,97 @@
+{
+  "schema": "focused-edited-editor-summary/1",
+  "status": "passed-six-actual-editor-transactions-and-verified-retention",
+  "receiver_original": "5781e5c3a0ecf13666b128d398afd0994177490f",
+  "receiver_correction": "9a2c55b5521ae3dae9521ac679112e9b575ba330",
+  "normal_source": "9a2c55b5521ae3dae9521ac679112e9b575ba330",
+  "optimized_source": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+  "Core_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
+  "Core_tree": "f25b8ddd32e7e835a79a28dd756f4694e100454e",
+  "Source_packet": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
+  "runtime_plan": "883c45a7edcd1c9130f96296528a78725d10c8a4",
+  "runtime_prerequisite": {
+    "producer": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
+    "mode": "normal",
+    "approval": "Exact report Git blob selected by Root outside client requests after original/restored independent audit. Both editor modes reuse this explicitly historical prerequisite.",
+    "relation": "All six published after Source files equal the frozen runtime inputs; no fresh runtime execution from editor workspaces."
+  },
+  "per_Python_mode": {
+    "outer_CLI_actors": 74,
+    "completed_steps": 76,
+    "host_mutations": 2,
+    "inspect": 20,
+    "apply": 12,
+    "API": 26,
+    "structured_context": 16,
+    "accepted_edits": 6,
+    "invalid_body_preservations": 3,
+    "stale_revision_preservations": 3,
+    "prior_product_copies": 54,
+    "runtime_observations": 0,
+    "captured_facts": 0
+  },
+  "first_failure": {
+    "source": "5781e5c3a0ecf13666b128d398afd0994177490f",
+    "attempted_actors": 4,
+    "validated_actors": 3,
+    "accepted_edits": 0,
+    "stage": "E01-shadow-scalar-repair-context-before",
+    "cause": "Receiver expected ten linked-module source/module_public fields on standalone function contexts. Graph returns plain Checked for this profile; context adds those fields only for linked function_sources.",
+    "repair": "Remove only the invented receiver fields, preserving strict complete records, Source fixtures, custody oracle and behavior literals. Remaining original actors and original optimized mode unrun; original streams retained."
+  },
+  "retention": {
+    "group": "focused-editor",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-focused-editor-20261106.tar.gz",
+    "files": 644,
+    "bytes": 37324950,
+    "archive_bytes": 1942054,
+    "restore": "python3 scripts/artifacts.py restore focused-editor --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "verification": {
+      "status": "passed-standard-restored-editor-bytes-streams-and-physical-transactions",
+      "files": 644,
+      "bytes": 37324950,
+      "runs": [
+        {
+          "run": "focused-edited-editor-normal-01",
+          "status": "failed-focused-editor",
+          "actors": 4,
+          "completed_steps": 3,
+          "accepted": 0,
+          "invalid": 0,
+          "stale": 0,
+          "host_mutations": 0
+        },
+        {
+          "run": "focused-edited-editor-normal-02",
+          "status": "passed-focused-six-editor-transactions-only",
+          "actors": 74,
+          "completed_steps": 76,
+          "accepted": 6,
+          "invalid": 3,
+          "stale": 3,
+          "host_mutations": 2
+        },
+        {
+          "run": "focused-edited-editor-optimized-01",
+          "status": "passed-focused-six-editor-transactions-only",
+          "actors": 74,
+          "completed_steps": 76,
+          "accepted": 6,
+          "invalid": 3,
+          "stale": 3,
+          "host_mutations": 2
+        }
+      ],
+      "limits": "Saved-record inspection only; no compiler/editor/query/native replay or independent native theorem. Historical inode/time observations are compared within transactions, not against restored inodes."
+    }
+  },
+  "limits": [
+    "Six informed ordinary body edits plus exact invalid/stale controls; not general editor atomicity, concurrent writers, FIFO/deadline safety or universal power-loss guarantees.",
+    "Source bytes/mode/identity and all prior products are preserved on refusals; accepted publication expects fsync-completed. Post-replace uncertainty is not rollback.",
+    "Ordinary checkout imports and nested locked Lake dependency work are trusted; counts are outer actors, not every OS subprocess. Actual tool objects guarded initially/finally.",
+    "Existing Source-only context and combined Source/provider editor revisions retain their boundaries; no capture installation or receipt hash becomes an edit precondition.",
+    "No fresh captured facts, public facts/default/edit authority, client Core admission/native replay, static parity, performance/size or minimum2x whole-agent result."
+  ]
+}

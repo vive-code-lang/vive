@@ -454,5 +454,15 @@
       "source_revision": "a23270bcf3a4229693d4049a272fd094470c0acc",
       "source_revision_scope": "Standard restore byte/mode verification and saved-record inspector, including its first bytes-comparison failure and corrected pass. No worker/query/native replay."
     }
+  ],
+  "focused-editor": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-editor-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-editor",
+      "bytes": 37324950,
+      "source_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+      "source_revision_scope": "Original four-actor pre-edit context expectation failure at5781; corrected normal9a2 and optimized6cd editor campaigns each74 actors/76 steps. No captured facts/native replay; exact qualified runtime inputs are reused historically."
+    }
   ]
 }
