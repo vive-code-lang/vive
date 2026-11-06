@@ -1,0 +1,186 @@
+{
+  "schema": "vive-captured-checker-inventory/1",
+  "status": "proposed-unqualified",
+  "namespaces": [
+    "surface",
+    "surface.tools"
+  ],
+  "members": [
+    {
+      "module": "surface.compiler",
+      "path": "surface/compiler/__init__.py",
+      "package": true
+    },
+    {
+      "module": "surface.compiler.authored_sites",
+      "path": "surface/compiler/authored_sites.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.byte_calls",
+      "path": "surface/compiler/byte_calls.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.checking",
+      "path": "surface/compiler/checking.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.core_calls",
+      "path": "surface/compiler/core_calls.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.core_instances",
+      "path": "surface/compiler/core_instances.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.count_iteration",
+      "path": "surface/compiler/count_iteration.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.custody_facts",
+      "path": "surface/compiler/custody_facts.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.declarations",
+      "path": "surface/compiler/declarations.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.failure_scopes",
+      "path": "surface/compiler/failure_scopes.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.host_schemas",
+      "path": "surface/compiler/host_schemas.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.host_views",
+      "path": "surface/compiler/host_views.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.inference",
+      "path": "surface/compiler/inference.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.model",
+      "path": "surface/compiler/model.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.modules",
+      "path": "surface/compiler/modules.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_bodies",
+      "path": "surface/compiler/operation_bodies.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_body_units",
+      "path": "surface/compiler/operation_body_units.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_branches",
+      "path": "surface/compiler/operation_branches.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_calls",
+      "path": "surface/compiler/operation_calls.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_emission",
+      "path": "surface/compiler/operation_emission.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_forwarding",
+      "path": "surface/compiler/operation_forwarding.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_lexical_source",
+      "path": "surface/compiler/operation_lexical_source.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_lexical_units",
+      "path": "surface/compiler/operation_lexical_units.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_literals",
+      "path": "surface/compiler/operation_literals.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_source",
+      "path": "surface/compiler/operation_source.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_trees",
+      "path": "surface/compiler/operation_trees.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.operation_units",
+      "path": "surface/compiler/operation_units.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.ownership",
+      "path": "surface/compiler/ownership.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.parser",
+      "path": "surface/compiler/parser.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.pattern_bindings",
+      "path": "surface/compiler/pattern_bindings.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.profiles",
+      "path": "surface/compiler/profiles.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.projection_catalog",
+      "path": "surface/compiler/projection_catalog.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.readonly_views",
+      "path": "surface/compiler/readonly_views.py",
+      "package": false
+    },
+    {
+      "module": "surface.compiler.terminal_tails",
+      "path": "surface/compiler/terminal_tails.py",
+      "package": false
+    }
+  ],
+  "exclusions": [
+    "Source/Core emission",
+    "editing and public context tools",
+    "query execution and build seals"
+  ],
+  "note": "Source-derived closure, not an observed minimum. Loader/bootstrap/adapters must be counted separately."
+}

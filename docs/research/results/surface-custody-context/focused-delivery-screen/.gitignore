@@ -1,0 +1,37 @@
+# evidence-2026-11-05/surface-focused-delivery-screen-20261106.tar.gz
+/raw/notices/LICENSE
+/raw/notices/NOTICE
+/raw/qualification/normal.stderr
+/raw/qualification/normal.stdout
+/raw/qualification/optimized.stderr
+/raw/qualification/optimized.stdout
+/raw/qualification/runs.json
+/raw/runs/normal/audit/audit.py
+/raw/runs/normal/audit/special_audit.py
+/raw/runs/normal/audit-after/result.json
+/raw/runs/normal/audit-after/stderr.bin
+/raw/runs/normal/audit-after/stdout.bin
+/raw/runs/normal/audit-before/result.json
+/raw/runs/normal/audit-before/stderr.bin
+/raw/runs/normal/audit-before/stdout.bin
+/raw/runs/normal/report.json
+/raw/runs/normal/used-source/8edc22f42117fcf1f9dff8044098495a9385a407/surface/tests/context/installed-refresh/audit.py
+/raw/runs/normal/used-source/8edc22f42117fcf1f9dff8044098495a9385a407/surface/tests/context/installed-refresh/special_audit.py
+/raw/runs/normal/used-source/943b3d7c8ec36156839e5a746d6ff4869461e8de/surface/tests/context/focused-delivery/SCREEN.md
+/raw/runs/normal/used-source/e3ae37a986a810451be732212f9b2dc0b460d57c/surface/tests/context/focused-delivery/screen.py
+/raw/runs/normal/used-source/efd52ddbbe86c5db87042b5cfce67dc7384fcb52/surface/tools/custody_format.py
+/raw/runs/optimized/audit/audit.py
+/raw/runs/optimized/audit/special_audit.py
+/raw/runs/optimized/audit-after/result.json
+/raw/runs/optimized/audit-after/stderr.bin
+/raw/runs/optimized/audit-after/stdout.bin
+/raw/runs/optimized/audit-before/result.json
+/raw/runs/optimized/audit-before/stderr.bin
+/raw/runs/optimized/audit-before/stdout.bin
+/raw/runs/optimized/report.json
+/raw/runs/optimized/used-source/8edc22f42117fcf1f9dff8044098495a9385a407/surface/tests/context/installed-refresh/audit.py
+/raw/runs/optimized/used-source/8edc22f42117fcf1f9dff8044098495a9385a407/surface/tests/context/installed-refresh/special_audit.py
+/raw/runs/optimized/used-source/943b3d7c8ec36156839e5a746d6ff4869461e8de/surface/tests/context/focused-delivery/SCREEN.md
+/raw/runs/optimized/used-source/e3ae37a986a810451be732212f9b2dc0b460d57c/surface/tests/context/focused-delivery/screen.py
+/raw/runs/optimized/used-source/efd52ddbbe86c5db87042b5cfce67dc7384fcb52/surface/tools/custody_format.py
+# end

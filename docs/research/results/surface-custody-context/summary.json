@@ -1,0 +1,55 @@
+{
+  "format": "surface-selected-custody-entry-1",
+  "status": "passed-internal-Source-only-qualification",
+  "issue": 307,
+  "source_revision": "a806eb03222b42cddf835edb189e29bb28eeaadc",
+  "independent_oracle_revision": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+  "authored_index_revision": "f06a03bc0",
+  "earlier_collector_revision": "b22aabd979d363a186ae4fd6456dd369eb9ffc92",
+  "facts": {
+    "literal_selected_states": 11,
+    "identity_groups": 6,
+    "collector_groups": 12,
+    "existing_resource_scope_groups": 37,
+    "focused_python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "full_python_tests": 1728
+  },
+  "review": {
+    "earlier_full_tests": 1725,
+    "reproduced": "Clearing relay.bindings after indexing erased its retained-input duty in the old internal collector.",
+    "fix": "Private structural model guards before/after observation, normal parameter prefix check, eight changed-metadata controls and final-mutation refusal.",
+    "additional_refusal": "Marked units now refuse ambiguous-origin before source-name matching; exact reason checked.",
+    "original_oracle_preserved": true
+  },
+  "implemented": [
+    "Revision-local authored function/Binding/statement ordinals and spans mapped to actual checked objects",
+    "Exact lexical shadows and For preheader visibility",
+    "One buffered entry from a complete final ordinary ownership walk",
+    "Live owners, helper return obligation and nearest-loop None/empty distinction",
+    "Prospective failure callback exclusion, partial-result discard and bounded refusal",
+    "Internal checked-model consistency guards; these are not external dependency freshness"
+  ],
+  "public_tool": "unimplemented",
+  "provider_metadata": "Explicit synthetic Reader contract input; not an actual Core snapshot.",
+  "Core_client_admission": "not-run",
+  "evidence": {
+    "group": "custody-context",
+    "asset": "surface-custody-entry-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "status": "download-all-members-and-restored-summary-readers-passed",
+    "members": 19,
+    "member_bytes": 43302,
+    "archive_bytes": 4381,
+    "limits": "Saved log/receipt consistency; no new compiler or runtime execution."
+  },
+  "limits": [
+    "Only the internal collector is qualified; not all35 future oracle scenarios are implemented.",
+    "No public context/basis/edit precondition, provider/compiler/query freshness or native execution claim.",
+    "No runtime reachability, physical provider identity, broader resource/SSH/async, whole-agent/minimum2x or performance/size/proof result.",
+    "No new Rust build cache or native application binaries were created by the new Source-only fixture qualification."
+  ]
+}

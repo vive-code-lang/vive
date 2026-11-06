@@ -1,0 +1,129 @@
+{
+  "schema": "installed-refresh-primary-progress/1",
+  "status": "selected-internal-installation-qualified-and-retained",
+  "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
+  "policy_revision": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
+  "approval_revision": "63601a853ed65ed45521d780369a0ae8f788be77",
+  "producer_revision": "9d512f819433c0e798ecc391c69c4c21acd275db",
+  "producing_revision": "6494e23db72c2f7cc274e724eb6345403727a23a",
+  "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+  "captured_members": 38,
+  "captured_source_bytes": 369899,
+  "separate_bootstrap_bytes": 9766,
+  "modes": {
+    "normal": {
+      "requests": 33,
+      "original_positive_requests": 22,
+      "ordinary_controls": 11,
+      "positive_queries_worker_reported": 44,
+      "max_complete_stdout_bytes": 10362,
+      "bundle_blob": "59004002da5416b89ed5e786d1ffb0518d086788",
+      "bundle_bytes": 496555
+    },
+    "optimized": {
+      "requests": 33,
+      "original_positive_requests": 22,
+      "ordinary_controls": 11,
+      "positive_queries_worker_reported": 44,
+      "max_complete_stdout_bytes": 10410,
+      "bundle_blob": "59004002da5416b89ed5e786d1ffb0518d086788",
+      "bundle_bytes": 496555
+    }
+  },
+  "first_failure": {
+    "revision": "b636c3c021b61c13c2441b0e6fb563df6986198f",
+    "phase": "setup before any worker/query",
+    "cause": "JSON comparison helper received a tuple containing raw bytes. Corrected by comparing the object ID and bytes separately; no oracle or policy change."
+  },
+  "approval_controls": "Four component methods pass in normal/optimized Python, including eight malformed/old-profile neighbors and capture without importing members. Pure old/new tuple control confirms the correction.",
+  "pending": [
+    "freeze fair opt-in fact/dependency delivery and independently expected real edits",
+    "qualify Surface/Core/Reference/native edited behavior before new basis or edit precondition",
+    "complete fair failure-inclusive task costs against equally focused Core; minimum2x remains open"
+  ],
+  "limits": [
+    "No public facts default, basis or edit authority.",
+    "Explicit vector Source checks but authored indexing remains unavailable/profile; no new facts state or Instance.library structural freeze.",
+    "Historical Core artifact/build correspondence and launcher/Python/stdlib remain trusted. No provider operations, generated client admission/runtime, native theorem or token/cost gain."
+  ],
+  "fifo": {
+    "producing_revision": "7326903ae22efde737730e3f5a68f86f0c504d96",
+    "requests_per_mode": 3,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "initial": "Actual FIFO without writer reaches captured Graph and returns source-rejected/S_IMPORT.",
+    "late": "Successful same-path A11 baseline precedes separately approved worker replacing Source with FIFO before second decode; completed marker and FIFO lstat required; exact unavailable/source-changed.",
+    "test_worker_blobs": {
+      "normal": "056513e027f7e8d432c13bdac5fbb08f6241cfdc",
+      "optimized": "bfe4e053b7a9cef4a767fb92247879793f65a95d"
+    },
+    "timeout_accepted": false,
+    "retention": "Four original FIFO nodes are archived only as causal kind/device/inode/mode records. Original closed nodes retired after byte/mode verification of all regular files; no FIFO opened or extracted."
+  },
+  "cache_framing": {
+    "producing_revision": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+    "actors_per_mode": 5,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "fixture": "All 34 approved compiler objects copied; only private actual model gets appended A/B. Matching optimization UNCHECKED_HASH cache contains B; disk source A; ordinary import prints B.",
+    "captured": "Unchanged old installed-A and refreshed installed-B each preserve complete A11 facts/dependencies. Short A04 also compares full facts/dependencies.",
+    "long": "Same Source/provider/A04, nine valid long segments and no limit override; exact outer-only exit2/reply-budget, 52 bytes including LF, empty stderr.",
+    "path_utf8_bytes": {
+      "normal": [
+        110,
+        1450
+      ],
+      "optimized": [
+        113,
+        1453
+      ]
+    },
+    "captured_successes_per_mode": 3,
+    "checked_queries_worker_reported_per_mode": 6
+  },
+  "approval_faults": {
+    "producing_revision": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+    "workers_per_mode": 5,
+    "external_comparisons_per_mode": 1,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "AP01": "Three separately approved single old-member substitutions under unchanged fixed new policy return captured-member-approval.",
+    "AP02": "Self-waiving offered policy/profile rejected by fixed external production comparison before fault-bundle encoding or worker launch.",
+    "AP03": "Same-path full A11 baseline; separately approved late loader mutation before second decode returns captured-module-identity and completed hook marker.",
+    "test_worker_blobs": {
+      "normal": "7bd4d8b0f9a162e4c92e16ae8c40b82dc487f278",
+      "optimized": "515060a58d335c328438f496240e1670eccf837e"
+    },
+    "timeout_accepted": false
+  },
+  "offline_audit": {
+    "revision": "8edc22f42117fcf1f9dff8044098495a9385a407",
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "all_selected_saved_gates_pass": true,
+    "corruption_controls_revision": "a5f7b6ec01cc519c933904fc61bae15de7662338",
+    "corruptions_per_mode": 18,
+    "unchanged_copy_baselines_per_mode": 18,
+    "first_reader_failure": "ca6 assumed absolute historical output; corrected9332 normalizes the recorded relative .local path against cwd. Failed tool output and labeled unchanged logged repeat preserved."
+  },
+  "retention": {
+    "summary": "docs/research/results/surface-custody-context/installed-refresh-summary.json",
+    "restore_group": "installed-refresh",
+    "main_files": 1248,
+    "main_bytes": 20689392,
+    "verification_files": 12,
+    "verification_bytes": 327280,
+    "downloaded_readers": "Both modes pass with byte-identical staged/relocated offline reports; no worker/native replay.",
+    "allocated_file_bytes_reclaimed": 52027392,
+    "notice_files": 2,
+    "notice_bytes": 13292
+  }
+}

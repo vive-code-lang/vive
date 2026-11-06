@@ -1,0 +1,467 @@
+{
+  "boundaries": [
+    {
+      "append_ascii_count": 15670,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "focus-ascii-cap",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": null,
+      "sha256": "707b43a21ee82d55a7fc3122b34ff0a2f8f2d31b90682177121402c0b851c07d"
+    },
+    {
+      "append_ascii_count": 15671,
+      "base": "A01",
+      "bytes": 16385,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "focus-ascii-over",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": null,
+      "sha256": "59f8f819bd20b8c67c88640304444f9e352cddb81d1d39e1bbc98222540808fb"
+    },
+    {
+      "append_ascii_count": 15670,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "focus-utf8-cap",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "d0de39fabf72cc644caf214d8b974efb76e7a79f85635a8de264f9e0dfdc43bb"
+    },
+    {
+      "append_ascii_count": 15670,
+      "base": "A01",
+      "bytes": 16385,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "focus-utf8-over",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "x"
+      },
+      "sha256": "3df72337d09a84b6e243f7d349305fab33c73bdb652b131044922b7c27ea90d0"
+    },
+    {
+      "append_ascii_count": 15670,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "focus-quote-cap",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": {
+        "new": "\"",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "3d0b9e0b33d86599d84ee678af6cac1d5cace0309087aeaa1934fd15913ab9c9"
+    },
+    {
+      "append_ascii_count": 15670,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "focus-escaped-LF-cap",
+      "initial_padding": null,
+      "kind": "focus",
+      "padding_path": [
+        "facts",
+        "v",
+        "boundary"
+      ],
+      "replacement": {
+        "new": "\n",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "6fa2b41567f9a64aceac03e548ce630bc1eb3cf38ab983e52397a3105e9b16c3"
+    },
+    {
+      "append_ascii_count": 31026,
+      "base": "A01",
+      "bytes": 32768,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "receipt-ascii-cap",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": null,
+      "sha256": "aac76240e70a2f0798b90cdb0a2b7ced794c172c60dca464b35e4df0f8febec3"
+    },
+    {
+      "append_ascii_count": 31027,
+      "base": "A01",
+      "bytes": 32769,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "receipt-ascii-over",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": null,
+      "sha256": "a4aad87fc1a9b63a7880797aa2b3df8b4e0e6099ac387655f249c22fc2297ad3"
+    },
+    {
+      "append_ascii_count": 31026,
+      "base": "A01",
+      "bytes": 32768,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "receipt-utf8-cap",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "cbd6874268b42839c5208b37c2a3d56044f9d877e5615b482b5b46d75685875b"
+    },
+    {
+      "append_ascii_count": 31026,
+      "base": "A01",
+      "bytes": 32769,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "receipt-utf8-over",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "x"
+      },
+      "sha256": "6d0b930b1b084934871849a50f46713c11347c4403c47bc1099d89fb80fa5ddf"
+    },
+    {
+      "append_ascii_count": 31026,
+      "base": "A01",
+      "bytes": 32768,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "receipt-quote-cap",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "\"",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "158b51a19ceb2b8799e83fcaddffacb657156b21c4856881a407fc651198e4ff"
+    },
+    {
+      "append_ascii_count": 31026,
+      "base": "A01",
+      "bytes": 32768,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "receipt-escaped-LF-cap",
+      "initial_padding": "",
+      "kind": "receipt",
+      "padding_path": [
+        "reply",
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "\n",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "a5099b25b47ecaa4509312d185f163fef5e802ca7487cbd6da1f6864c752c708"
+    },
+    {
+      "append_ascii_count": 15213,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "worker_wire-ascii-cap",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": null,
+      "sha256": "654b79b88a373a3255bcc7e1673fde5f51e4823045679d8bf9a84c898b51adfb"
+    },
+    {
+      "append_ascii_count": 15214,
+      "base": "A01",
+      "bytes": 16385,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "worker_wire-ascii-over",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": null,
+      "sha256": "5dbe9c1a1abe1e55f8b14494218e4a0b4f865b2a3eb16fd2743608aa23894567"
+    },
+    {
+      "append_ascii_count": 15213,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "worker_wire-utf8-cap",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "5c4d9601c7cd3619754b13795dc57807dc3995bf32cfd0dffdf977a88cc02f36"
+    },
+    {
+      "append_ascii_count": 15213,
+      "base": "A01",
+      "bytes": 16385,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "refuse component byte budget",
+      "id": "worker_wire-utf8-over",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "é",
+        "occurrences": 1,
+        "old": "x"
+      },
+      "sha256": "cda68dfc707b50245075dbc32106e01d0613f60b31bb6356d1bfd5988aea27b4"
+    },
+    {
+      "append_ascii_count": 15213,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "worker_wire-quote-cap",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "\"",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "944c12dd8a18c578254148faa18577dbcc764c648f70262169af239d8ccf7918"
+    },
+    {
+      "append_ascii_count": 15213,
+      "base": "A01",
+      "bytes": 16384,
+      "classification": "Component framing only; not a complete consistent receipt/focused-worker admission positive.",
+      "expected": "within component byte budget",
+      "id": "worker_wire-escaped-LF-cap",
+      "initial_padding": "",
+      "kind": "worker_wire",
+      "padding_path": [
+        "result",
+        "dependencies",
+        "padding"
+      ],
+      "replacement": {
+        "new": "\n",
+        "occurrences": 1,
+        "old": "xx"
+      },
+      "sha256": "fdea352e71680c2a251c2b9c596ab4d6dd80470c76f35ecdaaba034eb33b8c80"
+    }
+  ],
+  "classification": "Independent protocol-only literals and fully specified padding recipes, frozen before presenter implementation; no actual worker/runtime provenance.",
+  "examples": [
+    {
+      "focus": {
+        "bytes": 899,
+        "path": "A04/focus.jsonl",
+        "sha256": "cad913834de03a5ca697ed6024258a9dced0d169a0adedb7623d3d2d23ec3008"
+      },
+      "id": "A04",
+      "receipt": {
+        "bytes": 2996,
+        "path": "A04/receipt.jsonl",
+        "sha256": "10fc892ac71814b9c0014432c898179e0a11e9d76d9a137666a2a1c2ba817c7e"
+      },
+      "reference": {
+        "algorithm": "sha256",
+        "bytes": 2996,
+        "digest": "10fc892ac71814b9c0014432c898179e0a11e9d76d9a137666a2a1c2ba817c7e"
+      },
+      "wire": {
+        "bytes": 2424,
+        "path": "A04/wire.jsonl",
+        "sha256": "4d1bec54e2951b4e2ad2694fef22fc54dae30ad790d6e3546be7ce7929225408"
+      }
+    },
+    {
+      "focus": {
+        "bytes": 781,
+        "path": "A09/focus.jsonl",
+        "sha256": "55c83973e17afe0326b1472bc7e69b7d853bf1e8b5781c53f41452a52eac2745"
+      },
+      "id": "A09",
+      "receipt": {
+        "bytes": 1917,
+        "path": "A09/receipt.jsonl",
+        "sha256": "facb05b5bc9f2d67c8eacc458940f02af7f3863427362d194d8efa688572b05b"
+      },
+      "reference": {
+        "algorithm": "sha256",
+        "bytes": 1917,
+        "digest": "facb05b5bc9f2d67c8eacc458940f02af7f3863427362d194d8efa688572b05b"
+      },
+      "wire": {
+        "bytes": 1346,
+        "path": "A09/wire.jsonl",
+        "sha256": "49382f5b933f3d83b61ad55683ce4e8e163af226729cf1ed97977c4f84e0ac4a"
+      }
+    },
+    {
+      "focus": {
+        "bytes": 793,
+        "path": "A11/focus.jsonl",
+        "sha256": "2c2651312fc35b68b5459afcd6d8692ab9d6fe6e16e23073d2e8b834815e7bfe"
+      },
+      "id": "A11",
+      "receipt": {
+        "bytes": 2488,
+        "path": "A11/receipt.jsonl",
+        "sha256": "702fcfbaf412806b70ac2053068873b017cb777d18ce78bf9dc305be956e9590"
+      },
+      "reference": {
+        "algorithm": "sha256",
+        "bytes": 2488,
+        "digest": "702fcfbaf412806b70ac2053068873b017cb777d18ce78bf9dc305be956e9590"
+      },
+      "wire": {
+        "bytes": 1918,
+        "path": "A11/wire.jsonl",
+        "sha256": "13551c612d8d4dd8e64e809e0c669fcad63d80dd0f9fe7f5af8683908e373ccc"
+      }
+    },
+    {
+      "focus": {
+        "bytes": 714,
+        "path": "A01/focus.jsonl",
+        "sha256": "0e118bbdb4378c0b3f732cb82c7f77d5bb9b875ec63cf42557f197bc4fcc840c"
+      },
+      "id": "A01",
+      "receipt": {
+        "bytes": 1729,
+        "path": "A01/receipt.jsonl",
+        "sha256": "1f4c30c1472c47a4a2dc397fc293bd62a80ff53251812762d343857fc01bd567"
+      },
+      "reference": {
+        "algorithm": "sha256",
+        "bytes": 1729,
+        "digest": "1f4c30c1472c47a4a2dc397fc293bd62a80ff53251812762d343857fc01bd567"
+      },
+      "wire": {
+        "bytes": 1158,
+        "path": "A01/wire.jsonl",
+        "sha256": "c1465a1e1af51a4c8493ae397d5931fbe42cf053c1cdb11f54e15af20f0d471c"
+      }
+    }
+  ],
+  "manual_pairs": {
+    "blob": "34210de5085aa42aa9ff5befa97fe1cc6def14fb",
+    "git": "7c32328505f22b37b78b4adfd4f6042e2d46d340",
+    "path": "surface/tests/context/custody-format/examples.json",
+    "path_rule": "Preserve literal /oracle/source.vive identically; these fixtures do not resolve it on disk."
+  },
+  "packet_revision": "b7fe35bd57343af153b258a1c2e233329d7be721",
+  "schema": "materialized-focused-wire-oracles/0"
+}

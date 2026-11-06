@@ -1,0 +1,110 @@
+{
+  "schema": "focused-delivery-component-screen/1",
+  "status": "passed-development-component-screen-and-verified-retention",
+  "registration": "943b3d7c8ec36156839e5a746d6ff4869461e8de",
+  "producing_revision": "e3ae37a986a810451be732212f9b2dc0b460d57c",
+  "input_group": "installed-refresh",
+  "input_observations": {
+    "normal": 22,
+    "optimized": 22
+  },
+  "analyzer_modes": [
+    "normal",
+    "optimized"
+  ],
+  "same_44_observations_and_totals_in_both_analyzers": true,
+  "codec_revision": "efd52ddbbe86c5db87042b5cfce67dc7384fcb52",
+  "input_auditor_revision": "8edc22f42117fcf1f9dff8044098495a9385a407",
+  "tokenizer": {
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "network": "forbidden on cache miss",
+    "package": "tiktoken",
+    "special_tokens": "ordinary text; disallowed_special=()",
+    "version": "0.12.0"
+  },
+  "mode_totals": {
+    "normal": {
+      "complete_dependencies_component": {
+        "cl100k_base": 41349,
+        "o200k_base": 42240,
+        "utf8_bytes": 125808
+      },
+      "complete_wire": {
+        "cl100k_base": 59780,
+        "o200k_base": 60901,
+        "utf8_bytes": 201464
+      },
+      "facts_compact_component": {
+        "cl100k_base": 4029,
+        "o200k_base": 4019,
+        "utf8_bytes": 14026
+      },
+      "facts_expanded_component": {
+        "cl100k_base": 8277,
+        "o200k_base": 8233,
+        "utf8_bytes": 28928
+      },
+      "remaining_metadata_component": {
+        "cl100k_base": 10098,
+        "o200k_base": 10340,
+        "utf8_bytes": 46222
+      }
+    },
+    "optimized": {
+      "complete_dependencies_component": {
+        "cl100k_base": 41525,
+        "o200k_base": 42416,
+        "utf8_bytes": 126336
+      },
+      "complete_wire": {
+        "cl100k_base": 60034,
+        "o200k_base": 61155,
+        "utf8_bytes": 202226
+      },
+      "facts_compact_component": {
+        "cl100k_base": 4051,
+        "o200k_base": 4041,
+        "utf8_bytes": 14092
+      },
+      "facts_expanded_component": {
+        "cl100k_base": 8355,
+        "o200k_base": 8311,
+        "utf8_bytes": 29162
+      },
+      "remaining_metadata_component": {
+        "cl100k_base": 10098,
+        "o200k_base": 10340,
+        "utf8_bytes": 46222
+      }
+    }
+  },
+  "interpretation": "Standalone complete dependencies are the largest counted component. Reuse the existing lossless fact codec and investigate controlled delivery with inspectable complete receipts before more semantic shorthand. Counts of components are nonadditive; they are not valid replacement replies, a rigorous universal encoding bound or a Surface/Core/whole-agent result.",
+  "limits": [
+    "All44 inputs are original successful development observations. Refusals, schemas, teaching, storage/retrieval, verification, tool messages, failures, repairs and fair Core/full-source controls remain mandatory for task accounting.",
+    "No new compiler/worker/native execution or public response, revision, basis or edit authority. The original full-worker16KiB gate remains prerequisite; downstream omission cannot rescue an overflow.",
+    "Six edits/19 independent behavior rows are separately frozen at46f73cb9f; runtime and fair Core controls remain unrun."
+  ],
+  "retention": {
+    "group": "focused-delivery-screen",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-focused-delivery-screen-20261106.tar.gz",
+    "files": 35,
+    "bytes": 388528,
+    "archive_bytes": 99088,
+    "restore": "python3 scripts/artifacts.py restore installed-refresh focused-delivery-screen --from release",
+    "verification": {
+      "status": "passed-standard-restore-and-metric-record-reader",
+      "files": 35,
+      "bytes": 388528,
+      "modes_verified": true,
+      "observations_per_analyzer": 44,
+      "parent_modes_agree": true,
+      "row_aggregate_consistency": true,
+      "scope": "Downloaded record inspection and arithmetic, not a fresh tokenizer execution or worker/native replay."
+    },
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "schema": "complete-provider-observation-qualification/1",
+  "status": "passed-pure-controls-and-real-loader-histories",
+  "source_revision": "4b93f8c7d5397ba644bd29115e6e329f755b05c3",
+  "independent_oracle_revision": "b0a6da461eba10a33c1863b92047a9cf191315dc",
+  "additive_review_controls_revision": "51263d07370ab0e5d429246ec0890bbcdccd96a7",
+  "implementation_revision": "3b95f0d18059a2db734ed33367e940f984e5df49",
+  "real_histories_fixture_revision": "ef88bcfe2836a435f806e11180412925adc2a8ee",
+  "qualification": {
+    "focused_groups_per_mode": 72,
+    "original_pure_observation_groups": 18,
+    "additive_review_groups": 3,
+    "prior_groups": 51,
+    "python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "real_histories": 5,
+    "real_query_processes_per_mode": 9,
+    "Core_builds": 0,
+    "provider_operations": 0,
+    "generated_client_execution": false,
+    "public_basis": false
+  },
+  "mechanisms": [
+    "Immutable canonical interface bytes with fresh returned copies; ordered canonical source/text tuples, requested-root identity and exact UTF8 byte guards.",
+    "Whole interface comparison preserves unselected/unknown fields, list order and boolean/integer distinctions; sorting only object keys.",
+    "Initial integer-number profile rejects complete observations with fractional metadata, including1.0; no fields are omitted or rounded into accepted freshness.",
+    "Nonblocking regular-file freshness reads; named symlink-loop/NUL failures. Import-edge re-resolution remains an actual loader responsibility."
+  ],
+  "actual_histories": [
+    "H01 unchanged repeat accepts complete observations.",
+    "H02 equal-byte import retarget: old bytes still pass, final real loader names another canonical dependency, interface unchanged, comparison refuses.",
+    "H03 helper body change: original byte check refuses, final source admission/interface succeed, baseline remains unchanged.",
+    "H04 equal-byte requested-root retarget: requested-target check and complete comparison refuse.",
+    "H05 well-formed both-exit header with unbound body slot receives actual Core exit65/unknown-slot diagnostic."
+  ],
+  "retained_failures": [
+    "Unqualified decoder prototype with generic float transport collapsed0.10000000000000001 and0.1; supplied extension metadata control, not observed Core output.",
+    "Regular-source\u2192FIFO replacement actually blocked an owned child after capture; parent killed/reaped that child, original source retained, bounded regression now refuses.",
+    "Initial graph-source research probe lacked mandatory err header and was rejected; diagnostic rerun retained separately from frozen qualified histories. Original7eed malformed-header receipt is not relabelled as H05 body-slot evidence."
+  ],
+  "installed_query": {
+    "build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "artifact_bytes": 37839408,
+    "artifact_git_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "build_record_git_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "source_payload_reused_from": "surface-sealed-query-20261106.tar.gz",
+    "trust": "Historical owner/build assertion and standalone executor/launcher/Python/kernel/dynamic runtime remain trusted; no combined loaded-source or native theorem."
+  },
+  "evidence": {
+    "group": "custody-context",
+    "asset": "surface-complete-snapshots-20261106.tar.gz",
+    "members": 111,
+    "member_bytes": 84678,
+    "archive_bytes": 14879,
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "replay": ".venv/bin/python docs/research/results/surface-custody-context/complete-snapshots/replay.py --output /tmp/vive-snapshots-replay",
+    "download_all_new_member_bytes_and_modes_verified": true,
+    "shared_input": "Reused exact previously byte-verified retained native input via temporary hardlinks; no new binary payload.",
+    "relocated_real_query_processes_per_mode": 9,
+    "replay_modes": [
+      "normal",
+      "optimized"
+    ]
+  },
+  "cleanup": {
+    "retired_verified_temp_directories": 4,
+    "allocated_file_bytes_reclaimed": 1130496,
+    "borrowed_shared_input_links_removed": 2,
+    "native_payload_bytes_reclaimed_from_links": 0,
+    "retained_native_input_bytes": 37839408,
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0
+  },
+  "compatibility": "Internal decoder/comparator/tests only: old provider_snapshot/query/context/edit APIs, grammar/custody/admission/ABI and paired D94/C105/source lock unchanged.",
+  "limits": [
+    "Pure18+3 controls and five finite actual loader histories; no Source/captured-tool bridge, final publication-race/facts discard or public edit authority yet.",
+    "Nested Core metadata semantics and native correctness remain trusted; envelope validation is not a new theorem.",
+    "No global IO/process deadline, malicious Python sandbox, token/latency/binary-size or whole-agent/minimum2x result."
+  ]
+}

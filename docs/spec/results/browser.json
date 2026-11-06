@@ -1,6 +1,6 @@
 {
   "tool": "Chromium through Chrome DevTools Protocol and Playwright",
-  "version": "149.0.7827.55",
+  "version": "147.0.7727.15",
   "matrix": [
     {
       "route": "/surface/spec/SPEC.html",
@@ -311,8 +311,8 @@
   "requestOrigins": [
     "http://127.0.0.1:8787"
   ],
-  "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
-  "reviewed_core_revision": "a932be806c0bb39738e2c25871b08456bf87cef2",
+  "git_base": "3d6f8306fab4a80bf9dcf9a71cae9f54bdcde78c",
+  "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
     "Both specs in both themes at four viewport widths",

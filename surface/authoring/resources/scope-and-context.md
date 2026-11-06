@@ -102,6 +102,17 @@ obligations separately. Budget collection and reply size; failure or budget
 exhaustion must not fabricate an empty valid state. Bind the new fact basis
 explicitly rather than silently strengthening today's Source-only revision.
 
+The [independent custody-site packet](../../tests/context/custody/README.md)
+freezes 35 proposed selection, refusal, freshness, budget and corruption scenarios
+before implementation. Its first stage is internal collection after complete
+normal checking; no public facts response or edit guarantee follows from that
+stage alone.
+
+The [internal collector qualification](../../../docs/research/results/surface-custody-context/summary.json)
+now passes at `a806eb032`; it supplies no public facts token. Follow the
+[compiler/query provenance review](../../../docs/research/checked-context-provenance.md)
+before selecting that next execution profile or exposing an edit precondition.
+
 ## Admission before accounting
 
 Freeze the two semantic/tool packets separately before implementation. Both

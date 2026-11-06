@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0bb7d3918f2213da4be40626d1f3fe17dc5c2e16`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b3fd1b745eee48000fc84bc73769fd561afe95a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -59,6 +59,19 @@ FILE/token observations remain separate. The separately informed alias/product,
 wrong-program and normal-tool checks retain their own pins and do not enlarge
 that frozen corpus. These results change no Core theorem or native trust boundary;
 complete source/agent costs, broader resources and performance remain open.
+
+Surface's R3 [counted-instance extension](../../surface/tests/collections/counted/CONTRACT.md)
+combines its serial loop with the existing closed word-instance binding. Checked
+Core calls still require the exact selected owner type, public target, argument
+occupancy and terminal consumption on both ordinary exits. Buffer growth may
+allocate inside a provider; Source-visible acquisition inside an active loop
+remains excluded. This requires no Core instruction, ABI, implementation or
+source-review change. The separate [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
+passes 142 Reference / 426 native observations per Python mode with both emitters,
+plus admitted wrong-Core controls and a separately classified exact edited
+client. The while control, original 32 histories, seven additions and edited
+reuse remain distinct.
+No new theorem, performance, size or token claim follows.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
@@ -260,6 +273,15 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
 
 The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. Optional effect summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. [Package format and build profile](../design/packages.md)
+
+Package native placement can group a private worker with its sole concrete
+caller. Public/exported workers and workers required by other callers or native
+objects retain linkable definitions. Archive placement uses producer-wide
+caller information, including generic, method and resident references.
+`objectCalls` and `archiveWorkers` carry native closure and producer-ownership
+information; they are not optional effect summaries. Keep the package driver
+and compiler protocol paired. Placement preserves the declared exits,
+writebacks, faults and grants; native rendering and linking remain trusted.
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 

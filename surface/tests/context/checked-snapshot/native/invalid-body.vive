@@ -1,0 +1,4 @@
+proc broken in x:word ok x err x
+  set missing 0
+  return ok
+end

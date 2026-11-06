@@ -1,0 +1,93 @@
+{
+  "schema": "surface-sealed-query-qualification/1",
+  "status": "passed-internal-executor-controls-and-real-query",
+  "source_revision": "7eed89a80b9b3c7bc15dbff3c4ce9e0dac1218eb",
+  "independent_contract_revision": "0b29669bf3f43f8a6f0f05e48f122b28053dc329",
+  "executor_implementation_revision": "ce5e4c94de4fa3ae35e8d5defcaf6a8cd69920ae",
+  "selected_site_correction_revision": "ba9d28b105883e15de746f007af3f36bb5376d5b",
+  "qualification": {
+    "focused_groups_per_python_mode": 51,
+    "groups": {
+      "loader": 15,
+      "captured_checker": 6,
+      "existing_index_collector": 18,
+      "sealed_query_controls": 12
+    },
+    "python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "real_query_processes_per_mode": 5,
+    "real_cases": [
+      "ordinary Reader: two snapshots with literal full public interface",
+      "retained Reader: two snapshots with literal full public interface",
+      "invalid provider: actual Core rejection exit65"
+    ],
+    "Core_builds": 0,
+    "provider_operations": 0,
+    "client_Core_Reference_native": 0,
+    "public_context_basis": false,
+    "real_query_gate_uses_stand_in": false
+  },
+  "installed_query": {
+    "historical_Core_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+    "artifact_bytes": 37839408,
+    "artifact_git_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "build_record_git_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "historical_source_files": 743,
+    "historical_source_bytes": 4983232,
+    "trust": "Explicit old owner/build correspondence assertion; no native source-equivalence, fresh checkout or hermetic-runtime proof.",
+    "mechanism": "Seal write/grow/shrink/seal changes, verify sealed bytes, close writable view, retain read descriptor, directly execve descriptor through explicit trusted Python launcher.",
+    "runtime": "Trusted executor/launcher, Python/stdlib, kernel and dynamic loader/libraries; no whole loaded-tool/source seal yet."
+  },
+  "retained_corrections": [
+    "Old captured-checker receiver missed an ordinal-only fault despite matching custody state; full selected/loop identity checks detect all11 wrong sites, with a control that first verifies successful collection and unchanged non-site facts.",
+    "Independent review found that polling/reaping an exited leader skipped cleanup of an orphan pipe writer; actual control reproduced it, then returncode-is-None killpg-before-wait corrected it. Original source/failure retained."
+  ],
+  "evidence": {
+    "group": "custody-context",
+    "assets": [
+      {
+        "asset": "surface-sealed-query-20261106.tar.gz",
+        "members": 62,
+        "member_bytes": 38165639,
+        "archive_bytes": 12163355
+      },
+      {
+        "asset": "surface-sealed-query-notices-20261106.tar.gz",
+        "members": 5,
+        "member_bytes": 93185,
+        "archive_bytes": 25634
+      }
+    ],
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "replay": ".venv/bin/python docs/research/results/surface-custody-context/sealed-query/replay.py --output /tmp/vive-query-replay",
+    "download_all_member_bytes_and_modes_verified": true,
+    "verified_members": 67,
+    "verified_member_bytes": 38258824,
+    "relocated_real_query_processes_per_mode": 5,
+    "replay_modes": [
+      "normal",
+      "optimized"
+    ],
+    "notices": "Companion restores Vive LICENSE/NOTICE and original Lean4.19 LICENSE/LICENSES alongside the native replay input."
+  },
+  "cleanup": {
+    "retired_verified_temp_directories": 4,
+    "retired_duplicate_native_input": 1,
+    "allocated_file_bytes_reclaimed": 215109632,
+    "retained_native_input_bytes": 37839408,
+    "retained_reason": "Exact approved input needed for imminent provider/Source bridge; verified private-release payload also retains it.",
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0
+  },
+  "compatibility": "Internal executor/test path only; public query/context/edit routes, grammar/custody/ABI/admission and D94/C105 specs/source lock unchanged.",
+  "limits": [
+    "Only one-file ordinary/retained positive snapshots and actual invalid provider; general provider closure/interface freshness, Source bridge, final races and public facts/edit gates remain open.",
+    "Query returns unvalidated JSON; parent/bootstrap remains trusted until the combined captured-tool profile is qualified.",
+    "The stream/wait deadline is not an end-to-end bound on artifact IO/hash, process creation, JSON decoding or OS termination; no malicious detached-process or global memory sandbox.",
+    "No compile-time, latency, binary-size, whole-agent/minimum2x, native theorem or application parity result."
+  ]
+}

@@ -1,5 +1,26 @@
 # Specification changes
 
+## 0.1-draft.95 - counted closed-instance composition
+
+Contract 106 extends development S-ITER-002 with the existing S-LIBRARY-002
+closed word-instance binding. One standalone private Source family, exact
+continuing owner custody, scalar snapshots and Source-visible acquisition
+restrictions remain unchanged. Explicit owner families with raw failure-scope
+markers reject before expansion, including through the direct internal probe.
+Scalar-only targets do not exclude ordinary R2 scopes. The separate preregistered
+R3 map adopts X1/X3/X4 while preserving their original R1 answers and receipts.
+
+Both references were reviewed. Existing Core calls, closed owner types, occupancy,
+word transport and consuming finalizers suffice; no Core implementation, ABI or
+source-lock refresh is needed. Full Python regression passed 1,799 tests before
+one additional informed false-ban test; 28 focused optimized tests pass. The separately pinned finite R3 gate now
+passes 142 Reference / 426 native observations, eight admitted wrong-Core
+controls and 62 normal tool actors per Python mode. An exact edited-client
+reuse adds two Reference / six native observations per mode. The first receiver
+inventory failure stays separate. Its 2,486-member release standard-restores all
+9,286,567 bytes/modes; independent offline audits reject 14 corruptions per mode.
+No token, performance, size, native theorem or broader resource claim follows.
+
 ## 0.1-draft.94 - bounded count and failure-scope composition
 
 Contract 105 implements the development R2 intersection of S-ITER-002 and
@@ -46,6 +67,19 @@ without changing the historical 39-case qualification. A location-only package
 edit refreshes both access remarks from line 4 to 5 while reusing occupancy
 admission and preserving 24 native observations. No semantic revision, cache
 defect, Surface package-publishing support or performance gain follows.
+
+The subsequent merge `540c6c0c6` preserves the private-helper grouping handoff
+through `8d184e640`. Package placement groups eligible single-caller private
+workers and preserves shared/archive definitions. `objectCalls` and
+`archiveWorkers` are correctness-relevant native closure/ownership inputs,
+separate from optional effects. Seven targets and eight focused checks pass
+at the merged build. Source `0b3fd1b74` adds a separate four-history client
+smoke: 83 actors, eight Reference/24 native observations, both emitters,
+six grant denials and six retired binaries. It checks the frozen Source53
+program, not public custody facts or edited-client behavior. The internal
+collector has its own `a806eb032` Source-only qualification and 1,728 Python
+tests; no public context/basis contract changes here. Both references retain
+D94/C105 because grammar, admission, custody and public transport are unchanged.
 
 ## 0.1-draft.93 - integrated unit-latch and native-host contracts
 
@@ -2323,3 +2357,5 @@ Interface review at `600e35227e3992029c28c248139f393f2dda5c34`: Reviewed merge60
 Interface review at `4bbe67c9b3fc8ce5078574ce997d6e4218675ecc`: Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers.
 
 Interface review at `0bb7d3918f2213da4be40626d1f3fe17dc5c2e16`: Reviewed package-capable Core at merge 05ad2fed8; full Core tree is identical at this review. Seven targets, theorem audit and seven package/ordinary checks pass. A fresh selected-nine Surface replay preserves ordinary masks, Result2 ABI, value-input snapshots, grants and cleanup. Warm package source locations refresh 4 to 5 with 24 unchanged native observations. Packages remain a separate trusted-product profile; historical R2 tools retain b985 pins.
+
+Interface review at `0b3fd1b745eee48000fc84bc73769fd561afe95a`: Reviewed merged540c6c0c6 and private-helper grouping through8d184e640: native closure/object ownership and paired driver inputs preserve ordinary Surface queries, snapshots, Result2 and grants. Actual540c seven targets/eight checks pass; separate Source0b3 client smoke83 actors8Reference24native6grant denials/retirements passes. Internal custody collector remains nonpublic and native rendering/linking trusted. No language contract revision change.

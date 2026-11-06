@@ -1,0 +1,112 @@
+{
+  "schema": "captured-Source-provider-bridge-qualification/1",
+  "status": "passed-bounded-internal-bridge-controls-and-standard-restored-replay",
+  "source_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf",
+  "independent_bridge_oracle_revision": "aee3e3790d26a8841af0f2dcc642bf3a7185057e",
+  "original_Source_oracle_blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f",
+  "captured_worker_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+  "descriptor_receiver_revision": "439fe5a72b9e0a998333b0e5bb66a4bd90cd09a0",
+  "fault_and_framing_receiver_revision": "2695b638043ec5c20e611fe6ff1aafc746834f5a",
+  "restored_reader_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf",
+  "qualification": {
+    "python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "captured_source_members": 38,
+    "compiler_members": 34,
+    "compiler_revision": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+    "basic_requests_per_mode": 45,
+    "real_positive_requests_per_mode": 22,
+    "positive_checked_queries_worker_reported_per_mode": 44,
+    "independent_inner_query_process_observer": false,
+    "saved_reply_corruption_detections_per_mode": 144,
+    "fault_variants_per_mode": 16,
+    "fault_worker_invocations_per_mode": 32,
+    "actual_filesystem_fault_variants": 6,
+    "supplied_observation_protocol_variants": 5,
+    "trusted_failure_class_variants": 2,
+    "effective_configuration_or_model_variants": 2,
+    "late_descriptor_variants": 1,
+    "framing_worker_invocations_per_mode": 2,
+    "focused_component_groups_per_mode": 72,
+    "standard_restored_replay_requests_per_mode": 45,
+    "Core_builds": 0,
+    "provider_operations": 0,
+    "generated_client_execution": false,
+    "public_basis": false
+  },
+  "mechanisms": [
+    "38 approved captured modules and one sealed historical query descriptor bind initial actual provider observation, normal Source Graph/CoreLibrary, exact entry facts and final whole immutable provider observation.",
+    "Prepared result/configuration/model/module/Source guards discard late failures before returning facts/dependencies. The original requested Source root is re-resolved.",
+    "Whole descriptor compared independently to offered input bytes, approved per-member objects, literal whole provider interface, selection, anchor, limits and historical query approval. Four fact corruptions plus descriptor component/leaf corruptions yield144 saved-output receiver detections; these are not extra real programs.",
+    "B08 first admits the actual provider plus valid helper, then retargets equal-byte import before second real loader; original canonical byte check deliberately passes. B09 changes are supplied final observation controls, not actual Core output.",
+    "Long valid A04 Source path overflows actual complete16KiB outer reply framing. Only52-byte unavailable/reply-budget with exit2 is returned. Unsupported max_reply_utf8_bytes schema refusal is distinct."
+  ],
+  "evidence": {
+    "group": "custody-context",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "assets": [
+      {
+        "asset": "surface-captured-bridge-20261106-02.tar.gz",
+        "members": 1548,
+        "member_bytes": 23575784,
+        "archive_bytes": 5941584
+      },
+      {
+        "asset": "surface-captured-bridge-replay-20261106-02.tar.gz",
+        "members": 483,
+        "member_bytes": 1881591,
+        "archive_bytes": 333178
+      }
+    ],
+    "total_members": 2031,
+    "total_member_bytes": 25457375,
+    "downloaded_all_bytes_and_modes_verified": true,
+    "standard_restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "actual_restore_reader": "Unchanged scripts/artifacts.py CLI, isolated root, private release download and exact inventory/bytes/modes; both corrected assets pass.",
+    "replay": ".venv/bin/python surface/tests/context/captured-bridge/replay.py --evidence docs/research/results/surface-custody-context/captured-bridge/integrity-normal --artifact /absolute/approved/declarations.elf --build-record /absolute/approved/build-record.json --output /absolute/new/replay-directory",
+    "replay_modes": [
+      "normal",
+      "optimized"
+    ],
+    "replay_native_payload": "Reuse prior exact surface-sealed-query-20261106.tar.gz asset; no new ELF payload."
+  },
+  "retained_failures": [
+    "Old worker late-config defect reproduced facts statement0 versus descriptor statement1/max_bindings0. Original pre-guard source plus separately named bad-response rerun retained. First original debug stdout was overwritten; the surviving rerun is not the first original capture.",
+    "B06 unused Source import overlay baseline receives normal S_RESOURCE before mutation. Remains OPEN; no stale-detection success or broadened language admission claimed.",
+    "First immutable uploads surface-captured-bridge-20261106.tar.gz and surface-captured-bridge-replay-20261106.tar.gz omitted catalog root prefix. Direct extraction/replay succeeded; inventory source review found mismatch, later actual standard restore reproduced it. Corrected -02 assets are separately published and catalogued; original attempts remain available in the release.",
+    "First isolated standard-restore probes made repo credential wrapper resolve itself by PATH. Owned probes were terminated; original harness logs retained. Corrected shim resets PATH before invoking repo-only wrapper. No compiler/oracle change."
+  ],
+  "installed_query": {
+    "artifact_bytes": 37839408,
+    "artifact_git_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "build_record_git_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+    "trust": "Explicit historical owner/build assertion; not rebuilt source equivalence or a native theorem."
+  },
+  "compatibility": "Internal captured fixture/tests only. Both maintained specs, D94/C105,796-source lock, grammar, ABI, normal admission and public context/edit revision defaults remain unchanged.",
+  "validation": {
+    "paired_static_spec_check": "passed20contracts/42features/24resources/796sources/8candidateexamples",
+    "new_native_conformance": "not-run; no language/Core/Rust-consumer changes",
+    "static_atlas": "passed554pages/97,853local-links; static paths/selected contrast only"
+  },
+  "cleanup": {
+    "retired_directories": 21,
+    "allocated_file_bytes_reclaimed": 143314944,
+    "retired_regular_files": 8545,
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0,
+    "retained_native_input_bytes": 37839408,
+    "retained_Core_Lake_cache": "2.0GiB; shared/foreign active cache, untouched",
+    "root_original_basic_runs": "retained; Root-owned original45 cohorts untouched"
+  },
+  "open_gates": [
+    "B06 Source module overlay; remaining combined B10 collection failures, B11 mutable-checkout isolation and B12 approval/session/profile variants are not qualified by this packet. Existing lower-level controls stay distinct.",
+    "No public context/facts basis, CLI route, receipt API or edit authority. Independently expected actual Source → Core → Reference/native edits remain later.",
+    "Frozen Graph filesystem reads retain blocking/race behavior; final checks are not atomic hostile-filesystem immutability, a global deadline or malicious-code/detached-process sandbox.",
+    "Separate trusted loader/launcher/Python/stdlib, kernel seals/exec, dynamic runtime and historical build correspondence remain trust boundaries.",
+    "No token, speed, binary-size, native-proof, whole-application or minimum 2x result. Complete failure-inclusive equally focused Core/full-source costs remain open; compact facts/receipt retrieval is only an unimplemented design lead."
+  ]
+}

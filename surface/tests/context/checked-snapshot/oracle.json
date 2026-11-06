@@ -1,0 +1,434 @@
+{
+  "schema": "vive-independent-snapshot-observation-oracle/1",
+  "status": "hand-authored-before-checked-snapshot-implementation; unrun",
+  "role": "Shahzad/Codex-SnapshotOracle",
+  "boundary": "Standalone decoder/comparator controls only; no actual query, Source facts, public basis or runtime.",
+  "placeholders": {
+    "$FS": "An existing absolute canonical temporary directory; replace this token textually in path strings only. Preserve deliberate /./ spelling in S15.",
+    "requested": "$FS/asked.vive is a symlink whose initial target is $FS/provider.vive."
+  },
+  "filesystem": [
+    {
+      "path": "$FS/provider.vive",
+      "kind": "regular",
+      "text": "import helper.vive\nimport extra.vive\n"
+    },
+    {
+      "path": "$FS/provider-copy.vive",
+      "kind": "regular",
+      "text": "import helper.vive\nimport extra.vive\n"
+    },
+    {
+      "path": "$FS/dep-a.vive",
+      "kind": "regular",
+      "text": "resource Reader handle:word\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  set data 0\n  return ok\nend\nproc unused in data?:word ok data err data\n  set data 7\n  return ok\nend\n"
+    },
+    {
+      "path": "$FS/dep-b.vive",
+      "kind": "regular",
+      "text": "resource Reader handle:word\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  set data 0\n  return ok\nend\nproc unused in data?:word ok data err data\n  set data 7\n  return ok\nend\n"
+    },
+    {
+      "path": "$FS/extra.vive",
+      "kind": "regular",
+      "text": "# extra module\n"
+    },
+    {
+      "path": "$FS/asked.vive",
+      "kind": "symlink",
+      "target": "provider.vive"
+    },
+    {
+      "path": "$FS/helper.vive",
+      "kind": "symlink",
+      "target": "dep-a.vive"
+    }
+  ],
+  "baseline": {
+    "requested": "$FS/asked.vive",
+    "envelope": {
+      "version": 1,
+      "entry": "$FS/provider.vive",
+      "sources": [
+        [
+          "$FS/provider.vive",
+          "import helper.vive\nimport extra.vive\n"
+        ],
+        [
+          "$FS/dep-a.vive",
+          "resource Reader handle:word\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  set data 0\n  return ok\nend\nproc unused in data?:word ok data err data\n  set data 7\n  return ok\nend\n"
+        ],
+        [
+          "$FS/extra.vive",
+          "# extra module\n"
+        ]
+      ],
+      "interface": {
+        "procedures": [
+          {
+            "name": "read_reader",
+            "params": [],
+            "keyParams": [],
+            "orderParams": [],
+            "formals": [
+              {
+                "name": "resource",
+                "ty": {
+                  "kind": "nominal",
+                  "name": "Reader",
+                  "arguments": []
+                },
+                "entry": true,
+                "ok": true,
+                "err": true,
+                "loanFrom": null
+              },
+              {
+                "name": "data",
+                "ty": {
+                  "kind": "word"
+                },
+                "entry": false,
+                "ok": true,
+                "err": true,
+                "loanFrom": null
+              }
+            ]
+          },
+          {
+            "name": "unused",
+            "params": [],
+            "keyParams": [],
+            "orderParams": [],
+            "formals": [
+              {
+                "name": "data",
+                "ty": {
+                  "kind": "word"
+                },
+                "entry": false,
+                "ok": true,
+                "err": true,
+                "loanFrom": null
+              }
+            ]
+          }
+        ],
+        "nominals": [
+          {
+            "name": "Reader",
+            "params": [],
+            "resource": true,
+            "hostOwned": false,
+            "anchor": null,
+            "constructible": false,
+            "fields": []
+          }
+        ],
+        "x-observation": {
+          "flag": true,
+          "ordered": [
+            "alpha",
+            "beta"
+          ],
+          "label": "opaque metadata"
+        }
+      }
+    },
+    "expected_canonical_sources": [
+      "$FS/provider.vive",
+      "$FS/dep-a.vive",
+      "$FS/extra.vive"
+    ],
+    "manual_selected_role": {
+      "procedure": "read_reader",
+      "resource_formal": "resource",
+      "resource_mask": [
+        true,
+        true,
+        true
+      ],
+      "data_formal": "data",
+      "data_mask": [
+        false,
+        true,
+        true
+      ]
+    },
+    "unknown_metadata": "x-observation is a deliberately hand-authored wire extension, not claimed actual Core output.",
+    "interface_encoding": "UTF-8 JSON; sort object keys, preserve every list order and JSON value type; separators ',' and ':'; ensure_ascii=false; allow_nan=false. Capture immutable bytes; getters return fresh decoded copies."
+  },
+  "labels": {
+    "accepted-snapshot": "A complete immutable observation was captured; no Source facts/basis implied.",
+    "source-bytes-current": "Requested root still resolves to captured entry and each original canonical source has identical UTF-8 bytes. This does not resolve import edges.",
+    "same-observation": "Requested path, canonical entry, ordered source/text tuples and complete type-sensitive interface match.",
+    "provider-changed": "Current source check or final full observation differs; discard downstream facts.",
+    "snapshot-schema": "Malformed/noncanonical snapshot metadata refused; no partial observation or facts.",
+    "snapshot-budget": "Explicit count or UTF-8 source byte ceiling exceeded; no partial observation or facts."
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "name": "initial-complete-capture",
+      "action": "Capture baseline, check_bytes, read interface twice.",
+      "expect": {
+        "capture": "accepted-snapshot",
+        "check_bytes": "source-bytes-current",
+        "interface_equal_literal": true,
+        "source_order_equal_literal": true,
+        "returned_interfaces_are_distinct_copies": true
+      }
+    },
+    {
+      "id": "S02",
+      "name": "identical-repeat-object-key-order",
+      "action": "Capture a fresh final envelope with all baseline values; reverse object insertion order recursively, preserve lists.",
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "same-observation",
+        "interface_canonical_bytes_equal": true
+      }
+    },
+    {
+      "id": "S03",
+      "name": "input-and-returned-copy-mutations-cannot-rewrite-baseline",
+      "action": "Capture baseline; then mutate the offered envelope and a returned interface copy. Attempt to mutate exposed captured interface bytes if any.",
+      "changes": [
+        {
+          "target": "offered_envelope",
+          "pointer": "/sources/0/1",
+          "value": "# caller changed its list\n"
+        },
+        {
+          "target": "offered_envelope",
+          "pointer": "/interface/procedures/0/formals/0/ok",
+          "value": false
+        },
+        {
+          "target": "returned_interface_copy",
+          "pointer": "/x-observation/ordered/0",
+          "value": "rewritten"
+        }
+      ],
+      "expect": {
+        "captured_sources_equal_literal": true,
+        "read_interface_again_equal_literal": true,
+        "captured_interface_bytes_immutable": true,
+        "compare_fresh_baseline": "same-observation",
+        "compare_mutated_interface_with_original_sources": "provider-changed"
+      }
+    },
+    {
+      "id": "S04",
+      "name": "root-byte-change",
+      "action": "After capture, append literal '# changed\\n' to $FS/provider.vive; old captured text stays unchanged.",
+      "expect": {
+        "check_bytes": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S05",
+      "name": "canonical-helper-byte-change",
+      "action": "After capture, append literal '# changed\\n' to $FS/dep-a.vive; root unchanged.",
+      "expect": {
+        "check_bytes": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S06",
+      "name": "requested-root-equal-byte-retarget",
+      "action": "After capture, retarget $FS/asked.vive to provider-copy.vive. Keep original provider and every original canonical source unchanged.",
+      "expect": {
+        "check_bytes": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S07",
+      "name": "import-equal-byte-retarget-needs-loader",
+      "action": "After capture, retarget $FS/helper.vive to dep-b.vive. Keep requested entry and every original canonical source unchanged. Offer a final loader envelope whose only changed field is sources[1][0].",
+      "final_patch": {
+        "pointer": "/sources/1/0",
+        "value": "$FS/dep-b.vive"
+      },
+      "expect": {
+        "check_bytes": "source-bytes-current",
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      },
+      "limit": "A supplied final envelope tests the comparator only. Actual Core loader-retarget qualification is a separate holdout."
+    },
+    {
+      "id": "S08",
+      "name": "unselected-public-declaration-value-marker-change",
+      "final_patch": {
+        "pointer": "/interface/procedures/1/formals/0/valueInput",
+        "value": true
+      },
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S09",
+      "name": "unknown-nested-metadata-change",
+      "final_patch": {
+        "pointer": "/interface/x-observation/label",
+        "value": "changed opaque metadata"
+      },
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S10",
+      "name": "true-is-not-integer-one",
+      "final_patch": {
+        "pointer": "/interface/procedures/0/formals/0/entry",
+        "value": 1
+      },
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      },
+      "limit": "Envelope-only validation does not prove field semantics; a Python dict == comparison would incorrectly miss this change."
+    },
+    {
+      "id": "S11",
+      "name": "interface-list-order-preserved",
+      "action": "Reverse final interface.procedures list only.",
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S12",
+      "name": "canonical-source-list-order-preserved",
+      "action": "Swap final sources[1] and sources[2], retaining entry at sources[0] and every path/text.",
+      "expect": {
+        "final_capture": "accepted-snapshot",
+        "compare": "provider-changed",
+        "downstream_facts": "absent"
+      },
+      "limit": "This is a valid-shaped offered sequence; comparator cannot sort away loader order."
+    },
+    {
+      "id": "S13",
+      "name": "boolean-version-is-not-integer-one",
+      "initial_patch": {
+        "pointer": "/version",
+        "value": true
+      },
+      "expect": {
+        "capture": "snapshot-schema",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S14",
+      "name": "duplicate-canonical-source",
+      "action": "Append an exact duplicate of baseline sources[1] to initial sources.",
+      "expect": {
+        "capture": "snapshot-schema",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S15",
+      "name": "absolute-but-noncanonical-source-spelling",
+      "initial_patch": {
+        "pointer": "/sources/1/0",
+        "value": "$FS/./dep-a.vive"
+      },
+      "expect": {
+        "capture": "snapshot-schema",
+        "downstream_facts": "absent"
+      },
+      "limit": "Do not normalize this offered string before testing the decoder."
+    },
+    {
+      "id": "S16",
+      "name": "refused-interface-envelope-schema",
+      "initial_patch": {
+        "pointer": "/interface/nominals",
+        "value": "[]"
+      },
+      "expect": {
+        "capture": "snapshot-schema",
+        "downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S17",
+      "name": "source-count-exact-and-over-budget",
+      "action": "Use unchanged baseline with caller-reduced file ceilings.",
+      "runs": [
+        {
+          "max_files": 3,
+          "expect": "accepted-snapshot"
+        },
+        {
+          "max_files": 2,
+          "expect": "snapshot-budget"
+        }
+      ],
+      "expect": {
+        "over_budget_downstream_facts": "absent"
+      }
+    },
+    {
+      "id": "S18",
+      "name": "utf8-source-byte-exact-and-over-budget",
+      "fixture": {
+        "requested": "$FS/budget.vive",
+        "regular_file_text": "# é\n",
+        "envelope": {
+          "version": 1,
+          "entry": "$FS/budget.vive",
+          "sources": [
+            [
+              "$FS/budget.vive",
+              "# é\n"
+            ]
+          ],
+          "interface": {
+            "procedures": [],
+            "nominals": []
+          }
+        }
+      },
+      "literal_utf8_source_bytes": 5,
+      "runs": [
+        {
+          "max_bytes": 5,
+          "expect": "accepted-snapshot"
+        },
+        {
+          "max_bytes": 4,
+          "expect": "snapshot-budget"
+        }
+      ],
+      "expect": {
+        "over_budget_downstream_facts": "absent"
+      },
+      "limit": "Count UTF-8 bytes, not four Unicode code points. Fixture files for this case are independent of baseline."
+    }
+  ],
+  "remaining": [
+    "Actual sealed Core query + loader-retarget holdout, with approved original build/artifact identity.",
+    "Failed final query, Source graph/options recheck and no-partial-facts integration are bridge controls, not supplied-envelope decoder evidence.",
+    "Current provider_snapshot closure-only defaults remain unchanged; no public custody basis or semantic/native theorem.",
+    "Production hard ceilings remain explicit; these controls only lower count/byte ceilings to make exact boundaries small.",
+    "Wrong/missing required envelope fields, relative entry/source paths and non-string source records still must be refused; this compact packet is not exhaustive fuzzing."
+  ]
+}

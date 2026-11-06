@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.94 / contract 105<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/0bb7d3918f2213da4be40626d1f3fe17dc5c2e16">0bb7d39</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.95 / contract 106<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/0b3fd1b745eee48000fc84bc73769fd561afe95a">0b3fd1b</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -283,7 +283,10 @@ No token, speed, deployment-size or native-theorem claim follows.</p>
 <p><a id="s-iter-002"></a>
 <strong>S-ITER-002 - Count loops preserve synchronous owner custody.</strong> The first
 composition profile permits one standalone module with at most one ordinary
-private, nongeneric, unanchored resource nominal and a checked consuming terminal.
+private Source resource family and a checked consuming terminal. Implicit binding
+uses an opaque nongeneric unanchored Core nominal. The R3 development extension
+also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
+instances; it does not add general Source generics or new owner transport.
 Zero or one Source owner may be live. Private <code>edit</code> helpers retain their exact
 input on either ordinary outcome; public boundaries remain scalar/copyable.</p>
 <p>Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
@@ -303,11 +306,33 @@ provider purity nor constrains all provider-internal allocation.</p>
 Pending/no-terminal/view duties and actual private
 operation units reject with <code>S_OPERATION</code>; owner/host, builtin span and currently
 host-only projection-group mixtures reject with <code>S_VIEW</code>. Imports, multiple
-resource nominals, public owner boundaries, owning stored sums/transitions and
-resource-role explicit CoreTarget instances reject with <code>S_RESOURCE</code>. Ordinary
-private acquisition Result prototypes and scalar-only explicit CoreTargets retain
-their existing roles. An imported scalar forwarder, including an alias named
-<code>core</code>, is not a provider-operation declaration after linking.</p>
+resource nominals, public owner boundaries and owning stored sums/transitions
+reject with <code>S_RESOURCE</code>. A family with explicit owner targets MUST satisfy the
+unchanged S-LIBRARY-002 binding rules: its terminal determines the exact closed
+Core owner type, every bodyless owner operation selects a matching public target,
+and both-exit occupancy and scalar snapshots remain checked. Private <code>edit</code>
+bodies are not missing-target prototypes. Unused declarations undergo the same
+validation; a resource declaration need not acquire an owner to be eligible.
+A raw failure-scope marker combined with an explicit owner family rejects with
+<code>S_SCOPE</code> before expansion, including through the internal normal-profile probe.
+Ordinary private acquisition Result prototypes and scalar-only explicit
+CoreTargets retain their existing roles, including the existing R2 scope profile.
+An imported scalar forwarder, including an alias named <code>core</code>, is not a
+provider-operation declaration after linking.</p>
+<p>The <a href="../tests/collections/counted/CONTRACT.md">R3 contract</a>, frozen at <code>07353f6a4</code>,
+preserves the original 32 vector allocator/value/trap histories and adds seven
+separate behavior cases and nine refusals. Its separate migration map adopts the
+original X1/X3/X4 representation witnesses without changing their historical R1
+answers; X2 remains checked. The <a href="../../docs/research/results/surface-count-instances/summary.json">finite qualification</a>
+passes in normal and optimized Python: 142 Reference / 426 native observations
+per mode, covering the 32 original histories on the separate while and counted
+clients, and seven additive histories, plus eight admitted wrong-Core controls. Real-provider admission passes
+22 actors, normal tools pass 62, and an exact edited client separately passes
+two Reference / six native observations on one existing literal. The original
+failed receiver inventory and its correction remain retained. Standard release
+restore verifies every byte/mode; the offline reader catches 14 corruptions per
+mode. These are finite tests, not a native theorem or new cost result. Existing
+direct/opaque collection qualifications and source-cost losses remain separate.</p>
 <p>The existing selected finalizer handles modeled Surface traps. A consuming call
 removes custody on both ordinary exits before guarding its payloads; a malformed
 selected payload MUST NOT finalize again. Modeled trap cleanup keeps its existing
@@ -2112,6 +2137,12 @@ both lowering strategies, their mixed combinations and unchanged defaults.</p>
 <p>Core's foreign-output proof concerns which original formal indices its wrapper writes on a declared exit, their order and lack of duplicate indices. Its separate constructed word-return model restores retained caller inputs, including repeated occurrences, for either ordinary status. Ordinary and opaque reference execution continue to reject foreign leaves; this is not a theorem about arbitrary provider execution. It does not prove a provider initializes those values or establish pointer aliasing and lifetime guarantees. Those remain host obligations; this proof adds no Surface foreign connector.</p>
 <p>Core's opt-in <code>nativeC export-local</code> packages already admitted typed-storage entries into one C translation unit with internal wrappers and distinct private names. Each source group retains its own declaring-module grants; combined emission rejects duplicate wrappers, provider capture and incompatible provider declarations before producing C. Before the first file, a host can repeat <code>--inline-root C_SYMBOL</code> to select private Core entry workers by wrapper name. It can place <code>--host-prototypes</code> before, between or after those selections. Core rejects an unknown selection before writing C. This is a host-build choice with no Surface syntax. The optional <code>--host-prototypes</code> mode requires prior host declarations and checks their function-pointer types during C compilation without granting additional authority. The existing word/view ABI, ordinary outcomes, visible writes and host/provider obligations remain. This packaging option does not change scalar-0 emission or implement a Surface resource, cleanup or foreign connector.</p>
 <p>The separate Core package build profile consumes checked Core declarations and native workers. Surface's existing export commands continue to use their documented Core entry points. A Surface package publisher would need to export its declarations and retain their custody and failure contracts. <a href="../../core/design/packages.md">Core package profile</a></p>
+<p>Core package placement may group a private worker with its sole concrete
+caller while keeping shared/required native definitions linkable. This does
+not change ordinary Surface provider queries, inline marked inputs, shared
+private snapshots, Result word transport or declaring-module grants. Surface
+publishing through that package profile remains a separate connector and
+qualification task; object grouping is not a new source default or permission.</p>
 <p>Core's read-only Rust exporter admits call-scoped records, slices and strings from the checked procedure graph. The C exporter accepts those inputs through generated descriptors as well as word spans and byte views. A span uses a <code>const uint64_t *</code> and an element count. The default C wrapper publishes scalar outputs in declaration order after success. On refusal or fault it preserves result pointers, although earlier writes to mutable byte views remain visible. Results must be disjoint from each other and from nonempty views. Read-only views can overlap. Surface scalar lowering continues to expose its documented scalar and tagged results. <a href="../../core/spec/SPEC.html#vc-013">Core host admission</a></p>
 <p>Core also offers an explicitly selected C11 struct carrier for its checked word results. Its call status is separate from any Surface Result tag and payload. A provider choosing that carrier must preserve both levels of status; scalar-0's scalar and Result exports retain their documented pointer conventions. The carrier adds no Surface spelling for borrowed host views or arbitrary aggregate results. <a href="../../core/bench/host-results/README.md">Core host results</a></p>
 <p>In the default pointer form, a status-only Core C export returns <code>bool</code> without result pointers and spells an empty parameter list <code>(void)</code>. It keeps the same view preflight and visible-write/refusal rules. Surface direct exports retain their scalar or tag/payload words. S-LIBRARY-001 reconstructs an absent scalar Result payload only from an explicit singleton domain. Every declared named-sum field requires a real Core output word; an empty alternative has none. This adds no Unit type or host ABI elision.</p>
@@ -2694,5 +2725,5 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 <p>Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.</p>
 <p>For the existing executable control, read <a href="../../docs/vive/18-domain-frontend.md">numeric-domain frontend 0.2</a>. For current fundamental operations and their actual admission paths, read the <a href="../../core/spec/SPEC.html">Core specification</a>. The <a href="../../docs/spec/RESEARCH.md">research and editorial notes</a> explain the reference-manual practices used here.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 0bb7d3918f2213da4be40626d1f3fe17dc5c2e16 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 0b3fd1b745eee48000fc84bc73769fd561afe95a -->
 </body></html>

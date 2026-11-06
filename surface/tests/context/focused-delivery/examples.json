@@ -1,0 +1,85 @@
+{
+  "schema": "independent-focused-wire-fixtures/0",
+  "status": "source-only; unfulfilled materialization gates; no presenter implemented or executed",
+  "classification": "All outer request/reply/presenter metadata is synthetic protocol-only. Only the four facts anchors reuse independently frozen semantic expectations. No actual admission, provider operation or runtime evidence.",
+  "contract": {"git": "023262577db4fa22aaa08289550709af91d78545", "path": "surface/tests/context/focused-delivery/CONTRACT.md"},
+  "manual_pairs": {"git": "7c32328505f22b37b78b4adfd4f6042e2d46d340", "path": "surface/tests/context/custody-format/examples.json", "blob": "34210de5085aa42aa9ff5befa97fe1cc6def14fb", "path_rule": "Preserve literal /oracle/source.vive identically; these fixtures do not resolve it on disk."},
+  "materialize_before_implementation": [
+    "Read each addressed old pair as literal data. Require the compact facts below to equal that pair.compact and use pair.expected_full unchanged as reply_shell.result.facts.",
+    "Use each literal request, the full reply shell and the fixed synthetic presenter below. No compiler or presenter-under-test supplies expected fields.",
+    "W = canonical integer JSON(reply) plus exactly one LF. Compute sha256(W) and len(W), both LF-inclusive.",
+    "B = receipt shell with literal request, complete parsed reply, synthetic presenter and computed original_wire reference. R = canonical integer JSON(B) plus one LF.",
+    "Compute sha256(R) and len(R), both LF-inclusive. F = focus shell with the entire literal facts record and computed receipt reference, canonicalized plus LF.",
+    "Freeze exact W,R,F bytes plus resolved digest/count metadata in a separately committed literal fixture before presenter implementation. All null gates below must be filled; null is never an accepted wire wildcard.",
+    "Actual presenter-source identity is a separate Root approval gate after its real source commit; synthetic identity never fulfills it."
+  ],
+  "presenter": {"schema": "custody-focused/0", "source_identity": "protocol-fixture:manual-presenter-0"},
+  "presenter_actual_source_approval": {"status": "unfulfilled-separate-post-commit-Root-gate", "git": null, "path": null, "blob": null},
+  "reply_shell": {
+    "status": "ok",
+    "installation": "0000000000000000000000000000000000000000",
+    "runtime": {"classification": "protocol-only; not a captured runtime", "unknown": {"flag": true, "values": [1, "é", null]}},
+    "configured_members": 38,
+    "loaded_members": [],
+    "result": {
+      "status": "collected-internal-captured-bridge",
+      "facts": null,
+      "dependencies": {"kind": "protocol-only", "trust": "Synthetic complete outer fixture. It establishes no Source, provider, compiler, query or native admission.", "unknown": {"keep": true, "ordered": [0, 1]}},
+      "query_admission": "checked-provider-observations",
+      "core_admission": "not-run",
+      "public_basis": false
+    },
+    "unknown_outer": {"must_survive": [true, 1, "é"]}
+  },
+  "receipt_shell": {"schema": "custody-receipt/0", "request": null, "reply": null, "presenter": null, "original_wire": {"algorithm": "sha256", "digest": null, "bytes": null}},
+  "focus_shell": {"schema": "custody-focused/0", "status": "observation-only", "core_admission": "not-run", "public_basis": false, "facts": null, "receipt": {"algorithm": "sha256", "digest": null, "bytes": null}},
+  "examples": [
+    {
+      "id": "A04",
+      "request": {"schema": "internal-captured-bridge-request/1", "source": "/oracle/source.vive", "provider": "/protocol/provider.vive", "artifact": "/protocol/declarations.elf", "build_record": "/protocol/build-record.json", "selection": {"function": 3, "function_span": [11,5,11,8], "statement": 7, "head_span": [22,11,22,19]}},
+      "facts": {"format":"custody-facts-local/0","f":["/oracle/source.vive",3,[11,5,11,8],"run"],"b":[[2,[16,8,16,9],"h","Reader",null],[5,[20,11,20,12],"h","Code",null]],"v":{"status":"collected-internal","site":[7,[22,11,22,19],"continue"],"live":[0],"function_return_requires":[],"loop":{"site":[3,[18,7,18,10],"for"],"kind":"for","entry_requires":[0]},"trap_duty":[[0,"close_reader","owning-caller"]],"name_resolution":{"h":1},"return_contract":{"Result":["Total","Code"]},"domains":{"Code":[0,63],"Count":[0,3],"Total":[0,255]},"core_admission":"not-run","boundary":"Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound."}},
+      "unfulfilled": {"wire_digest": null, "wire_bytes": null, "receipt_digest": null, "receipt_bytes": null, "focus_bytes": null}
+    },
+    {
+      "id": "A09",
+      "request": {"schema": "internal-captured-bridge-request/1", "source": "/oracle/source.vive", "provider": "/protocol/provider.vive", "artifact": "/protocol/declarations.elf", "build_record": "/protocol/build-record.json", "selection": {"function": 4, "function_span": [43,5,43,9], "statement": 2, "head_span": [46,7,46,15]}},
+      "facts": {"format":"custody-facts-local/0","f":["/oracle/source.vive",4,[43,5,43,9],"idle"],"b":[],"v":{"status":"collected-internal","site":[2,[46,7,46,15],"continue"],"live":[],"function_return_requires":[],"loop":{"site":[1,[45,5,45,10],"while"],"kind":"while","entry_requires":[]},"trap_duty":[],"name_resolution":{},"return_contract":{"Result":["Total","Code"]},"domains":{"Code":[0,63],"Total":[0,255]},"core_admission":"not-run","boundary":"Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound."}},
+      "unfulfilled": {"wire_digest": null, "wire_bytes": null, "receipt_digest": null, "receipt_bytes": null, "focus_bytes": null}
+    },
+    {
+      "id": "A11",
+      "request": {"schema": "internal-captured-bridge-request/1", "source": "/oracle/source.vive", "provider": "/protocol/provider.vive", "artifact": "/protocol/declarations.elf", "build_record": "/protocol/build-record.json", "selection": {"function": 5, "function_span": [51,1,51,6], "statement": 0, "head_span": [52,3,52,9]}},
+      "facts": {"format":"custody-facts-local/0","f":["/oracle/source.vive",5,[51,1,51,6],"relay"],"b":[[0,[51,12,51,13],"h","Reader","edit"]],"v":{"status":"collected-internal","site":[0,[52,3,52,9],"return"],"live":[0],"function_return_requires":[0],"loop":null,"trap_duty":[[0,"retain-to-caller","retained-input"]],"name_resolution":{},"return_contract":{"Result":["Total","Code"]},"domains":{"Code":[0,63],"Total":[0,255]},"core_admission":"not-run","boundary":"Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound."}},
+      "unfulfilled": {"wire_digest": null, "wire_bytes": null, "receipt_digest": null, "receipt_bytes": null, "focus_bytes": null}
+    },
+    {
+      "id": "A01",
+      "request": {"schema": "internal-captured-bridge-request/1", "source": "/oracle/source.vive", "provider": "/protocol/provider.vive", "artifact": "/protocol/declarations.elf", "build_record": "/protocol/build-record.json", "selection": {"function": 3, "function_span": [11,5,11,8], "statement": 1, "head_span": [14,7,14,13]}},
+      "facts": {"format":"custody-facts-local/0","f":["/oracle/source.vive",3,[11,5,11,8],"run"],"b":[],"v":{"status":"collected-internal","site":[1,[14,7,14,13],"return"],"live":[],"function_return_requires":[],"loop":null,"trap_duty":[],"name_resolution":{},"return_contract":{"Result":["Total","Code"]},"domains":{"Code":[0,63],"Total":[0,255]},"core_admission":"not-run","boundary":"Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound."}},
+      "unfulfilled": {"wire_digest": null, "wire_bytes": null, "receipt_digest": null, "receipt_bytes": null, "focus_bytes": null}
+    }
+  ],
+  "boundary_fixtures": {
+    "classification": "Pure framing component controls only; padded facts/metadata are synthetic and not independent semantic or admitted-worker positives.",
+    "focus": {"base": "A01 resolved focus", "padding_path": ["facts","v","boundary"], "append": "x", "target_frame_bytes_including_LF": 16384, "unfulfilled_ascii_padding_count": null, "expected_at_cap": "accept component frame", "expected_cap_plus_one": "focus-budget"},
+    "receipt": {"base": "A01 resolved receipt body", "padding_path": ["reply","result","dependencies","padding"], "initial_padding": "", "append": "x", "target_frame_bytes_including_LF": 32768, "unfulfilled_ascii_padding_count": null, "expected_at_cap": "accept component frame", "expected_cap_plus_one": "receipt-budget", "note": "Component canonical frame only: do not count an inconsistent padding change to reply without a matching original-wire update as a valid receipt/worker observation."},
+    "worker_wire": {"base": "A01 resolved parsed reply", "padding_path": ["result","dependencies","padding"], "initial_padding": "", "append": "x", "target_frame_bytes_including_LF": 16384, "unfulfilled_ascii_padding_count": null, "expected_at_cap": "within pure input byte budget", "expected_cap_plus_one": "wire-budget"},
+    "padding_resolution": "Root computes base J bytes before implementation. ASCII count = target - base_frame_bytes. Freeze exact padded frames and hashes; this is not a target-under-test sizing loop.",
+    "utf8_same_bytes": "From at-cap ASCII frame, replace two x characters in the padding by é: same UTF-8 byte count, one fewer code point.",
+    "utf8_plus_one": "From at-cap ASCII frame, replace one x character by é: frame is cap+1, must refuse.",
+    "escaping_same_bytes": "Replace two padding x characters by one quote or one logical LF; canonical JSON escapes either as two bytes. The physical frame still has exactly one terminal LF.",
+    "LF_rule": "Base canonical object with C-1 bytes plus LF has C frame bytes and is accepted; base object with C bytes plus LF has C+1 frame bytes and refuses. Missing/extra LF,CRLF or posthoc whitespace/key-order rewrite refuses persisted lookup."
+  },
+  "independent_controls": [
+    {"id":"W05","change":"Reverse in-memory dictionary insertion order with fixed original W/reference","expect":"same canonical R and receipt identity; physical rewrite under same key instead refuses"},
+    {"id":"W06","change":"Remove unknown_outer or convert true to1 in parsed receipt reply while W is unchanged","expect":"reply-mismatch; no normalization or omitted unknown data"},
+    {"id":"W07","change":"A11 facts.v.live=[true] or A04 facts.v.live=[2]","expect":"codec malformed-reference refusal"},
+    {"id":"W07-semantic","change":"A04 live=[1],A09 loop=null,or A11 owning close trap row","expect":"may be structurally decodable but independent old expected_full rejects each semantic change"},
+    {"id":"W08","change":"Physically rewrite stored R with different key order/space,or rekey that noncanonical file under its own digest","expect":"lookup-mismatch or lookup-noncanonical; no posthoc repair"},
+    {"id":"W08-wire","change":"Remove or change named original-wire companion","expect":"wire-companion-missing or wire-companion-mismatch; no live substitution"},
+    {"id":"W09","change":"Trusted storage adapter fails either staged write or returns altered bytes at either readback","expect":"store-write or store-readback; no focused facts/reference"},
+    {"id":"W10","change":"Mutate input/returned decoded object after successful serialization/lookup","expect":"retained R,W and identity unchanged"},
+    {"id":"W14","change":"Use any unfulfilled null slot as actual wire digest/count,or Bool count","expect":"refuse; null fields are unmet authoring gates,not wildcards"},
+    {"id":"W15","change":"Offer this synthetic installation/runtime/presenter as actual sealed-worker provenance","expect":"real receiver refuses; no public basis or actual admission claim"}
+  ]
+}

@@ -8,6 +8,7 @@ import json
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -185,6 +186,17 @@ def build():
                       if path.relative_to(SURFACE).parts[0] != 'spec'
                       and not any(part.startswith('.') for part in path.relative_to(SURFACE).parts))
     sources = list(dict.fromkeys(sources))
+    # Restored evidence can contain frozen copies of Markdown inputs. They
+    # remain available at their recorded paths, but are not active articles.
+    ignored = subprocess.run(['git', 'check-ignore', '-z', '--stdin'], cwd=ROOT,
+                             input=b''.join(source.relative_to(ROOT).as_posix().encode() + b'\0'
+                                            for source in sources), capture_output=True)
+    if ignored.returncode not in (0, 1):
+        raise RuntimeError('Cannot distinguish maintained documents from ignored evidence: '
+                           + ignored.stderr.decode(errors='replace'))
+    ignored_paths = set(ignored.stdout.split(b'\0'))
+    sources = [source for source in sources
+               if source.relative_to(ROOT).as_posix().encode() not in ignored_paths]
 
     def relative_document(source):
         if source.is_relative_to(SURFACE):

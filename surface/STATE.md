@@ -1,108 +1,141 @@
 # Resume Surface development
 
-`surface/PROGRESS.json` is the durable checkpoint. A checkpoint is a recovery
-point, not a stop instruction. Inspect Git for work newer than the last verified
-published baseline, and read `.local/LOCAL_AGENTS.md` when present.
+A checkpoint is a recovery point, not a stop instruction. Read `active_work`
+summary/next in [PROGRESS.json](PROGRESS.json), inspect newer Git commits and
+read `.local/LOCAL_AGENTS.md` when present. Preserve both teams' work, use main,
+coordinate actual overlapping paths and publish focused Conventional Commits.
 
-## Resume safely
+## Current checkpoint
 
-1. Catch up on the authorized project board and current Git state. Preserve both
-   teams' work and coordinate shared contracts before changing them.
-2. Read `active_work` in `PROGRESS.json`. Preserve first failures and exact
-   producing/tool pins. An incomplete or crashed receipt is not a pass.
-3. Keep independent expectations, all 24 resource profiles including SSH, and
-   explicit unsupported cases. Review both specs before semantic changes.
-4. Run affected real Source → Core → Reference/native paths into fresh ignored
-   output. Hold Source, HEAD and tools during guarded runs; retire owned builds
-   after their final consumers. Core uses Lean 4.19; the Turing model uses 4.35.
-5. Save focused Conventional Commits, reconcile main, push and verify its board
-   receipt. Continue the next authorized slice after publication.
+R3 counted closed instances are implemented at `79efa1e62` and published in the
+code checkpoint `28091560b`. The subsequent retained qualification is in
+[the compact summary](../docs/research/results/surface-count-instances/summary.json).
+Both references remain D95/C106. Core code, ABI, Rust consumers and the source
+lock are unchanged by this extension. Inspect Git for the newer evidence and
+recovery commits; the record cannot name its own future commit.
 
-## Current: bounded count and failure scopes qualify
+The [independent packet](tests/collections/counted/CONTRACT.md) freezes one
+standalone private resource family, existing closed Core instances, exact
+continuing custody and separate zero-trip duties. Source acquisition remains
+outside active loops; internal provider growth may allocate. Explicit-family
+failure scopes, borrowed/public owners and general generics stay excluded.
 
-The R2 development frontend composes existing `using keep`/`replace` scopes with
-count loops. It keeps one standalone ordinary private resource family, at most
-one live owner, and marked acquisition outside every active loop. Complete
-parsed-graph checking includes unused code. Retained workers cannot consume
-an owning caller's settlement authority. No-count profiles, emitter and custody
-code remain unchanged; markers cannot silently survive expansion.
+Each normal/optimized Python mode passes:
 
-| Gate | Producing Source | Actual Core build | Finite result |
-| --- | --- | --- | --- |
-| Closed baseline | `26c395be6` | `b9856e35b` | 226 admission actors |
-| Candidate admission | `b6e01ce1d` | `b9856e35b` | 322 actors, 48 fresh Core products |
-| Original 34 + additive five | `43280c3cd` | `b9856e35b` | 1,358 actors, 156 Reference / 468 native observations |
-| Source tools | `8d9a7d886` | `b9856e35b` | 90 context/API/editor/freshness actors |
-| One informed Ok7 edit | `da740f611` | `b9856e35b` | 44 actors, two Reference / six native observations |
+- 22 real-provider admission actors, including nine refusals with prior Core/map
+  products unchanged and the deliberate representation/API migrations.
+- 142 Reference / 426 native primary observations across the separate old while
+  control, counted original 32 histories and seven additions; eight admitted wrong-Core
+  controls are separate.
+- 62 normal tool actors across both query engines, including stale/invalid edits
+  that preserve workspace bytes and identity.
+- Two Reference / six native observations on the exact edited candidate using
+  one existing refused-growth literal, separately classified from the primary
+  cohorts.
 
-[Admission and prerequisite evidence](../docs/research/results/surface-count-scopes/admission-summary.json),
-[primary runtime](../docs/research/results/surface-count-scopes/runtime-summary.json)
-and [source tools/edited follow-through](../docs/research/results/surface-count-scopes/tools-summary.json)
-retain exact pins and private-release restores. The runtime audit reconstructs
-all actors, literals, ABI, source closures, payload maps, grants and retirement;
-13 corruption groups pass normally and under optimized Python. Separate pure
-controls cover the receivers. Full candidate Python validation passes 1,710
-tests; 47 focused Source groups pass in both modes.
+Normal primary tools use Source/Core build `4dbeef4ff`; optimized qualification
+uses Source `3d2b8a12d` with that same coherent Core build. Normal tools use
+`60c3e01ac`. The first edited receiver at `3d2b8a12d` produced expected observations
+but failed an obsolete primary inventory check. Fix `377d3ef23` changes only the
+receiver mode count; both edited reruns pass at that revision. Preserve the
+original failure and every independent oracle.
 
-The 39 histories remain 31 Reader, three Lease and five additive cases.
-Multiplying policies, call requests and native profiles creates no new holdout.
-Keep/replace selects one ordinary cause; it is not lossless Both-preservation.
-Physical FILE/token identity, Err0, selected malformed payloads, trap sentinels
-and consuming-close behavior were observed. Native correctness remains trusted
-beyond these finite tests. All 150 application binaries are retired, reclaiming
-107,929,600 allocated bytes; prerequisite builds have separate cleanup records.
+Full discovery passed 1,799 Python tests before one separately passing informed
+false-ban test; 28 optimized focused groups pass. Core conformance at `377d3ef23`
+passes 231 fixtures, 23 oracle inputs, 47 native storage programs and four
+Rust-host inputs. Chromium reader checks pass 16 cases. The final atlas excludes
+ignored restored Markdown from active articles and passes 550 pages / 97,157
+links. These are selected checks, not a complete accessibility audit.
 
-The normal merges `600e35227` and `05ad2fed8` preserve both teams' history
-through upstream `884d683c4`. Fresh checks cover private copy/workspace changes
-and the separate package compiler. Seven targets build at `05ad`; the theorem
-audit and seven package/ordinary-call checks pass. Source `0bb7d3918` passes a
-separate nine-history compatibility replay: 434 actors, 36 Reference / 108
-native observations, 60 grant denials and 60 retired binaries. These are existing
-Reader/Lease/additive cases, not another full 39-history qualification.
+## Evidence and cleanup
 
-Paired D94/C105 conformance at Source `a486aaf68` / actual Core `05ad2fed8`
-passes 231 fixtures, 23 bounded oracle inputs, 47 native storage programs and
-four Rust-host inputs. Both package access remarks refresh line 4→5 after a
-location-only edit; zero new occupancy admissions and 24 unchanged native
-observations confirm the intended behavior. No cache defect is established.
-Packages remain a separate trusted compiler-product profile; Surface library
-admission still requires source. Original b985 and d849 receipts retain their
-actual pins. [Package integration evidence](../docs/research/results/surface-count-scopes/package-summary.json)
-records the fresh pins and verified release. Its relocated reader and seven
-corruption groups pass normally and under optimized Python. The atlas includes
-the editor guide and passes 545 pages / 96,283 local links; paired readers and
-the scope/state guides pass 16 and 18 theme/layout cases. These are selected
-Chromium checks, not a complete accessibility or cross-engine audit. Publication
-finishes this checkpoint; development continues afterward.
+```sh
+python3 scripts/artifacts.py restore count-instances --from release
+.venv/bin/python surface/tests/collections/counted/audit.py \
+  --data docs/research/results/surface-count-instances/raw \
+  --source-revision 793d26d671944f548d69c76d399304245f8ab5bb \
+  --out /tmp/vive-counted-audit.json
+```
 
-## Continue implementation
+The private release contains 2,486 members / 9,286,567 bytes. Actual standard
+restore verifies every byte and permission; the offline reader passes normally
+and under optimized Python and detects 14 corrupted copies per mode. Each fault
+has an unchanged-copy countercontrol. This is downloaded receipt auditing, not
+relocated Source/Core/native replay.
 
-The [complete authoring diagnostic](authoring/count-resource/accounting/RESULTS.md)
-and blind recount still miss every local 2× gate: Surface root 548/549 tokens
-against compact Core 700/701; with the provider 803/804 against 955/956. Negative
-C−2S means unchanged repetition cannot repair that result. The Core word control
-still lacks some Source static guarantees; whole-agent and matched-guarantee
-acceptance remain open in #76. R2 establishes no new ratio, speed or size claim.
+The 136 passing native executables and six from the first failed receiver are
+retired, reclaiming 89,546,752 allocated file bytes. Closed original run files
+and the staged duplicate reclaim another 25,640,960 bytes after verified restore.
+The downloaded corpus and compact verification receipts remain for current
+research. No Cargo ran; direct-rustc conformance outputs were automatically
+removed with their task directories. Keep the shared 2.0 GiB Core Lake cache for
+imminent development/query work. Preserve the earlier captured-query native
+input; it remains a consumer input, not an abandoned duplicate.
 
-Follow the [resource-policy and focused-context plan](authoring/resources/scope-and-context.md).
-Next freeze separate independent contracts for explicit lossless ordinary-exit
-mapping and selected, revision-bound custody/exit facts. Charge equally factored
-Core policies, teaching, context, tool replies, failures and repairs. Reuse the
-bounded checker walk; do not turn its prospective failure callback into a public
-admission certificate. Preserve exact Binding identity, loop and outcome duties.
+## Next: focused context and edited programs
 
-Broader SSH/async-dependent duties, imported/public owners, owning sums,
-concurrency, native refinement and complete deployment parity keep their gates.
-The minimum 2× target is a floor for continued improvement. Default-stack Rust
-compilation remains #304. No Cargo cache was built in this wave; direct Rust
-integration outputs used task-owned temporary directories and were cleaned.
-Core's 2.0 GiB Lean cache is retained for imminent conformance/development.
+Continue #307 and [the focused context plan](authoring/resources/scope-and-context.md).
+The [separately approved installed compiler](../docs/research/results/surface-custody-context/installed-refresh-summary.json)
+is now qualified at its bounded internal scope. The old `80f26`/`eff28`
+installation remains unchanged. Each Python mode passes 33 primary requests,
+three FIFO workers, five cache/framing actors, five approval workers and one
+external comparison. Offline reader `8edc22f42`
+checks all saved gates, and controls `a5f7b6ec0` reject eighteen corrupted copies
+after eighteen unchanged-copy positives. Preserve the first setup/reader failures.
+
+```sh
+python3 scripts/artifacts.py restore installed-refresh --from release
+.venv/bin/python surface/tests/context/installed-refresh/audit.py \
+  --root docs/research/results/surface-custody-context/installed-refresh/raw \
+  --output /tmp/vive-installed-refresh-audit.json
+```
+
+Standard restore verifies all 1,248 evidence files, twelve verification files
+and two project notice files, with every byte and permission checked. Both
+downloaded offline reports match staged reports byte-for-byte; no worker/native replay is claimed. Four original FIFO nodes are
+retained as causal identity records only. Closed original runs, completed test
+copies, staging and uploaded archives are retired, reclaiming 52,027,392 allocated
+file bytes. The downloaded corpus and historical query ELF remain for next work;
+keep the shared 2.0 GiB Lake cache. No Cargo or Rust outputs were created.
+
+Counted explicit instances do not yet have authored custody correspondence.
+`authored_sites` separately rejects `checked.core_instances` and authored
+CoreTargets. A vector facts state needs a separately preregistered index/oracle
+extension. Preserve unavailable/profile refusals until that gate exists.
+Generated failure-scope origins/B06 also remain unsupported. New Source admission
+alone grants no public facts, freshness basis or edit authority.
+
+The [focused delivery contract](tests/context/focused-delivery/CONTRACT.md) is
+frozen provisionally. [Wire examples](tests/context/focused-delivery/WIRE.md) and
+twelve literal frames/eighteen boundary recipes are fixed before implementation
+at `5b7ba5e69`. Pure protocol code and independent tests are next; actual presenter
+source approval is still an unfulfilled separate gate.
+The [six independent edits](tests/context/focused-edits/CONTRACT.md) freeze nineteen
+behavior rows, including repairs, retained helpers, error zero and cleanup order.
+They remain unrun; equally factored Core counterparts are being authored.
+
+The [component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
+passes on all 44 historical successful replies with both tokenizers, and both
+calculator modes agree. Complete dependencies dominate the isolated counts;
+reuse the existing facts codec. These nonadditive components are not replacement
+replies or a task-cost result. Its 35-file private asset restores exact bytes/modes.
+
+Qualify opt-in delivery and independently expected actual edits. Keep full receipts inspectable and count
+schemas, teaching, retrieval, verification, failures and repairs; give Core
+equally focused context. The internal lossless codec saves only about 6.1–6.3%
+on historical complete debug replies. It selects no production default and
+establishes no minimum-2× whole-agent result.
+
+Retained-work, explicit close and copyable outcome helpers already provide the
+strong lossless policy control. Preserve Open/Read/Cleanup/Both/error zero,
+consumption and mapper-trap duties; minor dead-helper cleanup is not a new
+compression mechanism. General SSH and the other 23 resource profiles,
+concurrency, native refinement and complete deployment parity retain their gates.
 
 ## Earlier checkpoints
 
-The [history index](history/README.md) preserves older fields and receipts.
-[Original latch qualification](../docs/research/results/surface-for-latch/summary.json)
-and [prior merged-host integration](../docs/research/results/surface-for-latch/integration-summary.json)
-keep their own source/tool pins. The complete preceding recovery guide is
-retained at Git revision `600e35227`; no earlier guarantee, fixture or proof
-boundary is retired. A checkpoint remains a recovery point, not a stop.
+The [history index](history/README.md), existing fields in `PROGRESS.json` and
+linked immutable summaries retain earlier R1/R2, latch, package, custody,
+captured-loader/query/bridge, Source IO and presentation results. Preserve their
+original source/tool pins, negative costs and proof boundaries. The preceding
+recovery guide remains in Git at `83bd112a7`. Continue after publication.

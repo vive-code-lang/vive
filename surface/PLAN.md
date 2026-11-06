@@ -4,6 +4,44 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The bounded [counted closed-instance extension](tests/collections/counted/RUNTIME.md)
+now passes its finite gates and verified retention. It reuses S-LIBRARY-002 rather
+than restoring an adapter: one private family, exact continuing custody, scalar
+snapshots and Source acquisition outside active loops. Each Python mode passes
+22 admission actors, 142 Reference / 426 native primary observations, eight
+admitted wrong-Core controls and 62 normal tool actors. An exact edited client
+separately passes two Reference / six native observations on an existing literal.
+Original 32 histories, seven additions, the while control and edited reuse remain
+distinct. The [summary](../docs/research/results/surface-count-instances/summary.json)
+links exact pins, the first receiver failure, 14 offline corruption controls and
+the verified 2,486-member private release. D95/C106 adds no Core implementation,
+ABI, source-lock, cost or native-proof change.
+
+The [separately approved installed refresh](../docs/research/results/surface-custody-context/installed-refresh-summary.json)
+now passes its selected execution, offline/corruption and verified-retention
+gates. The old 38-member installation remains unchanged. Authored indexing still
+excludes explicit instances/targets; a vector facts case needs its own independent
+index contract. No public context/basis/edit authority follows from installation.
+
+Next implement the [focused-delivery experiment](tests/context/focused-delivery/CONTRACT.md)
+in stages: freeze manual complete wire examples, qualify the pure view/receipt
+protocol, then qualify actual opt-in delivery over the unchanged approved worker.
+Preserve its complete 16 KiB gate: downstream omission cannot rescue overflow.
+The [six-edit packet](tests/context/focused-edits/CONTRACT.md) separately freezes
+nineteen behavior rows before implementation feedback. Qualify real edited
+Source/Core/Reference/native output and equally factored Core controls before
+new edit authority or complete-task accounting. Both gates remain unrun.
+
+The [preregistered component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
+counts all 44 historical successful replies with both pinned tokenizers. In the
+normal dataset, standalone dependencies use 41,349 `cl100k_base` tokens versus
+4,029 for existing compact facts. Counts are nonadditive diagnostics, not valid
+replacement replies or task savings. Reuse the facts codec and investigate
+controlled dependency delivery before more semantic shorthand. Charge teaching,
+receipt retrieval, verification, failures and repairs against equally focused
+Core/full-source controls; minimum 2× remains open.
+
+
 Checked serial count iteration (S-ITER-001) is implemented and
 [qualified on a finite independent corpus](tests/count-iteration/README.md).
 The separate Source `9c49a7393` / actual Core `0e10d74fa` replay passes 60
@@ -87,10 +125,46 @@ other profile exclusions stay closed. Original R1, 34 R2 histories, five additiv
 histories and one informed edited program remain separate; no new cost or
 performance result follows.
 
-Next, follow the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
-Freeze independent contracts for an explicit ordinary-exit mapper and separately scoped custody/exit facts for
-real edits. Preserve all causes required by the task, complete parsed-graph
-checking and equally factored Core controls. No new spelling or ratio is promised.
+Continue the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
+The [selected custody-entry prototype](tests/context/custody/README.md) now passes
+its internal Source-only gate: 18 focused groups normally/-O and 1,728 full Python
+tests at `a806eb032`, with independent mutation findings retained. It does not
+publish context facts or an edit token. Before that public step, qualify the
+[actual compiler/query basis](../docs/research/checked-context-provenance.md):
+whole Source/provider/interface capture, controlled loaded code, artifact/build
+correspondence, profile/selection/limits and final freshness. A captured installed
+tool is a separate candidate from a mutable development checkout, not a hidden
+weakening of the same dependency claim. Preserve existing default replies and
+revision definitions; edited-client Core/Reference/native gates precede costs.
+
+The [combined follow-up](../docs/research/results/surface-custody-context/combined-controls-summary.json)
+passes seven bounded installation/failure causes and the current checkout's
+Source file availability fix. The old captured compiler remains explicitly old.
+The separate updated installation is now qualified at the bounded scope linked
+above. Focused delivery must preserve every dependency through an inspectable
+complete receipt and keep expanded fallback explicit. Public context, actual
+edited-program behavior and complete task costs retain separate gates; compact
+transport alone establishes no 2× win.
+
+The [lossless format study](../docs/research/results/surface-custody-context/custody-format-summary.json)
+now passes four manual pairs, all eleven retained states and whole-reply replay.
+Full old debug replies save only about 6.1–6.3% tokens. Keep this as an internal
+candidate; it selects no public default or whole-agent result. Prioritize fair
+necessary-context/basis delivery and useful ordinary error/resource composition.
+Retain the complete dependency record and price every receipt retrieval and
+verification; Core receives equally focused tools. First try explicit retained
+work/copyable-result helpers for lossless Open/Read/Cleanup/Both before proposing
+grammar, preserving consumption and trap order and independent full-flow gates.
+
+Existing retained `scan`, consuming close and copyable `join` already express
+lossless ordinary outcomes in the historical count-resource control. Keep that
+strong baseline; removing its unused helpers is not a solution to the failed
+whole-source gate. A scope-selected explicit ordinary-exit mapper remains a
+separate experiment. Preserve Open,
+Read, Cleanup and Both, error zero, consumption before a later mapper trap,
+complete parsed-graph checking and equally factored Core controls. Freeze its
+source alternatives and behavior before implementing syntax. No new spelling,
+source ratio or whole-agent gain is promised.
 Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations

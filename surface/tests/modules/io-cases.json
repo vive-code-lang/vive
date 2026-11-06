@@ -1,0 +1,19 @@
+{
+  "schema": "source-file-availability-controls/1",
+  "status": "frozen-before-reader-change",
+  "base": "489f2e0eca3c72f4a898eeb7a75909ca37189283",
+  "source": "module entry; import values as v; pub run(n:v.N)->v.N{return n;}",
+  "dependency": "module values; pub domain N=0..7;",
+  "cases": [
+    {"id":"IO01", "change":"ordinary", "expected":{"status":"checked","unchanged":true}},
+    {"id":"IO02", "change":"symlink", "expected":{"status":"checked","unchanged":true}},
+    {"id":"IO03", "change":"initial-root-fifo", "expected":{"status":"rejected","code":"S_IMPORT"}},
+    {"id":"IO04", "change":"initial-import-fifo", "expected":{"status":"rejected","code":"S_IMPORT"}},
+    {"id":"IO05", "change":"final-root-fifo", "expected":{"status":"checked","unchanged":false}},
+    {"id":"IO06", "change":"final-import-fifo", "expected":{"status":"checked","unchanged":false}},
+    {"id":"IO07", "change":"final-import-retarget", "expected":{"status":"checked","unchanged":false}},
+    {"id":"IO08", "change":"initial-root-directory", "expected":{"status":"rejected","code":"S_IMPORT"}},
+    {"id":"IO09", "change":"oversized-root", "expected":{"status":"rejected","code":"S_LIMIT"}}
+  ],
+  "limits": "Owned local FIFO/directory cases; parent timeouts are failures, never successful refusals. Nonblocking open is no hard deadline for arbitrary regular filesystems. Validate opened descriptors and preserve existing UTF-8/byte/path bounds; do not repin frozen captured installations."
+}

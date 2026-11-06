@@ -90,7 +90,7 @@ class CountResourceSource(unittest.TestCase):
             load(PACKET / 'migration/M1.vive')
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
-    def test_explicit_resource_instances_stay_closed_and_scalar_target_stays_open(self):
+    def test_R3_adopts_explicit_instances_without_rewriting_R1_contract(self):
         cases = json.loads((PACKET / 'representations/cases.json').read_text())['cases']
         paths = {
             'X1': PACKET / 'representations/providers/reader.vive',
@@ -105,13 +105,14 @@ class CountResourceSource(unittest.TestCase):
                 # Every provider/while prerequisite was independently run before
                 # this feature, including the otherwise eligible physical types.
                 control = load(PACKET / 'representations' / case['control'], library)
-                if case['intended_R1']['status'] == 'checked':
-                    candidate = load(PACKET / 'representations' / case['candidate'], library)
-                    self.assertEqual(candidate.api(), control.api())
-                else:
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(PACKET / 'representations' / case['candidate'], library)
-                    self.assertEqual(caught.exception.code, case['intended_R1']['code'])
+                migrations = json.loads((ROOT / 'surface/tests/collections/counted/cases.json').read_text())['R3_migrations']['cases']
+                adoption = next(c for c in migrations if c['id'] == case['id'])
+                self.assertEqual(adoption['R3'], 'checked')
+                self.assertEqual(adoption['from_R1'], 'checked' if case['intended_R1']['status'] == 'checked'
+                                 else 'rejected ' + case['intended_R1']['code'])
+                candidate = load(PACKET / 'representations' / case['candidate'], library)
+                self.assertTrue(candidate.count_resource_profile)
+                self.assertEqual(candidate.api(), control.api())
 
     def test_missing_parsed_authority_cannot_grant_owner_composition(self):
         parser = Parser((PACKET / 'legacy/candidate.vive').read_text())

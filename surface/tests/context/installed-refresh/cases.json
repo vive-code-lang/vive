@@ -1,0 +1,114 @@
+{
+  "schema": "independent-installed-refresh-contract/1",
+  "status": "proposal-only; source-reviewed before new installation implementation; unrun",
+  "owner": "Shahzad/InstalledProfileContracts",
+  "new_profile": {
+    "name": "captured-source-provider-bridge-regular-io-r3/1",
+    "compiler_git": "79efa1e62c6565ee73287b276a642b760d650aec",
+    "compiler_members": 34,
+    "compiler_bytes": 334924,
+    "captured_members": 38,
+    "captured_bytes": "365645 + actual separately frozen new policy bytes",
+    "namespaces": ["surface", "surface.tools"],
+    "entrypoint": "surface.tools.worker",
+    "inventory": {"git": "37635cce1fd168752a52b8ffa01c14815a5c8a8f", "path": "surface/tests/context/captured-compiler/compiler-inventory.json", "blob": "8ebdf0cc1fca5da71a34ad692703427409b7dd29"},
+    "changed_compiler_members": [
+      {"module": "surface.compiler.modules", "path": "surface/compiler/modules.py", "blob": "f1d6ac9eec23eaf5a6c98fd721996cd90f5c0329", "bytes": 29996},
+      {"module": "surface.compiler.count_iteration", "path": "surface/compiler/count_iteration.py", "blob": "7330ff15930200ec119d323b7156f3ea315b06d0", "bytes": 8650},
+      {"module": "surface.compiler.failure_scopes", "path": "surface/compiler/failure_scopes.py", "blob": "37ab427acc384980cc06998474b5cdc2b5632ca3", "bytes": 14985}
+    ],
+    "remaining_compiler_members": "All31 other inventory members: exact Git blobs at new compiler_git; independently require equality to old80f26 approvals.",
+    "unchanged_helpers_git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "unchanged_helpers": [
+      {"module": "surface.tools.sealed_query", "physical": "surface/tools/sealed_query.py", "blob": "091972361b7212cff22eff0493656db08f156a5f"},
+      {"module": "surface.tools.checked_snapshot", "physical": "surface/tools/checked_snapshot.py", "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05"},
+      {"module": "surface.tools.worker", "physical": "surface/tests/context/captured-bridge/worker.py", "blob": "1dc13e068d04025d73474296b9f4ab03b3068e45"}
+    ],
+    "new_policy": {"module": "surface.tools.profile_data", "proposed_physical": "surface/tests/context/installed-refresh/profile_data.py", "git": null, "blob": null, "bytes": null, "gate": "Root must freeze actual new policy first, then independently approve its known Git object before constructing profile/bundle. Null fields are unfulfilled gates, not permissive wildcards."},
+    "bootstrap": {"git": "eff28c08313aff05e133bcaa17e673047f3c84f8", "path": "surface/tools/captured_loader.py", "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805", "bytes": 9766, "captured_member": false},
+    "external_approval": "Separately committed/reviewed trusted recipe or approval record contains full38 independently addressed member objects plus bootstrap, including new known policy blob. Compare offered profile to it; profile consistency or profile identity alone is not approval.",
+    "policy_delta": ["new PROFILE label", "COMPILER_REVISION=79efa1e62c6565ee73287b276a642b760d650aec", "three changed COMPILER_OBJECTS entries above"],
+    "installation_identity": "Compute actual Git blob of canonical sort_keys compact ensure_ascii=true profile JSON only after external approval. Record actual bundle blob/bytes separately; do not invent a future hash. PROFILE label has no new reply field."
+  },
+  "preserve_old": {
+    "compiler_git": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+    "worker_policy_recipe_git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "policy_path": "surface/tests/context/captured-bridge/profile_data.py",
+    "policy_blob": "0d31c2df86072238ad51b03369d315d7238dfad6",
+    "requirement": "Old installed-A source, policy/recipe and receipts remain unchanged and separately replayable. No relabeling historical observations as the new installation."
+  },
+  "literal_inputs": {
+    "source_oracle": {"git": "37635cce1fd168752a52b8ffa01c14815a5c8a8f", "path": "surface/tests/context/custody/oracle.json", "blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f", "original_freeze": "ee961c25208e173ec74c7f1fd39b47f2e7480a44", "materialize": "fixtures.client.vive: join exactly53 literal lines with LF and append final LF"},
+    "bridge_oracle": {"git": "aee3e3790d26a8841af0f2dcc642bf3a7185057e", "path": "surface/tests/context/captured-bridge/oracle.json", "blob": "e0f8d610117d526a49d9c3de3578bb6c981810fb"},
+    "providers_git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "ordinary": {"path": "surface/tests/resources/count-iteration/preserved/provider.vive", "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"},
+    "retained": {"path": "surface/tests/resources/count-iteration/scopes/providers/retained.vive", "blob": "98f766fbfc3a7a5f39d58679e8223912f9cb85db"},
+    "provider_names": ["resource", "data"],
+    "artifact": {"bytes": 37839408, "blob": "720751b17e2af30bb204c480952f007eec9962aa", "build_record_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474", "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b", "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b", "build_source_members": 743}
+  },
+  "positive_cohort": {
+    "id": "P01-original-eleven-both-providers",
+    "providers": ["ordinary", "retained"],
+    "states": ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11"],
+    "requests_per_mode": 22,
+    "facts": "Expand bridge_oracle.source_oracle.expected_states using exact original source_oracle functions/bindings/selections/loops; replace only offered canonical file path. Compare the full existing check.verify_facts schema and literals, including mode edit/null and every site/Binding/loop token span; no new answers.",
+    "descriptor": "New separate adapter over independently expected source/provider/interface/query/selection/limits/anchor/runtime trust; capture compiler revision/object map/installation/source_bytes must name actual new approvals. Old integrity.expected_dependencies remains immutable80f26.",
+    "facts_limits": {"A03": "loop null", "A04": "owner plus distinct same-name scalar shadow are two binding records", "A07_A08": "authored entries after implicit validation; not pre-guard certificates", "A09": "active while with empty entry_requires, not loop null", "A11": "retained-input edit owner returned to caller"},
+    "query_limit": "Two complete checked provider observations from same sealed read-only FD per success; no claim of independently counted inner native processes unless actually recorded."
+  },
+  "output_schemas": {
+    "success_outer": {"exit": 0, "keys": ["status", "installation", "runtime", "configured_members", "loaded_members", "result"], "status": "ok", "configured_members": 38},
+    "success_inner": {"keys": ["status", "facts", "dependencies", "query_admission", "core_admission", "public_basis"], "status": "collected-internal-captured-bridge", "query_admission": "checked-provider-observations", "core_admission": "not-run", "public_basis": false},
+    "source_failure_inner": {"keys": ["status", "diagnostic", "core_admission"], "status": "source-rejected", "core_admission": "not-run", "diagnostic_keys": ["code", "message", "line", "column"], "diagnostic_optional_keys": ["source"]},
+    "unavailable_inner": {"keys": ["status", "reason", "core_admission"], "status": "unavailable", "core_admission": "not-run"},
+    "outer_failure": {"exit": 2, "keys": ["status", "reason"], "status": "unavailable"},
+    "all_inner_failures": "Outer ok/exit0 with no facts/dependencies/descriptor in inner result. No supplied source profile or prospective failure_site certificate."
+  },
+  "source_schema_profile_controls": [
+    {"id": "R01", "reuse": "bridge_oracle B02.R01", "provider": "ordinary", "source_edit": {"insert_before_line": 20, "text": "          done := close_reader(h)?;"}, "expect": {"status": "source-rejected", "code": "S_RESOURCE"}},
+    {"id": "R02", "reuse": "bridge_oracle B02.R02", "provider": "retained", "source_edit": {"replace_all": ["close_reader", "refuse_close_reader"]}, "expect": {"status": "source-rejected", "code": "S_LIBRARY"}},
+    {"id": "R03", "reuse": "bridge_oracle B02.R03", "provider": "ordinary", "source_edit": {"replace_line": 49, "text": "  return missing;"}, "selection": "open-ok", "expect": {"status": "source-rejected", "code": "S_NAME"}},
+    {"id": "G01", "reuse": "source_oracle ambiguous_origin[0] and bridge_oracle B03.G01", "source": "original lines1..10 plus exact frozen four tail lines, final LF", "selection": "exact frozen G01 selection", "expect": {"status": "unavailable", "reason": "ambiguous-origin"}},
+    {"id": "S01-requested-profile", "provider": "ordinary", "state": "A11", "request_extra": {"profile": "captured-source-provider-bridge-regular-io-r3/1"}, "expect": {"status": "unavailable", "reason": "request-schema"}},
+    {"id": "S02-wrong-selection-span", "provider": "ordinary", "state": "A11", "selection_override": {"head_span": [52,3,52,10]}, "expect": {"status": "unavailable", "reason": "selection"}},
+    {"id": "S03-bool-budget", "provider": "ordinary", "state": "A02", "limits": {"max_bindings": true}, "expect": {"status": "unavailable", "reason": "limit-schema"}},
+    {"id": "S04-real-lowered-budget", "provider": "ordinary", "state": "A02", "limits": {"max_bindings": 0}, "expect": {"status": "unavailable", "reason": "unavailable-budget"}},
+    {"id": "S05-reply-limit-key", "provider": "ordinary", "state": "A01", "limits": {"max_reply_utf8_bytes": 1}, "expect": {"status": "unavailable", "reason": "limit-schema"}, "not": "actual outer framing exhaustion"},
+    {"id": "R3-R09-raw-marker", "source_git": "07353f6a435d7b3b212a5e0edba45b09fb505722", "cases_path": "surface/tests/collections/counted/cases.json", "cases_blob": "bff6fac74e6acd9c09f8f74d8770100938b337fd", "source": "Apply exact frozen R09 edits and append_function to frozen candidate; no simplification.", "provider": "actual vector provider below", "selection": "same schema-valid vector request as R3-profile", "expect": {"status": "source-rejected", "code": "S_SCOPE"}},
+    {"id": "R3-profile", "source_git": "07353f6a435d7b3b212a5e0edba45b09fb505722", "source_path": "surface/tests/collections/counted/candidate.vive", "source_blob": "522083767249dc67adabbb625df11613dc0d3fa3", "provider_git": "79efa1e62c6565ee73287b276a642b760d650aec", "provider_path": "core/std/owned_vector.vive", "provider_blob": "39ba20936a140f3dae4ea02e9f1b9efa2efab9c0", "provider_closure": "actual complete checked std imports, all Git-bound", "selection": {"function": 4, "function_span": [19,5,19,8], "statement": 3, "head_span": [24,13,24,16]}, "required_phase": "normal Graph.check completes; unchanged index_authored refuses core_instances/authored CoreTargets before selection/facts", "expect": {"status": "unavailable", "reason": "profile"}, "facts_state": false, "preserve": "No removal of either profile guard; Instance.library structural freezing remains unsupported."}
+  ],
+  "io_controls": [
+    {"id": "IO01-initial-FIFO", "classification": "new informed captured-IO control", "provider": "ordinary", "state_selection": "A11", "fixture": "Source requested path is an actual FIFO with no writer; archive original53 source elsewhere and pass FIFO itself, without parent-side regular-file refusal.", "expect": {"status": "source-rejected", "code": "S_IMPORT"}, "causal_gate": "Captured Graph.read reaches new modules._read_source, NONBLOCK open plus opened-object fstat rejects FIFO. No facts/dependencies.", "timeout": "A parent timeout or generic filesystem refusal is failure, never a pass."},
+    {"id": "IO02-late-FIFO", "classification": "new informed separately approved worker-fault installation", "provider": "ordinary", "state": "A11", "baseline": "Identical actual regular source/provider/request first succeeds under unmodified newly approved installation.", "boundary": "Immediately BEFORE unique current = _decode(query, request['provider'], anchor, limits) line, after complete collection/payload construction", "fault": "Save old regular Source bytes/identity; unlink owned Source, os.mkfifo same path mode0600; record completed-hook marker after successful FIFO creation. Embedded trusted test path, no request hook.", "expect": {"status": "unavailable", "reason": "source-changed"}, "causal_gate": "Require exact approved fault worker transformation/new blob/installation, completed marker, FIFO lstat, successful provider observations and exact source-changed result; original provider bytes stable.", "timeout": "Any timeout, wrong reason, absent marker or early profile/schema failure fails. No post-observation atomicity claim."}
+  ],
+  "pyc_control": {
+    "id": "PYC01-valid-stale-cache",
+    "classification": "one new informed loader control; original facts unchanged",
+    "private_checkout": "Copy relevant approved source tree; append STAMP = 'ordinary-B' to checkout model.py, compile valid UNCHECKED_HASH pyc with optimize exactly0/1 matching that run, then replace source's literal with ordinary-A. Do not change captured member bytes.",
+    "ordinary_actor": "Fresh same Python -I -S -B with explicit private sys.path insertion imports surface.compiler.model.STAMP; stdout must equal ordinary-B followed by LF. -B forbids writes, not reads.",
+    "captured_actors": "Old immutable installed-A A11 plus new installation A11 with poison still present; new A11 may reuse P01's ordinary/A11 actor. Both compare original full A11 facts plus their respective complete independent descriptors. No sentinel field is invented in captured model or bridge reply.",
+    "expected_boundary": "Old capture stays80f26/eff28; new capture is79efa/new policy. Neither reads checkout pyc or produces sentinel-derived facts."
+  },
+  "approval_controls": [
+    {"id": "AP01-old-member", "variants": ["surface.compiler.modules", "surface.compiler.count_iteration", "surface.compiler.failure_scopes"], "old_git": "80f26bfb8033e367f12ff4247b03d3bd09d3458b", "construction": "Per variant substitute only that old member into new bundle and adjust offered profile blob so loader consistency succeeds. Keep exact new fixed policy. Separately approve named test variant externally solely to exercise worker's fixed internal compiler approvals; production approval stays unchanged.", "expect": {"status": "unavailable", "reason": "captured-member-approval"}, "phase": "Before provider/Source checking; no facts/dependencies."},
+    {"id": "AP02-policy-self-approval", "construction": "Change policy to waive one old member and make offered profile/bundle self-consistent; do not change independent externally approved new policy object.", "expect_phase": "Trusted external installation/receiver approval comparison refuses before worker launch", "wire_reply": "None specified; existing generic loader alone does not enforce external approval.", "not": "A hash from the same offered manifest authorizes that manifest."},
+    {"id": "AP03-late-module-loader", "classification": "separately approved trusted worker fault", "baseline": "Same unmodified new installation A11 request succeeds first", "boundary": "Before second _decode", "fault": "Set source_modules.__loader__ to object() only; record test hook completion outside reply", "expect": {"status": "unavailable", "reason": "captured-module-identity"}, "gate": "Different explicitly approved fault worker/installation; no production hooks or partial result."}
+  ],
+  "framing_controls": {
+    "state": "A04", "provider": "ordinary", "source": "unchanged original53 lines", "limits_override": null,
+    "short": "Short canonical absolute Source path; require complete success facts and all independently expected dependencies within one16KiB LF-inclusive frame.",
+    "long": "Existing framing.py construction: nine nested segments, each segment + decimal index + 140 x characters, then client.vive; identical Source/selection/provider, valid filesystem path, no max_reply_utf8_bytes request key.",
+    "long_expect": {"exit": 2, "outer": {"status": "unavailable", "reason": "reply-budget"}, "stdout_bytes_including_LF": 52, "stderr": "empty"},
+    "preserve": "No installation/result/facts/dependencies in outer failure; never shorten descriptor or accept schema rejection instead. Retain full raw bytes and actual path byte lengths."
+  },
+  "qualification": {
+    "modes": ["normal optimize0", "-O optimize1"],
+    "worker_argv": ["PYTHON", "-I", "-S", "-B", "OPTIONAL_-O", "APPROVED_CAPTURED_LOADER", "APPROVED_PROFILE_JSON", "BUNDLE_JSON", "REQUEST_JSON"],
+    "requests": "Fresh bounded JSON request file per actor may name live input paths and exact selection; no captured-member/profile/compiler/engine/interface/callback overrides. Lower only existing integer limits.",
+    "trusted_faults": "Freeze exact base/new worker bytes, unique patch boundary, changed blob and independent test approval before bundle encoding. Do not label changed source as original eff28 blob. Positive baseline is mandatory; no timing races.",
+    "evidence": ["external approval and exact new policy", "actual full profile/bundle/bootstrap/source inventory", "original request and exact Source/provider/artifact/build-record inputs", "argv/cwd/env/optimization and attempted-first command record", "raw complete stdout/stderr/exit including first failures", "full independent facts/descriptors", "fault transformation/new identities and completed causal markers", "actual Source FIFO identities and path lengths"],
+    "failure_policy": "Any partial facts/dependencies/descriptor, skipped cause, timeout-as-pass, changed literal or false source/profile origin fails. Use explicit checks that survive -O.",
+    "remaining_limits": ["No public facts/basis/edit/default change", "No provider operations or generated client Core/runtime admission", "B06 imported-owner overlay stays open", "No structural freeze claim for Instance.library", "No hard global filesystem deadline, source-seal/native theorem or token/whole-agent win"]
+  },
+  "author_execution": {"imports": false, "target_execution": false, "queries": false, "builds_or_tests": false, "shared_edits_or_commits": false}
+}

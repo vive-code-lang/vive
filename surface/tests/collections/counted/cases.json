@@ -1,0 +1,73 @@
+{
+  "schema": "proposed-counted-closed-instances-contract/1",
+  "status": "independent-before-R3-implementation; all added sources/literals unrun",
+  "review_basis": "83bd112a78a91c7ad97e36b3fcd63de7b18689e2",
+  "candidate": {
+    "path": "candidate.vive",
+    "seed_git": "525d256600479f09bb41b2b527cafcc4966aa1c6",
+    "seed_path": "surface/tests/collections/direct/candidate.surface.vive",
+    "seed_blob": "1124e1070c8d31e8f88eaeb9b31d37dfccbcf006",
+    "only_changes": ["remove pushed declaration", "while pushed<count becomes for i in0..count", "Item(pushed) becomes Item(i)", "successful push arm no longer increments pushed"],
+    "provider": "core/std/owned_vector.vive",
+    "provider_requirement": "actual complete checked closed-instance provider; no restored adapter or synthetic interface"
+  },
+  "original32": {
+    "git": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c",
+    "path": "surface/tests/collections/vector/cases.json",
+    "blob": "aee1028e038f82d0a47c64f5a9559f2e21cc7793",
+    "required": "All32 cases in original order and every expected field verbatim; keep top-level status and controls unchanged. Reference is the complete frozen file, not a weakened projection or new copy of answers.",
+    "ids": ["empty-zero","empty-reserved","one","five","seventeen","initial-one","initial-enough","upper-item","upper-sequence","zero-items","guard-low","empty-guard","late-guard","checked-item","checked-later-item","denied-open","denied-first-push","denied-growth","denied-initial-growth","denied-later-growth","denied-last-growth","unused-denial","no-allocation-denial","denied-before-guard","denied-push-then-guard","denied-push-before-arithmetic","bad-count","bad-seed","bad-capacity","bad-bool","word-count","word-bool"],
+    "wrong_code_controls": {"wrong-pop": "one", "lost-refused-prefix": "denied-growth"}
+  },
+  "abi": {"entry":"run", "inputs":["count","seed","capacity","guard"], "outputs":4,
+    "Report":[["Complete",["Total","Item","Count"]],["OpenRefused",[]],["PushRefused",["Total","Item","Count"]],["ReleaseRefused",["Total","Item","Count"]]],
+    "trap_sentinels":[987654321,987654322,987654323,987654324], "trap_words":[], "inactive_words":"zero"},
+  "edit_convention": "Each case is a separate candidate copy; exact old/new edits apply once unless occurrences says otherwise. Prefix/suffix snippets are authored source, never compiler-derived.",
+  "accepted": [
+    {"id":"A01-zero-trip-body-guard-skipped", "edits":[{"old":"                value := seed + Item(i);","new":"                checked := Small(seed);\n                value := seed + Item(i);"}],
+     "inputs":[0,4,3,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,0,0,0],"allocation_attempts":1,"requested_bytes":[24],"successful_allocations":1,"released_blocks":1,"live_blocks":0}},
+    {"id":"A02-positive-body-guard-finalizes", "same_edits_as":"A01-zero-trip-body-guard-skipped",
+     "inputs":[1,4,3,0],"deny_allocation":-1,"expected":{"status":"trap","words":[],"allocation_attempts":1,"requested_bytes":[24],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"outputs_after":[987654321,987654322,987654323,987654324]},
+    {"id":"A03-captured-endpoint", "edits":[{"old":"                value := seed + Item(i);","new":"                count = 0;\n                value := seed + Item(i);"}],
+     "inputs":[5,1,0,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,15,5,5],"allocation_attempts":2,"requested_bytes":[32,64],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"cause":"Body assignment cannot shorten the already captured count."},
+    {"id":"A04-consumed-scalar-copy-success", "edits":[{"old":"                    Ok(_) => {}","new":"                    Ok(_) => { checked := Small(value); }"}],
+     "inputs":[1,4,0,0],"deny_allocation":-1,"expected":{"status":"trap","words":[],"allocation_attempts":1,"requested_bytes":[32],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"outputs_after":[987654321,987654322,987654323,987654324],"cause":"vector_push consumes a copied Core item on success; Source value4 must remain4 for the later narrowing trap."},
+    {"id":"A05-scalar-copy-refusal", "edits":[{"old":"                    Err(_) => { refused = true; break; }","new":"                    Err(_) => { checked := Small(value); refused = true; break; }"}],
+     "inputs":[1,4,0,0],"deny_allocation":0,"expected":{"status":"trap","words":[],"allocation_attempts":1,"requested_bytes":[32],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"outputs_after":[987654321,987654322,987654323,987654324],"cause":"Refused push retains exact Numbers and preserves the Source scalar snapshot; cleanup settles the empty owner without a live block."},
+    {"id":"A06-private-edit-count-worker", "helper_before_run":"fill(edit numbers:Numbers, count:Count, seed:Item) -> Bool {\n    refused := false;\n    for i in 0..count {\n        value := seed + Item(i);\n        match push(numbers,value) {\n            Ok(_) => {}\n            Err(_) => { refused = true; break; }\n        }\n    }\n    return refused;\n}\n\n",
+     "edits":[{"old":"            refused := false;\n            for i in 0..count {\n                value := seed + Item(i);\n                match push(numbers,value) {\n                    Ok(_) => {}\n                    Err(_) => { refused = true; break; }\n                }\n            }","new":"            refused := fill(numbers,count,seed);"}],
+     "inputs":[5,1,0,0],"deny_allocation":1,"expected":{"status":"returned","words":[2,10,4,4],"allocation_attempts":2,"requested_bytes":[32,64],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"cause":"A private edit body is not an implicit bodyless prototype; retained refusal prefix drains LIFO unchanged."},
+    {"id":"A07-scalar-shadow-not-owner", "edits":[{"old":"                value := seed + Item(i);","new":"                if i == 0 { numbers:Count := 0; copy := numbers; }\n                value := seed + Item(i);"}],
+     "inputs":[1,2,0,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,2,2,1],"allocation_attempts":1,"requested_bytes":[32],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"cause":"Scalar shadow ends before push; the original Numbers Binding remains live."}
+  ],
+  "refusal_status": "Prospective independent decisions, not measured diagnostics. Current preflight still rejects the positive explicit family. Root must resolve any changed priority before implementation without weakening custody/instance checks.",
+  "refused": [
+    {"id":"R01-constructor-inside-owner-free-zero-loop", "append_function":"pub probe(count:Count, seed:Item, capacity:Count, guard:Bool) -> Report {\n    for i in 0..Count(0) {\n        match acquire(capacity) {\n            Err(_) => {}\n            Ok(tmp) => { closed := release(tmp); }\n        }\n    }\n    return Complete(0,0,0);\n}\n", "expected_code":"S_RESOURCE", "cause":"A fully settled body is still an active loop with empty entry tuple; no fresh Source acquisition even Count0."},
+    {"id":"R02-transitive-constructor-inside-zero-loop", "append_function":"construct(cap:Count) -> Done {\n    match acquire(cap) {\n        Err(_) => { return 0; }\n        Ok(tmp) => { closed := release(tmp); return 0; }\n    }\n}\npub probe(count:Count, seed:Item, capacity:Count, guard:Bool) -> Report {\n    for i in 0..Count(0) { done := construct(capacity); }\n    return Complete(0,0,0);\n}\n", "expected_code":"S_RESOURCE", "cause":"Reuses normal transitive acquisition walk; existing provider-internal push allocation is distinct."},
+    {"id":"R03-consume-before-continue", "edits":[{"old":"                    Ok(_) => {}","new":"                    Ok(_) => { closed := release(numbers); continue; }"}], "expected_code":"S_RESOURCE", "cause":"Continuing edge must preserve exact entry owner."},
+    {"id":"R04-index-assignment", "edits":[{"old":"                value := seed + Item(i);","new":"                i = 0;\n                value := seed + Item(i);"}], "expected_code":"S_CONTROL"},
+    {"id":"R05-shadow-scalar-used-as-owner", "edits":[{"old":"                value := seed + Item(i);","new":"                if i == 0 {\n                    numbers:Count := 0;\n                    match push(numbers,seed) { Ok(_) => {} Err(_) => {} }\n                }\n                value := seed + Item(i);"}], "expected_code":"S_TYPE", "cause":"A same-name scalar is not the live resource Binding."},
+    {"id":"R06-mixed-owner-prototypes", "provider":"surface/tests/resources/count-iteration/representations/providers/reader.vive",
+     "full_source":"module mixed_reader_targets;\ndomain Count=0..4;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using finalize;\nopen_reader() -> Result[Reader,Code];\nfinalize(take reader:Reader) -> Result[Done,Done] = close_reader;\npub run(limit:Count) -> Count { for i in 0..limit {} return 0; }\n",
+     "expected_code":"S_LIBRARY", "cause":"Actual nongeneric open_reader exists and is valid in the ordinary implicit family; mixing it with an explicit Reader terminal remains excluded. This avoids a missing vector procedure/type-argument confound. Preserve the old direct while refusal separately."},
+    {"id":"R07-retaining-error-terminal", "edits":[{"old":"= vector_drop[word];","new":"= vector_release_empty[word];"}], "expected_code":"S_LIBRARY", "cause":"A normal checked instance that retains owner on Err cannot select total trap cleanup."},
+    {"id":"R08-missing-type-argument", "edits":[{"old":"= vector_init[word];","new":"= vector_init;"}], "expected_code":"S_LIBRARY", "cause":"Admitting the count composition cannot bypass closed-instance validation."},
+    {"id":"R09-marker-with-explicit-family", "edits":[{"old":"release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];","new":"release(take numbers:Numbers) -> Result[Done,Refused] = vector_drop[word];"}],
+     "append_function":"marked(count:Count, capacity:Count) -> Result[Total,Refused] {\n    using keep numbers := acquire(capacity);\n    for i in 0..count {}\n    done := release(numbers)?;\n    return Ok(0);\n}\n", "expected_code":"S_SCOPE", "cause":"Closed error contracts match exactly; explicit family plus marker remains excluded even in unused helper, without relying on an unrelated type mismatch."}
+  ],
+  "admission_controls":[{"id":"C01-fully-explicit-mixed-neighbor-control", "source_from":"R06-mixed-owner-prototypes", "replace_once":["open_reader() -> Result[Reader,Code];","open_reader() -> Result[Reader,Code] = open_reader;"], "expected_status":"checked", "cause":"All owner prototypes now explicitly select matching actual nongeneric Reader procedures; no vector names or physical word-width assumption."}],
+  "preserved_frontiers": {"reuse":"surface/tests/resources/count-iteration/rejections/cases.json and direct/holdouts.json",
+    "required":["imports/public owner transport","multiple resource nominals even same physical type","pending/view/borrowed/host and projection mixtures","owning stored sums","explicit owner transitions","existing retained/consuming-helper custody restrictions without a new blanket helper ban","key/order constraints and inaccessible operations"],
+    "instruction":"Keep each existing source/diagnostic authority; do not skip the full graph or recreate previously qualified direct/opaque connectors."},
+  "R3_migrations": {
+    "original_manifest":"surface/tests/resources/count-iteration/representations/cases.json",
+    "preserve":"All original old_scalar_only_count/intended_R1 metadata, source files, expected values and historical receipts unchanged. Record this map separately.",
+    "cases":[
+      {"id":"X1-explicit-ordinary-reader-finalizer","from_R1":"rejected S_RESOURCE","R3":"checked","actual_provider":"surface/tests/resources/count-iteration/representations/providers/reader.vive","candidate":"reader-target/candidate.vive","while_control":"reader-target/while.vive","require":"actual closed nongeneric Reader target and API equality to qualified while"},
+      {"id":"X3-selected-buffer-word-stays-excluded","from_R1":"rejected S_RESOURCE","R3":"checked","actual_provider":"core/std/owned_vector.vive","candidate":"buffer-target/candidate.vive","while_control":"buffer-target/while.vive","require":"actual buffer<word> drop target, no Source acquisition needed, API equality to qualified while"},
+      {"id":"X4-selected-generic-nominal-stays-excluded","from_R1":"rejected S_RESOURCE","R3":"checked","actual_provider":"core/std/owned_deque.vive","candidate":"generic-nominal-target/candidate.vive","while_control":"generic-nominal-target/while.vive","require":"actual closed opaque Deque<word> terminal and API equality; admission migration only, no new deque runtime"},
+      {"id":"X2-unused-scalar-target-stays-admitted","from_R1":"checked","R3":"checked","actual_provider":"surface/tests/resources/count-iteration/representations/providers/reader-and-scalar.vive","candidate":"scalar-target/candidate.vive","while_control":"scalar-target/while.vive","require":"scalar-only CoreTarget never classifies the ordinary owner family as mixed"}
+    ]
+  },
+  "nonclaims":["passing Source/Core/native qualification","general Surface generics or owner transport","infallibility inferred from targets","physical one-word owner layout","new deque/opaque connector","native refinement or token gain"]
+}

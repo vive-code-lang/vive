@@ -1,0 +1,105 @@
+{
+  "format": "surface-custody-private-group-integration-1",
+  "status": "passed-bounded-current-Core-integration",
+  "producing_Source": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
+  "actual_Core_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+  "Core_tree_at_build": "babafb062254710ec3592f853e8a8a4b1271777b",
+  "incoming": "8d184e640904e95af4803477198ef1a2f0d9a2ce",
+  "preserved_both_parent_catalogs": true,
+  "build_targets": 7,
+  "focused_Core_checks": [
+    "theorem audit",
+    "package integration with shared edits/independent archives/mixed bodies",
+    "package effects",
+    "loop effects",
+    "linked calls",
+    "requirements",
+    "place values",
+    "scalar inputs"
+  ],
+  "smoke": {
+    "frozen_cases": "5802fd4c3cc054ea6265c3473a2c4b8ae74d0192",
+    "source53": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
+    "commands": 83,
+    "informed_histories": 4,
+    "Source_emissions": 2,
+    "Reference": 8,
+    "native": 24,
+    "C_exports": 2,
+    "grant_denials": 6,
+    "C_builds": 6,
+    "retirements": 6
+  },
+  "actual_provider_metadata_states": {
+    "states": 11,
+    "status": "matched-frozen-internal-facts",
+    "scope": "Rechecked retained real compiled provider interface; no public facts/query seal or relation-to-runtime theorem."
+  },
+  "paired_specs": {
+    "source_revision": "1b38082c35128a9f724267a4635e54a639818399",
+    "edition": "0.1-draft.94",
+    "contract_revision": 105,
+    "fixtures": 231,
+    "bounded_oracle_inputs": 23,
+    "native_storage_programs": 47,
+    "Rust_host_inputs": 4
+  },
+  "query_build_record": {
+    "status": "candidate-trusted-owner-assertion-only",
+    "source_inventory_files": 743,
+    "source_inventory_bytes": 4983232,
+    "query_bytes": 37839408,
+    "query_Git_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "limits": "Not a public artifact/source proof, loaded-code seal, immutable execution protocol or available custody basis."
+  },
+  "first_attempt": {
+    "status": "rejected-before-any-actor",
+    "reason": "Root supplied an incorrect full revision argument; initial HEAD guard refused. Receipt retained; corrected launch uses actual Git revision, no code or oracle change."
+  },
+  "cleanup": {
+    "retired_binaries": 6,
+    "allocated_bytes_reclaimed": 4317184,
+    "remaining_outputs": [],
+    "Cargo_invoked": false,
+    "retained": "Active2.0GiB Lake cache for imminent development."
+  },
+  "evidence": {
+    "group": "custody-context",
+    "asset": "surface-custody-core-integration-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+    "members": 41,
+    "member_bytes": 1274973,
+    "archive_bytes": 210615,
+    "download_all_member_bytes_modes_and_relocated_finite_readers_verified": true,
+    "reader_modes": [
+      "normal",
+      "optimized"
+    ],
+    "reader_limits": "Finite saved stream/literal/retained-file consistency, not complete independent actor/API reconstruction."
+  },
+  "limits": [
+    "Four informed ordinary client histories, not new blind holdouts or the full earlier R2 campaign.",
+    "Source provider masks, value snapshots, Result2 transport and grants unchanged; package placement native correctness remains trusted.",
+    "Public facts, compiler/query basis, context-format and actual edit gates remain open in307.",
+    "No new performance, compile-time, size, whole-agent/minimum2x or native-proof result. Peer M5 measurements have separate producing pins and platforms."
+  ],
+  "reader_validation": {
+    "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
+    "paired_spec_layouts": 16,
+    "guide_layouts": 18,
+    "atlas_pages": 547,
+    "local_links": 96645,
+    "commands": [
+      "./vive docs --build-only",
+      ".venv/bin/python scripts/check_site.py",
+      "node scripts/spec_browser_check.cjs"
+    ],
+    "guides": [
+      "Surface custody prototype",
+      "checked-context provenance",
+      "Surface resume state"
+    ],
+    "limits": "Selected Chromium geometry/theme/font/image, reader/motion/offline/keyboard and static-link checks; not a complete accessibility or cross-engine audit. Screenshots and UI traces remain disposable local validation output."
+  }
+}

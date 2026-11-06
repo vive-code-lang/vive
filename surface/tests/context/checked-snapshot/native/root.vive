@@ -1,0 +1,4 @@
+import selected.vive
+proc entry in x:word ok x err x
+  return ok
+end

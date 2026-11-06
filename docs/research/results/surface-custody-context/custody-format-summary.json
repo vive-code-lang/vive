@@ -1,0 +1,195 @@
+{
+  "schema": "lossless-custody-presentation-study/1",
+  "status": "passed-bounded-codec-and-offline-whole-reply-gates",
+  "manual_packet": "7c32328505f22b37b78b4adfd4f6042e2d46d340",
+  "codec_revision": "efd52ddbbe86c5db87042b5cfce67dc7384fcb52",
+  "component_revision": "0d2971c03e2399e3d61fe4e9c5edab90c581daad",
+  "producing_revision": "412c40d96da3b80d08ce7c67c524b39d0a8a44ff",
+  "replaying_revision": "1db8dfd92adb81c4dd98979d78c1b8e40ae6aa30",
+  "historical_input_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+  "qualification": {
+    "manual_independent_pairs": 4,
+    "component_methods_per_mode": 7,
+    "existing_semantic_states": 11,
+    "actual_provider_inputs_per_state": 2,
+    "whole_replies_per_mode": 45,
+    "results": {
+      "normal": {
+        "positive_replies": 22,
+        "unchanged_failures": 23,
+        "semantic_and_whole_reply_corruptions": 5,
+        "all45_complete_reply_counts": {
+          "auto": {
+            "cl100k_base": 64455,
+            "o200k_base": 65770,
+            "utf8_bytes": 221897
+          },
+          "compact": {
+            "cl100k_base": 64455,
+            "o200k_base": 65770,
+            "utf8_bytes": 221897
+          },
+          "expanded_wrapper": {
+            "cl100k_base": 69035,
+            "o200k_base": 70316,
+            "utf8_bytes": 237443
+          },
+          "original_unwrapped": {
+            "cl100k_base": 68749,
+            "o200k_base": 70040,
+            "utf8_bytes": 236519
+          }
+        },
+        "positive22_complete_reply_counts": {
+          "auto": {
+            "cl100k_base": 55586,
+            "o200k_base": 56709,
+            "utf8_bytes": 184483
+          },
+          "compact": {
+            "cl100k_base": 55586,
+            "o200k_base": 56709,
+            "utf8_bytes": 184483
+          },
+          "expanded_wrapper": {
+            "cl100k_base": 60166,
+            "o200k_base": 61255,
+            "utf8_bytes": 200029
+          },
+          "original_unwrapped": {
+            "cl100k_base": 59880,
+            "o200k_base": 60979,
+            "utf8_bytes": 199105
+          }
+        },
+        "diagnostic_reduction_percent": {
+          "cl100k_base": 6.245909,
+          "o200k_base": 6.096516,
+          "utf8_bytes": 6.182167
+        }
+      },
+      "optimized": {
+        "positive_replies": 22,
+        "unchanged_failures": 23,
+        "semantic_and_whole_reply_corruptions": 5,
+        "all45_complete_reply_counts": {
+          "auto": {
+            "cl100k_base": 64587,
+            "o200k_base": 65902,
+            "utf8_bytes": 222293
+          },
+          "compact": {
+            "cl100k_base": 64587,
+            "o200k_base": 65902,
+            "utf8_bytes": 222293
+          },
+          "expanded_wrapper": {
+            "cl100k_base": 69223,
+            "o200k_base": 70504,
+            "utf8_bytes": 238007
+          },
+          "original_unwrapped": {
+            "cl100k_base": 68937,
+            "o200k_base": 70228,
+            "utf8_bytes": 237083
+          }
+        },
+        "positive22_complete_reply_counts": {
+          "auto": {
+            "cl100k_base": 55718,
+            "o200k_base": 56841,
+            "utf8_bytes": 184879
+          },
+          "compact": {
+            "cl100k_base": 55718,
+            "o200k_base": 56841,
+            "utf8_bytes": 184879
+          },
+          "expanded_wrapper": {
+            "cl100k_base": 60354,
+            "o200k_base": 61443,
+            "utf8_bytes": 200593
+          },
+          "original_unwrapped": {
+            "cl100k_base": 60068,
+            "o200k_base": 61167,
+            "utf8_bytes": 199669
+          }
+        },
+        "diagnostic_reduction_percent": {
+          "cl100k_base": 6.310109,
+          "o200k_base": 6.159936,
+          "utf8_bytes": 6.238322
+        }
+      }
+    }
+  },
+  "mechanism": "Reply-local full function identity and Binding glossary preserve exact ordinals/spans/modes, nearest-loop state, contracts and all other facts. Unknown/mixed shapes retain expanded fallback; malformed compact references refuse. Input/output budgets are distinct and no admission is inferred.",
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "special_tokens": "ordinary text",
+    "network": "cache miss refused"
+  },
+  "cost_scope": "Diagnostic on historical complete debug replies and original paths. Baseline is ORIGINAL UNWRAPPED complete reply; dependency/runtime/query/installation fields stay unchanged. Expanded wrapper is separately counted. Auto is a UTF-8 envelope heuristic only.",
+  "finding": "Complete token reductions are about6.1\u20136.3%; identity factoring is a modest diagnostic lead. No production choice or Surface/Core whole-agent gain follows. Continue useful policy/body composition and necessary-context reduction with equally focused controls.",
+  "unmeasured": [
+    "schema and teaching",
+    "retrieval/cache misses",
+    "verification/repair/failed tasks",
+    "codec CPU/latency",
+    "equally focused Core/full-source/full-agent costs"
+  ],
+  "evidence": {
+    "group": "custody-context",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-custody-format-20261106.tar.gz",
+    "members": 871,
+    "member_bytes": 3093035,
+    "archive_bytes": 189429,
+    "downloaded_every_byte_and_mode_verified": true,
+    "actual_standard_restore": "Unchanged scripts/artifacts.py CLI against private release",
+    "downloaded_replay": [
+      {
+        "mode": "normal",
+        "status": "passed-downloaded-pure-formatter-replay",
+        "positive_replies": 22,
+        "unchanged_failures": 23,
+        "corruption_controls": 5,
+        "actor_files_compared": 405,
+        "producing_revision": "412c40d96da3b80d08ce7c67c524b39d0a8a44ff",
+        "replaying_revision": "1db8dfd92adb81c4dd98979d78c1b8e40ae6aa30"
+      },
+      {
+        "mode": "optimized",
+        "status": "passed-downloaded-pure-formatter-replay",
+        "positive_replies": 22,
+        "unchanged_failures": 23,
+        "corruption_controls": 5,
+        "actor_files_compared": 405,
+        "producing_revision": "412c40d96da3b80d08ce7c67c524b39d0a8a44ff",
+        "replaying_revision": "1db8dfd92adb81c4dd98979d78c1b8e40ae6aa30"
+      }
+    ],
+    "replay_command": ".venv/bin/python surface/tests/context/custody-format/qualify.py --from-study --source-revision ACTUAL_FULL_HEAD --evidence RESTORED_STUDY_MODE --output NEW_CANONICAL_DIRECTORY",
+    "execution": "Pure formatter/independent receiver helpers only. No Source checker, provider query, historical captured worker or native client execution. Recomputed405 actor input/projection files per mode match archived bytes."
+  },
+  "compatibility": "Internal metadata formatter only; no public context, facts basis, captured profile, edit revision, language/Core/ABI or default change. Paired specs remain compatible.",
+  "cleanup": {
+    "owned_directories_retired": 8,
+    "regular_files_retired": 3472,
+    "allocated_file_bytes_reclaimed": 22798336,
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0,
+    "retained": "Original actual45-reply cohorts and approved37.8MB input retained for new profile work; shared2GiB Lake untouched."
+  },
+  "next": [
+    "Do not promote this diagnostic to a minimum2x or production default. Freeze fair compact fact/basis retrieval and actual agent/edit behavior gates.",
+    "Approve new installed compiler containing f9a Source IO fix; preserve frozen80f26/eff28 installation.",
+    "Continue explicit lossless ordinary-exit mapping using existing admitted helpers when possible; preserve Open/Read/Cleanup/Both/error0/trap/SSH/broader resource obligations."
+  ]
+}

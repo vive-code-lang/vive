@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0bb7d3918f2213da4be40626d1f3fe17dc5c2e16`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b3fd1b745eee48000fc84bc73769fd561afe95a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -335,7 +335,10 @@ No token, speed, deployment-size or native-theorem claim follows.
 <a id="s-iter-002"></a>
 **S-ITER-002 - Count loops preserve synchronous owner custody.** The first
 composition profile permits one standalone module with at most one ordinary
-private, nongeneric, unanchored resource nominal and a checked consuming terminal.
+private Source resource family and a checked consuming terminal. Implicit binding
+uses an opaque nongeneric unanchored Core nominal. The R3 development extension
+also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
+instances; it does not add general Source generics or new owner transport.
 Zero or one Source owner may be live. Private `edit` helpers retain their exact
 input on either ordinary outcome; public boundaries remain scalar/copyable.
 
@@ -358,11 +361,34 @@ Complete parsed authority MUST establish the profile before specialized dispatch
 Pending/no-terminal/view duties and actual private
 operation units reject with `S_OPERATION`; owner/host, builtin span and currently
 host-only projection-group mixtures reject with `S_VIEW`. Imports, multiple
-resource nominals, public owner boundaries, owning stored sums/transitions and
-resource-role explicit CoreTarget instances reject with `S_RESOURCE`. Ordinary
-private acquisition Result prototypes and scalar-only explicit CoreTargets retain
-their existing roles. An imported scalar forwarder, including an alias named
-`core`, is not a provider-operation declaration after linking.
+resource nominals, public owner boundaries and owning stored sums/transitions
+reject with `S_RESOURCE`. A family with explicit owner targets MUST satisfy the
+unchanged S-LIBRARY-002 binding rules: its terminal determines the exact closed
+Core owner type, every bodyless owner operation selects a matching public target,
+and both-exit occupancy and scalar snapshots remain checked. Private `edit`
+bodies are not missing-target prototypes. Unused declarations undergo the same
+validation; a resource declaration need not acquire an owner to be eligible.
+A raw failure-scope marker combined with an explicit owner family rejects with
+`S_SCOPE` before expansion, including through the internal normal-profile probe.
+Ordinary private acquisition Result prototypes and scalar-only explicit
+CoreTargets retain their existing roles, including the existing R2 scope profile.
+An imported scalar forwarder, including an alias named `core`, is not a
+provider-operation declaration after linking.
+
+The [R3 contract](../tests/collections/counted/CONTRACT.md), frozen at `07353f6a4`,
+preserves the original 32 vector allocator/value/trap histories and adds seven
+separate behavior cases and nine refusals. Its separate migration map adopts the
+original X1/X3/X4 representation witnesses without changing their historical R1
+answers; X2 remains checked. The [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
+passes in normal and optimized Python: 142 Reference / 426 native observations
+per mode, covering the 32 original histories on the separate while and counted
+clients, and seven additive histories, plus eight admitted wrong-Core controls. Real-provider admission passes
+22 actors, normal tools pass 62, and an exact edited client separately passes
+two Reference / six native observations on one existing literal. The original
+failed receiver inventory and its correction remain retained. Standard release
+restore verifies every byte/mode; the offline reader catches 14 corruptions per
+mode. These are finite tests, not a native theorem or new cost result. Existing
+direct/opaque collection qualifications and source-cost losses remain separate.
 
 The existing selected finalizer handles modeled Surface traps. A consuming call
 removes custody on both ordinary exits before guarding its payloads; a malformed
@@ -2573,6 +2599,13 @@ Core's foreign-output proof concerns which original formal indices its wrapper w
 Core's opt-in `nativeC export-local` packages already admitted typed-storage entries into one C translation unit with internal wrappers and distinct private names. Each source group retains its own declaring-module grants; combined emission rejects duplicate wrappers, provider capture and incompatible provider declarations before producing C. Before the first file, a host can repeat `--inline-root C_SYMBOL` to select private Core entry workers by wrapper name. It can place `--host-prototypes` before, between or after those selections. Core rejects an unknown selection before writing C. This is a host-build choice with no Surface syntax. The optional `--host-prototypes` mode requires prior host declarations and checks their function-pointer types during C compilation without granting additional authority. The existing word/view ABI, ordinary outcomes, visible writes and host/provider obligations remain. This packaging option does not change scalar-0 emission or implement a Surface resource, cleanup or foreign connector.
 
 The separate Core package build profile consumes checked Core declarations and native workers. Surface's existing export commands continue to use their documented Core entry points. A Surface package publisher would need to export its declarations and retain their custody and failure contracts. [Core package profile](../../core/design/packages.md)
+
+Core package placement may group a private worker with its sole concrete
+caller while keeping shared/required native definitions linkable. This does
+not change ordinary Surface provider queries, inline marked inputs, shared
+private snapshots, Result word transport or declaring-module grants. Surface
+publishing through that package profile remains a separate connector and
+qualification task; object grouping is not a new source default or permission.
 
 Core's read-only Rust exporter admits call-scoped records, slices and strings from the checked procedure graph. The C exporter accepts those inputs through generated descriptors as well as word spans and byte views. A span uses a `const uint64_t *` and an element count. The default C wrapper publishes scalar outputs in declaration order after success. On refusal or fault it preserves result pointers, although earlier writes to mutable byte views remain visible. Results must be disjoint from each other and from nonempty views. Read-only views can overlap. Surface scalar lowering continues to expose its documented scalar and tagged results. [Core host admission](../../core/spec/SPEC.md#vc-013)
 

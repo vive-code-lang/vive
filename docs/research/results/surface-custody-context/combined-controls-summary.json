@@ -1,0 +1,74 @@
+{
+  "schema": "combined-custody-controls-and-Source-file-availability/1",
+  "status": "passed-bounded-controls-regressions-standard-restores-and-offline-readers",
+  "combined_source_revision": "4728a157172b036f54ca895b01f5e799dbc8b674",
+  "original_combined_revision": "489f2e0eca3c72f4a898eeb7a75909ca37189283",
+  "independent_combined_packet": "1bc8ba23b",
+  "captured_worker_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+  "captured_compiler_revision": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+  "Source_IO_revision": "f9a350ab1e610b29d0e1f2b9836c485315d3cc37",
+  "Source_IO_packet": "3791ed6bd",
+  "offline_reader_revision": "4d0822d224b2c757fa01c7802c069a17ebcd8c54",
+  "combined": {
+    "causes_per_mode": 7,
+    "captured_workers_per_mode": 15,
+    "ordinary_import_sentinel_processes_per_mode": 1,
+    "positive_replies_per_mode": 9,
+    "modes": ["normal", "optimized"],
+    "causes": [
+      "Actual second sealed query returns65 for the valid-header/unbound-slot provider; pass-through executor status and diagnostic retained.",
+      "Actual session close after collection suppresses facts through query-session refusal.",
+      "Installed A keeps exact facts and the whole descriptor over an owned poisoned/deleted checkout B; an ordinary import reaches the B sentinel.",
+      "Same-size one-byte artifact corruption, parsed-equivalent byte-distinct record, and consistently captured but unapproved compiler refuse at the consumer.",
+      "A pass-through custody observer sees A01 before actual walk-budget2 exhaustion; no supplied failure class substitutes for that cause."
+    ],
+    "failures": "No facts, dependencies or descriptor; generated-client Core admission remains not-run."
+  },
+  "Source_IO": {
+    "cases": 9,
+    "original_owned_child_timeouts": ["IO03", "IO04", "IO05", "IO06"],
+    "full_normal_tests": 1788,
+    "optimized_module_tests": 68,
+    "fix": "Check opened descriptors for regular files and open nonblocking where supported; preserve ordinary symlinks, canonical targets, UTF-8 and existing byte/graph bounds.",
+    "compatibility": "Filesystem input eligibility only; no grammar, callable ABI, resource, lowering or emitted runtime change. Reviewed S-MODULE-001, VC-018 and shared compatibility mappings. Paired editorial availability note is coordinated with Native Bindings' current spec window.",
+    "capture": "The frozen80f26/eff28 installation still uses its original Graph. This checkout fix requires a deliberately new captured compiler approval before opt-in context."
+  },
+  "evidence": {
+    "group": "custody-context",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "assets": [
+      {"asset": "surface-combined-controls-20261106.tar.gz", "members": 599, "member_bytes": 13060758, "archive_bytes": 3388561},
+      {"asset": "surface-combined-controls-audit-20261106.tar.gz", "members": 46, "member_bytes": 46628, "archive_bytes": 10995}
+    ],
+    "total_members": 645,
+    "total_member_bytes": 13107386,
+    "actual_standard_restore": "Both assets pass unchanged scripts/artifacts.py restore against private release downloads; every member byte and mode compared.",
+    "downloaded_reader": "Offline audit passes normal/-O; eight deliberately corrupted receipts per mode are detected. Original downloaded bytes and modes rechecked after restoring mutations.",
+    "reader_command": ".venv/bin/python surface/tests/context/captured-bridge/audit_combined.py --root docs/research/results/surface-custody-context/combined-controls --output /absolute/new/audit.json",
+    "execution": "No relocated worker/query/native replay. Fault variants contain original scratch paths; recorded absolute paths are only strings in the offline reader.",
+    "native_input": "Reuse exact prior surface-sealed-query-20261106.tar.gz input; no new ELF payload. C04's retired corrupt copy is represented by an exact byte-patch/blob reconstruction receipt."
+  },
+  "retained_corrections": [
+    "Original489f runs pass the same causes but retain ambiguous original Git labels on changed variant rows. Corrected4728 runs distinguish original origins from separately approved actual bytes; original records are not rewritten.",
+    "Original Source IO outer harness incorrectly counted repeated traceback strings; exact four failed subtest headers and separate interpretation preserve the actual four FIFO hangs.",
+    "First standard-restore wrapper used an overly narrow PATH and could not find the user-installed gh. Original streams remain; filtered original PATH fixes that local harness, with no compiler/oracle change.",
+    "Full Python stderr contains the intentional mocked Git TimeoutExpired test message; final1788/OK and exit0 pass. The mock's source is retained."
+  ],
+  "static_specs": "Pass20contracts/42features/24resourceprofiles/796reviewedCoreSources/8candidateexamples; D94/C105 unchanged.",
+  "cleanup": {
+    "owned_directories_retired": 10,
+    "regular_files_retired": 1881,
+    "allocated_file_bytes_reclaimed": 47644672,
+    "Cargo_invoked": false,
+    "Rust_outputs_created": 0,
+    "retained_native_input_bytes": 37839408,
+    "retained_Core_Lake": "2.0GiB pre-existing shared cache; untouched"
+  },
+  "open": [
+    "B06 original imported Source overlay is unsupported; these controls do not qualify every session/profile permutation or broaden its admission.",
+    "Regular local FIFO handling does not establish hard regular-filesystem/name-resolution deadlines or atomic hostile-filesystem snapshots.",
+    "New installed-source approval, compact presentation, public context/basis and actual independently expected Source→Core→Reference/native edit gates remain open.",
+    "Bootstrap/Python/stdlib, kernel/runtime and historical Core owner/build correspondence retain their trust boundaries.",
+    "No new native conformance, application parity, speed, size, theorem or whole-agent/minimum2x result. Full failure-inclusive equally focused Core/full-source costs remain required."
+  ]
+}
