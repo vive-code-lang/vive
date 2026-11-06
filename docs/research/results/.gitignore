@@ -700,3 +700,35 @@
 /surface-count-resource/cost-runtime/corruptions.json.gz
 /surface-count-resource/cost-runtime/reader-equivalence.json.gz
 # end
+
+# evidence-2026-11-05/surface-core-integration-20261106.tar.gz
+/surface-count-resource/core-integration/build_integrated_core.py
+/surface-count-resource/core-integration/checks-first-failure.json
+/surface-count-resource/core-integration/checks.json
+/surface-count-resource/core-integration/checks.log
+/surface-count-resource/core-integration/checks.py
+/surface-count-resource/core-integration/checks02.json
+/surface-count-resource/core-integration/checks02.log
+/surface-count-resource/core-integration/checks02.py
+/surface-count-resource/core-integration/report.json
+/surface-count-resource/core-integration/spec-conformance.json
+/surface-count-resource/core-integration/spec-conformance.log
+/surface-count-resource/core-integration/surface-smoke.log
+/surface-count-resource/core-integration/surface-smoke/inline-early/generated.c
+/surface-count-resource/core-integration/surface-smoke/inline-early/generated.vive
+/surface-count-resource/core-integration/surface-smoke/inline-early/source-map.json
+/surface-count-resource/core-integration/surface-smoke/inline-run/generated.c
+/surface-count-resource/core-integration/surface-smoke/inline-run/generated.vive
+/surface-count-resource/core-integration/surface-smoke/inline-run/source-map.json
+/surface-count-resource/core-integration/surface-smoke/manual-early/generated.c
+/surface-count-resource/core-integration/surface-smoke/manual-run/generated.c
+/surface-count-resource/core-integration/surface-smoke/report.json
+/surface-count-resource/core-integration/surface-smoke/shared-early/generated.c
+/surface-count-resource/core-integration/surface-smoke/shared-early/generated.vive
+/surface-count-resource/core-integration/surface-smoke/shared-early/source-map.json
+/surface-count-resource/core-integration/surface-smoke/shared-run/generated.c
+/surface-count-resource/core-integration/surface-smoke/shared-run/generated.vive
+/surface-count-resource/core-integration/surface-smoke/shared-run/source-map.json
+/surface-count-resource/core-integration/surface_smoke.py
+/surface-count-resource/core-integration/wrapper-symbols.json
+# end

@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "compact-owner-count-Core-admitted-full-behavior-gate-next",
-    "summary": "R1 finite qualification, paired readers and the independently audited close-payload adapter are published at bcd540951. Ordinary main publication recovered without force, rule or authentication changes; earlier server failures remain recorded. The handwritten two-export Core candidate is admitted,36 informed boundary literals are frozen, and a separate static negative-control gate passes after one preserved fixture empty-input syntax error. Full56-history behavior, actual wrong-policy execution and complete counts remain next.",
+    "status": "owner-count-behavior-qualified-accounting-freeze-next",
+    "summary": "The unchanged two-export Surface/manual-Core56-history replay passes168 Reference and504 native observations at5547f9ec7/Corea603, with independent portable readers and all18 outputs retired. Six informed wrong policies pass their24 exact wrong streams; both actual positive ABI-validator counterchecks refuse before C. Raw evidence is release-backed and download-verified. Main was normally reconciled with peerCore atd849; current-Core O2 smoke and pairedD91/C102 conformance pass. Whole-file source accounting is being frozen; no new source-token or acceptance result yet.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,9 +514,10 @@
       "docs/spec/"
     ],
     "next": [
-      "Review and execute the complete Source/manual-Core56-history Reference/native gate using the independently qualified adapter and precise ABI/grant checks.",
-      "Execute the six actually admitted wrong-policy controls and verify the real positive ABI validator rejects the admitted refusal-output counterfeit; preserve all first failures and static/refinement differences.",
-      "Publish focused tested checkpoints with verified board receipts; then count complete source/setup and real failure-inclusive agent work. R2, broad resources/concurrency, native refinement and performance/size remain separate gates."
+      "Freeze and independently verify the complete-source inventory before tokenization; run both public historical reader gates on restored evidence.",
+      "Count complete roots/common provider/native fixture/semantic sidecars/SDK and qualification source separately; independently recount and retain losses. Static nominal/refinement delta and minimum2x/whole-agent acceptance remain open.",
+      "Investigate general structured-For unit-latch facts first in shadow mode, retaining guards; freeze independent routing/write/cleanup counterexamples before guard removal. Accumulator recurrence and wider Source domains remain separate.",
+      "Publish small tested main checkpoints with verified board receipts; continue S1/S2 composition and broad resource/concurrency contracts."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -535,7 +536,7 @@
       "path": "surface/authoring/count-resource/control.vive",
       "admission": "passed-actual-check-and-declaration-snapshot",
       "Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "behavior": "unrun",
+      "behavior": "passed-full56-Reference-O0-O2-fatal-sanitizers; independent historical reader",
       "counts": "unrun"
     },
     "cost_adapter": {
@@ -563,9 +564,12 @@
       "obligation_refusals": 6,
       "admitted_ABI_counterfeit": 1,
       "detected_public_ABI_mismatches": 2,
-      "positive_ABI_validator_countercheck": "pending",
+      "positive_ABI_validator_countercheck": "passed-two-actual-rejections-before-any-C-at7db7139b0",
       "first_failure": "Seven-command first attempt retained: five no-input fixtures missed explicit in -; parser refusal correctly failed the obligation-specific gate. Fixed signature syntax only."
-    }
+    },
+    "cost_qualification": "docs/research/results/surface-count-resource/cost-summary.json",
+    "integrated_Core": "docs/research/results/surface-count-resource/integrated-Core-summary.json",
+    "accounting": "inventory-review; tokenizer-unrun"
   },
   "history": {
     "index": "surface/history/README.md",

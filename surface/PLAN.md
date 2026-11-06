@@ -58,7 +58,17 @@ guards, ordinary errors, cleanup and malformed-provider behavior before counting
 generated Core is not that control. The selected
 [complete owner/count protocol](authoring/count-resource/PLAN.md) preserves both
 exports and all twenty legacy histories, with static-guarantee differences
-explicit. Keep public adapters and incoming-word projection policies as
+explicit. Its [complete qualification](../docs/research/results/surface-count-resource/cost-summary.json)
+now passes 168 Reference and 504 native observations; six admitted wrong
+policies and both actual ABI counterchecks also pass their separate gates.
+The first incomplete cleanup attempt remains separate. Freeze the whole-file
+accounting inventory before counting, charge shared setup symmetrically and
+report SDK and qualification infrastructure separately. Then investigate
+general structured-loop latch facts in shadow mode: retain the guard while
+checking actual index/bound identities, isolated call snapshots and continuing
+routes. Accumulator bounds require a separate recurrence argument. No wider
+numeric admission or token/performance acceptance follows.
+Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations
 and their explicit host/driver trust boundaries remain in force.
