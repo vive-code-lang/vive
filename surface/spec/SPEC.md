@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0bb7d3918f2213da4be40626d1f3fe17dc5c2e16`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0b3fd1b745eee48000fc84bc73769fd561afe95a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -2573,6 +2573,13 @@ Core's foreign-output proof concerns which original formal indices its wrapper w
 Core's opt-in `nativeC export-local` packages already admitted typed-storage entries into one C translation unit with internal wrappers and distinct private names. Each source group retains its own declaring-module grants; combined emission rejects duplicate wrappers, provider capture and incompatible provider declarations before producing C. Before the first file, a host can repeat `--inline-root C_SYMBOL` to select private Core entry workers by wrapper name. It can place `--host-prototypes` before, between or after those selections. Core rejects an unknown selection before writing C. This is a host-build choice with no Surface syntax. The optional `--host-prototypes` mode requires prior host declarations and checks their function-pointer types during C compilation without granting additional authority. The existing word/view ABI, ordinary outcomes, visible writes and host/provider obligations remain. This packaging option does not change scalar-0 emission or implement a Surface resource, cleanup or foreign connector.
 
 The separate Core package build profile consumes checked Core declarations and native workers. Surface's existing export commands continue to use their documented Core entry points. A Surface package publisher would need to export its declarations and retain their custody and failure contracts. [Core package profile](../../core/design/packages.md)
+
+Core package placement may group a private worker with its sole concrete
+caller while keeping shared/required native definitions linkable. This does
+not change ordinary Surface provider queries, inline marked inputs, shared
+private snapshots, Result word transport or declaring-module grants. Surface
+publishing through that package profile remains a separate connector and
+qualification task; object grouping is not a new source default or permission.
 
 Core's read-only Rust exporter admits call-scoped records, slices and strings from the checked procedure graph. The C exporter accepts those inputs through generated descriptors as well as word spans and byte views. A span uses a `const uint64_t *` and an element count. The default C wrapper publishes scalar outputs in declaration order after success. On refusal or fault it preserves result pointers, although earlier writes to mutable byte views remain visible. Results must be disjoint from each other and from nonempty views. Read-only views can overlap. Surface scalar lowering continues to expose its documented scalar and tagged results. [Core host admission](../../core/spec/SPEC.md#vc-013)
 

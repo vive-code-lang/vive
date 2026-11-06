@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
+  "reviewed_commit": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2392,5 +2392,5 @@
       "path": "core/tools/packages/distribution.py"
     }
   ],
-  "review_reason": "Reviewed package-capable Core at merge 05ad2fed8; full Core tree is identical at this review. Seven targets, theorem audit and seven package/ordinary checks pass. A fresh selected-nine Surface replay preserves ordinary masks, Result2 ABI, value-input snapshots, grants and cleanup. Warm package source locations refresh 4 to 5 with 24 unchanged native observations. Packages remain a separate trusted-product profile; historical R2 tools retain b985 pins."
+  "review_reason": "Reviewed merged540c6c0c6 and private-helper grouping through8d184e640: native closure/object ownership and paired driver inputs preserve ordinary Surface queries, snapshots, Result2 and grants. Actual540c seven targets/eight checks pass; separate Source0b3 client smoke83 actors8Reference24native6grant denials/retirements passes. Internal custody collector remains nonpublic and native rendering/linking trusted. No language contract revision change."
 }
