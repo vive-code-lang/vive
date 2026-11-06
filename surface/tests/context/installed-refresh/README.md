@@ -20,10 +20,16 @@ objects and runtime descriptors. It preserves the first zero-actor setup failure
 and its narrow byte-comparison correction. Successful replies report two checked
 queries; that count is worker-reported, not an independent inner process count.
 
-The separate [FIFO gate](IO.md) also passes three workers per Python mode,
-including the positive same-path baseline and completed late hook. Stale-cache,
-member/policy approval, loader identity and framing gates remain pending, as
-does verified release retention. R3 explicit-vector
-Source passes checking but still refuses at authored indexing. A separate
+The separate [FIFO gate](IO.md) passes three workers per Python mode, including
+the positive same-path baseline and completed late hook. The [cache and framing
+gate](CACHE-FRAMING.md) passes five actors per mode: ordinary actual-model stale
+cache, unchanged old and new installed A11, complete short A04 and exact long
+reply-budget refusal. [Approval faults](APPROVAL-FAULTS.md) pass five workers plus
+one external comparison per mode: three old members, policy self-waiver and late
+loader identity, with the required positive baseline and hook.
+
+Independent offline auditing, corruption controls and verified release retention
+remain pending. R3 explicit-vector Source passes checking but still refuses at
+authored indexing. A separate
 index/snapshot contract must precede vector facts; no twelfth state or structural
 freeze support is inferred. Whole-agent/minimum-2× costs remain open.

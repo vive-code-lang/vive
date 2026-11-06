@@ -1,6 +1,6 @@
 {
   "schema": "installed-refresh-primary-progress/1",
-  "status": "primary-and-FIFO-qualified; cache-approval-framing-retention-pending",
+  "status": "execution-gates-qualified; independent-audit-and-retention-pending",
   "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
   "policy_revision": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
   "approval_revision": "63601a853ed65ed45521d780369a0ae8f788be77",
@@ -37,10 +37,9 @@
   },
   "approval_controls": "Four component methods pass in normal/optimized Python, including eight malformed/old-profile neighbors and capture without importing members. Pure old/new tuple control confirms the correction.",
   "pending": [
-    "valid stale-pyc versus ordinary sentinel and unchanged old installation",
-    "old member substitutions, policy self-approval and late loader identity",
-    "actual short/long complete-reply framing",
-    "verified private release retention and independent downloaded reader"
+    "independent offline complete-receipt audit and corruption controls",
+    "verified private release retention, exact inventory and downloaded reader",
+    "retire completed scratch only after byte/mode verification"
   ],
   "limits": [
     "No public facts default, basis or edit authority.",
@@ -62,5 +61,45 @@
     },
     "timeout_accepted": false,
     "retention": "Pending. Inert FIFOs must be inventoried by lstat, never opened as ordinary files during retention."
+  },
+  "cache_framing": {
+    "producing_revision": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+    "actors_per_mode": 5,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "fixture": "All 34 approved compiler objects copied; only private actual model gets appended A/B. Matching optimization UNCHECKED_HASH cache contains B; disk source A; ordinary import prints B.",
+    "captured": "Unchanged old installed-A and refreshed installed-B each preserve complete A11 facts/dependencies. Short A04 also compares full facts/dependencies.",
+    "long": "Same Source/provider/A04, nine valid long segments and no limit override; exact outer-only exit2/reply-budget, 52 bytes including LF, empty stderr.",
+    "path_utf8_bytes": {
+      "normal": [
+        110,
+        1450
+      ],
+      "optimized": [
+        113,
+        1453
+      ]
+    },
+    "captured_successes_per_mode": 3,
+    "checked_queries_worker_reported_per_mode": 6
+  },
+  "approval_faults": {
+    "producing_revision": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+    "workers_per_mode": 5,
+    "external_comparisons_per_mode": 1,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "AP01": "Three separately approved single old-member substitutions under unchanged fixed new policy return captured-member-approval.",
+    "AP02": "Self-waiving offered policy/profile rejected by fixed external production comparison before fault-bundle encoding or worker launch.",
+    "AP03": "Same-path full A11 baseline; separately approved late loader mutation before second decode returns captured-module-identity and completed hook marker.",
+    "test_worker_blobs": {
+      "normal": "7bd4d8b0f9a162e4c92e16ae8c40b82dc487f278",
+      "optimized": "515060a58d335c328438f496240e1670eccf837e"
+    },
+    "timeout_accepted": false
   }
 }

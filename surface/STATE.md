@@ -84,8 +84,10 @@ separate refusal/budget/profile controls. Four approval component methods also
 pass per mode. The new 38-member identity is recorded there; old pins and oracles
 remain unchanged. The separate three-worker FIFO gate also passes both modes
 at `7326903ae`, including the same-path baseline and completed late replacement
-hook. Pyc, approval-fault, framing and retention gates are still pending. Do not
-treat primary parity as public context approval.
+hook. At `be4bb1f19`, both modes also pass the five-actor actual-model cache and
+framing gate, plus five approval-fault workers and one external comparison.
+Independent offline auditing/corruption controls and verified release retention
+remain pending. Do not treat these finite gates as public context approval.
 
 Counted explicit instances do not yet have authored custody correspondence.
 `authored_sites` separately rejects `checked.core_instances` and authored
