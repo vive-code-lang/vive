@@ -1,0 +1,63 @@
+{
+  "schema": "focused-real-composition-summary/1",
+  "status": "passed-bounded-REAL-and-verified-retention",
+  "contract_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
+  "receiver": "38ca95e2004c6bd543c5ba60decc9ff8f99bbce3",
+  "receiver_approval": "609358812b712e64645b40a3d3ee3a5a24f0abf2",
+  "normal_source_and_test_approval": "57e54f1b4b7e78c63a3be935915f7fca0f72308b",
+  "optimized_source_and_test_approval": "a23270bcf3a4229693d4049a272fd094470c0acc",
+  "production_installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+  "per_Python_mode": {
+    "preparation_workers": 0,
+    "preparation_queries": 0,
+    "actual_workers": 8,
+    "original_positive_captures": 4,
+    "additional_same_path_positive": 1,
+    "refused_workers": 3,
+    "local_trusted_data_faults": 6,
+    "actual_store_capacity_refusals": 1,
+    "total_control_records": 10,
+    "refusal_groups": 6,
+    "presentation_paths_from_original_positives": 8,
+    "open_REAL_controls": []
+  },
+  "observed_causes": [
+    "Changed presenter/store and internally consistent unapproved profile refused before launch; old pure approval alone insufficient.",
+    "Actual positive request/W predicate rejects both mismatched trusted data offerings.",
+    "R01 produces source-rejected/S_RESOURCE without facts or successful receipt.",
+    "Independently approved one-member FIFO variant reaches unavailable/source-changed with completed causal marker and exact FIFO identity. Timeout does not pass.",
+    "Actual one-object FileStore refuses W+R; prior catalog bytes/inode remain unchanged, no successful focused view.",
+    "Actual nine-segment A04 produces exit2, exact52-byte LF reply-budget frame and empty stderr."
+  ],
+  "retention": {
+    "group": "focused-real-full",
+    "tag": "evidence-2026-11-05",
+    "assets": [
+      {
+        "asset": "surface-focused-real-full-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/focused-real-full",
+        "files": 243,
+        "bytes": 4780389,
+        "archive_bytes": 1289294
+      },
+      {
+        "asset": "surface-focused-real-full-verification-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/focused-real-full",
+        "files": 6,
+        "bytes": 82104
+      }
+    ],
+    "restore": "python3 scripts/artifacts.py restore focused-real-full --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "verification": "All249 regular files match standard-restored bytes and permissions. Saved-record reader checks W/R/F, facts, references, catalogs, refusal bytes/categories and causal records.",
+    "first_reader_failure": "Temporary inspector initially serialized raw bytes through JSON. Preserved original source and error; direct byte comparison fixes reader only. Producer outputs/expectations unchanged."
+  },
+  "limits": [
+    "Internal bounded delivery composition only. Full outer16KiB admission remains before extraction; no implicit fallback rescues refusal.",
+    "Four original wires produce eight presentation paths; the additional IO02 positive is not a new semantic state. Positive query count10 is worker-reported, not an independent inner-process counter.",
+    "Final freshness remains the unchanged worker final query/index/selection/Graph/root checks; later store commit/lookup extends no boundary.",
+    "Root-selected source/test approvals and ordinary Python/stdlib/bootstrap plus historical query/build correspondence remain trusted. Self-byte checks authenticate no arbitrary running Python.",
+    "Two controlled FIFO nodes are archived as historical identity metadata only, never recreated in restored evidence.",
+    "No public fact basis/edit authority, client Core/native execution, performance/size, cryptographic provenance or minimum2x whole-agent result."
+  ]
+}
