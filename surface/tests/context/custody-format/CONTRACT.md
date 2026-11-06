@@ -106,6 +106,9 @@ integer encoding work to 4,096 bits and the Binding table to the collector's 32
 entries. These are prototype codec budgets, not source numeric types. Failure
 produces no partial transformed value. Known references/spans use exact integers;
 booleans never alias zero/one. Expanded fallback still obeys the input budget.
+Input and returned representations are budgeted separately. An otherwise valid
+full value near a byte/depth ceiling may be refused when its wrapper crosses the
+output ceiling; that refusal is explicit and produces no partial representation.
 
 Provide explicit compact and expanded forms plus an optional shorter-UTF-8 choice.
 That choice compares complete envelopes, not just glossary content; it is a wire

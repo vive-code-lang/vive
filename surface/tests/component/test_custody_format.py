@@ -88,6 +88,9 @@ class CustodyFormat(unittest.TestCase):
         too_many = deepcopy(self.examples['A11']['compact'])
         too_many['b'] = [[i, [1, 1, 1, 2], 'h', 'Reader', 'edit'] for i in range(33)]
         with self.assertRaises(FormatUnavailable): decode(too_many)
+        near_limit = {'x': 'a' * (16384 - 8)}
+        self.assertEqual(len(wire(near_limit).encode()), 16384)
+        with self.assertRaises(FormatUnavailable): encode(near_limit)
 
     def test_auto_compares_whole_envelopes_without_a_token_claim(self):
         for row in self.examples.values():
