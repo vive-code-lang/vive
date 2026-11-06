@@ -50,7 +50,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Approve the deliberately updated installed compiler, preserve authored-index exclusions, then qualify fair agent-facing context and independently expected edits before new authority; continue lossless policy and complete-task cost research.",
+  "next_milestone": "Qualify actual focused delivery and all nineteen edited Source/Core behaviors, then freeze complete fair agent-cost trials; continue beyond minimum2x.",
   "milestones": [
     {
       "id": "S0",
@@ -548,8 +548,8 @@
     }
   },
   "active_work": {
-    "status": "focused-delivery-contract-and-edit-oracles-frozen; wire-and-runtime-gates-open",
-    "summary": "R3 counted instances and the separately approved installed compiler pass their bounded qualification and verified private-release retention. Primary33, FIFO3, cache/framing5 and approval5 workers plus one external comparison pass per mode; complete offline audits and18 corruption controls per mode pass. Old80f26/eff28 remains unchanged. Authored explicit-instance facts, public context/basis/edit authority and minimum2x whole-agent costs remain open; preserve all earlier negative source results.",
+    "status": "focused-components-and-Core-admission-qualified; real-delivery-and-edited-runtime-open",
+    "summary": "Approved installed compiler remains unchanged. Pure protocol/codec23 and disk-store13 methods pass per Python mode. Corrected independent Core controls pass15 admissions and12 full snapshots per mode, with3 intended negative causes confirmed. First failures retained; private228-file asset restores every byte/mode. Actual focused delivery, edited runtime, public context/edit authority and minimum2x whole-agent costs remain open.",
     "paths": [
       "surface/compiler/",
       "surface/tools/",
@@ -560,13 +560,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze manual complete view/receipt wire examples before implementation; qualify pure protocol then actual opt-in delivery over unchanged approved38/full16KiB gate. Qualify the six independently specified edits through actual Source/Core/Reference/native, with equally focused independent Core controls. Preserve old defaults and edit authority; count full teaching/retrieval/verification/failure/repair costs.",
+      "Implement and qualify the frozen806630fe real opt-in delivery composition over unchanged approved38/full16KiB; approved source loading and exact request/W binding precede inspectable disk receipts. Then qualify all19 independent edits through current Source/Core/Reference/native and equally factored Core controls. Preserve old defaults and authority; charge full teaching/retrieval/verification/failure/repair costs.",
       "Explicit instances do not yet have authored custody correspondence: authored_sites independently excludes checked.core_instances/CoreTargets. A counted vector needs a separate preregistered index/oracle extension; do not infer facts support from Source admission.",
       "Use existing retained-work/explicit-close/copyable outcome helpers as the strong lossless policy control. Preserve Open/Read/Cleanup/Both/error0 and mapper-trap duties. Measure complete failure-inclusive agent tasks against equally factored Core and continue beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5da309725e84725d4262eed78d18fb3e71f026ad",
+    "published_checkpoint": "c20716e62a89f8e1506cbb4da9f59d4a12f53cdd",
     "reader_validation": {
       "source_revision": "3d6f8306fab4a80bf9dcf9a71cae9f54bdcde78c",
       "paired_spec_layouts": 16,
@@ -921,16 +921,20 @@
       "edited_packet_revision": "46f73cb9fe27816b219243a5811e2b0827c63385",
       "edited_cases": 6,
       "edited_history_rows": 19,
-      "edited_status": "Unrun; independently authored literal before/after transformations, selections and observer expectations. Fair Core controls and actual current tool qualification pending.",
-      "next": "Qualify pure prepare/store/lookup and expanded-wire behavior against the frozen literals and trusted storage faults; then actual receiver and edited runtime. No public authority or task-cost claim.",
+      "edited_status": "Six Source tasks/19 history rows remain runtime-unrun. Handwritten Core controls originally591310 required informed settle exit repairc353; actual15 admissions +12 complete snapshots per mode pass ata70, with all3 intended diagnostic causes confirmed. Repeated bytes/static-guarantee gaps remain explicit.",
+      "next": "Qualify frozen real opt-in composition and independently expected edited runtime; check valueInput:true beyond older generic ABI helper. No public authority or task-cost claim.",
       "wire_packet_revision": "b7fe35bd57343af153b258a1c2e233329d7be721",
       "wire_oracle_revision": "5b7ba5e695a3c0fde054f7c74d148420e844ce41",
-      "wire_status": "Twelve literal W/R/F frames and eighteen exact boundary recipes frozen before presenter implementation; synthetic metadata is protocol-only. Actual presenter-source approval remains a separate post-commit gate.",
+      "wire_status": "Twelve literal frames/eighteen boundary recipes precede implementation. Pure protocol/codec23 and FileStore13 methods per mode pass, with separate source approvals. Synthetic metadata remains protocol-only; actual receiver composition is pending.",
       "atlas_static": {
-        "html_pages": 563,
-        "local_links": 99395,
-        "scope": "Static paths/selected contrast at549d99d7b; no fresh browser or complete accessibility audit."
-      }
+        "html_pages": 568,
+        "local_links": 100253,
+        "scope": "Static paths/selected contrast at893447657 plus checkpoint doc edits; no fresh browser or complete accessibility audit."
+      },
+      "component_summary": "docs/research/results/surface-custody-context/focused-components-summary.json",
+      "real_composition_contract": "surface/tests/context/focused-delivery/REAL.md",
+      "real_composition_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
+      "Core_admission_revision": "a70b6cc2cf14cf845398f17c2c78e3d151484964"
     }
   },
   "history": {

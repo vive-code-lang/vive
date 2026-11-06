@@ -23,14 +23,20 @@ gates. The old 38-member installation remains unchanged. Authored indexing still
 excludes explicit instances/targets; a vector facts case needs its own independent
 index contract. No public context/basis/edit authority follows from installation.
 
-Next implement the [focused-delivery experiment](tests/context/focused-delivery/CONTRACT.md)
-in stages: freeze manual complete wire examples, qualify the pure view/receipt
-protocol, then qualify actual opt-in delivery over the unchanged approved worker.
+The [focused-delivery experiment](tests/context/focused-delivery/CONTRACT.md)
+now passes its [pure protocol, disk store and Core admission gates](../docs/research/results/surface-custody-context/focused-components-summary.json).
+Per Python mode, 23 protocol/codec methods and thirteen store methods pass;
+corrected independent Core controls pass fifteen checks and twelve full public
+snapshots. Original recorder/setup and cleanup-exit failures remain retained.
+Next qualify the [frozen real opt-in composition](tests/context/focused-delivery/REAL.md)
+over the unchanged approved worker, with separately approved loaded source.
 Preserve its complete 16 KiB gate: downstream omission cannot rescue overflow.
 The [six-edit packet](tests/context/focused-edits/CONTRACT.md) separately freezes
 nineteen behavior rows before implementation feedback. Qualify real edited
 Source/Core/Reference/native output and equally factored Core controls before
-new edit authority or complete-task accounting. Both gates remain unrun.
+new edit authority or complete-task accounting. Real delivery and edited runtime
+remain unrun. Check `valueInput:true` explicitly: the older generic ABI helper
+alone does not establish it. Core's nominal/exact-owner static gaps remain visible.
 
 The [preregistered component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
 counts all 44 historical successful replies with both pinned tokenizers. In the

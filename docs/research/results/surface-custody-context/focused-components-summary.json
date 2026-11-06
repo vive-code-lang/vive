@@ -91,6 +91,11 @@
   "cleanup": {
     "Cargo_invoked": false,
     "Rust_outputs_created": false,
-    "retained": "Shared2.0GiB Core Lake cache and materialized current Core controls retained for imminent runtime work."
+    "retained": "Downloaded228-file evidence; compact manifest/verification; original current Core materializations for imminent runtime. Shared Core Lake cache remains in use; no Cargo invoked.",
+    "retired": [
+      "/tmp/vive-focused-components-evidence-20261106/data",
+      "/tmp/vive-focused-components-evidence-20261106/surface-focused-components-20261106.tar.gz"
+    ],
+    "reclaimed_allocated_file_bytes": 1613824
   }
 }

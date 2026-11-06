@@ -108,11 +108,34 @@ alone grants no public facts, freshness basis or edit authority.
 The [focused delivery contract](tests/context/focused-delivery/CONTRACT.md) is
 frozen provisionally. [Wire examples](tests/context/focused-delivery/WIRE.md) and
 twelve literal frames/eighteen boundary recipes are fixed before implementation
-at `5b7ba5e69`. Pure protocol code and independent tests are next; actual presenter
-source approval is still an unfulfilled separate gate.
+at `5b7ba5e69`. The [component qualification](../docs/research/results/surface-custody-context/focused-components-summary.json)
+now passes 23 pure protocol/codec methods and thirteen FileStore methods per
+Python mode, with separate presenter/store source approvals. The store preserves
+publication after atomic replacement even if subsequent directory sync reports
+uncertainty; reopen remains historical inspection. Ordinary imports authenticate
+no source. Actual [real delivery composition](tests/context/focused-delivery/REAL.md)
+is frozen at `806630fe0` and remains unimplemented/unqualified.
 The [six independent edits](tests/context/focused-edits/CONTRACT.md) freeze nineteen
 behavior rows, including repairs, retained helpers, error zero and cleanup order.
-They remain unrun; equally factored Core counterparts are being authored.
+Their runtime remains unrun. Equally factored handwritten Core counterparts pass
+fifteen admission checks and twelve complete public snapshots per Python mode at
+`a70b6cc2c`. All three negative diagnostic causes are confirmed. The first check
+rejected original `59131054b` because cleanup inherited consumed `h`; correction
+`c3536d893` changes only that helper's exits, with nineteen Source expectations
+unchanged. Preserve the original packet and first failed run. Repeated baselines,
+E02 byte reuse and Core nominal/exact-owner static gaps are explicit.
+
+Restore the 228-file private `focused-components` asset for exact component/Core
+receipts. Every byte/mode and saved process/source-closure records were checked;
+this is no fresh worker/native replay. Keep current materialized Core inputs and
+the shared 2.0 GiB Lake cache for imminent runtime work. No Cargo ran. The older
+generic Result2 ABI helper does not require `valueInput:true`; supplement that
+check rather than silently weakening scalar snapshot guarantees.
+
+No language/Core implementation, paired compatibility contract or public default
+changes in this checkpoint. Jeff's Native Bindings agent owns the separate
+sealed-query macOS import/platform-test fix; coordinate its landed commit before
+intake and leave those paths alone meanwhile.
 
 The [component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
 passes on all 44 historical successful replies with both tokenizers, and both
