@@ -72,3 +72,26 @@ read-payload trap discards even a malformed trap-cleanup payload. Both emitters,
 scripted Reference, physical native observations, exact grants and Result2
 sentinels are separate from the internal facts checks. These informed histories
 are not new blind holdouts or proof that a fact describes a runtime event.
+
+The bounded receiver is `runtime_smoke.py`. Its 83 actors cover actual provider
+and generated-client checks/snapshots, full/selected APIs, eight scripted
+Reference observations, six exact grant denials, two typed C exports and 24
+physical native observations across O0/O2/fatal ASan+UBSan. Six binaries retire
+after their last consumers. Five pure receiver groups pass normally/-O.
+
+Run from the exact producing checkout with its recorded Core tree and seven
+built targets, using a fresh task directory:
+
+```sh
+.venv/bin/python surface/tests/context/custody/runtime_smoke.py \
+  --source-revision "$(git rev-parse HEAD)" \
+  --core-tools-built-from 540c6c0c66f4e9baa93104aa3425f636ea90939b \
+  --build-report .local/object-model-research/core-integration-private-groups/report.json \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake --cc /usr/sbin/clang \
+  --artifacts .local/object-model-research/custody-client-smoke-01
+```
+
+The build receipt and guarded tools are recorded separately. This is not the
+future cryptographic query/build correspondence seal, public facts endpoint,
+edit qualification, native theorem or efficiency measurement. Actual execution
+remains unrun at the receiver's introducing checkpoint.
