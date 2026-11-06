@@ -1,0 +1,23 @@
+{
+  "schema": "complete-observation-additive-review-controls/1",
+  "status": "frozen-before-review-fixes",
+  "scope": "Additive controls; original18-case oracle unchanged.",
+  "cases": [
+    {
+      "id": "S19",
+      "cause": "Distinct literal fractional metadata0.10000000000000001 and0.1 already round to samePythonfloat in generic transport; integer-looking1.0 also float.",
+      "required": "New complete-observation integer-number profile rejects whole observation with snapshot-profile for finite floats, preserving exact integer/bool/null/string/list/object metadata. No fields omitted.",
+      "limit": "No actual Core fractional output observed. Lossless fractional codec remains a later explicit profile; existing query/default APIs unchanged."
+    },
+    {
+      "id": "S20",
+      "cause": "Capture a regular source then replace its exact canonical path with FIFO, leaving requested path unchanged.",
+      "required": "Named provider-changed refusal without waiting for a FIFO writer; use isolated timeout control so regression cannot hang suite."
+    },
+    {
+      "id": "S21",
+      "cause": "Offered canonical source symlink loop, or embeddedNUL in entry/source/requested path.",
+      "required": "Loop yields named provider-changed; malformedNUL path yields snapshot-schema. No rawRuntimeError/ValueError fallback or partial observation."
+    }
+  ]
+}
