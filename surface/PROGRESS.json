@@ -49,7 +49,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Approve the updated captured compiler and qualify lossless selected-facts presentation before opt-in context and independent edited-client/cost gates.",
+  "next_milestone": "Qualify the updated installed compiler and fair agent-facing context delivery, alongside lossless resource-policy composition and actual edited-client gates.",
   "milestones": [
     {
       "id": "S0",
@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "combined-controls-and-Source-IO-qualified-next-installed-profile-and-presentation",
-    "summary": "At4728, seven bounded combined causes pass15 captured workers plus one ordinary-import sentinel per normal/-O; every positive has literal facts/full descriptor, failures suppress partial state. Current checkout Source reader f9a fixes four reproduced FIFO hangs;1788 full normal and68 optimized module tests pass including nine IO subcases. Both release assets standard-restore645members/13107386bytes/modes; offline downloaded readers detect eight corruptions per mode. Frozen80f26/eff28 installation is unchanged, B06/public basis/edit/full costs remain open.",
+    "status": "lossless-facts-format-qualified-next-installed-source-and-policy-composition",
+    "summary": "Internal codec preserves four independent manual pairs and all11 retained semantic states against both historical providers. Per normal/-O,22 positives and23 failures retain complete replies, five semantic/whole-reply corruptions are caught. Downloaded871members/3093035bytes/modes reproduce405 actor files per mode through pure formatting. Complete old debug replies save about6.1\u20136.3% tokens; production selection and minimum2x whole-agent costs remain open. Current SourceIO fix and prior1788/68 regressions remain qualified at f9a; frozen80f26/eff28 installation unchanged.",
     "paths": [
       "surface/compiler/authored_sites.py",
       "surface/compiler/custody_facts.py",
@@ -554,14 +554,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Approve a deliberately new installed compiler with the f9a Source reader; preserve frozen80f26/eff28 identities and original receipts. Coordinate the narrow Surface spec availability note with Native Bindings before the shared editorial window.",
-      "Freeze and qualify a lossless selected-facts format that factors repeated function/Binding identities, retains full dependency and trust information, and keeps an expanded fallback. Charge schema/teaching/retrieval/failures; no transport-size screen is the minimum2x gate.",
-      "Add explicit opt-in context only after its profile/presentation/freshness/budget gates. Preserve ordinary replies and Source/provider edit revisions; independently expected Surface\u2192Core\u2192Reference/native edits precede any new edit precondition.",
-      "Measure full failure-inclusive agent tasks against equally focused Core/full-source controls. Preserve unsupported B06, SSH/broader resource gates, explicit lossless ordinary-exit mapping and old negative cost results. Continue improving beyond the minimum2x target."
+      "Approve a deliberately new installed compiler incorporating f9a Source IO; preserve old38-member identity and coordinate narrow spec availability note with Native Bindings. Formatter default selection remains open.",
+      "Freeze fair agent-facing fact/basis delivery: retain an inspectable full dependency record, count schema/teaching/receipt retrieval/verification/failures, and give Core equally focused context. The modest debug-format result does not select a public default.",
+      "Preregister explicit lossless ordinary-exit mapping using existing admitted retained work and copyable outcome helpers where possible. Preserve Open/Read/Cleanup/Both/error0, guard order, consumption-before-mapper-trap, original controls and equally factored Core.",
+      "Qualify opt-in context and independently expected Surface\u2192Core\u2192Reference/native edits before new edit authority. Measure full failure-inclusive agent tasks against equally focused Core/full-source controls; continue beyond the minimum2x target. Preserve B06/SSH/broader resource limits and old negative costs."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e53031890cf3d1091eb92e395b5bd0a898a0a84b",
+    "published_checkpoint": "d7e47b7065043ea2771f8a84d84cf8f89e8e1847",
     "reader_validation": {
       "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
@@ -827,7 +827,7 @@
         "scope": "Static paths and selected contrast; no new browser or complete accessibility audit"
       }
     },
-    "prepared_checkpoint": "b3528332899fa33a11f1a59aa4f09660aba71bce",
+    "prepared_checkpoint": "dec10834489b32e92b2bbef52e0595e30d91d161",
     "combined_followup": {
       "source_revision": "4728a157172b036f54ca895b01f5e799dbc8b674",
       "summary": "docs/research/results/surface-custody-context/combined-controls-summary.json",
@@ -842,6 +842,22 @@
       "IO_subcases": 9,
       "new_installed_profile": "not-yet-qualified",
       "public_basis": "unimplemented"
+    },
+    "custody_presentation": {
+      "source_revision": "412c40d96da3b80d08ce7c67c524b39d0a8a44ff",
+      "summary": "docs/research/results/surface-custody-context/custody-format-summary.json",
+      "manual_pairs": 4,
+      "component_methods_per_mode": 7,
+      "semantic_states": 11,
+      "positive_replies_per_mode": 22,
+      "unchanged_failure_replies_per_mode": 23,
+      "semantic_corruptions_per_mode": 5,
+      "downloaded_members": 871,
+      "downloaded_member_bytes": 3093035,
+      "replay_source": "1db8dfd92adb81c4dd98979d78c1b8e40ae6aa30",
+      "execution": "pure-data formatter only; no Source/query/native",
+      "whole_agent_gain": "unmeasured",
+      "public_default": "unselected"
     }
   },
   "history": {

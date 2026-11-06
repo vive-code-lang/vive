@@ -107,7 +107,21 @@ presentation, factoring repeated identities while preserving all dependencies
 and expanded fallback. Public context, edited-program behavior and complete
 task costs retain separate gates; compact transport alone establishes no 2x win.
 
-The explicit ordinary-exit mapper remains a separate experiment. Preserve Open,
+The [lossless format study](../docs/research/results/surface-custody-context/custody-format-summary.json)
+now passes four manual pairs, all eleven retained states and whole-reply replay.
+Full old debug replies save only about 6.1–6.3% tokens. Keep this as an internal
+candidate; it selects no public default or whole-agent result. Prioritize fair
+necessary-context/basis delivery and useful ordinary error/resource composition.
+Retain the complete dependency record and price every receipt retrieval and
+verification; Core receives equally focused tools. First try explicit retained
+work/copyable-result helpers for lossless Open/Read/Cleanup/Both before proposing
+grammar, preserving consumption and trap order and independent full-flow gates.
+
+Existing retained `scan`, consuming close and copyable `join` already express
+lossless ordinary outcomes in the historical count-resource control. Keep that
+strong baseline; removing its unused helpers is not a solution to the failed
+whole-source gate. A scope-selected explicit ordinary-exit mapper remains a
+separate experiment. Preserve Open,
 Read, Cleanup and Both, error zero, consumption before a later mapper trap,
 complete parsed-graph checking and equally factored Core controls. Freeze its
 source alternatives and behavior before implementing syntax. No new spelling,

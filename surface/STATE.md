@@ -167,6 +167,34 @@ B06, broader profile permutations, public basis/edit authority, independently
 expected Source → Core → Reference/native edits and whole-agent costs remain
 open. A smaller transport is a design input, not a measured minimum 2x win.
 
+The [lossless presentation study](../docs/research/results/surface-custody-context/custody-format-summary.json)
+now passes. Four independent manual compact/full pairs and all eleven retained
+semantic states preserve exact identities, shadowing, loop presence, contracts
+and authority. Per normal/optimized mode, 22 positives round-trip complete
+replies, 23 failures stay unchanged and five semantic/whole-reply corruptions
+are caught. Seven component methods cover malformed references, fallback,
+copy separation and separate input/output ceilings. No public tool uses it.
+
+The 871-member release restores all 3,093,035 bytes/modes; pure formatting from
+downloaded inputs reproduces 405 actor files per mode. Source/query/native work
+does not run in that replay. Complete historical debug replies save roughly
+6.1–6.3% tokens against the original unwrapped reply. Teaching, retrieval, repair,
+equally focused Core and whole-agent costs remain unmeasured. Keep the helper
+experimental and pursue larger necessary-context and policy-body reductions.
+Verified cleanup reclaims 22,798,336 allocated task-file bytes; original actual
+bridge cohorts, approved native input and shared Lake cache remain.
+
+Continue new installed-source approval and fair fact/basis delivery, with the full
+dependency record retained and all retrieval/verification costs charged. In
+parallel, freeze lossless ordinary-exit composition through existing admitted
+helpers before adding syntax: work and consuming-finalizer outcomes preserve
+Open/Read/Cleanup/Both, error zero and post-consumption trap duties. Independently
+expected actual edited-client/native behavior and minimum whole-agent 2x remain
+open. Preserve the historical negative source accounting and broad resource gates.
+The retained scan/explicit close/copyable join pattern already exists in that
+historical control. Use it as the semantic baseline for any future shorthand;
+do not count a minor dead-helper cleanup as a new compression mechanism.
+
 ## Current: bounded count and failure scopes qualify
 
 The R2 development frontend composes existing `using keep`/`replace` scopes with
