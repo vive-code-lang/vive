@@ -1,0 +1,75 @@
+{
+  "schema": "Core-projection-intake/1",
+  "status": "passed-focused-local-Linux-intake-and-retention",
+  "upstream": "8563c838c15cfdc12d3808c88c26195d54c5434a",
+  "merge": "37b4565809672852ba65134388a03b3d8b818d88",
+  "actual_build": "c64ce947add3327ca93811ce3d1b2b2ca7a3b13c",
+  "Core_tree": "20bfb715553fe4515e49fdbb18fb4878bcaef009",
+  "build_seconds": 0.26477827300550416,
+  "ELF_objects": [
+    {
+      "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+      "bytes": 174406848,
+      "blob": "8bd5873514a06970ac9a5e2de54659ae4eba8618",
+      "identity": [
+        2096,
+        2408143,
+        174406848,
+        1793998048094851677,
+        1793998048098851677,
+        33261
+      ]
+    },
+    {
+      "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "identity": [
+        2096,
+        2402778,
+        37839408,
+        1793945512937406364,
+        1793945512941406365,
+        33261
+      ]
+    },
+    {
+      "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+      "bytes": 172229864,
+      "blob": "73a777197ddcab97ef8507ee118be2cf227f9f58",
+      "identity": [
+        2096,
+        2402371,
+        172229864,
+        1793998043142852547,
+        1793998043150852546,
+        33261
+      ]
+    }
+  ],
+  "checks": {
+    "host_views": "Reference/C/Rust binding, declared members, nested/padded/enum/effect/refusal checks passed",
+    "host_text": "4490 complete-byte histories under two policies;8980 observations passed",
+    "snapshot_methods_per_Python_mode": 49,
+    "Reader_and_edited_Source_smoke_actors": 10,
+    "paired_static_reviewed_sources": 793
+  },
+  "first_failure": "Host views/text passed; normal snapshot attempt completed37 methods before sealed-query setup selected Lean Clang and missed stddef.h. System compiler diagnostic succeeds; separate49-method runs pass both modes. Original optimized phase unrun.",
+  "source_correspondence": "Compiler tree87413568 and listed ordinary editor/context helpers equal captured79efa. Declarations/query source unchanged; complete current Reader snapshot equals the fixed literal. Historical query artifact remains physically separate even when bytes match.",
+  "retention": {
+    "group": "core-projection-intake",
+    "asset": "surface-core-projection-intake-20261106.tar.gz",
+    "files": 54,
+    "bytes": 71298,
+    "archive_bytes": 18404,
+    "restore": "python3 scripts/artifacts.py restore core-projection-intake --from release",
+    "verification": "All54 regular member bytes/modes match; saved build, component, Source smoke and first-failure scopes inspected.",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05"
+  },
+  "limits": [
+    "Local Linux functional checks only; peer M5/Xeon performance is not remeasured.",
+    "c64 changes only the host-text README relative to tested37b; cached build yields identical three ELF objects.",
+    "Old63560 runtime/editor and a578 historical query receipts remain historical. No source/native theorem or whole-agent result."
+  ],
+  "cleanup": "Direct rustc/test/diagnostic outputs retired after joined consumers; no Cargo cache created. Shared Core Lake cache retained for imminent facts work."
+}
