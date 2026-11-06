@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "vive_core.h"
 
 extern bool vive_order(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
 
@@ -22,6 +23,15 @@ int main(void) {
         for (unsigned align = 0; align < 4; ++align) {
             uint8_t *x = (align & 1) ? a + page - n : a;
             uint8_t *y = (align & 2) ? b + page - n : b;
+            for (size_t i = 0; i < n; ++i) x[i] = (uint8_t)(17 * i + n);
+            memset(y, 0, n);
+            vv_copy_disjoint(y, x, n);
+            assert(memcmp(y, x, n) == 0);
+            if (n % sizeof(uint64_t) == 0) {
+                memset(y, 0, n);
+                vv_copy_disjoint_elements(y, x, n / sizeof(uint64_t), sizeof(uint64_t));
+                assert(memcmp(y, x, n) == 0);
+            }
             memset(x, 0x80, n);
             memset(y, 0x80, n);
             uint64_t order;

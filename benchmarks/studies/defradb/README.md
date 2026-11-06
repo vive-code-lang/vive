@@ -1,8 +1,19 @@
 # DefraDB historical studies
 
-Run `python3 benchmarks/studies/defradb/run.py workspace-ordering --core core --samples 12 --calls 200000` to compare fresh and reused snapshots in Vive, C++ and Rust. The `direct-host` study measures ordinary and schema-qualified text equality, prepared field IDs and query binding plus comparison separately. It includes long names and checks the Rust controls and Vive implementations against the original-string corpus.
+Run `python3 benchmarks/studies/defradb/run.py workspace-ordering --core core --samples 12 --calls 200000 --workspace-go` to compare fresh and reused private snapshots. C++, Rust and Vive use one native caller. The optional Go control uses its own native caller and checks the same four decisions.
 
-For the full planner clock, copy [plan_ordering.rs](plan_ordering.rs) into `crates/query/examples/vive_order_plan.rs` in each isolated DefraDB checkout and build it with `cargo build --release --locked -p query --example vive_order_plan`. Run `python3 benchmarks/studies/defradb/run.py ordering-plans --plan-drivers BEFORE AFTER --samples 16 --calls 1000` to alternate the two builds. This includes schema installation on cold calls, reuses it on warm calls and checks which index the planner actually selected.
+The `direct-host` study measures ordinary and schema-qualified text equality, prepared field IDs and query binding plus comparison separately. It includes long names and checks the Rust controls and Vive implementations against the original-string corpus.
+
+For complete query planning, copy [plan_ordering.rs](plan_ordering.rs) and [plan_ordering_alloc.rs](plan_ordering_alloc.rs) into `crates/query/examples/` in each isolated Rust checkout. Build both with `cargo build --release --locked -p query --example plan_ordering --example plan_ordering_alloc`. Pass the resulting binaries to the study.
+
+```sh
+python3 benchmarks/studies/defradb/run.py ordering-plans \
+  --plan-drivers before/plan_ordering after/plan_ordering \
+  --plan-allocation-drivers before/plan_ordering_alloc after/plan_ordering_alloc \
+  --samples 16 --calls 1000
+```
+
+The cold clock includes construction and one plan. The pair clock includes construction and two plans, exposing the cost of preparing a schema on reuse. The warm clock reuses a prepared planner. The optional allocation executables count allocations and bytes across exactly the same operations, separately from the latency measurements. The study covers indexed and ordinary scans and checks the selected index.
 
 The durable patch study runs the live Vive, Go and Rust REST servers on the same Linux filesystem. It patches the same natural document over loopback and reopens each server after a process kill. The Go build enables Badger's synchronous writes through a source overlay. Rust uses immediate durability. The study also times ordinary and grouped writes through Vive's framed journal client. Build the stock Rust server with its release profile before timing. The natural-document fixture pins Go at `a19570c8200a4e4d98fb572183157e828379cb98` and Rust at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
 

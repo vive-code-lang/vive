@@ -325,14 +325,29 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
     return !step || count - 1 <= (down ? first : extent - first - width) / step;
 }
 
-/* The source and destination have disjoint live ranges. Two end copies cover
-   small lengths without reading or writing beyond either view. */
+/* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
+   The source and destination are disjoint. Overlapping writes copy the same bytes. */
+static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
+    (memcpy)(dst, src, width);
+    (memcpy)(dst + n - width, src + n - width, width);
+}
+
+/* Callers have a representable byte extent and a constant element size.
+   Up to 16 elements take at most two fixed-size transfers. Longer runs use libc. */
+static inline void vv_copy_disjoint_elements(void *target, const void *source,
+                                            size_t count, size_t element) {
+    uint8_t *dst = target;
+    const uint8_t *src = source;
+    size_t n = count * element;
+    if (count > 16) (memcpy)(dst, src, n);
+    else if (count >= 8) vv_copy_ends(dst, src, n, 8 * element);
+    else if (count >= 4) vv_copy_ends(dst, src, n, 4 * element);
+    else if (count >= 2) vv_copy_ends(dst, src, n, 2 * element);
+    else if (count == 1) (memcpy)(dst, src, element);
+}
+
 static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
-    if (n > 16) { (memcpy)(dst, src, n); return; }
-    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
-    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
-    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
-    if (n == 1) *dst = *src;
+    vv_copy_disjoint_elements(dst, src, n, 1);
 }
 
 /* A fitted sequence of equal-width loads and stores in execution order. */
@@ -428,7 +443,7 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
         size_t bytes = count * sizeof(*data);
         data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
         if (!data) return false;
-        memcpy(data, words, bytes);
+        vv_copy_disjoint_elements(data, words, count, sizeof *words);
     }
     *out = (vv_owner){.data = data, .len = count};
     return true;

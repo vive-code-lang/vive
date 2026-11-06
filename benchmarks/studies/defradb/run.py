@@ -60,6 +60,9 @@ def main():
                    help="compare durable natural REST patches against sync-on-commit Go and Rust nodes")
     p.add_argument("--plan-drivers", type=Path, nargs=2, metavar=("BEFORE", "AFTER"),
                    help="release query examples built with plan_ordering.rs")
+    p.add_argument("--plan-allocation-drivers", type=Path, nargs=2, metavar=("BEFORE", "AFTER"),
+                   help="separate allocation counters built with plan_ordering_alloc.rs")
+    p.add_argument("--workspace-go", action="store_true", help="include the native Go copied-order control")
     p.add_argument("--rest-build",type=Path,help="saved natural REST product directory with natural-rest-server and client/typed-client")
     p.add_argument("--rest-revision",help="Vive Git revision of a saved natural REST product and its fixtures")
     p.add_argument("--query-driver",type=Path,help="saved original linked Rust query JSONL driver")

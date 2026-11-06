@@ -188,5 +188,14 @@
       "bytes": 20239924,
       "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127"
     }
+  ],
+  "defradb-ordering-plan-costs": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "defradb-ordering-plan-costs-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-defradb-plan-costs",
+      "bytes": 759233,
+      "source_revision": "7aae39e9e16bd8c5023b069d0da9e64899ab4d3c"
+    }
   ]
 }

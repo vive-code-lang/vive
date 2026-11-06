@@ -1,0 +1,22 @@
+# evidence-2026-11-05/defradb-ordering-plan-costs-20261106.tar.gz
+/raw/attribute-plans.py
+/raw/attribution-m5.json
+/raw/attribution-xeon.json
+/raw/byte-transfers-m5.csv
+/raw/byte-transfers-xeon.csv
+/raw/compare-plans.py
+/raw/compare-snapshots.py
+/raw/copied-m5.json
+/raw/copied-xeon.json
+/raw/copy-dependency.py
+/raw/dependency-m5.csv
+/raw/dependency-xeon.csv
+/raw/plans-m5.json
+/raw/plans-xeon.json
+/raw/run.json
+/raw/word-new.c
+/raw/word-old.c
+/raw/word-transfer-clock.c
+/raw/word-transfers-m5.csv
+/raw/word-transfers-xeon.csv
+# end
