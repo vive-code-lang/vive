@@ -1,0 +1,40 @@
+{
+  "schema": "independent-captured-probe-members/1",
+  "status": "independently-authored-without-reading-loader; unrun at freeze",
+  "note": "Additive literal fixtures for L01/L04. Original contract frozen at79836b2ac. Transport wrapper may capture literal stdout but must not edit member sources or expected line. Other39 proposed variants are not all qualified by this subset.",
+  "members": [
+    {
+      "module": "surface.compiler",
+      "kind": "package",
+      "path": "surface/compiler/__init__.py",
+      "source_utf8": "INITIALIZER = \"compiler-init-A\"\n",
+      "git_blob": "bb845c300e779236d30dda0c6d415e0958d1552a",
+      "utf8_bytes": 32
+    },
+    {
+      "module": "surface.compiler.model",
+      "kind": "module",
+      "path": "surface/compiler/model.py",
+      "source_utf8": "from dataclasses import dataclass\n\nSTAMP = \"captured-A\"\n\n@dataclass(frozen=True)\nclass Mark:\n    tag: str\n",
+      "git_blob": "bcfff2d55b17aa5b1a2132a889f85b3194b9eff4",
+      "utf8_bytes": 106
+    },
+    {
+      "module": "surface.compiler.relative",
+      "kind": "module",
+      "path": "surface/compiler/relative.py",
+      "source_utf8": "import surface\nimport surface.tools\nfrom . import INITIALIZER\nfrom . import model\nfrom .model import Mark\n\ndef run():\n    import surface.compiler.model as absolute_model\n    print(model.STAMP + \"|init=\" + INITIALIZER + \"|same-module=\" +\n          str(model is absolute_model) + \"|same-class=\" +\n          str(Mark is absolute_model.Mark) + \"|value=\" + Mark(\"ok\").tag +\n          \"|class-module=\" + Mark.__module__ + \"|namespaces=\" +\n          str(getattr(surface, \"__file__\", None) is None and\n              getattr(surface.tools, \"__file__\", None) is None))\n",
+      "git_blob": "b537e997687f40ef083fda6322f0ff95ec4f5fde",
+      "utf8_bytes": 559
+    },
+    {
+      "module": "surface.compiler.late",
+      "kind": "module",
+      "path": "surface/compiler/late.py",
+      "source_utf8": "def run(name):\n    __import__(name)\n    print(\"unexpected-late-success\")\n",
+      "git_blob": "655dd3219b0a448eee1e6c88ff9ce3984c1b4616",
+      "utf8_bytes": 73
+    }
+  ],
+  "expected_stdout": "captured-A|init=compiler-init-A|same-module=True|same-class=True|value=ok|class-module=surface.compiler.model|namespaces=True\n"
+}
