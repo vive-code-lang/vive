@@ -92,7 +92,9 @@ tuples were checked by the approved producer but not serialized. Preserve this
 limit and the inspector's first set-serialization failure/correction.
 
 The 216 completed native outputs reclaimed 155,385,856 allocated file bytes;
-verified earlier staging retirement reclaimed another 93,339,648. Keep shared
+verified staging retirement reclaimed another 176,037,888, including 82,698,240
+from the completed editor/facts/intake/source-screen copies after byte/mode and
+active-consumer checks. Keep shared
 Core Lake outputs and the separately retained historical query ELF/build record
 for imminent grading. No Cargo/Rust outputs were created by these facts runs.
 Retire verified staging after its last consumer; never clean another agent's

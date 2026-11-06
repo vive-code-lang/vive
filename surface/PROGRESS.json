@@ -586,9 +586,10 @@
       "General resource profiles including SSH, checked concurrency, native refinement and complete deployment parity retain their independent gates."
     ],
     "cleanup": {
-      "verified_staging_allocated_bytes_reclaimed": 93339648,
+      "verified_staging_allocated_bytes_reclaimed": 176037888,
       "native_allocated_bytes_reclaimed": 155385856,
-      "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created."
+      "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created.",
+      "last_staging_retirement_allocated_bytes": 82698240
     },
     "status": "complete-source-screen-misses-floor; candidate-grader-and-context-cost-next",
     "published_checkpoint": "efcf282da2f1a5cbe6c6d605e62822a2e81f9d6e",
