@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "bounded-count-scope-qualified-incoming-Core-reviewed-publication-checks",
-    "summary": "Bounded R2 passes 322 candidate admission actors, the separate 39-history Reference/native gate, normal Source tools and one informed edited-client follow-through at exact recorded pins. Original latch and negative complete-source accounting remain intact. Incoming main561 was merged normally; six Core targets and five focused copy/workspace/host checks pass at600e. Paired conformance/readers and publication remain next. No new token, performance, size or proof claim.",
+    "status": "bounded-count-scope-and-package-Core-qualified-publication-checks",
+    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Reader/site and publication remain next. No new token, performance, size or proof claim.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,7 +556,7 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Regenerate/check both D94/C105 specs after deliberate review of merged Core600e; run conformance and reader/site checks, preserving historical reports and exact pins.",
+      "Register fresh package-Core integration evidence, check paired readers/site, publish tested small commits and verify the mandatory push receipt.",
       "Publish the small tested commits on main and verify the mandatory message-board push receipt. Keep issue306 evidence and next steps resumable.",
       "Continue the explicit lossless ordinary-exit and bounded custody/exit-context experiments with independent contracts, equal Core factoring and failure-inclusive costs; minimum2x remains open."
     ],
@@ -695,8 +695,47 @@
         "host views and Rust FFI"
       ],
       "catalog_conflict": "Preserved every entry from both parents; retained published patch context unchanged.",
-      "status": "build-and-five-focused-checks-passed; paired-conformance-and-reader-checks-next",
+      "status": "build-and-five-focused-checks-passed; fresh-D94-C105-conformance-passed-at-dab319185",
       "limits": "Separate fresh integration. Original b985 R2 and d849 latch receipts retain their actual pins."
+    },
+    "package_Core_integration": {
+      "merge_revision": "05ad2fed8e279e9b926bccc8fe9a81570b0bee60",
+      "upstream": "884d683c46468904ba7755fe6d34b9b318ae0955",
+      "Core_tree": "75887cfbc08c3e317a45636e55c1718166479680",
+      "build_targets": 7,
+      "checks": [
+        "theorem audit",
+        "package integration",
+        "recursive package effects",
+        "loop effects",
+        "linked calls",
+        "requirements",
+        "place values",
+        "scalar inputs"
+      ],
+      "selected_Source": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
+      "selected_histories": 9,
+      "actors": 434,
+      "Reference": 36,
+      "native": 108,
+      "grant_denials": 60,
+      "retired_binaries": 60,
+      "conformance_Source": "a486aaf684db5f87c1a2d44949bdedc464acf3d4",
+      "conformance": {
+        "fixtures": 231,
+        "oracle_inputs": 23,
+        "native_storage": 47,
+        "Rust_host": 4
+      },
+      "warm_locations": {
+        "cold_line": 4,
+        "warm_line": 5,
+        "new_admissions": 0,
+        "rebuilt_objects": 3,
+        "native_observations": 24
+      },
+      "first_attempt": "Preserved ThinLTO environment failure: Clang18 found Lean LLD15; verified existing LLD22 through task-local tool path before corrected checks.",
+      "limits": "Existing ordinary Source/provider cases only, not Surface package publishing, a second full39 qualification, benchmark, minimum2x or native proof."
     }
   },
   "history": {

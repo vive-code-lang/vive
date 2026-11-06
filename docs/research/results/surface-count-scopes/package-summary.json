@@ -1,0 +1,141 @@
+{
+  "format": "surface-core-package-integration-1",
+  "status": "passed-fresh-bounded-integration",
+  "actual_Core_build": "05ad2fed8e279e9b926bccc8fe9a81570b0bee60",
+  "Core_tree": "75887cfbc08c3e317a45636e55c1718166479680",
+  "upstream": "884d683c46468904ba7755fe6d34b9b318ae0955",
+  "reviewed_revision": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
+  "previous_merge": {
+    "revision": "600e35227e3992029c28c248139f393f2dda5c34",
+    "focused_checks": [
+      "copy/scan guard pages",
+      "host storage/workspace",
+      "copied-owner memory",
+      "bounds invalidation",
+      "host views/Rust FFI"
+    ],
+    "conformance_Source": "dab31918524f41506deb56025c02eac8e94dcf12"
+  },
+  "targets": [
+    "Vive",
+    "vive",
+    "nativeC",
+    "nativeRust",
+    "nativeOwn",
+    "declarations",
+    "packageCore"
+  ],
+  "package_and_ordinary_checks": [
+    "theorem audit",
+    "package integration",
+    "recursive package effects",
+    "loop effects",
+    "linked calls",
+    "requirements",
+    "place values",
+    "scalar inputs"
+  ],
+  "selected_Surface": {
+    "source_revision": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
+    "adapter": "surface/tests/resources/count-iteration/scopes/package-core/replay.py",
+    "coverage": {
+      "commands": 434,
+      "actor_counts": {
+        "version": 2,
+        "Source-check": 10,
+        "api": 10,
+        "emit": 20,
+        "admit": 58,
+        "snapshot": 58,
+        "Reference": 28,
+        "grant-denial": 60,
+        "export": 20,
+        "build": 60,
+        "native": 108
+      },
+      "selected_histories": 9,
+      "selected_original_Reader": 6,
+      "selected_original_Lease": 1,
+      "selected_additive": 2,
+      "Reference": 36,
+      "native": 108,
+      "exports": 20,
+      "C_builds": 60,
+      "retirements": 60,
+      "grant_refusals": 60,
+      "Reference_batches": 28,
+      "value_input_products": 48
+    },
+    "selected_ids": [
+      "R06-work-err0-close-err9",
+      "R08-work-err7-close-err0",
+      "R11-zero-trip-skips-body-trap",
+      "R12-continue-advances-once",
+      "R14-consuming-return-bypasses-latch",
+      "R31-retained-worker-error-close0",
+      "L02-renamed-lease-primary0-release9",
+      "A02-retained-worker-trap-before-read",
+      "A04-local-mutation-preserves-captured-count"
+    ],
+    "observed_contracts": [
+      "Result2 ABI",
+      "one/two/three scalar inputs",
+      "style-aware val metadata and private snapshots",
+      "selected payload guards and maps",
+      "opaque Reader/Lease providers",
+      "exact declaring-module grants",
+      "physical FILE/token identity, events and output sentinels"
+    ],
+    "cohorts": "Six original Reader, one original Lease, two prior additive histories; both policies and emitters do not create new holdouts."
+  },
+  "warm_locations": {
+    "source_revision": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16",
+    "commands": 4,
+    "native_observations": 24,
+    "cold_line": 4,
+    "warm_line": 5,
+    "new_occupancy_admissions": 0,
+    "rebuilt_objects": 3,
+    "plan_rebuilt": true,
+    "conclusion": "Intended warm source locations refresh; initial source-derived cache-defect hypothesis was contradicted. No patch."
+  },
+  "paired_specs": {
+    "source_revision": "a486aaf684db5f87c1a2d44949bdedc464acf3d4",
+    "edition": "0.1-draft.94",
+    "contract_revision": 105,
+    "fixtures": 231,
+    "bounded_oracle_inputs": 23,
+    "native_storage_programs": 47,
+    "Rust_host_inputs": 4
+  },
+  "environment_correction": {
+    "first_attempt": "ThinLTO Clang18 bitcode found Lean LLD15; failed report retained.",
+    "resolution": "Verified existing Rust-toolchain LLD22 with a task-local ld.lld symlink and a Clang18 ThinLTO probe returning7; corrected eight-stage campaign passed.",
+    "global_toolchain_changes": false
+  },
+  "cleanup": {
+    "selected_binaries_retired": 60,
+    "selected_allocated_bytes_reclaimed": 43233280,
+    "location_libraries_and_private_cache_allocated_bytes_reclaimed": 446464,
+    "old_restored_duplicate_bytes_reclaimed": 40439808,
+    "Cargo_invoked": false,
+    "retained": "Core .lake/build 2.0GiB for imminent language work; no shared registry/toolchain cleanup."
+  },
+  "evidence": {
+    "group": "count-scopes",
+    "asset": "surface-core-package-integration-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore count-scopes --from release",
+    "members": 173,
+    "member_bytes": 7202422,
+    "archive_bytes": 858959,
+    "download_every_member_bytes_and_modes_verified": true
+  },
+  "limits": [
+    "Ordinary Surface file/provider compatibility only; no Surface package publishing.",
+    "Nine previously frozen histories, not another full39 runtime qualification or new blind holdouts.",
+    "Original R2 b985 and latch d849 receipts retain their actual tool pins.",
+    "Packages remain a separate trusted compiler-product profile; required permissions are distinct from optional effect summaries.",
+    "No new benchmark, whole-agent/minimum2x result, native theorem or complete deployment claim."
+  ]
+}

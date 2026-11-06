@@ -52,14 +52,23 @@ and consuming-close behavior were observed. Native correctness remains trusted
 beyond these finite tests. All 150 application binaries are retired, reclaiming
 107,929,600 allocated bytes; prerequisite builds have separate cleanup records.
 
-The normal merge `600e35227` preserves upstream `561bf1c03` and every Surface
-commit. Its only conflict combined two evidence-catalog additions without losing
-entries. Six Core targets were built at that merge; five fresh checks pass:
-copy/scan guard pages, host storage/workspace, copied-owner memory, bounds
-invalidation, and host views/Rust FFI. The old b985 R2 observations are not
-relabelled as runs on the newer backend. Paired conformance and reader checks
-are next before publication. Jeff's additive package-compiler work is separate
-and awaits its published handoff pin.
+The normal merges `600e35227` and `05ad2fed8` preserve both teams' history
+through upstream `884d683c4`. Fresh checks cover private copy/workspace changes
+and the separate package compiler. Seven targets build at `05ad`; the theorem
+audit and seven package/ordinary-call checks pass. Source `0bb7d3918` passes a
+separate nine-history compatibility replay: 434 actors, 36 Reference / 108
+native observations, 60 grant denials and 60 retired binaries. These are existing
+Reader/Lease/additive cases, not another full 39-history qualification.
+
+Paired D94/C105 conformance at Source `a486aaf68` / actual Core `05ad2fed8`
+passes 231 fixtures, 23 bounded oracle inputs, 47 native storage programs and
+four Rust-host inputs. Both package access remarks refresh line 4→5 after a
+location-only edit; zero new occupancy admissions and 24 unchanged native
+observations confirm the intended behavior. No cache defect is established.
+Packages remain a separate trusted compiler-product profile; Surface library
+admission still requires source. Original b985 and d849 receipts retain their
+actual pins. Evidence registration, reader/site checks and publication finish
+this checkpoint.
 
 ## Continue implementation
 
@@ -82,7 +91,7 @@ concurrency, native refinement and complete deployment parity keep their gates.
 The minimum 2× target is a floor for continued improvement. Default-stack Rust
 compilation remains #304. No Cargo cache was built in this wave; direct Rust
 integration outputs used task-owned temporary directories and were cleaned.
-Core's 1.5 GiB Lean cache is retained for imminent conformance/development.
+Core's 2.0 GiB Lean cache is retained for imminent conformance/development.
 
 ## Earlier checkpoints
 

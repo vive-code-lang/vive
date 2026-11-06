@@ -187,6 +187,13 @@
       "directory": "docs/research/results",
       "bytes": 20239924,
       "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-core-package-integration-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 7202422,
+      "source_revision": "0bb7d3918f2213da4be40626d1f3fe17dc5c2e16"
     }
   ],
   "defradb-ordering-plan-costs": [
