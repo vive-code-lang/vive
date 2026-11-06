@@ -1,6 +1,6 @@
 import ../../../../tests/resources/count-iteration/preserved/provider.vive
 
-proc bad in ok - err -
+proc bad in - ok - err -
   locals h:Reader data:word
   call open_reader h data else failed
   drop data

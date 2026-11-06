@@ -6,7 +6,7 @@
     {
       "id": "discard-opaque-owner",
       "import_from": "provider",
-      "source_body": "proc bad in ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop h\nfailed:\n  drop data\n  return err\nend\n",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop h\nfailed:\n  drop data\n  return err\nend\n",
       "expected_admission": "refused",
       "obligation": "Reader is an opaque declared resource with no implicit disposer; a plain drop cannot satisfy consuming close.",
       "path": "surface/authoring/count-resource/negative/refusals/discard-opaque-owner.vive",
@@ -20,7 +20,7 @@
     {
       "id": "copy-opaque-owner",
       "import_from": "provider",
-      "source_body": "proc bad in ok - err -\n  locals h:Reader other:Reader data:word\n  call open_reader h data else failed\n  set other h\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader other:Reader data:word\n  call open_reader h data else failed\n  set other h\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
       "expected_admission": "refused",
       "obligation": "The scalar set primitive cannot copy an opaque Reader. This is a rejected typed copy attempt, not an executed duplication.",
       "path": "surface/authoring/count-resource/negative/refusals/copy-opaque-owner.vive",
@@ -34,7 +34,7 @@
     {
       "id": "close-twice",
       "import_from": "provider",
-      "source_body": "proc bad in ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  call close_reader h data -> again again\nagain:\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  call close_reader h data -> again again\nagain:\n  drop data\n  call close_reader h data -> failed failed\nfailed:\n  drop data\n  return err\nend\n",
       "expected_admission": "refused",
       "obligation": "Both ordinary close exits consume h; a second close needs a live owner.",
       "path": "surface/authoring/count-resource/negative/refusals/close-twice.vive",
@@ -48,7 +48,7 @@
     {
       "id": "closed-backedge",
       "import_from": "provider",
-      "source_body": "proc bad in ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\nloop:\n  call close_reader h data -> next next\nnext:\n  drop data\n  jump loop\nfailed:\n  drop data\n  return err\nend\n",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\nloop:\n  call close_reader h data -> next next\nnext:\n  drop data\n  jump loop\nfailed:\n  drop data\n  return err\nend\n",
       "expected_admission": "refused",
       "obligation": "The loop expects live h but its backedge follows consuming close; ownership states cannot join.",
       "path": "surface/authoring/count-resource/negative/refusals/closed-backedge.vive",
@@ -62,7 +62,7 @@
     {
       "id": "unpack-private-reader",
       "import_from": "provider",
-      "source_body": "proc bad in ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  unpack h data\n  drop data\n  return ok\nfailed:\n  drop data\n  return err\nend\n",
+      "source_body": "proc bad in - ok - err -\n  locals h:Reader data:word\n  call open_reader h data else failed\n  drop data\n  unpack h data\n  drop data\n  return ok\nfailed:\n  drop data\n  return err\nend\n",
       "expected_admission": "refused",
       "obligation": "Reader fields are private to the declaring provider, even though its type and ordinary wrappers are public.",
       "path": "surface/authoring/count-resource/negative/refusals/unpack-private-reader.vive",
