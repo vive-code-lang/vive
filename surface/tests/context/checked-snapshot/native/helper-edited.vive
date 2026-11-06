@@ -1,0 +1,4 @@
+proc helper in x:word ok x err x
+  set x 1
+  return ok
+end

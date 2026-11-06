@@ -1,0 +1,37 @@
+{
+  "schema": "actual-loader-observation-holdouts/1",
+  "status": "frozen-before-qualified-decoder-loader-run",
+  "scope": "Actual approved historical Core query plus new observation decoder; no Source facts/client application.",
+  "cases": [
+    {
+      "id": "H01",
+      "cause": "Repeat unchanged root importing one helper.",
+      "expected": "Both decoded observations identical, exact ordered canonical paths root/a, interface unchanged."
+    },
+    {
+      "id": "H02",
+      "cause": "Retarget selected.vive from a.vive to equal-byte b.vive; keep root and original a bytes intact.",
+      "expected": "Old check_bytes passes; final real loader changes canonical source a\u2192b; interface stays equal; require_same refuses provider-changed."
+    },
+    {
+      "id": "H03",
+      "cause": "Replace canonical helper body with helper-edited.vive; header unchanged.",
+      "expected": "Old byte check refuses; final real loader succeeds with same interface and new text; no baseline refresh."
+    },
+    {
+      "id": "H04",
+      "cause": "Retarget requested asked.vive from root to equal-byte root-copy; same relative imports.",
+      "expected": "Old requested-target check refuses; final real snapshot names root-copy; same interface, provider-changed."
+    },
+    {
+      "id": "H05",
+      "cause": "Native Core input has well-formed both-exit header and an unbound body slot missing.",
+      "expected": "Actual Core exit65, diagnostic identifies unknown slot; no decoded success or stale observation."
+    }
+  ],
+  "limits": [
+    "These five authored causal histories are finite, not new agent holdouts or native/refinement proof.",
+    "Q05 full-interface differences remain supplied-envelope controls; actual native changes here also affect source/paths.",
+    "Original7eed malformed-header exit65 remains separate; H05 deliberately reaches body-slot checking."
+  ]
+}
