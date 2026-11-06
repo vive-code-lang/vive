@@ -82,8 +82,10 @@ the new policy/external approval and passes its primary 33 requests in both
 Python modes: the same eleven facts states against two real providers plus
 separate refusal/budget/profile controls. Four approval component methods also
 pass per mode. The new 38-member identity is recorded there; old pins and oracles
-remain unchanged. Special FIFO/pyc/approval-fault/framing and retention gates
-are still pending. Do not treat primary parity as public context approval.
+remain unchanged. The separate three-worker FIFO gate also passes both modes
+at `7326903ae`, including the same-path baseline and completed late replacement
+hook. Pyc, approval-fault, framing and retention gates are still pending. Do not
+treat primary parity as public context approval.
 
 Counted explicit instances do not yet have authored custody correspondence.
 `authored_sites` separately rejects `checked.core_instances` and authored

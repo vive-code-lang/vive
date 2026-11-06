@@ -1,11 +1,14 @@
-# Installed refresh FIFO controls — private unrun draft
+# Installed refresh FIFO controls
 
-Root owns promotion, execution and publication. This draft was not parsed,
-imported or executed by its author. No target/query/build/test/shared edit/commit
-or board action occurred. Future authored commits use Conventional Commits.
+The separately reviewed receiver at `7326903ae` passes both Python modes: one
+full A11 baseline, the actual initial FIFO and the causal late-FIFO control.
+Each mode uses three fresh workers. Initial FIFO returns `S_IMPORT`; the late
+replacement returns exactly `source-changed` with its completed hook marker and
+FIFO identity. No timeout counts as success. [Progress](PROGRESS.json) records
+this finite gate; verified release retention remains pending.
 
-After Root's active primary guard releases, promote/commit as
-`surface/tests/context/installed-refresh/io.py`. It uses exact
+The source-only delegate did not execute the draft. Root reviewed, committed
+and ran it after the primary guard released. The receiver uses exact
 producer9d512, external approval63601, contracta36bd and the historical approved
 540c artifact/record supplied by explicit absolute arguments. Pure old selection,
 full A11 facts and dependency expectations are compiled from e530 Git bytes;

@@ -548,7 +548,7 @@
     }
   },
   "active_work": {
-    "status": "counted-closed-instances-qualified; next-deliberate-installed-compiler-profile",
+    "status": "counted-instances-qualified; installed-primary-and-FIFO-qualified",
     "summary": "R3 counted closed instances pass finite real-provider admission, Source/Core/Reference/native, normal tools and exact-edited-client gates in both Python modes. The private release restores all 2,486 files and modes; independent offline audits detect 14 corruptions per mode. The first edited receiver inventory failure remains retained. Current Source IO/R3 compiler changes are still outside the frozen 80f26/eff28 captured installation, and authored explicit-instance facts remain excluded. Minimum 2\u00d7 whole-agent costs and previous negative source counts remain open.",
     "paths": [
       "surface/compiler/",
@@ -560,7 +560,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze and approve a new installed compiler containing f9a Source IO and R3 preflight. Preserve the original 38-member 80f26/eff28 identity. Only three of 34 compiler members changed; new errno/os/stat imports need explicit review. Keep old11 facts literals and current authored-profile exclusions.",
+      "Complete the separately approved installed refresh: primary33 and FIFO3 pass per mode. Qualify stale-pyc, old-member/policy/loader faults and actual framing, then verify release retention. Preserve old 80f26/eff28 identity and existing authored exclusions.",
       "Explicit instances do not yet have authored custody correspondence: authored_sites independently excludes checked.core_instances/CoreTargets. A counted vector needs a separate preregistered index/oracle extension; do not infer facts support from Source admission.",
       "Freeze fair opt-in facts/dependency delivery and actual independently expected edits. Retain inspectable full receipts and count teaching, retrieval, verification, failures and repairs; give Core equally focused context. No default selection or new edit authority follows from the modest internal codec.",
       "Use existing retained-work/explicit-close/copyable outcome helpers as the strong lossless policy control. Preserve Open/Read/Cleanup/Both/error0 and mapper-trap duties. Measure complete failure-inclusive agent tasks against equally factored Core and continue beyond the minimum2x target."
@@ -889,7 +889,7 @@
       "limits": "One standalone private ordinary family, existing closed instances and exact custody. No explicit-family scopes, new generics/borrowing/public owners, native theorem or cost/speed/size gain."
     },
     "installed_profile_candidate": {
-      "status": "primary gate qualified in both Python modes; special controls and retention pending",
+      "status": "primary33 and FIFO3 qualified per Python mode; cache, approval faults, framing and retention pending",
       "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
       "compiler_members": 34,
       "compiler_bytes": 334924,
@@ -907,7 +907,8 @@
       "authored_instance_limit": "Authored sites independently excludes explicit instances/targets and cannot yet structurally freeze Instance.library. Do not remove those guards or invent a vector facts oracle.",
       "checkpoint": "surface/tests/context/installed-refresh/PROGRESS.json",
       "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
-      "primary_source": "6494e23db72c2f7cc274e724eb6345403727a23a"
+      "primary_source": "6494e23db72c2f7cc274e724eb6345403727a23a",
+      "fifo_source": "7326903ae22efde737730e3f5a68f86f0c504d96"
     }
   },
   "history": {

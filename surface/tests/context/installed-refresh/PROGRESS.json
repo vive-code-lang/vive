@@ -1,6 +1,6 @@
 {
   "schema": "installed-refresh-primary-progress/1",
-  "status": "primary-qualified; special-controls-and-retention-pending",
+  "status": "primary-and-FIFO-qualified; cache-approval-framing-retention-pending",
   "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
   "policy_revision": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
   "approval_revision": "63601a853ed65ed45521d780369a0ae8f788be77",
@@ -37,7 +37,6 @@
   },
   "approval_controls": "Four component methods pass in normal/optimized Python, including eight malformed/old-profile neighbors and capture without importing members. Pure old/new tuple control confirms the correction.",
   "pending": [
-    "captured initial and late FIFO controls",
     "valid stale-pyc versus ordinary sentinel and unchanged old installation",
     "old member substitutions, policy self-approval and late loader identity",
     "actual short/long complete-reply framing",
@@ -47,5 +46,21 @@
     "No public facts default, basis or edit authority.",
     "Explicit vector Source checks but authored indexing remains unavailable/profile; no new facts state or Instance.library structural freeze.",
     "Historical Core artifact/build correspondence and launcher/Python/stdlib remain trusted. No provider operations, generated client admission/runtime, native theorem or token/cost gain."
-  ]
+  ],
+  "fifo": {
+    "producing_revision": "7326903ae22efde737730e3f5a68f86f0c504d96",
+    "requests_per_mode": 3,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "initial": "Actual FIFO without writer reaches captured Graph and returns source-rejected/S_IMPORT.",
+    "late": "Successful same-path A11 baseline precedes separately approved worker replacing Source with FIFO before second decode; completed marker and FIFO lstat required; exact unavailable/source-changed.",
+    "test_worker_blobs": {
+      "normal": "056513e027f7e8d432c13bdac5fbb08f6241cfdc",
+      "optimized": "bfe4e053b7a9cef4a767fb92247879793f65a95d"
+    },
+    "timeout_accepted": false,
+    "retention": "Pending. Inert FIFOs must be inventoried by lstat, never opened as ordinary files during retention."
+  }
 }
