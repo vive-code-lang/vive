@@ -33,6 +33,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source-revision',required=True)
     p.add_argument('--lake',required=True);p.add_argument('--build-report',required=True,type=Path)
     p.add_argument('--runtime-root',required=True,type=Path);p.add_argument('--output',required=True,type=Path)
+    p.add_argument('--core-suffix',action='store_true',help='Run only Core alternative/consume conditions after a separately reviewed historical prefix; never claim a fresh eight-case run')
     args=p.parse_args();out=args.output.absolute();need(sys.flags.optimize==0,'normal controller only; no optimized claim')
     need(Path(__file__).resolve()==ROOT/PUBLIC/'calibrate.py','promote/freeze source before calibration')
     need(out.resolve()==out and out.is_relative_to(ROOT/'.local') and not out.exists(),'fresh owned output required');out.mkdir(mode=0o700)
@@ -65,7 +66,12 @@ def main():
                 directory=out/'inputs'/(language+'-'+variant);candidate=directory/'client.vive';write(candidate,raw[language,edition],0o640);write(directory/'provider.vive',provider)
                 snap=snapshot(candidate);snapshot_path=directory/'snapshot.json';write(snapshot_path,(json.dumps(snap,indent=2)+'\n').encode())
                 report['plan'].append(dict(label=language+'-'+variant,language=language,variant=variant,candidate=str(candidate),snapshot=snap,snapshot_path=str(snapshot_path),artifacts=str(out/'grades'/(language+'-'+variant)),expected='accepted-finite-E05-candidate' if variant in ('positive','alternative') else 'rejected-E05-candidate'))
-        need(len(report['plan'])==8,'calibration plan incomplete');(out/'grades').mkdir();save();guard()
+        need(len(report['plan'])==8,'calibration input inventory incomplete')
+        if args.core_suffix:
+            report['unrun_inputs']=report['plan'][:6];report['plan']=report['plan'][6:]
+            report['mode']='two-case-Core-suffix; historical prefix not rerun or independently qualified here'
+        else:report['mode']='complete-eight-case-calibration'
+        (out/'grades').mkdir();save();guard()
         for row in report['plan']:
             guard();label=row['label'];argv=[sys.executable,'-B',str(ROOT/PUBLIC/'prepare.py'),'--source-revision',args.source_revision,'--language',row['language'],'--candidate',row['candidate'],'--candidate-snapshot',row['snapshot_path'],'--lake',args.lake,'--build-report',str(args.build_report),'--artifacts',row['artifacts']]
             record=dict(label=label,argv=argv,cwd=str(ROOT),outcome='attempted');report['attempts'].append(record);save()
@@ -91,7 +97,7 @@ def main():
                 elif row['language']=='surface':need(stage=='Source-check' and detail['diagnostic']['code']=='S_RESOURCE','wrong Surface owner cause')
                 else:need(stage=='client-check' and 'relay' in detail['stderr'] and "'h' is not definitely live (possibly moved, dropped, or uninitialized)" in detail['stderr'],'wrong Core owner cause')
             record.update(validated=True,verdict=result['status'],actors=len(result['commands']),observations=len(observations),native_retirements=len(cleanup));save()
-        guard();report['status']='passed-bounded-E05-grader-calibration';save();print(report['status']);return 0
+        guard();report['status']='passed-bounded-E05-Core-suffix' if args.core_suffix else 'passed-bounded-E05-grader-calibration';save();print(report['status']);return 0
     except BaseException as error:
         report.update(status='failed-E05-grader-calibration',first_failure=dict(type=type(error).__name__,message=str(error)));save();raise
 

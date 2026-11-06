@@ -65,3 +65,18 @@ passing refusal. The actual model trial must register its candidate-budget versu
 infrastructure policy, packets, model/settings, meters and retries before requests.
 This grader alone measures no retrieval choices, model usage or whole-agent gains.
 Preserve the negative complete-source result: all 48 rows miss the 0.50 floor.
+
+## First calibration and targeted correction
+
+The first run at `6d4ccfe66` completed six conditions: both canonical positives,
+the Source alternative, both wrong-result refusals and the Source owner refusal.
+Its Core CRLF alternative passed admission but failed the receiver's source
+comparison, because the intended raw UTF-8 read had missed a changed call site.
+The exact failed report/streams remain; Core owner refusal was not reached.
+
+The correction changes only that client read to preserve bytes. Complete the
+two Core conditions in a fresh output using `--core-suffix`; it records two
+actual attempts and names the other six as unrun inputs. Link the first six to
+their original revision instead of calling this a new eight-case pass. No
+compiler, candidate, literal result or expected refusal changes. A full new
+eight-case run remains separate and is not required to replay unchanged LF cases.

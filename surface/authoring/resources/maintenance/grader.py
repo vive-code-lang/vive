@@ -167,7 +167,7 @@ def grade_prepared(c, language, candidate, offered_snapshot):
                 '--entry','run','--calls','inline','--export-name',entry,'--output',core,'--map',directory/'map.json',*options])
             same(success(done,'emit'),'','unexpected emitter stdout');r.retain(core,role='fresh-candidate-Core')
             r.retain(directory/'map.json',role='fresh-candidate-map')
-        checked(core,'client-check',True);client_text=core.read_text()
+        checked(core,'client-check',True);client_text=core.read_bytes().decode('utf-8')
         snapshot(core,'client-snapshot',client_text,c.provider,provider_text,'inline' if language=='surface' else 'Core')
         for i,row in enumerate(rows):
             script=r.out/'Reference'/str(i)/'provider.vive'
