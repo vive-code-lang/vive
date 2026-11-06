@@ -1,0 +1,98 @@
+{
+  "schema": "E05-maintenance-grader-summary/1",
+  "status": "eight-finite-conditions-qualified-across-reviewed-prefix-and-suffix",
+  "initial_source": "6d4ccfe66b92407daf1e992839bda2ed9d5b4807",
+  "corrected_suffix_source": "06050a8dfc4106dec6c13874e7cd99cbfd407408",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "initial": {
+    "status": "failed-E05-grader-calibration",
+    "qualified_conditions": 6,
+    "failed_attempt": "Core CRLF alternative admitted successfully; receiver universal-newline read changed its source comparison after4 target commands.",
+    "unrun": [
+      "core-consume-owner"
+    ]
+  },
+  "suffix": {
+    "status": "passed-bounded-E05-Core-suffix",
+    "conditions": [
+      "core-alternative",
+      "core-consume-owner"
+    ],
+    "scope": "Only these two conditions were executed; six historical prefix conditions were not repeated or relabeled."
+  },
+  "coverage": {
+    "candidate_processes": 9,
+    "target_commands": 112,
+    "qualified_commands": 108,
+    "failed_attempt_commands": 4,
+    "successful_observations": 24,
+    "Reference": 12,
+    "native_O2": 12,
+    "canonical_positives": 2,
+    "different_valid_answers": 2,
+    "wrong_result_refusals": 2,
+    "resource_consumption_refusals": 2,
+    "model_requests": 0
+  },
+  "refusals": [
+    "Unchanged before programs return ordinary Ok0 rather than requested Err0 at the first Reference history; this is a behavior refusal, not compilation failure.",
+    "Source consuming helper refuses S_RESOURCE; Core consuming helper refuses exact relay/h liveness before native emission."
+  ],
+  "retention": {
+    "group": "e05-maintenance-grader",
+    "asset": "surface-e05-grader-calibration-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 518,
+    "bytes": 9564258,
+    "archive_bytes": 2016596,
+    "archive_sha256": "219f7c7e1779754d44d47e98d036c4414a7a5d57b0fc35f5359e84013e383ebe",
+    "restore": "python3 scripts/artifacts.py restore e05-maintenance-grader --from release",
+    "verification": "All518 standard-restored regular member bytes/modes match. Saved source/snapshot/stream records, exact literal observations, first failure and retirement scope rechecked; no target replay."
+  },
+  "historical_payload_recount": {
+    "kind": "pure-offline-token-count-not-model-usage",
+    "Source_program": [
+      375,
+      376
+    ],
+    "Source_program_plus_provider": [
+      630,
+      631
+    ],
+    "Core_program_plus_provider": [
+      739,
+      739
+    ],
+    "focused_F": [
+      267,
+      269
+    ],
+    "expanded_W": [
+      2855,
+      2908
+    ],
+    "receipt_R": [
+      3166,
+      3219
+    ],
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "limits": "Exact historical before frames. F still needs actual Source/caller/interface context; it does not replace the complete Source program. Do not force W into the cheaper full-source baseline. Two host-only preflight failures are retained."
+  },
+  "cleanup": {
+    "native_outputs_retired": 4,
+    "allocated_file_bytes_reclaimed": 98304,
+    "remaining_outputs": 0,
+    "scope": "All own O2 consumers exited before retirement. No Cargo/Rust output created; shared Core Lake cache and historical query retained."
+  },
+  "limits": [
+    "Three informed E05 histories, normal Python controller and O2 plus scripted Reference only. No new full eight-case campaign at the corrected revision.",
+    "Independent static nominal/refinement/exact-original-owner parity remains absent. A finite successful grader does not prove arbitrary program correctness.",
+    "Raw submitted Source is retained; historical inode/active-process checks are records, not reconstructed on downloaded paths. Actual build correspondence remains trusted; tool ELFs are not bundled.",
+    "No held-out, actual model/retrieval/repair-cost, minimum2x or deployment/compile-speed claim. All48 prior complete-source ratios remain above0.50."
+  ],
+  "next": "Freeze equivalent useful source/context packets and actual provider/settings before an informed cost trial; separately explore existing explicit failure bindings with complete cold source counts and independent lifecycle behavior. No new grammar/default is implied."
+}

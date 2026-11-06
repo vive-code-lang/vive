@@ -529,5 +529,15 @@
       "source_revision": "184f4553545633387cb0b7090b69d3d3f97cd127",
       "source_revision_scope": "Informed twelve-edition complete authored Surface/Core source screen; two encodings/two explicit frames,48 comparisons allmiss0.50. No model/provider, runtime or matched-static-guarantee acceptance."
     }
+  ],
+  "e05-maintenance-grader": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-grader-calibration-20261106.tar.gz",
+      "directory": "surface/authoring/resources/maintenance/results",
+      "bytes": 9564258,
+      "source_revision": "06050a8dfc4106dec6c13874e7cd99cbfd407408",
+      "source_revision_scope": "Six completed conditions plus first CoreCRLF receiver failure at6d4; corrected two-case Core suffix at060. Original failure/unrun condition retained.108 qualified+4 failed-attempt target commands,24 observations,4 native retirements. No model/whole-task result."
+    }
   ]
 }

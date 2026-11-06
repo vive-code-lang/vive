@@ -1,9 +1,9 @@
 # E05 arbitrary-candidate grading
 
 This is the small grading component for the
-[bounded maintenance study](../focused-maintenance.md). The initial implementation
-is source-reviewed; its eight actual calibrations are the next execution gate.
-No model requests or cost result are implied.
+[bounded maintenance study](../focused-maintenance.md). The [qualified calibration record](results/summary.json) covers six conditions
+at the initial revision and two in a corrected suffix. The first CRLF receiver
+failure remains explicit. No model requests or cost result are implied.
 
 `grader.py` accepts a complete candidate program and an explicit host-selected
 snapshot. It does not require the canonical after blob, a 53-line file or a
@@ -80,3 +80,9 @@ actual attempts and names the other six as unrun inputs. Link the first six to
 their original revision instead of calling this a new eight-case pass. No
 compiler, candidate, literal result or expected refusal changes. A full new
 eight-case run remains separate and is not required to replay unchanged LF cases.
+
+The corrected two-case suffix passes at `06050a8df`. Across the recorded revisions,
+canonical and different valid answers agree on 12 Reference/12 O2 observations;
+wrong results and consuming helpers are refused at their intended stages. Four
+executables are retired. All 518 release members restore with exact bytes/modes.
+The full new eight-case campaign and actual model-cost trial remain unrun.
