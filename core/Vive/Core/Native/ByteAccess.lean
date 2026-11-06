@@ -3,36 +3,38 @@ import Vive.C.Statement
 import Vive.Core.CByteIO
 import Vive.Core.Optimize.BitDemand
 
-namespace Vive.Core.Native.ByteAccess
+namespace Vive.Core.Native
 
 open Vive.C (Statement go)
 
 /-- A span preflight proves the address on the fitted path through the
     original loop. Value-width checks are independent of this proof. -/
-inductive Bounds where
+inductive AccessBounds where
   | checked
   | proved
   | preflight (flag : String)
 
-def Bounds.of (proved : Bool) (flag : Option String) : Bounds :=
+def AccessBounds.of (proved : Bool) (flag : Option String) : AccessBounds :=
   if proved then .proved else flag.elim .checked .preflight
 
-private def Bounds.fits : Bounds → String → List String
-  | .checked, test => [test]
-  | .proved, _ => []
-  | .preflight flag, test => ["(" ++ flag ++ " || " ++ test ++ ")"]
+def AccessBounds.test? : AccessBounds → String → Option String
+  | .checked, test => some test
+  | .proved, _ => none
+  | .preflight flag, test => some ("(" ++ flag ++ " || " ++ test ++ ")")
 
-private def Bounds.short : Bounds → String → List String
+private def AccessBounds.short : AccessBounds → String → List String
   | .checked, test => [test]
   | .proved, _ => []
   | .preflight flag, test => ["(!" ++ flag ++ " && (" ++ test ++ "))"]
+
+namespace ByteAccess
 
 /-- The original operand retains its literal range proof. Counted lowering can
     supply a strength-reduced spelling for the same checked index. -/
 structure Index where
   original : Arg
   expression : String
-  bounds : Bounds
+  bounds : AccessBounds
 
 private def short? (view : String) (layout : ByteLayout) (i : Index) : Option String :=
   match i.original with
@@ -50,7 +52,7 @@ private def completed (test : List String) (code : String) (yes no : Nat) : Stat
 def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Bool) (yes no : Nat) : Statement := Id.run do
   let layout := f.logical
   if !octets && layout == .u8 then
-    let tests := i.bounds.fits (i.expression ++ " < " ++ view ++ ".len")
+    let tests := (i.bounds.test? (i.expression ++ " < " ++ view ++ ".len")).toList
     return completed tests (dst ++ " = " ++ view ++ ".data[" ++ i.expression ++ "];") yes no
   let address := if octets then "((const uint8_t *)" ++ view ++ ".data + offset)" else view ++ ".data + offset"
   let some short := short? view layout i | return go no
@@ -62,7 +64,7 @@ def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Boo
 
 def write (view : String) (i : Index) (layout : ByteLayout) (value : String) (fits : Bool) (yes no : Nat) : Statement := Id.run do
   if layout == .u8 then
-    let tests := i.bounds.fits (i.expression ++ " < " ++ view ++ ".len") ++
+    let tests := (i.bounds.test? (i.expression ++ " < " ++ view ++ ".len")).toList ++
       (if fits then [] else [value ++ " <= UINT8_MAX"])
     return completed tests (view ++ ".data[" ++ i.expression ++ "] = (uint8_t)" ++ value ++ ";") yes no
   let some short := short? view layout i | return go no
@@ -72,4 +74,5 @@ def write (view : String) (i : Index) (layout : ByteLayout) (value : String) (fi
     "  const uint64_t value = " ++ value ++ ";"] : List Statement) ++ guards ++
     (writeElement layout (view ++ ".data + offset")).map Statement.text ++ ["  " ++ go yes, "}"]
 
-end Vive.Core.Native.ByteAccess
+end ByteAccess
+end Vive.Core.Native

@@ -186,6 +186,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
+  let address := AccessBounds.of bounded spanFit
+  let wordAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
   match op with
   | .boolEq x y => return cond (s!"{r x} == {r y}") yes no
   | .host h =>
@@ -335,11 +337,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return cond allocate yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
-    return if bounded then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
+    return wordAccess (a idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
-    return if bounded then success read else guarded (e.storageTest pc (a idx ++ " < " ++ src ++ ".len")) read
+    return wordAccess (e.storageTest pc (a idx ++ " < " ++ src ++ ".len")) read
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
@@ -350,9 +352,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
-    return ByteAccess.read (r dst) src ⟨idx,a idx,.of bounded spanFit⟩ (e.bitDemand.read pc layout) octets yes no
+    return ByteAccess.read (r dst) src ⟨idx,a idx,address⟩ (e.bitDemand.read pc layout) octets yes no
   | .byteStore i idx val layout =>
-    return ByteAccess.write (r i) ⟨idx,a idx,.of bounded spanFit⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
+    return ByteAccess.write (r i) ⟨idx,a idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
