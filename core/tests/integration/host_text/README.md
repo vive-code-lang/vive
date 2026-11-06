@@ -1,6 +1,7 @@
 # Generic host text comparison
 
-Run `python3 core/tests/integration/host_text/check.py` after building `nativeRust`.
+Run `python3 core/tests/integration/host_text/check.py` after building `nativeC`.
+The `core/tools/rust_host.py` driver emits C workers and their Rust bindings.
 The host-integration Make target includes this test. Direct Rust outputs live in
 a temporary directory and are removed after execution; no Cargo cache is used.
 
