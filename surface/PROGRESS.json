@@ -557,7 +557,8 @@
       "surface/tests/collections/counted/",
       "docs/research/checked-context-provenance.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "surface/authoring/bytes/record-filter/"
     ],
     "current_Core": {
       "integrated_upstream": "d0ef52a80efab284e79ceb5b10491435a19cfd79",
@@ -593,12 +594,12 @@
       "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240
     },
-    "status": "counted-cleanup-policy-qualified; useful-byte-client-contract-next",
-    "published_checkpoint": "640f9136339013f04d77cf000fb0ed6739d3afde",
-    "summary": "Existing explicit cleanup bindings remove87 source tokens while preserving seven independently expected histories in Source/Core on Reference/native.208 target qualification passes; complete-source and whole-agent minimum2x remain unmet.",
-    "next_design": "surface/authoring/resources/focused-maintenance.md",
+    "status": "byte-record-admitted; independent-runtime-qualification-next",
+    "published_checkpoint": "e3d4369608c22f050a19edab1f4277e743f935f6",
+    "summary": "Sixteen independent byte-record histories frozen before Source and separate handwritten Core. Source normal tools/four generated admissions pass14 commands, Core check/snapshot pass2. Runtime remains unrun. Earlier using policy qualification and negative source results remain unchanged.",
+    "next_design": "surface/authoring/bytes/record-filter/CONTRACT.md",
     "next": [
-      "Freeze independent policy/oracles for a distinct bounded byte-record validator/filter, then implement existing while fallback and equally factored Core control. Use existing byte windows, named scalar outcomes and provider; keep algorithm in clients.",
+      "Qualify byte-record Source/Core against the frozen16 histories with actual Reference and guarded native O0/O2/sanitizer, calibrated causal leaf and separate host controls; preserve first failures, source/build receipts and retire owned outputs.",
       "Inspect owner-free for\u00d7Bytes composition as one bounded optional S2 admission gap, not a prerequisite for the client or a new ABI. Review both specs/compatibility before changing its current refusal.",
       "Prepare fair actual model/context trials only after packets, settings/meters and candidate/infrastructure policy are frozen. No provider-metered trial has run; preserve negative complete-source findings and broaderS1-S7 gates."
     ],
@@ -613,6 +614,21 @@
       "status": "passed;444 primary/verification members standard-restored with exact bytes/modes; saved inspection bounded as documented",
       "public_basis": false,
       "fresh_native_replays": 0
+    },
+    "byte_record": {
+      "contract": "369ba76b7",
+      "Source_admission": "b911855af",
+      "Core_admission": "8c5e39726",
+      "Source_commands": 14,
+      "Core_commands": 2,
+      "runtime": "unrun",
+      "plan": {
+        "Reference": 49,
+        "native": 294,
+        "host": 156,
+        "binaries": 57
+      },
+      "limits": "Informed development cohort; manual calls are obligations, native false has no Fault diagnosis, Source routes share frame lowering; no new grammar/default/ABI or minimum2x result."
     }
   },
   "history": {

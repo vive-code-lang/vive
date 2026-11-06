@@ -34,7 +34,8 @@ provider literals. No runtime result is claimed by this admission checkpoint.
 
 ## Remaining qualification
 
-Admit the independently authored Core and bind coherent actual tools. Then run
+The independent Core check/complete snapshot passes at `8c5e39726`. Bind
+coherent actual tools, then run
 both Source request routes and handwritten Core through the sixteen histories
 using Reference and O0/O2/fatal ASan+UBSan with left/right guarded inputs. Calibrate
 the fault-on-255 leaf before counting the successful skipped-value witness.
@@ -59,3 +60,26 @@ malformed call. Null inputs/outputs, misaligned outputs, each output alias pair
 and input/output overlap must refuse without changing outputs, the writable
 misalignment arena or input. Signals/timeouts fail. Accessible backing remains
 a caller obligation; arbitrary dangling-pointer recovery is not claimed.
+
+The [producer](qualify.py) binds the Root-selected `e4d45d7e` build approval,
+exact three actual Core tools and the pinned Lean toolchain. It records commands,
+explicit child environment, raw streams, input identities, complete source closure
+and typed occupancy metadata, plus final tool bytes. [API metadata](source-api.json)
+is a captured guard from the admitted Source, not an independent behavior oracle.
+Timeouts and interrupts kill/join the process group with bounded waits, without
+an implicit context-exit wait. Success and failure paths
+retire only owned outputs after identity/consumer checks, retaining first failure
+and cleanup failure separately. Expected cohort: 49 Reference observations,
+294 normal native observations, 156 separate host controls and 57 binaries.
+
+```sh
+.venv/bin/python surface/authoring/bytes/record-filter/qualify.py \
+  --source-revision PRODUCER_REVISION \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
+  --build-report .local/object-model-research/focused-followup-build-01/build.json \
+  --artifacts .local/byte-record-run
+```
+
+This machine-bound producer requires the retained approved build/tool identities;
+a different machine/build needs deliberate review and a separately frozen approval.
+It does not rebuild tools or substitute current binaries for historical receipts.

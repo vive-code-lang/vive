@@ -63,10 +63,13 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    Source/Core observations, exact wrong-policy refusals and default-grader
    regressions. Each new Source program uses 245/246 tokens, 87 fewer than its
    explicit form. With provider500/501 the minimum source floor remains missed.
-2. Freeze an independent useful byte-record validator/filter contract and
-   finite oracles, then implement the existing while route and strong factored
-   Core control. Keep one read-only byte root, nested windows and all algorithm
-   policy in the clients; do not hide work in the provider.
+2. The [byte-record client](authoring/bytes/record-filter/README.md) now has a
+   frozen sixteen-history independent contract, an existing-while Surface client
+   and a separately authored factored Core control. Source normal tools and four
+   generated Core admissions/snapshots pass fourteen commands; the handwritten
+   Core passes its own check/snapshot. Two original fixture-spelling failures
+   remain retained. Runtime is next: 49 Reference/294 guarded native observations,
+   plus 156 separately classified host controls. No behavior pass is claimed yet.
 3. Investigate owner-free for×Bytes as one optional bounded composition. Existing
    preflight refuses builtin carriers; a narrower admission requires source,
    emitter, independent misuse and paired-spec review. It must not delay the

@@ -1,0 +1,124 @@
+{
+  "domains": {
+    "Byte": [
+      0,
+      255
+    ],
+    "Code": [
+      0,
+      2
+    ],
+    "Count": [
+      0,
+      4
+    ],
+    "Pos": [
+      0,
+      16
+    ],
+    "Total": [
+      0,
+      511
+    ]
+  },
+  "fingerprint": "38e5d869be7f3de5252a80440d5e3977c6854d20ef251c4b49a697d50614da23",
+  "functions": {
+    "probe": {
+      "access": {
+        "input": "view"
+      },
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "first",
+          "Pos"
+        ],
+        [
+          "last",
+          "Pos"
+        ]
+      ],
+      "result": "Summary"
+    },
+    "run": {
+      "access": {
+        "input": "view"
+      },
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "records",
+          "Count"
+        ]
+      ],
+      "result": "Summary"
+    }
+  },
+  "module": "record_filter",
+  "profile": "scalar-0-readonly-bytes",
+  "sums": {
+    "Extent": [
+      [
+        "Err",
+        []
+      ],
+      [
+        "Ok",
+        [
+          "Pos"
+        ]
+      ]
+    ],
+    "Field": [
+      [
+        "Err",
+        []
+      ],
+      [
+        "Ok",
+        [
+          "Byte"
+        ]
+      ]
+    ],
+    "Record": [
+      [
+        "Err",
+        [
+          "Code"
+        ]
+      ],
+      [
+        "Skip",
+        []
+      ],
+      [
+        "Take",
+        [
+          "Byte"
+        ]
+      ]
+    ],
+    "Summary": [
+      [
+        "Err",
+        [
+          "Code"
+        ]
+      ],
+      [
+        "Ok",
+        [
+          "Count",
+          "Total"
+        ]
+      ]
+    ]
+  }
+}
