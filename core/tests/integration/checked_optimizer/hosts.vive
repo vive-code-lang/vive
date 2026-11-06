@@ -93,3 +93,13 @@ refused:
   set result reason
   return ok
 end
+
+proc equal_names in left:str right:str result?:word ok = result err =
+  str-eq left right -> equal different
+equal:
+  set result 1
+  return ok
+different:
+  set result 0
+  return ok
+end

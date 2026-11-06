@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 bool vive_rest_schema(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
@@ -52,92 +51,54 @@ bool rest_read_schema(const char *path, struct schema *schema) {
     return fclose(file) == 0 && ok && check_schema(schema);
 }
 
-static bool close_backend(struct backend *child) {
-    if (child->pid <= 0) return true;
-    if (child->input) fclose(child->input);
-    if (child->output) fclose(child->output);
-    int status;
-    pid_t pid;
-    do { pid = waitpid(child->pid, &status, 0); } while (pid < 0 && errno == EINTR);
-    bool ok = pid == child->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    *child = (struct backend){0};
-    return ok;
+bool rest_exchange(struct canonical_session *session, const uint8_t *request, size_t length,
+                   struct frame *response) {
+    return length && request[0] == length - 1 &&
+           canonical_session_apply(session, request + 1, length - 1, response->data,
+                                   sizeof response->data, &response->size);
 }
 
-static bool start_backend(struct backend *child, const char *exe, const char *path) {
-    int input[2], output[2];
-    if (pipe(input) < 0) return false;
-    if (pipe(output) < 0) { close(input[0]); close(input[1]); return false; }
-    child->pid = fork();
-    if (child->pid == 0) {
-        close(input[1]); close(output[0]);
-        if (dup2(input[0], STDIN_FILENO) < 0 || dup2(output[1], STDOUT_FILENO) < 0) _exit(126);
-        close(input[0]); close(output[1]);
-        execl(exe, exe, "--canonical", path, (char *)NULL);
-        perror(exe);
-        _exit(127);
-    }
-    close(input[0]); close(output[1]);
-    if (child->pid < 0) { close(input[1]); close(output[0]); return false; }
-    child->input = fdopen(input[1], "wb");
-    child->output = fdopen(output[0], "rb");
-    if (child->input && child->output) return true;
-    if (!child->input) close(input[1]);
-    if (!child->output) close(output[0]);
-    close_backend(child);
-    return false;
-}
-
-bool rest_backend_exchange(struct backend *child, const uint8_t *request, size_t length,
-                     struct frame *response) {
-    if (fwrite(request, 1, length, child->input) != length || fflush(child->input)) return false;
-    int width = fgetc(child->output);
-    if (width < 2 || fread(response->data, 1, (size_t)width, child->output) != (size_t)width)
-        return false;
-    response->size = (size_t)width;
-    return true;
-}
-
-static bool bind_backend(struct backend *child, const struct schema *schema, bool create) {
+static bool bind_session(struct canonical_session *session, const struct schema *schema, bool create) {
     const uint8_t query[] = {2, 1, 30};
     struct frame ack;
-    if (!rest_backend_exchange(child, query, sizeof(query), &ack)) return false;
+    if (!rest_exchange(session, query, sizeof(query), &ack)) return false;
     if (ack.data[0] != 0) return false;
     if (ack.data[1] == 0)
         return ack.size == schema->bind_size + 1 &&
                memcmp(ack.data + 2, schema->bind + 1, schema->bind_size - 1) == 0;
     if (!create || ack.size != 2 || ack.data[1] != 7) return false;
-    return rest_backend_exchange(child, schema->bind, schema->bind_size, &ack) &&
+    return rest_exchange(session, schema->bind, schema->bind_size, &ack) &&
            ack.size == 10 && ack.data[0] == 0 && ack.data[1] == 0;
 }
 
-static bool open_bound(struct backend *child, const char *client, const char *path,
+static bool open_bound(struct canonical_session **session, const char *path,
                        const struct schema *schema, bool create) {
-    if (!start_backend(child, client, path)) return false;
-    if (bind_backend(child, schema, create)) return true;
-    close_backend(child);
+    *session = canonical_session_open(path);
+    if (!*session) return false;
+    if (bind_session(*session, schema, create)) return true;
+    canonical_session_close(session);
     return false;
 }
 
-static bool check_store(const char *client, const char *path, const struct schema *schema, bool create) {
-    struct backend child = {0};
-    return open_bound(&child, client, path, schema, create) && close_backend(&child);
+static bool check_store(const char *path, const struct schema *schema, bool create) {
+    struct canonical_session *session;
+    return open_bound(&session, path, schema, create) && canonical_session_close(&session);
 }
 
 // A missing head returns the original reason-7 frame. A present head supplies
 // the binary CID for the checked historical read, including its reason bytes.
-bool rest_current_view(struct backend *child, const uint8_t *doc, bool inclusive,
+bool rest_current_view(struct canonical_session *session, const uint8_t *doc, bool inclusive,
                          struct frame *view) {
     uint8_t command[80] = {42, 1, 28};
     memcpy(command + 3, doc, 40);
-    if (!rest_backend_exchange(child, command, 43, view)) return false;
+    if (!rest_exchange(session, command, 43, view)) return false;
     if (view->size == 2 && view->data[0] == 0 && view->data[1] == 7) return true;
     if (view->size != 105 || view->data[0] != 0 || view->data[1] != 0) return false;
     command[0] = 79;
     command[2] = 29;
     memcpy(command + 43, view->data + 10, 36);
     command[79] = inclusive;
-    return rest_backend_exchange(child, command, sizeof(command), view) &&
+    return rest_exchange(session, command, sizeof(command), view) &&
            view->data[0] == 0 && view->data[1] == 0;
 }
 
@@ -195,21 +156,21 @@ struct staged_create {
     uint8_t wire[180];
 };
 
-static bool finish_batch(struct backend *child, uint8_t opcode) {
+static bool finish_batch(struct canonical_session *session, uint8_t opcode) {
     uint8_t command[] = {2, 1, opcode};
     struct frame ack;
-    return rest_backend_exchange(child, command, sizeof(command), &ack) && ack.size == 2 &&
+    return rest_exchange(session, command, sizeof(command), &ack) && ack.size == 2 &&
            ack.data[0] == 0 && ack.data[1] == 0;
 }
 
-static bool write_batch(struct backend *child, const struct staged_create *members,
+static bool write_batch(struct canonical_session *session, const struct staged_create *members,
                         size_t count, struct reply *reply) {
     uint8_t begin[] = {4, 1, BATCH_BEGIN, (uint8_t)(count >> 8), (uint8_t)count};
     uint8_t *ids = malloc(40 * count);
     if (!ids) return false;
     struct frame ack;
     bool pending = false, ok = false;
-    if (!rest_backend_exchange(child, begin, sizeof(begin), &ack) || ack.size != 2 || ack.data[0]) goto done;
+    if (!rest_exchange(session, begin, sizeof(begin), &ack) || ack.size != 2 || ack.data[0]) goto done;
     if (ack.data[1]) {
         // A full journal refuses new records while its existing documents remain readable.
         if (ack.data[1] == 19) ok = reject(REST_INTERNAL, NULL, 0, reply);
@@ -218,7 +179,7 @@ static bool write_batch(struct backend *child, const struct staged_create *membe
     pending = true;
     for (size_t i = 0; i < count; ++i) {
         const uint8_t *wire = members[i].wire;
-        if (!rest_backend_exchange(child, wire, 1 + wire[0], &ack) || ack.size != 42 || ack.data[0]) goto done;
+        if (!rest_exchange(session, wire, 1 + wire[0], &ack) || ack.size != 42 || ack.data[0]) goto done;
         if (ack.data[1] == 8 || ack.data[1] == 20) {
             ok = vive_rest_create_conflict(ack.data[1], ack.data + 2, 40, reply->data,
                                            sizeof(reply->data), &reply->status, &reply->size);
@@ -230,18 +191,18 @@ static bool write_batch(struct backend *child, const struct staged_create *membe
     size_t capacity = 2 + 43 * count;
     uint8_t *out = reply_buffer(reply, capacity);
     if (!out || !vive_rest_batch_ids(ids, 40 * count, out, capacity, &reply->size)) goto done;
-    if (finish_batch(child, BATCH_COMMIT)) {
+    if (finish_batch(session, BATCH_COMMIT)) {
         pending = false;
         reply->status = 200;
         ok = true;
     }
 done:
-    if (pending && !finish_batch(child, BATCH_ABORT)) ok = false;
+    if (pending && !finish_batch(session, BATCH_ABORT)) ok = false;
     free(ids);
     return ok;
 }
 
-static bool document_batch(struct backend *child, const struct schema *schema, const uint8_t *body,
+static bool document_batch(struct canonical_session *session, const struct schema *schema, const uint8_t *body,
                            size_t size, struct reply *reply, bool *handled) {
     uint8_t work[NATURAL_HTTP_BODY_MAX];
     // One-byte JSON values separated by commas give the largest member count.
@@ -284,13 +245,13 @@ static bool document_batch(struct backend *child, const struct schema *schema, c
         wire[1] = 1;
         wire[2] = BATCH_STAGE;
     }
-    ok = write_batch(child, members, count, reply);
+    ok = write_batch(session, members, count, reply);
 done:
     free(members);
     return ok;
 }
 
-static bool document_request(struct backend *child, const struct schema *schema,
+static bool document_request(struct canonical_session *session, const struct schema *schema,
                              const struct natural_http_dynamic_request *route,
                              const uint8_t *wire, struct reply *reply) {
     const struct natural_http_request *request = &route->request;
@@ -298,16 +259,15 @@ static bool document_request(struct backend *child, const struct schema *schema,
 
     if (request->method == NATURAL_HTTP_POST) {
         bool handled;
-        if (!document_batch(child, schema, body, request->body_len, reply, &handled)) return false;
+        if (!document_batch(session, schema, body, request->body_len, reply, &handled)) return false;
         if (handled) return true;
     }
-    struct frame prior = {.size = 0}, ack;
-    if (request->method != NATURAL_HTTP_POST && !rest_current_view(child, doc, true, &prior))
-        return false;
-    if (request->method == NATURAL_HTTP_GET ||
-        (request->method == NATURAL_HTTP_PATCH && prior.data[1] == 7)) {
+    struct frame ack;
+    if (request->method == NATURAL_HTTP_GET) {
+        struct frame view;
+        if (!rest_current_view(session, doc, true, &view)) return false;
         return vive_rest_document_json_with_visibility(schema->bind + 3, schema->bind_size - 3,
-            doc, request->doc_len, prior.data + 2, prior.size - 2, route->show_deleted,
+            doc, request->doc_len, view.data + 2, view.size - 2, route->show_deleted,
             reply->data, sizeof(reply->data), &reply->status, &reply->size);
     }
 
@@ -320,11 +280,20 @@ static bool document_request(struct backend *child, const struct schema *schema,
     } else if (!vive_natural_json_command(schema->bind, schema->bind_size,
             doc, request->doc_len, body, request->body_len, work, sizeof(work),
             command, sizeof(command), &length)) {
+        /* Missing documents take precedence over malformed PATCH input. */
+        if (request->method == NATURAL_HTTP_PATCH) {
+            struct frame view;
+            if (!rest_current_view(session, doc, true, &view)) return false;
+            if (view.data[1] == 7)
+                return vive_rest_mutation_reply(request->method, schema->bind, schema->bind_size,
+                    command, 0, view.data, view.size, doc, request->doc_len, work, sizeof work,
+                    reply->data, sizeof reply->data, &reply->status, &reply->size);
+        }
         return document_error(schema, request->method, body, request->body_len, reply);
     }
-    if (!rest_backend_exchange(child, command, length, &ack)) return false;
+    if (!rest_exchange(session, command, length, &ack)) return false;
     return vive_rest_mutation_reply(request->method, schema->bind, schema->bind_size,
-        command, length, ack.data, ack.size, prior.data, prior.size, doc, request->doc_len,
+        command, length, ack.data, ack.size, doc, request->doc_len,
         work, sizeof(work), reply->data, sizeof(reply->data), &reply->status, &reply->size);
 }
 
@@ -517,7 +486,7 @@ static bool publish_collections(struct application *app, const struct declaratio
                                                  out, capacity, reply->size, &reply->size)) goto done;
     reply->status = 200;
     app->active = NULL;
-    ok = close_backend(&app->child) && registry_create_many(&app->registry, members, count, app->client, check_store);
+    ok = canonical_session_close(&app->session) && registry_create_many(&app->registry, members, count, check_store);
 done:
     free(items);
     return ok;
@@ -544,8 +513,8 @@ static bool register_collections(struct application *app, const uint8_t *sdl, si
 bool rest_activate_collection(struct application *app, const struct collection *entry) {
     if (entry == app->active) return true;
     app->active = NULL;
-    if (!close_backend(&app->child) ||
-        !open_bound(&app->child, app->client, entry->store, &entry->schema, false)) return false;
+    if (!canonical_session_close(&app->session) ||
+        !open_bound(&app->session, entry->store, &entry->schema, false)) return false;
     app->active = entry;
     return true;
 }
@@ -570,7 +539,7 @@ static bool dispatch(struct application *app, const struct natural_http_dynamic_
     } else if (route->collection_len != schema->name_size || memcmp(name, schema->name, schema->name_size)) {
         return reject(REST_NO_COLLECTION, NULL, 0, reply);
     }
-    return document_request(&app->child, schema, route, wire, reply);
+    return document_request(app->session, schema, route, wire, reply);
 }
 
 static bool serve_connection(int fd, struct application *app) {
@@ -605,15 +574,15 @@ static bool serve_connection(int fd, struct application *app) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 5 || !argv[4][0] || strspn(argv[4], "0123456789") != strlen(argv[4])) {
-        fprintf(stderr, "usage: %s SDL_FILE STORE TYPED_CLIENT PORT\n"
-                        "       %s --directory DIR TYPED_CLIENT PORT\n", argv[0], argv[0]);
+    if (argc != 4 || !argv[3][0] || strspn(argv[3], "0123456789") != strlen(argv[3])) {
+        fprintf(stderr, "usage: %s SDL_FILE STORE PORT\n"
+                        "       %s --directory DIR PORT\n", argv[0], argv[0]);
         return 2;
     }
-    unsigned long port = strtoul(argv[4], NULL, 10);
+    unsigned long port = strtoul(argv[3], NULL, 10);
     if (port > UINT16_MAX) return 2;
     bool directory = strcmp(argv[1], "--directory") == 0;
-    struct application app = {.registry.fd = -1, .client = argv[3]};
+    struct application app = {.registry.fd = -1};
     if (!directory && (!rest_read_schema(argv[1], &app.fixed.schema) || !registry_read_metadata(&app.fixed))) {
         fputs("unsupported scalar SDL\n", stderr);
         return 1;
@@ -622,8 +591,8 @@ int main(int argc, char **argv) {
     listener = natural_http_listen((uint16_t)port, &actual_port);
     if (listener < 0) { perror("loopback listener"); return 1; }
     signal(SIGPIPE, SIG_IGN);
-    bool ok = directory ? registry_open(&app.registry, argv[2], app.client, check_store)
-                        : open_bound(&app.child, app.client, argv[2], &app.fixed.schema, true);
+    bool ok = directory ? registry_open(&app.registry, argv[2], check_store)
+                        : open_bound(&app.session, argv[2], &app.fixed.schema, true);
     if (ok) {
         struct sigaction action = {.sa_handler = stop};
         sigemptyset(&action.sa_mask);
@@ -642,7 +611,7 @@ int main(int argc, char **argv) {
                         : "canonical store unavailable or its SDL binding differs\n", stderr);
     }
     if (listener >= 0) close(listener);
-    bool closed = close_backend(&app.child);
+    bool closed = canonical_session_close(&app.session);
     registry_close(&app.registry);
     return ok && closed ? 0 : 1;
 }

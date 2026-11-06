@@ -38,4 +38,4 @@ exporter="$core/.lake/build/bin/nativeC"
     "$out/command.c" "$out/batch_members.c" "$out/field_error.c" "$out/syntax_error.c" "$out/document.c" "$out/collection/"*.c \
     "$out/policy/rest_mutation_reply.c" "$out/policy/rest_reject.c" "$out/policy/rest_scalar_error.c" \
     "$out/policy/rest_create_conflict.c" "$out/policy/rest_batch_ids.c" \
-    -L"$out/http" -Wl,-rpath,'$ORIGIN/http' -lnatural-http -o "$out/natural-rest-server"
+    "$out/client/libtyped.a" -L"$out/http" -Wl,-rpath,'$ORIGIN/http' -lnatural-http -o "$out/natural-rest-server"

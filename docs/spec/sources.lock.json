@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d849cd99a4ea858dd157f01205877370f6e8599e",
+  "reviewed_commit": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2362,5 +2362,5 @@
       "path": "core/tests/integration/place_values/copy_elements.vive"
     }
   ],
-  "review_reason": "Reviewed merged affine extent and word-preflight lowering, copied-owner allocation policy and reserved C wrapper symbol; current masks, val, grants and custody remain compatible at d849"
+  "review_reason": "Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible."
 }

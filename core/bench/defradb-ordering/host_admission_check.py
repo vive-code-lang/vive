@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 
 def main():
-    source=(HERE/'host.vive').read_text()
+    source=(HERE.parents[2]/'ports/defradb/index_order_prefix/ordering.vive').read_text()
     cases=[
         ('receiver type',source.replace('field conditions order Order.conditions','field conditions index Order.conditions'),'expected Order, found Index'),
         ('string operands',source.replace('str-eq name indexed','str-eq n indexed'),'expected str, found word'),

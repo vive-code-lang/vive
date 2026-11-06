@@ -174,6 +174,8 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     (known : writtenSlots out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
+  case clear d =>
+    cases raw; cases known; exact set_other d _
   case byteLoad dst src idx layout =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,done⟩ := Result.bind_ok next

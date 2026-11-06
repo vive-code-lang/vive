@@ -1,0 +1,37 @@
+proc remember in state:slots<owner> command:word value:word result?:word ok = result err =
+  locals item:owner saved:word
+  eq command 0 -> insert other
+insert:
+  slots.reserve state 1 ?
+  owner.from item value ?
+  slots.put state 0 item else occupied
+  set result value
+  return ok
+occupied:
+  drop item
+  return err
+other:
+  eq command 2 -> crash read
+read:
+  slots.take state 0 item ?
+  load saved item 0 else invalid_item
+  slots.put state 0 item else occupied_read
+  set result saved
+  return ok
+invalid_item:
+  fault
+occupied_read:
+  fault
+crash:
+  fault
+end
+
+proc increment in data:owner result?:word ok = result err = result
+  set result 0
+  load result data 0 else empty
+  add result result 1
+  store data 0 result else empty
+  return ok
+empty:
+  return err
+end

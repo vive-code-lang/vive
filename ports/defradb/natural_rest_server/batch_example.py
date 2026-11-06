@@ -16,7 +16,7 @@ jane = {'age': 19, 'name': 'Jane'}
 @contextmanager
 def serve(directory):
     p = subprocess.Popen([product / 'natural-rest-server', '--directory', directory,
-                          product / 'client/typed-client', '0'], stdout=subprocess.PIPE, text=True)
+                          '0'], stdout=subprocess.PIPE, text=True)
     try:
         yield urlsplit(p.stdout.readline()).port
     finally:

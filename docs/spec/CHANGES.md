@@ -1,8 +1,8 @@
 # Specification changes
 
-## 0.1-draft.92 - structured unit-latch guard elision
+## 0.1-draft.93 - integrated unit-latch and native-host contracts
 
-Contract103 records the implemented Surface For lowering and its exact limits.
+Contract104 records the implemented Surface For lowering and its exact limits.
 A reached strict header, fresh guarded captured bound, immutable induction
 Binding, distinct homes and isolated scalar calls justify only the dedicated
 unit latch's post-increment guard omission. Keep every entry, evaluated endpoint,
@@ -21,10 +21,18 @@ Independent fixtures352 precede optimization; the guarded Sourcec95 baseline
 passes432actors,50 Reference and150 native observations with96 retired binaries.
 An independent restriction checker classifies35 guards across32 baseline
 products and rejects eight synthetic incorrect edits. Its synthetic after-text
-is not an optimized compiler result. Fresh candidate emission, actual Core/
-Reference/native execution and exact before/after map checks remain pending at
-this implementation commit. No token, compile-time, native speed or size gain
+is not an optimized compiler result. The actual candidate at7f86 passes432
+actors,50 Reference/150 native observations and exact32-product/35-guard
+restriction. A fresh owner regression at4755 passes528 actors,112 Reference/336
+native observations and12 grant denials. Their actual Core build remainsd849;
+these original local draft92 receipts retain their pins. The combined draft93
+also preserves the published draft92 native host-storage/text contracts below;
+new Core integration has separate qualification. No token, compile-time, native speed or size gain
 is inferred; the separate complete-source diagnostic still misses minimum2x.
+
+## 0.1-draft.92 — checked native host storage
+
+Contract 103 records the lifetime of persistent checked slot stores and the caller-owned workspace for private input snapshots. Rust exports can select fixed-size reads for bounded host text. Surface keeps its existing scalar and borrowed export interfaces.
 
 ## 0.1-draft.91 - native wrapper namespace and integrated Core review
 
@@ -2247,3 +2255,7 @@ Interface review at `399b925093b9a9c90461153f3d9a88c225d51051`: Reviewed host sc
 Interface review at `a932be806c0bb39738e2c25871b08456bf87cef2`: Reviewed VC-003/005/007 borrowed case exits and loan origins, typed reads, concrete and generic copy/forget obligations, default resident cloning and byte-window bounds in C, safe Rust and Reference. Each projected query group carries an independent proof, including the wide-view controls. Surface keeps its declared host and outcome interfaces.
 
 Interface review at `d849cd99a4ea858dd157f01205877370f6e8599e`: Reviewed merged affine extent and word-preflight lowering, copied-owner allocation policy and reserved C wrapper symbol; current masks, val, grants and custody remain compatible at d849
+
+Interface review at `de8a09f8671eff5182afd40a71cf24d6f362dd7f`: Reviewed native checked slot-state custody, stable copied-input workspaces and bounded Rust host text equality. Surface keeps its scalar and borrowed export contracts.
+
+Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible.

@@ -1,0 +1,27 @@
+# A schema-local field identity occupies the upper bits. The low bit is descending.
+proc ordering_keys in order:span index:span result?:word ok = result err = result
+  locals n:word m:word i:word a:word b:word polarity:word delta:word
+  set result 0
+  span.len n order
+  span.len m index
+  eq n 0 -> done size
+size:
+  le n m else done
+  span.load a order 0 ?
+  span.load b index 0 ?
+  xor polarity a b
+  le polarity 1 else done
+  set i 1
+loop:
+  lt i n else accepted
+  span.load a order i ?
+  span.load b index i ?
+  xor delta a b
+  eq delta polarity else done
+  add i i 1
+  jump loop
+accepted:
+  add result polarity 1
+done:
+  return ok
+end

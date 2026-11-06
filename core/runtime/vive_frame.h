@@ -17,6 +17,35 @@ static inline void vv_issue_owner(struct vive_row *row, vv_owner *owner) {
     vive_issue(row);
 }
 
+/* Exclusive caller-owned storage for snapshots whose checked owner header
+   stays fixed throughout the call. Zero initialization creates an empty workspace. */
+typedef struct {
+    uint64_t *data;
+    size_t capacity;
+    void (*release)(void *);
+} vv_word_workspace;
+
+static inline void vv_workspace_free(void *data) { VV_FREE(data); }
+
+static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
+    if (workspace->release) workspace->release(workspace->data);
+    *workspace = (vv_word_workspace){0};
+}
+
+static inline bool vv_workspace_snapshot(vv_owner *out, vv_word_workspace *workspace,
+                                         const uint64_t *source, size_t count) {
+    if (!workspace || count > SIZE_MAX / sizeof *source) return false;
+    if (count > workspace->capacity) {
+        uint64_t *next = vv_allocation_result(VV_MALLOC(count * sizeof *next));
+        if (!next) return false;
+        vv_word_workspace_dispose(workspace);
+        *workspace = (vv_word_workspace){.data = next, .capacity = count, .release = vv_workspace_free};
+    }
+    if (count) memcpy(workspace->data, source, count * sizeof *source);
+    *out = (vv_owner){.data = workspace->data, .len = count};
+    return true;
+}
+
 /* The input is the first owner issued in bank zero. An unbanked worker
    observes only the allocation decision and (in a traced build) its receipt. */
 static inline bool vv_copy_entry_owner(vv_owner *out, const uint64_t *words, size_t count) {

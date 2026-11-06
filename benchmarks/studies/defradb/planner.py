@@ -6,6 +6,7 @@ import platform
 import runpy
 import shutil
 import sys
+from pathlib import Path
 from .common import HERE, ROOT, RESEARCH, PIN, export, library, load, run, rust_repo, select_core
 
 CONDITIONS="crates/query/src/planner/index_selection/conditions.rs"
@@ -117,17 +118,10 @@ def prefix(out,args):
 def direct_host(out,args):
     core=select_core(args)
     source=ROOT/"core/bench/defradb-ordering"
-    pinned=run("git","-C",rust_repo(args),"show",PIN+":"+CONDITIONS)
-    start=pinned.index("pub fn can_be_ordered_by_index(")
-    helper=pinned[start:pinned.index("/// Equality-fixed scalar fields",start)]
-    prelude=(source/"borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__",helper)
-    generated=run(core/".lake/build/bin/nativeRust","export",source/"host.vive","ordering_host",cwd=core)
-    harness=(source/"host_harness.rs").read_text().replace("0..7 {","0..args[2].parse::<usize>().unwrap() {")
-    harness=harness.replace("sample(2000000,","sample(args[3].parse().unwrap(),")
-    program=out/"direct.rs";program.write_text(prelude+generated+harness)
+    harness=runpy.run_path(str(source/"host_check.py"))
     exe=out/"direct"
-    run(os.environ.get("RUSTC","rustc"),"--edition=2021","-Awarnings","-Copt-level=3","-Ccodegen-units=1",
-        program,"-o",exe)
+    harness["build_host"](core,rust_repo(args),exe,os.environ.get("RUSTC","rustc"))
+    methods=harness["METHODS"]
     cases=[]
     for order,index,(usable,reverse) in corpus_rows():
         fields=[str(1+int(reverse) if usable else 0),str(len(order)),str(len(index))]
@@ -137,12 +131,12 @@ def direct_host(out,args):
     checked=run(exe,"check",input="\n".join(cases)+"\n").strip()
     observations=[]
     for n,kind,method,repeat,elapsed in csv.reader(run(exe,"bench",str(args.samples),str(args.calls)).splitlines()):
-        observations.append({"fields":int(n),"shape":kind,"arm":("original-rust","short-circuit-rust","generated-rust-host")[int(method)],
+        observations.append({"fields":int(n),"shape":kind,"arm":methods[int(method)],
                              "repeat":int(repeat),"calls":args.calls,"elapsed_ns":int(elapsed)})
-    assert len(observations)==24*3*args.samples
+    assert len(observations)==27*len(methods)*args.samples
     return {"source":"live nativeRust-generated typed host module and original Rust caller harness",
             "rust_revision":PIN,"checks":checked,"observations":observations,
-            "scope":"The helpers borrow the same original strings and slices. Only repeat/call bounds in the original driver change. Field interning, FFI and actual query planner construction are outside these calls."}
+            "scope":"Borrowed original names, schema-qualified short text, prepared field keys, and query binding plus comparison are distinct arms. Index binding and complete planning are outside the timed calls."}
 
 
 def compact(out,args):
@@ -195,3 +189,21 @@ def linked(out,args):
             "rust_revision":PIN,"original_linked_checks":archived,"original_public_allocation":allocation,
             "supplied_product_checks":reports,
             "scope":"The archived full query suite and allocation counter observed the linked public helper. Supplying the saved query JSONL drivers executes 260 independent original-string cases through each supplied linked crate."}
+
+def order_plans(out, args):
+    """Measure public planning across many candidate indexes, including first use."""
+    if not args.plan_drivers:
+        raise ValueError("provide the two release planner examples with --plan-drivers BEFORE AFTER")
+    arms = list(zip(("before", "after"), map(Path.resolve, args.plan_drivers)))
+    rows = []
+    for width, indexes, winner in ((2, 1, 0), (16, 1, 0), (16, 4, 3), (16, 32, 0), (16, 32, 31)):
+        for state in ("warm", "cold"):
+            for repeat in range(args.samples):
+                for name, driver in (arms if repeat % 2 == 0 else reversed(arms)):
+                    ns = run(driver, str(width), str(indexes), str(winner), state, str(args.calls))
+                    rows.append(dict(fields=width, indexes=indexes, winner=winner, state=state,
+                                     repeat=repeat, arm=name, calls=args.calls, elapsed_ns=int(ns)))
+    return {"observations": rows,
+            "scope": "Full plan_with_index_info on a prepared Select. Cold includes schema cloning "
+                     "and Planner construction for every call. Warm reuses the planner."}
+

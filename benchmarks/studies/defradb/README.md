@@ -1,5 +1,9 @@
 # DefraDB historical studies
 
+Run `python3 benchmarks/studies/defradb/run.py workspace-ordering --core core --samples 12 --calls 200000` to compare fresh and reused snapshots in Vive, C++ and Rust. The `direct-host` study measures ordinary and schema-qualified text equality, prepared field IDs and query binding plus comparison separately. It includes long names and checks the Rust controls and Vive implementations against the original-string corpus.
+
+For the full planner clock, copy [plan_ordering.rs](plan_ordering.rs) into `crates/query/examples/vive_order_plan.rs` in each isolated DefraDB checkout and build it with `cargo build --release --locked -p query --example vive_order_plan`. Run `python3 benchmarks/studies/defradb/run.py ordering-plans --plan-drivers BEFORE AFTER --samples 16 --calls 1000` to alternate the two builds. This includes schema installation on cold calls, reuses it on warm calls and checks which index the planner actually selected.
+
 The durable patch study runs the live Vive, Go and Rust REST servers on the same Linux filesystem. It patches the same natural document over loopback and reopens each server after a process kill. The Go build enables Badger's synchronous writes through a source overlay. Rust uses immediate durability. The study also times ordinary and grouped writes through Vive's framed journal client. Build the stock Rust server with its release profile before timing. The natural-document fixture pins Go at `a19570c8200a4e4d98fb572183157e828379cb98` and Rust at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
 
 ```sh

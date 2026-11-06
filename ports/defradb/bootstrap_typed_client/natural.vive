@@ -400,7 +400,7 @@ maybe_body:
 maybe_many:
   eq op 26 -> check_slot live
 live:
-  eq deleted 0 else missing_row
+  eq deleted 0 else retired_row
   eq op 25 -> mutate many
 many:
   eq op 24 -> mutate check_slot
@@ -443,6 +443,15 @@ invalid_origin:
 invalid:
   drop view
   return err
+retired_row:
+  eq op 20 -> retired maybe_patch
+maybe_patch:
+  eq op 24 -> retired maybe_delete
+maybe_delete:
+  eq op 25 else missing_row
+retired:
+  set reason 20
+  jump refused
 missing_row:
   set reason 7
   jump refused

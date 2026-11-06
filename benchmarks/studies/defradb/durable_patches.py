@@ -35,7 +35,7 @@ def node(arm, binary, root):
         reserved.bind(('127.0.0.1', 0))
         port = reserved.getsockname()[1]
     if arm == 'vive':
-        args = [binary/'natural-rest-server', '--directory', root, binary/'client/typed-client', str(port)]
+        args = [binary/'natural-rest-server', '--directory', root, str(port)]
     else:
         args = [binary, 'start', '--rootdir', root, '--url', f'127.0.0.1:{port}',
                 '--no-p2p', '--no-keyring']

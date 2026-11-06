@@ -25,8 +25,8 @@ abbrev Exporter := String → String → C.Placement → Frontend.Result C.Expor
 /-- Specialize reachable procedures for each export. Exports from one checked
     region share its instance and table analysis without sharing host grants. -/
 def exporter (p : Core.Checked) (symbols trusted valueRoots : List String)
-    (policy : Core.Loops.PolicyFile := {}) (options : Core.Optimizer.Options := {}) : Frontend.Result Exporter := do
-  Core.prepareExports p trusted (symbols.length > 1) valueRoots policy options
+    (policy : Core.Loops.PolicyFile := {}) (options : Core.Optimizer.Options := {}) (workspaceRoots : List String := []) : Frontend.Result Exporter := do
+  Core.prepareExports p trusted (symbols.length > 1) valueRoots policy options workspaceRoots
 
 
 end Vive.Compiler

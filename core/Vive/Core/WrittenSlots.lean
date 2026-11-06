@@ -5,7 +5,7 @@ namespace Vive.Core.Range
 /-- Slots that can change on this edge. An unknown operation clears every
     observation. A call can replace each of its arguments on either return. -/
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
-  | .equalWordSlices d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .drop d => some [d]
+  | .equalWordSlices d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
   | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
   | .endLoans fields => some fields

@@ -193,3 +193,7 @@ bool typed_group_control(uint64_t op, uint64_t count, uint64_t *reason) {
     *reason = d == NATURAL_APPEND ? 0 : d == NATURAL_FULL ? 19 : 21;
     return d != NATURAL_IO;
 }
+
+bool typed_reject_record(void) {
+    return records_invalid("checked collection refused a recorded mutation");
+}

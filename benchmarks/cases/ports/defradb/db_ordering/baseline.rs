@@ -32,3 +32,14 @@ pub unsafe extern "C" fn rust_db_ordering(data: *const u64, count: usize, out: *
     free(copy.cast());
     if let Some(value) = verdict { *out = value; true } else { false }
 }
+
+#[cfg(vive_bench_workspace)]
+#[no_mangle]
+pub unsafe extern "C" fn rust_ordering_words(words: *const u64, count: usize, out: *mut u64) -> bool {
+    if let Some(value) = ordering(std::slice::from_raw_parts(words, count)) {
+        *out = value;
+        true
+    } else {
+        false
+    }
+}

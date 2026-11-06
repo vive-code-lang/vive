@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.89",
-  "contract_revision": 100,
+  "edition": "0.1-draft.92",
+  "contract_revision": 103,
   "passed": true,
-  "git_base": "a932be806c0bb39738e2c25871b08456bf87cef2",
-  "reviewed_core_revision": "a932be806c0bb39738e2c25871b08456bf87cef2",
+  "git_base": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
+  "reviewed_core_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -234,7 +234,9 @@
     "core/tests/integration/linked_calls/main.vive",
     "core/tests/integration/place_values/values.vive",
     "ports/defradb/bootstrap_typed_fields/witness.vive",
-    "core/tests/integration/place_values/copy_elements.vive"
+    "core/tests/integration/place_values/copy_elements.vive",
+    "core/bench/optimizer/reach-memory/forwarded-load.vive",
+    "core/bench/optimizer/reach-memory/forwarded-load.vive"
   ],
   "fixtures": [
     {
@@ -1608,6 +1610,18 @@
     {
       "id": "nominal-buffer-copy",
       "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "copied-owner-wrapper-symbol-reserved",
+      "profile": "c-host",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "copied-owner-wrapper-symbol-ordinary",
+      "profile": "c-host",
       "outcome": "passed",
       "expected": "positive"
     }

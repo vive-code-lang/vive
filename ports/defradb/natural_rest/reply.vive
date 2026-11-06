@@ -156,8 +156,8 @@ rejected:
   return err
 end
 
-proc rest_mutation_reply in method:word binding:bytes command:bytes ack:bytes prior:bytes doc:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
-  locals reason:word before:word deleted:word n:word
+proc rest_mutation_reply in method:word binding:bytes command:bytes ack:bytes doc:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
+  locals reason:word n:word
   bytes.read reason ack 0 u16be ?
   eq method 1 -> create point
 create:
@@ -186,13 +186,9 @@ saved:
   set written 0
   return ok
 missing_or_retired:
-  eq reason 7 else internal
-  bytes.read before prior 0 u16be ?
-  eq before 7 -> missing inspect
-inspect:
-  eq before 0 else internal
-  bytes.load deleted prior 2 ?
-  eq deleted 1 else internal
+  eq reason 7 -> missing retired
+retired:
+  eq reason 20 else internal
   call id_entity 67 131 131 134 doc out written ?
   set status 400
   return ok

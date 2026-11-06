@@ -12,6 +12,27 @@ CORE = HERE.parents[1]
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 SOURCE = "crates/query/src/planner/index_selection/conditions.rs"
 
+
+METHODS = ("original-rust", "short-circuit-rust", "generated-rust-host", "schema-text-bound",
+           "bound-keys", "bind-and-compare")
+
+
+def build_host(core, rust_repo, output, rustc="rustc"):
+    source = subprocess.check_output(["git", "show", f"{PIN}:{SOURCE}"], cwd=rust_repo, text=True)
+    helper = source[source.index("pub fn can_be_ordered_by_index("):source.index("/// Equality-fixed scalar fields")]
+    prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
+    port = HERE.parents[2] / "ports/defradb/index_order_prefix"
+    def emit(file, entry):
+        return subprocess.check_output([core / ".lake/build/bin/nativeRust", "export", port / file, entry], text=True)
+    module = emit("ordering.vive", "ordering_host")
+    keys = emit("keys.vive", "ordering_keys")
+    program = output.with_suffix(".rs")
+    program.write_text(prelude + module + "\nmod keys {\n" + keys + "\n}\n" + (HERE / "host_harness.rs").read_text())
+    flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1"]
+    subprocess.run([rustc, *flags, program, "-o", output], check=True)
+    return flags
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--rust-repo', type=Path, required=True)
@@ -19,16 +40,10 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--bench', action='store_true')
     args = p.parse_args()
-    source = subprocess.check_output(['git','show',f'{PIN}:{SOURCE}'], cwd=args.rust_repo,text=True)
-    helper = source[source.index('pub fn can_be_ordered_by_index('):source.index('/// Equality-fixed scalar fields')]
-    support = (HERE/'borrowed_harness.rs').read_text().split('fn main() {')[0].replace('__RUST_HELPER__',helper)
-    generated = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(HERE/'host.vive'),'ordering_host'],cwd=CORE,text=True)
-    flags = ['--edition=2021','-Awarnings','-Copt-level=3','-Ccodegen-units=1']
     with tempfile.TemporaryDirectory(prefix='vive-direct-host-') as tmp:
         root = Path(tmp)
-        program,binary,cases = root/'main.rs',root/'run',root/'cases.txt'
-        program.write_text(support+generated+(HERE/'host_harness.rs').read_text())
-        subprocess.run(['rustc',*flags,str(program),'-o',str(binary)],check=True)
+        binary, cases = root/'run', root/'cases.txt'
+        flags = build_host(CORE, args.rust_repo, binary)
         with args.corpus.open() as incoming,cases.open('w') as output:
             count=0
             for line in incoming:
@@ -42,10 +57,9 @@ def main():
             checked=subprocess.check_output([str(binary),'check'],stdin=incoming,text=True)
         rows=[]
         if args.bench:
-            raw=subprocess.check_output([str(binary),'bench'],text=True)
-            methods=['rust-original','rust-early-reject','vive-direct-host']
-            rows=[dict(fields=int(n),kind=k,method=methods[int(m)],repeat=int(r),iterations=2000000,elapsed_ns=int(ns)) for n,k,m,r,ns in csv.reader(raw.splitlines())]
-    report=dict(rust_revision=PIN,checks=checked.strip(),cases=count,rustc=subprocess.check_output(['rustc','--version'],text=True).strip(),flags=flags,host=platform.platform(),scope='Original String/Vec host data; no name IDs, token packing, schema cache, or FFI. Local structural fixtures, not actual query crate integration.',timings=rows)
+            raw=subprocess.check_output([str(binary),'bench','7','2000000'],text=True)
+            rows=[dict(fields=int(n),kind=k,method=METHODS[int(m)],repeat=int(r),iterations=2000000,elapsed_ns=int(ns)) for n,k,m,r,ns in csv.reader(raw.splitlines())]
+    report=dict(rust_revision=PIN,checks=checked.strip(),cases=count,rustc=subprocess.check_output(['rustc','--version'],text=True).strip(),flags=flags,host=platform.platform(),scope='Original String/Vec names, prepared field keys and separately timed query binding. Local structural fixtures, not actual query crate integration.',timings=rows)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')
     print(checked.strip());print(f'{len(rows)} timing rows')
