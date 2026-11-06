@@ -123,6 +123,13 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
 
   let occupied := seen.map fun state => Id.run do
     let some live := state | return 0
+    if live.size ≤ 64 then
+      let mut bits : UInt64 := 0
+      let mut mask : UInt64 := 1
+      for slot in live do
+        if slot.present == some true then bits := bits ||| mask
+        mask := mask <<< 1
+      return bits.toNat
     let mut bits := 0
     for i in [:live.size] do
       if live[i]!.present == some true then bits := bits ||| (1 <<< i)
