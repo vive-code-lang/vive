@@ -123,7 +123,8 @@ def main():
             providers[kind]=retain(out/'providers'/(kind+'.vive'),raw)
         vectors=next(r for r in packet['source_schema_profile_controls'] if r['id']=='R3-profile')
         vector=ROOT/vectors['provider_path'];raw=git('show',vectors['provider_git']+':'+vectors['provider_path'])
-        same((blob(raw),vector.read_bytes()),(vectors['provider_blob'],raw),'actual vector provider differs');watched[vector]=(raw,regular(vector));providers['vector']=vector
+        same(blob(raw),vectors['provider_blob'],'actual vector provider object differs')
+        same(vector.read_bytes(),raw,'actual vector provider bytes differ');watched[vector]=(raw,regular(vector));providers['vector']=vector
         retain(out/'providers/vector-root.vive',raw)
         candidate_raw=git('show',vectors['source_git']+':'+vectors['source_path']);same(blob(candidate_raw),vectors['source_blob'],'R3 candidate differs');retain(out/'vector-candidate.vive',candidate_raw)
         r3row=next(r for r in packet['source_schema_profile_controls'] if r['id']=='R3-R09-raw-marker')

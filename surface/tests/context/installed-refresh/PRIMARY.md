@@ -60,3 +60,8 @@ refusal. Old installation guards and all unsupported boundaries stay intact.
 No pass or installation identity is claimed from this unrun draft. Root should
 review, promote, execute normal/-O, and retain first attempts before corrections.
 Future authored commits use focused Conventional Commits.
+
+The first setup attempt at `b636c3c02` failed before any worker/query: the
+receiver sent a tuple containing raw bytes to its JSON comparison helper.
+The correction compares the Git object and bytes separately. The original
+zero-actor failure remains retained; no profile, source or expected value changes.
