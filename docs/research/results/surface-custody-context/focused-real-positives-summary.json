@@ -1,0 +1,49 @@
+{
+  "schema": "focused-real-positive-slice/1",
+  "status": "passed-four-anchors-and-verified-retention",
+  "receiver_revision": "d265473f38ffc5fe90504b82552e8c268bd5895d",
+  "receiver_approval": "bff24b653b5e85bb46634beb409d143fa4fc4579",
+  "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+  "per_Python_mode": {
+    "actual_workers": 4,
+    "presentation_paths": 8,
+    "anchors": [
+      "A04-ordinary",
+      "A09-ordinary",
+      "A01-ordinary",
+      "A11-retained"
+    ]
+  },
+  "component_controls": {
+    "process_revision": "27800c1e6745f940e8da5b67ea48c8da7ce5cefa",
+    "process_methods_per_mode": 6,
+    "store_revision": "67b6d3e8357b6791ede3b9b8e17306d374fd9503",
+    "store_approval": "7e179e0dfdd5ab9f8fab12a3b0ca132c2285cf20",
+    "store_methods_per_mode": 14,
+    "store_scope": "Thirteen Linux methods plus one simulated unsupported-platform early refusal; no actual other-OS filesystem execution."
+  },
+  "retention": {
+    "group": "focused-real-positives",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-focused-real-positives-20261106.tar.gz",
+    "files": 153,
+    "bytes": 2411319,
+    "archive_bytes": 658020,
+    "restore": "python3 scripts/artifacts.py restore focused-real-positives --from release",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "verification": "Standard restore: every member byte/mode matches; restored reader checks complete W/R/F, exact requests/replies, frozen-codec facts, references, catalogs and component completion. Saved data only; no worker/query/native replay."
+  },
+  "open_REAL_groups": [
+    "source/profile authority faults",
+    "request/W binding faults",
+    "R01 Source rejection",
+    "IO02 causal late FIFO",
+    "store capacity refusal",
+    "actual long-frame refusal"
+  ],
+  "limits": [
+    "The same original W supplies focused and expanded paths: four workers, not eight. Full outer16KiB admission remains a prerequisite.",
+    "Historical lookup grants no freshness or edit authority; public_basis remains false and client Core admission not-run.",
+    "Only the positive slice is qualified. The complete REAL refusal composition, edited tools/facts, fair full costs and minimum2x whole-agent gate remain open."
+  ]
+}

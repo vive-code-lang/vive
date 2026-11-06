@@ -400,5 +400,15 @@
       "source_revision": "9186c098cdca7a3f46d5cdc3924878eede4b121f",
       "source_revision_scope": "Ordinary CLI Source admission:12 repaired valid versions and3 intended refusals per Python mode; original E05 missing-brace failure and fresh63560 Core build receipt retained. No generated client/Reference/native/editor gate."
     }
+  ],
+  "focused-real-positives": [
+    {
+      "asset": "surface-focused-real-positives-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-real-positives",
+      "bytes": 2411319,
+      "tag": "evidence-2026-11-05",
+      "source_revision": "d265473f38ffc5fe90504b82552e8c268bd5895d",
+      "source_revision_scope": "Four actual positive worker captures per Python mode, exact focused/reopened frames and process/store component controls. Six REAL refusal groups remain open."
+    }
   ]
 }
