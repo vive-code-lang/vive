@@ -229,5 +229,14 @@
       "bytes": 360201,
       "source_revision": "63e89a7ce9a2ff7ae47c7ce2add76b0b71a45117"
     }
+  ],
+  "custody-context": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-custody-entry-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 43302,
+      "source_revision": "a806eb03222b42cddf835edb189e29bb28eeaadc"
+    }
   ]
 }

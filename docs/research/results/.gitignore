@@ -4596,3 +4596,25 @@
 /surface-count-scopes/package-readers/core-package-integration-release/restore-retirement.json
 /surface-count-scopes/package-readers/core-package-integration-release/verification.json
 # end
+
+# evidence-2026-11-05/surface-custody-entry-20261106.tar.gz
+/surface-custody-context/entry/entries-and-index-normal01.log
+/surface-custody-context/entry/entries-and-index-normal02.log
+/surface-custody-context/entry/entries-and-index-normal03.log
+/surface-custody-context/entry/entries-and-index-optimized01.log
+/surface-custody-context/entry/entries-and-index-optimized02.log
+/surface-custody-context/entry/entries-and-index-optimized03.log
+/surface-custody-context/entry/entries-normal01.log
+/surface-custody-context/entry/existing-focused-normal01.log
+/surface-custody-context/entry/existing-focused-optimized01.log
+/surface-custody-context/entry/first_check.py
+/surface-custody-context/entry/full-python-candidate01.json
+/surface-custody-context/entry/full-python-candidate01.log
+/surface-custody-context/entry/full-python-candidate02.json
+/surface-custody-context/entry/full-python-candidate02.log
+/surface-custody-context/entry/full_regression.py
+/surface-custody-context/entry/full_regression02.py
+/surface-custody-context/entry/observer-first01.json
+/surface-custody-context/entry/observer-first01.stderr
+/surface-custody-context/entry/stale-model01.json
+# end

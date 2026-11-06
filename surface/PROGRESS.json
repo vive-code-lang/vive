@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "selected-custody-collector-focused-controls-passed-full-regression-next",
-    "summary": "Published R2 and package-Core integration at8d73; issue306 closed. Independent custody-site oracle35 is frozen at ee961 and authored index f06 is implemented. Internal selected-entry collector passes18 new and37 existing focused groups normally/-O. Earlier b22 full regression passes1725; independent review reproduced and fixed a stale-model gap with added guards. Fresh full regression, source/bundle/query-bound public facts and edited-client runtime gates remain next. No token/performance/size/proof gain.",
+    "status": "selected-custody-entry-qualified-internal-public-basis-next",
+    "summary": "Published R2/package integration at8d73; issue306 closed. Frozen custody oracle35 at ee961, authored index f06 and collector fix a806 pass18 focused groups normally/-O and1728 full Python tests. Original reproduced stale-model gap and earlier1725 pass retain exact pins. Public context/basis/edit/runtime gates remain open in307. No token/performance/size/proof gain.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,7 +556,7 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Run full Python regression on the stable internal-collector candidate, preserving first failures and exact Source pins.",
+      "Review and reconcile incoming package private-helper grouping, retaining old Core tool pins and running the affected current-Core checks.",
       "Qualify the loaded compiler/query artifact basis and full interface freshness before opt-in public context. Preserve existing Source-only/edit revisions and default replies.",
       "Freeze and compare explicit lossless ordinary-exit alternatives with independent Report3/Err0/consumption cases and equally factored Core; whole-agent/minimum2x remains open."
     ],
@@ -740,7 +740,7 @@
       "relocated_reader": "Public saved audit and seven corruptions pass normally and under optimized Python; no historical tools needed."
     },
     "custody_site": {
-      "status": "internal-only-focused-controls-passed",
+      "status": "internal-qualification-passed",
       "oracle": "surface/tests/context/custody/oracle.json",
       "oracle_revision": "ee961c25208e173ec74c7f1fd39b47f2e7480a44",
       "authored_index_revision": "f06a03bc0",
@@ -763,7 +763,11 @@
         "tests": 1725,
         "status": "passed"
       },
-      "review_correction": "Actual stale checked/index mutation reproduced a false-empty retained duty. Added private structural model guards, normal parameter prefix check, eight metadata mutation controls and final-check mutation refusal; marked origins now require the intended reason. Original oracle unchanged."
+      "review_correction": "Actual stale checked/index mutation reproduced a false-empty retained duty. Added private structural model guards, normal parameter prefix check, eight metadata mutation controls and final-check mutation refusal; marked origins now require the intended reason. Original oracle unchanged.",
+      "issue": 307,
+      "source_revision": "a806eb03222b42cddf835edb189e29bb28eeaadc",
+      "full_python_tests": 1728,
+      "evidence": "docs/research/results/surface-custody-context/summary.json"
     }
   },
   "history": {

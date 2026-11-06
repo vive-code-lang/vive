@@ -35,13 +35,15 @@ origins conservatively remain unavailable.
 
 Eighteen focused groups (six identity, twelve collection) and 37 existing resource/
 scope groups pass normally and under optimized Python. Their provider metadata
-is explicit synthetic input; no Core query or native program ran. The earlier candidate passes 1,725 full Python tests; independent review then
-reproduced and fixed an in-memory stale-index gap. Current guards bind the
-checked model before and after collection and verify the normal parameter
-prefix; exact marked-origin refusal is tested. Fresh full regression is next. There is no public context response, freshness token or edit
+is explicit synthetic input; no Core query or native program ran. At `a806eb032`, full regression passes 1,728 Python tests. Independent review
+first reproduced a stale-index gap at the earlier 1,725-test candidate; current
+guards bind the checked model before and after collection and verify the normal
+parameter prefix. Exact marked-origin refusal is tested. The
+[qualified internal receipt](../docs/research/results/surface-custody-context/summary.json)
+retains both producing pins and the original counterexample. There is no public context response, freshness token or edit
 precondition yet, and `core_admission` stays `not-run`.
 
-Next qualify the collector and preserve the current default replies. A separate
+Continue #307 while preserving the current default replies. A separate
 basis review compares conservative checkout binding with an installed compiler
 bundle/query artifact: the latter can name actual immutable executable inputs
 without rereading unrelated mutable sources. Loader/query seals, full interface

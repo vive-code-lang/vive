@@ -55,8 +55,9 @@ formals and changed plans, terminals, domains or profiles before and after
 collection. Authored mapping may ignore container order, but observation still
 requires the normal parameter prefix. Marked units refuse the intended
 `ambiguous-origin` reason before any source-name correspondence. Twelve collector
-groups include these additive controls; full regression of this fix and public
-tooling remain separate gates.
+groups include these additive controls. Full regression at `a806eb032` passes
+1,728 Python tests; the [compact receipt](../../../../docs/research/results/surface-custody-context/summary.json)
+links both candidates and verified raw evidence. Public tooling remains gated.
 
 Both language references were reviewed against VC-004, VC-018 and VC-019.
 This internal observation work changes no grammar, admission permission,
