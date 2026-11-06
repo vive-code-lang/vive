@@ -30,6 +30,14 @@ also preserves the published draft92 native host-storage/text contracts below;
 new Core integration has separate qualification. No token, compile-time, native speed or size gain
 is inferred; the separate complete-source diagnostic still misses minimum2x.
 
+Generated Rust host bindings now reserve `INLINE_TEXT`: a record with that
+canonical name uses associated type
+`ViveEsc_73_78_76_73_78_69_95_84_69_88_84`, even without a string comparison.
+Regenerate the binding and update the corresponding Rust implementation.
+Canonical Core names and ordinary field-accessor spellings are unchanged.
+Surface scalar, borrowed-byte and original-object host inputs keep their
+contracts; no Surface syntax or provider-grant change accompanies this migration.
+
 ## 0.1-draft.92 — checked native host storage
 
 Contract 103 records the lifetime of persistent checked slot stores and the caller-owned workspace for private input snapshots. Rust exports can select fixed-size reads for bounded host text. Surface keeps its existing scalar and borrowed export interfaces.
@@ -2259,3 +2267,5 @@ Interface review at `d849cd99a4ea858dd157f01205877370f6e8599e`: Reviewed merged 
 Interface review at `de8a09f8671eff5182afd40a71cf24d6f362dd7f`: Reviewed native checked slot-state custody, stable copied-input workspaces and bounded Rust host text equality. Surface keeps its scalar and borrowed export contracts.
 
 Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible.
+
+Interface review at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`: Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible
