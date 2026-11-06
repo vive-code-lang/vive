@@ -1,0 +1,536 @@
+{
+  "schema": "focused-edited-runtime-pretarget-plan/1",
+  "status": "literal-only authoring; no compiler/query/runtime input feedback",
+  "Source_packet_revision": "46f73cb9fe27816b219243a5811e2b0827c63385",
+  "Core_packet_revision": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
+  "Source_units": [
+    {
+      "case": "E01-shadow-scalar-repair",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "bddde6195479280563636e429ba9534d067b3418",
+      "path": "Source/E01-shadow-scalar-repair/before.vive"
+    },
+    {
+      "case": "E01-shadow-scalar-repair",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1229,
+      "blob": "5a8fd4e9abc7b9f691df328939b7ba5bfaa4c89c",
+      "path": "Source/E01-shadow-scalar-repair/after.vive"
+    },
+    {
+      "case": "E02-consuming-continue-repair",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "bddde6195479280563636e429ba9534d067b3418",
+      "path": "Source/E02-consuming-continue-repair/before.vive"
+    },
+    {
+      "case": "E02-consuming-continue-repair",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1209,
+      "blob": "7889ea90cc43c1ceef7bd73e21b336ffed7fa11d",
+      "path": "Source/E02-consuming-continue-repair/after.vive"
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "bddde6195479280563636e429ba9534d067b3418",
+      "path": "Source/E03-keep-read-error-zero/before.vive"
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "fe4ea135789c691a2562f7727bfeb1f0a50d1b2a",
+      "path": "Source/E03-keep-read-error-zero/after.vive"
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1289,
+      "blob": "d048a20567a327cf716bb51130e18902dd33534f",
+      "path": "Source/E04-close-before-narrowing/before.vive"
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1289,
+      "blob": "0cff5dfc92e387a66c37a331c4035182cf4d97e0",
+      "path": "Source/E04-close-before-narrowing/after.vive"
+    },
+    {
+      "case": "E05-retained-helper-error-zero",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1319,
+      "blob": "3b02ec082c813cd031bde131dc329281feeb79ae",
+      "path": "Source/E05-retained-helper-error-zero/before.vive"
+    },
+    {
+      "case": "E05-retained-helper-error-zero",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1320,
+      "blob": "355156800a76ab494a4057b509b0b99acee3ef67",
+      "path": "Source/E05-retained-helper-error-zero/after.vive"
+    },
+    {
+      "case": "E06-open-refusal-to-zero",
+      "edition": "before",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "bddde6195479280563636e429ba9534d067b3418",
+      "path": "Source/E06-open-refusal-to-zero/before.vive"
+    },
+    {
+      "case": "E06-open-refusal-to-zero",
+      "edition": "after",
+      "lines": 53,
+      "bytes": 1199,
+      "blob": "1c8b972054fb105107b6b44ca8c9975ab8490e36",
+      "path": "Source/E06-open-refusal-to-zero/after.vive"
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C02",
+      "value": {
+        "bytes": [
+          64
+        ],
+        "close_code": 64,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C03",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 9,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 1
+      }
+    },
+    {
+      "id": "C04",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 1,
+        "close_refused": false,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 1
+      }
+    },
+    {
+      "id": "C05",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 64,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 1
+      }
+    },
+    {
+      "id": "C06",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 64,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 64,
+        "read_error_at": 1
+      }
+    },
+    {
+      "id": "C07",
+      "value": {
+        "bytes": [
+          3
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C08",
+      "value": {
+        "bytes": [
+          4
+        ],
+        "close_code": 9,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C09",
+      "value": {
+        "bytes": [
+          4
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C10",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 9,
+        "close_refused": true,
+        "open_code": 0,
+        "open_refused": false,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C11",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 7,
+        "open_refused": true,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C12",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 0,
+        "open_refused": true,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    },
+    {
+      "id": "C13",
+      "value": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "close_code": 0,
+        "close_refused": false,
+        "open_code": 64,
+        "open_refused": true,
+        "read_code": 0,
+        "read_error_at": 0
+      }
+    }
+  ],
+  "Reference_groups": [
+    {
+      "case": "E01-shadow-scalar-repair",
+      "control": "C01",
+      "histories": [
+        {
+          "id": "E01-zero",
+          "inputs": [
+            0
+          ]
+        },
+        {
+          "id": "E01-one-shadow-iteration",
+          "inputs": [
+            1
+          ]
+        },
+        {
+          "id": "E01-two-reads",
+          "inputs": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E02-consuming-continue-repair",
+      "control": "C01",
+      "histories": [
+        {
+          "id": "E02-valid-new-continuation",
+          "inputs": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E02-consuming-continue-repair",
+      "control": "C02",
+      "histories": [
+        {
+          "id": "E02-guard-before-entry",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "control": "C03",
+      "histories": [
+        {
+          "id": "E03-primary-zero-over-close-nine",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "control": "C04",
+      "histories": [
+        {
+          "id": "E03-selected-Done1",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "control": "C05",
+      "histories": [
+        {
+          "id": "E03-selected-Code64-even-ignored",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E03-keep-read-error-zero",
+      "control": "C06",
+      "histories": [
+        {
+          "id": "E03-malformed-read-cleanup-discard",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "control": "C01",
+      "histories": [
+        {
+          "id": "E04-zero-trip-fallback",
+          "inputs": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "control": "C07",
+      "histories": [
+        {
+          "id": "E04-valid-first-value",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "control": "C08",
+      "histories": [
+        {
+          "id": "E04-close-error-precedes-narrowing",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E04-close-before-narrowing",
+      "control": "C09",
+      "histories": [
+        {
+          "id": "E04-consumed-before-later-trap",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E05-retained-helper-error-zero",
+      "control": "C01",
+      "histories": [
+        {
+          "id": "E05-helper-retains-Err0",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E05-retained-helper-error-zero",
+      "control": "C10",
+      "histories": [
+        {
+          "id": "E05-caller-close-nine",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E05-retained-helper-error-zero",
+      "control": "C02",
+      "histories": [
+        {
+          "id": "E05-guard-before-helper",
+          "inputs": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E06-open-refusal-to-zero",
+      "control": "C11",
+      "histories": [
+        {
+          "id": "E06-refused-seven",
+          "inputs": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E06-open-refusal-to-zero",
+      "control": "C12",
+      "histories": [
+        {
+          "id": "E06-refused-zero",
+          "inputs": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "case": "E06-open-refusal-to-zero",
+      "control": "C13",
+      "histories": [
+        {
+          "id": "E06-malformed-open-before-arm",
+          "inputs": [
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "counts_per_Python_mode": {
+    "Source_versions": 12,
+    "Source_emission_styles": 2,
+    "handwritten_Core_versions": 12,
+    "exports": 36,
+    "Reference_observations": 114,
+    "Reference_batches": 102,
+    "native_observations": 342,
+    "C_builds_and_retirements": 108,
+    "foreign_grant_denials": 108
+  },
+  "limits": "Planned informed/reused development histories, not qualified runtime, editor application, static-guarantee parity or task savings. Counts exclude setup/check/query/CLI actors and nested processes; they must be recorded separately."
+}
