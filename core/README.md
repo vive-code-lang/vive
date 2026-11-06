@@ -75,8 +75,23 @@ supplies its link directory. Set `VIVE_RUST_LIB_DIR` to keep a build's archives 
 For Cargo, generate sources during preparation and compile the C for Cargo's target and profile.
 [DefraDB build](../ports/defradb/build_bindings.rs)
 
-The interface lends word slices, bytes, mutable bytes and text directly. A host trait
-projects fields from Rust records and nested slices at the point the checked procedure reads them.
+A concrete host can supply `--members FILE`. Each line maps a Core field to a Rust
+member, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`.
+Rust checks the member type and supplies its offset. Unlisted fields use the host
+trait and may observe interior state. A single-field root that lends a vector of
+records can pass the slice directly. For a record whose projected fields have a
+known representation, Rust selects a C worker specialization when its stride and
+every observed offset match. This selection folds at Rust compile time. Function sections let the linker discard unused entries.
+
+The standalone builder and the [DefraDB Cargo build](../ports/defradb/build_bindings.rs)
+compile a small target Rust library for `String` and `Vec<String>` access. They use
+offsets only when rustc lowers their public pointer and length methods to direct
+loads. The Rust binding depends on that library's exact `alloc` types. Keep its
+`.rlib` alongside the native archive when distributing these bindings. Compiling
+the generated C with the ordinary runtime headers uses Rust getters for these
+containers. [DefraDB member declarations](../ports/defradb/index_order_prefix/members.txt)
+
+The interface lends word slices, bytes, mutable bytes and text directly.
 The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status
 tuple, and distinct payloads to `Result`. The native frame initializes only the fields live on
 the selected exit. The binding encapsulates unsafe FFI. Consumers can link it as a separate

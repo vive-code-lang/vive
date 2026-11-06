@@ -12,36 +12,6 @@ impl generated::Host for DefraHost {
     type Condition = OrderCondition;
     type Index = IndexDescription;
     type IndexField = IndexedFieldDescription;
-
-    #[inline]
-    fn order_conditions(order: &OrderBy) -> &[OrderCondition] {
-        &order.conditions
-    }
-
-    #[inline]
-    fn condition_fields(condition: &OrderCondition) -> &[String] {
-        &condition.fields
-    }
-
-    #[inline]
-    fn condition_desc(condition: &OrderCondition) -> bool {
-        condition.direction == OrderDirection::Desc
-    }
-
-    #[inline]
-    fn index_fields(index: &IndexDescription) -> &[IndexedFieldDescription] {
-        &index.fields
-    }
-
-    #[inline]
-    fn indexfield_name(field: &IndexedFieldDescription) -> &str {
-        field.name.as_str()
-    }
-
-    #[inline]
-    fn indexfield_desc(field: &IndexedFieldDescription) -> bool {
-        field.descending
-    }
 }
 
 use std::sync::atomic::{AtomicBool, Ordering};

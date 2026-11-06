@@ -464,5 +464,14 @@
       "source_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
       "source_revision_scope": "Original four-actor pre-edit context expectation failure at5781; corrected normal9a2 and optimized6cd editor campaigns each74 actors/76 steps. No captured facts/native replay; exact qualified runtime inputs are reused historically."
     }
+  ],
+  "core-rust-projections": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-rust-projections-309-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-rust-bindings/projections",
+      "bytes": 111335,
+      "source_revision": "e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5"
+    }
   ]
 }

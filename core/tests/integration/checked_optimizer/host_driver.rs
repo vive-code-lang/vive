@@ -23,6 +23,47 @@ mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
 
+mod members { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/members.rs")); }
+
+#[repr(u16)]
+enum Phase { Waiting = 12, Ready = 513 }
+#[repr(C)]
+struct Values { prefix: u64, phase: Phase, amount: u64 }
+#[repr(C)]
+struct Row {
+    prefix: [usize; 3],
+    values: Values,
+    name: String,
+    visits: std::cell::Cell<u64>,
+}
+#[repr(C)]
+struct Group { header: usize, rows: Vec<Row> }
+struct MemberHost;
+impl members::Host for MemberHost {
+    type Row = Row;
+    type Group = Group;
+    type Detail = Values;
+    fn row_visits(row: &Row) -> u64 {
+        let count = row.visits.get();
+        row.visits.set(count + 1);
+        count
+    }
+}
+
+fn check_member_reads() {
+    let row = Row { prefix: [0; 3], values: Values { prefix: 13, phase: Phase::Ready, amount: 42 },
+                    name: "α\0β".into(), visits: std::cell::Cell::new(1) };
+    let mut group = Group { header: 71, rows: vec![row] };
+    assert_eq!(members::evaluate(&group, &[], "other", 0), (false, 7));
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 1), (false, 7));
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), (true, 43));
+    let empty = Group { header: 14, rows: vec![] };
+    assert_eq!(members::evaluate(&empty, std::slice::from_ref(&group), "α\0β", 0), (true, 44));
+    group.rows[0].values.phase = Phase::Waiting;
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), (false, 42));
+    assert_eq!(group.rows[0].visits.get(), 3);
+}
+
 struct Observed;
 impl concrete::Host for Observed {
     type Point = std::cell::Cell<u8>;
@@ -39,6 +80,7 @@ impl dynamic::Host for Observed {
 }
 
 fn main() {
+    check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];
     assert_eq!(dynamic::evaluate::<Observed>(&live, 1), Some(19));
     assert_eq!(dynamic::evaluate::<Observed>(&live, 2), None);

@@ -10,7 +10,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "core/tools"))
-from rust_host import emit_sources
+from rust_host import emit_sources, view_crate
 
 SHA1 = HERE / "sha1/native_block.vive"
 SHA256 = HERE / "sha256/instructions.vive"
@@ -273,9 +273,13 @@ def install(checkout: Path, compiler: Path, surface: Path, native: bool = False)
         for header in (HERE.parents[1] / "core/runtime").glob("*.h"):
             shutil.copy(header, directory)
         hosts = {HERE / "index_order_prefix/ordering.vive": "super::DefraHost"}
-        for _, symbol, target in emit_sources(entries, directory, "host_" + crate.name.replace("-", "_"), compiler, hosts=hosts):
+        members = {HERE / "index_order_prefix/ordering.vive": HERE / "index_order_prefix/members.txt"}
+        for _, symbol, target in emit_sources(entries, directory, "host_" + crate.name.replace("-", "_"), compiler,
+                                               hosts=hosts, members=members):
             (directory / (symbol + ".rs")).replace(target)
         shutil.copyfile(HERE / "build_bindings.rs", directory / "build.rs")
+        if any(source in members for source, _, _ in entries):
+            shutil.copyfile(HERE.parents[1] / "core/tools/rust_views.rs", directory / "rust_views.rs")
 
     for source, target in [
         ("like/binding.rs", operations / "vive_like_binding.rs"),
@@ -441,8 +445,13 @@ def main() -> None:
     for script in checkout.glob("crates/*/vive-bindings/build.rs"):
         crate_script = script.parents[1] / "build.rs"
         prior = crate_script.read_text() if crate_script.exists() else "fn main() {\n}\n"
-        crate_script.write_text('#[path = "vive-bindings/build.rs"] mod vive_bindings;\n' +
-                                prior.replace("fn main() {", "fn main() {\n    vive_bindings::compile();", 1))
+        modules = '#[path = "vive-bindings/build.rs"] mod vive_bindings;\n'
+        flags = "&[]"
+        if script.with_name("rust_views.rs").is_file():
+            modules += '#[path = "vive-bindings/rust_views.rs"] mod rust_views;\n'
+            unit = view_crate("host_" + crate_script.parent.name.replace("-", "_"))
+            flags = f'&rust_views::cargo_flags("{unit}")'
+        crate_script.write_text(modules + prior.replace("fn main() {", f"fn main() {{\n    vive_bindings::compile({flags});", 1))
     if args.check:
         test(checkout, args.check, ported=True, surface=bool(args.surface), go_view_truncate=args.go_view_truncate)
     print(f"Ported DefraDB checkout: {checkout}")
