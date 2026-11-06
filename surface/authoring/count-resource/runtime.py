@@ -14,6 +14,7 @@ from pathlib import Path
 import resource
 import stat
 import sys
+import time
 
 if len(sys.argv) > 1 and sys.argv[1] == '--_exec':
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -85,6 +86,7 @@ class Qualifier(rt.Receiver):
         self.validated, self.declared, self.expected_files = [], [], {}
         self.data.update(format='count-resource-cost-runtime-1', first_failure=None,
             adapter_profile=PROFILE, coverage=deepcopy(COVERAGE), validated_stages=[],
+            retirement_inspection_retries=[],
             mutation_controls='separate-unrun-gate',
             limits='Informed finite word-protocol diagnostic with opaque Reader custody; '
                 'not full static nominal equivalence, tokens, timing, size, native proof or whole-agent acceptance.')
@@ -113,10 +115,25 @@ class Qualifier(rt.Receiver):
         return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, stat.S_IMODE(info.st_mode)]
 
     def retire(self, binary, label):
-        if binary.exists() or binary.is_symlink():
-            require(binary in self.binary_facts, 'output lacks a completed producer identity')
-            rt.same(self.binary_identity(binary), self.binary_facts[binary], 'output identity changed before cleanup')
-        super().retire(binary, label); self.retired.add(binary)
+        # A newborn/exiting unrelated process can temporarily expose neither
+        # exe nor cmdline. Reinspect; never interpret that as no consumer.
+        # Identity is revalidated after each pause, before any unlink attempt.
+        prefix = 'cannot inspect same-UID process identity before output retirement: '
+        for attempt in range(4):
+            if binary.exists() or binary.is_symlink():
+                require(binary in self.binary_facts, 'output lacks a completed producer identity')
+                rt.same(self.binary_identity(binary), self.binary_facts[binary], 'output identity changed before cleanup')
+            try:
+                super().retire(binary, label)
+                self.retired.add(binary)
+                return
+            except ValueError as error:
+                if not str(error).startswith(prefix) or attempt == 3:
+                    raise
+                self.data['retirement_inspection_retries'].append(dict(path=self.norm(binary),
+                    after=label, attempt=attempt+1, reason=str(error), wait_ms=25))
+                self.save()
+                time.sleep(0.025)
 
     def fail(self, error, stage):
         failure = dict(stage=stage, type=type(error).__name__, message=self.norm(error))
@@ -265,7 +282,7 @@ class Qualifier(rt.Receiver):
         self.data['planned_actors'] = self.normalize(self.plan)
         dynamic = {'status', 'commands', 'git_commands', 'guards', 'files', 'projections', 'cleanup',
                    'failures', 'first_failure', 'remaining_outputs', 'validated_stages', 'recovered_bytes',
-                   'recovered_allocated_bytes'}
+                   'recovered_allocated_bytes', 'retirement_inspection_retries'}
         self.setup_metadata = self.normalize({k: v for k, v in self.data.items() if k not in dynamic})
         self.setup_git = deepcopy(self.data['git_commands']); self.save()
 
@@ -626,7 +643,8 @@ def prepare_seal(r):
     rt.same(r.data['git_commands'][:len(r.setup_git)], r.setup_git, 'ordered setup Git reads changed')
     rt.same(r.normalize(r.plan), r.data['planned_actors'], 'declared command plan changed')
     transcripts = {key:r.normalize(r.data[key]) for key in ('commands','git_commands','guards','files',
-        'projections','cleanup','validated_stages','recovered_bytes','recovered_allocated_bytes')}
+        'projections','cleanup','validated_stages','recovered_bytes','recovered_allocated_bytes',
+        'retirement_inspection_retries')}
     return dict(keys=sorted(r.data), setup=deepcopy(r.setup_metadata),
         transcripts=transcripts, declared=r.normalize(r.declared))
 

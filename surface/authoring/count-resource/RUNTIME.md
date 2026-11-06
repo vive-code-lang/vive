@@ -1,7 +1,12 @@
 # Complete two-export replay
 
 `runtime.py` qualifies the unchanged Surface module and the authored Core control
-before source accounting. Its first actual run remains pending. Pure planning
+before source accounting. The first actual run stops after721 commands on a
+conservative output-retirement inspection, not a behavior mismatch. All168
+Reference and466 native observations match; all16 built products are retired.
+The remaining38 native observations, two builds and final provider checks are
+unrun. Preserve that partial receipt and require a fresh complete run.
+Pure planning
 and read-only adapter-prerequisite checks pass normally and with optimized
 Python; five corrupted adapter receipts refuse. Those are harness checks, not
 language execution.
@@ -25,6 +30,15 @@ input tapes, literal packets and prerequisite receipts. The driver checkpoints
 commands before launch and preserves first failures. Its final seal checks
 live validated stages and trusted pre-actor setup; it is not an independent
 archived behavioral grader.
+
+A transient same-user process can briefly expose neither executable nor argv.
+Retirement retries only that exact inspection failure, up to four inspections
+with25ms pauses; each retry revalidates the owned output's identity. Persistent
+uncertainty, a known consumer, changed identity or another failure still blocks
+deletion. Every retry is recorded. The original inspector/helper stays unchanged.
+Five controlled filesystem checks pass normally and with optimized Python,
+including persistent uncertainty, a subsequent consumer and replacement during
+the pause. They launch no target and use no active output.
 
 Run from a clean committed checkout, supplying full Git object IDs:
 
