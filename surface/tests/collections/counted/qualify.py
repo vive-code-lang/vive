@@ -1,4 +1,4 @@
-"""UNRUN draft: guarded physical Report4 replay of frozen counted instances."""
+"""Guarded physical Report4 replay of frozen counted instances or one edited client."""
 import argparse
 from copy import deepcopy
 import hashlib
@@ -51,11 +51,14 @@ def main():
     for name in ('source-revision','core-tools-built-from','lake','cc'):parser.add_argument('--'+name,required=True)
     for name in ('build-report','out'):parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--baseline',action='store_true',help='Count candidate must refuse S_RESOURCE; old while still runs all32')
+    parser.add_argument('--source-file',type=Path,help='Exact edited frozen candidate; requires --case-id denied-growth')
+    parser.add_argument('--case-id',choices=('denied-growth',))
+    parser.add_argument('--provider-file',type=Path,help='Copied std provider, with at most the frozen one-LF root edit')
     args=parser.parse_args();out=args.out.absolute()
     require(out.resolve()==out and not out.exists(),'use a fresh canonical ignored task directory');out.mkdir(mode=0o700)
     data=dict(status='running',argv=sys.argv,python=sys.executable,python_optimize=sys.flags.optimize,
         source_revision=args.source_revision,core_tools_built_from=args.core_tools_built_from,
-        fixture_revision=FREEZE,mode='closed-baseline' if args.baseline else 'qualification',commands=[],files=[],jobs=[],controls=[],cleanup=[],first_failure=None)
+        fixture_revision=FREEZE,mode='edited-exact-client' if args.source_file else 'closed-baseline' if args.baseline else 'qualification',commands=[],files=[],jobs=[],controls=[],cleanup=[],first_failure=None)
     owned=[];watched={};tools={};starting={};current='setup';failure=None
     def save():
         temporary=out/'report.tmp';temporary.write_text(json.dumps(data,indent=2)+'\n');temporary.replace(out/'report.json')
@@ -84,6 +87,9 @@ def main():
     try:
         require(Path(__file__).resolve()==ROOT/HERE/'qualify.py','promote and commit the reviewed receiver first')
         for pin in (args.source_revision,args.core_tools_built_from):require(re.fullmatch('[0-9a-f]{40}',pin) is not None,'use full producing/build revisions')
+        require(bool(args.source_file)==bool(args.case_id) and not (args.baseline and args.source_file),'edited source/case must be paired and outside baseline mode')
+        require(not args.provider_file or args.source_file,'copied provider requires exact edited client')
+        copied_core=args.provider_file.absolute().parent.parent if args.provider_file else None
         guard();data['source_tree']=git('rev-parse','HEAD^{tree}').decode().strip()
         for name,arg in [('lake',args.lake),('cc',args.cc)]:
             tools[name]=Path(shutil.which(arg) or arg).absolute();require(os.access(tools[name],os.X_OK),'tool is not executable')
@@ -133,7 +139,10 @@ def main():
             for name,text in value['sources']:
                 p=Path(name);require(p.is_absolute() and p.resolve()==p and p not in seen,'noncanonical/duplicate snapshot dependency');seen.append(p)
                 raw=text.encode('utf-8');require(p.read_bytes()==raw,'snapshot differs from actual dependency bytes')
-                if p.is_relative_to(out):require(watched.get(p)==raw,'generated closure differs from owned emitted bytes')
+                if copied_core is not None and p.is_relative_to(copied_core):
+                    relative=p.relative_to(copied_core).as_posix();expected=git('show',args.source_revision+':core/'+relative)
+                    require(raw==expected or (p==args.provider_file.absolute() and raw==b'\n'+expected),'copied provider differs beyond frozen LF neighbor')
+                elif p.is_relative_to(out):require(watched.get(p)==raw,'generated closure differs from owned emitted bytes')
                 elif p.is_relative_to(ROOT):require(git('show',args.source_revision+':'+p.relative_to(ROOT).as_posix())==raw,'provider source differs from producing Git object')
                 else:raise RuntimeError('unexpected external closure source')
                 if p not in watched:
@@ -153,7 +162,10 @@ def main():
         observer=bind(seed['seed_git'],VECTOR+'observer.c','exact-independent-physical-Report4-observer');require(blob(observer)=='31e72c22b7bc07acd89eeb94f4cfa1252c05d97b','physical observer changed')
         reference=bind(args.source_revision,VECTOR+'Reference.lean','current-checked-frontend-Reference-observer');require(blob(reference)=='feb0219f49073015a38a17113385f517eb8a93a1','review changed Reference observer before using it')
         ref_path=retain(out/'Reference.lean',reference,'executed-Reference-source');retain(out/'inputs/qualify.py',git('show',args.source_revision+':'+HERE+'qualify.py'),'producing-receiver')
-        provider=ROOT/seed['provider'];run('provider-admit',[tools['vive'],'check',provider]);before=snapshot('provider-before',provider)
+        provider=args.provider_file.absolute() if args.provider_file else ROOT/seed['provider']
+        require(provider.resolve()==provider and provider.is_file(),'redirected provider')
+        if copied_core is not None:require(provider.relative_to(copied_core).as_posix()=='std/owned_vector.vive','copied provider must preserve checked std path')
+        run('provider-admit',[tools['vive'],'check',provider]);before=snapshot('provider-before',provider)
         run('cc-version',[tools['cc'],'--version']);run('lean-version',[tools['lake'],'env','lean','--version'])
         public=[sys.executable,'-I','-S','-B','-X','pycache_prefix='+str(out/'unused-pyc'),*(['-O'] if sys.flags.optimize else []),ROOT/'surface/vive']
         library=['--core-library',provider,'--lake',tools['lake'],'--core-query','compiled']
@@ -162,18 +174,26 @@ def main():
         if args.baseline:
             refused=run('closed-candidate',[*public,'check',source_count,*library],2)
             require(not refused.stdout,'refused candidate wrote stdout');same(json.loads(refused.stderr)['diagnostic']['code'],'S_RESOURCE','wrong closed baseline refusal')
-        jobs=[('while',source_while,rows,True)]
-        if not args.baseline:
-            jobs.append(('candidate',source_count,rows,True));accepted={c['id']:c for c in packet['accepted']}
-            require(len(accepted)==7,'changed seven additions')
-            for case in packet['accepted']:
-                text=candidate.decode();changes=accepted[case['same_edits_as']].get('edits',[]) if 'same_edits_as' in case else case.get('edits',[])
-                for edit in changes:
-                    count=edit.get('occurrences',1);require(text.count(edit['old'])==count,'frozen edit does not apply exactly');text=text.replace(edit['old'],edit['new'],count)
-                if 'helper_before_run' in case:
-                    require(text.count('pub run(')==1,'ambiguous helper insertion');text=text.replace('pub run(',case['helper_before_run']+'pub run(',1)
-                if 'outputs_after' in case:same(case['outputs_after'],packet['abi']['trap_sentinels'],'trap sentinel contract changed')
-                jobs.append((case['id'],retain(out/'sources'/(case['id']+'.vive'),text.encode(),'frozen-additive-source'),[case],False))
+        if args.source_file:
+            selected=args.source_file.absolute()
+            require(selected.resolve()==selected and selected.is_file() and selected.read_bytes()==candidate,'edited source differs from entire frozen candidate')
+            watched[selected]=candidate
+            selected_case=next(c for c in rows if c['id']==args.case_id)
+            data['edited_handoff']=dict(source=str(selected),source_blob=blob(candidate),provider=str(provider),case_id=args.case_id,classification='one existing literal; not a new holdout')
+            jobs=[('edited-client',selected,[selected_case],False)]
+        else:
+            jobs=[('while',source_while,rows,True)]
+            if not args.baseline:
+                jobs.append(('candidate',source_count,rows,True));accepted={c['id']:c for c in packet['accepted']}
+                require(len(accepted)==7,'changed seven additions')
+                for case in packet['accepted']:
+                    text=candidate.decode();changes=accepted[case['same_edits_as']].get('edits',[]) if 'same_edits_as' in case else case.get('edits',[])
+                    for edit in changes:
+                        count=edit.get('occurrences',1);require(text.count(edit['old'])==count,'frozen edit does not apply exactly');text=text.replace(edit['old'],edit['new'],count)
+                    if 'helper_before_run' in case:
+                        require(text.count('pub run(')==1,'ambiguous helper insertion');text=text.replace('pub run(',case['helper_before_run']+'pub run(',1)
+                    if 'outputs_after' in case:same(case['outputs_after'],packet['abi']['trap_sentinels'],'trap sentinel contract changed')
+                    jobs.append((case['id'],retain(out/'sources'/(case['id']+'.vive'),text.encode(),'frozen-additive-source'),[case],False))
         def expected_reference(case):
             return {k:case['expected'][k] for k in ('status','words','allocation_attempts')}|dict(elements_held=0,fault=None)
         def reference_run(label,path,cases):
@@ -226,9 +246,10 @@ def main():
         native_count=sum(len(v) for j in data['jobs'] for v in j['native'].values())
         same((len(data['jobs']),len(data['controls']),reference_count,native_count),
              (2,4,64,192) if args.baseline else (18,8,142,426),'incomplete emitter/control/runtime inventory')
-        guard(True);data.update(status='passed-closed-while-runtime-baseline' if args.baseline else 'passed-counted-closed-instance-runtime',
+        guard(True);data.update(status='passed-exact-edited-counted-client-runtime' if args.source_file else 'passed-closed-while-runtime-baseline' if args.baseline else 'passed-counted-closed-instance-runtime',
             reference_count=reference_count,native_count=native_count,
             limits='Original32 complete fields and separately authored7; C physical assertions enforce unpublished trap sentinels. No exercised release-refusal, generic resource/default/ABI change, native refinement, token/performance/whole-agent result. No Rust output or new Core build by this runner; Source compiled queries retain their normal Lake refresh.')
+        if args.source_file:data['limits']='One existing denied-growth literal on the exact edited frozen candidate and checked copied std closure; only one prepended LF is admitted at the provider root. Not original32/additive7 execution, a new holdout, native refinement or a cost/performance result.'
     except BaseException as error:
         failure=error;data.update(status='failed',first_failure=dict(stage=current,type=type(error).__name__,message=str(error)));raise
     finally:

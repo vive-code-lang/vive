@@ -72,3 +72,14 @@ This finite test does not exercise release refusal, establish native refinement,
 general Surface generics/resource transport, or measure token/performance/size/
 whole-agent gains. No pass is claimed by this unrun draft. Future authored
 commits must follow the repository's focused Conventional Commit rule.
+
+## Exact edited client
+
+`--source-file FILE --case-id denied-growth` selects only the previously frozen
+existing literal on an entire byte-identical edited candidate. Both emitters and
+all three native profiles still run. Optional `--provider-file FILE` accepts the
+normal-tool copy of `std/owned_vector.vive`; every loaded member must match its
+producing Core Git source, except the frozen single prepended LF on that root.
+The actual copied closure is admitted and captured before and after execution.
+This separate two-Reference/six-native cohort creates no new holdout. Other
+source/case combinations and copied provider changes receive no waiver.
