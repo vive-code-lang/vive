@@ -73,8 +73,9 @@ def command : List String → IO UInt32
           pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
         | "emit" => do
           let r : Recipe ← read input
-          let c ← IO.ofExcept (render r)
+          let (c,remarks) ← IO.ofExcept (render r)
           IO.FS.writeFile output c
+          IO.FS.writeFile (output ++ ".remarks") (toJson remarks).compress
           return (0 : UInt32)
         | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
       IO.FS.writeFile output data.compress

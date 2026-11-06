@@ -54,6 +54,9 @@ def suite(work):
     assert len(cold["checked"]) == 5 and len(cold["objects"]) == 6
     assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
     assert any(cold["imported_bodies"].values())
+    sites = json.loads((work/"c/bounds.json").read_bytes())
+    assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
+    assert any(not s["proved"] and "wire_5f_read" in s["procedure"] for s in sites)
     clean, _ = build("clean")
     assert not clean["plan_rebuilt"] and not clean["checked"] and not clean["linked"]
     wire.write_text(original.replace("add output a 1", "add output a 2"))

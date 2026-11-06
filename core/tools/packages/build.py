@@ -107,13 +107,14 @@ def build(args, packages, store, work):
         c = work / f"unit{i}.c"
         execute([compiler, "emit", write(work / f"unit{i}.input", recipe), c])
         execute([cc, *flags, "-c", c, "-o", obj])
-        return task, c.read_text()
+        return task, c.read_text(), Path(str(c) + ".remarks").read_text()
 
     with ThreadPoolExecutor() as pool:
-        for task, code in pool.map(compile_unit, tasks):
+        for task, code, remarks in pool.map(compile_unit, tasks):
             i, name, key, recipe, obj, gen = task
             store.save("recipe", key, encode(dict(input=recipe, compiler=compiler_id, generation=gen)))
             store.save("c", key, code)
+            store.save("remarks", key, remarks)
             store.save("object", key, obj.read_bytes())
             stats["optimized"].append(name)
             stats["objects"].append(name)
@@ -122,6 +123,7 @@ def build(args, packages, store, work):
         for i, ((key, _), recipe) in enumerate(zip(object_keys, plan)):
             (args.emit_dir / f"{i}.c").write_text(store.get("c", key))
         write(args.emit_dir / "units.json", [r["symbol"] for r in plan])
+        write(args.emit_dir / "bounds.json", [row for key, _ in object_keys for row in store.json("remarks", key)])
     # A native object is loaded only for a reachable opaque call. Source
     # specializations and installed specializations share the same symbol.
     target = dict(triple=args.target or f"{platform.machine()}-{platform.system().lower()}",
