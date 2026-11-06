@@ -1,0 +1,158 @@
+{
+  "format": "surface-counted-closed-instances/1",
+  "status": "finite-Source-Core-runtime-tools-and-edited-client-qualified; release-restored-and-offline-audited",
+  "issue": 308,
+  "implementation": "79efa1e62c6565ee73287b276a642b760d650aec",
+  "specification": {
+    "edition": "0.1-draft.95",
+    "contract_revision": 106,
+    "Core_implementation_change": false,
+    "source_lock_refresh": false
+  },
+  "freezes": {
+    "semantic": "07353f6a435d7b3b212a5e0edba45b09fb505722",
+    "normal_tools": "78b8c4bbc382076192ece70ed05eee82a83a81ec",
+    "original_vector": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c"
+  },
+  "cohorts": {
+    "original_vector": 32,
+    "additive_behavior": 7,
+    "historical_representation_migrations": 4,
+    "new_Source_refusals": 9,
+    "normal_tools_refusal_kinds": 5,
+    "edited_runtime": "one reused denied-growth literal, separately classified"
+  },
+  "actual_Core_build": "4dbeef4ffe4990f2179bae07af820f1d0b80f5a7",
+  "actual_Core_build_targets": [
+    "vive",
+    "declarations",
+    "nativeC"
+  ],
+  "build_note": "Lake reports success with no rebuild needed; exact Core tree and tool bytes guarded. Source/build correspondence and native rendering remain trusted.",
+  "modes": {
+    "normal": {
+      "admission": {
+        "source_revision": "4dbeef4ffe4990f2179bae07af820f1d0b80f5a7",
+        "status": "passed-R3-real-provider-admission",
+        "commands": 22
+      },
+      "runtime": {
+        "source_revision": "4dbeef4ffe4990f2179bae07af820f1d0b80f5a7",
+        "status": "passed-counted-closed-instance-runtime",
+        "commands": 305,
+        "Reference": 142,
+        "native": 426,
+        "wrong_Core_controls": 8,
+        "retired_executables": 62,
+        "retired_allocated_bytes": 38395904,
+        "note": "Includes distinct old while32 (64 Reference/192 native), counted32 (64/192) and seven additions (14/42). Eight wrong-Core controls counted separately."
+      },
+      "tools": {
+        "source_revision": "60c3e01ac769da3954491476342967690e44e207",
+        "status": "passed-normal-tools-runtime-unrun",
+        "commands": 62
+      },
+      "edited": {
+        "source_revision": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
+        "status": "passed-exact-edited-counted-client-runtime",
+        "commands": 33,
+        "Reference": 2,
+        "native": 6,
+        "wrong_Core_controls": 0,
+        "retired_executables": 6,
+        "retired_allocated_bytes": 4251648
+      }
+    },
+    "optimized": {
+      "admission": {
+        "source_revision": "3d2b8a12de0264181356a9303d0a18521e992282",
+        "status": "passed-R3-real-provider-admission",
+        "commands": 22
+      },
+      "runtime": {
+        "source_revision": "3d2b8a12de0264181356a9303d0a18521e992282",
+        "status": "passed-counted-closed-instance-runtime",
+        "commands": 305,
+        "Reference": 142,
+        "native": 426,
+        "wrong_Core_controls": 8,
+        "retired_executables": 62,
+        "retired_allocated_bytes": 38395904,
+        "note": "Includes distinct old while32 (64 Reference/192 native), counted32 (64/192) and seven additions (14/42). Eight wrong-Core controls counted separately."
+      },
+      "tools": {
+        "source_revision": "3d2b8a12de0264181356a9303d0a18521e992282",
+        "status": "passed-normal-tools-runtime-unrun",
+        "commands": 62
+      },
+      "edited": {
+        "source_revision": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
+        "status": "passed-exact-edited-counted-client-runtime",
+        "commands": 33,
+        "Reference": 2,
+        "native": 6,
+        "wrong_Core_controls": 0,
+        "retired_executables": 6,
+        "retired_allocated_bytes": 4251648
+      }
+    }
+  },
+  "python": {
+    "full_discovery": 1799,
+    "full_discovery_note": "Passed before one additive informed scalar-only-target/R2 false-ban test; its focused group passes separately. The initial full run records its uncommitted implementation patch and new component input.",
+    "focused_optimized": 28,
+    "base_revision": "07353f6a435d7b3b212a5e0edba45b09fb505722",
+    "tracked_patch": "raw/extra/python/normal.json#working_patch",
+    "new_component_input": "raw/extra/python/test_count_instances.py"
+  },
+  "paired_conformance": {
+    "source": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
+    "Core_fixtures": 231,
+    "oracle_inputs": 23,
+    "native_storage_programs": 47,
+    "Rust_host_inputs": 4
+  },
+  "first_failure": {
+    "source": "3d2b8a12de0264181356a9303d0a18521e992282",
+    "kind": "edited runtime completed expected values but final receiver used primary inventory",
+    "correction": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
+    "preservation": "Original failed attempt and orchestrator remain separate; no oracle or Source compiler change."
+  },
+  "limits": [
+    "Finite checked word-instance composition, not general Source generics, borrowing, public owners, failure scopes for explicit families or a native theorem.",
+    "Internal provider growth may allocate; no fresh Source acquisition inside active loops.",
+    "Actual vector release refusal remains unexercised.",
+    "No new token, performance, deployment-size or whole-agent minimum2x claim; earlier direct/opaque source-cost losses remain controls."
+  ],
+  "retention": {
+    "group": "count-instances",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-count-instances-20261106.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "directory": "docs/research/results/surface-count-instances",
+    "members": 2486,
+    "bytes": 9286567,
+    "archive_bytes": 1028956,
+    "archive_sha256": "a0d7167a2548e9c2e7ca18ee49b6438b214709da8afcd2801e01bfb389a8622a",
+    "all_downloaded_bytes_and_modes_verified": true,
+    "restore_command": "python3 scripts/artifacts.py restore count-instances --from release",
+    "audit_source": "793d26d671944f548d69c76d399304245f8ab5bb",
+    "corruption_control_source": "7adbe6deef73db7d85b7bdc4072cfffde81eea78",
+    "corruptions_detected_per_python_mode": 14,
+    "audit": "Actual standard restore; offline reader passes normal and optimized Python on downloaded bytes. Each corrupted-copy control first passes an unchanged copied input. No Source/Core/native replay from the download."
+  },
+  "readers": {
+    "Chromium_paired_cases": 16,
+    "atlas_pages": 550,
+    "local_links": 97170,
+    "scope": "Selected Chromium theme/viewport/keyboard/motion/offline flows and static links; not complete accessibility or cross-engine coverage.",
+    "article_filter": "Restored Git-ignored Markdown is excluded from active atlas articles; raw payload paths remain available. Earlier retained reader receipt at 560 pages is historical."
+  },
+  "retired_native_outputs": {
+    "passed_executables": 136,
+    "first_failed_attempt_executables": 6,
+    "total_allocated_bytes_reclaimed": 89546752,
+    "Rust": "No Cargo invoked. Conformance direct-rustc outputs were task-temporary and automatically removed.",
+    "retained_build_cache": "2.0 GiB shared Core Lake for imminent development/query work."
+  }
+}

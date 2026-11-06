@@ -317,5 +317,15 @@
       "bytes": 124237,
       "source_revision": "c1a0df675290ca71c4316ddfd4e8d7f04114d58b"
     }
+  ],
+  "count-instances": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-instances-20261106.tar.gz",
+      "directory": "docs/research/results/surface-count-instances",
+      "bytes": 9286567,
+      "source_revision": "7adbe6deef73db7d85b7bdc4072cfffde81eea78",
+      "source_revision_scope": "Evidence packaging and corruption-control checkout; per-cohort producing revisions are retained in summary.json and raw receipts."
+    }
   ]
 }
