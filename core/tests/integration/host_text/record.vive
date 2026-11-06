@@ -1,0 +1,6 @@
+host INLINE_TEXT value:word
+
+proc read_value in val input:INLINE_TEXT result?:word ok = result err =
+  field result input INLINE_TEXT.value
+  return ok
+end
