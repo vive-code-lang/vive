@@ -5,11 +5,12 @@ import signal
 import subprocess
 
 
-def run_process(argv, *, cwd=None, stdin=None, timeout=180, env=None):
+def run_process(argv, *, cwd=None, stdin=None, timeout=180, env=None, binary=False):
+    """Use binary=True when physical wire bytes must survive without translation."""
     args = list(map(str, argv))
     with subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          text=True, start_new_session=True) as process:
+                          text=not binary, start_new_session=True) as process:
         # Python delivers signals on the main thread. Drain the pipes on a
         # worker so an interrupt cannot discard bytes between read and append.
         with ThreadPoolExecutor() as reader:
