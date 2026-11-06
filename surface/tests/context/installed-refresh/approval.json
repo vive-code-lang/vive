@@ -1,0 +1,365 @@
+{
+  "schema": "vive-installed-refresh-external-approval/1",
+  "profile_name": "captured-source-provider-bridge-regular-io-r3/1",
+  "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
+  "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
+  "namespaces": [
+    "surface",
+    "surface.tools"
+  ],
+  "entrypoint": "surface.tools.worker",
+  "members": [
+    {
+      "module": "surface.compiler",
+      "physical": "surface/compiler/__init__.py",
+      "logical": "surface/compiler/__init__.py",
+      "package": true,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "a8d450c0d1c34caf2a600d6556b68f81a1f2f49e",
+      "bytes": 87
+    },
+    {
+      "module": "surface.compiler.authored_sites",
+      "physical": "surface/compiler/authored_sites.py",
+      "logical": "surface/compiler/authored_sites.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "7d2713c14c190aab986b9340b53ec8077a9cac11",
+      "bytes": 19503
+    },
+    {
+      "module": "surface.compiler.byte_calls",
+      "physical": "surface/compiler/byte_calls.py",
+      "logical": "surface/compiler/byte_calls.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "f54b5449618a05574fd49653601d19ef77312fe7",
+      "bytes": 4076
+    },
+    {
+      "module": "surface.compiler.checking",
+      "physical": "surface/compiler/checking.py",
+      "logical": "surface/compiler/checking.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "a405c68362bc44b03bc39174d07c6c23ee6706fe",
+      "bytes": 45888
+    },
+    {
+      "module": "surface.compiler.core_calls",
+      "physical": "surface/compiler/core_calls.py",
+      "logical": "surface/compiler/core_calls.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "df857845462ee2a17d02ea52fa13259712f53d44",
+      "bytes": 21589
+    },
+    {
+      "module": "surface.compiler.core_instances",
+      "physical": "surface/compiler/core_instances.py",
+      "logical": "surface/compiler/core_instances.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "78fe3c38f97eb5c787619733a7ff87bf93fc8879",
+      "bytes": 4350
+    },
+    {
+      "module": "surface.compiler.count_iteration",
+      "physical": "surface/compiler/count_iteration.py",
+      "logical": "surface/compiler/count_iteration.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "7330ff15930200ec119d323b7156f3ea315b06d0",
+      "bytes": 8650
+    },
+    {
+      "module": "surface.compiler.custody_facts",
+      "physical": "surface/compiler/custody_facts.py",
+      "logical": "surface/compiler/custody_facts.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "779bb548f6039262706d11e7dc769b8ba7574458",
+      "bytes": 5861
+    },
+    {
+      "module": "surface.compiler.declarations",
+      "physical": "surface/compiler/declarations.py",
+      "logical": "surface/compiler/declarations.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "8707e054366766cc885591d2a8056e9dfc9a1771",
+      "bytes": 3200
+    },
+    {
+      "module": "surface.compiler.failure_scopes",
+      "physical": "surface/compiler/failure_scopes.py",
+      "logical": "surface/compiler/failure_scopes.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "37ab427acc384980cc06998474b5cdc2b5632ca3",
+      "bytes": 14985
+    },
+    {
+      "module": "surface.compiler.host_schemas",
+      "physical": "surface/compiler/host_schemas.py",
+      "logical": "surface/compiler/host_schemas.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "3aeb226636419b94dc99189e557b599691469700",
+      "bytes": 5306
+    },
+    {
+      "module": "surface.compiler.host_views",
+      "physical": "surface/compiler/host_views.py",
+      "logical": "surface/compiler/host_views.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "29fce5d0ca92e8ea44661bbafe5d7974003fa22e",
+      "bytes": 4198
+    },
+    {
+      "module": "surface.compiler.inference",
+      "physical": "surface/compiler/inference.py",
+      "logical": "surface/compiler/inference.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "cf7db6ddb44ed7d361f18238c33b239e50362ead",
+      "bytes": 7358
+    },
+    {
+      "module": "surface.compiler.model",
+      "physical": "surface/compiler/model.py",
+      "logical": "surface/compiler/model.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "deb7e40240680767f083cfdbdff5c412e4edfc70",
+      "bytes": 3950
+    },
+    {
+      "module": "surface.compiler.modules",
+      "physical": "surface/compiler/modules.py",
+      "logical": "surface/compiler/modules.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "f1d6ac9eec23eaf5a6c98fd721996cd90f5c0329",
+      "bytes": 29996
+    },
+    {
+      "module": "surface.compiler.operation_bodies",
+      "physical": "surface/compiler/operation_bodies.py",
+      "logical": "surface/compiler/operation_bodies.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "4a47b1ccf82f75b31e3780bc4c64515651fb5a58",
+      "bytes": 12780
+    },
+    {
+      "module": "surface.compiler.operation_body_units",
+      "physical": "surface/compiler/operation_body_units.py",
+      "logical": "surface/compiler/operation_body_units.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "7be28c3ba49c5c596d9362809cf610795e9ef5b2",
+      "bytes": 3042
+    },
+    {
+      "module": "surface.compiler.operation_branches",
+      "physical": "surface/compiler/operation_branches.py",
+      "logical": "surface/compiler/operation_branches.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "dcc19afe3af8db2c08250097d759f21970c4cfd5",
+      "bytes": 9689
+    },
+    {
+      "module": "surface.compiler.operation_calls",
+      "physical": "surface/compiler/operation_calls.py",
+      "logical": "surface/compiler/operation_calls.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "8c080a86257f3844a1702d5508cd3bb0bed86f2f",
+      "bytes": 6723
+    },
+    {
+      "module": "surface.compiler.operation_emission",
+      "physical": "surface/compiler/operation_emission.py",
+      "logical": "surface/compiler/operation_emission.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "0eb8ef2ac4ef5cccf578d2c992c589b86bcfc19d",
+      "bytes": 1020
+    },
+    {
+      "module": "surface.compiler.operation_forwarding",
+      "physical": "surface/compiler/operation_forwarding.py",
+      "logical": "surface/compiler/operation_forwarding.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "4364705fffc7a65d95e3718918505dcfa1de3ead",
+      "bytes": 4353
+    },
+    {
+      "module": "surface.compiler.operation_lexical_source",
+      "physical": "surface/compiler/operation_lexical_source.py",
+      "logical": "surface/compiler/operation_lexical_source.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "b84b5656ca5363eb2fc8ce0a033ac782f0b061aa",
+      "bytes": 13285
+    },
+    {
+      "module": "surface.compiler.operation_lexical_units",
+      "physical": "surface/compiler/operation_lexical_units.py",
+      "logical": "surface/compiler/operation_lexical_units.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "41cdf3fcb09cad3440809630e7da1127f715e679",
+      "bytes": 2178
+    },
+    {
+      "module": "surface.compiler.operation_literals",
+      "physical": "surface/compiler/operation_literals.py",
+      "logical": "surface/compiler/operation_literals.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "349db128bc1b4739676bb802acee0ba53856c2da",
+      "bytes": 3800
+    },
+    {
+      "module": "surface.compiler.operation_source",
+      "physical": "surface/compiler/operation_source.py",
+      "logical": "surface/compiler/operation_source.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "fc45b9b2d54541c2ff44b3e187db277a3ebfb54b",
+      "bytes": 24009
+    },
+    {
+      "module": "surface.compiler.operation_trees",
+      "physical": "surface/compiler/operation_trees.py",
+      "logical": "surface/compiler/operation_trees.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "6a7a7c423cafb05c76f0ee883a71c7424e1ee5af",
+      "bytes": 15226
+    },
+    {
+      "module": "surface.compiler.operation_units",
+      "physical": "surface/compiler/operation_units.py",
+      "logical": "surface/compiler/operation_units.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "948bc82f837b10fb7aaaa919bdc903f3321aee2d",
+      "bytes": 9765
+    },
+    {
+      "module": "surface.compiler.ownership",
+      "physical": "surface/compiler/ownership.py",
+      "logical": "surface/compiler/ownership.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "a03387ee7f4bdad5826793582e96d3055a15a828",
+      "bytes": 10479
+    },
+    {
+      "module": "surface.compiler.parser",
+      "physical": "surface/compiler/parser.py",
+      "logical": "surface/compiler/parser.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "2410eaecd8943e5901de8abbe5ed6508cec9aac8",
+      "bytes": 22295
+    },
+    {
+      "module": "surface.compiler.pattern_bindings",
+      "physical": "surface/compiler/pattern_bindings.py",
+      "logical": "surface/compiler/pattern_bindings.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "7e091331d2715ed3dc46ad308a349f3b0df36b53",
+      "bytes": 5613
+    },
+    {
+      "module": "surface.compiler.profiles",
+      "physical": "surface/compiler/profiles.py",
+      "logical": "surface/compiler/profiles.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "177b9ac8551f4104ca02d94d08c6c7e8df17fae7",
+      "bytes": 407
+    },
+    {
+      "module": "surface.compiler.projection_catalog",
+      "physical": "surface/compiler/projection_catalog.py",
+      "logical": "surface/compiler/projection_catalog.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "060b7fa783049ced46c896393aa714b547c6982c",
+      "bytes": 5087
+    },
+    {
+      "module": "surface.compiler.readonly_views",
+      "physical": "surface/compiler/readonly_views.py",
+      "logical": "surface/compiler/readonly_views.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "1e04a6f49d3b993c19b835a7b3036ed95d33929c",
+      "bytes": 2468
+    },
+    {
+      "module": "surface.compiler.terminal_tails",
+      "physical": "surface/compiler/terminal_tails.py",
+      "logical": "surface/compiler/terminal_tails.py",
+      "package": false,
+      "git": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "blob": "88b6cf5803e97734fc9e43c5b2230da046884c97",
+      "bytes": 3708
+    },
+    {
+      "module": "surface.tools.sealed_query",
+      "physical": "surface/tools/sealed_query.py",
+      "logical": "surface/tools/sealed_query.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "091972361b7212cff22eff0493656db08f156a5f",
+      "bytes": 11606
+    },
+    {
+      "module": "surface.tools.checked_snapshot",
+      "physical": "surface/tools/checked_snapshot.py",
+      "logical": "surface/tools/checked_snapshot.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+      "bytes": 6740
+    },
+    {
+      "module": "surface.tools.worker",
+      "physical": "surface/tests/context/captured-bridge/worker.py",
+      "logical": "surface/tools/worker.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "1dc13e068d04025d73474296b9f4ab03b3068e45",
+      "bytes": 12375
+    },
+    {
+      "module": "surface.tools.profile_data",
+      "physical": "surface/tests/context/installed-refresh/profile_data.py",
+      "logical": "surface/tools/profile_data.py",
+      "package": false,
+      "git": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
+      "blob": "652994a34ccfc0418ad14597cd3e68e6591f5fc0",
+      "bytes": 4254
+    }
+  ],
+  "member_count": 38,
+  "source_bytes": 369899,
+  "bootstrap": {
+    "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "path": "surface/tools/captured_loader.py",
+    "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+    "bytes": 9766,
+    "captured_member": false
+  },
+  "trust": "This reviewed Git record is external to offered profile/bundle bytes. A caller request cannot select or amend it. Only these exact independently addressed objects are approved; future test faults need their own explicit approval. No installation or worker has executed."
+}
