@@ -1,0 +1,79 @@
+{
+  "format":"informed-R2-normal-tool-plan-case-1",
+  "status":"authored-after-R2-implementation-unrun",
+  "author":"Shahzad/Codex-R2-Tools-Design",
+  "integration_owner":"Root",
+  "candidate_revision":"b6e01ce1d701299133dc57669adfc98a109111c7",
+  "source_path":"surface/tests/resources/count-iteration/scopes/worker.vive.in",
+  "source_revision":"b6e01ce1d701299133dc57669adfc98a109111c7",
+  "provider_path":"surface/tests/resources/count-iteration/preserved/provider.vive",
+  "provider_revision":"7a9aa1b858579e54110695b1252e3bf868365551",
+  "original34_and_additive5_unchanged":true,
+  "primary_policy":"keep",
+  "primary_engines":["interpreted","compiled"],
+  "secondary_canary":{"policy":"replace","engine":"compiled","operations":["check","selected-api","scan-context-structured","scan-inspect"]},
+  "workspace":{"source_name":"source.vive","source_mode":"0640","provider_name":"provider.vive","provider_mode":"0644","canonical_ignored_fresh_directory":true},
+  "body_before":"{\n  total:Total := 0;\n  for i in 0..limit {\n    if mode == 5 { checked := Small(value); }\n    v := read_reader(h)?;\n    total = total + Total(v);\n    if mode == 4 && i == 1 { return Ok(total); }\n  }\n  return Ok(total);\n}",
+  "caller_body":"{\n  using keep h := open_reader();\n  total := scan(h,limit,mode,value)?;\n  done := close_reader(h)?;\n  return Ok(total);\n}",
+  "body_good":"{ return Ok(7); }",
+  "body_stale":"{ return Ok(8); }",
+  "bad_bodies":[
+    {"id":"index-write","body":"{ for i in 0..limit { i = 0; } return Ok(0); }","code":"S_CONTROL"},
+    {"id":"consume-continue","body":"{ for i in 0..limit { done := close_reader(h); continue; } return Ok(0); }","code":"S_RESOURCE"}
+  ],
+  "source_comment":"\n// R2 tool freshness outside the selected body\n",
+  "provider_comment":"\n# R2 tool freshness; provider declarations unchanged\n",
+  "api_literal":{
+    "profile":"scalar-0","module":"r2_retained_worker",
+    "full_domains":{"Byte":[0,63],"Code":[0,63],"Count":[0,3],"Done":[0,0],"Mode":[0,5],"Small":[0,3],"Total":[0,255]},
+    "selected_domains":{"Byte":[0,63],"Code":[0,63],"Count":[0,3],"Mode":[0,5],"Total":[0,255]},
+    "functions":{"via_worker":{"parameters":[["limit","Count"],["mode","Mode"],["value","Byte"]],"result":{"Result":["Total","Code"]}}},
+    "fingerprint":"Require the exact SHA256 of the canonical sorted compact literal API object; do not accept only a64hex shape or derive the expected object from observed output.",
+    "unchanged_after":["private-body-edit","Source-comment","provider-comment","same-bytes-provider-retarget"]
+  },
+  "signatures":{
+    "via_worker":{"parameters":[["limit","Count"],["mode","Mode"],["value","Byte"]],"result":"Result[Total,Code]","public":true},
+    "scan":{"parameters":[["h","Reader","edit"],["limit","Count"],["mode","Mode"],["value","Byte"]],"result":"Result[Total,Code]","public":false},
+    "open_reader":{"parameters":[],"result":"Result[Reader,Code]","public":false},
+    "read_reader":{"parameters":[["reader","Reader","edit"]],"result":"Result[Byte,Code]","public":false},
+    "close_reader":{"parameters":[["reader","Reader","take"]],"result":"Result[Done,Code]","public":false}
+  },
+  "context_literal":{
+    "profile":"scalar-0","module":"r2_retained_worker","validation":"surface-check-passed",
+    "normal_scope_authority":{"public_admission":true,"experimental":false},
+    "resources":{"Reader":{"trap_finalizer":"close_reader"}},"sums":{},
+    "functions":{"via_worker":["close_reader","open_reader","scan","via_worker"],"scan_before":["close_reader","read_reader","scan"],"scan_after":["close_reader","scan"]},
+    "calls":{"via_worker":["close_reader","open_reader","scan"],"scan_before":["read_reader"],"scan_after":[]},
+    "callers":{"via_worker":[],"scan":["via_worker"]},
+    "omitted_functions":{"via_worker":1,"scan_before":2,"scan_after":3},
+    "domain_keys":{"via_worker":["Byte","Code","Count","Done","Mode","Total"],"scan_before":["Byte","Code","Count","Done","Mode","Small","Total"],"scan_after":["Byte","Code","Count","Done","Mode","Total"]},
+    "body_policy":"Selected body is exact authored text, including caller's using keep marker; Core prototypes say Core binding; unexpanded private helpers say omitted; use --expand NAME. Expanded cleanup bodies are not Source replies.",
+    "boundaries":{"signatures":"not behavior summaries","custody":"no flow-sensitive obligation map","core_admission":"not-run","revision":"source bytes only; compiler and libraries unbound"},
+    "source_format":{"format":"source","files":"Exactly source.vive mapped to the full current authored text; no expanded Source or silently omitted unused function."},
+    "auto":"Return the exact source or structured object chosen by smaller compact ensure_ascii=false UTF8 serialization; structured wins a tie. No tokenizer imports."
+  },
+  "edit_boundary":{
+    "profile":"scalar-0","experiment":"provider-bound-edit-v1","revision_scope":"surface-source-graph-and-core-provider-closure","core_admission":"not-run",
+    "boundaries":{"public_editor":"unchanged","source":"one root body only","provider":"checked source declarations; no provider operation executed","unbound":"compiler, foreign implementations, tests and intent","publication":"single-file replace; noncooperating writers may race final checks"},
+    "inspect":{"entry":"scan","validation":"surface-check-passed","body":"exact current authored scan brace body","context_absent":true},
+    "apply":{"status":"applied","validation":"surface-check-passed","durability":"fsync-completed"},
+    "freshness":"Combined edit/provider revisions are opaque40hex identities. Standalone context revision is the Source Git blob. Context does not bind provider bytes; edit revision does.",
+    "invalid_edit":"Exit2, rejected with exact S_CONTROL or S_RESOURCE; stdout empty. Source bytes/dev/inode/mode/mtime/nlink and workspace inventory unchanged; no output/map/temp publication.",
+    "stale":"Exit2, rejected with top-level code E_STALE; no source publication. Do not accept a syntax/resource failure as stale evidence.",
+    "publication":"Only selected root scan body changes. Provider bytes, Source mode, all other functions and workspace inventory stay exact. Record actual replacement/directory-fsync metadata; do not claim multiprocess race freedom."
+  },
+  "new_informed_client":{
+    "classification":"Additional changed-program tool follow-through, not original34/additive5 or a new blind holdout",
+    "policy":"keep","entry":"via_worker","inputs":[3,0,0],
+    "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+    "expected_Reference":{"inputs":[3,0,0],"ok":true,"words":[0,7],"fault":null},
+    "expected_public":{"ok":true,"words":[0,7],"fault":null},
+    "outputs_before":[91,92],"outputs_after":[0,7],
+    "events":["open:ok","close:ok"],"acquisitions":1,"read_attempts":0,"close_attempts":1,"finalizations":1,"live":0,
+    "physical":{"live_before_open":0,"live_after_open":1,"live_at_each_read":[],"live_before_close":1,"live_after_close":0,"read_and_close_use_exact_opened_file":true,"logical_native_token":1},
+    "raw_driver_padding":{"inputs":[3,0,0],"outputs_before":[91,92,93],"outputs_after":[0,7,0],"application_outputs":2},
+    "handoff":"Runtime receiver owner may execute this one new literal after the edit; two styles, one Reference and O0/O2/fatal sanitizers each. Do not multiply runtime by declaration engine when published Source/provider bytes are identical. Keep this cohort separate."
+  },
+  "execution":{"check":false,"api":false,"context":false,"editor":false,"Core":false,"Reference":false,"native":false,"tests":false},
+  "limits":"Literal tool expectations and commands only. Revisions authenticate bytes, not compiler/provider truth, native events, intent or completion. No new context custody map, atomicity proof, mapper, count-tail sharing, resource-family support or cost/performance claim."
+}

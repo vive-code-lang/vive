@@ -1,0 +1,72 @@
+{
+  "format":"informed-R2-normal-tool-command-plan-1",
+  "status":"static-unrun-plan",
+  "argument_rules":"Arrays are exact argv templates, not shell strings. Replace scalar $VARIABLE tokens; splice @LIB as the library_options array. ENTRY/FORMAT/EXPECT/BODY_FILE select the named stage. Never eval command text.",
+  "library_options":["--core-library","$PROVIDER","--core-query","$ENGINE","--lake","$LAKE"],
+  "commands":{
+    "check":["$PYTHON","$ROOT/surface/vive","check","$SOURCE","@LIB"],
+    "api-full":["$PYTHON","$ROOT/surface/vive","api","$SOURCE","@LIB"],
+    "api-selected":["$PYTHON","$ROOT/surface/vive","api","$SOURCE","--entry","$ENTRY","@LIB"],
+    "context":["$PYTHON","$ROOT/surface/tools/context.py","$SOURCE","--entry","$ENTRY","--format","$FORMAT","@LIB"],
+    "inspect":["$PYTHON","$ROOT/surface/vive","edit","inspect","$SOURCE","--entry","scan","@LIB"],
+    "inspect-selected":["$PYTHON","$ROOT/surface/vive","edit","inspect","$SOURCE","--entry","$ENTRY","@LIB"],
+    "apply":["$PYTHON","$ROOT/surface/vive","edit","apply","$SOURCE","--entry","scan","--expect","$EXPECT","--body-file","$BODY_FILE","@LIB"],
+    "invalid-copy-emit":["$PYTHON","$ROOT/surface/vive","emit-core-export","$INVALID_SOURCE","--entry","via_worker","--calls","$STYLE","--output","$BAD_CORE","--map","$BAD_MAP","@LIB"],
+    "rich-run":["$PYTHON","$ROOT/surface/vive","run","$SOURCE","--entry","via_worker","--inputs","[3,0,0]","@LIB"],
+    "rich-build":["$PYTHON","$ROOT/surface/vive","build","$SOURCE","--entry","via_worker","--inputs","[3,0,0]","--output","$FORBIDDEN_BINARY","@LIB"],
+    "provider-free-context":["$PYTHON","$ROOT/surface/tools/context.py","$SOURCE","--entry","via_worker"],
+    "source-context-invalid-expand":["$PYTHON","$ROOT/surface/tools/context.py","$SOURCE","--entry","via_worker","--format","source","--expand","absent","@LIB"],
+    "native-export":["$ROOT/core/.lake/build/bin/nativeC","export","$FRESH_CORE","surface_export","vive_r2"]
+  },
+  "primary_workflow":{
+    "repeat":"Run a fresh independent scratch workspace for each interpreted/compiled engine; render original worker with keep only. R0/R1 below are values returned by inspect, not guessed tokens.",
+    "stages":[
+      {"id":"baseline-check","command":"check","expect":{"returncode":0,"status":"checked","profile":"scalar-0","core_admission":"not-run"}},
+      {"id":"baseline-api","commands":["api-full","api-selected(entry=via_worker)"],"expect":"exact case.api_literal and independently canonical fingerprint"},
+      {"id":"baseline-contexts","commands":["context(entry=via_worker,format=structured)","context(entry=scan,format=structured)","context(entry=scan,format=source)","context(entry=scan,format=auto)"],"expect":"authored body/signatures, precise closure, normal authority flags, Source-only revision"},
+      {"id":"baseline-inspect","command":"inspect","save":"R0, provider_revision P0, original body and all identity/workspace facts"},
+      {"id":"unsafe-edits","command":"apply","repeat":"case.bad_bodies using EXPECT=R0","expect":"exit2 exact S_CONTROL/S_RESOURCE; identical source identity/bytes/mode/workspace; absent fresh products/maps/temp files"},
+      {"id":"inspect-after-refusals","command":"inspect","expect":"exactly original inspect reply including R0/P0"},
+      {"id":"publish-Ok7","command":"apply","bindings":{"EXPECT":"R0","BODY_FILE":"good.body"},"expect":"applied, surface-check-passed, fsync-completed; exact one-body replacement and preserved mode/inventory/provider"},
+      {"id":"inspect-published","command":"inspect","save":"R1","expect":"good body; revision differs R0; provider_revision remains P0; apply/inspect revisions match"},
+      {"id":"published-api-context","commands":["api-full","api-selected(entry=via_worker)","context(entry=via_worker,format=structured)","context(entry=scan,format=structured)","context(entry=scan,format=source)","context(entry=scan,format=auto)"],"expect":"API/fingerprint unchanged; contexts retain authored caller and show exact Ok7 scan body/updated closure; Source revision changed"},
+      {"id":"stale-pre-edit","command":"apply","bindings":{"EXPECT":"R0","BODY_FILE":"stale.body"},"expect":"exit2 top-level E_STALE, unchanged workspace"},
+      {"id":"Source-outside-body","mutation":"Append exactly case.source_comment outside selected body; no tool is claimed to have performed this controlled mutation."},
+      {"id":"stale-Source","command":"apply","bindings":{"EXPECT":"R1","BODY_FILE":"stale.body"},"expect":"exit2 E_STALE, no publication"},
+      {"id":"inspect-Source-change","command":"inspect","expect":"good selected body; new combined revision; same P0"},
+      {"id":"restore-Source-after-comment","mutation":"Restore exact published-Ok7 Source bytes and mode."},
+      {"id":"provider-comment","mutation":"Append exactly case.provider_comment to canonical copied provider."},
+      {"id":"stale-provider","command":"apply","bindings":{"EXPECT":"R1","BODY_FILE":"stale.body"},"expect":"exit2 E_STALE, no publication"},
+      {"id":"provider-inspect-api-context","commands":["inspect","api-selected(entry=via_worker)","context(entry=scan,format=structured)"],"expect":"combined revision and provider_revision differ; API and exact Source-only context reply remain the published-Ok7 values"},
+      {"id":"restore-provider","mutation":"Restore exact provider bytes/mode. Provider snapshots before/commented are distinct sources with equal checked interfaces."},
+      {"id":"restore-original","mutation":"Restore original rendered-keep Source bytes/mode; retain edited snapshot separately for the runtime owner."},
+      {"id":"inspect-restored","command":"inspect","expect":"exact original reply R0/P0; workspace bytes/modes/inventory restored"}
+    ]
+  },
+  "compiled_only_supplements":[
+    {"id":"replace-canary","workspace":"separate original worker rendered replace","commands":["check","api-selected(entry=via_worker)","context(entry=scan,format=structured)","inspect"],"expect":"same literal signatures/API/normal authority, checked authored replace graph; different Source/edit identity is expected"},
+    {"id":"same-bytes-provider-retarget","workspace":"published-Ok7 Source with an identical second canonical provider path","commands":["apply(EXPECT=R1,BODY_FILE=stale.body)","inspect"],"expect":"E_STALE for old provider-bound token despite identical provider bytes/interfaces; new provider_revision; context remains Source-only. Restore selection afterward."},
+    {"id":"invalid-source-publication","source":"separate original rendered-keep worker with exactly body_before replaced by bad consume-continue body","commands":["invalid-copy-emit(STYLE=inline)","invalid-copy-emit(STYLE=shared)"],"expect":"exit2 S_RESOURCE; no stdout/traceback; exact Source bytes unchanged; fresh BAD_CORE/BAD_MAP absent. This is an actual invalid-source emission control, separate from failed edits on the still-valid original file."}
+  ],
+  "tool_boundary_refusals":[
+    {"command":"rich-run","code":"S_UNSUPPORTED"},
+    {"command":"rich-build","code":"S_UNSUPPORTED","absent":"FORBIDDEN_BINARY"},
+    {"command":"api-selected","bindings":{"ENTRY":"scan"},"code":"S_ENTRY"},
+    {"command":"provider-free-context","code":"S_LIBRARY"},
+    {"command":"source-context-invalid-expand","code":"E_ENTRY"}
+  ],
+  "matching_profile_controls":[
+    {"id":"unused-helper-authority","source":"surface/tests/resources/count-iteration/scopes/additions/unused-helper-marker.vive.in","policy":"keep","provider":"Reader","entry":"run","code":"S_SCOPE","commands":["check","context(format=source)","inspect-selected"],"inspect":"exit0 reports validation=surface-check-failed with exact S_SCOPE and authored run body; never count that recovery object as checked authority"},
+    {"id":"public-resource-boundary","source":"surface/tests/resources/count-iteration/scopes/refusals/N13.vive.in","policy":"keep","provider":"Reader","entry":"run","code":"S_RESOURCE","commands":["check","context(format=source)"]},
+    {"id":"matching-retained-finalizer","source":"surface/tests/resources/count-iteration/scopes/providers/n09-count.vive.in","policy":"keep","provider":"surface/tests/resources/count-iteration/scopes/providers/retained.vive","entry":"run","code":"S_LIBRARY","commands":["check","context(format=source)"],"prerequisite":"actual admitted matching provider/interface; never use HeldChoice or a missing provider"},
+    {"id":"pending-profile-boundary","source":"surface/tests/resources/count-iteration/rejections/sources/unused-pending-declaration/source.vive","policy":null,"provider":"Reader","entry":"run","code":"S_OPERATION","commands":["check","context(format=source)"],"classification":"unchanged R1 graph control, not a newly supported R2 family"}
+  ],
+  "grant_handoff":{
+    "prerequisite":"A fresh actually admitted edited-client Core product from the runtime owner; no native action occurs during semantic check/API/context/edit.",
+    "base_command":"native-export",
+    "attempts":[{"id":"missing","append":[],"returncode":1},{"id":"Source-path","append":["--trust-foreign-module","$SOURCE"],"returncode":1},{"id":"importing-client","append":["--trust-foreign-module","$FRESH_CORE"],"returncode":1},{"id":"declaring-provider","append":["--trust-foreign-module","$PROVIDER"],"returncode":0}],
+    "denial":"No stdout, exact declaring-provider host-trust diagnostic; do not accept an unrelated process/Core error.",
+    "reuse":"If the runtime receiver already records these exact grants for this exact edited product/provider, link that receipt instead of rerunning them. Grant success does not validate Source policy, cleanup, output values or provider honesty."
+  },
+  "limits":"Plan only, no executions or command-count claim. Freeze the expanded finite stage list before running; no silent optional stages. Preserve first failure and raw streams, copied workspace and file identities. Do not repeat all322 admissions or the original39 runtime histories here."
+}
