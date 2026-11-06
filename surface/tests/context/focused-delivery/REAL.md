@@ -59,24 +59,45 @@ costs and minimum 2× savings remain separate. Passing this gate would establish
 bounded internal delivery composition, without a source-size, native performance,
 binary-size, database-parity or whole-agent claim.
 
-`check.py` initially implements only source-approval loading and the four positive
-anchors. Freeze its source, then independently commit its exact receiver object
-in `receiver-approval.json`, selected by Root's trusted qualification launch.
-That host-only selection is outside worker requests. The receiver's self-byte
-check is a guard within a trusted bootstrap, not authentication of arbitrary
-already executing Python. Direct compilation loads approved presenter/codec/store
-and the actual byte-preserving process helper from Git; no checkout/pyc fallback.
+The initial receiver at `d265473f3` qualified only the four positive anchors.
+Its separately retained evidence does not qualify the six refusal groups. The
+extended `check.py` adds those groups with no public request hook or default.
+Freeze its source, then independently commit its exact receiver object in
+`receiver-approval.json`, selected by Root's trusted qualification launch. This
+host-only selection is outside worker requests. The self-byte check guards a
+trusted bootstrap; it does not authenticate arbitrary already executing Python.
 
-The six refusal-composition groups in the table remain explicitly open in this
-first slice, even if four positives pass. Each capture supplies two presentation
-paths and counts as one worker. All full-gate claims must wait for the separate
-refusal controls. Example launch after the independent approval is committed:
+The extension uses two phases. `prepare` executes zero workers or queries and
+encodes no production/fault bundle. It saves the exact path/mode-bound raw test
+worker, insertion and proposal. Root reviews those bytes, then separately commits
+the exact JSON proposal at `test-approval.json`. `run` requires that independently
+addressed approval before any bundle encoding or worker launch. The production
+installation stays unchanged; the approved one-member test variant has its own
+identity. Normal and optimized Python require separate prepared paths/approvals.
 
 ```sh
-.venv/bin/python -B surface/tests/context/focused-delivery/check.py \
-  --source-revision FULL_CLEAN_PRODUCING_HEAD \
-  --receiver-approval-git FULL_ROOT_APPROVAL_COMMIT \
+.venv/bin/python -B surface/tests/context/focused-delivery/check.py prepare \
+  --source-revision FULL_CLEAN_PREPARE_HEAD \
+  --receiver-approval-git FULL_ROOT_RECEIVER_APPROVAL \
   --artifact /absolute/path/to/historical/declarations.elf \
   --build-record /absolute/path/to/historical/build-record.json \
-  --output .local/object-model-research/focused-real-normal-01
+  --output .local/object-model-research/focused-real-full-normal-01
+# Review and independently commit the exact proposed test approval before run.
+.venv/bin/python -B surface/tests/context/focused-delivery/check.py run \
+  --source-revision FULL_CLEAN_RUN_HEAD \
+  --receiver-approval-git FULL_ROOT_RECEIVER_APPROVAL \
+  --test-approval-git FULL_ROOT_TEST_APPROVAL \
+  --artifact /absolute/path/to/historical/declarations.elf \
+  --build-record /absolute/path/to/historical/build-record.json \
+  --output .local/object-model-research/focused-real-full-normal-01
 ```
+
+Each mode expects eight workers: four original positives, one additional
+same-path IO02 positive, and three refused workers. Six local trusted data
+faults and one actual capacity refusal are separate. Ten control records cover
+the six groups; four original captures still supply eight presentation paths.
+The original upstream refusal bytes are retained verbatim for both delivery
+modes. A failed attempt is one-shot and preserved, never reset as a pass.
+Qualification remains unrun until these exact causes, counts and preservation
+checks complete. Current historical-query inputs remain independent of the
+newer Core build used for the separate edited-program runtime gate.
