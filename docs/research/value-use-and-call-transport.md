@@ -197,6 +197,40 @@ The complete correction record and frozen misses remain beside the controls.
 
 ## Staged qualification
 
+### Native host-access follow-up
+
+Jeff's [native binding checkpoint](https://github.com/vive-code-lang/vive/commit/6eec9837595a3f6ec2249e9ed3bc1b176bea59cd)
+adds a useful S2 boundary-cost candidate, tracked in
+[#309](https://github.com/vive-code-lang/vive/issues/309). Its retained measurements
+report regressions in cold many-index planning despite one shared native C backend;
+they are upstream observations, not new measurements in this review. Keep the
+matched-toolchain caveat and the successful correctness/allocation controls.
+
+Source inspection at that revision shows that concrete hosts **already** get
+hidden direct Rust accessor symbols through `HostView.Projection.direct` and
+`Native.BorrowedABI.table`. Ordinary field reads still use the view's API table.
+Therefore, first inspect which calls survive in the final linked loop; proposing
+direct symbols alone repeats an implemented mechanism. Compare matched LLVM
+toolchains, concrete versus generic table paths and bounded private specialization
+before changing a source contract. Record caller/callee visibility, emitted call
+counts, compile/rebuild cost and complete binary size alongside runtime cost.
+This review ran no benchmark, inspected no final assembly and chose no winner.
+
+The generated `HostView.Rust.protocol` trait gives accessors no stability/effect
+contract. Rust also permits interior mutation through shared `UnsafeCell`
+references ([official documentation](https://doc.rust-lang.org/std/cell/struct.UnsafeCell.html)).
+Consequently, a shared reference alone promises no getter purity or stability
+across calls and does not justify merging getter calls. Preserve dynamically
+observed or interior state: do not invent readonly/purity attributes, cache fields
+across callbacks, assume Rust record layout, or add eager reads as an optimization.
+Any batching/snapshot alternative needs an explicit separately checked host
+contract, including text/slice lifetime and when observations occur. Retain
+generic dynamically dispatched access as a control. Test mutating getters and
+callbacks, nested/concurrent calls with distinct host tables, refusal payloads,
+borrowed views and held-out index counts. Surface's compact syntax must preserve
+that same observation ordering. This is a candidate extension of the existing
+S2/S5/S6 gates, without a default object-model or ABI decision.
+
 | Existing phase | Core work | Surface work | Exit / falsification |
 | --- | --- | --- | --- |
 | S1 contracts | Inventory current read/capture/origin/stability/output facts and trusted boundaries. | Freeze common programs under all read and linearity controls, including callbacks and ignored results. | Independent values, custody/events and exact rejection reasons; preserve SSH and the other resource profiles. |
