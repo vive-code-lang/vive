@@ -1,0 +1,38 @@
+{
+  "author": "Shahzad/Codex-R2-Provider-Fixtures",
+  "authoring_revision": "ac2e449799c252c91887713c4c999515fb545c7e",
+  "inputs": [
+    {
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    },
+    {
+      "path": "surface/authoring/count-resource/adapters.py",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "blob": "abbf59d7f8b169b11cfacf3c2c9f61dfd7367221"
+    },
+    {
+      "path": "surface/authoring/count-resource/observer.c",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "blob": "59a54010dbb7b07d2b829560b3ce60de8efb7146"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/observer.c",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "blob": "142aab87b2b44f42c103756c5e1365787bae9875"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/reference.py",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "blob": "c2dd697e38bb031cb3537694f197ff93d8d6e030"
+    }
+  ],
+  "format": "count-scope-provider-prerequisites-1",
+  "status": "authored-unrun",
+  "transformations": {
+    "lease.vive": "Four changed declaration lines only: Reader nominal becomes Lease; open_reader/read_reader/close_reader become acquire_lease/pulse_lease/release_lease. All foreign declarations and procedure bodies unchanged.",
+    "retained.vive": "Complete original Reader provider is an unchanged prefix. Append refuse_close_reader declaring success consumption and exact original-owner retention on Err; its body sets error0 and returns Err without touching the owner."
+  },
+  "limits": "Source-only provider fixtures. Admission, adapter/transport and native qualification are separate prerequisites; no application expected answer changed."
+}

@@ -1,0 +1,15 @@
+module r2_retained_finalizer_count_neighbor;
+domain Count = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using refuse_close_reader;
+open_reader() -> Result[Reader,Code];
+refuse_close_reader(take reader:Reader) -> Result[Done,Code];
+
+pub run(limit:Count) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  for i in 0..limit {}
+  done := refuse_close_reader(h)?;
+  return Ok(0);
+}
