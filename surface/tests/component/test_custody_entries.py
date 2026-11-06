@@ -3,13 +3,15 @@
 No Core query, provider operation, Reference program or native product runs.
 """
 from copy import copy
+from dataclasses import replace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from surface.compiler.authored_sites import AuthoredIndexError
 from surface.compiler.custody_facts import CustodyUnavailable, collect_entry
-from surface.compiler.model import Diagnostic, Node, Token
+from surface.compiler.model import Diagnostic, Token, Type
 from surface.compiler.ownership import check_ownership
+from surface.compiler.profiles import SourceProfile
 from surface.tests.component.custody_support import ORACLE, SOURCE, SourceFixture
 
 
@@ -95,15 +97,63 @@ class CustodyEntries(SourceFixture):
 
     def test_later_custody_failure_discards_already_observed_selected_state(self):
         checked = self.checked(); index = self.index(checked); site = self.select(index, 'open-ok')
-        helper = checked.functions['relay']; h = helper.bindings[0]
-        # Fault injection into a previously checked AST. The early selected run
-        # entry is observed before the later helper fails its retained duty.
-        call = Node('call', Token('close_reader', 52, 3), value='close_reader',
-                    children=[Node('name', h.token, value='h', binding=h)])
-        helper.body[0].children[0].children.append(call)
-        with self.assertRaises(Diagnostic) as error:
-            collect_entry(checked, index, site)
+        def fail_late(program, *, entry_observer):
+            def observed(fn, node, *state):
+                entry_observer(fn, node, *state)
+                if fn.name == 'relay':
+                    raise Diagnostic('S_RESOURCE', 'controlled late custody failure', node.token)
+            check_ownership(program, entry_observer=observed)
+        # Inject a failure after the selected run entry without changing the
+        # checked model before the freshness guard. No partial result may escape.
+        with patch('surface.compiler.custody_facts.check_ownership', side_effect=fail_late):
+            with self.assertRaises(Diagnostic) as error:
+                collect_entry(checked, index, site)
         self.assertEqual(error.exception.code, 'S_RESOURCE')
+
+    def test_post_index_model_changes_cannot_erase_or_relabel_a_duty(self):
+        def erase_formals(checked):
+            checked.functions['relay'].bindings.clear()
+        def replace_owner_type(checked):
+            checked.functions['relay'].bindings[0].type = Type('Code')
+        def replace_parameter_type(checked):
+            checked.functions['relay'].parameter_types[0] = Type('Code')
+        def change_finalizer(checked):
+            checked.resources['Reader'] = Token('read_reader', 7, 1)
+        def change_domain(checked):
+            checked.domains['Code'] = (0, 1)
+        def change_read_mode(checked):
+            checked.externals['read_reader'] = replace(checked.externals['read_reader'], mode='take')
+        def change_profile(checked):
+            checked.source_profile = SourceProfile.CONTROL
+        def change_count_profile(checked):
+            checked.count_resource_profile = False
+        for mutate in (erase_formals, replace_owner_type, replace_parameter_type,
+                       change_finalizer, change_domain, change_read_mode,
+                       change_profile, change_count_profile):
+            with self.subTest(mutate=mutate.__name__):
+                checked = self.checked(); index = self.index(checked)
+                site = self.select(index, 'relay-return'); mutate(checked)
+                with self.assertRaises(AuthoredIndexError) as error:
+                    collect_entry(checked, index, site)
+                self.assertEqual(error.exception.reason, 'stale-model')
+
+    def test_parameter_container_reordering_is_not_normal_custody_admission(self):
+        checked = self.checked()
+        checked.functions['run'].bindings.reverse()
+        index = self.index(checked)
+        with self.assertRaises(CustodyUnavailable) as error:
+            collect_entry(checked, index, self.select(index, 'open-ok'))
+        self.assertEqual(error.exception.reason, 'normal-parameter-layout-required')
+
+    def test_mutation_during_collection_is_rejected_by_the_final_guard(self):
+        checked = self.checked(); index = self.index(checked); site = self.select(index, 'open-ok')
+        def change_after_walk(program, *, entry_observer):
+            check_ownership(program, entry_observer=entry_observer)
+            program.domains['Code'] = (0, 1)
+        with patch('surface.compiler.custody_facts.check_ownership', side_effect=change_after_walk):
+            with self.assertRaises(AuthoredIndexError) as error:
+                collect_entry(checked, index, site)
+        self.assertEqual(error.exception.reason, 'stale-model')
 
     def test_three_semantic_refusals_are_checked_before_collection(self):
         for name in ('R01','R02','R03'):
@@ -124,11 +174,12 @@ class CustodyEntries(SourceFixture):
         source = '\n'.join([*ORACLE['fixtures']['client.vive'][:10], *case['tail_lines']])+'\n'
         checked = self.checked(source)
         self.assertTrue(checked._ownership_validated)
-        with self.assertRaises(AuthoredIndexError):
+        with self.assertRaises(AuthoredIndexError) as error:
             index = self.index(checked, source)
             selection = case['select']
             index.select(selection['function_ordinal'], selection['function_name_span'],
                          selection['statement'], selection['head_span'])
+        self.assertEqual(error.exception.reason, 'ambiguous-origin')
 
     def test_collection_preserves_api_and_repeated_observations(self):
         checked = self.checked(); before = checked.api(); index = self.index(checked)

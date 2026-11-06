@@ -29,6 +29,17 @@ def collect_entry(checked, index, site, *, max_bindings=MAX_BINDINGS,
     """
     if getattr(checked, '_ownership_validated', False) is not True:
         raise CustodyUnavailable('normal-admission-required')
+    index.require_current(checked)
+    # The ordinary walk obtains formals from the leading checked bindings.
+    # Authored lookup itself tolerates container reordering; observation cannot
+    # reinterpret a moved/erased formal as an owner-free entry.
+    for fn in checked.functions.values():
+        parameters = [row.binding for row in index.bindings
+                      if row.function is fn and row.ordinal < len(fn.params)]
+        if (len(parameters) != len(fn.params) or any(
+                expected is not actual for expected, actual in
+                zip(parameters, fn.bindings[:len(fn.params)]))):
+            raise CustodyUnavailable('normal-parameter-layout-required')
     for value, ceiling in ((max_bindings, MAX_BINDINGS),
                            (max_walk_entries, MAX_WALK_ENTRIES)):
         if type(value) is not int or not 0 <= value <= ceiling:
@@ -98,7 +109,7 @@ def collect_entry(checked, index, site, *, max_bindings=MAX_BINDINGS,
     loop = None if loop_node is None else dict(
         site=index.statement_ref(site.function, loop_node), kind=loop_node.kind,
         entry_requires=[refs[b] for b in loop_entry])
-    return dict(status='collected-internal', site=index.statement_ref(site.function, site.node),
+    result = dict(status='collected-internal', site=index.statement_ref(site.function, site.node),
                 live=[refs[b] for b in live], function_return_requires=[refs[b] for b in expected],
                 loop=loop, bindings=[refs[b] for b in bindings], trap_duty=trap_duty,
                 name_resolution={name: refs[b] for name, b in shadows.items()},
@@ -107,3 +118,5 @@ def collect_entry(checked, index, site, *, max_bindings=MAX_BINDINGS,
                     name for name in names if isinstance(name, str)) if name in checked.domains},
                 core_admission='not-run',
                 boundary='Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.')
+    index.require_current(checked)
+    return result

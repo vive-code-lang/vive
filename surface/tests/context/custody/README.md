@@ -45,11 +45,18 @@ count preheaders, tree aliases and invalid selections normally and under
 optimized Python. Its input must already have complete normal admission.
 The tests use explicit synthetic Reader metadata; they run no Core query.
 
-The selected collector adds nine Source-only groups covering all 11 literal
+The selected collector adds twelve Source-only groups covering all 11 literal
 entry states, normal-admission gates, prospective-callback exclusion, exact
 shadow identity, budgets, a later custody failure and ambiguous marked origins.
 These pass normally and under optimized Python alongside 37 existing resource
-and scope groups. Full regression and public tooling remain separate gates.
+and scope groups. The earlier candidate passes 1,725 full Python tests. Independent review then
+reproduced a stale in-memory index/model gap; new guards reject erased/retyped
+formals and changed plans, terminals, domains or profiles before and after
+collection. Authored mapping may ignore container order, but observation still
+requires the normal parameter prefix. Marked units refuse the intended
+`ambiguous-origin` reason before any source-name correspondence. Twelve collector
+groups include these additive controls; full regression of this fix and public
+tooling remain separate gates.
 
 Both language references were reviewed against VC-004, VC-018 and VC-019.
 This internal observation work changes no grammar, admission permission,

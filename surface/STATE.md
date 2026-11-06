@@ -33,10 +33,12 @@ caller-owned finalization authority. A failure anywhere discards observations,
 and the planner's prospective failure callback is forbidden. Generated scope
 origins conservatively remain unavailable.
 
-Fifteen focused groups (six identity, nine collection) and 37 existing resource/
+Eighteen focused groups (six identity, twelve collection) and 37 existing resource/
 scope groups pass normally and under optimized Python. Their provider metadata
-is explicit synthetic input; no Core query or native program ran. Full Python
-regression is next. There is no public context response, freshness token or edit
+is explicit synthetic input; no Core query or native program ran. The earlier candidate passes 1,725 full Python tests; independent review then
+reproduced and fixed an in-memory stale-index gap. Current guards bind the
+checked model before and after collection and verify the normal parameter
+prefix; exact marked-origin refusal is tested. Fresh full regression is next. There is no public context response, freshness token or edit
 precondition yet, and `core_admission` stays `not-run`.
 
 Next qualify the collector and preserve the current default replies. A separate

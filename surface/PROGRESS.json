@@ -542,7 +542,7 @@
   },
   "active_work": {
     "status": "selected-custody-collector-focused-controls-passed-full-regression-next",
-    "summary": "Published R2 and package-Core integration at8d73; issue306 closed. Independent custody-site oracle35 is frozen at ee961 and authored index f06 is implemented. Internal selected-entry collector passes15 new and37 existing focused groups normally/-O. Full regression, source/bundle/query-bound public facts and edited-client runtime gates remain next. No token/performance/size/proof gain.",
+    "summary": "Published R2 and package-Core integration at8d73; issue306 closed. Independent custody-site oracle35 is frozen at ee961 and authored index f06 is implemented. Internal selected-entry collector passes18 new and37 existing focused groups normally/-O. Earlier b22 full regression passes1725; independent review reproduced and fixed a stale-model gap with added guards. Fresh full regression, source/bundle/query-bound public facts and edited-client runtime gates remain next. No token/performance/size/proof gain.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -747,7 +747,7 @@
       "proposed_scenarios": 35,
       "literal_entry_states": 11,
       "identity_groups": 6,
-      "collector_groups": 9,
+      "collector_groups": 12,
       "existing_resource_scope_groups": 37,
       "python_modes": [
         "normal",
@@ -757,7 +757,13 @@
       "public_tool": "unimplemented",
       "basis": "unimplemented; checkout-vs-captured-installed-tool profiles under review",
       "client_Core_admission": "not-run",
-      "limits": "Internal normal-check observation only. Does not qualify all35 future scenarios, Source/provider/compiler freshness, a public edit precondition, runtime events, agent costs or native correctness."
+      "limits": "Internal normal-check observation only. Does not qualify all35 future scenarios, Source/provider/compiler freshness, a public edit precondition, runtime events, agent costs or native correctness.",
+      "earlier_full_regression": {
+        "source_revision": "b22aabd979d363a186ae4fd6456dd369eb9ffc92",
+        "tests": 1725,
+        "status": "passed"
+      },
+      "review_correction": "Actual stale checked/index mutation reproduced a false-empty retained duty. Added private structural model guards, normal parameter prefix check, eight metadata mutation controls and final-check mutation refusal; marked origins now require the intended reason. Original oracle unchanged."
     }
   },
   "history": {

@@ -4,13 +4,65 @@ The caller supplies a complete normally validated Checked and the exact source.
 This module maps authored identity to checked objects. It certifies no custody
 state, source/provider freshness, client Core admission or runtime behavior.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
+from enum import Enum
 
 
 class AuthoredIndexError(ValueError):
     def __init__(self, reason, message):
         self.reason = reason
         super().__init__(message)
+
+
+class _ObjectRef:
+    """Private alias comparison, never an authored ID or serialized basis."""
+    def __init__(self, value):
+        self.value = value
+
+    def __eq__(self, other):
+        return isinstance(other, _ObjectRef) and self.value is other.value
+
+
+def _checked_snapshot(checked):
+    """Freeze the model read by ownership/selected facts, not external files.
+
+    Root Type names ignore harmless union-find path compression. Actual object
+    associations and copied field values detect in-memory mutation after index
+    construction; this is not the future source/provider/compiler freshness seal.
+    """
+    from .model import Binding, Function, Node, Type
+    active = []
+
+    def freeze(value):
+        if value is None or type(value) in (str, int, bool):
+            return value
+        if isinstance(value, Type):
+            return (Type, _ObjectRef(value), freeze(value.root().name))
+        if isinstance(value, Enum):
+            return (type(value), freeze(value.value))
+        if any(item is value for item in active):
+            _fail('correspondence', 'cyclic checked model cannot be indexed')
+        active.append(value)
+        try:
+            if isinstance(value, dict):
+                return (dict, tuple((freeze(k), freeze(v)) for k, v in value.items()))
+            if isinstance(value, (list, tuple, set, frozenset)):
+                return (type(value), tuple(freeze(v) for v in value))
+            if is_dataclass(value):
+                identity = _ObjectRef(value) if isinstance(value, (Binding, Function, Node)) else None
+                return (type(value), identity,
+                        tuple((field.name, freeze(getattr(value, field.name))) for field in fields(value)))
+            _fail('profile', 'unsupported checked metadata in custody index')
+        finally:
+            active.pop()
+
+    names = ('source', 'module', 'domains', 'sums', 'resources', 'source_profile',
+             'count_resource_profile', 'functions', 'externals', 'calls',
+             'variant_bindings', 'variant_providers', 'variant_types',
+             'host_schemas', 'core_instances', 'has_word_spans', 'window_callers',
+             'pending_resources', 'operation_sinks', 'operation_functions',
+             'operation_roots', 'operation_parameters', '_ownership_validated')
+    return tuple((name, freeze(getattr(checked, name))) for name in names)
 
 
 def _fail(reason, message):
@@ -62,11 +114,17 @@ class StatementSite:
 
 
 class AuthoredIndex:
-    def __init__(self, source_name, functions, bindings, statements):
+    def __init__(self, source_name, functions, bindings, statements, checked):
         self.source_name = source_name
         self.functions = tuple(functions)
         self.bindings = tuple(bindings)
         self.statements = tuple(statements)
+        self._checked = checked
+        self._snapshot = _checked_snapshot(checked)
+
+    def require_current(self, checked):
+        if checked is not self._checked or _checked_snapshot(checked) != self._snapshot:
+            _fail('stale-model', 'checked custody model changed after authored indexing')
 
     def _function_site(self, function):
         matches = [site for site in self.functions if site.function is function]
@@ -180,6 +238,8 @@ def index_authored(source, checked, *, source_name):
         raise AuthoredIndexError('authored-parse', str(error)) from error
     if parser.imports or module != checked.module:
         _fail('profile', 'index requires one standalone authored module')
+    if any(_unavailable(fn) == 'ambiguous-origin' for fn in authored_functions.values()):
+        _fail('ambiguous-origin', 'marked units require a proven expanded-entry correspondence')
     if (len(parser.resources) > 1 or parser.public.intersection(parser.resources)
             or any(terminal is None for terminal in parser.resources.values())
             or parser.core_projection_groups
@@ -316,4 +376,4 @@ def index_authored(source, checked, *, source_name):
             _fail('correspondence', 'plain function contains unaccounted checked Bindings')
         binding_sites.extend(local_bindings)
         statement_sites.extend(local_statements)
-    return AuthoredIndex(source_name, function_sites, binding_sites, statement_sites)
+    return AuthoredIndex(source_name, function_sites, binding_sites, statement_sites, checked)
