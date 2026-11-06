@@ -12,6 +12,9 @@ from .common import HERE, ROOT, RESEARCH, PIN, export, library, load, run, rust_
 CONDITIONS="crates/query/src/planner/index_selection/conditions.rs"
 
 
+from benchmarks.toolchain_sources import rust_interface
+
+
 def corpus_rows():
     oracle=runpy.run_path(str(RESEARCH/"ordering-oracle/check.py"))
     for i,(order,index) in enumerate(oracle["cases"]()):
@@ -134,7 +137,7 @@ def direct_host(out,args):
         observations.append({"fields":int(n),"shape":kind,"arm":methods[int(method)],
                              "repeat":int(repeat),"calls":args.calls,"elapsed_ns":int(elapsed)})
     assert len(observations)==27*len(methods)*args.samples
-    return {"source":"live nativeRust-generated typed host module and original Rust caller harness",
+    return {"source":"live native C worker with typed Rust bindings and original Rust caller harness",
             "rust_revision":PIN,"checks":checked,"observations":observations,
             "scope":"Borrowed original names, schema-qualified short text, prepared field keys, and query binding plus comparison are distinct arms. Index binding and complete planning are outside the timed calls."}
 
@@ -154,12 +157,13 @@ def compact(out,args):
     header="proc ordering_compact in data:owner result?:word ok data result err data result\n  locals "+" ".join(name+":word" for name in scratch)
     input_source=out/"compact.vive"
     input_source.write_text(program_text.replace(original_header,header))
-    generated=run(core/".lake/build/bin/nativeRust","export",input_source,"ordering_compact")
+    exporter, _, link = rust_interface(core)
+    generated=run(exporter,"export",input_source,"ordering_compact")
     main=canonical["MAIN"].replace("0..7",f"0..{args.samples}").replace("sample(2000000,",f"sample({args.calls},")
     exe=out/"compact"
     program=out/"compact.rs"
     program.write_text(harness+generated+main)
-    run(os.environ.get("RUSTC","rustc"),"--edition=2021","-Awarnings","-Copt-level=3","-Ccodegen-units=1",program,"-o",exe)
+    run(os.environ.get("RUSTC","rustc"),*link,"--edition=2021","-Awarnings","-Copt-level=3","-Ccodegen-units=1",program,"-o",exe)
     rows=[]
     for n,kind,method,repeat,ns in csv.reader(run(exe).splitlines()):
         rows.append({"fields":int(n),"shape":kind,"arm":["rust-original","rust-compact","vive-rust-module"][int(method)],

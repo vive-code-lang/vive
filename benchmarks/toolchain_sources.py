@@ -150,3 +150,11 @@ def build_issuer(repo, cache, pin, lake, *, base=None, patch=None):
     with issuer_lock(core.parent):
         build_compiler(core, lake, immutable=True)
     return core
+
+
+def rust_interface(core):
+    """Use the Rust interface belonging to the selected current or historical compiler."""
+    bindings = core / "tools/rust_host.py"
+    if bindings.is_file():
+        return bindings, "nativeC", ["-L", f"native={os.environ.get('VIVE_RUST_LIB_DIR', core / '.lake/build/rust-host')}"]
+    return core / ".lake/build/bin/nativeRust", "nativeRust", []
