@@ -146,3 +146,8 @@ selection, and uses pinned cached tiktoken encodings without network fallback.
 Complete-reply byte/token counts are diagnostic on historical debug envelopes,
 with the original unwrapped reply as baseline. They establish no production or
 whole-agent gain. Use separate normal/optimized inputs and fresh output paths.
+
+For downloaded study inputs, add `--from-study` and point `--evidence` at the
+restored normal or optimized study directory. The driver rechecks its preserved
+original inputs and recomputes the pure format outputs; it executes no historical
+captured worker. Record the actual replaying source revision separately.

@@ -43,6 +43,7 @@ def git(*args):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('evidence','output'):parser.add_argument('--'+name,type=Path,required=True)
+    parser.add_argument('--from-study',action='store_true',help='read the preserved inputs inside an earlier formatter study')
     parser.add_argument('--source-revision',required=True);args=parser.parse_args()
     evidence=args.evidence.resolve(strict=True);out=args.output.absolute()
     need(out.resolve()==out and not out.exists(),'use a new canonical output directory');out.mkdir(mode=0o700)
@@ -88,8 +89,11 @@ def main():
         report['tokenizer']=dict(package='tiktoken',version='0.12.0',encodings=list(encodings),special_tokens='ordinary text; disallowed_special=()',network='forbidden on cache miss')
         def cost(raw):
             return dict(utf8_bytes=len(raw),**{name:len(enc.encode(raw.decode('utf-8'),disallowed_special=())) for name,enc in encodings.items()})
-        original_report=json.loads((evidence/'report.json').read_bytes())
-        metadata=json.loads((evidence/'installation/manifest.json').read_bytes())
+        report_path=evidence/('original-report.json' if args.from_study else 'report.json')
+        manifest_path=evidence/('original-installation.json' if args.from_study else 'installation/manifest.json')
+        actor_root=evidence/'actors' if args.from_study else evidence
+        original_report=json.loads(report_path.read_bytes())
+        metadata=json.loads(manifest_path.read_bytes())
         same((original_report['status'],original_report['source_revision']),('passed-real-captured-bridge-basic',ORIGINAL),'wrong original qualification')
         same(metadata,original_report['installation'],'original installation metadata differs')
         same(metadata['producing_revision'],ORIGINAL,'wrong historical captured source')
@@ -102,14 +106,14 @@ def main():
             expected_provider=git('show','80f26bfb8033e367f12ff4247b03d3bd09d3458b:'+bridge['providers'][kind])
             need((evidence/(kind+'.vive')).read_bytes()==expected_provider,'retained provider input differs from frozen source')
             (out/(kind+'.vive')).write_bytes(expected_provider)
-        shutil.copy2(evidence/'report.json',out/'original-report.json');shutil.copy2(evidence/'installation/manifest.json',out/'original-installation.json')
+        shutil.copy2(report_path,out/'original-report.json');shutil.copy2(manifest_path,out/'original-installation.json')
         plans=scenarios(oracle,bridge);actors=original_report['actors']
         same([a['label'] for a in actors],[p[0] for p in plans],'wrong original45 actor inventory')
         need(len(actors)==45 and all(a.get('validated') is True for a in actors),'incomplete original receiver')
         positives={};all_totals={name:dict(utf8_bytes=0,cl100k_base=0,o200k_base=0) for name in ('original_unwrapped',*STYLES)}
         positive_totals=deepcopy(all_totals);input_modes=set()
         for actor,plan in zip(actors,plans):
-            guard();label,provider,lines,selected,extra,expected=plan;source=evidence/label;dest=out/'actors'/label;dest.mkdir(parents=True)
+            guard();label,provider,lines,selected,extra,expected=plan;source=actor_root/label;dest=out/'actors'/label;dest.mkdir(parents=True)
             for name in ('request.json','process.json','stdout.bin','stderr.bin'):shutil.copy2(source/name,dest/name)
             expected_source=('\n'.join(lines)+'\n').encode('utf-8')
             need((source/'client.vive').read_bytes()==expected_source,'retained Source differs from independent scenario')
