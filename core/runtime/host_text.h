@@ -14,7 +14,7 @@ static inline bool vv_host_ends4(const uint8_t *a, const uint8_t *b, size_t n) {
     return ((first ^ other_first) | (last ^ other_last)) == 0;
 }
 
-static inline bool vv_host_block_equal(const uint8_t *a, const uint8_t *b, size_t bytes) {
+static inline uint64_t vv_host_block_difference(const uint8_t *a, const uint8_t *b, size_t bytes) {
     uint64_t difference = 0;
     for (size_t i = 0; i < bytes; i += sizeof(uint64_t)) {
         uint64_t x, y;
@@ -22,11 +22,12 @@ static inline bool vv_host_block_equal(const uint8_t *a, const uint8_t *b, size_
         memcpy(&y, b + i, sizeof y);
         difference |= x ^ y;
     }
-    return difference == 0;
+    return difference;
 }
 
 static inline bool vv_host_ends(const uint8_t *a, const uint8_t *b, size_t n, size_t width) {
-    return vv_host_block_equal(a, b, width) && vv_host_block_equal(a + n - width, b + n - width, width);
+    return vv_host_block_difference(a, b, width) == 0 &&
+           vv_host_block_difference(a + n - width, b + n - width, width) == 0;
 }
 
 // Keep the larger fixed-size comparisons outside loops over short host fields.
@@ -38,10 +39,14 @@ static __attribute__((noinline)) bool vv_host_other_text_equal(const uint8_t *a,
     return vv_host_ends(a, b, n, 64);
 }
 
-static inline bool vv_host_equal_bytes(const uint8_t *a, const uint8_t *b, size_t n, bool short_text) {
-    if (n >= 4 && n <= (short_text ? 16u : 8u)) {
-        if (n < 8) return vv_host_ends4(a, b, n);
-        return vv_host_ends(a, b, n, 8);
+static inline bool vv_host_equal_bytes(const uint8_t *a, const uint8_t *b, size_t n) {
+    if (n >= 4 && n <= 8) {
+        if (n == 8) return vv_host_block_difference(a, b, 8) == 0;
+        return vv_host_ends4(a, b, n);
+    }
+    if (n >= 9 && n <= 16) {
+        return (vv_host_block_difference(a, b, 8) |
+                vv_host_block_difference(a + n - 8, b + n - 8, 8)) == 0;
     }
     return n == 0 || vv_host_other_text_equal(a, b, n);
 }

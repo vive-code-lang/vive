@@ -30,15 +30,13 @@ def declarations (schema : List Record) : List String :=
   ["#include \"host_text.h\"", "struct vv_host_api;",
    "typedef struct { const void *data; const struct vv_host_api *api; } vv_host_ref;",
    "typedef struct { const void *data; size_t len; const struct vv_host_api *api; } vv_host_slice;",
-   "typedef struct { const uint8_t *data; size_t len; bool short_text; } vv_host_text;",
-   "struct vv_host_api {", "  bool short_text;", "  vv_bytes (*text_at)(const void *, size_t);"] ++
+   "typedef vv_bytes vv_host_text;",
+   "struct vv_host_api {", "  vv_bytes (*text_at)(const void *, size_t);"] ++
   schema.flatMap (fun r => [s!"  size_t {stride schema r.name};"] ++ r.fields.map fun f =>
     s!"  {rawType f.ty} (*{field schema r.name f.name})(const void *);") ++
   ["};",
-   "static inline vv_host_text vv_host_text_of(vv_bytes raw, const struct vv_host_api *api) {",
-   "  return (vv_host_text){raw.data, raw.len, api && api->short_text};", "}",
    "static inline bool vv_host_text_equal(vv_host_text a, vv_host_text b) {",
-   "  return a.len == b.len && vv_host_equal_bytes(a.data, b.data, a.len, a.short_text);", "}",
+   "  return a.len == b.len && vv_host_equal_bytes(a.data, b.data, a.len);", "}",
    "static inline vv_host_slice vv_host_slice_of(vv_slice raw, const struct vv_host_api *api) {",
    "  return (vv_host_slice){raw.data, raw.len, api};", "}"]
 
@@ -70,13 +68,13 @@ private def memberGetter (name : String) (ty : Ty) (m : Member) (shape : Option 
   return implementation
 
 /-- A known host implementation gives the linker direct edges to Rust accessors.
-    Strides and the string policy still come from the host's actual Rust types. -/
+    The host supplies the strides and verifies any layout specialization. -/
 def adapterPrefix (symbol : String) := s!"vv_rust_{symbol.length}_{symbol}"
 
 def direct (schema : List Record) (symbol : String) (members : List Member) (rootViews : List (String × String)) (shapes : List MemberShape) : List String × List String := Id.run do
   let symbol := adapterPrefix symbol
   let hidden := "extern __attribute__((visibility(\"hidden\"))) "
-  let mut declarations := [hidden ++ s!"const bool {symbol}_short_text;", hidden ++ s!"vv_bytes {symbol}_text_at(const void *, size_t);"]
+  let mut declarations := [hidden ++ s!"vv_bytes {symbol}_text_at(const void *, size_t);"]
   let textAt := symbol ++ "_text_at"
   let mut selectedTextAt := textAt
   if !members.isEmpty then
@@ -92,7 +90,7 @@ def direct (schema : List Record) (symbol : String) (members : List Member) (roo
       if columns.any (·.cType == ty) then some ("defined(" ++ flag ++ ")") else none
     declarations := declarations ++ ["#if " ++ (if needs.isEmpty then "1" else String.intercalate " && " needs), "#define VV_RUST_MEMBER_SHAPES 1"] ++
       (shapes.flatMap fun shape => ["struct vv_host_" ++ shape.tag ++ " {"] ++ (shape.columns.map fun col => "  " ++ col.cType ++ " " ++ col.key ++ ";") ++ ["};"]) ++ ["#endif"]
-  let mut fields := [".short_text = " ++ (if shapes.isEmpty then symbol ++ "_short_text" else "short_text"), ".text_at = " ++ selectedTextAt]
+  let mut fields := [".text_at = " ++ selectedTextAt]
   for r in schema do
     let width := stride schema r.name
     let shape := shapes.find? (·.record == r.name)
@@ -122,12 +120,11 @@ def readField (schema : List Record) (src record member : String) (ty : Ty) : St
   let call := api ++ "->" ++ field schema record member ++ "(" ++ src ++ ".data)"
   match ty with
   | .host (.record _) => "(vv_host_ref){" ++ call ++ ", " ++ api ++ "}"
-  | .host .text => "vv_host_text_of(" ++ call ++ ", " ++ api ++ ")"
   | .host (.slice _) => "vv_host_slice_of(" ++ call ++ ", " ++ api ++ ")"
   | _ => call
 
 def element (schema : List Record) (src index : String) : Element → String
-  | .text => s!"vv_host_text_of({src}.api->text_at({src}.data, {index}), {src}.api)"
+  | .text => s!"{src}.api->text_at({src}.data, {index})"
   | .record name =>
     let width := src ++ ".api->" ++ stride schema name
     "(vv_host_ref){" ++ width ++ " ? (const unsigned char *)" ++ src ++ ".data + " ++

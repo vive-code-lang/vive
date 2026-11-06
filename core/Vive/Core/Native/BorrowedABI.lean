@@ -26,9 +26,9 @@ private def rustType : Ty → String
   | .mutbytes => "&'call mut [u8]"
   | _ => "u64"
 
-private def table (schema : List Record) (comparesText : Bool) (concrete : Option String) (symbol : String) (members : List Member) : String := Id.run do
-  let mut fields := ["short_text: bool,", "text_at: unsafe extern \"C-unwind\" fn(*const u8, usize) -> RawSlice,"]
-  let mut entries := [if comparesText && !schema.isEmpty then "short_text: H::INLINE_TEXT," else "short_text: false,", "text_at: text_at,"]
+private def table (schema : List Record) (concrete : Option String) (symbol : String) (members : List Member) : String := Id.run do
+  let mut fields := ["text_at: unsafe extern \"C-unwind\" fn(*const u8, usize) -> RawSlice,"]
+  let mut entries := ["text_at: text_at,"]
   let mut methods := ["unsafe extern \"C-unwind\" fn text_at(p: *const u8, i: usize) -> RawSlice {",
     "    let value = unsafe { &*p.cast::<String>().add(i) };",
     "    RawSlice { data: value.as_ptr(), len: value.len() }", "}"]
@@ -49,8 +49,7 @@ private def table (schema : List Record) (comparesText : Bool) (concrete : Optio
   if concrete.isSome then
     let symbol := Projection.adapterPrefix symbol
     let attr := fun key => "#[unsafe(export_name = \"" ++ symbol ++ "_" ++ key ++ "\")]"
-    let policy := if comparesText then "<BoundHost as Host>::INLINE_TEXT" else "false"
-    methods := methods ++ [attr "short_text", "static SHORT_TEXT: bool = " ++ policy ++ ";", attr "text_at", "unsafe extern \"C-unwind\" fn bound_text(p: *const u8, i: usize) -> RawSlice { unsafe { text_at(p, i) } }"]
+    methods := methods ++ [attr "text_at", "unsafe extern \"C-unwind\" fn bound_text(p: *const u8, i: usize) -> RawSlice { unsafe { text_at(p, i) } }"]
     if !members.isEmpty then
       methods := methods ++ [attr "text_stride", "static TEXT_STRIDE: usize = core::mem::size_of::<self::alloc::string::String>();"]
     for r in schema do
@@ -78,7 +77,7 @@ private def rustArgument (s : Slot) (i : Nat) : List String × List String := Id
   if s.ty matches .host (.record _) then return ([x ++ ": *const u8"],[Rust.encode x s.ty])
   return ([x ++ ": " ++ rustType s.ty], [x])
 
-private def cArgument (layout : Layout) (projected : Bool) (s : Slot) (i : Nat) : List String × List String := Id.run do
+private def cArgument (layout : Layout) (s : Slot) (i : Nat) : List String × List String := Id.run do
   let x := "x" ++ toString i
   if s.ty matches .host (.record _) then
     return ([s!"const void *p{i}"], ["  vv_host_ref " ++ x ++ " = { " ++ s!"p{i}, api" ++ " };"])
@@ -86,8 +85,7 @@ private def cArgument (layout : Layout) (projected : Bool) (s : Slot) (i : Nat) 
     let ty := if s.ty == .owner || s.ty == .span then "const uint64_t" else
       if s.ty == .mutbytes then "uint8_t" else if s.ty matches .host (.slice _) then "const void" else "const uint8_t"
     let pointer := if s.ty == .owner then "(uint64_t *)" else ""
-    let extra := if s.ty matches .host (.slice _) then ", api" else
-      if s.ty == .host .text then (if projected then ", api->short_text" else ", false") else ""
+    let extra := if s.ty matches .host (.slice _) then ", api" else ""
     return ([s!"{ty} *p{i}", s!"size_t n{i}"], ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ pointer ++ s!"p{i}, n{i}" ++ extra ++ "};"])
   return ([layout.ctype s.ty ++ " " ++ x], [])
 
@@ -154,7 +152,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     if (root s).isSome then
       ([s!"const void *p{i}", s!"size_t n{i}"], ["  const vv_slice view" ++ toString i ++ " = {" ++ s!"p{i}, n{i}" ++ "};",
         "  vv_host_ref x" ++ toString i ++ " = {&view" ++ toString i ++ ", api};"])
-    else cArgument m.layout projected s i
+    else cArgument m.layout s i
   let rs := inputs.map fun (s,i) =>
     if (root s).isSome then ([s!"p{i}: *const u8", s!"n{i}: usize"], [s!"view{i}.data", s!"view{i}.len"])
     else rustArgument s i
@@ -171,18 +169,16 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Projection.adapterPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
-  let shortName := shapedName ++ "_short"
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
-  let wrapper := fun name useShape shortPolicy =>
+  let wrapper := fun name useShape =>
     [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters params ++ ") {"] ++
-    (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";", "  const bool short_text = " ++ shortPolicy ++ ";"]) ++
+    (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
     (if m.fpEnvironment then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
     context ++ cs.flatMap Prod.snd ++ locals ++
     (if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]) ++ ["  if (" ++ target ++ ") return " ++ ret true ++ ";", "  return " ++ ret false ++ ";", "}"]
   let code := String.intercalate "\n" (foreigns ++ ["struct " ++ resultName ++ " {", "  bool ok;"] ++ fields ++ ["};"] ++
-    wrapper symbol false (Projection.adapterPrefix symbol ++ "_short_text") ++ (if shapes.isEmpty then [] else wrapper shapedName true "false") ++
-    (if shapes.isEmpty || !comparesText then [] else wrapper shortName true "true"))
+    wrapper symbol false ++ (if shapes.isEmpty then [] else wrapper shapedName true))
   let (returnType, convert) := rustResult outputs decl
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
@@ -201,16 +197,15 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     ["core::mem::size_of::<" ++ actual ++ ">() == core::mem::size_of::<" ++ shape.tag ++ ">()"] ++
     (shape.columns.map fun col => "core::mem::offset_of!(" ++ actual ++ ", " ++ col.source.path ++ ") == core::mem::offset_of!(" ++ shape.tag ++ ", " ++ col.key ++ ")")
   let call := fun name => name ++ "(" ++ joined actual ++ ")"
-  let fixed := if comparesText then "if <BoundHost as Host>::INLINE_TEXT { " ++ call "entry_short" ++ " } else { " ++ call "entry_layout" ++ " }" else call "entry_layout"
   let invoke := if shapes.isEmpty then call "entry" else
-    "if MATCHES_LAYOUT { " ++ fixed ++ " } else { " ++ call "entry" ++ " }"
+    "if MATCHES_LAYOUT { " ++ call "entry_layout" ++ " } else { " ++ call "entry" ++ " }"
   let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
-    (if members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [table schema comparesText concrete symbol members] else []) ++ mirrors ++
+    (if members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [table schema concrete symbol members] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
     (if m.fpEnvironment then ["admitted: bool,"] else []) ++ outputs.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ joined raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ joined raw ++ ") -> Output;"]) ++
-    (if shapes.isEmpty || !comparesText then [] else [s!"#[link_name = \"{shortName}\"]", "fn entry_short(" ++ joined raw ++ ") -> Output;"]) ++ ["}", "#[inline]",
+    ["}", "#[inline]",
     "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds schema) ++ " {"] ++ borrowedRoots ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
     (if m.fpEnvironment then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
