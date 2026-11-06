@@ -18,108 +18,85 @@ for newer work than its last verified published recovery baseline.
 5. Save a small tested commit, reconcile main, push and verify its board receipt.
    Continue the next authorized slice after publication.
 
-## Current: bounded owner/count qualification passes
+## Current: unit-latch optimization and merged Core qualify
 
-S-ITER-002 is implemented at `ee1412834`, integrated at `a60355743`. Exact ordered
-Binding custody survives continuing endpoints/backedges/break/continue. Terminal
-function exits and zero-trip cleanup remain distinct. Source-visible acquisition
-checks include transitive helpers and active empty custody; count preheaders
-inherit outer context. Complete parsed authority precedes profile dispatch.
-Scalar explicit targets and imported scalar aliases remain compatible. The
-emitter, Core instructions and public ABI are unchanged.
+The compiler omits only the post-increment guard at a reached structured count
+latch. Captured-bound guards, Binding identities, scalar call snapshots, strict
+headers, dedicated continue latches, every other guard and trap restoration
+remain. The two Lean arithmetic lemmas have no axioms; construction premises
+and the frontend/native connection remain trusted.
 
-| Finite qualification | Actual Source / Core build | Result |
+The [original qualification](../docs/research/results/surface-for-latch/summary.json)
+keeps its actual Core build `d849cd99a` and distinct Source revisions:
+
+| Gate | Source revision | Finite result |
 | --- | --- | --- |
-| [Original frozen replay](../docs/research/results/surface-count-resource/runtime-summary.json) | `df1622d50` / `a60355743` | 75 histories, 45 refusals; 300 client Reference plus three adapter controls; 900 native observations; 108 retired builds |
-| [Informed aliases and immediate guards](../docs/research/results/surface-count-resource/supplement-summary.json) | `1f9f26258` / `a60355743`; separate checker `bc75755b6` | Eight Reference / 24 native observations, 12 retired builds; two retained products and four rejected widened guards |
-| [Informed wrong programs](../docs/research/results/surface-count-resource/counterfeit-summary.json) | `dc9c4635f` / `a60355743` | Four Reference / 12 native observations; 12 exact wrong-success streams rejected by original expectations; 12 retired builds |
-| [Normal editor/context/freshness](../docs/research/results/surface-count-resource/normal-tools-summary.json) | `f2c12d503` / `a60355743` | 160 commands, both query engines; four Reference / 12 native Ok7 observations; six stale, four unsafe and ten unsupported refusals; 12 retired builds |
+| Guarded baseline | `c95bbff53` | 432 actors, 50 Reference / 150 native observations; 96 binaries retired |
+| Latch candidate | `7f86a3e42` | Same independent corpus and complete execution; 96 binaries retired |
+| Exact artifact restriction | Actual before/after products | 35 latch guards removed across 32 products; all other Core bytes and 16 APIs unchanged |
+| Fresh owner regression | `4755c3c74` | 528 actors, 112 Reference / 336 native observations, 12 grant denials; 12 binaries retired |
 
-Each run keeps its own pins and scope. The original 75/45 corpus is unchanged;
-later informed controls do not become new preimplementation holdouts. The primary
-Reference clients are reversible import-only projections of 36 fresh Source
-emissions. Scripted words do not establish native FILE/token identity. Native
-profiles are O0/O2/fatal ASan+UBSan. Every owned output is retired.
+Full Python development validation passes 1,706 tests. Independent normal and
+optimized receipt audits, artifact corruption controls and both original local
+spec-reader checks pass. O0/O2/fatal ASan+UBSan are the original native profiles.
+No speed, final binary-size or source-token gain is inferred.
 
-The primary independent normal/optimized audits agree and reject 23 receipt
-corruptions each. The normal-tool audit independently checks all 160 commands,
-23 retained artifacts, six workspace files, exact revisions and restored mode640.
-Its portable reader needs the original canonical path basis for path-bound edit
-revisions. Immutable release evidence uses catalog group `count-resource`;
-maintained fixtures and required Git objects remain in Git. Both first harness
-setup failures remain separate from later successes.
+The normal merge `b9856e35b` preserves peer `213842632` and every original
+Surface commit. The incoming checked C slot-state/workspace and Rust text paths
+have a [separate integration receipt](../docs/research/results/surface-for-latch/integration-summary.json).
+All six Core tools were actually rebuilt at `b9856e35b`; old d849 receipts are
+not relabelled. Fresh checks include:
 
-Paired D91/C102 reviews integrated Core `d849cd99a`. All six Core build targets,
-LoopFacts, copied-owner checks and 15 bounds/invalidation cases pass. Full spec
-conformance at `e0bab613b` passes 231 admission fixtures, 23 bounded oracle
-inputs, 47 native storage examples and four Rust-host inputs. The reserved
-`vive_allocation_policy` C wrapper has positive/negative fixtures and migration
-guidance. The Core procedure name and callable word ABI remain compatible.
+- Host storage/workspace, host views, LoopFacts, copied-owner and bounds controls.
+- Generic text: 4,490 independent histories / 8,980 default and opt-in observations;
+  a separate generated record-name regression also passes.
+- Scalar exports: 786 Reference / 786 Rust-host calls across both call styles.
+- Owner/count: 168 O2 native observations over 56 unchanged literals and three
+  treatments; this is separate from the earlier full three-profile replay.
+- Source host accessors: 34 Reference / 68 native observations.
+- Helper windows: 94 Source Reference / 564 native, four manual Reference /
+  24 native and six null-empty observations, with guard-page placements.
 
-The [current-Core smoke](../docs/research/results/surface-count-resource/integrated-Core-summary.json)
-adds 168 O2 native observations across inline, shared and handwritten Core over
-all 56 literals. Its six binaries are retired. This does not relabel the earlier
-three-profile replay as a current-Core replay. No execution hold remains.
+Paired D93/C104 records the reviewed merged interface and the narrow generated
+Rust `INLINE_TEXT` associated-type migration. Full conformance at `9151d11b1`
+passes 231 fixtures, 23 bounded oracle inputs, 47 native storage programs and
+four Rust-host inputs. Broader resources, concurrency and native refinement
+retain their own gates.
 
-## Immediate work: measure the qualified authoring diagnostic
+## Source efficiency and next implementation
 
-The unchanged two-export [cost study](authoring/count-resource/PLAN.md) now has
-[complete finite behavior and negative qualification](../docs/research/results/surface-count-resource/cost-summary.json):
-168 Reference / 504 native observations, 18 retired builds, four actual Source
-emissions/maps, exact callable masks and 12 foreign-grant denials. The first
-721-command run stopped during conservative process inspection after all 168
-Reference and 466 native observations matched. A bounded reinspection fix keeps
-persistent uncertainty and active consumers fatal to deletion. Its fresh repeat
-passes all 763 commands without a retry; both original receipts remain intact.
+Bounded R1 count/explicit-owner composition remains qualified at its original
+pins; [the original replay](../docs/research/results/surface-count-resource/runtime-summary.json),
+[informed supplement](../docs/research/results/surface-count-resource/supplement-summary.json),
+[wrong-program controls](../docs/research/results/surface-count-resource/counterfeit-summary.json)
+and [normal-tool checks](../docs/research/results/surface-count-resource/normal-tools-summary.json)
+retain their separate histories. Preserve SSH and all 24 resource profiles.
 
-Six admitted wrong policies additionally produce six Reference / 18 native
-streams that match independent wrong literals and differ from the correct
-answers. Both admitted ABI counterfeits are rejected by the actual positive
-validator before C. The earlier six custody/privacy refusals and fixture syntax
-failure remain separately recorded. Static admission alone is never behavior.
+The [complete authoring diagnostic](authoring/count-resource/accounting/RESULTS.md)
+and blind recount agree: Surface root 548/549 tokens against compact Core
+700/701; with the shared provider 803/804 against 955/956. Every local 2× gate
+fails. Negative C−2S means unchanged repetition cannot repair this result.
+The Core word control still lacks some Source nominal/refinement/index checks;
+matched-static-guarantee and failure-inclusive whole-agent acceptance stay open.
 
-Raw evidence is in the private release's optional `count-resource` restore group.
-The complete 358-member cost archive and 29-member integration archive were
-downloaded and compared byte for byte. Public independent readers accept the
-restored positive/negative trees normally and under optimized Python without
-requiring old installed tool inodes. Use the original canonical path basis
-recorded in the summary; a wrong basis refuses. Keep generated products out of
-Git and out of the direct authoring baseline.
+Follow the [resource-policy and focused-context plan](authoring/resources/scope-and-context.md):
 
-The [frozen complete-source accounting](authoring/count-resource/accounting/RESULTS.md)
-and blind recount agree: Surface root548/549 tokens versus compact Core700/701;
-with the shared provider803/804 versus955/956. Every selected scope misses 2×.
-The client margin C−2S is negative, so repeating these clients cannot meet the
-source threshold. Root/provider/host/sidecar/SDK and qualification ledgers remain
-separate and explicit. All59 source roles and159 secondary origins were checked;
-normal/optimized preflight passes ten controls before tokenizer import.
-The 130-member raw accounting archive is downloaded and byte/mode verified.
-No matched-static-guarantee or whole-agent acceptance is inferred.
+1. Freeze independent cases and closed-baseline refusals for count loops inside
+   existing normal keep/replace scopes. Scopes acquired inside active loops
+   remain outside the initial R2 slice. Preserve complete parsed-graph authority,
+   exact continuing custody and ordinary-error versus trap cleanup.
+2. Implement the bounded admission/profile plumbing only after that freeze, with
+   actual Source → Core → Reference/native and API/editor/grant checks. R2 is
+   still closed at this checkpoint; no new mapper syntax is selected.
+3. Separately test explicit lossless ordinary-exit mapping and revision-bound
+   local custody/exit facts. Charge equally factored Core policies, setup,
+   teaching, tool replies, failures and repairs before claiming savings.
 
-The guarded structured-For baseline at `c95bbff53` passes all432 actors,
-50 Reference/150 native observations, four Source refusals and16 APIs. All96
-binaries are retired. Independent shadow checks classify35 latch guards across
-32 actual emissions/maps and reject eight incorrect artifact edits normally and
-under optimized Python. Their synthetic after-text is not a candidate execution.
-
-The compiler now omits only the proved unit-latch guard; pairedD92/C103 records
-its limits. Fresh candidate qualification and exact actual before/after comparison
-are next. Two Lean4.19/Init arithmetic lemmas have empty axiom reports, but actual
-slot/call/routing premises and native correspondence remain trusted. Keep captured
-bounds, Binding identities, scalar snapshots, every other guard and trap restoration.
-General accumulation needs its own recurrence argument. Both original packet
-versions and the fixture-only reserved-helper correction remain preserved.
-
-For source efficiency, prioritize larger policy-body composition and necessary
-agent context with distinct tasks and equal Core factoring. Do not rename,
-prune or hide setup to make this diagnostic win. The next measured mechanism
-must preserve ordinary causes, zero errors, custody and trap timing.
-
-Broader resources/SSH, R2, imported owners, owning sums, pending operations,
-host/span mixtures, concurrency, native refinement, performance and complete
-deployment parity remain separate gates. Default-stack Rust remains #304;
-complete agent costs remain #76. No new Cargo target was built. Core's 1.5 GiB
-Lean cache is retained for imminent work; completed owned native outputs are gone.
+A checkpoint is a recovery point, not a stop. No guarded campaign remains active.
+Completed owned native/Rust outputs are retired. No Cargo target was built;
+Core's 1.5 GiB Lean cache is retained for imminent development. Default-stack
+Rust remains #304; complete agent costs remain #76. Broader SSH/async, imported
+owners, owning sums, concurrency, performance and deployment parity remain open.
 
 ## Historical checkpoints
 

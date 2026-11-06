@@ -1,11 +1,12 @@
-# Fresh owner/payload/cleanup regression
+# Owner and cleanup regression
 
 This separate regression checks the unchanged original20 and informed36 histories
 against fresh Surface output after the unit-latch change. It adds no new source
 profile or expected answer. The source/provider/original answers remain pinned
 at `7a9aa1b85`, informed boundaries at `4ae304636` and raw-leaf adapters at
 `5d082c914`. Scripted Reference words and physical FILE/token observations remain
-distinct. Qualification is unrun until a complete producing receipt exists.
+distinct. The [completed qualification](../../../../docs/research/results/surface-for-latch/summary.json)
+at Source `4755c3c74` / actual Core build `d849cd99a` passes the full plan below.
 
 The plan has528 process actors: four Source emissions/maps across inline/shared
 and run/early,14 scripted providers,38 reversible import-only projections of
@@ -39,8 +40,10 @@ exit. Use a fresh canonical ignored output with an existing parent. The adapter
 intake rechecks65 historical commands/34 observations and original argv basis;
 this machine-bound replay must use matching tool path spellings. A mismatch
 requires deliberate adapter/build review or a newly qualified prerequisite,
-never relabeling old tool provenance. Actual current Core is the reviewed d849
-build; old a603 installed inode equality is not required.
+never relabeling old tool provenance. This historical producer deliberately pins
+the reviewed d849 build; it does not admit newly installed Core tools by label.
+Old a603 installed inode equality is not required. Later Core integration has
+its own source/build pins and checks.
 
 Nine pure plan/ABI/codec/projection/authority/constructor controls pass normally
 and with optimized Python. They read fixed Git sources, then prohibit actor

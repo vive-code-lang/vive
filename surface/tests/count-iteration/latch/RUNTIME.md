@@ -3,7 +3,8 @@
 `runtime.py` checks the frozen finite scalar/writeback corpus against the real
 Surface, Core, Reference and native C paths. Six pure planning/codec checks pass
 normally and with optimized Python; they launch no language target. Runtime
-qualification remains unrun until a producing receipt says otherwise.
+qualification now passes at the [recorded original pins](../../../../docs/research/results/surface-for-latch/summary.json):
+guarded Source `c95bbff53`, candidate `7f86a3e42`, actual Core build `d849cd99a`.
 
 The immutable fixture revision is
 `352bc8e73f4b534e47fd8f2cbcdb916f50dc438b`. It preserves the 24 scalar and one
@@ -71,7 +72,8 @@ does not prove which instructions an optimizer retained or removed.
 The pure checks cover exact grouping/counts, actual ABI utility drift rejection,
 independent API drift rejection, false-output sentinel sensitivity, explicit
 Reference Fault sensitivity and exact retirement reuse. They import no compiler
-and launch no processes. Runtime qualification remains unrun. No generic range
+and launch no processes. Both actual campaigns complete the plan above; the
+historically pinned producer does not accept a newer Core build by label. No generic range
 certificate, native theorem, final MAX32 latch execution, speed, size, source-token
 or whole-agent result follows from this finite corpus.
 
