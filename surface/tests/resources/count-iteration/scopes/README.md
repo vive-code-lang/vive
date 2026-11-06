@@ -2,8 +2,9 @@
 
 This packet freezes the R2 composition of existing normal `using keep`/`replace`
 scopes with bounded count loops before implementation. The development candidate
-now passes Source regressions; fresh Core, Reference/native and normal-tool gates
-remain pending. The [matrix](matrix.json) keeps its immutable authoring-time
+now passes Source regressions and the 322-actor Core admission gate;
+[Reference/native behavior](RUNTIME.md) and normal-tool gates remain pending.
+The [matrix](matrix.json) keeps its immutable authoring-time
 execution flags; producing receipts record later execution separately. See the [active plan](../../../../PLAN.md).
 
 The independent author did not inspect the compiler. A separate implementation
@@ -52,7 +53,8 @@ dependent/async duties, imported/public owners and count-tail sharing separate.
 
 ## Prerequisites and qualification
 
-The [provider fixtures](providers/README.md) are authored and unrun. Reader
+The [provider fixtures](providers/README.md) pass separate checked admission and
+raw-leaf prerequisites; these do not execute the Surface application. Reader
 controls retain the exact original provider and qualified
 `cost-close-payload-v1` raw-leaf semantics. Lease requires its matching checked
 provider and separate direct raw-leaf/transport qualification; it is not a
