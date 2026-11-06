@@ -1,0 +1,965 @@
+{
+  "format": "surface-byte-record-client-contract-v1",
+  "status": "independent-literals-before-client-implementation-unrun",
+  "classification": "informed-development-cohort-not-blind-holdouts",
+  "oracle_basis": "Manual arithmetic, byte positions and fixed policy; no program, compiler or runtime output used.",
+  "profile": "standalone-normal-readonly-bytes-existing-while",
+  "domains": {
+    "Count": [
+      0,
+      4
+    ],
+    "Pos": [
+      0,
+      16
+    ],
+    "Byte": [
+      0,
+      255
+    ],
+    "Total": [
+      0,
+      511
+    ],
+    "Code": [
+      0,
+      2
+    ]
+  },
+  "entries": {
+    "run": {
+      "parameters": [
+        "view input:Bytes",
+        "records:Count"
+      ],
+      "word_inputs": [
+        "records"
+      ],
+      "result": "Summary"
+    },
+    "probe": {
+      "parameters": [
+        "view input:Bytes",
+        "first:Pos",
+        "last:Pos"
+      ],
+      "word_inputs": [
+        "first",
+        "last"
+      ],
+      "result": "Summary",
+      "classification": "diagnostic-field-window-control"
+    }
+  },
+  "sums": {
+    "Summary": [
+      [
+        "Err",
+        [
+          "Code"
+        ]
+      ],
+      [
+        "Ok",
+        [
+          "Count",
+          "Total"
+        ]
+      ]
+    ],
+    "Field": [
+      [
+        "Err",
+        []
+      ],
+      [
+        "Ok",
+        [
+          "Byte"
+        ]
+      ]
+    ],
+    "Extent": [
+      [
+        "Err",
+        []
+      ],
+      [
+        "Ok",
+        [
+          "Pos"
+        ]
+      ]
+    ],
+    "Record": [
+      [
+        "Err",
+        [
+          "Code"
+        ]
+      ],
+      [
+        "Skip",
+        []
+      ],
+      [
+        "Take",
+        [
+          "Byte"
+        ]
+      ]
+    ]
+  },
+  "policy": {
+    "record_width": 2,
+    "accept_tag": 1,
+    "skip_tag": 0,
+    "skip_value_must_not_be_read": true,
+    "unknown_tag": "Err(1), no value or subsequent record read",
+    "length": "read_size selected Pos guard, then require actual length == 2*records; mismatch Err(0) before field calls",
+    "ordinary_read_or_size_refusal": "Err(2)",
+    "take_update_order": [
+      "guard Total(total + Total(value))",
+      "increment accepted",
+      "increment index"
+    ],
+    "skip_update_order": [
+      "increment index",
+      "continue"
+    ],
+    "zero_trip": "size read and exact-length policy still execute; no field calls"
+  },
+  "providers": {
+    "values": {
+      "classification": "unchanged-existing-helper-provider",
+      "path": "surface/tests/libraries/borrowed-bytes/helpers/provider.vive",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n"
+    },
+    "fault-on-255": {
+      "classification": "test-only-causal-skipped-value-control-unrun",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  eq value 255 -> interrupted selected\ninterrupted:\n  fault\nselected:\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n",
+      "fault_site": {
+        "source_procedure": "read_first",
+        "line": 5
+      },
+      "required_leaf_calibration": "Direct read_first on one-byte ff must Fault at this anchor (native false/no-publication only); calibrate before treating B04 as a causal witness. This is a provider prerequisite, not an added client history."
+    },
+    "read-refuses": {
+      "classification": "test-only-ordinary-provider-refusal-unrun",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  return err\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n"
+    },
+    "word-256": {
+      "classification": "test-only-selected-payload-guard-control-unrun",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  set value 256\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n"
+    },
+    "read-faults": {
+      "classification": "test-only-explicit-Core-Fault-control-unrun",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  fault\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n",
+      "fault_site": {
+        "source_procedure": "read_first",
+        "line": 2
+      }
+    }
+  },
+  "observation_contract": {
+    "output_words": 3,
+    "Err": "[0,code,0] with ok=true",
+    "Ok": "[1,accepted,total] with ok=true",
+    "no_publication": "ok=false, words=[], all three output sentinels unchanged",
+    "output_sentinels": [
+      18446744073709551615,
+      18446744073709551614,
+      18446744073709551613
+    ],
+    "all_rows": {
+      "unchanged_memory": true,
+      "allocations": 0,
+      "owners_created": 0,
+      "owners_released": [],
+      "elements_held": 0,
+      "native_trace": []
+    },
+    "calls": "Required manual semantic leaf-call sequence; root-relative [origin,extent]. Not an observed trace provided by the existing pure-provider codec.",
+    "fault": "Reference requires null except B16's provider source anchor. Native Boolean transport checks publication only and cannot distinguish provider Fault from Source trap.",
+    "host": "All cohort rows use valid backing and distinct valid outputs. Invalid host calls are a separate native boundary, not Source-policy Err or Reference histories.",
+    "typed_adapter": "One scalar input for run; two for probe; three distinct outputs. Fixed shim padding must be validated before forwarding."
+  },
+  "cases": [
+    {
+      "id": "B01",
+      "name": "empty-zero-trip",
+      "entry": "run",
+      "provider": "values",
+      "hex": "",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "category": "ordinary-success",
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            0
+          ],
+          "outcome": "Ok",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "name": "zero-count-rejects-nonempty-frame",
+      "entry": "run",
+      "provider": "values",
+      "hex": "0107",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "category": "ordinary-policy-error",
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "B03",
+      "name": "one-accepted-record",
+      "entry": "run",
+      "provider": "values",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "category": "ordinary-success",
+        "ok": true,
+        "words": [
+          1,
+          1,
+          7
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "name": "skip-must-not-read-faulting-value",
+      "entry": "run",
+      "provider": "fault-on-255",
+      "hex": "00ff",
+      "inputs": [
+        1
+      ],
+      "classification": "test-only-causal-control-on-application-skip-path",
+      "expected": {
+        "category": "ordinary-success",
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 0
+        }
+      ],
+      "counterexample": "Calling read_first on value byte 255 would execute the named provider Fault; the expected successful publication would fail."
+    },
+    {
+      "id": "B05",
+      "name": "mixed-records-continue-and-nested-origins",
+      "entry": "run",
+      "provider": "values",
+      "hex": "010a00ff01000114",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "category": "ordinary-success",
+        "ok": true,
+        "words": [
+          1,
+          3,
+          30
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            8
+          ],
+          "outcome": "Ok",
+          "value": 8
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 10
+        },
+        {
+          "op": "read_first",
+          "view": [
+            2,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 0
+        },
+        {
+          "op": "read_first",
+          "view": [
+            4,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            5,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 0
+        },
+        {
+          "op": "read_first",
+          "view": [
+            6,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            7,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "B06",
+      "name": "maximum-count-all-accepted",
+      "entry": "run",
+      "provider": "values",
+      "hex": "0100010101c801fe",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "category": "ordinary-success",
+        "ok": true,
+        "words": [
+          1,
+          4,
+          455
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            8
+          ],
+          "outcome": "Ok",
+          "value": 8
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 0
+        },
+        {
+          "op": "read_first",
+          "view": [
+            2,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            3,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            4,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            5,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 200
+        },
+        {
+          "op": "read_first",
+          "view": [
+            6,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            7,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 254
+        }
+      ]
+    },
+    {
+      "id": "B07",
+      "name": "unknown-first-tag-stops-before-value",
+      "entry": "run",
+      "provider": "values",
+      "hex": "02ff0107",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "category": "ordinary-policy-error",
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            4
+          ],
+          "outcome": "Ok",
+          "value": 4
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "B08",
+      "name": "late-unknown-tag-discards-partial-summary",
+      "entry": "run",
+      "provider": "values",
+      "hex": "010700ff09ff0103",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "category": "ordinary-policy-error",
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            8
+          ],
+          "outcome": "Ok",
+          "value": 8
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 7
+        },
+        {
+          "op": "read_first",
+          "view": [
+            2,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 0
+        },
+        {
+          "op": "read_first",
+          "view": [
+            4,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 9
+        }
+      ]
+    },
+    {
+      "id": "B09",
+      "name": "short-frame-is-ordinary-length-error",
+      "entry": "run",
+      "provider": "values",
+      "hex": "010700",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "category": "ordinary-policy-error",
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            3
+          ],
+          "outcome": "Ok",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "B10",
+      "name": "extra-suffix-is-ordinary-length-error",
+      "entry": "run",
+      "provider": "values",
+      "hex": "010700ff00",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "category": "ordinary-policy-error",
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            5
+          ],
+          "outcome": "Ok",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "B11",
+      "name": "checked-total-trap-stops-before-fourth-record",
+      "entry": "run",
+      "provider": "values",
+      "hex": "01c801c801c80101",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "category": "SourceTrap-checked-total",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            8
+          ],
+          "outcome": "Ok",
+          "value": 8
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 200
+        },
+        {
+          "op": "read_first",
+          "view": [
+            2,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            3,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 200
+        },
+        {
+          "op": "read_first",
+          "view": [
+            4,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            5,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 200
+        }
+      ],
+      "manual_arithmetic": "200+200=400 is valid; 400+200=600 exceeds Total maximum511. No partial outputs."
+    },
+    {
+      "id": "B12",
+      "name": "valid-root-truncated-dynamic-window",
+      "entry": "probe",
+      "provider": "values",
+      "hex": "9901",
+      "inputs": [
+        1,
+        3
+      ],
+      "classification": "diagnostic-window-control",
+      "expected": {
+        "category": "SourceTrap-window-preflight",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [],
+      "manual_bounds": "Positions1,3 are valid Pos values, but last3 exceeds physical root extent2; no field/provider entry."
+    },
+    {
+      "id": "B13",
+      "name": "valid-empty-window-is-ordinary-read-refusal",
+      "entry": "probe",
+      "provider": "values",
+      "hex": "0107",
+      "inputs": [
+        1,
+        1
+      ],
+      "classification": "diagnostic-window-control",
+      "expected": {
+        "category": "ordinary-provider-refusal-mapped-to-error",
+        "ok": true,
+        "words": [
+          0,
+          2,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            0
+          ],
+          "outcome": "Err"
+        }
+      ]
+    },
+    {
+      "id": "B14",
+      "name": "nonempty-tag-provider-refuses-ordinarily",
+      "entry": "run",
+      "provider": "read-refuses",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "classification": "test-only-provider-refusal-control",
+      "expected": {
+        "category": "ordinary-provider-refusal-mapped-to-error",
+        "ok": true,
+        "words": [
+          0,
+          2,
+          0
+        ],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Err"
+        }
+      ]
+    },
+    {
+      "id": "B15",
+      "name": "selected-word256-traps-before-tag-policy",
+      "entry": "run",
+      "provider": "word-256",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "classification": "test-only-malformed-provider-payload-control",
+      "expected": {
+        "category": "SourceTrap-selected-payload",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 256
+        }
+      ]
+    },
+    {
+      "id": "B16",
+      "name": "provider-Core-Fault-not-ordinary-refusal",
+      "entry": "run",
+      "provider": "read-faults",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "classification": "test-only-explicit-Core-Fault-control",
+      "expected": {
+        "category": "CoreFault",
+        "ok": false,
+        "words": [],
+        "fault": {
+          "source_procedure": "read_first",
+          "line": 2
+        }
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Fault"
+        }
+      ],
+      "native_limit": "Require only false/no-publication, unchanged input and sentinels; native Boolean ABI cannot attest the Reference Fault anchor."
+    }
+  ],
+  "refusal_and_host_boundaries": {
+    "source": "Existing read-only rules refuse resource mixing, multiple or mutable roots, view locals/returns/storage. Existing for with builtin Bytes remains S_VIEW; use while, no feature prerequisite.",
+    "host": "Native host validation and valid backing are separate from this 16-history application/diagnostic cohort. Nonempty null input, null/misaligned/overlapping output slots and output overlap with nonempty input must refuse without publication, not return policy Err0. Accessible backing is a caller obligation; no arbitrary dangling-pointer recovery claim. A signal or timeout fails qualification.",
+    "source_entry": "Count5 or Pos17 is an entry-domain Source trap before body/provider calls, not ordinary client Err; these neighbors are contract metadata, not additional claimed observations.",
+    "scope": "No declared static Core nominal/refinement parity, call-trace instrumentation, new native proof, performance/token ratio, public facts authority or general borrowed/resource admission."
+  }
+}
