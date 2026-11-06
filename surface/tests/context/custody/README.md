@@ -38,3 +38,14 @@ revision/budget/format/edit stages are not implemented by the internal collector
 Every future successful tool response must still say `core_admission: not-run`
 unless a separately bound generated client artifact was actually admitted.
 See the [active resource/context plan](../../../authoring/resources/scope-and-context.md).
+
+The authored-site index is an internal prototype. Six Source-only test groups
+check literal ordinals/spans, reordered checked containers, lexical shadows,
+count preheaders, tree aliases and invalid selections normally and under
+optimized Python. Its input must already have complete normal admission.
+The tests use explicit synthetic Reader metadata; they run no Core query.
+
+Both language references were reviewed against VC-004, VC-018 and VC-019.
+This internal observation work changes no grammar, admission permission,
+custody semantics, ABI, public context response or revision definition. Core's
+companion remains compatible; no contract revision or Core source lock changes.
