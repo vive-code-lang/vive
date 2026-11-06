@@ -1,0 +1,64 @@
+{
+  "format": "surface-count-scopes-source-tools-summary-1",
+  "status": "passed-bounded-source-tools-and-one-informed-edited-client",
+  "actual_core_tools_built_from": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+  "case_revision": "04f3077d68cb5eb9a338ff9708de632667b47701",
+  "tools": {
+    "source_revision": "8d9a7d886b7e220a8b5c7ced5d141c1891f4cf45",
+    "actors": 90,
+    "query_engines": ["interpreted", "compiled"],
+    "compiled_replace_canary": true,
+    "refusals": 26,
+    "first_failure": null,
+    "runtime_observations": 0,
+    "foreign_grants_executed": 0,
+    "receipt": "source-tools/r2-normal-tools-01/report.json",
+    "checks": [
+      "Exact full/selected Result2 APIs and fingerprints remain unchanged by private body and provider-comment edits.",
+      "Authored contexts retain selected bodies, signatures, callable/type closure and Source-only revisions; auto uses the documented UTF8-size choice.",
+      "Provider-bound edit tokens reject stale body, outside-body Source, provider-byte and canonical provider-selection changes.",
+      "Unsafe index/owner edits preserve Source identity, bytes, mode and workspace inventory; invalid-copy emission publishes neither Core nor map.",
+      "Matched unused-helper, public-resource, retained-error finalizer and pending-operation boundaries remain refused. Exit-zero failed recovery inspection is not admission."
+    ]
+  },
+  "edited_client": {
+    "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127",
+    "classification": "One informed changed program, separate from original34 and additive5.",
+    "edit": "Replace only the frozen worker scan body with { return Ok(7); }.",
+    "actors": 44,
+    "informed_histories": 1,
+    "fresh_source_products": 2,
+    "reference_observations": 2,
+    "native_observations": 6,
+    "native_profiles": ["O0", "O2", "fatal ASan+UBSan"],
+    "grant_denials": 6,
+    "binaries_retired": 6,
+    "remaining_outputs": 0,
+    "allocated_bytes_reclaimed": 4304896,
+    "first_failure": null,
+    "receipt": "source-tools/r2-edited-Ok7-01/report.json",
+    "checks": [
+      "The full saved primary runtime/prerequisite audit is the first actor; both successful tool handoffs match the frozen worker plus exact edit and original Reader provider.",
+      "Fresh APIs, Core/source closure, style-specific input metadata, typed C Result2 ABI, selected payload guards and source-map origins are checked.",
+      "Actual result is Ok7 with no read, one physical FILE/token acquisition and finalization, exact open/close order and raw sentinels/padding.",
+      "Only the new declaring provider grants native export; missing, Source and importing-client grants are denied."
+    ]
+  },
+  "pure_controls": {"tool_groups": 5, "edited_groups": 4, "modes": ["normal Python", "optimized Python"]},
+  "evidence": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-count-scopes-tools-20261106.tar.gz",
+    "restore": "python3 scripts/artifacts.py restore count-scopes --from release",
+    "members": 66,
+    "member_bytes": 20239924,
+    "archive_bytes": 1434590,
+    "verification": "Downloaded archive and all member bytes/modes match retained originals. Restored tool-validator checks, finite edited actor/literal/retirement checks and receipt sidecar integrity pass normally and under optimized Python."
+  },
+  "limits": [
+    "Ordinary context binds Source bytes, not compiler/provider behavior; no flow-sensitive custody facts or Core execution are claimed by its replies.",
+    "The tool producer checks the live protocol. Restored checks reuse its pure validators and do not form a fully independent saved-tool or edited-format auditor.",
+    "The live edited follow-through requires original canonical tool artifact locations. Its sidecar digests provide integrity, not source or execution authentication.",
+    "Atomic single-file replacement and fsync do not prove freedom from noncooperating-writer races.",
+    "No general resource or async/SSH connector, native theorem, whole-agent token gate, speed or deployment-size advantage follows."
+  ]
+}

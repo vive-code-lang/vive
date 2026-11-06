@@ -6,8 +6,11 @@ flags record authoring-time status; later receipts record actual execution.
 
 The real tool run at Source `8d9a7d886` / case `04f3077d6` / actual Core build
 `b9856e35b` passes all 90 actors, with 26 refusals and no first failure. It
-executes no Reference/native client or foreign grant. The edited program below
-still requires its own follow-through.
+executes no Reference/native client or foreign grant. The separate edited
+follow-through at Source `da740f611` also passes: two Reference and six native
+observations, six grant denials and six retired binaries.
+[Results and restored evidence](../../../../../../docs/research/results/surface-count-scopes/tools-summary.json)
+keep those producing revisions and scopes distinct.
 
 The planned 90 actors check the original retained-worker source through both
 declaration engines, with one compiled `replace` canary. A valid edit changes
@@ -55,8 +58,8 @@ independently reconstructs the edited Source/provider bytes, then declares 44
 actors: two fresh call-style products, two Reference observations, six native
 O0/O2/fatal-sanitizer observations, six specific grant denials and six safe
 retirements. It uses the existing Result2 ABI and physical observer. The four
-pure controls pass normally and under optimized Python; real execution remains
-pending at this producer checkpoint.
+pure controls pass normally and under optimized Python. The real run passes
+all 44 actors and recovers 4,304,896 allocated bytes after its last consumers.
 
 Run it at a clean producing revision with the original canonical tool handoff:
 
