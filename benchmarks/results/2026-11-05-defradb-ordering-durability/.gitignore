@@ -1,0 +1,23 @@
+# Archived generated evidence. scripts/artifacts.py uses these exact paths.
+# evidence-2026-11-05/defradb-ordering-durability-20261105.tar.gz
+/raw/byte-sum-repeat-m5.json
+/raw/compile-clock.lean
+/raw/compiler-clock.py
+/raw/compiler-m5.json
+/raw/durable-rest-xeon.json
+/raw/export-clock.lean
+/raw/journal-clock.py
+/raw/journal-sync-xeon.json
+/raw/measure.py
+/raw/native-qualification.json
+/raw/ordering-allocations-xeon.json
+/raw/ordering-build.sh
+/raw/ordering-clock.py
+/raw/ordering-direct-m5.json
+/raw/ordering-driver.cpp
+/raw/ordering-heldout.cpp
+/raw/ordering-m5.json
+/raw/ordering-xeon.json
+/raw/runtime-controls-m5.json
+/raw/sync-timer.c
+# end
