@@ -1,0 +1,70 @@
+{
+  "schema": "focused-facts-edit-ordinary-build-approval/1",
+  "contract_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+  "build": {
+    "revision": "c64ce947add3327ca93811ce3d1b2b2ca7a3b13c",
+    "core_tree": "20bfb715553fe4515e49fdbb18fb4878bcaef009",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "targets": [
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174406848,
+        "blob": "8bd5873514a06970ac9a5e2de54659ae4eba8618",
+        "identity": [
+          2096,
+          2408143,
+          174406848,
+          1793998048094851677,
+          1793998048098851677,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37839408,
+        "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+        "identity": [
+          2096,
+          2402778,
+          37839408,
+          1793945512937406364,
+          1793945512941406365,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 172229864,
+        "blob": "73a777197ddcab97ef8507ee118be2cf227f9f58",
+        "identity": [
+          2096,
+          2402371,
+          172229864,
+          1793998043142852547,
+          1793998043150852546,
+          33261
+        ]
+      }
+    ],
+    "report_blob": "2ce2e2311408a04a95f1676d73c3900af0966114"
+  },
+  "current_core_tree": "20bfb715553fe4515e49fdbb18fb4878bcaef009",
+  "review": {
+    "from_runtime_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
+    "reason": "Reviewed8563 host member/layout and length-selected text changes; ordinary Reader declarations and compiler/editor sources remain unchanged. Actual merged build37b and host-view/text,49 snapshot controls per Python mode and complete Reader/edited Source smoke pass. c64 changes only the stale host-text README; its cached coherent build yields the same three ELF objects. Historical runtime/query objects keep their own provenance; no native equivalence theorem.",
+    "build_to_current_paths": []
+  },
+  "trust": "Root independently selects this fixed Git approval outside worker requests. Observed build/source correspondence and actual tool objects, not reproducible-build, source sealing or native correctness proof."
+}
