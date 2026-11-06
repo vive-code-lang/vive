@@ -87,10 +87,23 @@ other profile exclusions stay closed. Original R1, 34 R2 histories, five additiv
 histories and one informed edited program remain separate; no new cost or
 performance result follows.
 
-Next, follow the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
-Freeze independent contracts for an explicit ordinary-exit mapper and separately scoped custody/exit facts for
-real edits. Preserve all causes required by the task, complete parsed-graph
-checking and equally factored Core controls. No new spelling or ratio is promised.
+Continue the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
+The [selected custody-entry prototype](tests/context/custody/README.md) now passes
+its internal Source-only gate: 18 focused groups normally/-O and 1,728 full Python
+tests at `a806eb032`, with independent mutation findings retained. It does not
+publish context facts or an edit token. Before that public step, qualify the
+[actual compiler/query basis](../docs/research/checked-context-provenance.md):
+whole Source/provider/interface capture, controlled loaded code, artifact/build
+correspondence, profile/selection/limits and final freshness. A captured installed
+tool is a separate candidate from a mutable development checkout, not a hidden
+weakening of the same dependency claim. Preserve existing default replies and
+revision definitions; edited-client Core/Reference/native gates precede costs.
+
+The explicit ordinary-exit mapper remains a separate experiment. Preserve Open,
+Read, Cleanup and Both, error zero, consumption before a later mapper trap,
+complete parsed-graph checking and equally factored Core controls. Freeze its
+source alternatives and behavior before implementing syntax. No new spelling,
+source ratio or whole-agent gain is promised.
 Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations

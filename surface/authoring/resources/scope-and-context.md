@@ -108,6 +108,11 @@ before implementation. Its first stage is internal collection after complete
 normal checking; no public facts response or edit guarantee follows from that
 stage alone.
 
+The [internal collector qualification](../../../docs/research/results/surface-custody-context/summary.json)
+now passes at `a806eb032`; it supplies no public facts token. Follow the
+[compiler/query provenance review](../../../docs/research/checked-context-provenance.md)
+before selecting that next execution profile or exposing an edit precondition.
+
 ## Admission before accounting
 
 Freeze the two semantic/tool packets separately before implementation. Both

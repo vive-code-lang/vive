@@ -42,7 +42,9 @@ one local construction fact before considering a general range engine. Two
 Lean 4.19/Init arithmetic lemmas check with empty axiom footprints; the frontend
 premises and native correspondence remain trusted/unproved. Independent scalar,
 real Core writeback and refusal fixtures are frozen before guard changes.
-The compiler still emits its latch guard. Recurrence elimination, wider domains,
+That study preceded the [qualified unit-latch implementation](../docs/research/results/surface-for-latch/summary.json),
+which removes only 35 guards across 32 products under its separate premises.
+Recurrence elimination, wider domains,
 performance and whole-agent acceptance are separate work.
 
 Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult the relevant decision IDs and retrieve only the source sections needed. Keep the original requirement/finding IDs in tests, design changes and measurement reports. Update implementation and evidence status independently; document unrun or unsupported behavior explicitly.
@@ -67,7 +69,8 @@ fork/join work stays behind S5/S6 contracts and complete cost gates. Affine use
 does not replace linear resource or ordered channel-protocol obligations.
 The study extends existing S1/S4/S5/S6 work without a new feature catalogue,
 proof backend, tagged-word ABI or mandatory runtime. Core owns any Core changes;
-the bounded Surface failure-scope behavior gate remains the immediate priority.
+the later bounded Surface failure-scope gate has its
+[separate completed qualification](../docs/research/results/surface-count-scopes/runtime-summary.json).
 
 ## Borrowed bytes and library outcomes
 
@@ -157,3 +160,20 @@ selected-result guards and the distinction between ordinary error and trap.
 Direct projections also need explicit nonescape and stable-backing rules.
 Choose their concrete syntax through independent cases and complete costs;
 these hypotheses authorize no new admission, shorthand or implicit conversion.
+
+## Selected context and executable provenance
+
+The [custody-site packet](tests/context/custody/README.md) freezes independent
+identities/duties before internal collection. The
+[qualification](../docs/research/results/surface-custody-context/summary.json)
+retains the original false-empty stale-model counterexample, corrected guards
+and exact producing pins. Source-only observations do not authenticate provider
+behavior or client Core admission.
+
+The [cross-layer provenance review](../docs/research/checked-context-provenance.md)
+compares verified development sources with captured installed compiler/query
+artifacts. It records why disk hashes alone do not identify loaded Python code,
+why full interface freshness matters, and how a small explicit installation may
+avoid rereading unrelated mutable checkout inputs. Loader/query seals, actual
+edit behavior and complete costs remain unqualified; no public basis or new
+compiler distribution default is selected.
