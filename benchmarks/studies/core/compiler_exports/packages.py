@@ -57,7 +57,7 @@ def run():
                 wall = (time.perf_counter_ns()-start)/1e6
                 records.append(dict(trial=trial, stage=label, wall_ms=wall, driver_ms=row["seconds"]*1000, peak_rss_bytes=rss.peak_bytes(),
                                     admitted=row["checked"], optimized=row["optimized"], objects=row["objects"],
-                                    link=row["linked"], plan=row["plan_rebuilt"]))
+                                    refreshed=row["refreshed_packages"], link=row["linked"], plan=row["plan_rebuilt"]))
                 return out
             plain=build("cold")
             build("noop")
@@ -71,6 +71,11 @@ def run():
             build("public")
             wire.write_text((FIXTURE/"wire/lib.vive").read_text())
             build("restore")
+            checked_source = wire.read_text()
+            wire.write_text(checked_source.replace("bytes.read out data offset u32le ?", "le offset 7 ?\n  set out 0"))
+            build("effects")
+            wire.write_text(checked_source)
+            build("restore-effects")
             thin=build("thin", "--thinlto")
             arms = [("monolithic",mono),("separate",plain),("thin",thin)]
             arms = arms[trial % len(arms):]+arms[:trial % len(arms)]
