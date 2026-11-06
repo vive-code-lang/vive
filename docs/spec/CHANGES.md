@@ -2365,3 +2365,5 @@ Interface review at `ecc7f8a2213162ea53d84553595a6bb1568e8e24`: Review the nativ
 Interface review at `122688c04fb99aa0986a42c044119e5aec325048`: VC-013 concrete Rust bindings may borrow declared members using target-checked offsets and strides; computed getters retain their effects, and Surface syntax, Core outcomes and the public host contract remain compatible.
 
 Interface review at `e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5`: Review VC-013 typed native member loads, layout selection and the common byte-length comparison. Surface syntax and both borrowed result exits keep their existing contracts.
+
+Interface review at `5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e`: Review the slot-effect proof split, word-sized occupancy masks and earlier release of exhausted B-tree iterators. Core admission, the Surface interface and append outcomes retain their existing semantics.
