@@ -9,3 +9,9 @@
 /raw/boundaries/readers-arm64.asm
 /raw/boundaries/samples.json
 # end
+# evidence-2026-11-05/core-private-helpers-m5-20261106.tar.gz
+/raw/private-helpers/linked-arm64.asm
+/raw/private-helpers/native-compile.json
+/raw/private-helpers/products.json
+/raw/private-helpers/samples.json
+# end
