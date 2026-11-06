@@ -1,0 +1,125 @@
+{
+  "schema": "independent-focused-context-edited-programs/1",
+  "status": "proposal-only; all preparations/edits/histories unrun; freeze before implementation feedback",
+  "owner": "Shahzad/EditedBehaviorOracles",
+  "source_review_basis": "5da309725e84725d4262eed78d18fb3e71f026ad",
+  "seed": {"git": "ee961c25208e173ec74c7f1fd39b47f2e7480a44", "path": "surface/tests/context/custody/oracle.json", "blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f", "materialize": "fixtures.client.vive, exactly53 literal lines joined with LF and one final LF"},
+  "source_construction": "Per case independently clone seed; apply prepare replacements to create before. Attempt bad replacements only on disposable before copies or as an unpublished body. Apply after replacements to before. Each replacement checks its exact old line at its one-based line number; never use global substring substitution. All versions retain53 lines/final LF and every other byte. No after-source bytes are obtained from compiler output.",
+  "classification": "Six informed development edit/repair tasks, not blind acceptance; no new facts state or runtime evidence.",
+  "original_histories": {"git": "5802fd4c3cc054ea6265c3473a2c4b8ae74d0192", "path": "surface/tests/context/custody/native-smoke.json", "blob": "368da9f6dd14320287b2373fb847868c798b7b2a", "ids": ["M01-zero-trips-still-close", "M02-shadow-continue-two-reads", "M03-read-zero-close-nine", "M04-read-guard-trap-discards-close-payload"], "reuse": "M01/M02/M03/M04 references mean complete immutable row/controls/answer. A reused stimulus with changed edited answer is explicitly informed-new. No baseline smoke rerun campaign is requested."},
+  "provider": {"git": "7a9aa1b858579e54110695b1252e3bf868365551", "path": "surface/tests/resources/count-iteration/preserved/provider.vive", "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614", "names": ["resource", "data"], "masks": {"open_reader": [false,true,false], "read_reader": [true,true,true], "close_reader": [true,false,false]}, "foreign_grant": "Only exact actual declaring provider path; no inferred grant from Source checking or installed query admission"},
+  "adapters": {"raw_git": "5d082c9142a4f1dfafbf8233c9741bfcb844e050", "path": "surface/authoring/count-resource/adapters.py", "blob": "abbf59d7f8b169b11cfacf3c2c9f61dfd7367221", "profile": "cost-close-payload-v1", "legacy_helper": "surface/tests/resources/count-iteration/reference.py at same raw_git", "physical_observers": ["surface/authoring/count-resource/observer.c", "surface/tests/resources/count-iteration/observer.c"], "transport_git": "d9cefe1b98b08d908433bfe20e99a087be62404a", "transport_path": "surface/tests/resources/count-iteration/scopes/transport/result.c", "transport_blob": "94a05e098292bfd908679dcb59350cf491fa7280", "input_words": 1},
+  "controls_default": {"bytes": [2,3,5], "open_refused": false, "open_code": 0, "read_error_at": 0, "read_code": 0, "close_refused": false, "close_code": 0},
+  "api_literal": {"profile": "scalar-0", "module": "custody_context", "full_domains": {"Count": [0,3], "Byte": [0,63], "Total": [0,255], "Code": [0,63], "Done": [0,0]}, "functions": {"run": {"parameters": [["limit","Count"]], "result": {"Result": ["Total","Code"]}}, "idle": {"parameters": [["limit","Count"]], "result": {"Result": ["Total","Code"]}}}, "selected_run_domain_keys": ["Count","Total","Code"], "private": "relay and Reader binding declarations remain absent from public API", "fingerprint": "Canonical sorted compact JSON SHA256 of public contract; full/selected equality before/after per existing api tool"},
+  "history_convention": "One stimulus per history applies to both Source versions. Merge explicit control_changes into controls_default; where a before_reuse/after_reuse is present, take that original row's exact inputs and controls for both versions. Two reuse pointers in one row must name the same history. both means the exact expectation for before and after. Reuse refers to full original literals, not observed receipts. All changed answers are manually frozen development expectations.",
+  "observer_contract": {
+    "custody_tuple": ["acquisitions", "read_attempts", "close_attempts", "finalizations", "live_after_entry"],
+    "physical_acquired": "live_before_open0/live_after_open1; each read sees1; close sees1 then0; exact opened FILE/native token1 used; final live0.",
+    "physical_refused": "live_before_open0/live_after_open0; no read/close; before/after close=null; exact-file check=false; logical native token=null; final live0.",
+    "reference": "inputs plus ok=true/words[0,value] or[1,error]/fault=null for ordinary return; ok=false/words[]/fault=null for modeled Trap.",
+    "native": "Actual public C bool entry(uint64_t,uint64_t*,uint64_t*), tag then payload. REPORT wrapper publishes [tag,payload,0] only on true; Trap returns false/words[]/outputs_before=outputs_after=[91,92,93]. No Report3 public ABI.",
+    "guard_order": "Validate ordinary selected Done0/Code63, including ignored payloads. Consume close before guards. A preexisting modeled trap invokes separate payload-discarding cleanup exactly once.",
+    "failure": "Observer contract violation, leak/doubleclose, Source/Core rejection, native failure, Core Fault or sanitizer output is not an expected modeled trap."
+  },
+  "identities": {
+    "coordinate_rule": "Zero-based authored ordinals; one-based code-point spans, exclusive end. Offered file is current canonical Source path. Complete Source revision changes on every edit; tuples never authorize reuse alone.",
+    "selection_wire": "kind in this packet is expectation metadata only; offer exactly function/function_span/statement/head_span to the existing worker selection schema",
+    "functions": {"run": {"ordinal": 3, "name_span": [11,5,11,8]}, "relay": {"ordinal": 5, "name_span": [51,1,51,6]}},
+    "bindings": {
+      "run.owner": {"function": "run", "ordinal": 2, "name_span": [16,8,16,9], "name": "h", "type": "Reader", "mode": null},
+      "run.shadow": {"function": "run", "ordinal": 5, "name_span": [20,11,20,12], "name": "h", "type": "Code", "mode": null},
+      "relay.owner": {"function": "relay", "ordinal": 0, "name_span": [51,12,51,13], "name": "h", "type": "Reader", "mode": "edit"}
+    },
+    "run.count": {"function": 3, "function_span": [11,5,11,8], "statement": 3, "head_span": [18,7,18,10], "kind": "for", "entry_requires": ["run.owner"]}
+  },
+  "cases": [
+    {
+      "id": "E01-shadow-scalar-repair", "selected_from": "A04", "entry_to_edit": "run", "prepare": [],
+      "selection_before": {"function": 3, "function_span": [11,5,11,8], "statement": 7, "head_span": [22,11,22,19], "kind": "continue"},
+      "selection_after": {"function": 3, "function_span": [11,5,11,8], "statement": 7, "head_span": [22,11,22,16], "kind": "assign"},
+      "custody_at_selection": {"live": ["run.owner"], "loop": "run.count", "visible_h": "run.shadow", "binding_records": ["run.owner", "run.shadow"]},
+      "bad": {"line": 22, "old": "          continue;", "new": "          closed := close_reader(h); continue;", "expect_code": "S_TYPE", "cause": "Visible h is Code, not the distinct still-live Reader Binding."},
+      "after": [{"line": 22, "old": "          continue;", "new": "          total = total + Total(h) + 1; continue;"}], "intended_admission": "checked",
+      "histories": [
+        {"id": "E01-zero", "before_reuse": "M01-zero-trips-still-close", "after_reuse": "M01-zero-trips-still-close", "classification": "reused original literal on edited Source"},
+        {"id": "E01-one-shadow-iteration", "inputs": [1], "control_changes": {}, "before": {"result": ["Ok",0], "events": ["open:ok","close:ok"], "custody": [1,0,1,1,0]}, "after": {"result": ["Ok",1], "events": ["open:ok","close:ok"], "custody": [1,0,1,1,0]}, "classification": "informed-new"},
+        {"id": "E01-two-reads", "before_reuse": "M02-shadow-continue-two-reads", "after": {"result": ["Ok",6], "events": ["open:ok","read:ok:2","read:ok:3","close:ok"], "custody": [1,2,1,1,0]}, "classification": "original M02 stimulus; edited answer is informed-new"}
+      ]
+    },
+    {
+      "id": "E02-consuming-continue-repair", "selected_from": "A06", "entry_to_edit": "run", "prepare": [],
+      "selection_before": {"function": 3, "function_span": [11,5,11,8], "statement": 12, "head_span": [32,13,32,18], "kind": "assign"},
+      "selection_after": {"function": 3, "function_span": [11,5,11,8], "statement": 12, "head_span": [32,13,32,18], "kind": "assign"},
+      "custody_at_selection": {"live": ["run.owner"], "loop": "run.count", "visible_h": "run.owner"},
+      "bad": {"line": 32, "old": "            total = total + Total(v);", "new": "            closed := close_reader(h); continue;", "expect_code": "S_RESOURCE", "cause": "A continuing count edge must retain the exact Reader; this is outside scalar shadow scope."},
+      "after": [{"line": 32, "old": "            total = total + Total(v);", "new": "            total = total + Total(v); continue;"}], "intended_admission": "checked",
+      "histories": [
+        {"id": "E02-valid-new-continuation", "before_reuse": "M02-shadow-continue-two-reads", "after_reuse": "M02-shadow-continue-two-reads", "classification": "reused original literal; explicit continuation is edited"},
+        {"id": "E02-guard-before-entry", "before_reuse": "M04-read-guard-trap-discards-close-payload", "after_reuse": "M04-read-guard-trap-discards-close-payload", "classification": "reused original control; malformed read never reaches selected statement"}
+      ]
+    },
+    {
+      "id": "E03-keep-read-error-zero", "selected_from": "A05", "entry_to_edit": "run", "prepare": [],
+      "selection_before": {"function": 3, "function_span": [11,5,11,8], "statement": 9, "head_span": [26,13,26,18], "kind": "match"},
+      "selection_after": {"function": 3, "function_span": [11,5,11,8], "statement": 9, "head_span": [26,13,26,18], "kind": "match"},
+      "custody_at_selection": {"live": ["run.owner"], "loop": "run.count", "ordinary_cause": "read e", "close_cause": "close c"},
+      "after": [{"line": 28, "old": "              Err(c) => { return Err(c); }", "new": "              Err(c) => { return Err(e); }"}], "intended_admission": "checked", "policy": "Explicitly keep read cause on ordinary close refusal; not Both/lossless.",
+      "histories": [
+        {"id": "E03-primary-zero-over-close-nine", "before_reuse": "M03-read-zero-close-nine", "after": {"result": ["Err",0], "events": ["open:ok","read:err:0","close:err:9"], "custody": [1,1,1,1,0]}, "classification": "original M03 stimulus; edited answer is informed-new"},
+        {"id": "E03-selected-Done1", "inputs": [2], "control_changes": {"read_error_at": 1, "read_code": 0, "close_code": 1}, "both": {"result": ["Trap"], "events": ["open:ok","read:err:0","close:ok"], "custody": [1,1,1,1,0]}, "classification": "informed-new; selected success payload validates after consuming, no second close"},
+        {"id": "E03-selected-Code64-even-ignored", "inputs": [2], "control_changes": {"read_error_at": 1, "read_code": 0, "close_refused": true, "close_code": 64}, "both": {"result": ["Trap"], "events": ["open:ok","read:err:0","close:err:64"], "custody": [1,1,1,1,0]}, "classification": "informed-new; edited return ignores c but selected ordinary Code payload still validates after consumption"},
+        {"id": "E03-malformed-read-cleanup-discard", "inputs": [2], "control_changes": {"read_error_at": 1, "read_code": 64, "close_refused": true, "close_code": 64}, "both": {"result": ["Trap"], "events": ["open:ok","read:err:64","close:err:64"], "custody": [1,1,1,1,0]}, "classification": "informed-new; read payload traps with owner live, separate cleanup ignores its malformed payload"}
+      ]
+    },
+    {
+      "id": "E04-close-before-narrowing", "selected_from": "A06", "entry_to_edit": "run",
+      "prepare": [{"line": 32, "old": "            total = total + Total(v);", "new": "            checked := Count(v); match close_reader(h) { Ok(_) => { return Ok(Total(checked)); } Err(c) => { return Err(c); } }"}],
+      "selection_before": {"function": 3, "function_span": [11,5,11,8], "statement": 12, "head_span": [32,13,32,20], "kind": "bind"},
+      "selection_after": {"function": 3, "function_span": [11,5,11,8], "statement": 12, "head_span": [32,13,32,18], "kind": "match"},
+      "custody_at_selection": {"live": ["run.owner"], "loop": "run.count", "zero_trip": "outer close remains required", "function_terminal": "close consumes before return/narrowing"},
+      "after": [{"line": 32, "old": "            checked := Count(v); match close_reader(h) { Ok(_) => { return Ok(Total(checked)); } Err(c) => { return Err(c); } }", "new": "            match close_reader(h) { Ok(_) => { checked := Count(v); return Ok(Total(checked)); } Err(c) => { return Err(c); } }"}], "intended_admission": "before and after checked",
+      "histories": [
+        {"id": "E04-zero-trip-fallback", "before_reuse": "M01-zero-trips-still-close", "after_reuse": "M01-zero-trips-still-close", "classification": "reused original literal; terminal body remains unentered"},
+        {"id": "E04-valid-first-value", "inputs": [2], "control_changes": {"bytes": [3]}, "both": {"result": ["Ok",3], "events": ["open:ok","read:ok:3","close:ok"], "custody": [1,1,1,1,0]}, "classification": "informed-new"},
+        {"id": "E04-close-error-precedes-narrowing", "inputs": [2], "control_changes": {"bytes": [4], "close_refused": true, "close_code": 9}, "before": {"result": ["Trap"], "events": ["open:ok","read:ok:4","close:err:9"], "custody": [1,1,1,1,0]}, "after": {"result": ["Err",9], "events": ["open:ok","read:ok:4","close:err:9"], "custody": [1,1,1,1,0]}, "classification": "informed-new discriminating order control; before close is trap cleanup, after close is ordinary"},
+        {"id": "E04-consumed-before-later-trap", "inputs": [2], "control_changes": {"bytes": [4]}, "both": {"result": ["Trap"], "events": ["open:ok","read:ok:4","close:ok"], "custody": [1,1,1,1,0]}, "classification": "informed-new; identical external trace is not a trap-site certificate; after must not close twice"}
+      ]
+    },
+    {
+      "id": "E05-retained-helper-error-zero", "selected_from": "A11", "entry_to_edit": "relay",
+      "prepare": [{"line": 32, "old": "            total = total + Total(v);", "new": "            match relay(h) { Ok(n) => { total = total + n; } Err(e) => { match close_reader(h) { Ok(_) => { return Err(e); } Err(c) => { return Err(c); } } }"}],
+      "selection_before": {"function": 5, "function_span": [51,1,51,6], "statement": 0, "head_span": [52,3,52,9], "kind": "return"},
+      "selection_after": {"function": 5, "function_span": [51,1,51,6], "statement": 0, "head_span": [52,3,52,9], "kind": "return"},
+      "custody_at_selection": {"live": ["relay.owner"], "loop": null, "function_return_requires": ["relay.owner"], "trap_action": "retain-to-caller", "trap_authority": "retained-input"},
+      "bad": {"line": 52, "old": "  return Ok(0);", "new": "  closed := close_reader(h); return Err(0);", "expect_code": "S_RESOURCE", "cause": "The edit-input helper must restore incoming owner on both exits; helper is not the owning caller."},
+      "after": [{"line": 52, "old": "  return Ok(0);", "new": "  return Err(0);"}], "intended_admission": "before and after checked; prepared run actually calls relay",
+      "histories": [
+        {"id": "E05-helper-retains-Err0", "inputs": [2], "control_changes": {}, "before": {"result": ["Ok",0], "events": ["open:ok","read:ok:2","close:ok"], "custody": [1,1,1,1,0]}, "after": {"result": ["Err",0], "events": ["open:ok","read:ok:2","close:ok"], "custody": [1,1,1,1,0]}, "classification": "informed-new; helper has no provider event; owning caller performs the sole close"},
+        {"id": "E05-caller-close-nine", "inputs": [2], "control_changes": {"close_refused": true, "close_code": 9}, "both": {"result": ["Err",9], "events": ["open:ok","read:ok:2","close:err:9"], "custody": [1,1,1,1,0]}, "classification": "informed-new; caller's explicit cleanup branch chooses9 over helper0"},
+        {"id": "E05-guard-before-helper", "before_reuse": "M04-read-guard-trap-discards-close-payload", "after_reuse": "M04-read-guard-trap-discards-close-payload", "classification": "reused original literal; malformed read traps before helper entry"}
+      ]
+    },
+    {
+      "id": "E06-open-refusal-to-zero", "selected_from": "A01", "entry_to_edit": "run", "prepare": [],
+      "selection_before": {"function": 3, "function_span": [11,5,11,8], "statement": 1, "head_span": [14,7,14,13], "kind": "return"},
+      "selection_after": {"function": 3, "function_span": [11,5,11,8], "statement": 1, "head_span": [14,7,14,13], "kind": "return"},
+      "custody_at_selection": {"live": [], "loop": null, "function_return_requires": [], "trap_duty": []},
+      "after": [{"line": 14, "old": "      return Err(e);", "new": "      return Err(0);"}], "intended_admission": "checked", "policy": "Explicit lossy normalization of valid Open error; no owner ever acquired on this path.",
+      "histories": [
+        {"id": "E06-refused-seven", "inputs": [0], "control_changes": {"open_refused": true, "open_code": 7}, "before": {"result": ["Err",7], "events": ["open:err:7"], "custody": [0,0,0,0,0]}, "after": {"result": ["Err",0], "events": ["open:err:7"], "custody": [0,0,0,0,0]}, "classification": "informed-new; zero count does not erase acquisition refusal"},
+        {"id": "E06-refused-zero", "inputs": [0], "control_changes": {"open_refused": true, "open_code": 0}, "both": {"result": ["Err",0], "events": ["open:err:0"], "custody": [0,0,0,0,0]}, "classification": "informed-new; ordinary Err0 publishes true/tag1/payload0, distinct from success/trap/absent owner"},
+        {"id": "E06-malformed-open-before-arm", "inputs": [0], "control_changes": {"open_refused": true, "open_code": 64}, "both": {"result": ["Trap"], "events": ["open:err:64"], "custody": [0,0,0,0,0]}, "classification": "informed-new; ignored e still validates before selected authored arm, no cleanup obligation"}
+      ]
+    }
+  ],
+  "qualification": {
+    "semantics": "Freeze exact before/attempt/after files before first implementation feedback. Rejected attempts publish no bytes/products; accepted body edits must whole-recheck and equal hand-authored after bytes. Keep complete API unchanged, including unused idle/relay dependencies.",
+    "backends": "Fresh inline/shared Source products, actual Core admission/full snapshots, typed Result2 C export and exact provider grants, scripted Reference plus physical native O0/O2/fatal ASanUBSan. Reference fault and native trap are separate observations. No old smoke receipt establishes edited behavior.",
+    "reuse": "Pure current codecs/guarded recorder, raw-leaf-only scripted provider projections and legacy physical observer, original typed transport; do not inherit runtime_smoke.py's historical Core540c setup or execute stale products.",
+    "context": "Existing public context remains signature/body context with Source-only revisions and no flow-sensitive public custody map. Selected internal facts use a fresh fully normal checked source/index and an explicitly selected installed compiler/profile; publication/basis/edit integration remain undecided.",
+    "fair_controls": "Independent equally factored Core edits and both full-source controls, same semantics/guards/ordinary roles/owners/provider. Equally focused Core source/declaration/SSA exit frame and actual callee body. Count teaching/schemas/envelopes/context retrieval/dependencies/failures/repairs/verification/full task cost; no invented ratio.",
+    "open_decisions": ["opt-in fact delivery/basis binding and editor integration", "whole-body editor transport versus statement-local task interface", "direct post-edit index/fact freshness qualification for these prepared bodies", "independent equally focused Core source controls", "prospective complete task/cost trial protocol and fresh coherent current tool/build selection"],
+    "nonclaims": ["blind acceptance", "new grammar/ABI/default", "explicit-instance or B06 facts", "new public basis/edit authority", "native refinement or causal trap-site authentication", "token/performance/whole-agent gain"]
+  },
+  "author_execution": {"imports": false, "queries": false, "tests_or_builds": false, "runtime": false, "shared_edits_or_commits": false}
+}
