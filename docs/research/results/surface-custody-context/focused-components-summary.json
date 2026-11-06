@@ -84,7 +84,7 @@
   },
   "remaining": [
     "Real opt-in delivery controls frozen at806630fe046d8da1bbfe7062134ff39ec0039b33; implementation/approval/composition pending. Ordinary imports and synthetic frames confer no provenance.",
-    "All19 edited histories need actual Source/Core/Reference/native outputs, full Result2 ABI and exact declaring-provider grants. Existing generic ABI helper does not alone check valueInput:true.",
+    "All19 edited histories need actual Source/Core/Reference/native outputs, full Result2 ABI and exact declaring-provider grants. Check style-dependent valueInput metadata: inline Source/direct val Core true; shared Source absent/false. The generic older ABI helper alone does not check that contract.",
     "Core word/ordinary retained-slot checks do not imply all Surface nominal/refinement or exact original-owner replacement guarantees. Preserve these gaps in fair task comparisons.",
     "No public default, context basis, edit authority, minimum2x whole-agent savings, native theorem, speed/size or database-parity result."
   ],

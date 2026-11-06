@@ -129,13 +129,20 @@ Restore the 228-file private `focused-components` asset for exact component/Core
 receipts. Every byte/mode and saved process/source-closure records were checked;
 this is no fresh worker/native replay. Keep current materialized Core inputs and
 the shared 2.0 GiB Lake cache for imminent runtime work. No Cargo ran. The older
-generic Result2 ABI helper does not require `valueInput:true`; supplement that
-check rather than silently weakening scalar snapshot guarantees.
+generic Result2 ABI helper does not check the style-dependent `valueInput`
+contract: inline Source and handwritten `val` Core require true; shared Source
+permits absent/false through its existing contract helper. Supplement that check
+rather than silently weakening scalar snapshot guarantees.
 
-No language/Core implementation, paired compatibility contract or public default
-changes in this checkpoint. Jeff's Native Bindings agent owns the separate
-sealed-query macOS import/platform-test fix; coordinate its landed commit before
-intake and leave those paths alone meanwhile.
+The focused-delivery changes modify no language/Core implementation, paired
+compatibility contract or public default. Jeff's separate Native Bindings update
+at `6eec98375` is now integrated at `82ce5ad56`, preserving both evidence catalog
+groups. It replaces the Rust emitter with native C workers and Rust bindings;
+read the updated Core commands and paired specs before new runtime work.
+The snapshot/sealed-query controls pass all 33 methods per Python mode on Linux
+after intake, and paired static checks pass 789 reviewed sources. The original
+`4dbeef` build remains historical admission evidence; build the integrated Core
+before new runtime qualification. No macOS execution was performed here.
 
 The [component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
 passes on all 44 historical successful replies with both tokenizers, and both

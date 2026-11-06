@@ -35,8 +35,10 @@ The [six-edit packet](tests/context/focused-edits/CONTRACT.md) separately freeze
 nineteen behavior rows before implementation feedback. Qualify real edited
 Source/Core/Reference/native output and equally factored Core controls before
 new edit authority or complete-task accounting. Real delivery and edited runtime
-remain unrun. Check `valueInput:true` explicitly: the older generic ABI helper
-alone does not establish it. Core's nominal/exact-owner static gaps remain visible.
+remain unrun. Check style-dependent `valueInput` metadata explicitly: inline
+Source and handwritten `val` Core inputs require true; shared Source follows its
+existing absent/false convention. The older generic ABI helper alone does not
+establish this distinction. Core's nominal/exact-owner static gaps remain visible.
 
 The [preregistered component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
 counts all 44 historical successful replies with both pinned tokenizers. In the

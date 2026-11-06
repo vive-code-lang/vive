@@ -228,3 +228,15 @@
 /raw/source/ee9b8d0548997666906e6153f24eddff7dbce92e/surface/tools/focused_delivery.py
 /raw/source/efd52ddbbe86c5db87042b5cfce67dc7384fcb52/surface/tools/custody_format.py
 # end
+
+# evidence-2026-11-05/surface-native-binding-intake-20261106.tar.gz
+/raw-intake/normal.stderr
+/raw-intake/normal.stdout
+/raw-intake/optimized.stderr
+/raw-intake/optimized.stdout
+/raw-intake/site-build.stderr
+/raw-intake/site-build.stdout
+/raw-intake/site-check.stderr
+/raw-intake/site-check.stdout
+/raw-intake/source.json
+# end

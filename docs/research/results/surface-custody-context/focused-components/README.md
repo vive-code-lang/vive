@@ -30,6 +30,12 @@ completion, streams from all 54 Core processes, source closures and the first re
 This was not a fresh test/compiler/worker/native replay. Absolute paths in the
 saved receipts describe the producing host, rather than a portable replay setup.
 
+The same restore group separately includes nine files / 19,207 bytes for intake
+of Jeff's native-bindings update at `82ce5ad56`. Both Linux Python modes pass all
+33 snapshot/sealed-query methods; every downloaded intake byte/mode and completion
+record was checked. This adds no integrated Core build, native-client run or
+macOS execution. The static site receipt includes prepared checkpoint documents.
+
 Next qualify [real opt-in delivery](../../../../../surface/tests/context/focused-delivery/REAL.md)
 and the edited Source/Core behaviors. Public defaults, edit authority, complete
 fair task costs and minimum 2× whole-agent savings remain open. Core nominal and

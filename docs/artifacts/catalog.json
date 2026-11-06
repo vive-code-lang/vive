@@ -372,6 +372,14 @@
       "bytes": 968496,
       "source_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
       "source_revision_scope": "Pure protocol and disk-store normal/optimized component controls, preserved first protocol setup/recorder failure, and independent Core edit admission/snapshots with original settle refusal plus corrected runs. No edited runtime or real worker delivery."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-native-binding-intake-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-components",
+      "bytes": 19207,
+      "source_revision": "82ce5ad56be0a9b77e4b85cb1b0a20680cd7487b",
+      "source_revision_scope": "Local integration intake:33 Linux snapshot/sealed-query methods per Python mode; static site checks include prepared resume documentation. No integrated Core/native build."
     }
   ],
   "core-rust-bindings": [
