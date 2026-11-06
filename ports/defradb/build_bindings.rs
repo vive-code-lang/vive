@@ -10,7 +10,7 @@ fn setting(name: &str, target: &str) -> Option<String> {
     None
 }
 
-pub fn compile() {
+pub fn compile(view_flags: &[String]) {
     let target = env::var("TARGET").unwrap();
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let source = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("vive-bindings");
@@ -30,8 +30,8 @@ pub fn compile() {
         let mut compiler = Command::new(&cc);
         if clang { compiler.arg(format!("--target={target}")); }
         let profile = env::var("OPT_LEVEL").unwrap();
-        let status = compiler.args(["-std=c11", "-fPIC", "-fexceptions"])
-            .arg(format!("-O{profile}")).args(flags.split_whitespace()).arg("-I").arg(&source)
+        let status = compiler.args(["-std=c11", "-fPIC", "-fexceptions", "-ffunction-sections"])
+            .arg(format!("-O{profile}")).args(flags.split_whitespace()).args(view_flags).arg("-I").arg(&source)
             .arg("-c").arg(&file).arg("-o").arg(&obj).status().unwrap();
         assert!(status.success(), "compiling {}", file.display());
         ar.arg(obj);

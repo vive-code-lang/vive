@@ -1,17 +1,17 @@
 struct DirectHost<const SHORT: bool>;
-impl<const SHORT: bool> Host for DirectHost<SHORT> {
-    const INLINE_TEXT: bool = SHORT;
-    type Order = OrderBy;
-    type Condition = OrderCondition;
-    type Index = IndexDescription;
-    type IndexField = IndexedField;
-    #[inline(always)] fn order_conditions(x: &OrderBy) -> &[OrderCondition] { &x.conditions }
-    #[inline(always)] fn condition_fields(x: &OrderCondition) -> &[String] { &x.fields }
-    #[inline(always)] fn condition_desc(x: &OrderCondition) -> bool { x.direction == OrderDirection::Desc }
-    #[inline(always)] fn index_fields(x: &IndexDescription) -> &[IndexedField] { &x.fields }
-    #[inline(always)] fn indexfield_name(x: &IndexedField) -> &str { &x.name }
-    #[inline(always)] fn indexfield_desc(x: &IndexedField) -> bool { x.descending }
+macro_rules! host_types {
+    ($module:ident, $short:literal) => {
+        impl $module::Host for DirectHost<$short> {
+            const INLINE_TEXT: bool = $short;
+            type Order = OrderBy;
+            type Condition = OrderCondition;
+            type Index = IndexDescription;
+            type IndexField = IndexedField;
+        }
+    };
 }
+host_types!(plain, false);
+host_types!(short, true);
 
 // Independent optimized Rust control; it never serves as candidate or fallback.
 fn rust_early(order: &OrderBy, index: &IndexDescription) -> u64 {
@@ -24,7 +24,7 @@ fn rust_early(order: &OrderBy, index: &IndexDescription) -> u64 {
     1 + u64::from(polarity)
 }
 fn direct<const SHORT: bool>(order: &OrderBy, index: &IndexDescription) -> u64 {
-    let (ok, value) = evaluate::<DirectHost<SHORT>>(order,index);
+    let (ok, value) = if SHORT { short::evaluate(order, index) } else { plain::evaluate(order, index) };
     assert!(ok);
     value
 }
@@ -66,7 +66,7 @@ fn clock(case: &Case, n: usize, kind: &str, repeats: usize, calls: usize) {
     let (q, index) = (&case.order, &case.index);
     let schema = Schema::new(index);
     let order = schema.order(q);
-    let short = index.fields.iter().all(|f| f.name.len() <= INLINE_TEXT_BYTES);
+    let short = index.fields.iter().all(|f| f.name.len() <= short::INLINE_TEXT_BYTES);
     check(case, code(can_be_ordered_by_index(q, index)));
     for repeat in 0..repeats {
         for offset in 0..6 {

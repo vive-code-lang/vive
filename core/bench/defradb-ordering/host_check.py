@@ -23,14 +23,19 @@ def build_host(core, rust_repo, output, rustc="rustc"):
     helper = source[source.index("pub fn can_be_ordered_by_index("):source.index("/// Equality-fixed scalar fields")]
     prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
     port = HERE.parents[2] / "ports/defradb/index_order_prefix"
-    def emit(file, entry):
-        return subprocess.check_output([core / "tools/rust_host.py", "export", port / file, entry], text=True)
-    module = emit("ordering.vive", "ordering_host")
-    keys = emit("keys.vive", "ordering_keys")
+    libraries = output.parent / "rust-bindings"
+    env = os.environ | {"RUSTC": str(rustc), "VIVE_RUST_LIB_DIR": str(libraries)}
+    def emit(module, file, entry, *options):
+        binding = subprocess.check_output([core / "tools/rust_host.py", "export", port / file, entry, *options],
+                                          env=env, text=True)
+        return f"mod {module} {{\n{binding}\n}}\n"
+    modules = [emit(name, "ordering.vive", "ordering_host", "--host", f"super::DirectHost<{policy}>",
+                    "--members", port / "members.txt") for name, policy in (("plain", "false"), ("short", "true"))]
+    modules.append(emit("keys", "keys.vive", "ordering_keys"))
     program = output.with_suffix(".rs")
-    program.write_text(prelude + module + "\nmod keys {\n" + keys + "\n}\n" + (HERE / "host_harness.rs").read_text())
-    flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1"]
-    subprocess.run([rustc, "-L", "native=" + os.environ.get("VIVE_RUST_LIB_DIR", str(core / ".lake/build/rust-host")), *flags, program, "-o", output], check=True)
+    program.write_text(prelude + "".join(modules) + (HERE / "host_harness.rs").read_text())
+    flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1", "-Clto=off"]
+    subprocess.run([rustc, "-L", libraries, *flags, program, "-o", output], check=True)
     return flags
 
 
