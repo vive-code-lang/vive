@@ -86,17 +86,28 @@ requiring old installed tool inodes. Use the original canonical path basis
 recorded in the summary; a wrong basis refuses. Keep generated products out of
 Git and out of the direct authoring baseline.
 
-Next freeze whole-file accounting for both entries and all twenty original
-histories, common provider/observer source, symmetric semantic sidecars and
-required SDK headers. Report qualification infrastructure separately. No new
-count has run. The fully guarded Core word protocol still has an explicit
-static nominal/refinement/index-checking difference from Surface. This study
-cannot accept the matched-guarantee or held-out whole-agent minimum 2× gate.
+The [frozen complete-source accounting](authoring/count-resource/accounting/RESULTS.md)
+and blind recount agree: Surface root548/549 tokens versus compact Core700/701;
+with the shared provider803/804 versus955/956. Every selected scope misses 2×.
+The client margin C−2S is negative, so repeating these clients cannot meet the
+source threshold. Root/provider/host/sidecar/SDK and qualification ledgers remain
+separate and explicit. All59 source roles and159 secondary origins were checked;
+normal/optimized preflight passes ten controls before tokenizer import.
+The 130-member raw accounting archive is downloaded and byte/mode verified.
+No matched-static-guarantee or whole-agent acceptance is inferred.
 
-Then evaluate general structured-For latch facts while retaining the guard in
-shadow mode. Index identity, captured bound, call snapshots and continuing
-routes must be checked; preserve endpoint/payload/cleanup guards and all existing
-profiles. Accumulator recurrence needs its own proof and cost gate.
+Next qualify the frozen structured-For latch cases against the unchanged guarded
+compiler, then inspect the exact prospective elision. Both scalar Source files
+admit after a preserved fixture-only reserved-helper correction; no behavior
+qualification yet. Two Lean4.19/Init arithmetic lemmas have empty axiom reports,
+but actual slot/call/routing premises and native correspondence remain trusted.
+Keep captured bounds, Binding identities, scalar snapshots, every other guard
+and trap restoration. General accumulation needs its own recurrence argument.
+
+For source efficiency, prioritize larger policy-body composition and necessary
+agent context with distinct tasks and equal Core factoring. Do not rename,
+prune or hide setup to make this diagnostic win. The next measured mechanism
+must preserve ordinary causes, zero errors, custody and trap timing.
 
 Broader resources/SSH, R2, imported owners, owning sums, pending operations,
 host/span mixtures, concurrency, native refinement, performance and complete

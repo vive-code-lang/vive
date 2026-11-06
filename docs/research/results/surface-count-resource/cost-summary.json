@@ -58,7 +58,7 @@
     "original_repository_basis": "/home/shahzad/~~/vive",
     "restore": "python3 scripts/artifacts.py restore count-resource --from release"
   },
-  "source_costs": "not-run; accounting inventory must freeze before tokenization",
+  "source_costs": "Independently recounted; every selected local2x threshold fails. See surface/authoring/count-resource/accounting/results.json.",
   "limits": [
     "Finite guarded-word diagnostic, not matched static nominal/refinement guarantees or minimum2x acceptance.",
     "Scripted Reference and physical native FILE/token evidence are distinct; C/compiler/OS adapters remain trusted.",

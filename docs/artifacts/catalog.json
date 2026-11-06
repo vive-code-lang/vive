@@ -116,6 +116,13 @@
       "directory": "docs/research/results",
       "bytes": 650582,
       "source_revision": "d849cd99a4ea858dd157f01205877370f6e8599e"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-resource-accounting-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 1539738,
+      "source_revision": "e271d4dfe740fa8d1e8f69b334180666f5c2f911"
     }
   ],
   "defradb-ordering-durability": [

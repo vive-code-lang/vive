@@ -63,7 +63,14 @@ now passes 168 Reference and 504 native observations; six admitted wrong
 policies and both actual ABI counterchecks also pass their separate gates.
 The first incomplete cleanup attempt remains separate. Freeze the whole-file
 accounting inventory before counting, charge shared setup symmetrically and
-report SDK and qualification infrastructure separately. Then investigate
+report SDK and qualification infrastructure separately. The
+[frozen count and blind recount](authoring/count-resource/accounting/RESULTS.md)
+now agree:548/549 Surface root tokens versus700/701 compact Core;803/804 versus
+955/956 with the provider. Every selected scope misses2×, and negative C−2S
+means unchanged client reuse cannot repair it. Prioritize larger reductions
+in actual resource/error policy bodies and necessary context over declaration
+or punctuation savings; qualify distinct tasks with equal Core factoring.
+Separately investigate
 general [structured-loop latch facts](tests/count-iteration/latch/RESEARCH.md)
 in shadow mode: retain the guard while
 checking actual index/bound identities, isolated call snapshots and continuing

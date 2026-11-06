@@ -50,6 +50,15 @@ context, with equally factored Core controls and independent behavior checks.
 Passing the inequality still requires real distinct tasks and the complete
 failure-inclusive agent gate; do not multiply one small task into acceptance.
 
+The [complete owner/count diagnostic](authoring/count-resource/accounting/RESULTS.md)
+is independently recounted at548/549 Surface root tokens versus700/701 compact
+Core. With the shared provider,803/804 versus955/956; full observer/semantic
+sidecar/SDK rows dilute the gain further. Its C−2S margin is−396/−397, so no
+unchanged repetition reaches2×. Qualification infrastructure is separately
+disclosed, and the static nominal/refinement difference prevents treating this
+finite guarded-word diagnostic as matched-guarantee acceptance. Keep this
+negative evidence when selecting the next body-composition/context experiment.
+
 ## What Surface should remove
 
 | Repeated work in low-level authoring | Surface design direction | Information that must survive |

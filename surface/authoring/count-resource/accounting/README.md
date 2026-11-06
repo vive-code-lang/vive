@@ -23,8 +23,9 @@ all research labor.
 Before any tokenizer import, the accountant must verify every Git source
 binding and run both public independent readers against restored evidence.
 Receipt identity alone is insufficient. A failed positive/negative reader or
-changed source inventory must stop accounting. The public accountant binds the pre-tokenization freeze; execution and
-independent recount remain pending until their own receipts exist.
+changed source inventory must stop accounting. The public accountant binds that freeze. Execution and a blind independent
+recount now agree; every selected local2x threshold fails. See [RESULTS.md](RESULTS.md)
+and the exact [component ledger](results.json).
 
 The handwritten guarded-word protocol has an explicit static nominal,
 refinement and immutable-index difference from Surface. Semantic sidecars do
