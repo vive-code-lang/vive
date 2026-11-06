@@ -889,7 +889,7 @@
       "limits": "One standalone private ordinary family, existing closed instances and exact custody. No explicit-family scopes, new generics/borrowing/public owners, native theorem or cost/speed/size gain."
     },
     "installed_profile_candidate": {
-      "status": "independent contract drafted and source-reviewed; policy approval and execution still pending",
+      "status": "primary gate qualified in both Python modes; special controls and retention pending",
       "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
       "compiler_members": 34,
       "compiler_bytes": 334924,
@@ -904,7 +904,10 @@
         "stat"
       ],
       "total_members_with_same_helpers_and_new_policy": 38,
-      "authored_instance_limit": "Authored sites independently excludes explicit instances/targets and cannot yet structurally freeze Instance.library. Do not remove those guards or invent a vector facts oracle."
+      "authored_instance_limit": "Authored sites independently excludes explicit instances/targets and cannot yet structurally freeze Instance.library. Do not remove those guards or invent a vector facts oracle.",
+      "checkpoint": "surface/tests/context/installed-refresh/PROGRESS.json",
+      "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+      "primary_source": "6494e23db72c2f7cc274e724eb6345403727a23a"
     }
   },
   "history": {

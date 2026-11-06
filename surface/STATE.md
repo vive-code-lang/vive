@@ -76,10 +76,14 @@ input; it remains a consumer input, not an abandoned duplicate.
 
 Continue #307 and [the focused context plan](authoring/resources/scope-and-context.md).
 The frozen 38-member `80f26bfb8` / `eff28c083` installation remains unchanged.
-It still predates Source file-kind hardening and R3. A new approval must review
-the three changed compiler members and new `errno`/`os`/`stat` imports. Reuse the
-existing eleven independent facts states and qualified loader/query controls;
-do not change old pins to pretend they qualified the new installation.
+It still predates Source file-kind hardening and R3. The separate
+[refresh checkpoint](tests/context/installed-refresh/PROGRESS.json) now freezes
+the new policy/external approval and passes its primary 33 requests in both
+Python modes: the same eleven facts states against two real providers plus
+separate refusal/budget/profile controls. Four approval component methods also
+pass per mode. The new 38-member identity is recorded there; old pins and oracles
+remain unchanged. Special FIFO/pyc/approval-fault/framing and retention gates
+are still pending. Do not treat primary parity as public context approval.
 
 Counted explicit instances do not yet have authored custody correspondence.
 `authored_sites` separately rejects `checked.core_instances` and authored

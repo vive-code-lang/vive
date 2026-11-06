@@ -1,0 +1,51 @@
+{
+  "schema": "installed-refresh-primary-progress/1",
+  "status": "primary-qualified; special-controls-and-retention-pending",
+  "contract_revision": "a36bd7337cf504500730355e71ad0d234a2e6f88",
+  "policy_revision": "038dd560018f7e9de02fd916b67bdc5c11ac9179",
+  "approval_revision": "63601a853ed65ed45521d780369a0ae8f788be77",
+  "producer_revision": "9d512f819433c0e798ecc391c69c4c21acd275db",
+  "producing_revision": "6494e23db72c2f7cc274e724eb6345403727a23a",
+  "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
+  "captured_members": 38,
+  "captured_source_bytes": 369899,
+  "separate_bootstrap_bytes": 9766,
+  "modes": {
+    "normal": {
+      "requests": 33,
+      "original_positive_requests": 22,
+      "ordinary_controls": 11,
+      "positive_queries_worker_reported": 44,
+      "max_complete_stdout_bytes": 10362,
+      "bundle_blob": "59004002da5416b89ed5e786d1ffb0518d086788",
+      "bundle_bytes": 496555
+    },
+    "optimized": {
+      "requests": 33,
+      "original_positive_requests": 22,
+      "ordinary_controls": 11,
+      "positive_queries_worker_reported": 44,
+      "max_complete_stdout_bytes": 10410,
+      "bundle_blob": "59004002da5416b89ed5e786d1ffb0518d086788",
+      "bundle_bytes": 496555
+    }
+  },
+  "first_failure": {
+    "revision": "b636c3c021b61c13c2441b0e6fb563df6986198f",
+    "phase": "setup before any worker/query",
+    "cause": "JSON comparison helper received a tuple containing raw bytes. Corrected by comparing the object ID and bytes separately; no oracle or policy change."
+  },
+  "approval_controls": "Four component methods pass in normal/optimized Python, including eight malformed/old-profile neighbors and capture without importing members. Pure old/new tuple control confirms the correction.",
+  "pending": [
+    "captured initial and late FIFO controls",
+    "valid stale-pyc versus ordinary sentinel and unchanged old installation",
+    "old member substitutions, policy self-approval and late loader identity",
+    "actual short/long complete-reply framing",
+    "verified private release retention and independent downloaded reader"
+  ],
+  "limits": [
+    "No public facts default, basis or edit authority.",
+    "Explicit vector Source checks but authored indexing remains unavailable/profile; no new facts state or Instance.library structural freeze.",
+    "Historical Core artifact/build correspondence and launcher/Python/stdlib remain trusted. No provider operations, generated client admission/runtime, native theorem or token/cost gain."
+  ]
+}
