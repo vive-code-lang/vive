@@ -1,0 +1,40 @@
+# One selected custody boundary
+
+This frozen [source and oracle](oracle.json) precedes collector implementation.
+It specifies one exact authored statement entry: live owner identities, the
+function's return obligation and the nearest loop's continuing obligation.
+An active owner-free loop differs from no loop. Same-name scalar shadows differ
+from the live owner. A retained helper must return its input to its caller;
+it does not own the caller's modeled-trap finalization authority.
+
+The independent packet contains 11 accepted, six refused, eight stale, four
+budget, one ambiguous-origin and five corruption scenarios. Its 53 source lines
+and token spans were checked directly before implementation. These are proposed
+expectations, not passing tool, Core or runtime observations. A consumed-close
+arm entry does not denote a point before the implicit selected payload check.
+
+The staged work is deliberately narrow:
+
+1. Map authored function/Binding/statement ordinals and token spans to actual
+   checked identities. Never use display names or Python object IDs externally.
+2. Collect one entry during a complete final ordinary custody walk. Require
+   normal type/custody admission; discard partial collection on failure. The
+   private scope planner's prospective failure callback cannot certify facts.
+3. Freeze a separate compiler/provider/profile/query-bound `custody_basis`,
+   limits and the opt-in context envelope before publishing a public tool reply.
+   Existing Source-only and provider-edit revisions keep their meanings.
+4. Check actual edits through Core, Reference and native execution before
+   accounting. Give Core equally focused source/SSA context and charge teaching,
+   all replies, failures, repairs and provider/compiler binding work.
+
+Generated scope expansion can reuse one authored origin for several states.
+Refuse an ambiguous selection rather than choosing its first generated event.
+Full-graph validation includes unused bodies. Keep acquisition refusal, retained
+read errors, consumed close errors, error zero and helper duties distinct.
+Unsupported pending/SSH/async and broader resource profiles remain explicit.
+
+No CLI spelling, new syntax or production contract is frozen. The public
+revision/budget/format/edit stages are not implemented by the internal collector.
+Every future successful tool response must still say `core_admission: not-run`
+unless a separately bound generated client artifact was actually admitted.
+See the [active resource/context plan](../../../authoring/resources/scope-and-context.md).

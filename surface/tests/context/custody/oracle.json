@@ -1,0 +1,830 @@
+{
+  "schema": "proposed-custody-site-oracle-v1",
+  "status": "independent-proposed-contract-not-executed",
+  "source_review_basis": "1ed3fcc455f528864e430fe6a510d45efc4efc2c",
+  "identity_scheme": "PROPOSAL.md: zero-based authored ordinals; one-based code-point token spans, exclusive end",
+  "revision_symbols": "basis-A/source-A/provider-A/compiler-A are equality labels, not produced Git identities",
+  "provider": {
+    "git": "1ed3fcc455f528864e430fe6a510d45efc4efc2c",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "execution": "not-run"
+  },
+  "fixtures": {
+    "client.vive": [
+      "module custody_context;",
+      "domain Count = 0..3;",
+      "domain Byte = 0..63;",
+      "domain Total = 0..255;",
+      "domain Code = 0..63;",
+      "domain Done = 0..0;",
+      "resource Reader using close_reader;",
+      "open_reader() -> Result[Reader,Code];",
+      "read_reader(edit reader:Reader) -> Result[Byte,Code];",
+      "close_reader(take reader:Reader) -> Result[Done,Code];",
+      "pub run(limit:Count) -> Result[Total,Code] {",
+      "  match open_reader() {",
+      "    Err(e) => {",
+      "      return Err(e);",
+      "    }",
+      "    Ok(h) => {",
+      "      total:Total := 0;",
+      "      for i in 0..limit {",
+      "        if i == 0 {",
+      "          h:Code := 0;",
+      "          total = Total(h);",
+      "          continue;",
+      "        }",
+      "        match read_reader(h) {",
+      "          Err(e) => {",
+      "            match close_reader(h) {",
+      "              Ok(_) => { return Err(e); }",
+      "              Err(c) => { return Err(c); }",
+      "            }",
+      "          }",
+      "          Ok(v) => {",
+      "            total = total + Total(v);",
+      "          }",
+      "        }",
+      "      }",
+      "      match close_reader(h) {",
+      "        Ok(_) => { return Ok(total); }",
+      "        Err(c) => { return Err(c); }",
+      "      }",
+      "    }",
+      "  }",
+      "}",
+      "pub idle(limit:Count) -> Result[Total,Code] {",
+      "  for i in 0..limit {",
+      "    while false {",
+      "      continue;",
+      "    }",
+      "  }",
+      "  return Ok(0);",
+      "}",
+      "relay(edit h:Reader) -> Result[Total,Code] {",
+      "  return Ok(0);",
+      "}"
+    ]
+  },
+  "fixture_encoding": "Join each line array with LF and add one final LF; no other source edits",
+  "functions": {
+    "run": {
+      "ordinal": 3,
+      "name_span": [
+        11,
+        5,
+        11,
+        8
+      ],
+      "result": "Result[Total,Code]"
+    },
+    "idle": {
+      "ordinal": 4,
+      "name_span": [
+        43,
+        5,
+        43,
+        9
+      ],
+      "result": "Result[Total,Code]"
+    },
+    "relay": {
+      "ordinal": 5,
+      "name_span": [
+        51,
+        1,
+        51,
+        6
+      ],
+      "result": "Result[Total,Code]"
+    }
+  },
+  "bindings": {
+    "run.limit": {
+      "function": "run",
+      "ordinal": 0,
+      "name": "limit",
+      "span": [
+        11,
+        9,
+        11,
+        14
+      ],
+      "type": "Count"
+    },
+    "run.open_error": {
+      "function": "run",
+      "ordinal": 1,
+      "name": "e",
+      "span": [
+        13,
+        9,
+        13,
+        10
+      ],
+      "type": "Code"
+    },
+    "run.owner": {
+      "function": "run",
+      "ordinal": 2,
+      "name": "h",
+      "span": [
+        16,
+        8,
+        16,
+        9
+      ],
+      "type": "Reader",
+      "role": "acquired"
+    },
+    "run.total": {
+      "function": "run",
+      "ordinal": 3,
+      "name": "total",
+      "span": [
+        17,
+        7,
+        17,
+        12
+      ],
+      "type": "Total"
+    },
+    "run.index": {
+      "function": "run",
+      "ordinal": 4,
+      "name": "i",
+      "span": [
+        18,
+        11,
+        18,
+        12
+      ],
+      "type": "Count"
+    },
+    "run.shadow": {
+      "function": "run",
+      "ordinal": 5,
+      "name": "h",
+      "span": [
+        20,
+        11,
+        20,
+        12
+      ],
+      "type": "Code"
+    },
+    "run.read_error": {
+      "function": "run",
+      "ordinal": 6,
+      "name": "e",
+      "span": [
+        25,
+        15,
+        25,
+        16
+      ],
+      "type": "Code"
+    },
+    "run.inner_close_error": {
+      "function": "run",
+      "ordinal": 7,
+      "name": "c",
+      "span": [
+        28,
+        19,
+        28,
+        20
+      ],
+      "type": "Code"
+    },
+    "run.read_value": {
+      "function": "run",
+      "ordinal": 8,
+      "name": "v",
+      "span": [
+        31,
+        14,
+        31,
+        15
+      ],
+      "type": "Byte"
+    },
+    "run.final_close_error": {
+      "function": "run",
+      "ordinal": 9,
+      "name": "c",
+      "span": [
+        38,
+        13,
+        38,
+        14
+      ],
+      "type": "Code"
+    },
+    "idle.limit": {
+      "function": "idle",
+      "ordinal": 0,
+      "name": "limit",
+      "span": [
+        43,
+        10,
+        43,
+        15
+      ],
+      "type": "Count"
+    },
+    "idle.index": {
+      "function": "idle",
+      "ordinal": 1,
+      "name": "i",
+      "span": [
+        44,
+        7,
+        44,
+        8
+      ],
+      "type": "Count"
+    },
+    "relay.owner": {
+      "function": "relay",
+      "ordinal": 0,
+      "name": "h",
+      "span": [
+        51,
+        12,
+        51,
+        13
+      ],
+      "type": "Reader",
+      "role": "edit-input"
+    }
+  },
+  "selections": {
+    "open-err": {
+      "function": "run",
+      "statement": 1,
+      "head_span": [
+        14,
+        7,
+        14,
+        13
+      ]
+    },
+    "open-ok": {
+      "function": "run",
+      "statement": 2,
+      "head_span": [
+        17,
+        7,
+        17,
+        12
+      ]
+    },
+    "count-preheader": {
+      "function": "run",
+      "statement": 3,
+      "head_span": [
+        18,
+        7,
+        18,
+        10
+      ]
+    },
+    "shadow-continue": {
+      "function": "run",
+      "statement": 7,
+      "head_span": [
+        22,
+        11,
+        22,
+        19
+      ]
+    },
+    "read-err-retained": {
+      "function": "run",
+      "statement": 9,
+      "head_span": [
+        26,
+        13,
+        26,
+        18
+      ]
+    },
+    "read-ok-retained": {
+      "function": "run",
+      "statement": 12,
+      "head_span": [
+        32,
+        13,
+        32,
+        18
+      ]
+    },
+    "close-ok-consumed": {
+      "function": "run",
+      "statement": 14,
+      "head_span": [
+        37,
+        20,
+        37,
+        26
+      ]
+    },
+    "close-err-consumed": {
+      "function": "run",
+      "statement": 15,
+      "head_span": [
+        38,
+        21,
+        38,
+        27
+      ]
+    },
+    "idle-preheader": {
+      "function": "idle",
+      "statement": 0,
+      "head_span": [
+        44,
+        3,
+        44,
+        6
+      ]
+    },
+    "idle-while-continue": {
+      "function": "idle",
+      "statement": 2,
+      "head_span": [
+        46,
+        7,
+        46,
+        15
+      ]
+    },
+    "idle-return": {
+      "function": "idle",
+      "statement": 3,
+      "head_span": [
+        49,
+        3,
+        49,
+        9
+      ]
+    },
+    "relay-return": {
+      "function": "relay",
+      "statement": 0,
+      "head_span": [
+        52,
+        3,
+        52,
+        9
+      ]
+    }
+  },
+  "loops": {
+    "run.count": {
+      "function": "run",
+      "statement": 3,
+      "head_span": [
+        18,
+        7,
+        18,
+        10
+      ],
+      "kind": "for",
+      "entry_requires": [
+        "run.owner"
+      ]
+    },
+    "idle.count": {
+      "function": "idle",
+      "statement": 0,
+      "head_span": [
+        44,
+        3,
+        44,
+        6
+      ],
+      "kind": "for",
+      "entry_requires": []
+    },
+    "idle.while": {
+      "function": "idle",
+      "statement": 1,
+      "head_span": [
+        45,
+        5,
+        45,
+        10
+      ],
+      "kind": "while",
+      "entry_requires": []
+    }
+  },
+  "available_defaults": {
+    "status": "available",
+    "core_admission": "not-run",
+    "function_return_requires": [],
+    "loop": null,
+    "not_a_runtime_reachability_claim": true
+  },
+  "accepted": [
+    {
+      "id": "A01",
+      "select": "open-err",
+      "live": [],
+      "loop": null,
+      "custody_origin": "acquire-refusal",
+      "trap_duty": []
+    },
+    {
+      "id": "A02",
+      "select": "open-ok",
+      "live": [
+        "run.owner"
+      ],
+      "loop": null,
+      "custody_origin": "acquire-success",
+      "trap_duty": [
+        {
+          "owner": "run.owner",
+          "action": "close_reader",
+          "authority": "owning-caller"
+        }
+      ]
+    },
+    {
+      "id": "A03",
+      "select": "count-preheader",
+      "live": [
+        "run.owner"
+      ],
+      "loop": null,
+      "must_not_report_active_inner_loop": "run.count"
+    },
+    {
+      "id": "A04",
+      "select": "shadow-continue",
+      "live": [
+        "run.owner"
+      ],
+      "loop": "run.count",
+      "name_resolution": {
+        "h": "run.shadow"
+      },
+      "required_binding_records": [
+        "run.owner",
+        "run.shadow"
+      ],
+      "binding_budget_two_suffices_for_selected_records_only": true
+    },
+    {
+      "id": "A05",
+      "select": "read-err-retained",
+      "live": [
+        "run.owner"
+      ],
+      "loop": "run.count",
+      "custody_origin": "read-reader-retained-Err-including-zero"
+    },
+    {
+      "id": "A06",
+      "select": "read-ok-retained",
+      "live": [
+        "run.owner"
+      ],
+      "loop": "run.count",
+      "custody_origin": "read-reader-retained-Ok"
+    },
+    {
+      "id": "A07",
+      "select": "close-ok-consumed",
+      "live": [],
+      "loop": null,
+      "trap_duty": [],
+      "custody_origin": "close-reader-consumed-Ok-at-authored-arm-entry"
+    },
+    {
+      "id": "A08",
+      "select": "close-err-consumed",
+      "live": [],
+      "loop": null,
+      "trap_duty": [],
+      "custody_origin": "close-reader-consumed-Err-including-zero-at-authored-arm-entry"
+    },
+    {
+      "id": "A09",
+      "select": "idle-while-continue",
+      "live": [],
+      "loop": "idle.while",
+      "must_not_equal": {
+        "loop": null
+      },
+      "not_proven_runtime_reachable": true
+    },
+    {
+      "id": "A10",
+      "select": "idle-return",
+      "live": [],
+      "loop": null,
+      "must_not_equal": {
+        "loop": "idle.while"
+      }
+    },
+    {
+      "id": "A11",
+      "select": "relay-return",
+      "live": [
+        "relay.owner"
+      ],
+      "loop": null,
+      "function_return_requires": [
+        "relay.owner"
+      ],
+      "trap_duty": [
+        {
+          "owner": "relay.owner",
+          "action": "retain-to-caller",
+          "must_not_call": "close_reader"
+        }
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "id": "R01",
+      "mutate": {
+        "fixture": "client.vive",
+        "insert_before_line": 20,
+        "text": "          done := close_reader(h)?;"
+      },
+      "select_old_basis_forbidden": true,
+      "query_after_new_capture": "rejected-normal-check",
+      "expected_code": "S_RESOURCE",
+      "cause": "successful close consumes owner before continue; no prospective failure callback may waive it",
+      "facts_absent": true
+    },
+    {
+      "id": "R02",
+      "provider": "surface/tests/resources/count-iteration/scopes/providers/retained.vive",
+      "mutate": {
+        "all_source_occurrences": [
+          "close_reader",
+          "refuse_close_reader"
+        ]
+      },
+      "query_after_new_capture": "rejected-normal-check",
+      "expected_code": "S_LIBRARY",
+      "cause": "matching Reader take prototype cannot bind provider Err that retains owner",
+      "facts_absent": true
+    },
+    {
+      "id": "R03",
+      "mutate": {
+        "fixture": "client.vive",
+        "replace_line": 49,
+        "text": "  return missing;"
+      },
+      "select": "open-ok",
+      "query_after_new_capture": "rejected-normal-check",
+      "expected_code": "S_NAME",
+      "cause": "unused idle body invalidates whole checked graph",
+      "facts_absent": true
+    },
+    {
+      "id": "R04",
+      "mutate": "request shadow-continue by display names run/h only, omitting exact statement ordinal/head span",
+      "status": "unavailable-selection",
+      "facts_absent": true,
+      "cause": "selection requires exact authored identity; equal spelling insufficient"
+    },
+    {
+      "id": "R05",
+      "mutate": "request a subexpression or synthesized after-state",
+      "status": "unavailable-selection",
+      "facts_absent": true,
+      "cause": "first profile selects only an authored statement entry"
+    },
+    {
+      "id": "R06",
+      "fixture_git": "1ed3fcc455f528864e430fe6a510d45efc4efc2c",
+      "fixture_path": "surface/tests/resources/count-iteration/rejections/sources/unused-pending-declaration/source.vive",
+      "provider_ref": "surface/tests/resources/count-iteration/rejections/cases.json:unused-pending-declaration",
+      "entry": "run",
+      "status": "rejected-profile",
+      "expected_code": "S_OPERATION",
+      "facts_absent": true,
+      "cause": "unused Pending declaration cannot be omitted to produce an ordinary owner-free map; SSH remains separately excluded, without inventing a new SSH fixture"
+    }
+  ],
+  "stale": [
+    {
+      "id": "S01",
+      "change": {
+        "fixture": "client.vive",
+        "replace_line": 52,
+        "text": "  return Ok(1);"
+      },
+      "public_api_unchanged": true,
+      "selected_run_bytes_unchanged": true,
+      "expect": "stale-source",
+      "facts_absent": true,
+      "old_source_revision_must_differ": true
+    },
+    {
+      "id": "S02",
+      "change": "insert blank first line in resolved provider without changing declarations",
+      "public_api_unchanged": true,
+      "old_source_revision_unchanged": true,
+      "old_provider_bound_revision_must_differ": true,
+      "expect": "stale-provider",
+      "facts_absent": true
+    },
+    {
+      "id": "S03",
+      "separate_existing_fixture_family": "surface/tests/editing/provider-snapshot/fixtures/",
+      "client": "client.vive",
+      "provider": "provider.vive",
+      "change": "resolved provider import retargets to a different canonical file with equal bytes; old file still exists",
+      "public_api_unchanged": true,
+      "provider_loader_must_reresolve": true,
+      "expect": "stale-provider-closure",
+      "facts_absent": true
+    },
+    {
+      "id": "S04",
+      "change": "ownership collector or checker dependency bytes change; Source/provider/API unchanged",
+      "old_source_revision_unchanged": true,
+      "old_provider_bound_revision_unchanged": true,
+      "expect": "stale-compiler",
+      "facts_absent": true
+    },
+    {
+      "id": "S05",
+      "change": "SourceProfile or derived facts-profile/expansion option changes",
+      "old_source_revision_unchanged": true,
+      "expect": "stale-profile",
+      "facts_absent": true
+    },
+    {
+      "id": "S06",
+      "change": "selection changes from open-ok to close-err-consumed",
+      "expect": "stale-selection",
+      "facts_absent": true,
+      "old_basis_must_differ": true
+    },
+    {
+      "id": "S07",
+      "change": "Core declaration engine/tool identity changes with identical returned interface",
+      "old_source_revision_unchanged": true,
+      "expect": "stale-query-tool",
+      "facts_absent": true
+    },
+    {
+      "id": "S08",
+      "change": "Source/provider/compiler/profile changes after collection before reply or opt-in edit publication",
+      "expect": "stale-final-recheck",
+      "facts_absent": true,
+      "old_bytes_and_products_preserved_on_failed_edit": true
+    }
+  ],
+  "budgets": [
+    {
+      "id": "B01",
+      "select": "open-ok",
+      "max_binding_records": 0,
+      "expect": "unavailable-budget",
+      "facts_absent": true,
+      "usable_basis_absent": true,
+      "must_not_return_live_empty": true
+    },
+    {
+      "id": "B02",
+      "select": "open-ok",
+      "max_dependency_files": 0,
+      "expect": "unavailable-budget",
+      "facts_absent": true,
+      "usable_basis_absent": true,
+      "must_not_drop_provider_or_compiler": true
+    },
+    {
+      "id": "B03",
+      "select": "open-err",
+      "max_reply_utf8_bytes": 1,
+      "expect": "unavailable-budget",
+      "facts_absent": true,
+      "usable_basis_absent": true,
+      "must_not_truncate": true
+    },
+    {
+      "id": "B04",
+      "select": "shadow-continue",
+      "max_binding_records": 1,
+      "expect": "unavailable-budget",
+      "facts_absent": true,
+      "usable_basis_absent": true,
+      "cause": "exact live owner plus visible same-name scalar require two distinct records"
+    }
+  ],
+  "ambiguous_origin": [
+    {
+      "id": "G01",
+      "fixture_from": "client.vive lines 1..10, then the four listed lines, with LF final newline",
+      "tail_lines": [
+        "pub run() -> Result[Total,Code] {",
+        "  using keep h := open_reader();",
+        "  return Err(0);",
+        "}"
+      ],
+      "select": {
+        "function_ordinal": 3,
+        "function_name_span": [
+          11,
+          5,
+          11,
+          8
+        ],
+        "statement": 1,
+        "head_span": [
+          13,
+          3,
+          13,
+          9
+        ]
+      },
+      "normal_source_expected_valid_unrun": true,
+      "expected_first_profile_status": "unavailable-ambiguous-origin",
+      "cause": "cleanup matches and propagated return share the authored return origin; this first profile has no proven unique boundary correspondence",
+      "facts_absent": true,
+      "must_not_use": [
+        "first-generated-event",
+        "failure_site prospective live tuple",
+        "generated temporary spelling",
+        "object id"
+      ]
+    }
+  ],
+  "corruption_controls": [
+    {
+      "id": "C01",
+      "case": "A04",
+      "alter_saved_facts": "replace live run.owner with scalar run.shadow",
+      "expected": "reject",
+      "cause": "same spelling does not preserve actual Binding custody"
+    },
+    {
+      "id": "C02",
+      "case": "A09",
+      "alter_saved_facts": "replace active owner-free loop with null",
+      "expected": "reject",
+      "cause": "empty loop-entry tuple differs from no enclosing loop"
+    },
+    {
+      "id": "C03",
+      "case": "A11",
+      "alter_saved_facts": "replace retain-to-caller trap action with close_reader",
+      "expected": "reject",
+      "cause": "retained helper has no owning-caller cleanup authority"
+    },
+    {
+      "id": "C04",
+      "case": "G01",
+      "alter_saved_facts": "publish private failure_site tuple as available final normal facts",
+      "expected": "reject",
+      "cause": "prospective acknowledgements cannot certify a public facts boundary"
+    },
+    {
+      "id": "C05",
+      "case": "A02",
+      "alter_saved_facts": "claim core_admission passed from checked provider metadata",
+      "expected": "reject",
+      "cause": "no generated client Core artifact was admitted"
+    }
+  ],
+  "formats": {
+    "all": [
+      "structured",
+      "source",
+      "auto"
+    ],
+    "same_facts_and_basis_required": true,
+    "source_fallback_cannot_hide_invalid_selection": true,
+    "auto_size_counts_complete_reply": true,
+    "ties": "structured",
+    "default_without_request_unchanged": true
+  },
+  "nonclaims": [
+    "Core client admission",
+    "Reference or native behavior",
+    "physical provider identity",
+    "runtime reachability",
+    "numeric loop invariant",
+    "completion or cancellation",
+    "agent success or token saving"
+  ],
+  "review_notes": [
+    "Function/Binding/selection token spans were checked directly against the independently authored53-line text before collector implementation. No checker produced the expected custody states.",
+    "A selected authored statement entry is after any implicit checks required to reach that statement. Consumed-close states do not certify a pre-payload-check boundary or runtime reachability.",
+    "The first implementation stage is an internal final-normal-check collector only. Public facts basis, freshness, budgets, formatting and edit/runtime gates remain separate."
+  ]
+}
