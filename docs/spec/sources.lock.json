@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a932be806c0bb39738e2c25871b08456bf87cef2",
+  "reviewed_commit": "d849cd99a4ea858dd157f01205877370f6e8599e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2362,5 +2362,5 @@
       "path": "core/tests/integration/place_values/copy_elements.vive"
     }
   ],
-  "review_reason": "Reviewed VC-003/005/007 borrowed case exits and loan origins, typed reads, concrete and generic copy/forget obligations, default resident cloning and byte-window bounds in C, safe Rust and Reference. Each projected query group carries an independent proof, including the wide-view controls. Surface keeps its declared host and outcome interfaces."
+  "review_reason": "Reviewed merged affine extent and word-preflight lowering, copied-owner allocation policy and reserved C wrapper symbol; current masks, val, grants and custody remain compatible at d849"
 }

@@ -1,5 +1,31 @@
 # Specification changes
 
+## 0.1-draft.91 - native wrapper namespace and integrated Core review
+
+Contract102 records the runtime namespace tightening introduced by Core's
+copied-owner frame optimization: banked/copied-owner C exports reject
+`vive_allocation_policy`, now a runtime global. A wrapper using that C symbol
+must select another `vive_` name; its Core procedure name need not change.
+The paired references distinguish this native target rule from Surface procedure
+names and foreign-module grants. Two explicit C-host conformance fixtures check
+the reserved rejection and an ordinary accepted spelling.
+
+Reviewed Core `d849cd99a4ea858dd157f01205877370f6e8599e` integrates the affine
+extent, competing-entry, word-preflight and copied-owner runtime changes.
+The ordinary word/view signatures, `val` facts, resource custody, refusal
+publication and Surface grammar stay compatible. Sequential library/tool builds,
+loop-fact units, copied-owner memory/exports and bounds/invalidation controls pass.
+A separate current-Core Surface smoke passes168 native O2 observations over the
+56 frozen histories with12 grant refusals and six retired builds. These are
+selected checks, not a new native-refinement theorem or performance result.
+
+The complete historical source-cost replay remains at Source `5547f9ec7` and
+actual Core build `a60355743`, with763 commands,168 Reference and504 native
+observations. Its first failed retirement prefix and later informed controls
+retain separate receipts; refreshing this interface review does not relabel
+their builds. No source/token count, minimum2x, broad resources/concurrency,
+new owning-host Source connector or deployment parity is inferred.
+
 ## 0.1-draft.90 - synchronous owner custody in count loops
 
 Contract 101 adds S-ITER-002 over the existing count AST and owner connector.
@@ -2193,3 +2219,5 @@ Interface review at `399b925093b9a9c90461153f3d9a88c225d51051`: Reviewed host sc
 
 
 Interface review at `a932be806c0bb39738e2c25871b08456bf87cef2`: Reviewed VC-003/005/007 borrowed case exits and loan origins, typed reads, concrete and generic copy/forget obligations, default resident cloning and byte-window bounds in C, safe Rust and Reference. Each projected query group carries an independent proof, including the wide-view controls. Surface keeps its declared host and outcome interfaces.
+
+Interface review at `d849cd99a4ea858dd157f01205877370f6e8599e`: Reviewed merged affine extent and word-preflight lowering, copied-owner allocation policy and reserved C wrapper symbol; current masks, val, grants and custody remain compatible at d849
