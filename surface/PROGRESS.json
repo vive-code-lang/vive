@@ -47,7 +47,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
+  "reviewed_core_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "S1",
   "milestones": [
@@ -206,15 +206,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.92",
-    "contract_revision": 103,
+    "edition": "0.1-draft.93",
+    "contract_revision": 104,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f",
+    "reviewed_core_revision": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "repository_architecture": "docs/repository-architecture.md",
@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "source-cost-shortfall-confirmed-latch-baseline-next",
-    "summary": "The finite two-export behavior and informed negative gates pass. Whole-file accounting at e271d4dfe and a blind independent recount agree:548/549 Surface root versus700/701 handwritten Core;803/804 versus955/956 with shared provider. Every selected local2x threshold fails, and unchanged repetition cannot repair the negative C-2S margin. Static nominal/refinement differences and complete-agent acceptance remain open. Frozen structured-latch scalar/writeback/refusal cases and Lean arithmetic lemmas prepare a separate compiler optimization; baseline execution is next and all compiler guards remain.",
+    "status": "merged-latch-qualified-r2-contract-freeze-next",
+    "summary": "Original c95/7f86 latch and4755 owner qualifications pass at actual Core d849, with exact35-guard/32-product restriction. Merged b985 Core is freshly rebuilt and passes separate native-host/scalar/owner/helper checks; pairedD93/C104 conformance passes at9151. Complete-source accounting and blind recount still miss every local2x gate. Next freeze existing keep/replace scope composition with count workers, then separately investigate explicit ordinary-exit mapping and revision-bound local custody facts.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,21 +514,21 @@
       "docs/spec/"
     ],
     "next": [
-      "Qualify the frozen structured-latch corpus against the unchanged guarded compiler, preserving first fixture failure/correction. Then review exact before/after artifacts before any local For guard elision; preserve all other guards and cleanup.",
-      "Use the negative source-cost screen to prioritize larger policy-body composition and necessary-context reduction; new candidates need equally factored Core controls and independent behavior before counting. Do not pursue repeated unchanged clients or hidden setup.",
-      "Keep matched-static-guarantee and held-out failure-inclusive model/retrieval/repair costs separate from this finite diagnostic; general resources/SSH, R2, concurrency, native refinement and performance/deployment remain open."
+      "Freeze bounded R2 count/scope behavior, refusal and migration cases before code; preserve current S_SCOPE and forbid scopes/acquisition inside active loops, including unused and zero-trip bodies.",
+      "Implement only reviewed profile/admission/expansion plumbing with complete graph checking and independent Source/Core/Reference/native, API/editor and exact grant gates; no new mapper or count-tail optimization in the admission slice.",
+      "Explore explicit lossless ordinary-exit policies and selected local custody/exit context with equally factored Core controls and failure-inclusive costs; keep all negative source studies and broad resource/SSH/concurrency/native/performance obligations."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "9b2b4f1813f1c0ca9bb6fc479db67e365908129e",
+    "published_checkpoint": "c95bbff53dd53c086b671ac14a8fa9c6f3d8188c",
     "reader_validation": {
-      "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
+      "git_base": "ac2e449799c252c91887713c4c999515fb545c7e",
       "paired_spec_layouts": 16,
-      "guide_layouts": 24,
-      "atlas_pages": 510,
-      "local_links": 90253,
-      "scope": "Chromium paired reader/motion/offline/keyboard flows and four current/recovery/cost/editor guides at light/dark375/768/1440; static paths and selected contrast.",
-      "limits": "Not a complete accessibility or cross-engine audit."
+      "guide_layouts": 18,
+      "atlas_pages": 534,
+      "local_links": 94384,
+      "scope": "Chromium paired reader/motion/offline/keyboard and scope/state/owner guides at light/dark375/768/1440; static links and selected contrast.",
+      "limits": "Not a complete accessibility or cross-engine audit; initial owner title overflow retained separately."
     },
     "manual_Core_control": {
       "candidate_revision": "0f0169443",
@@ -577,12 +577,28 @@
       "whole_agent": "open-unmeasured"
     },
     "latch": {
-      "status": "arithmetic-proved-source-admitted-behavior-unrun-guards-retained",
+      "status": "finite-scalar-owner-and-actual-artifact-gates-passed-at-original-pins",
       "fixtures": "352bc8e73f4b534e47fd8f2cbcdb916f50dc438b",
       "contract": "surface/tests/count-iteration/latch/CONTRACT.md",
       "research": "surface/tests/count-iteration/latch/RESEARCH.md",
-      "proof": "Lean4.19 Init only; both arithmetic lemmas have no axioms; frontend/native connection remains unproved"
-    }
+      "proof": "Lean4.19 Init only; both arithmetic lemmas have no axioms; frontend/native connection remains unproved",
+      "guarded_baseline": "c95bbff53:432actors50Reference150native96retired",
+      "shadow": "32products35classifiedguards/eightcorruptions; independent artifact restriction, not a Core fact proof",
+      "candidate_source": "7f86a3e42769e0eb6e9dce92f98a6186ca4c1285",
+      "owner_source": "4755c3c74da0fdb43fceef2fa39dd4a1fdcc09eb",
+      "actual_Core_build": "d849cd99a4ea858dd157f01205877370f6e8599e",
+      "candidate": "432actors50Reference150native96retired",
+      "owner": "528actors112Reference336native12grantdenials12retired",
+      "actual_artifact_restriction": "32products35guards; otherCorebytes16APIs unchanged",
+      "evidence": "docs/research/results/surface-for-latch/summary.json"
+    },
+    "current_integration": {
+      "source_and_actual_Core_build": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+      "spec_conformance_source": "9151d11b15f1a9ffc45cfa4b414793169262f514",
+      "summary": "docs/research/results/surface-for-latch/integration-summary.json",
+      "limits": "Separate fresh bounded current-Core checks; original full d849 qualifications retain their pins."
+    },
+    "next_design": "surface/authoring/resources/scope-and-context.md"
   },
   "history": {
     "index": "surface/history/README.md",

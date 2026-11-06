@@ -1,5 +1,43 @@
 # Specification changes
 
+## 0.1-draft.93 - integrated unit-latch and native-host contracts
+
+Contract104 records the implemented Surface For lowering and its exact limits.
+A reached strict header, fresh guarded captured bound, immutable induction
+Binding, distinct homes and isolated scalar calls justify only the dedicated
+unit latch's post-increment guard omission. Keep every entry, evaluated endpoint,
+arithmetic/conversion, provider/selected-finalizer guard and trap restoration.
+Copied/shadowed values and while loops gain no range fact. Numeric admission,
+syntax, public masks, grants and custody rules stay unchanged.
+
+Two Lean4.19/Init arithmetic lemmas have empty axiom footprints. They do not
+prove the frontend premises or C/native correspondence. Core remains wrapping
+word arithmetic, with no implementation/ABI change; reviewed Core d849 remains
+applicable. Both references retain all VC/SF/RP IDs and SSH. The generated-line
+budget remains8192; smaller products may avoid that limit. Fixed Reference
+fuel is instruction-sensitive, so arbitrary equal-fuel behavior is not claimed.
+
+Independent fixtures352 precede optimization; the guarded Sourcec95 baseline
+passes432actors,50 Reference and150 native observations with96 retired binaries.
+An independent restriction checker classifies35 guards across32 baseline
+products and rejects eight synthetic incorrect edits. Its synthetic after-text
+is not an optimized compiler result. The actual candidate at7f86 passes432
+actors,50 Reference/150 native observations and exact32-product/35-guard
+restriction. A fresh owner regression at4755 passes528 actors,112 Reference/336
+native observations and12 grant denials. Their actual Core build remainsd849;
+these original local draft92 receipts retain their pins. The combined draft93
+also preserves the published draft92 native host-storage/text contracts below;
+new Core integration has separate qualification. No token, compile-time, native speed or size gain
+is inferred; the separate complete-source diagnostic still misses minimum2x.
+
+Generated Rust host bindings now reserve `INLINE_TEXT`: a record with that
+canonical name uses associated type
+`ViveEsc_73_78_76_73_78_69_95_84_69_88_84`, even without a string comparison.
+Regenerate the binding and update the corresponding Rust implementation.
+Canonical Core names and ordinary field-accessor spellings are unchanged.
+Surface scalar, borrowed-byte and original-object host inputs keep their
+contracts; no Surface syntax or provider-grant change accompanies this migration.
+
 ## 0.1-draft.92 — checked native host storage
 
 Contract 103 records the lifetime of persistent checked slot stores and the caller-owned workspace for private input snapshots. Rust exports can select fixed-size reads for bounded host text. Surface keeps its existing scalar and borrowed export interfaces.
@@ -2229,3 +2267,5 @@ Interface review at `d849cd99a4ea858dd157f01205877370f6e8599e`: Reviewed merged 
 Interface review at `de8a09f8671eff5182afd40a71cf24d6f362dd7f`: Reviewed native checked slot-state custody, stable copied-input workspaces and bounded Rust host text equality. Surface keeps its scalar and borrowed export contracts.
 
 Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the native wrapper namespace together with checked slot-state ownership, disjoint snapshot workspaces and Rust text equality. The Surface export rules remain compatible.
+
+Interface review at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`: Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible

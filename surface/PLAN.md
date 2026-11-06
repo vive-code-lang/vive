@@ -70,12 +70,20 @@ now agree:548/549 Surface root tokens versus700/701 compact Core;803/804 versus
 means unchanged client reuse cannot repair it. Prioritize larger reductions
 in actual resource/error policy bodies and necessary context over declaration
 or punctuation savings; qualify distinct tasks with equal Core factoring.
-Separately investigate
-general [structured-loop latch facts](tests/count-iteration/latch/RESEARCH.md)
-in shadow mode: retain the guard while
-checking actual index/bound identities, isolated call snapshots and continuing
-routes. Accumulator bounds require a separate recurrence argument. No wider
-numeric admission or token/performance acceptance follows.
+The separate [structured-loop latch optimization](../docs/research/results/surface-for-latch/summary.json)
+now passes its original scalar, owner and exact artifact gates: only 35 unit-latch
+guards disappear across 32 products. Every other guard, Binding identity, scalar
+snapshot and trap handler remains. The arithmetic lemmas do not prove the
+frontend/native bridge; accumulator bounds need their own recurrence argument.
+Fresh integration with the incoming native-host ABI has separate build pins.
+No token, performance or size advantage follows from these functional checks.
+
+Next, follow the [resource-policy and focused-context experiments](authoring/resources/scope-and-context.md).
+First freeze count composition with existing keep/replace scopes; retain the
+current rejection until its deliberate bounded R2 migration. Then investigate
+an explicit ordinary-exit mapper and separately scoped custody/exit facts for
+real edits. Preserve all causes required by the task, complete parsed-graph
+checking and equally factored Core controls. No new spelling or ratio is promised.
 Keep public adapters and incoming-word projection policies as
 separate candidates, without assuming tiny declaration savings establish the
 aggregate or whole-agent target. All resource/concurrency/traversal obligations

@@ -125,6 +125,7 @@ test-core-host-integration:
 	cd core && lake build nativeC nativeRust
 	$(PYTHON) core/tests/integration/host_views.py
 	$(PYTHON) core/tests/integration/host_storage/check.py
+	$(PYTHON) core/tests/integration/host_text/check.py
 	$(PYTHON) core/tests/integration/scan_views.py
 	$(PYTHON) core/tests/integration/initialization/check.py
 

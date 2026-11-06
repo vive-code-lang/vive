@@ -1,0 +1,14 @@
+host INLINE_TEXT left:str right:str
+
+proc equal_pair in val pair:INLINE_TEXT result?:word ok = result err =
+  locals left:str right:str
+  field left pair INLINE_TEXT.left
+  field right pair INLINE_TEXT.right
+  str-eq left right -> equal different
+equal:
+  set result 1
+  return ok
+different:
+  set result 0
+  return ok
+end

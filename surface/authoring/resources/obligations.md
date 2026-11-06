@@ -5,6 +5,11 @@ implementation. The modeled-trap contract remains unchanged. Read
 [the resource coverage](../../RESOURCES.md), including SSH, before generalizing
 this synchronous profile to other resource families.
 
+The next [policy and edit-context experiments](scope-and-context.md) first
+compose existing bounded failure scopes with count workers, then investigate
+explicit ordinary-exit mappers and revision-bound custody facts. Their separate
+gates preserve the qualified ordinary-cause and trap distinctions below.
+
 There are two separate problems: retaining every ordinary failure, and generating
 cleanup from the owners actually live on an edge. A wider result does not solve
 custody. A cleanup stack does not make several error payloads representable.

@@ -1,0 +1,73 @@
+{
+  "format": "surface-structured-For-latch-qualification-1",
+  "status": "finite-scalar-owner-and-artifact-qualification-passed-at-recorded-pins",
+  "baseline_source": "c95bbff53dd53c086b671ac14a8fa9c6f3d8188c",
+  "candidate_source": "7f86a3e42769e0eb6e9dce92f98a6186ca4c1285",
+  "owner_source": "4755c3c74da0fdb43fceef2fa39dd4a1fdcc09eb",
+  "actual_Core_tools_built_from": "d849cd99a4ea858dd157f01205877370f6e8599e",
+  "fixture_revision": "352bc8e73f4b534e47fd8f2cbcdb916f50dc438b",
+  "scalar_per_campaign": {
+    "actors": 432,
+    "Source_products": 32,
+    "Source_maps": 32,
+    "Reference": 50,
+    "native": 150,
+    "Source_refusals": 4,
+    "selected_APIs": 16,
+    "retired_binaries": 96,
+    "recovered_allocated_bytes": 66883584
+  },
+  "actual_restriction": {
+    "products": 32,
+    "removed_guards": 35,
+    "other_Core_bytes": "unchanged",
+    "maps": "deleted rows and subsequent Core line renumbering only",
+    "selected_APIs_unchanged": 16,
+    "normal_optimized": "identical independent audit results",
+    "corruption_controls": 8,
+    "native_C_same_after_original_run_path_normalization": 4,
+    "qualification": "Independent delegate read-only audit checks both physical109-file trees, raw streams and frozen literals; Root separately checks actual public comparator."
+  },
+  "owner_regression": {
+    "actors": 528,
+    "original_histories": 20,
+    "informed_histories": 36,
+    "fresh_Source_products": 4,
+    "maps": 4,
+    "reversible_Reference_projections": 38,
+    "Reference": 112,
+    "native": 336,
+    "C_exports": 4,
+    "foreign_grant_denials": 12,
+    "retired_binaries": 12,
+    "recovered_allocated_bytes": 8658944,
+    "manual_Core": 0,
+    "audit": "Root stdlib/Git read-only literal/source/physical-byte/projection/stdout/retirement audit passes normally and under optimized Python; three audit-only development errors retained, no target answer or product changed."
+  },
+  "other_checks": {
+    "Python_tests": 1706,
+    "Python_test_seconds": "300.041",
+    "Python_test_provenance": "Development candidate working tree subsequently committed at7f86; native campaigns retain separate exact Source pins.",
+    "focused_count_tests": 11,
+    "pure_runner_tests": 6,
+    "pure_owner_runner_tests": 9,
+    "arithmetic": "Two Lean4.19/Init lemmas, no axioms; frontend/native connection remains trusted.",
+    "paired_spec": "Local draft92/contract103 conformance:231fixtures23oracles47nativeStorage4Rusthost;16Chromium reader layouts. Incoming published Core draft92 must integrate asdraft93/contract104; do not relabel these original receipts."
+  },
+  "evidence": {
+    "group": "for-latch",
+    "assets": [
+      "surface-for-latch-20261106.tar.gz",
+      "surface-for-latch-owner-20261106.tar.gz"
+    ],
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore for-latch --from release",
+    "source_recovery_bundle": "surface-7f86a3e42.bundle (requires published c95bbff53; byte-verified download)"
+  },
+  "limits": [
+    "Exact trusted-frontend unit-latch optimization only; every other guard and trap restoration remain. No generic Core range/call-write/dominance/native certificate.",
+    "Finite scripted Reference and physical FILE/token evidence are distinct. Broader resources/SSH,R2,pending/async/concurrency retain their own gates.",
+    "No equal arbitrary Reference fuel, compile/runtime performance, final binary/deployment-size or source-token improvement claim.",
+    "The separate owner/count complete-source diagnostic still misses2x; whole-agent and matched-static-guarantee acceptance remain open."
+  ]
+}

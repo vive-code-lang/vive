@@ -545,8 +545,12 @@ class Emitter:
                 # domain (in particular, the singleton domain 0..0 is valid).
                 self.trap = before
                 self.mark(latch)
+                # A reached header gives index < bound <= domain maximum.
+                # The index Binding is immutable, the captured bound is fresh
+                # and unexposed, and scalar calls operate on isolated copies.
+                # This unit step cannot wrap or leave the domain; every other
+                # entry, endpoint, expression and payload guard stays in place.
                 self.emit(f'add {index} {index} 1', token)
-                self.guard(index, kind, token)
                 self.emit(f'jump {header}')
                 self.mark(done)
             elif node.kind in ('break', 'continue'):
