@@ -165,5 +165,14 @@
       "bytes": 961135,
       "source_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f"
     }
+  ],
+  "count-scopes": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-scopes-admission-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 5455292,
+      "source_revision": "b6e01ce1d701299133dc57669adfc98a109111c7"
+    }
   ]
 }

@@ -1,0 +1,79 @@
+{
+  "format": "surface-count-scopes-admission-summary-1",
+  "status": "passed-bounded-admission-with-separate-prerequisites",
+  "core_tools_built_from": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
+  "core_build_targets": ["Vive", "vive", "nativeC", "nativeRust", "nativeOwn", "declarations"],
+  "core_delta_review": "Paired spec documents and pinned host-text regression fixtures; Core implementation unchanged. Actual tools are not relabelled as rebuilt at the producing Surface revision.",
+  "baseline": {
+    "source_revision": "26c395be66d1373c84757e30acc0726af87881c3",
+    "actors": 226,
+    "source_checks": 50,
+    "apis": 50,
+    "emissions": 112,
+    "core_checks": 7,
+    "snapshots": 7,
+    "runtime_attempted": false,
+    "receipt": "admission/r2-admission-baseline-01/report.json"
+  },
+  "candidate": {
+    "source_revision": "b6e01ce1d701299133dc57669adfc98a109111c7",
+    "actors": 322,
+    "source_checks": 50,
+    "apis": 50,
+    "emissions": 112,
+    "core_checks": 55,
+    "snapshots": 55,
+    "newly_eligible_products": 48,
+    "runtime_attempted": false,
+    "receipt": "admission/r2-admission-candidate-01/report.json"
+  },
+  "separate_prerequisites": {
+    "typed_transport": {
+      "source_revision": "d9cefe1b98b08d908433bfe20e99a087be62404a",
+      "actors": 55,
+      "observations": 36,
+      "invalid_padding_refusals": 9,
+      "binaries_retired": 9,
+      "source_or_core_executed": false,
+      "receipt": "admission/r2-transport-01/report.json"
+    },
+    "lease_raw_adapter": {
+      "source_revision": "993cda54ee037bbaecbc3218a420cca9afa21a2e",
+      "actors": 69,
+      "native_observations": 24,
+      "ordinary_reference_observations": 8,
+      "exact_fault_observations": 2,
+      "binaries_retired": 6,
+      "surface_client_executed": false,
+      "receipt": "admission/r2-lease-raw-02/report.json",
+      "first_attempt": "admission/r2-lease-raw-01/report.json",
+      "first_failure": "The custom Fault launcher ignored its declared Core working directory. The corrected receiver preserves that directory; no expected behavior changed."
+    }
+  },
+  "source_regressions": {
+    "focused_groups": 47,
+    "modes": ["normal", "optimized Python"],
+    "full_suite": {"tests": 1710, "interpreter": ".venv/bin/python", "status": "passed"},
+    "logs": "admission/source-checks/",
+    "first_failures": [
+      "A legacy synthetic test expected the blanket S_SCOPE instead of the preregistered S_OPERATION priority; its explicit control was corrected.",
+      "The new API test initially included fingerprint in its own fingerprint preimage; the independent declaration comparison was corrected.",
+      "The first full run used system Python without tiktoken: 25 import errors and one consequent mock barrier failure. The project-venv run passes."
+    ]
+  },
+  "evidence": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-count-scopes-admission-20261106.tar.gz",
+    "restore": "python3 scripts/artifacts.py restore count-scopes --from release",
+    "members": 295,
+    "member_bytes": 5455292,
+    "archive_bytes": 535073,
+    "verification": "Downloaded archive and every member byte/mode match the retained originals. Restored baseline/candidate command inventories, counts, status and failures were checked. Raw prerequisite readers are exercised separately before client runtime qualification."
+  },
+  "limits": [
+    "Admission is not Reference/native application behavior. Original34 and additive5 runtime histories remain a separate gate.",
+    "N12/N13 profile controls are not included in the 50-file admission inventory.",
+    "Normal editor/context/freshness, exact application grants and admitted wrong-program controls remain separate gates.",
+    "No general resource or async/SSH connector, native theorem, token ratio, speed or binary-size advantage follows."
+  ]
+}

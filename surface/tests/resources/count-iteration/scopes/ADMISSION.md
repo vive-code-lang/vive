@@ -6,11 +6,14 @@ controls. It checks 50 Source files: nine eligible modules once per policy,
 without duplicating the worker for A02. There are 24 public entry/policy pairs.
 
 The baseline declares 226 actors. All count/scope checks, APIs and emissions
-must refuse today's `S_SCOPE`; no-count good role controls admit, while the
+must refuse the then-current blanket `S_SCOPE`; no-count good role controls admit, while the
 matched retained-error finalizer refuses `S_LIBRARY`. The candidate plan adds
 96 Core checks/snapshots for the 48 newly eligible products: 322 actors total.
 The closed baseline passes all 226 actors at Source `26c395be6` / actual Core
-build `b9856e35b`; candidate 322 remains a declared plan, not a passing result. N12/N13 in `refusals/` are separate
+build `b9856e35b`. The candidate passes all 322 actors at Source `b6e01ce1d`
+with the same actual Core tools. Its additional 48 products pass Core admission
+and declaration snapshots. [Receipts and limits](../../../../../docs/research/results/surface-count-scopes/admission-summary.json)
+retain both producing revisions and the first prerequisite failures. N12/N13 in `refusals/` are separate
 profile controls and are not included in these totals.
 
 Successful APIs are matched to an independent literal declaration codec. Exact
