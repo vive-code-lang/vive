@@ -29,19 +29,43 @@ def package_builds(cc, project, work):
     return libraries
 
 
-def value_bridge(symbol, inputs, caller):
-    # Paired local adapters keep the emitted bodies intact. Only retained inputs cross
-    # the object boundary by value. Banks, write-back slots and the status keep their ABI.
-    pointers = ["struct vive_row *const *banks", *(f"void *a{i}" for i in range(len(inputs)))]
-    values = [pointers[0], *(f"{ty} a{i}" if ty else pointers[i+1] for i, ty in enumerate(inputs))]
-    typed = "value_" + symbol
-    pointer_sig = f"int {symbol}({', '.join(pointers)})"
-    value_sig = f"int {typed}({', '.join(values)})"
-    if caller:
-        args = [f"*({ty} *)a{i}" if ty else f"a{i}" for i, ty in enumerate(inputs)]
-        return f"extern {value_sig};\nstatic inline {pointer_sig} {{ return {typed}(banks, {', '.join(args)}); }}"
-    args = [f"&a{i}" if ty else f"a{i}" for i, ty in enumerate(inputs)]
-    return f"{value_sig} {{ return {symbol}(banks, {', '.join(args)}); }}"
+def value_inputs(units, imports):
+    # The emitted worker adapter dereferences exactly its retained inputs. Change
+    # the types at both ends of those edges without introducing another function.
+    result = units.copy()
+    load = re.compile(r"\*\(\((\w+) \*\)a(\d+)\)")
+    for symbol in set().union(*imports.values()):
+        worker = re.search(rf"^int {symbol}\((.+)\) \{{\n  return (.+);\n\}}", result[symbol], re.M)
+        formals = worker[1].split(", ")
+        types = ["struct vive_row *const *", *(["void *"] * (len(formals) - 1))]
+        for ty, slot in load.findall(worker[2]):
+            i = int(slot) + 1
+            formals[i], types[i] = f"{ty} a{slot}", ty
+        body = load.sub(r"a\2", worker[2])
+        definition = f"int {symbol}({', '.join(formals)}) {{\n  return {body};\n}}"
+        result[symbol] = result[symbol].replace(worker[0], definition)
+        for caller, callees in imports.items():
+            if symbol in callees:
+                src = re.sub(rf"^extern int {symbol}\(.+?\);", f"extern int {symbol}({', '.join(types)});",
+                             result[caller], flags=re.M)
+                result[caller] = re.sub(rf"return {symbol}\(.+?\);",
+                                        lambda call: call[0].replace("(void *)&a", "a"), src)
+    return result
+
+
+def object_inputs(work, hosts):
+    emitted = work/"separate"
+    symbols = json.loads((emitted/"units.json").read_text())
+    units = {sym: (emitted/f"{i}.c").read_text() for i, sym in enumerate(symbols)}
+    imports = {sym: set(re.findall(r"^extern int (\w+)\(", src, re.M)) for sym, src in units.items()}
+    exports = work/"exports"
+    if sys.platform == "darwin":
+        exports.write_text("".join("_"+s+"\n" for s in hosts))
+        flags = ["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", exports]
+    else:
+        exports.write_text("{ global: " + " ".join(s+";" for s in hosts) + " local: *; };\n")
+        flags = ["-Wl,--version-script="+str(exports)]
+    return units, imports, flags
 
 
 def build_groups(cc, work, name, units, edges, link_flags):
@@ -69,38 +93,20 @@ def build_groups(cc, work, name, units, edges, link_flags):
 def reader_builds(cc, work):
     libs = package_builds(cc, FIXTURE/"application", work)
     libs["monolithic"] = whole_library(cc, work)
-    emitted = work/"separate"
-    symbols = json.loads((emitted/"units.json").read_text())
-    units = {sym: (emitted/f"{i}.c").read_text() for i, sym in enumerate(symbols)}
-    imports = {sym: set(re.findall(r"^extern int (\w+)\(", src, re.M)) for sym, src in units.items()}
+    units, imports, link_flags = object_inputs(work, READERS.values())
     direct, = imports["vive_direct_read"]
     guarded, = imports["vive_guarded_read"]
     copy, = imports[guarded]
     read, = imports[direct] - {copy}
     boundaries = {"entry": [(host, callee) for host in READERS.values() for callee in imports[host]],
                   "read": [(direct, read)], "copy": [(direct, copy), (guarded, copy)]}
-    exports = work/"exports"
-    if sys.platform == "darwin":
-        exports.write_text("".join("_"+s+"\n" for s in READERS.values()))
-        link_flags = ["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", exports]
-    else:
-        exports.write_text("{ global: " + " ".join(s+";" for s in READERS.values()) + " local: *; };\n")
-        link_flags = ["-Wl,--version-script="+str(exports)]
     for n in range(1, len(boundaries)+1):
         for selected in combinations(boundaries, n):
             name = "+".join(selected)
             edges = [edge for boundary in selected for edge in boundaries[boundary]]
             libs[name] = build_groups(cc, work, name, units, edges, link_flags)
 
-    reader = ("vv_bytes", "uint64_t", None, None)
-    inputs = {direct: reader, guarded: reader, read: reader[:-1], copy: ("uint64_t", None, None)}
-    bridged = {}
-    for sym, source in units.items():
-        prefix = ['#include "vive_core.h"', "struct vive_row;"]
-        prefix.extend(value_bridge(k, inputs[k], True) for k in sorted(imports[sym]))
-        suffix = value_bridge(sym, inputs[sym], False) if sym in inputs else ""
-        bridged[sym] = "\n".join([*prefix, source, suffix])
-    libs["by-value"] = build_groups(cc, work, "by-value", bridged, [], link_flags)
+    libs["by-value"] = build_groups(cc, work, "by-value", value_inputs(units, imports), [], link_flags)
     return libs
 
 
@@ -111,6 +117,15 @@ def ranker_builds(cc, work):
                                   '[exports]\nrank_select="vive_rank_select"\n')
     libs = package_builds(cc, work, work)
     libs["monolithic"] = whole_library(cc, work, [RANKER], {"rank_select": "vive_rank_select"})
+    units, imports, flags = object_inputs(work, ["vive_rank_select"])
+    edges = [(k, v) for k, callees in imports.items() for v in callees]
+    libs["by-value"] = build_groups(cc, work, "by-value", value_inputs(units, imports), [], flags)
+    libs["joined"] = build_groups(cc, work, "joined", units, edges, flags)
+    # Only the host symbol is exported. Tell the C compiler that these workers
+    # are local, while it can still see all of their callers.
+    local = {k: re.sub(r"^(?:extern )?int (vive_pkg_)", r"static int \1", src, flags=re.M)
+             for k, src in units.items()}
+    libs["local"] = build_groups(cc, work, "local", local, edges, flags)
     return libs
 
 
