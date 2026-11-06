@@ -502,7 +502,7 @@
   },
   "active_work": {
     "status": "compact-owner-count-Core-admitted-full-behavior-gate-next",
-    "summary": "R1 finite qualification and paired readers are complete locally at e76c571a8. Main remains98831c906 because ordinary GitHub pushes fail commit_refs_rules; verified private release Git bundle preserves e76. The independently authored two-export Core candidate passes actual admission/declarations.36 additive informed boundary literals are frozen. Separate close-payload adapter qualification now passes65 commands and34 direct observations after a source-derived diagnostic mapping correction; complete client behavior and counts remain unrun.",
+    "summary": "R1 finite qualification, paired readers and the independently audited close-payload adapter are published at bcd540951. Ordinary main publication recovered without force, rule or authentication changes; earlier server failures remain recorded. The handwritten two-export Core candidate is admitted,36 informed boundary literals are frozen, and a separate static negative-control gate passes after one preserved fixture empty-input syntax error. Full56-history behavior, actual wrong-policy execution and complete counts remain next.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,13 +514,13 @@
       "docs/spec/"
     ],
     "next": [
-      "Qualify actual full Source/manual-Core behavior and new custody/privacy/wrong-policy controls before any source count; direct adapter qualification is complete.",
-      "Qualify original20 plus new36 actual Source/Core/Reference/native behavior, custody/privacy, grants and typed ABI before complete source/setup accounting. Keep static nominal/refinement differences explicit.",
-      "Retry ordinary main publication and verify the mandatory board receipt; preserve the current private release bundle handoff and failed-push ledger. Continue stronger source/whole-agent, R2, broad resources/concurrency, native-refinement and performance/size gates."
+      "Review and execute the complete Source/manual-Core56-history Reference/native gate using the independently qualified adapter and precise ABI/grant checks.",
+      "Execute the six actually admitted wrong-policy controls and verify the real positive ABI validator rejects the admitted refusal-output counterfeit; preserve all first failures and static/refinement differences.",
+      "Publish focused tested checkpoints with verified board receipts; then count complete source/setup and real failure-inclusive agent work. R2, broad resources/concurrency, native refinement and performance/size remain separate gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "98831c90660b0cf57942d5839c30ec1a5d99847e",
+    "published_checkpoint": "bcd54095186fd17a0f8a24e348a1c8b8c7d5f969",
     "reader_validation": {
       "git_base": "01c2765c3960bed09d8a95d14b2822470b327d63",
       "paired_spec_layouts": 16,
@@ -554,6 +554,17 @@
       "total_retired_builds": 12,
       "total_allocated_bytes_reclaimed": 8585216,
       "evidence_asset": "surface-count-resource-adapters-20261105.tar.gz"
+    },
+    "negative_admission": {
+      "revision": "2e1612225",
+      "status": "passed-static-controls-policy-behavior-unrun",
+      "commands": 14,
+      "admitted_wrong_policies": 6,
+      "obligation_refusals": 6,
+      "admitted_ABI_counterfeit": 1,
+      "detected_public_ABI_mismatches": 2,
+      "positive_ABI_validator_countercheck": "pending",
+      "first_failure": "Seven-command first attempt retained: five no-input fixtures missed explicit in -; parser refusal correctly failed the obligation-specific gate. Fixed signature syntax only."
     }
   },
   "history": {
