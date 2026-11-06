@@ -27,3 +27,19 @@ tool receiver must preserve exact Source/provider/manifest handoffs and report
 runtime and foreign grants as pending. Check both call styles through actual
 Core, Reference and native code before reporting that changed program qualified.
 No whole-agent token, speed, size, native theorem or broader resource claim follows.
+
+After committing the receiver, run against fresh ignored output and the reviewed
+actual Core build receipt:
+
+```sh
+python3 surface/tests/resources/count-iteration/scopes/normal_tools.py \
+  --source-revision FULL_PRODUCING_REVISION \
+  --core-source-review FULL_PRODUCING_REVISION \
+  --case-revision FROZEN_CASE_REVISION \
+  --core-tools-built-from b9856e35ba97a1109aade6c564c20d1576bc0a89 \
+  --build-report RESTORED_B985_BUILD_REPORT --lake PINNED_CORE_LAKE \
+  --artifacts .local/r2-normal-tools-01
+```
+
+Hold Source, HEAD, helpers and tools until confirmed exit. The completed status
+still says edited runtime pending; handoff files alone are not execution evidence.

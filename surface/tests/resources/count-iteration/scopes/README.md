@@ -3,7 +3,9 @@
 This packet freezes the R2 composition of existing normal `using keep`/`replace`
 scopes with bounded count loops before implementation. The development candidate
 now passes Source regressions and the 322-actor Core admission gate;
-[Reference/native behavior](RUNTIME.md) and normal-tool gates remain pending.
+[Reference/native behavior](RUNTIME.md) now passes its separate finite gate.
+The [normal-tool workflow](normal-tools/README.md) and edited-client follow-through
+remain pending.
 The [matrix](matrix.json) keeps its immutable authoring-time
 execution flags; producing receipts record later execution separately. See the [active plan](../../../../PLAN.md).
 
