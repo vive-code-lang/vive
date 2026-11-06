@@ -53,7 +53,8 @@ prerequisite. The unchanged approved installation is `a57801d2c`.
 The complete bounded [REAL refusal composition](../docs/research/results/surface-custody-context/focused-real-full-summary.json)
 now passes eight workers and ten controls per mode, covering all six groups.
 The separately approved FIFO variant, original refusal frames and unchanged
-prior catalogs are retained; actual editor/facts composition remains next. Historical receipt lookup grants no freshness or
+prior catalogs are retained. The editor gate above is complete; fresh facts/edit
+composition remains next. Historical receipt lookup grants no freshness or
 edit authority; `public_basis` remains false and client Core admission not-run.
 
 No language grammar, default, compiler implementation or Core ABI changed in
@@ -63,10 +64,24 @@ its earlier Linux intake passes 33 snapshot/sealed-query methods per mode.
 The subsequent actual integrated build/runtime above is separate evidence.
 No macOS execution was performed here.
 
+Later Core checkpoints `8563c838c` and `d0ef52a80` are integrated without
+rewriting either history. The [projection intake](../docs/research/results/surface-custody-context/core-projection-intake-summary.json)
+retains host-layout/effect/text and 49 provider protocol checks per Python mode,
+including the first bundled-Clang setup failure. A fresh actual build at
+`ab2abe195` now supplies the three ordinary Core tools; the historical query ELF
+and earlier runtime build remain separate. The full Vive library and 9,906-theorem
+axiom audit plus complete Reader/edited-Source smoke pass at that build. Its
+explicit approval is `facts/ordinary-build-approval.json`. These are functional
+intake observations, not new native equivalence or performance measurements.
+Jeff's [Core follow-up report](../benchmarks/results/2026-11-06-core-followups/README.md)
+records #304's reproduced historical failure and current C-backed default-stack
+results; retain the historical 16 MiB workaround separately.
+
 ## Continue in this order
 
-1. Review and separately approve the [facts/edit integration](tests/context/focused-edits/facts/INTEGRATION.md)
-   receiver. Obtain twelve fresh captures around six actual body edits at the
+1. Execute the separately approved [facts/edit integration](tests/context/focused-edits/facts/INTEGRATION.md)
+   receiver (`57b9e3a6d`, approvals `85e90da30` / `e4d45d7eb`). Obtain twelve
+   fresh captures around six actual body edits at the
    same paths; compare every manually frozen fact and complete dependency/frame.
    Require current provider interface correspondence, exact W/F/R reopen and two
    targeted transaction-association refusals. This integrated workflow is unrun.
