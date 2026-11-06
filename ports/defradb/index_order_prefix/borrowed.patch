@@ -1,8 +1,6 @@
-diff --git a/crates/query/src/planner/index_selection/conditions.rs b/crates/query/src/planner/index_selection/conditions.rs
-index 6257b89..ea5e9c5 100644
 --- a/crates/query/src/planner/index_selection/conditions.rs
 +++ b/crates/query/src/planner/index_selection/conditions.rs
-@@ -224,47 +224,9 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
+@@ -224,47 +224,9 @@
  /// - Either all field directions match, OR all field directions are opposite
  ///
  /// This matches Go DefraDB's `CanBeOrderedByIndex` behavior.
@@ -52,8 +50,6 @@ index 6257b89..ea5e9c5 100644
  }
  
  /// Equality-fixed scalar fields do not affect order within an index prefix.
-diff --git a/crates/query/src/planner/index_selection/mod.rs b/crates/query/src/planner/index_selection/mod.rs
-index 8b25e1b..ff68d5c 100644
 --- a/crates/query/src/planner/index_selection/mod.rs
 +++ b/crates/query/src/planner/index_selection/mod.rs
 @@ -4,6 +4,7 @@
@@ -66,22 +62,71 @@ index 8b25e1b..ff68d5c 100644
  mod types;
 --- a/crates/query/src/planner/builder/mod.rs
 +++ b/crates/query/src/planner/builder/mod.rs
-@@ -69,6 +69,7 @@
- /// ScanNodes to load their own data during execution. Without a fetcher,
+@@ -14,6 +14,7 @@
+ #[cfg(test)]
+ mod tests;
+ 
++use crate::planner::index_selection::vive_ordering::RegisteredCollection;
+ use rapidhash::{HashMapExt, RapidHashMap};
+ use std::sync::Arc;
+ 
+@@ -70,7 +71,7 @@
  /// ScanNodes must have their data pre-loaded via `with_docs()`.
  pub struct Planner {
-+    ordering: crate::planner::index_selection::vive_ordering::OrderingCatalog,
      /// Available collection schemas by name
-     pub(super) collections: RapidHashMap<String, Arc<CollectionVersion>>,
+-    pub(super) collections: RapidHashMap<String, Arc<CollectionVersion>>,
++    pub(super) collections: RapidHashMap<String, RegisteredCollection>,
      /// Available collection schemas by CollectionID (CID)
-@@ -126,6 +127,7 @@
+     /// This is needed because FieldKind::Relation stores the CollectionID, not the name
+     pub(super) collections_by_id: RapidHashMap<String, Arc<CollectionVersion>>,
+@@ -108,16 +109,16 @@
+ 
+     /// Create a new planner with the given collection schemas.
+     pub fn new(collections: Vec<CollectionVersion>) -> Self {
+-        let collections: RapidHashMap<String, Arc<CollectionVersion>> = collections
++        let collections: RapidHashMap<String, RegisteredCollection> = collections
+             .into_iter()
+-            .map(|c| (c.name.clone(), Arc::new(c)))
++            .map(|c| (c.name.clone(), RegisteredCollection::new(c)))
+             .collect();
+         // Build a second map by CollectionID and VersionID for relation field resolution.
+         // FieldKind::Relation stores the schema version CID (version_id), so we need
+         // to look up by both collection_id and version_id.
+         let mut collections_by_id: RapidHashMap<String, Arc<CollectionVersion>> =
+             RapidHashMap::new();
+-        for c in collections.values() {
++        for c in collections.values().map(|entry| &entry.version) {
+             if !c.collection_id.is_empty() {
+                 collections_by_id.insert(c.collection_id.clone(), c.clone());
              }
-         }
-         Self {
-+            ordering: Default::default(),
-             collections,
-             collections_by_id,
-             fetcher: None,
+@@ -261,8 +262,7 @@
+     /// 1. First by name (for Named kind fields and root queries)
+     /// 2. Then by CollectionID (for Relation kind fields)
+     pub(crate) fn get_collection(&self, name_or_id: &str) -> Option<Arc<CollectionVersion>> {
+-        self.collections
+-            .get(name_or_id)
++        self.collection(name_or_id)
+             .or_else(|| self.collections_by_id.get(name_or_id))
+             .cloned()
+     }
+@@ -286,8 +286,7 @@
+     )]
+     pub fn plan_with_index_info(&self, select: &Select) -> Result<PlanResult> {
+         let collection = self
+-            .collections
+-            .get(&select.collection_name)
++            .collection(&select.collection_name)
+             .ok_or_else(|| QueryError::collection_not_found(&select.collection_name))?
+             .clone();
+ 
+@@ -790,6 +789,6 @@
+ 
+     /// Get a collection schema by name.
+     pub fn collection(&self, name: &str) -> Option<&Arc<CollectionVersion>> {
+-        self.collections.get(name)
++        self.collections.get(name).map(|entry| &entry.version)
+     }
+ }
 --- a/crates/query/src/planner/builder/index_methods.rs
 +++ b/crates/query/src/planner/builder/index_methods.rs
 @@ -6,7 +6,7 @@
@@ -103,7 +148,7 @@ index 8b25e1b..ff68d5c 100644
 -                    let params = order_index_scan_params(index, needs_reverse, limit, offset);
 -                    return Some((params, true));
 -                }
-+            if let Some((index, needs_reverse)) = self.ordering.first(order_by, collection, &self.collections) {
++            if let Some((index, needs_reverse)) = self.ordered_index(order_by, collection) {
 +                let params = order_index_scan_params(index, needs_reverse, limit, offset);
 +                return Some((params, true));
              }
@@ -121,7 +166,7 @@ index 8b25e1b..ff68d5c 100644
 -                        true,
 -                    ));
 -                }
-+            if let Some((index, needs_reverse)) = self.ordering.first(order_by, collection, &self.collections) {
++            if let Some((index, needs_reverse)) = self.ordered_index(order_by, collection) {
 +                return Some((
 +                    order_index_scan_params(index, needs_reverse, limit, offset),
 +                    true,
@@ -129,3 +174,25 @@ index 8b25e1b..ff68d5c 100644
              }
          }
          None
+--- a/crates/query/src/planner/joins/aggregate_joins.rs
++++ b/crates/query/src/planner/joins/aggregate_joins.rs
+@@ -110,7 +110,7 @@
+                                     relation_field.relation_name.as_deref().unwrap_or("");
+                                 let mut found_by_relation = None;
+                                 if !parent_rel_name.is_empty() {
+-                                    for coll in self.collections.values() {
++                                    for coll in self.collections.values().map(|entry| &entry.version) {
+                                         if coll.name == parent_collection.name {
+                                             continue;
+                                         }
+--- a/crates/query/src/planner/joins/child_plan.rs
++++ b/crates/query/src/planner/joins/child_plan.rs
+@@ -76,7 +76,7 @@
+                     if rel_name.is_empty() {
+                         return None;
+                     }
+-                    for coll in self.collections.values() {
++                    for coll in self.collections.values().map(|entry| &entry.version) {
+                         if coll.name == parent_collection.name {
+                             continue;
+                         }

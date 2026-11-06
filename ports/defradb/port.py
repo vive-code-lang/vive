@@ -245,7 +245,8 @@ def install(checkout: Path, compiler: Path, surface: Path, native: bool = False)
 
     selection = checkout / "crates/query/src/planner/index_selection"
     shutil.copyfile(HERE / "index_order_prefix/borrowed.rs", selection / "vive_ordering.rs")
-    subprocess.run(["git", "apply", HERE / "index_order_prefix/borrowed.patch"], cwd=checkout, check=True)
+    for patch in ("index_order_prefix/borrowed.patch", "query_planner/scan_metadata.patch"):
+        subprocess.run(["git", "apply", HERE / patch], cwd=checkout, check=True)
     exports = [
         ("index_order_prefix/ordering.vive", "ordering_host", selection / "vive_ordering_generated.rs"),
         ("index_order_prefix/keys.vive", "ordering_keys", selection / "vive_ordering_keys.rs"),

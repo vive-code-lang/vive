@@ -1,0 +1,269 @@
+--- a/crates/query/src/plan/scan.rs
++++ b/crates/query/src/plan/scan.rs
+@@ -34,7 +34,7 @@
+ /// documents actually consumed rather than to collection size.
+ pub struct ScanNode {
+     /// Collection schema
+-    collection: CollectionVersion,
++    collection: Arc<CollectionVersion>,
+     /// Document mapping for field positions
+     document_mapping: DocumentMapping,
+     /// Optional filter to apply during scan
+@@ -98,7 +98,8 @@
+ 
+ impl ScanNode {
+     /// Create a new scan node for a collection
+-    pub fn new(collection: CollectionVersion, document_mapping: DocumentMapping) -> Self {
++    pub fn new(collection: impl Into<Arc<CollectionVersion>>, document_mapping: DocumentMapping) -> Self {
++        let collection = collection.into();
+         // Count storable fields from the collection schema (matches Go's field fetch counting).
+         // Go counts KV pairs from storage, which corresponds to fields with a non-empty FieldID.
+         // This excludes virtual relation objects (no FieldID) and system fields.
+--- a/crates/query/src/plan/index_scan.rs
++++ b/crates/query/src/plan/index_scan.rs
+@@ -30,7 +30,7 @@
+ /// are stored for query explanation and optimization analysis.
+ pub struct IndexScanNode {
+     /// Collection schema
+-    collection: CollectionVersion,
++    collection: Arc<CollectionVersion>,
+     /// Document mapping for field positions
+     document_mapping: DocumentMapping,
+     /// Index scan parameters that were used
+@@ -61,12 +61,12 @@
+ impl IndexScanNode {
+     /// Create a new index scan node
+     pub fn new(
+-        collection: CollectionVersion,
++        collection: impl Into<Arc<CollectionVersion>>,
+         document_mapping: DocumentMapping,
+         index_params: IndexScanParams,
+     ) -> Self {
+         Self {
+-            collection,
++            collection: collection.into(),
+             document_mapping,
+             index_params,
+             residual_filter: None,
+--- a/crates/query/src/planner/joins/filter_relation.rs
++++ b/crates/query/src/planner/joins/filter_relation.rs
+@@ -78,7 +78,7 @@
+ 
+         // Create the child scan plan
+         let mut child_scan =
+-            ScanNode::new((*target_collection).clone(), child_scan_mapping.clone());
++            ScanNode::new(target_collection.clone(), child_scan_mapping.clone());
+         if let Some(ref fetcher) = self.fetcher {
+             child_scan = child_scan.with_fetcher(fetcher.clone());
+         }
+--- a/crates/query/src/planner/joins/child_plan.rs
++++ b/crates/query/src/planner/joins/child_plan.rs
+@@ -285,7 +285,7 @@
+         // Create the child scan plan with scan_mapping (includes FK fields for joins)
+         let child_plan: Box<dyn PlanNode> = if let Some((params, _)) = child_index_result {
+             let mut index_scan = IndexScanNode::new(
+-                (*target_collection).clone(),
++                target_collection.clone(),
+                 child_scan_mapping.clone(),
+                 params,
+             )
+@@ -299,7 +299,7 @@
+             Box::new(index_scan)
+         } else {
+             let mut child_scan =
+-                ScanNode::new((*target_collection).clone(), child_scan_mapping.clone())
++                ScanNode::new(target_collection.clone(), child_scan_mapping.clone())
+                     .with_show_deleted(select.show_deleted);
+             if let Some(ref fetcher) = self.fetcher {
+                 child_scan = child_scan.with_fetcher(fetcher.clone());
+@@ -377,7 +377,7 @@
+                             }
+                         }
+                         let mut index_scan = IndexScanNode::new(
+-                            (*target_collection).clone(),
++                            target_collection.clone(),
+                             filter_mapping,
+                             params,
+                         );
+--- a/crates/query/src/planner/joins/multi_level.rs
++++ b/crates/query/src/planner/joins/multi_level.rs
+@@ -95,7 +95,7 @@
+ 
+             // Create the child scan plan
+             let mut child_scan =
+-                ScanNode::new((*target_collection).clone(), child_scan_mapping.clone());
++                ScanNode::new(target_collection.clone(), child_scan_mapping.clone());
+             if let Some(ref fetcher) = self.fetcher {
+                 child_scan = child_scan.with_fetcher(fetcher.clone());
+             }
+@@ -219,7 +219,7 @@
+ 
+         // Build child scan
+         let mut child_scan =
+-            ScanNode::new((*target_collection).clone(), child_scan_mapping.clone());
++            ScanNode::new(target_collection.clone(), child_scan_mapping.clone());
+         if let Some(ref fetcher) = self.fetcher {
+             child_scan = child_scan.with_fetcher(fetcher.clone());
+         }
+--- a/crates/query/src/planner/joins/secondary_id.rs
++++ b/crates/query/src/planner/joins/secondary_id.rs
+@@ -115,7 +115,7 @@
+ 
+                 // Build child plan (simple scan with fetcher)
+                 let mut child_scan =
+-                    ScanNode::new((*target_collection).clone(), child_scan_mapping.clone());
++                    ScanNode::new(target_collection.clone(), child_scan_mapping.clone());
+                 if let Some(ref fetcher) = self.fetcher {
+                     child_scan = child_scan.with_fetcher(fetcher.clone());
+                 }
+--- a/crates/query/src/planner/joins/filter_only.rs
++++ b/crates/query/src/planner/joins/filter_only.rs
+@@ -121,14 +121,14 @@
+             let child_has_index = child_index_result.is_some();
+             let child_plan: Box<dyn PlanNode> = if let Some((params, _)) = child_index_result {
+                 let mut index_scan =
+-                    IndexScanNode::new((*target_collection).clone(), child_mapping.clone(), params);
++                    IndexScanNode::new(target_collection.clone(), child_mapping.clone(), params);
+                 if let Some(ref fetcher) = self.fetcher {
+                     index_scan = index_scan.with_fetcher(fetcher.clone());
+                 }
+                 Box::new(index_scan)
+             } else {
+                 let mut child_scan =
+-                    ScanNode::new((*target_collection).clone(), child_mapping.clone());
++                    ScanNode::new(target_collection.clone(), child_mapping.clone());
+                 if let Some(ref fetcher) = self.fetcher {
+                     child_scan = child_scan.with_fetcher(fetcher.clone());
+                 }
+--- a/crates/query/src/planner/joins/aggregate_joins.rs
++++ b/crates/query/src/planner/joins/aggregate_joins.rs
+@@ -356,7 +356,7 @@
+ 
+                     // Build child plan (simple scan with fetcher)
+                     let mut child_scan =
+-                        ScanNode::new((*target_collection).clone(), child_scan_mapping.clone());
++                        ScanNode::new(target_collection.clone(), child_scan_mapping.clone());
+                     if let Some(ref fetcher) = self.fetcher {
+                         child_scan = child_scan.with_fetcher(fetcher.clone());
+                     }
+--- a/crates/query/src/planner/builder/mod.rs
++++ b/crates/query/src/planner/builder/mod.rs
+@@ -436,7 +436,7 @@
+         // 1. Choose between IndexScanNode and ScanNode based on index availability
+         let mut plan: Box<dyn PlanNode> = if let Some(ref params) = index_scan {
+             let mut index_scan_node =
+-                IndexScanNode::new((*collection).clone(), scan_mapping.clone(), params.clone())
++                IndexScanNode::new(collection.clone(), scan_mapping.clone(), params.clone())
+                     .with_show_deleted(select.show_deleted);
+             // Attach fetcher if available for on-demand index-based loading
+             if let Some(ref fetcher) = self.fetcher {
+@@ -458,7 +458,7 @@
+             }
+             Box::new(index_scan_node)
+         } else {
+-            let mut scan = ScanNode::new((*collection).clone(), scan_mapping.clone())
++            let mut scan = ScanNode::new(collection.clone(), scan_mapping.clone())
+                 .with_show_deleted(select.show_deleted);
+             // Attach fetcher if available for on-demand data loading
+             if let Some(ref fetcher) = self.fetcher {
+--- a/crates/query/src/document/mapping.rs
++++ b/crates/query/src/document/mapping.rs
+@@ -1,4 +1,6 @@
+ //! Document mapping for query result field positioning
++
++use std::sync::Arc;
+ 
+ use rapidhash::RapidHashMap;
+ 
+@@ -54,7 +56,7 @@
+     ///
+     /// If a field-name is not in this collection, it essentially doesn't exist.
+     /// Multiple fields may exist for any given name (e.g., aliases).
+-    indexes_by_name: RapidHashMap<String, Vec<usize>>,
++    indexes_by_name: Arc<RapidHashMap<String, Vec<usize>>>,
+ 
+     /// The next index available for use (also = number of fields)
+     next_index: usize,
+@@ -84,7 +86,7 @@
+     /// Add a field index with the given name
+     pub fn add(&mut self, index: usize, name: impl Into<String>) {
+         let name = name.into();
+-        self.indexes_by_name.entry(name).or_default().push(index);
++        Arc::make_mut(&mut self.indexes_by_name).entry(name).or_default().push(index);
+         if index >= self.next_index {
+             self.next_index = index + 1;
+         }
+@@ -121,7 +123,7 @@
+ 
+     /// Try to find the name of a field by its index
+     pub fn try_find_name_from_index(&self, target_index: usize) -> Option<&str> {
+-        for (name, indexes) in &self.indexes_by_name {
++        for (name, indexes) in self.indexes_by_name.iter() {
+             if indexes.contains(&target_index) {
+                 return Some(name);
+             }
+@@ -277,6 +279,16 @@
+     }
+ 
+     #[test]
++    fn adding_an_alias_to_a_projection_preserves_the_scan_mapping() {
++        let mut scan = DocumentMapping::new();
++        scan.add(1, "score");
++        let mut projection = scan.clone();
++        projection.add(3, "score");
++        assert_eq!(scan.indexes_of_name("score"), Some(&[1][..]));
++        assert_eq!(projection.indexes_of_name("score"), Some(&[1, 3][..]));
++    }
++
++    #[test]
+     fn test_find_name_from_index() {
+         let mut mapping = DocumentMapping::new();
+         mapping.add(0, "_docID");
+--- a/crates/query/src/planner/builder/scan_setup.rs
++++ b/crates/query/src/planner/builder/scan_setup.rs
+@@ -202,32 +202,23 @@
+             || aggregates_have_relations
+             || group_by_has_relations
+             || has_secondary_id_field;
++        // GROUP slots can have several render aliases and nested projections.
++        // Keep just those extra entries while transferring the render mapping to the scan.
++        let groups: Vec<_> = render_mapping.indexes_of_name("GROUP").into_iter().flatten()
++            .map(|&i| {
++                let key = render_mapping.render_keys.iter().find(|key| key.index == i);
++                (key.map(|key| key.key.clone()), render_mapping.child_at(i).cloned())
++            }).collect();
+         let mut scan_mapping = if needs_joins {
+             self.build_scan_mapping_for_join(collection, &render_mapping)
+         } else {
+-            render_mapping.clone()
++            render_mapping
+         };
+-
+-        // Add _group fields to scan_mapping if present in render_mapping.
+-        // _group is a virtual field (not in schema) that needs to be explicitly copied.
+-        // Multiple _group entries may exist when aliases are used (e.g., G1: _group(...), G2: _group(...)).
+-        if let Some(group_indices) = render_mapping.indexes_of_name("GROUP") {
+-            let group_indices = group_indices.to_vec();
+-            for render_index in group_indices {
+-                let scan_index = scan_mapping.next_index();
+-                scan_mapping.add(scan_index, "GROUP");
+-                // Copy the render_key for this specific _group entry
+-                for rk in &render_mapping.render_keys {
+-                    if rk.index == render_index {
+-                        scan_mapping.add_render_key(scan_index, &rk.key);
+-                        break;
+-                    }
+-                }
+-                // Copy child mapping if present (for _group { field1, field2 } syntax)
+-                if let Some(child) = render_mapping.child_at(render_index) {
+-                    scan_mapping.set_child_at(scan_index, child.clone());
+-                }
+-            }
++        for (key, child) in groups {
++            let i = scan_mapping.next_index();
++            scan_mapping.add(i, "GROUP");
++            if let Some(key) = key { scan_mapping.add_render_key(i, key); }
++            if let Some(child) = child { scan_mapping.set_child_at(i, child); }
+         }
+ 
+         // Add ORDER BY fields to scan mapping if not already present (Go compatibility).

@@ -44,7 +44,10 @@ impl<const SHORT: bool> generated::Host for DefraHost<SHORT> {
     }
 }
 
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+
+use crate::planner::Planner;
 
 use rapidhash::{HashMapExt, RapidHashMap};
 use schema::CollectionVersion;
@@ -141,66 +144,47 @@ impl BoundIndexes {
     }
 }
 
-enum Ordering {
-    One { short_names: bool },
-    Many(BoundIndexes),
+/// Prepared ordering data has the same lifetime as its registered schema.
+pub(in crate::planner) struct RegisteredCollection {
+    pub(in crate::planner) version: Arc<CollectionVersion>,
+    seen: AtomicBool,
+    indexes: OnceLock<Box<BoundIndexes>>,
 }
 
-struct Schema {
-    // Holding the Arc keeps its address unique for the lifetime of this catalog.
-    version: Arc<CollectionVersion>,
-    ordering: OnceLock<Ordering>,
+impl RegisteredCollection {
+    pub(in crate::planner) fn new(version: CollectionVersion) -> Self {
+        Self { version: Arc::new(version), seen: AtomicBool::new(false), indexes: OnceLock::new() }
+    }
+
+    fn prepared(&self) -> Option<&BoundIndexes> {
+        if let Some(indexes) = self.indexes.get() { return Some(indexes); }
+        // The first lookup does not pay to bind a schema that may never be reused.
+        if !self.seen.swap(true, Ordering::Relaxed) { return None; }
+        Some(self.indexes.get_or_init(|| Box::new(BoundIndexes::new(&self.version.indexes))))
+    }
 }
 
-#[derive(Default)]
-pub(in crate::planner) struct OrderingCatalog(RwLock<RapidHashMap<usize, Schema>>);
-
-impl OrderingCatalog {
-    pub(in crate::planner) fn first<'a>(
-        &self,
-        order: &OrderBy,
-        version: &'a CollectionVersion,
-        collections: &RapidHashMap<String, Arc<CollectionVersion>>,
+impl Planner {
+    pub(in crate::planner) fn ordered_index<'a>(
+        &self, order: &OrderBy, version: &'a CollectionVersion,
     ) -> Option<(&'a IndexDescription, bool)> {
-        if order.conditions.is_empty() { return None }
-        let id = version as *const _ as usize;
-        if let Some(schema) = self.0.read().unwrap().get(&id) {
-            return schema.first(order).map(|(i, reverse)| (&version.indexes[i], reverse));
+        let indexes = &version.indexes;
+        if order.conditions.is_empty() || indexes.is_empty() { return None; }
+        if indexes.len() > 1 {
+            if let Some(bound) = self.collections.get(&version.name)
+                .filter(|entry| std::ptr::eq(entry.version.as_ref(), version))
+                .and_then(RegisteredCollection::prepared)
+            {
+                return bound.first(order, indexes).map(|(i, reverse)| (&indexes[i], reverse));
+            }
         }
-        // An unused or one-shot schema needs no dictionary. Register immutable
-        // versions on demand; a second lookup is the first opportunity for reuse.
-        if let Some(owner) = collections.get(&version.name).filter(|v| std::ptr::eq(v.as_ref(), version)) {
-            self.0.write().unwrap().entry(id).or_insert_with(|| Schema {
-                version: owner.clone(),
-                ordering: OnceLock::new(),
-            });
-        }
-        version.indexes.iter().find_map(|index| {
-            let (ok, reverse) = evaluate(order, index);
+        // A single candidate costs one borrowed comparison, regardless of reuse.
+        indexes.iter().find_map(|index| {
+            let (ok, reverse) = compare_names::<true>(order, index);
             ok.then_some((index, reverse))
         })
     }
 }
-
-impl Schema {
-    fn first(&self, order: &OrderBy) -> Option<(usize, bool)> {
-        let indexes = &self.version.indexes;
-        match self.ordering.get_or_init(|| match indexes.as_slice() {
-            [index] => Ordering::One {
-                short_names: short_names(index),
-            },
-            _ => Ordering::Many(BoundIndexes::new(indexes)),
-        }) {
-            Ordering::One { short_names } => {
-                let index = &indexes[0];
-                let (ok, reverse) = compare_index(order, index, *short_names);
-                ok.then_some((0, reverse))
-            }
-            Ordering::Many(bound) => bound.first(order, indexes),
-        }
-    }
-}
-
 
 #[cfg(test)]
 mod tests {
@@ -212,18 +196,16 @@ mod tests {
         let version = |reverse| {
             let mut v = CollectionVersion::new("users", "", "users", Vec::new());
             v.indexes.push(IndexDescription::new("x").with_field("x", reverse));
-            Arc::new(v)
+            v.indexes.push(IndexDescription::new("y").with_field("y", false));
+            v
         };
-        let old = version(false);
-        let mut schemas = RapidHashMap::new();
-        schemas.insert("users".to_owned(), old.clone());
-        let catalog = OrderingCatalog::default();
+        let planner = Planner::new(vec![version(false)]);
+        let registered = planner.collection("users").unwrap();
         let order = OrderBy::new().with_condition(OrderCondition::new("x", Asc));
-        assert!(!catalog.first(&order, &old, &schemas).unwrap().1);
-        assert!(!catalog.first(&order, &old, &schemas).unwrap().1);
-        let new = version(true);
-        schemas.insert("users".to_owned(), new.clone());
-        assert!(catalog.first(&order, &new, &schemas).unwrap().1);
+        for _ in 0..3 {
+            assert!(!planner.ordered_index(&order, registered).unwrap().1);
+        }
+        assert!(planner.ordered_index(&order, &version(true)).unwrap().1);
     }
 
     #[test]
