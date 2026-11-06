@@ -105,8 +105,19 @@ extension. Preserve unavailable/profile refusals until that gate exists.
 Generated failure-scope origins/B06 also remain unsupported. New Source admission
 alone grants no public facts, freshness basis or edit authority.
 
-Now freeze fair opt-in fact/dependency delivery and independently expected
-actual edits. Keep full receipts inspectable and count
+The [focused delivery contract](tests/context/focused-delivery/CONTRACT.md) is
+frozen provisionally; manual wire examples and protocol implementation are next.
+The [six independent edits](tests/context/focused-edits/CONTRACT.md) freeze nineteen
+behavior rows, including repairs, retained helpers, error zero and cleanup order.
+They remain unrun; equally factored Core counterparts are being authored.
+
+The [component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
+passes on all 44 historical successful replies with both tokenizers, and both
+calculator modes agree. Complete dependencies dominate the isolated counts;
+reuse the existing facts codec. These nonadditive components are not replacement
+replies or a task-cost result. Its 35-file private asset restores exact bytes/modes.
+
+Qualify opt-in delivery and independently expected actual edits. Keep full receipts inspectable and count
 schemas, teaching, retrieval, verification, failures and repairs; give Core
 equally focused context. The internal lossless codec saves only about 6.1–6.3%
 on historical complete debug replies. It selects no production default and

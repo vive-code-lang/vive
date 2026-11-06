@@ -17,14 +17,29 @@ links exact pins, the first receiver failure, 14 offline corruption controls and
 the verified 2,486-member private release. D95/C106 adds no Core implementation,
 ABI, source-lock, cost or native-proof change.
 
-Continue #307 with a deliberately new installed compiler containing the Source
-file-availability and R3 fixes. Keep the old 38-member installation unchanged.
-Source admission does not grant authored custody correspondence: current
-`authored_sites` separately excludes explicit instances and targets. A counted
-vector facts case needs its own independent index extension. Freeze those
-boundaries before execution, then test fair context/dependency delivery and
-actual edits without changing existing public defaults. Earlier codec savings
-are modest debug-reply diagnostics; whole-agent minimum 2× remains open.
+The [separately approved installed refresh](../docs/research/results/surface-custody-context/installed-refresh-summary.json)
+now passes its selected execution, offline/corruption and verified-retention
+gates. The old 38-member installation remains unchanged. Authored indexing still
+excludes explicit instances/targets; a vector facts case needs its own independent
+index contract. No public context/basis/edit authority follows from installation.
+
+Next implement the [focused-delivery experiment](tests/context/focused-delivery/CONTRACT.md)
+in stages: freeze manual complete wire examples, qualify the pure view/receipt
+protocol, then qualify actual opt-in delivery over the unchanged approved worker.
+Preserve its complete 16 KiB gate: downstream omission cannot rescue overflow.
+The [six-edit packet](tests/context/focused-edits/CONTRACT.md) separately freezes
+nineteen behavior rows before implementation feedback. Qualify real edited
+Source/Core/Reference/native output and equally factored Core controls before
+new edit authority or complete-task accounting. Both gates remain unrun.
+
+The [preregistered component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
+counts all 44 historical successful replies with both pinned tokenizers. In the
+normal dataset, standalone dependencies use 41,349 `cl100k_base` tokens versus
+4,029 for existing compact facts. Counts are nonadditive diagnostics, not valid
+replacement replies or task savings. Reuse the facts codec and investigate
+controlled dependency delivery before more semantic shorthand. Charge teaching,
+receipt retrieval, verification, failures and repairs against equally focused
+Core/full-source controls; minimum 2× remains open.
 
 
 Checked serial count iteration (S-ITER-001) is implemented and
@@ -125,10 +140,11 @@ revision definitions; edited-client Core/Reference/native gates precede costs.
 The [combined follow-up](../docs/research/results/surface-custody-context/combined-controls-summary.json)
 passes seven bounded installation/failure causes and the current checkout's
 Source file availability fix. The old captured compiler remains explicitly old.
-Next approve the updated installed source and qualify lossless focused-facts
-presentation, factoring repeated identities while preserving all dependencies
-and expanded fallback. Public context, edited-program behavior and complete
-task costs retain separate gates; compact transport alone establishes no 2x win.
+The separate updated installation is now qualified at the bounded scope linked
+above. Focused delivery must preserve every dependency through an inspectable
+complete receipt and keep expanded fallback explicit. Public context, actual
+edited-program behavior and complete task costs retain separate gates; compact
+transport alone establishes no 2× win.
 
 The [lossless format study](../docs/research/results/surface-custody-context/custody-format-summary.json)
 now passes four manual pairs, all eleven retained states and whole-reply replay.

@@ -548,7 +548,7 @@
     }
   },
   "active_work": {
-    "status": "R3-and-refreshed-installed-context-qualified; next-focused-delivery-and-edits",
+    "status": "focused-delivery-contract-and-edit-oracles-frozen; wire-and-runtime-gates-open",
     "summary": "R3 counted instances and the separately approved installed compiler pass their bounded qualification and verified private-release retention. Primary33, FIFO3, cache/framing5 and approval5 workers plus one external comparison pass per mode; complete offline audits and18 corruption controls per mode pass. Old80f26/eff28 remains unchanged. Authored explicit-instance facts, public context/basis/edit authority and minimum2x whole-agent costs remain open; preserve all earlier negative source results.",
     "paths": [
       "surface/compiler/",
@@ -560,13 +560,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze fair opt-in fact/dependency delivery and independently expected actual edits. Keep full dependency receipts inspectable and count schemas, teaching, retrieval, verification, failures and repairs; provide equally focused Core context before any default or new edit authority.",
+      "Freeze manual complete view/receipt wire examples before implementation; qualify pure protocol then actual opt-in delivery over unchanged approved38/full16KiB gate. Qualify the six independently specified edits through actual Source/Core/Reference/native, with equally focused independent Core controls. Preserve old defaults and edit authority; count full teaching/retrieval/verification/failure/repair costs.",
       "Explicit instances do not yet have authored custody correspondence: authored_sites independently excludes checked.core_instances/CoreTargets. A counted vector needs a separate preregistered index/oracle extension; do not infer facts support from Source admission.",
       "Use existing retained-work/explicit-close/copyable outcome helpers as the strong lossless policy control. Preserve Open/Read/Cleanup/Both/error0 and mapper-trap duties. Measure complete failure-inclusive agent tasks against equally factored Core and continue beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "28091560b959c165aa8cbee029d0028307b69882",
+    "published_checkpoint": "5da309725e84725d4262eed78d18fb3e71f026ad",
     "reader_validation": {
       "source_revision": "3d6f8306fab4a80bf9dcf9a71cae9f54bdcde78c",
       "paired_spec_layouts": 16,
@@ -910,6 +910,19 @@
       "fifo_source": "7326903ae22efde737730e3f5a68f86f0c504d96",
       "special_controls_source": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
       "qualification_summary": "docs/research/results/surface-custody-context/installed-refresh-summary.json"
+    },
+    "focused_delivery": {
+      "contract_revision": "023262577db4fa22aaa08289550709af91d78545",
+      "contract": "surface/tests/context/focused-delivery/CONTRACT.md",
+      "screen_registration": "943b3d7c8ec36156839e5a746d6ff4869461e8de",
+      "screen_source": "e3ae37a986a810451be732212f9b2dc0b460d57c",
+      "screen_summary": "docs/research/results/surface-custody-context/focused-delivery-screen-summary.json",
+      "screen_scope": "Both calculator modes agree on the same44 historical inputs. Components are nonadditive and not valid replacement replies/Core/task wins.35-file asset byte/mode verification and downloaded JSON/aggregate reader pass.",
+      "edited_packet_revision": "46f73cb9fe27816b219243a5811e2b0827c63385",
+      "edited_cases": 6,
+      "edited_history_rows": 19,
+      "edited_status": "Unrun; independently authored literal before/after transformations, selections and observer expectations. Fair Core controls and actual current tool qualification pending.",
+      "next": "Manual wire examples/byte framing; pure protocol; actual receiver; edited runtime; complete costs. No new public authority."
     }
   },
   "history": {
