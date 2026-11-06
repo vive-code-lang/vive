@@ -1,0 +1,66 @@
+diff --git a/crates/query/src/planner/index_selection/conditions.rs b/crates/query/src/planner/index_selection/conditions.rs
+index 6257b89..ea5e9c5 100644
+--- a/crates/query/src/planner/index_selection/conditions.rs
++++ b/crates/query/src/planner/index_selection/conditions.rs
+@@ -224,47 +224,9 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
+ /// - Either all field directions match, OR all field directions are opposite
+ ///
+ /// This matches Go DefraDB's `CanBeOrderedByIndex` behavior.
++#[inline(always)]
+ pub fn can_be_ordered_by_index(order_by: &OrderBy, index: &IndexDescription) -> (bool, bool) {
+-    if order_by.is_empty() || order_by.conditions.len() > index.fields.len() {
+-        return (false, false);
+-    }
+-
+-    let mut mismatch_count = 0;
+-
+-    for (i, condition) in order_by.conditions.iter().enumerate() {
+-        // Only consider simple field ordering (not nested relation paths)
+-        if condition.fields.len() != 1 {
+-            return (false, false);
+-        }
+-
+-        let order_field = &condition.fields[0];
+-        let index_field = &index.fields[i];
+-
+-        // Field names must match in order
+-        if order_field != &index_field.name {
+-            return (false, false);
+-        }
+-
+-        // Check direction match
+-        let order_is_desc = condition.direction == OrderDirection::Desc;
+-        if index_field.descending != order_is_desc {
+-            mismatch_count += 1;
+-        }
+-    }
+-
+-    // Can use index if:
+-    // - All directions match (mismatch_count == 0) → no reversal needed
+-    // - All directions are opposite (mismatch_count == len) → reverse needed
+-    let all_match = mismatch_count == 0;
+-    let all_mismatch = mismatch_count == order_by.conditions.len();
+-
+-    if all_match {
+-        (true, false)
+-    } else if all_mismatch {
+-        (true, true)
+-    } else {
+-        (false, false)
+-    }
++    super::vive_ordering::evaluate(order_by, index)
+ }
+ 
+ /// Equality-fixed scalar fields do not affect order within an index prefix.
+diff --git a/crates/query/src/planner/index_selection/mod.rs b/crates/query/src/planner/index_selection/mod.rs
+index 8b25e1b..ff68d5c 100644
+--- a/crates/query/src/planner/index_selection/mod.rs
++++ b/crates/query/src/planner/index_selection/mod.rs
+@@ -4,6 +4,7 @@
+ //! and translating filter conditions to index scan parameters.
+ 
+ mod conditions;
++mod vive_ordering;
+ mod estimate;
+ mod filter_to_scan;
+ mod types;
