@@ -1,0 +1,31 @@
+{
+  "format": "count-scope-profile-refusal-additions-1",
+  "status": "authored-unrun-before-admission-change",
+  "policy_substitutions": [
+    "keep",
+    "replace"
+  ],
+  "providers": {
+    "Reader": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "retained": "surface/tests/resources/count-iteration/scopes/providers/retained.vive"
+  },
+  "cases": [
+    {
+      "id": "N12",
+      "source": "N12.vive.in",
+      "provider": "Reader",
+      "baseline": "S_SCOPE",
+      "candidate": "S_SCOPE",
+      "reason": "The bounded loop-bearing profile permits one marker per function, even for sequential owners."
+    },
+    {
+      "id": "N13",
+      "source": "N13.vive.in",
+      "provider": "Reader",
+      "baseline": "S_SCOPE",
+      "candidate": "S_RESOURCE",
+      "reason": "Complete count/resource preflight preserves private-family authority before scope dispatch."
+    }
+  ],
+  "limits": "Two additional explicit profile controls. N01..N11 are materialized by the receiver from the frozen manual recipes; these additions preserve the one-marker restriction and R1 public-resource preflight priority."
+}

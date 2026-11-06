@@ -1,0 +1,16 @@
+module r2_refusal_neighbor;
+domain Count=0..3;
+domain Total=0..255;
+domain Code=0..63;
+domain Done=0..0;
+resource Reader using close_reader;
+open_reader()->Result[Reader,Code];
+close_reader(take reader:Reader)->Result[Done,Code];
+pub run(limit:Count)->Result[Total,Code]{
+ using @POLICY@ first:=open_reader();
+ done:=close_reader(first)?;
+ using @POLICY@ second:=open_reader();
+ for i in 0..limit{}
+ done:=close_reader(second)?;
+ return Ok(0);
+}
