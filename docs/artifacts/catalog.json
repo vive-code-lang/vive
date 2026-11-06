@@ -483,5 +483,14 @@
       "source_revision": "37b4565809672852ba65134388a03b3d8b818d88",
       "source_revision_scope": "Fresh local Linux host-view/text and complete Reader/edited Source smoke,49 snapshot methods per Python mode; first Lean-Clang header failure and system compiler diagnostic/corrected snapshots retained. Build c64 is a reviewed README-only delta with identical ELFs. No peer performance replay."
     }
+  ],
+  "core-followup-checks": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-followup-checks-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 4903373,
+      "source_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e"
+    }
   ]
 }

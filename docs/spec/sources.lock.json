@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5",
+  "reviewed_commit": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1010,6 +1010,9 @@
     },
     {
       "path": "core/Vive/Core/Check/Effects.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/SlotEffects.lean"
     },
     {
       "path": "core/Vive/Core/Native/Instructions.lean"
@@ -2383,5 +2386,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Review VC-013 typed native member loads, layout selection and the common byte-length comparison. Surface syntax and both borrowed result exits keep their existing contracts."
+  "review_reason": "Review the slot-effect proof split, word-sized occupancy masks and earlier release of exhausted B-tree iterators. Core admission, the Surface interface and append outcomes retain their existing semantics."
 }

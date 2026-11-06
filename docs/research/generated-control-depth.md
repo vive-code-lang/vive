@@ -6,6 +6,8 @@ parser stack. Treat generated syntax depth as a compilation budget alongside
 slots, instructions and specialization. This is a cross-layer implementation
 finding, not a new source semantic or a performance result.
 
+The [default-stack Linux replay](../../benchmarks/results/2026-11-06-core-followups/README.md#rust-default-stack-compilation-on-linux) records the outcome for the current C-backed Rust interface and the original failure on rustc 1.87.
+
 ## Observed boundary
 
 At Source `d7177af7f` with actual Core tools built at `179578946`, the first
