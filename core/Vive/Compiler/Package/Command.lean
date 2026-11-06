@@ -19,6 +19,7 @@ structure LinkRequest where
   exports : List Export
   trusted : List String := []
   optimize : Bool := true
+  objectCalls : List (String × List String) := []
   deriving FromJson
 
 private def read [FromJson α] (file : String) : IO α := do
@@ -69,7 +70,7 @@ def command : List String → IO UInt32
           let units ← r.packages.mapM (fun f => read (α := Unit) f)
           let checked ← IO.ofExcept (link units)
           let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
-          let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize)
+          let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls))
           pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
         | "emit" => do
           let r : Recipe ← read input

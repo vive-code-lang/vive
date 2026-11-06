@@ -12,8 +12,8 @@ structure Export where
   host : Bool := true
   deriving ToJson, FromJson
 
-/-- A compilation unit owns a recursive component, selected local helpers and
-    declarations for its direct native callees. Every unit uses the normal C emitter. -/
+/-- A native object owns its entry and local callees. Calls to other objects
+    use their declared worker ABI. -/
 structure Recipe where
   symbol : String
   roots : List (String × String)
@@ -45,8 +45,51 @@ private def rename (q : CheckedProc) (names : Std.HashMap String String)
     | ins => ins
   {q with decl, graph := SSA.build decl code sigs}
 
+/-- The ordinary call graph ends at a precompiled worker. Its object index
+    names the native symbols that still need a separately linkable definition. -/
+private def nativeReferences (byName : Std.HashMap String CheckedProc) (workers : Std.HashSet String)
+    (objects : Std.HashMap String (List String)) : Std.HashSet String := Id.run do
+  if objects.isEmpty then return {}
+  let mut pending := []
+  for (_,q) in byName do
+    if let some (.linked w) := q.decl.nativeLeaf then pending := w.symbol :: pending
+  let mut seen := {}
+  while !pending.isEmpty do
+    let n := pending.head!
+    pending := pending.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    unless workers.contains n do pending := objects.getD n [] ++ pending
+  return seen
+
+/-- Count distinct owning procedures before optional body imports. Several
+    calls from one procedure and a helper's own recursion keep the same owner. -/
+private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : List String) (exports : List String)
+    (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String)) :
+    List String := Id.run do
+  let materialized := Std.HashSet.ofList workers
+  let required := (nativeReferences byName materialized objects).insertMany exports
+  -- Compiler-generated local bodies inherit their concrete caller. A second
+  -- caller changes their owner to none, which propagates sharing to their callees.
+  let mut callers : Std.HashMap String (Option String) := {}
+  let mut pending := workers.map fun n => (n, some n)
+  while !pending.isEmpty do
+    let (name, owner) := pending.head!
+    pending := pending.tail!
+    for n in dependencies byName[name]! do
+      if owner == some n then continue
+      let mut next := owner
+      if let some previous := callers[n]? then
+        if previous.isNone || previous == owner then continue
+        next := none
+      callers := callers.insert n next
+      unless materialized.contains n do pending := (n,next) :: pending
+  return workers.filter fun n =>
+    !byName[n]!.decl.isPrivate || required.contains n || callers[n]?.join.isNone
+
 def plan (program : Checked) (exports : List Export) (trusted : List String)
-    (summaries : Std.HashMap String Loops.CallSummary := {}) (optimize := true) : Result (List Recipe × List String) := do
+    (summaries : Std.HashMap String Loops.CallSummary := {}) (optimize := true)
+    (objects : Std.HashMap String (List String) := {}) : Result (List Recipe × List String) := do
   let (g,named) ← program.specializeRoots (exports.map (·.name))
   checkForeignOrigins g trusted
   checkNativeOrigins g trusted
@@ -76,13 +119,15 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let abi := fun n =>
     let flags := env.getD n 0
     (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.names.contains n, grants.getD n []⟩ : LinkedWorker)
-  let graphCalls := fun n => (byName[n]?).elim [] calls
-  let components := Lean.SCC.scc workers (fun n => (graphCalls n).filter workers.contains)
+  let residents := Std.HashMap.ofList g.residentEdits
+  let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
+  let exportRoot := fun (entry : Export) => change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
+  let entries := objectRoots byName workers (exports.map exportRoot) dependencies objects
+  let boundaries := Std.HashSet.ofList entries
   let mut recipes := []
-  for member in components.flatten do
-    let roots := [member]
+  for member in entries do
     let mut seen := ({} : Std.HashSet String)
-    let mut pending := roots
+    let mut pending := [member]
     let mut body := #[]
     let mut used := []
     let mut facts := []
@@ -92,7 +137,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       if seen.contains n then continue
       seen := seen.insert n
       let q := byName[n]!
-      if workers.contains n && !roots.contains n then
+      if n != member && boundaries.contains n then
         body := body.push (opaqueBody q (abi n))
         facts := (n,effects.summary n q.decl.args.length) :: facts
       else
@@ -101,19 +146,18 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         body := body.push localBody
         if let some (.linked w) := localBody.decl.nativeLeaf then
           facts := (n,(summaries[w.symbol]?).getD (Loops.CallSummary.unknown q.decl.args.length)) :: facts
-        pending := calls localBody ++ pending
-        if let some edit := g.residentEdits.lookup n then pending := edit.target :: pending
+        pending := dependencies localBody ++ pending
     let records := ← Native.reachableTypes g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let recordNames := records.filterMap fun | .named n _ => some n | _ => none
     let hosts := HostView.schema g.records records
     let locals := g.residentEdits.filter (seen.contains ·.1)
     recipes := {
-      symbol := roots.head!, roots := roots.map fun n => (n,n), host := false, optimize, runtime := roots.any (fun n => (env.getD n 0) &&& 9 != 0),
+      symbol := member, roots := [(member,member)], host := false, optimize, runtime := (env.getD member 0) &&& 9 != 0,
       bodies := body.toList.map Body.pack, records := g.records.filter (fun r => recordNames.contains r.name || hosts.any (·.name == r.name)),
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
   for entry in exports do
     unless entry.host do continue
-    let root := change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
+    let root := exportRoot entry
     let q := byName[root]!
     let reachable ← g.reachableInstances root
     Capabilities.checkCallable {g with procs := reachable.map fun i => byName[i.name]!}

@@ -1,0 +1,21 @@
+private proc bump in n:word out?:word ok = out err =
+  add out n 1
+  return ok
+end
+
+private proc twice in n:word out?:word ok = out err =
+  locals next:word
+  call bump n next ?
+  call bump next out ?
+  return ok
+end
+
+proc compute in n:word out?:word ok = out err =
+  call twice n out ?
+  return ok
+end
+
+proc other in n:word out?:word ok = out err =
+  add out n 10
+  return ok
+end

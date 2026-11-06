@@ -76,7 +76,9 @@ def build(args, packages, store, work):
     if valid_plan:
         plan = store.json("link-plan", plan_key)
     else:
-        req = dict(packages=images.link_inputs(packages, [e["name"] for e in exports]), exports=exports, trusted=root.trusted, optimize=args.profile=="release")
+        req = dict(packages=images.link_inputs(packages, [e["name"] for e in exports]), exports=exports,
+                   trusted=root.trusted, optimize=args.profile=="release",
+                   objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
         dest = work / "plan.json"
         execute([compiler, "plan", write(work / "link-request", req), dest])
         result = json.loads(dest.read_bytes())

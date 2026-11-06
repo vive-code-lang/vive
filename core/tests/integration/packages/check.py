@@ -195,6 +195,49 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def helper_objects(work):
+    src, cache = work/"helpers", work/"helper-cache"
+    shutil.copytree(HERE/"helpers", src)
+    exports = '[exports]\ncompute="vive_compute"\nother="vive_other"\n'
+    (src/"vive.toml").write_text('[package]\nname="helpers"\nversion="1"\n' + exports)
+    source = src/"lib.vive"
+    archive = work/"helpers.vpkg"
+    invoke(src, cache, "pack", "-o", archive)
+    with ZipFile(archive) as ar:
+        members = {m["signature"]["name"].split("@")[0]: m for m in json.loads(ar.read("interface.json"))["members"]}
+        symbol = {n: m["abi"]["symbol"] for n, m in members.items()}
+        assert set(json.loads(ar.read("package.json"))["objects"]) == {symbol["compute"], symbol["other"]}
+
+    def observe(project, stage, expected, build_cache=cache):
+        path = work/(stage+".so")
+        stats = invoke(project, build_cache, "build", "-o", path)
+        lib = ctypes.CDLL(str(path))
+        word = ctypes.c_uint64
+        for name, want in zip(("vive_compute", "vive_other"), expected):
+            proc = getattr(lib, name)
+            proc.argtypes, proc.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+            out = word()
+            assert proc(7, ctypes.byref(out)) and out.value == want
+        return set(stats["objects"])
+
+    observe(src, "one-caller", (9, 17))
+    source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
+    assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))
+    assert symbol["bump"] in observe(src, "two-callers", (11, 9))
+    source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
+    assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
+
+    # The object for other still calls bump when only compute and its helpers
+    # have checked bodies in this consumer.
+    invoke(src, cache, "pack", "-o", archive, "--body", "compute", "--body", members["bump"]["signature"]["name"])
+    consumer = work/"helper-consumer"
+    consumer.mkdir()
+    (consumer/"vive.toml").write_text('[package]\nname="consumer"\nversion="1"\nsources=[]\n'
+                                      '[dependencies]\nhelpers={artifact="../helpers.vpkg"}\n' + exports)
+    assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         suite(Path(directory))
@@ -203,4 +246,5 @@ if __name__ == "__main__":
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))
+        helper_objects(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")
