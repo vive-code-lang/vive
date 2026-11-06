@@ -1,0 +1,50 @@
+{
+  "format": "byte-record-independent-host-controls/1",
+  "status": "frozen-before-native-execution",
+  "classification": "separate-host-boundary-not-application-histories",
+  "provider": "values",
+  "routes": [
+    "Source-inline"
+  ],
+  "entries": [
+    "run",
+    "probe"
+  ],
+  "modes": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "placements": [
+    "left",
+    "right"
+  ],
+  "baseline_words": {
+    "run": [
+      1,
+      1,
+      7
+    ],
+    "probe": [
+      0,
+      2,
+      0
+    ]
+  },
+  "cases": [
+    "null-input",
+    "null-out-0",
+    "null-out-1",
+    "null-out-2",
+    "misaligned-out-0",
+    "misaligned-out-1",
+    "misaligned-out-2",
+    "input-overlap-0",
+    "input-overlap-1",
+    "input-overlap-2",
+    "alias-0-1",
+    "alias-0-2",
+    "alias-1-2"
+  ],
+  "expected": "valid same-process baseline followed by one false malformed host call, unchanged complete outputs, writable misalignment arena and input; signal/timeout fails"
+}

@@ -45,3 +45,17 @@ Core ABI, token-efficiency or deployment result follows yet.
 This uses existing `while`. Optional owner-free counted-loop/Bytes composition
 must not delay the client or erase existing refusals. Both language specs remain
 compatible: this checkpoint only exercises S-LIBRARY-003, S-OUTCOME-004 and VC-005.
+
+The [typed observer](observer.c) uses `RECORD_SCALARS=1` for run, `2` for probe
+and `0` for the raw one-output leaf calibration. Generated C and this observer
+must compile in one translation unit so incompatible prototypes fail compilation.
+It checks read-only guard-page inputs, false-return output sentinels and unchanged
+input bytes. Normal observations contain no synthetic provider traces.
+
+[Thirteen host controls](host-cases.json) run separately against only the values
+provider, both Source-inline entries, all three native modes and both placements.
+Each process first publishes the independent B03/B13 baseline, then makes one
+malformed call. Null inputs/outputs, misaligned outputs, each output alias pair
+and input/output overlap must refuse without changing outputs, the writable
+misalignment arena or input. Signals/timeouts fail. Accessible backing remains
+a caller obligation; arbitrary dangling-pointer recovery is not claimed.
