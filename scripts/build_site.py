@@ -164,6 +164,7 @@ def build():
     sources += sorted((SURFACE / 'tests/resources/failure-scope').rglob('*.md'))
     sources += sorted((SURFACE / 'tests/resources/stored-choice').rglob('*.md'))
     sources += [ROOT / 'experiments/bend-study/README.md']
+    sources += [ROOT / 'editors/vive/README.md']
     sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
     sources += [ROOT / 'tests/operation_contracts/README.md',
                 ROOT / 'tests/value_contracts/README.md',
@@ -194,7 +195,7 @@ def build():
             return source.relative_to(DOCS)
         if source.is_relative_to(ROOT / 'tests'):
             return Path('tests') / source.relative_to(ROOT / 'tests')
-        if source.is_relative_to(ROOT / 'experiments'):
+        if source.is_relative_to(ROOT / 'experiments') or source.is_relative_to(ROOT / 'editors'):
             return source.relative_to(ROOT)
         return source.relative_to(ROOT / 'docs')
 
