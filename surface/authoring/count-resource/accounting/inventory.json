@@ -1,0 +1,1412 @@
+{
+  "format": "owner-count-complete-source-inventory-1",
+  "status": "frozen-before-tokenization",
+  "scope": "Unchanged two-export task; original20 plus informed36, finite guarded word protocol, explicit stronger Source nominal/refinement/index delta. Not minimum2x or whole-agent acceptance.",
+  "encodings": [
+    "cl100k_base",
+    "o200k_base"
+  ],
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "method": "encode_ordinary per exact UTF-8 file"
+  },
+  "components": {
+    "S": {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "git_blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7",
+      "utf8_bytes": 1794
+    },
+    "K": {
+      "revision": "0f01694437f9d7fc911b1e63668ede235fd0d37d",
+      "path": "surface/authoring/count-resource/control.vive",
+      "git_blob": "22305b645db2c65228f1b650c9ddbd237862c4e7",
+      "utf8_bytes": 2417
+    },
+    "P": {
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "git_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "utf8_bytes": 1091
+    },
+    "H0": {
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/tests/resources/count-iteration/observer.c",
+      "git_blob": "142aab87b2b44f42c103756c5e1365787bae9875",
+      "utf8_bytes": 10415
+    },
+    "H1": {
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/observer.c",
+      "git_blob": "59a54010dbb7b07d2b829560b3ce60de8efb7146",
+      "utf8_bytes": 845
+    },
+    "C0": {
+      "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "path": "surface/authoring/count-resource/PLAN.md",
+      "git_blob": "d71d6c575a5027bf03af7bbd3161fb3c9ad5b4fb",
+      "utf8_bytes": 16891
+    },
+    "C1": {
+      "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "path": "surface/authoring/count-resource/binding.json",
+      "git_blob": "71bcbb2676f33094c8c21d9ba538bdb3bbd8697f",
+      "utf8_bytes": 4282
+    },
+    "SDK0": {
+      "revision": "a603557438004418a81ffba1eeaae8262180434d",
+      "path": "core/runtime/vive_core.h",
+      "git_blob": "193789952e09e1265ff4250b702feff5152c0ab8",
+      "utf8_bytes": 36981
+    },
+    "SDK1": {
+      "revision": "a603557438004418a81ffba1eeaae8262180434d",
+      "path": "core/runtime/allocation.h",
+      "git_blob": "be92804a9c6cca145e2e1beda230e3f67b83d303",
+      "utf8_bytes": 531
+    }
+  },
+  "ledgers": {
+    "authored_root": {
+      "Surface": [
+        "S"
+      ],
+      "Core": [
+        "K"
+      ]
+    },
+    "root_and_provider": {
+      "Surface": [
+        "S",
+        "P"
+      ],
+      "Core": [
+        "K",
+        "P"
+      ]
+    },
+    "native_fixture_authored_inputs": {
+      "Surface": [
+        "S",
+        "P",
+        "H0",
+        "H1"
+      ],
+      "Core": [
+        "K",
+        "P",
+        "H0",
+        "H1"
+      ]
+    },
+    "native_fixture_with_semantic_sidecar": {
+      "Surface": [
+        "S",
+        "P",
+        "H0",
+        "H1",
+        "C0",
+        "C1"
+      ],
+      "Core": [
+        "K",
+        "P",
+        "H0",
+        "H1",
+        "C0",
+        "C1"
+      ]
+    }
+  },
+  "sdk_reproduction_ledger": [
+    "SDK0",
+    "SDK1"
+  ],
+  "semantic_sidecar_policy": "C0/C1 are full historical PLAN.md and binding.json@554, charged symmetrically only in the expanded fixture row; prose is not claimed to be agent-written executable program.",
+  "qualification_union_policy": "Whole-file union of public recorded source_inputs/inputs across seven actual successful/failed prerequisites/campaigns, plus the selected semantic sidecars and public independent readers. Same (repository path, Git blob) once; distinct versions of a path remain separate. This is a standalone infrastructure total, never a Surface/Core ratio.",
+  "qualification_union": [
+    {
+      "id": "Q001",
+      "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "path": "surface/authoring/count-resource/PLAN.md",
+      "git_blob": "d71d6c575a5027bf03af7bbd3161fb3c9ad5b4fb",
+      "utf8_bytes": 16891,
+      "origins": [
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "selected-symmetric-semantic-sidecar"
+        }
+      ]
+    },
+    {
+      "id": "Q002",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/adapter-cases.json",
+      "git_blob": "4eefc6f89c529a3a3743682b314f5be533e0d169",
+      "utf8_bytes": 12486,
+      "origins": [
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q003",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/adapter-fault-mapping.json",
+      "git_blob": "11abd741c7fa4f55ad6971da9a7033738a98cffb",
+      "utf8_bytes": 6961,
+      "origins": [
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q004",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/adapter-probe.c",
+      "git_blob": "3b3f80daf7a7b263ecf2e96462442a401558baed",
+      "utf8_bytes": 611,
+      "origins": [
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q005",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/adapter-probe.vive.inc",
+      "git_blob": "7d3c83a39decab48c76414ba83f3d5834546a5a6",
+      "utf8_bytes": 636,
+      "origins": [
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q006",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/authoring/count-resource/adapters.py",
+      "git_blob": "abbf59d7f8b169b11cfacf3c2c9f61dfd7367221",
+      "utf8_bytes": 2237,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q007",
+      "revision": "c72775afe4ff17e1aa60d4b3ffa7ae9fca1b735f",
+      "path": "surface/authoring/count-resource/audit.py",
+      "git_blob": "b4957e1b7bf4c6a87439e66003dca04688ee2d80",
+      "utf8_bytes": 37310,
+      "origins": [
+        {
+          "revision": "c72775afe4ff17e1aa60d4b3ffa7ae9fca1b735f",
+          "receipt": "independent-public-full-reader"
+        }
+      ]
+    },
+    {
+      "id": "Q008",
+      "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "path": "surface/authoring/count-resource/binding.json",
+      "git_blob": "71bcbb2676f33094c8c21d9ba538bdb3bbd8697f",
+      "utf8_bytes": 4282,
+      "origins": [
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "selected-symmetric-semantic-sidecar"
+        }
+      ]
+    },
+    {
+      "id": "Q009",
+      "revision": "4ae304636052fab711414f4c5d3c43a6e1f46b68",
+      "path": "surface/authoring/count-resource/boundaries/cases.json",
+      "git_blob": "fcbce239781d7aac4d2069048cd92e0a0d459e84",
+      "utf8_bytes": 81713,
+      "origins": [
+        {
+          "revision": "4ae304636052fab711414f4c5d3c43a6e1f46b68",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "4ae304636052fab711414f4c5d3c43a6e1f46b68",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "4ae304636052fab711414f4c5d3c43a6e1f46b68",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q010",
+      "revision": "0f01694437f9d7fc911b1e63668ede235fd0d37d",
+      "path": "surface/authoring/count-resource/control.vive",
+      "git_blob": "22305b645db2c65228f1b650c9ddbd237862c4e7",
+      "utf8_bytes": 2417,
+      "origins": [
+        {
+          "revision": "0f01694437f9d7fc911b1e63668ede235fd0d37d",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "0f01694437f9d7fc911b1e63668ede235fd0d37d",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "0f01694437f9d7fc911b1e63668ede235fd0d37d",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q011",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/README.md",
+      "git_blob": "7e78dfe65e4576d34ee4025863c4089429b680cd",
+      "utf8_bytes": 1913,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q012",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/abi.json",
+      "git_blob": "0b1ae2a4d14fa5defed4f363c233b742dd760282",
+      "utf8_bytes": 586,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q013",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/abi/refusal-output.vive",
+      "git_blob": "149d67a37de0844df90c4cb639c9667fa8930857",
+      "utf8_bytes": 2457,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q014",
+      "revision": "625ce686cc8e77f4be9c8949c8caea784e527253",
+      "path": "surface/authoring/count-resource/negative/audit.py",
+      "git_blob": "ff7416f170c7dafae8bb49d353730f9b08aac6e1",
+      "utf8_bytes": 32781,
+      "origins": [
+        {
+          "revision": "625ce686cc8e77f4be9c8949c8caea784e527253",
+          "receipt": "independent-public-negative-reader"
+        }
+      ]
+    },
+    {
+      "id": "Q015",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/check.py",
+      "git_blob": "92497ced05009dd6660035ff3261bbf07a17a1b4",
+      "utf8_bytes": 5605,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q016",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy.json",
+      "git_blob": "5e5bfdf5561af8600002513280d5506786310ac1",
+      "utf8_bytes": 11701,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q017",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/add-before-break.vive",
+      "git_blob": "802169262f646ee75a6b9de86d4726b8dcfd3ac2",
+      "utf8_bytes": 2474,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q018",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/hoist-small-before-zero.vive",
+      "git_blob": "71b27924cc53b108a96abac6dd1070d59372d191",
+      "utf8_bytes": 2417,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q019",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/omit-selected-done-guard.vive",
+      "git_blob": "2c10ae889235d6d0e78fe3c49c065adc626a463f",
+      "utf8_bytes": 2399,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q020",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/read-zero-is-success.vive",
+      "git_blob": "f63b034310461f1789fe6f8ccd98c2ac6713f5a3",
+      "utf8_bytes": 2410,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q021",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/stride-two.vive",
+      "git_blob": "f9adf93bab8ab3b09225ff55568a7108ea704e84",
+      "utf8_bytes": 2423,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q022",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/policy/swap-both-causes.vive",
+      "git_blob": "07a594e60f0fd7d71f1f73fedead581e3c0f1cfa",
+      "utf8_bytes": 2423,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q023",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals.json",
+      "git_blob": "a8aacd21e1826e27cbd4012305f82fadb79b457a",
+      "utf8_bytes": 5105,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q024",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals.json",
+      "git_blob": "ebbb5105417dff5a0c91cf03f8d15be940bdbd92",
+      "utf8_bytes": 5115,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q025",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals/close-twice.vive",
+      "git_blob": "130cfa7eec07f1e420d478f4f95c32857d0c5204",
+      "utf8_bytes": 319,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q026",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/close-twice.vive",
+      "git_blob": "7fbea1adca5a209a15faa4b215b06d5deb0308a0",
+      "utf8_bytes": 321,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q027",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals/closed-backedge.vive",
+      "git_blob": "4d000a0b6ccbcea0cf0f1d91d5c210394d3b358e",
+      "utf8_bytes": 290,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q028",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/closed-backedge.vive",
+      "git_blob": "9e68edb1c86f762e5c0b72fa7b8247884e79babc",
+      "utf8_bytes": 292,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q029",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/copy-opaque-owner.vive",
+      "git_blob": "2e610c5b7059473462c0338aa8182b2cd5b24880",
+      "utf8_bytes": 287,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q030",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals/copy-opaque-owner.vive",
+      "git_blob": "bb4f8b6ff7c124b8df4c34d34d145be2ad4ab1c7",
+      "utf8_bytes": 285,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q031",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals/discard-opaque-owner.vive",
+      "git_blob": "1641a879537a35656d6d23491fc9af7ebfc4a414",
+      "utf8_bytes": 211,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q032",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/discard-opaque-owner.vive",
+      "git_blob": "f33ccdd3ec721425e018ce62da72068bd3e417d7",
+      "utf8_bytes": 213,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q033",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/import-private-policy-helper.vive",
+      "git_blob": "5e9ba35ed44e9348dc79e589ece405a3c373d1ea",
+      "utf8_bytes": 260,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q034",
+      "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "path": "surface/authoring/count-resource/negative/refusals/unpack-private-reader.vive",
+      "git_blob": "25a45a8cd4dd876bbbd643e202e9c1669a5f43fc",
+      "utf8_bytes": 256,
+      "origins": [
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+          "receipt": "count-resource-negative-admission-02"
+        }
+      ]
+    },
+    {
+      "id": "Q035",
+      "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "path": "surface/authoring/count-resource/negative/refusals/unpack-private-reader.vive",
+      "git_blob": "7b602556b36f96b0cc0b6f950ff8509fc5ce9faf",
+      "utf8_bytes": 254,
+      "origins": [
+        {
+          "revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+          "receipt": "count-resource-negative-admission-01"
+        }
+      ]
+    },
+    {
+      "id": "Q036",
+      "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+      "path": "surface/authoring/count-resource/negative/runtime.py",
+      "git_blob": "39d3878d2d33d86b73e6247643f9301918786a95",
+      "utf8_bytes": 34324,
+      "origins": [
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q037",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/authoring/count-resource/observer.c",
+      "git_blob": "59a54010dbb7b07d2b829560b3ce60de8efb7146",
+      "utf8_bytes": 845,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q038",
+      "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "path": "surface/authoring/count-resource/qualify_adapters.py",
+      "git_blob": "68de98000856523ab8875e69915fba837b52100a",
+      "utf8_bytes": 11762,
+      "origins": [
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q039",
+      "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+      "path": "surface/authoring/count-resource/qualify_adapters.py",
+      "git_blob": "e9984da2a3c812a890ab1b575fc94e3eb2acb19b",
+      "utf8_bytes": 11084,
+      "origins": [
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q040",
+      "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "path": "surface/authoring/count-resource/runtime.py",
+      "git_blob": "4221c882bb6fdc5f2fca910c9ea0714d0c575519",
+      "utf8_bytes": 48045,
+      "origins": [
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q041",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/authoring/count-resource/runtime.py",
+      "git_blob": "8ffdbc8bd7840e7e387e19547c7fbcfa2cd9d612",
+      "utf8_bytes": 47110,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q042",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/cross_layer/processes.py",
+      "git_blob": "6a8a693b9d90d5a8fbe707e29c2d25c9edad997c",
+      "utf8_bytes": 1420,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q043",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/resources/count-iteration/contract.py",
+      "git_blob": "32bf0413368b30756a9d7ac015876858b7dfe3b2",
+      "utf8_bytes": 8595,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q044",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/legacy/candidate.vive",
+      "git_blob": "6fbc7dfd41ad4511ee4bbc7a93a8075ae6209af7",
+      "utf8_bytes": 1794,
+      "origins": [
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q045",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/legacy/observations.json",
+      "git_blob": "67ba62f24f583bbd9a7b27e1267d57ea58308568",
+      "utf8_bytes": 35428,
+      "origins": [
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q046",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/resources/count-iteration/observer.c",
+      "git_blob": "142aab87b2b44f42c103756c5e1365787bae9875",
+      "utf8_bytes": 10415,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q047",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "git_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "utf8_bytes": 1091,
+      "origins": [
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q048",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/resources/count-iteration/reference.py",
+      "git_blob": "c2dd697e38bb031cb3537694f197ff93d8d6e030",
+      "utf8_bytes": 6426,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    },
+    {
+      "id": "Q049",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/resources/count-iteration/runtime.py",
+      "git_blob": "9bbbe0ad968c04bb5d605d8ee414358186b7bc2c",
+      "utf8_bytes": 59110,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        }
+      ]
+    },
+    {
+      "id": "Q050",
+      "revision": "be86f130f562398debb36895e351da9b62553a36",
+      "path": "surface/tests/results/Reference.lean",
+      "git_blob": "010c1b644964c5b718a4d67c8b6ca4414fd719a1",
+      "utf8_bytes": 961,
+      "origins": [
+        {
+          "revision": "be86f130f562398debb36895e351da9b62553a36",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-01"
+        },
+        {
+          "revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-runtime-02"
+        },
+        {
+          "revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-cost-negative-runtime-01"
+        },
+        {
+          "revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+          "receipt": "count-resource-adapter-runtime-01"
+        },
+        {
+          "revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+          "receipt": "count-resource-adapter-runtime-02"
+        }
+      ]
+    }
+  ],
+  "receipt_inventory": [
+    {
+      "id": "count-resource-cost-runtime-01",
+      "source_revision": "be86f130f562398debb36895e351da9b62553a36",
+      "sha256": "cf47357cc9c92f47119274dfeec77bc152c2bc3a27d26b7d576f93573edb8383",
+      "bytes": 4568848,
+      "status": "failed-informed-owner-count"
+    },
+    {
+      "id": "count-resource-cost-runtime-02",
+      "source_revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "sha256": "2a3df4dd0341ca1919a6ec9c1d79a3df5207d821b638153b850d88163823e05b",
+      "bytes": 4692775,
+      "status": "passed-informed-owner-count-two-export-56"
+    },
+    {
+      "id": "count-resource-cost-negative-runtime-01",
+      "source_revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+      "sha256": "ffaedb6633bc35847a1af1025473c2dce8d5147e808a5c59996e485dc709df69",
+      "bytes": 7283678,
+      "status": "passed-informed-owner-count-six-wrong-policies"
+    },
+    {
+      "id": "count-resource-adapter-runtime-01",
+      "source_revision": "518ec9b94680d21514d92e0dcc6382a0c486382c",
+      "sha256": "333d8d8d919ef4ff74911efc771e8cfe252d3159608f3195d2eb950f811d5d08",
+      "bytes": 132316,
+      "status": "failed-direct-raw-leaf-controls"
+    },
+    {
+      "id": "count-resource-adapter-runtime-02",
+      "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+      "sha256": "afa19fe569b2002f8760f57c9e2f46daf9aaea8351d6e8e5363ae65c287c2256",
+      "bytes": 198272,
+      "status": "passed-direct-raw-leaf-controls"
+    },
+    {
+      "id": "count-resource-negative-admission-01",
+      "source_revision": "bd58a0b157e494219f2908d8eb313edf516a491e",
+      "sha256": "3177fd994e2ce175e5732cd86394dfae69d3e5485f8cb682a974e03bafcb912f",
+      "bytes": 51207,
+      "status": "failed-negative-admission-controls"
+    },
+    {
+      "id": "count-resource-negative-admission-02",
+      "source_revision": "2e1612225e37856cf3be95051556a7a3e5f1dfe6",
+      "sha256": "eb7b6fdb3b46cdbb2ef2c76bad3ff2d05c68c5c0c397343bf47c14b6b106d428",
+      "bytes": 65776,
+      "status": "passed-negative-admission-controls-policy-behavior-unrun"
+    }
+  ],
+  "gates": {
+    "full": {
+      "source_revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+      "core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "report_sha256": "2a3df4dd0341ca1919a6ec9c1d79a3df5207d821b638153b850d88163823e05b",
+      "report_bytes": 4692775,
+      "reader": {
+        "revision": "c72775afe4ff17e1aa60d4b3ffa7ae9fca1b735f",
+        "path": "surface/authoring/count-resource/audit.py",
+        "git_blob": "b4957e1b7bf4c6a87439e66003dca04688ee2d80",
+        "utf8_bytes": 37310
+      },
+      "expected_audit": {
+        "Reference_batches": 57,
+        "Reference_observations": 168,
+        "Source_emissions": 4,
+        "actual_Source_maps": 4,
+        "actual_exports": 6,
+        "checked_snapshots": 78,
+        "commands": 763,
+        "completed_but_not_validated_last_actor": null,
+        "core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+        "first_failure": null,
+        "frozen_original_histories": 20,
+        "git_operations": 4652,
+        "grant_denials": 12,
+        "guards": 1528,
+        "historical_tool_continuity": "recorded provenance only; currently installed tool inode equality is not required or asserted",
+        "informed_boundaries": 36,
+        "inspection_retries": 0,
+        "limitations": [
+          "Only exact historical01failed/02complete profiles are supported; the failed first campaign is not relabeled.",
+          "Existing adapter prerequisite is source/receipt-bound and previously independently audited; this audit does not rerun its targets.",
+          "Reference scripted words are not native FILE identity; C/OS/observer adapters and recorded build provenance remain trusted.",
+          "Finite guarded-word protocol retains an explicit static nominal/refinement delta; no full static equivalence, performance, size, token or whole-agent gain."
+        ],
+        "manual_Source_maps": 0,
+        "native_observations": 504,
+        "original_artifacts_relative": ".local/object-model-research/count-resource-cost-runtime-02",
+        "original_repository_basis": "/home/shahzad/~~/vive",
+        "planned_commands": 763,
+        "raw_leaf_providers": 14,
+        "recovered_allocated_bytes": 12967936,
+        "recovered_logical_bytes": 12922880,
+        "report_bytes": 4692775,
+        "retained_files": 152,
+        "retired_outputs": 18,
+        "reversible_projections": 57,
+        "source_revision": "5547f9ec7bb32d73e44555c4425b119719c7271f",
+        "status": "read-historical-complete-finite-diagnostic",
+        "tool_calls": "read-only Git and Python stdlib only; no producer/helper or target imports",
+        "total_physical_files": 153,
+        "unrun_commands": 0,
+        "unrun_kinds": {},
+        "unrun_labels": [],
+        "validated_stages": 763
+      },
+      "default_artifacts": "docs/research/results/surface-count-resource/cost-runtime/artifacts"
+    },
+    "negative": {
+      "source_revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+      "core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+      "report_sha256": "ffaedb6633bc35847a1af1025473c2dce8d5147e808a5c59996e485dc709df69",
+      "report_bytes": 7283678,
+      "reader": {
+        "revision": "625ce686cc8e77f4be9c8949c8caea784e527253",
+        "path": "surface/authoring/count-resource/negative/audit.py",
+        "git_blob": "ff7416f170c7dafae8bb49d353730f9b08aac6e1",
+        "utf8_bytes": 32781
+      },
+      "expected_audit": {
+        "ABI_counterfeit_C_exports": 0,
+        "Git_operations": 744,
+        "Reference": 6,
+        "actual_positive_ABI_rejections": 2,
+        "commands": 102,
+        "core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
+        "grant_denials": 12,
+        "guards": 206,
+        "historical_tool_continuity": "recorded provenance only; currently installed tool inode equality is not required or asserted",
+        "inspection_retries": 0,
+        "limits": [
+          "Informed negative control evidence, separate from original75/45/20 and positive56.",
+          "ABI validator invocation is Git/source/receipt-bound before C; not cryptographic proof of an in-process call.",
+          "The six prior custody refusals and first parse failure are separately retained prerequisite evidence, not new102 commands.",
+          "Scripted Reference and physical FILE/token remain distinct; no nominal-equivalence/native theorem/performance/token/size claim."
+        ],
+        "native": 18,
+        "original_artifacts_relative": ".local/object-model-research/count-resource-cost-negative-runtime-01",
+        "original_repository_basis": "/home/shahzad/~~/vive",
+        "physical_files": 42,
+        "recovered_allocated_bytes": 12926976,
+        "recovered_logical_bytes": 12887144,
+        "retained_files": 41,
+        "retired_binaries": 18,
+        "reversible_projections": 6,
+        "script_scope": "stdlib and read-only Git only; pure audit utilities copied from independent audit, no producer/helpers/targets imported",
+        "scripted_providers": 4,
+        "source_emissions": 0,
+        "source_maps": 0,
+        "source_revision": "7db7139b0346f017f6c5379308fd6be5705087f4",
+        "status": "independently-audited-six-informed-wrong-policies",
+        "typed_C_exports": 6,
+        "wrong_vs_original_streams": 24
+      },
+      "default_artifacts": "docs/research/results/surface-count-resource/cost-negative/artifacts"
+    }
+  },
+  "origin_root": "/home/shahzad/~~/vive",
+  "include_evidence": {
+    "actual_C_exports": 6,
+    "each_generated_C_includes": [
+      "\"vive_core.h\"",
+      "<string.h>"
+    ],
+    "sdk_vive_core_quoted_includes": [
+      "allocation.h"
+    ]
+  },
+  "explicit_exclusions": {
+    "installed_toolchain": [
+      "surface/compiler/**",
+      "surface/tools/**",
+      "surface/vive",
+      "Core/Lean compiler implementation and standard library",
+      "Python implementation/stdlib",
+      "Clang and system C headers/libraries",
+      "tokenizer implementation/data"
+    ],
+    "sdk": "The two required compiler-SDK headers are separately counted, not hidden or sliced. System C headers/toolchain implementation remain excluded.",
+    "products": [
+      "generated Core",
+      "generated C",
+      "Source maps",
+      "scripted providers",
+      "Reference import-only clients/input tapes",
+      "observed transcripts/reports",
+      "binaries"
+    ],
+    "private_audit_development": "Private corruption, portability, unit-development and audit-prototype sources/results are not part of the counted public recorded qualification-source union; explicitly retained as uncounted development material.",
+    "measurement_machinery": "Accountant/inventory source is recorded as measurement tooling, outside language/qualification ledgers.",
+    "other_metrics": "Source API/private edit-context disclosure is separate, uncounted here; no model requests, teaching, retrieval, repair or whole-agent costs are inferred."
+  },
+  "preserved_negative_evidence": "Earlier source diagnostics and the minimum2x/whole-agent targets remain unchanged. No amortized repetition or aggregate acceptance follows.",
+  "freeze_review": "Root independently verified all9 component and50 qualification-source versions against immutable Git blobs/UTF-8 lengths and every recorded origin; no tokenizer imported or executed."
+}
