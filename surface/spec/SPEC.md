@@ -379,10 +379,16 @@ The [R3 contract](../tests/collections/counted/CONTRACT.md), frozen at `07353f6a
 preserves the original 32 vector allocator/value/trap histories and adds seven
 separate behavior cases and nine refusals. Its separate migration map adopts the
 original X1/X3/X4 representation witnesses without changing their historical R1
-answers; X2 remains checked. Source component regressions and an initial Core
-emission pass, while the changed client's actual Reference/native and complete
-normal-tool qualification remain pending. Existing direct/opaque collection
-qualifications and source-cost losses remain separate evidence.
+answers; X2 remains checked. The [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
+passes in normal and optimized Python: 142 Reference / 426 native observations
+per mode, covering the 32 original histories on the separate while and counted
+clients, and seven additive histories, plus eight admitted wrong-Core controls. Real-provider admission passes
+22 actors, normal tools pass 62, and an exact edited client separately passes
+two Reference / six native observations on one existing literal. The original
+failed receiver inventory and its correction remain retained. Standard release
+restore verifies every byte/mode; the offline reader catches 14 corruptions per
+mode. These are finite tests, not a native theorem or new cost result. Existing
+direct/opaque collection qualifications and source-cost losses remain separate.
 
 The existing selected finalizer handles modeled Surface traps. A consuming call
 removes custody on both ordinary exits before guarding its payloads; a malformed

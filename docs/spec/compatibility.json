@@ -89,13 +89,15 @@
         },
         "closed_instance_extension": {
           "rule": "S-ITER-002 / S-LIBRARY-002",
-          "status": "implemented-source-regressions; actual-backend-and-normal-tools-qualification-pending",
+          "status": "finite-admission-Reference-native-normal-tools-and-edited-client-qualified",
           "contract": "surface/tests/collections/counted/CONTRACT.md",
           "cases": "surface/tests/collections/counted/cases.json",
           "semantic_freeze": "07353f6a435d7b3b212a5e0edba45b09fb505722",
           "scope": "One standalone private ordinary Source family; existing closed word-buffer/opaque nominal instances; exact continuing custody and existing acquisition context. Raw explicit-family scopes reject before expansion.",
           "compatibility": "Existing Core calls, owner types, masks, scalar snapshots and word ABI; no Core implementation or source-lock refresh.",
-          "limits": "Original32 retained; seven additive behavior cases and nine refusals remain separately classified. No new deque runtime, general generics, native theorem, token/speed/size or whole-agent gain."
+          "limits": "Original32 retained; seven additive behavior cases and nine refusals remain separately classified. No new deque runtime, general generics, native theorem, token/speed/size or whole-agent gain.",
+          "evidence": "docs/research/results/surface-count-instances/summary.json",
+          "validation": "Per normal/optimized Python: 22 actual-provider admission actors; 142 Reference / 426 native observations across distinct while, original32 and additive7 cohorts; eight admitted wrong-Core controls; 62 normal tool actors; and separately two Reference / six native exact-edited observations. Standard restore verifies 2,486 members / 9,286,567 bytes and modes. Independent offline reader detects 14 corruptions per mode. Exact source/tool pins and the first failed receiver remain in the summary."
         }
       },
       "count_latch_elision": {

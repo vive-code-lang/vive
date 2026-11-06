@@ -66,9 +66,12 @@ Core calls still require the exact selected owner type, public target, argument
 occupancy and terminal consumption on both ordinary exits. Buffer growth may
 allocate inside a provider; Source-visible acquisition inside an active loop
 remains excluded. This requires no Core instruction, ABI, implementation or
-source-review change. Source regression and initial emission checks are distinct
-from the pending changed-client Reference/native qualification; no new theorem,
-performance, size or token claim follows.
+source-review change. The separate [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
+passes 142 Reference / 426 native observations per Python mode with both emitters,
+plus admitted wrong-Core controls and a separately classified exact edited
+client. The while control, original 32 histories, seven additions and edited
+reuse remain distinct.
+No new theorem, performance, size or token claim follows.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

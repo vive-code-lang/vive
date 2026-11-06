@@ -13,9 +13,13 @@ R3 map adopts X1/X3/X4 while preserving their original R1 answers and receipts.
 Both references were reviewed. Existing Core calls, closed owner types, occupancy,
 word transport and consuming finalizers suffice; no Core implementation, ABI or
 source-lock refresh is needed. Full Python regression passed 1,799 tests before
-one additional informed false-ban test; 28 focused optimized tests pass. Actual
-changed-client Reference/native and complete normal tools remain pending. No
-token, performance, size, native theorem or broader resource claim follows.
+one additional informed false-ban test; 28 focused optimized tests pass. The separately pinned finite R3 gate now
+passes 142 Reference / 426 native observations, eight admitted wrong-Core
+controls and 62 normal tool actors per Python mode. An exact edited-client
+reuse adds two Reference / six native observations per mode. The first receiver
+inventory failure stays separate. Its 2,486-member release standard-restores all
+9,286,567 bytes/modes; independent offline audits reject 14 corruptions per mode.
+No token, performance, size, native theorem or broader resource claim follows.
 
 ## 0.1-draft.94 - bounded count and failure-scope composition
 
