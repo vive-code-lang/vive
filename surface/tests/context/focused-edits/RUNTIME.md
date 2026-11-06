@@ -94,3 +94,31 @@ saved; ordinary transitive tooling imports remain trusted.
 
 Actual editor application/invalid-attempt preservation, post-edit facts/context
 and complete costs remain open even after this authored-program producer passes.
+
+## Independent saved-receipt reader
+
+`audit.py` reconstructs the actor plan and observations from frozen literals,
+checks physical streams, full closures, interfaces and retirement records, and
+binds the three historical ELF objects to the independently committed build
+summary. It runs no compiler, provider, Reference or native program. Historical
+process identities are records, not a new live-process inspection.
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-edits/audit.py \
+  --artifacts /absolute/path/to/retained/run \
+  --origin-root /original/absolute/checkout \
+  --mode normal
+```
+
+Select `--mode optimized` for an optimized producer receipt; reader Python may
+also use `-O`. The original checkout basis decodes saved absolute paths and does
+not select executable source. Only reviewed pure data/check definitions are
+loaded from fixed Git objects. The earlier Reader prerequisite additionally
+requires its historical output paths to remain absent. Never delete a live
+output merely to satisfy this check.
+
+The [thirteen corruption controls](audit-controls-plan.json) were specified
+before this reader's first execution. Qualify exact complete copies before each
+single mutation. Reader qualification and downloaded-byte verification remain
+separate from runtime execution; none establishes cryptographic provenance,
+static parity, edit/facts authority or whole-agent savings.

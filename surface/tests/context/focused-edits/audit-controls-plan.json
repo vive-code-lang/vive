@@ -1,0 +1,89 @@
+{
+  "schema": "focused-edited-runtime-offline-controls/0",
+  "status": "Independent Root control plan before any reader execution; implementation after source hold",
+  "producer": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
+  "reader_scope": "Saved data only; no compiler/provider/native replay or live executable deletion",
+  "baseline": "Fresh exact complete-copy positive immediately before each single declared mutation; preserve first failures and actual changed bytes/recipes; retire task-owned clones after last reader exits",
+  "controls": [
+    {
+      "id": "AC01",
+      "name": "Drop one native observation",
+      "mutation": "Delete one observation ledger entry without changing actual raw streams.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC02",
+      "name": "Change Err0 to Err1 consistently",
+      "mutation": "Change one native Err0 payload in raw stream, normalized command and observation view, repairing stream bytes/blob metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC03",
+      "name": "Replace JSON true with integer1",
+      "mutation": "Change a native status Bool to integer1 in raw stream and all matching ledgers, repairing stream metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC04",
+      "name": "Hide a false-return output write",
+      "mutation": "Change one trap output sentinel in raw/command/observation together, preserving false status.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC05",
+      "name": "Omit a consuming close consistently",
+      "mutation": "Remove one close event/counters/physical metadata from a native record and matching ledgers.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC06",
+      "name": "Remove inline valueInput metadata",
+      "mutation": "Change one actual inline client snapshot marker to false and repair its raw/normalized stream metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC07",
+      "name": "Truncate a complete source closure",
+      "mutation": "Remove the provider from one client snapshot source list and repair corresponding physical stream metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC08",
+      "name": "Forge self-consistent ELF ledgers",
+      "mutation": "Change the same ELF blob in build sidecar and report, repairing sidecar row digest. The independent Git-frozen build pair must refuse it.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC09",
+      "name": "Retarget a provider grant",
+      "mutation": "Change one valid export grant to its Source path in both offered plan and actual command argv.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC10",
+      "name": "Change a Reference outcome consistently",
+      "mutation": "Change one Reference result tag/payload and matching observation summary, repairing physical stream metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC11",
+      "name": "Rewrite retained Source consistently",
+      "mutation": "Add one trailing space to one frozen Source file and its normalized file ledger; runtime streams remain genuine.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC12",
+      "name": "Keep a retired executable path",
+      "mutation": "Add harmless non-executable bytes at one reconstructed retired binary path; never launch it.",
+      "expectation": "reader refuses; no successful audit result"
+    },
+    {
+      "id": "AC13",
+      "name": "Expose private Reader representation",
+      "mutation": "Change one actual snapshot Reader constructible flag or field visibility, repairing matching stream metadata.",
+      "expectation": "reader refuses; no successful audit result"
+    }
+  ],
+  "modes": "Run controls using normal and optimized Python reader, one copy/process at a time to respect memory limits",
+  "limits": "Thirteen targeted faults, not exhaustive corruption resistance or cryptographic provenance."
+}
