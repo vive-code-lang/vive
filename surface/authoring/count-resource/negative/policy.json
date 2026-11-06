@@ -1,0 +1,438 @@
+{
+  "format": "owner-count-manual-Core-wrong-policy-1",
+  "status": "informed-authored-unrun-no-token-feedback",
+  "manual_candidate_revision": "0f0169443",
+  "required_adapter_profile": "cost-close-payload-v1",
+  "cases": [
+    {
+      "id": "add-before-break",
+      "original_row": "break-preserves-reader",
+      "literal_packet": "legacy",
+      "before": "  eq i 1 -> finish accumulate\naccumulate:\n",
+      "after": "  eq i 1 -> add_break accumulate\nadd_break:\n  add total total data\n  jump finish\naccumulate:\n",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          3,
+          3,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          0,
+          5,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/add-before-break.vive",
+      "entry": "run",
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "reason": "The second read3 is now added after first-read total2 before the mode3 break. Two reads, one close, physical identity and cleanup remain unchanged.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    },
+    {
+      "id": "stride-two",
+      "original_row": "three-reads",
+      "literal_packet": "legacy",
+      "before": "  add i i 1\n",
+      "after": "  add i i 2\n",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": true,
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          0,
+          5,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/stride-two.vive",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "reason": "The word index visits0 and2, then4 stops the i<3 loop. Exactly bytes2 and3 are read and summed. The mutant index is a Core word and has no Surface Count refinement.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    },
+    {
+      "id": "swap-both-causes",
+      "original_row": "read-and-close-errors",
+      "literal_packet": "legacy",
+      "before": "  set primary work\n  set secondary code\n",
+      "after": "  set primary code\n  set secondary work\n",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          3,
+          9,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": true,
+        "words": [
+          3,
+          9,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          3,
+          9,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 2,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1,
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/swap-both-causes.vive",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "reason": "Read attempt2 refuses with0 and close refuses with9; the mutation publishes cleanup first and read second, without changing the two reads, close or physical observations.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    },
+    {
+      "id": "read-zero-is-success",
+      "original_row": "read-error-zero",
+      "literal_packet": "legacy",
+      "before": "  set kind 1\n",
+      "after": "",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          0,
+          0,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/read-zero-is-success.vive",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "reason": "Deleting the only kind1 assignment leaves kind0. The first read Err0 supplies total0, so successful close publishes Ok0. The read remains an actual refused callback and cleanup occurs once.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    },
+    {
+      "id": "hoist-small-before-zero",
+      "original_row": "zero-iterations-short-circuit-condition",
+      "literal_packet": "legacy",
+      "before": "  eq limit 0 -> finish prepare\nprepare:\n  eq mode 5 else loop\n  le value 3 else unwind\nloop:\n",
+      "after": "  eq mode 5 else trip\n  le value 3 else unwind\ntrip:\n  eq limit 0 -> finish loop\nloop:\n",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          0,
+          5,
+          7
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": false,
+        "words": [],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/hoist-small-before-zero.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        5,
+        7
+      ],
+      "reason": "The mode5 value<=3 check now precedes the zero-trip branch and rejects7 after acquisition. Unwind closes exactly once, without reading or publishing outputs.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    },
+    {
+      "id": "omit-selected-done-guard",
+      "original_row": "CC-provider-run-close-ok1",
+      "literal_packet": "boundaries",
+      "before": "  eq code 0 else failed\n",
+      "after": "",
+      "expected_admission": "checked",
+      "expected_Reference_wrong": {
+        "inputs": [
+          0,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_wrong": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "outputs_after": [
+          0,
+          0,
+          0
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 0,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "path": "surface/authoring/count-resource/negative/policy/omit-selected-done-guard.vive",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "reason": "With the qualified cost-close-payload-v1 injector, selected close Ok1 is consumed but its Done0 guard is absent, so kind0/work0 are published. No second close occurs.",
+      "import_relocation": {
+        "before": "import ../../tests/resources/count-iteration/preserved/provider.vive\n",
+        "after": "import ../../../../tests/resources/count-iteration/preserved/provider.vive\n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format": "owner-count-manual-Core-ABI-counterfeit-1",
+  "status": "authored-informed-unrun",
+  "path": "surface/authoring/count-resource/negative/abi/refusal-output.vive",
+  "expected_Core_admission": "checked",
+  "public_entries": [
+    "run",
+    "early"
+  ],
+  "changed_contract": "tag is live on refusal and set to99 on each public failed exit; h custody unchanged.",
+  "required_ABI_rejection": "The independent declaration check rejects err:true on tag before any native rendering/build/execution.",
+  "native_execution_permitted": false,
+  "first_failure_preserved": true
+}
