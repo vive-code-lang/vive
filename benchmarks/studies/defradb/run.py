@@ -12,6 +12,7 @@ from benchmarks.studies.defradb.common import ROOT, run
 from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo, ordering_observers, ordering_workspace
 
 STUDIES = {
+    "ordering-plans":planner.order_plans,
     "workspace-ordering":ordering_workspace.study,
     "direct-host-observers":ordering_observers.study,
     "go-helpers":legacy.go_helpers, "number-projection":legacy.number_projection, "compiler-exports":legacy.compiler_exports,
@@ -57,6 +58,8 @@ def main():
     p.add_argument("--vector-test",type=Path,help="saved original Rust vector-suite libtest executable")
     p.add_argument("--patch-baselines",nargs=2,type=Path,metavar=("GO_CHECKOUT","RUST_NODE"),
                    help="compare durable natural REST patches against sync-on-commit Go and Rust nodes")
+    p.add_argument("--plan-drivers", type=Path, nargs=2, metavar=("BEFORE", "AFTER"),
+                   help="release query examples built with plan_ordering.rs")
     p.add_argument("--rest-build",type=Path,help="saved natural REST product directory with natural-rest-server and client/typed-client")
     p.add_argument("--rest-revision",help="Vive Git revision of a saved natural REST product and its fixtures")
     p.add_argument("--query-driver",type=Path,help="saved original linked Rust query JSONL driver")

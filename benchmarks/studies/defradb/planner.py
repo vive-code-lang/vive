@@ -6,6 +6,7 @@ import platform
 import runpy
 import shutil
 import sys
+from pathlib import Path
 from .common import HERE, ROOT, RESEARCH, PIN, export, library, load, run, rust_repo, select_core
 
 CONDITIONS="crates/query/src/planner/index_selection/conditions.rs"
@@ -188,3 +189,21 @@ def linked(out,args):
             "rust_revision":PIN,"original_linked_checks":archived,"original_public_allocation":allocation,
             "supplied_product_checks":reports,
             "scope":"The archived full query suite and allocation counter observed the linked public helper. Supplying the saved query JSONL drivers executes 260 independent original-string cases through each supplied linked crate."}
+
+def order_plans(out, args):
+    """Measure public planning across many candidate indexes, including first use."""
+    if not args.plan_drivers:
+        raise ValueError("provide the two release planner examples with --plan-drivers BEFORE AFTER")
+    arms = list(zip(("before", "after"), map(Path.resolve, args.plan_drivers)))
+    rows = []
+    for width, indexes, winner in ((2, 1, 0), (16, 1, 0), (16, 4, 3), (16, 32, 0), (16, 32, 31)):
+        for state in ("warm", "cold"):
+            for repeat in range(args.samples):
+                for name, driver in (arms if repeat % 2 == 0 else reversed(arms)):
+                    ns = run(driver, str(width), str(indexes), str(winner), state, str(args.calls))
+                    rows.append(dict(fields=width, indexes=indexes, winner=winner, state=state,
+                                     repeat=repeat, arm=name, calls=args.calls, elapsed_ns=int(ns)))
+    return {"observations": rows,
+            "scope": "Full plan_with_index_info on a prepared Select. Cold includes schema cloning "
+                     "and Planner construction for every call. Warm reuses the planner."}
+
