@@ -153,9 +153,21 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   return Statement.join "\n" (if b.complete then fitted else
     guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
-private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) : String :=
+private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : String := Id.run do
+  let len := e.place w.view ++ ".len"
+  let base := word w.fixed
+  let fits := s!"{len} >= {base}"
+  if w.rate == 0 then return fits
+  let capacity := if w.fixed == 0 then len else s!"({len} - {base})"
+  let limit := s!"{e.arg limit} <= {capacity} / {word w.rate}"
+  return if w.fixed == 0 then limit else s!"({fits} && {limit})"
+
+private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount := true) : String :=
+  let count := if needsCount || minimum > 1 || !c.fit.separate.isEmpty then
+      [countGuard e c.trip,s!"laps >= {word (max 1 minimum)}"] else []
   String.intercalate " && " <| (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
-    [countGuard e c.trip,s!"laps >= {word (max 1 minimum)}"] ++ (c.spans.toList.map (spanGuard e)).eraseDups
+    count ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
+    (c.fit.separate.toList.map (spanGuard e)).eraseDups
 
 def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
   Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
@@ -169,6 +181,19 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
+  if c.motion.items.isEmpty && !c.spans.isEmpty then
+    let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
+      m.insert (label pc) (block pc)
+    let bounded := Std.HashSet.ofList (c.spans.toList.map (·.pc))
+    let body ← region.members.mapM fun pc => do
+      let stmt ← match e.proc.code[pc]! with
+        | .jump dst => pure (go dst)
+        | .step op yes no => emitOp e cleanup pc op yes no mode (prechecked := bounded.contains pc)
+        | _ => throw "terminal instruction in a counted loop"
+      return Statement.mark (block pc) ++ " " ++ stmt.mapJumps (fun name => names.getD name name)
+    let decl := if minimum > 1 || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
+    return Statement.join "\n" ([Statement.text decl, "if (" ++ countedGuard e c minimum false ++ ") {",
+      Statement.jump (block region.header)] ++ body.toList ++ (["}", "}"] : List Statement))
   let next := stem ++ "next"
   let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
     m.insert (label pc) (if pc == region.header then next else block pc)
@@ -206,7 +231,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         let moved := (c.motion.at? pc).map fun (i,item) =>
           s!"{e.place item.dst} = {cached i}; " ++ go yes
         let reduced := moved.orElse fun _ => sites[pc]?.bind fun pos => indexed e pc pos op yes no
-        let original ← reduced.elim (emitOp e cleanup pc op yes no mode) pure
+        let original ← reduced.elim (emitOp e cleanup pc op yes no mode (prechecked := sites.contains pc)) pure
         pure (original.mapJumps rename)
       | _ => throw "terminal instruction in a counted loop"
     body := body.push (Statement.mark (block pc) ++ " " ++ stmt)
