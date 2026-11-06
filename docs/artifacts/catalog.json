@@ -539,5 +539,15 @@
       "source_revision": "06050a8dfc4106dec6c13874e7cd99cbfd407408",
       "source_revision_scope": "Six completed conditions plus first CoreCRLF receiver failure at6d4; corrected two-case Core suffix at060. Original failure/unrun condition retained.108 qualified+4 failed-attempt target commands,24 observations,4 native retirements. No model/whole-task result."
     }
+  ],
+  "using-count": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-using-count-qualification-20261106.tar.gz",
+      "directory": "surface/authoring/resources/using-count/results",
+      "bytes": 9552382,
+      "source_revision": "c599152abcd7ddc2e961096a36c7d902c715c39f",
+      "source_revision_scope": "First-try208-command Source/Core policy qualification, independent7histories perpolicy, wrongpolicy refusals/E05 regressions; separate14-command admission and rawsourcecount. No model or whole-agent2x result."
+    }
   ]
 }

@@ -1,0 +1,108 @@
+{
+  "schema": "using-count-qualification-summary/1",
+  "status": "passed-first-try-bounded-Source-Core-policy-qualification",
+  "source_revision": "c599152abcd7ddc2e961096a36c7d902c715c39f",
+  "fixture_revision": "aa82f4cb3ba0642851f97654f0acea4f1dbc0768",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "qualification": {
+    "target_commands": 208,
+    "policy_groups": 4,
+    "independent_histories_per_policy": 7,
+    "paired_Reference": 28,
+    "paired_native_O2": 28,
+    "wrong_policy_controls": 2,
+    "wrong_policy_prefix_Reference": 4,
+    "E05_default_Reference": 3,
+    "E05_default_native": 3,
+    "total_Reference_calls": 37,
+    "total_matching_Reference": 35,
+    "total_native": 31
+  },
+  "admission": {
+    "source_revision": "aa82f4cb3ba0642851f97654f0acea4f1dbc0768",
+    "target_commands": 14,
+    "scope": "Normal Source/full-selected API, inline emission and actual Core admission; no client execution in this separate smoke."
+  },
+  "behaviors": [
+    "Zero trips still acquire/close once; scalar shadow/continue uses the distinct original Reader.",
+    "Keep preserves primary Err0 against closeErr9; replace selects closeErr9.",
+    "Selected Done1/Code64 traps even when its value is ignored; pending-trap cleanup discards its payload, consumes exactly once and leaves output sentinels unchanged.",
+    "Well-typed opposite policies fail the third Reference history after two correct prefixes and before native export.",
+    "Real native FILE/token identity, ordered events, finalizations and live0 match independent literals."
+  ],
+  "source_cost": {
+    "kind": "historical-offline-complete-source-screen;not-model-usage",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "Source_program": [
+      245,
+      246
+    ],
+    "prior_explicit_Source": [
+      332,
+      333
+    ],
+    "reduction_tokens": 87,
+    "reduction_percent": [
+      26.204819277108435,
+      26.126126126126128
+    ],
+    "Core_replace_program": [
+      434,
+      434
+    ],
+    "Core_keep_program": [
+      460,
+      460
+    ],
+    "Source_plus_provider": [
+      500,
+      501
+    ],
+    "Core_replace_plus_provider": [
+      689,
+      689
+    ],
+    "Core_keep_plus_provider": [
+      715,
+      715
+    ],
+    "all_source_screen_rows_miss_half": true,
+    "frame": "Exact whole program bytes; provider frame appends one LF and actual7a9 provider, counted directly."
+  },
+  "retention": {
+    "group": "using-count",
+    "asset": "surface-using-count-qualification-20261106.tar.gz",
+    "files": 760,
+    "bytes": 9552382,
+    "archive_bytes": 1902578,
+    "archive_sha256": "990c43889f2af27596037adbafdfb9c7b90fd18aaf2941deadadda2613ce266a",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "restore": "python3 scripts/artifacts.py restore using-count --from release",
+    "verification": "All760 standard-restored member bytes/modes match. Saved reader rechecks all qualification/admission streams, full source/API/interfaces, manual literals, wrong-policy causes and retirements using downloaded byte reads. Explicit original inode checks still consult retained originals; no relocation/replay of historical process state."
+  },
+  "cleanup": {
+    "native_outputs_retired": 5,
+    "allocated_file_bytes_reclaimed": 122880,
+    "remaining_outputs": 0,
+    "whole_fixture_file_bytes": [
+      21320,
+      21320,
+      21320,
+      21320,
+      21320
+    ],
+    "scope": "All own outputs retired after joined consumers; shared Core Lake cache and historical query kept. No Rust/Cargo outputs created."
+  },
+  "first_failure": null,
+  "limits": [
+    "Existing S-OWNER-012/R2 syntax only; no compiler, grammar, default, Core ABI or paired semantic contract change.",
+    "Seven informed histories, normal controller, scripted Reference and real O2 observer only; not all numeric inputs, sanitizer replay or native theorem.",
+    "Source/Core static nominal/refinement/exact-original-owner guarantees differ. Matching these finite histories is not static parity.",
+    "No model, whole-task minimum2x, compile-speed or complete deployment result. All five whole fixture file sizes match and include common observer/transport, not application-parity measurements.",
+    "E04 ordering, E06 acquisition remapping, lossless Both, imports/pending/SSH/retry and wider resources remain outside this rewrite. Old facts ordinals and revisions do not apply to these new bytes."
+  ]
+}

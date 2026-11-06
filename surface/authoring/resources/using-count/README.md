@@ -4,8 +4,7 @@ These two new informed clients use existing S-OWNER-012/R2 syntax: one marked
 acquisition outside the loops, explicit keep/replace on ordinary failure, and an
 explicit consuming close on success. No new grammar, import facade or runtime
 root is proposed. **At source freeze both were unrun. A separate 14-actor smoke at `aa82f4cb3`
-now passes normal Source/API, emission and actual Core admission. Reference and
-native behavior remain unrun.**
+now passes normal Source/API, emission and actual Core admission. The [first-try qualification](results/summary.json) now passes at `c599152ab`.**
 
 Both retain all five domains, three typed bindings, trap finalizer, exact
 shadow/count/continue algorithm, public idle control and real private relay.
@@ -75,3 +74,16 @@ Expected target count is 208, including the E05 regressions. No completed broad
 1,064-actor campaign is repeated. Five owned O2 executables must retire after
 consumers finish. Normal controller only; no new sanitizer/native theorem or
 model-cost result is implied. A failure stops this fresh run and remains retained.
+
+## Qualified result
+
+All 208 commands pass: both Source programs and both Core controls each match
+seven Reference/seven native O2 histories. Both opposite-policy controls fail
+where expected; the two default-grader regressions pass. This retains real
+FILE/token, ordered events, ordinary error zero, selected payload guards and
+post-consumption trap behavior. All 760 release members restore exactly; five
+owned native executables are retired. Source drops 87 tokens (about26%) from
+the corresponding explicit clients. Complete source/provider still misses the
+minimum floor, and no actual model-cost trial has run. Whole fixture binaries
+include the common observer/transport and all occupy21,320 bytes; no deployment
+size or runtime advantage is measured here.
