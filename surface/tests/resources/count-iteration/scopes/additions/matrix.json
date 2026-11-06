@@ -1,0 +1,84 @@
+{
+  "format": "owner-count-r2-five-additive-manual-histories-1",
+  "status": "authored-unrun-before-R2-implementation",
+  "author": "Shahzad/Codex-R2-Additional-Oracles",
+  "integration_owner": "Root",
+  "authoring_revision": "a96068287bcdebb4e2caed6530af2181e51c2cd7",
+  "original_packet": "../",
+  "original34_edits": 0,
+  "classification": "Five informed manual additions after independent contract review; not replacements for, or newly blind members of, the original34.",
+  "template_expansion": "Each file is a separate module. Replace only @POLICY@ with keep or replace. A02 uses the existing unchanged worker template.",
+  "provider": {"path":"surface/tests/resources/count-iteration/preserved/provider.vive","revision":"7a9aa1b858579e54110695b1252e3bf868365551","adapter_profile":"cost-close-payload-v1","adapter_revision":"5d082c9142a4f1dfafbf8233c9741bfcb844e050"},
+  "common_observation_contract": {
+    "output_sentinels": [91,92],
+    "acquisitions": 1,
+    "close_attempts": 1,
+    "finalizations": 1,
+    "live_after_entry": 0,
+    "exact_owner": "Every read and close uses the identity acquired by this entry; native qualification must independently observe the exact live opened FILE and token1.",
+    "physical": {"live_before_open":0,"live_after_open":1,"live_before_close":1,"live_after_close":0,"read_and_close_use_exact_opened_file":true,"logical_native_token":1},
+    "trap_rule": "Modeled Trap leaves both sentinels unchanged and has no ordinary payload; Core Fault/process failure cannot be coerced into it."
+  },
+  "cases": [
+    {
+      "id":"A01-complete-assignment-propagates-err0",
+      "source":"assignment.vive.in","entry":"assign","inputs":[1],
+      "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":0,"close_refused":true,"close_code":9},
+      "keep":["Err",0],"replace":["Err",9],
+      "public":{"keep":{"ok":true,"words":[1,0],"fault":null},"replace":{"ok":true,"words":[1,9],"fault":null}},
+      "outputs_after":{"keep":[1,0],"replace":[1,9]},
+      "events":["open:ok","read:err:0","close:err:9"],"read_attempts":1,"live_at_each_read":[1],
+      "reason":"The entire assignment RHS is read_reader(h)?. Its Err0 is primary, before assignment or loop continuation; only the owning marked caller settles h and selects the cleanup cause.",
+      "rules":["S-RESULT-005","S-OWNER-012","S-ITER-002"]
+    },
+    {
+      "id":"A02-retained-worker-trap-before-read",
+      "source":"../worker.vive.in","source_status":"existing original template unchanged","entry":"via_worker","inputs":[1,5,7],
+      "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":true,"close_code":64},
+      "keep":["Trap"],"replace":["Trap"],
+      "public":{"keep":{"ok":false,"words":[],"fault":null},"replace":{"ok":false,"words":[],"fault":null}},
+      "outputs_after":{"keep":[91,92],"replace":[91,92]},
+      "events":["open:ok","close:err:64"],"read_attempts":0,"live_at_each_read":[],
+      "reason":"Worker mode5 narrows Byte7 to Small0..3 before any read, propagating a private modeled trap with the exact input owner retained. The owning caller's separate trap handler consumes it once and discards malformed cleanup Code64.",
+      "rules":["S-OWNER-001","S-OWNER-004","S-OWNER-012","S-ITER-002"]
+    },
+    {
+      "id":"A03-owner-live-dynamic-endpoint-guard",
+      "source":"endpoint-guard.vive.in","entry":"endpoint","inputs":[7],
+      "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "keep":["Trap"],"replace":["Trap"],
+      "public":{"keep":{"ok":false,"words":[],"fault":null},"replace":{"ok":false,"words":[],"fault":null}},
+      "outputs_after":{"keep":[91,92],"replace":[91,92]},
+      "events":["open:ok","close:ok"],"read_attempts":0,"live_at_each_read":[],
+      "reason":"Public7 fits Byte0..63. Acquisition succeeds before the once-evaluated endpoint Count(value); its dynamic0..3 conversion traps before body entry. This is not a constant-invalid Source expression or a public-input refusal.",
+      "rules":["S-ITER-001","S-ITER-002","S-OWNER-001","S-OWNER-012"]
+    },
+    {
+      "id":"A04-local-mutation-preserves-captured-count",
+      "source":"captured-local.vive.in","entry":"capture","inputs":[3],
+      "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "keep":["Ok",10],"replace":["Ok",10],
+      "public":{"keep":{"ok":true,"words":[0,10],"fault":null},"replace":{"ok":true,"words":[0,10],"fault":null}},
+      "outputs_after":{"keep":[0,10],"replace":[0,10]},
+      "events":["open:ok","read:ok:2","read:ok:3","read:ok:5","close:ok"],"read_attempts":3,"live_at_each_read":[1,1,1],
+      "reason":"Captured endpoint is3. Assigning its distinct Source local to0 in the first body does not shorten the interval. Re-reading the mutated local would wrongly return2 after one read.",
+      "rules":["S-ITER-001","S-ITER-002","S-OWNER-012"]
+    },
+    {
+      "id":"A05-marked-caller-owner-free-count-helper",
+      "source":"disjoint-helper.vive.in","entry":"run","inputs":[3],
+      "provider":{"bytes":[2,3,5],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "keep":["Ok",3],"replace":["Ok",3],
+      "public":{"keep":{"ok":true,"words":[0,3],"fault":null},"replace":{"ok":true,"words":[0,3],"fault":null}},
+      "outputs_after":{"keep":[0,3],"replace":[0,3]},
+      "events":["open:ok","close:ok"],"read_attempts":0,"live_at_each_read":[],
+      "reason":"ticks has no owner, marker, acquisition or Result. It sums0+1+2 and returns a scalar Total to its marked owning caller, which explicitly consumes. The public entry still exports a two-word Result.",
+      "gate":"intended bounded R2 graph-dispatch positive; no owner-free endpoint-scope Result-to-numeric chain is introduced",
+      "rules":["S-ITER-001","S-ITER-002","S-OWNER-012"]
+    }
+  ],
+  "current_admission":{"code":"S_SCOPE","reason":"All five loaded graphs contain count plus a marker; current R2 blanket gate remains closed.","observed":false},
+  "future_admission":"intended accepted after the reviewed bounded R2 exception and full ordinary rechecking",
+  "execution":{"Source":false,"Core":false,"Reference":false,"native":false,"tests":false,"tokenizer":false},
+  "limits":"Exactly five manual runtime histories. Both policies/emitters are future campaign coverage, not extra independent histories. Source/type/map and direct raw-leaf controls are still required to identify trap provenance; final Trap JSON alone is insufficient. No original oracle/template changes, mapper, count-tail sharing, async/SSH, performance or cost claim."
+}

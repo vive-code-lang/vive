@@ -1,0 +1,20 @@
+module r2_assignment_propagation;
+domain Count = 0..3;
+domain Byte = 0..63;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+pub assign(limit:Count) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  value:Byte := 0;
+  for i in 0..limit {
+    value = read_reader(h)?;
+  }
+  done := close_reader(h)?;
+  return Ok(Total(value));
+}

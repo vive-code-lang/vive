@@ -1,0 +1,20 @@
+module r2_marked_caller_scalar_count_helper;
+domain Count = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+ticks(limit:Count) -> Total {
+  total:Total := 0;
+  for i in 0..limit { total = total + Total(i); }
+  return total;
+}
+pub run(limit:Count) -> Result[Total,Code] {
+  using @POLICY@ h := open_reader();
+  total := ticks(limit);
+  done := close_reader(h)?;
+  return Ok(total);
+}

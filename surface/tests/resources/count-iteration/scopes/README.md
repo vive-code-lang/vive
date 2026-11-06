@@ -43,7 +43,9 @@ Selected ordinary finalizer payloads are guarded even when the policy discards
 their error. Already-trapping cleanup discards its ordinary payload. Consuming
 close followed by an invalid selected payload must not close again.
 
-The packet covers policy separation, zero trips, break/continue, early function
+The [five additive controls](additions/README.md) separately freeze assignment
+propagation, worker traps, endpoint checks/capture and disjoint helper dispatch.
+The original packet covers policy separation, zero trips, break/continue, early function
 returns, nested returns, scalar shadow identities, retained workers, acquisition
 refusal, malformed reads and selected terminal payloads. Keep broader SSH,
 dependent/async duties, imported/public owners and count-tail sharing separate.
