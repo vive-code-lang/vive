@@ -107,3 +107,7 @@ discrepancy. Root verified all addressed Git inputs and twelve mechanical Source
 materializations before freezing. These checks invoke no compiler, collector or
 query and do not qualify actual authored correspondence. Later scalar ordinals
 in the manual tail walk are not referenced by these selected custody records.
+
+The next [facts/edit integration gate](INTEGRATION.md) fixes twelve fresh captures
+around six real edits, complete delivery and two transaction-association controls.
+It is a proposed execution contract, not a passing observation.
