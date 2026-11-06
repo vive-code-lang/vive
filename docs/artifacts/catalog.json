@@ -183,5 +183,14 @@
       "bytes": 85591,
       "source_revision": "4bbe67c9b3fc8ce5078574ce997d6e4218675ecc"
     }
+  ],
+  "core-package-call-cost-m5": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-package-call-cost-m5-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-packages",
+      "bytes": 360201,
+      "source_revision": "63e89a7ce9a2ff7ae47c7ce2add76b0b71a45117"
+    }
   ]
 }
