@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "selected-custody-entry-qualified-internal-public-basis-next",
-    "summary": "Published R2/package integration at8d73; issue306 closed. Frozen custody oracle35 at ee961, authored index f06 and collector fix a806 pass18 focused groups normally/-O and1728 full Python tests. Original reproduced stale-model gap and earlier1725 pass retain exact pins. Public context/basis/edit/runtime gates remain open in307. No token/performance/size/proof gain.",
+    "status": "selected-custody-and-private-group-integration-qualified-public-tool-next",
+    "summary": "Internal custody fix a806 passes18 focused groups and1728 full tests. Fresh Source0b3/Core540c integration passes7target builds8checks,83 client actors8Reference24native6grant denials/retirements,11 actual-provider metadata states and D94/C105 conformance231/23/47/4 at1b380. Reader/site and publication remain next. Public context/basis/edit gates307 and minimum2x remain open.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,7 +556,7 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Review and reconcile incoming package private-helper grouping, retaining old Core tool pins and running the affected current-Core checks.",
+      "Check current documentation readers/site, publish small main commits and verify the mandatory push receipt; update307 with recoverable evidence.",
       "Qualify the loaded compiler/query artifact basis and full interface freshness before opt-in public context. Preserve existing Source-only/edit revisions and default replies.",
       "Freeze and compare explicit lossless ordinary-exit alternatives with independent Report3/Err0/consumption cases and equally factored Core; whole-agent/minimum2x remains open."
     ],
@@ -767,7 +767,9 @@
       "issue": 307,
       "source_revision": "a806eb03222b42cddf835edb189e29bb28eeaadc",
       "full_python_tests": 1728,
-      "evidence": "docs/research/results/surface-custody-context/summary.json"
+      "evidence": "docs/research/results/surface-custody-context/summary.json",
+      "integration": "docs/research/results/surface-custody-context/integration-summary.json",
+      "smoke_receiver_groups": 5
     }
   },
   "history": {

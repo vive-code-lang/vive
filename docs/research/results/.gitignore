@@ -4618,3 +4618,47 @@
 /surface-custody-context/entry/observer-first01.stderr
 /surface-custody-context/entry/stale-model01.json
 # end
+
+# evidence-2026-11-05/surface-custody-core-integration-20261106.tar.gz
+/surface-custody-context/integration/core-integration-private-groups/actual-provider-custody-facts.json
+/surface-custody-context/integration/core-integration-private-groups/checks.json
+/surface-custody-context/integration/core-integration-private-groups/checks.log
+/surface-custody-context/integration/core-integration-private-groups/checks.py
+/surface-custody-context/integration/core-integration-private-groups/conformance-run.json
+/surface-custody-context/integration/core-integration-private-groups/conformance.json
+/surface-custody-context/integration/core-integration-private-groups/conformance.log
+/surface-custody-context/integration/core-integration-private-groups/query-build-record.json
+/surface-custody-context/integration/core-integration-private-groups/report.json
+/surface-custody-context/integration/core-integration-private-groups/run_conformance.py
+/surface-custody-context/integration/custody-client-smoke-01/report.json
+/surface-custody-context/integration/custody-client-smoke-02/observer-tree/surface/authoring/count-resource/observer.c
+/surface-custody-context/integration/custody-client-smoke-02/observer-tree/surface/tests/resources/count-iteration/observer.c
+/surface-custody-context/integration/custody-client-smoke-02/prerequisites/actual-Core-build.json
+/surface-custody-context/integration/custody-client-smoke-02/provider.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/inline/M01-zero-trips-still-close/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/inline/M02-shadow-continue-two-reads/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/inline/M03-read-zero-close-nine/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/inline/M04-read-guard-trap-discards-close-payload/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/shared/M01-zero-trips-still-close/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/shared/M02-shadow-continue-two-reads/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/shared/M03-read-zero-close-nine/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/reference/shared/M04-read-guard-trap-discards-close-payload/client.vive
+/surface-custody-context/integration/custody-client-smoke-02/report.json
+/surface-custody-context/integration/custody-client-smoke-02/scripted/script-0/provider.vive
+/surface-custody-context/integration/custody-client-smoke-02/scripted/script-1/provider.vive
+/surface-custody-context/integration/custody-client-smoke-02/scripted/script-2/provider.vive
+/surface-custody-context/integration/custody-client-smoke-02/source.vive
+/surface-custody-context/integration/custody-client-smoke-02/transport/result.c
+/surface-custody-context/integration/custody-client-smoke-02/units/inline/generated.c
+/surface-custody-context/integration/custody-client-smoke-02/units/inline/generated.vive
+/surface-custody-context/integration/custody-client-smoke-02/units/inline/source-map.json
+/surface-custody-context/integration/custody-client-smoke-02/units/shared/generated.c
+/surface-custody-context/integration/custody-client-smoke-02/units/shared/generated.vive
+/surface-custody-context/integration/custody-client-smoke-02/units/shared/source-map.json
+/surface-custody-context/integration/drivers/core-build-driver.py
+/surface-custody-context/integration/logs/core-grouping-8d184-review/build.log
+/surface-custody-context/integration/logs/custody-native-smoke-draft/actual01.log
+/surface-custody-context/integration/logs/custody-native-smoke-draft/actual02.log
+/surface-custody-context/integration/logs/custody-native-smoke-draft/pure-normal01.log
+/surface-custody-context/integration/logs/custody-native-smoke-draft/pure-optimized01.log
+# end

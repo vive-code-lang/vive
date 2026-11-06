@@ -93,5 +93,7 @@ built targets, using a fresh task directory:
 
 The build receipt and guarded tools are recorded separately. This is not the
 future cryptographic query/build correspondence seal, public facts endpoint,
-edit qualification, native theorem or efficiency measurement. Actual execution
-remains unrun at the receiver's introducing checkpoint.
+edit qualification, native theorem or efficiency measurement. The introducing checkpoint was unrun. Actual Source `0b3fd1b74` / Core
+`540c6c0c6` now passes all 83 actors and retires all six binaries; the
+[integration receipt](../../../../docs/research/results/surface-custody-context/integration-summary.json)
+preserves exact pins, the startup-guard refusal and verified raw evidence.

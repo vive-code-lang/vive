@@ -43,6 +43,17 @@ parameter prefix. Exact marked-origin refusal is tested. The
 retains both producing pins and the original counterexample. There is no public context response, freshness token or edit
 precondition yet, and `core_admission` stays `not-run`.
 
+The separate [current-Core integration](../docs/research/results/surface-custody-context/integration-summary.json)
+passes at Source `0b3fd1b74` / actual Core `540c6c0c6`: seven targets, eight Core
+checks and the 83-actor Source53 smoke (eight Reference/24 native observations,
+six grant denials/retirements). All 11 internal states also match with the retained
+real compiled-provider interface. D94/C105 conformance at `1b38082c3` passes
+231 fixtures/23 oracle inputs/47 storage programs/four Rust-host inputs. These
+are separate from the earlier Source-only facts and old R2 backend receipts.
+Six new binaries are retired, reclaiming 4,317,184 allocated bytes. A candidate
+query build record binds actual artifact bytes to an explicit trusted owner/build
+assertion; it is not the future loaded-code/query basis or a proof.
+
 Continue #307 while preserving the current default replies. A separate
 basis review compares conservative checkout binding with an installed compiler
 bundle/query artifact: the latter can name actual immutable executable inputs
