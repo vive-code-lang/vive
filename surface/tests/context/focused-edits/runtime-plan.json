@@ -1,6 +1,6 @@
 {
   "schema": "focused-edited-runtime-pretarget-plan/1",
-  "status": "literal-only authoring; no compiler/query/runtime input feedback",
+  "status": "Literal histories preserved; E05 Source materializations repaired after ordinary syntax feedback at 6a7f38305, before any edited runtime execution. Qualified frozen plan 883c45a7e retains its historical status text.",
   "Source_packet_revision": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
   "Core_packet_revision": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
   "Source_units": [

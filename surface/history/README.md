@@ -26,3 +26,10 @@ appending a second current status or whole run histories. Link compact result
 summaries and their immutable release assets. Preserve required fixtures and
 Git-bound metadata in their owning tests; this cleanup moves none of them and
 changes no VC/SF/RP contract or proof boundary.
+
+The later pre-runtime recovery context is retained at `feb22521a046de653af2b40b07ae99c2afac737b`.
+Use `git show feb22521a046de653af2b40b07ae99c2afac737b:surface/PROGRESS.json` or the same revision's
+`surface/STATE.md` for the completed count/resource, captured-tool, installed
+compiler, component and Core-intake records removed from current active context.
+`history.additional_snapshots` lists their exact retired field names. The new
+compact summaries preserve subsequent Source repair and runtime qualifications.

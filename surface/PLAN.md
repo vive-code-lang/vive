@@ -24,21 +24,23 @@ excludes explicit instances/targets; a vector facts case needs its own independe
 index contract. No public context/basis/edit authority follows from installation.
 
 The [focused-delivery experiment](tests/context/focused-delivery/CONTRACT.md)
-now passes its [pure protocol, disk store and Core admission gates](../docs/research/results/surface-custody-context/focused-components-summary.json).
-Per Python mode, 23 protocol/codec methods and thirteen store methods pass;
-corrected independent Core controls pass fifteen checks and twelve full public
-snapshots. Original recorder/setup and cleanup-exit failures remain retained.
-Next qualify the [frozen real opt-in composition](tests/context/focused-delivery/REAL.md)
-over the unchanged approved worker, with separately approved loaded source.
-Preserve its complete 16 KiB gate: downstream omission cannot rescue overflow.
-The [six-edit packet](tests/context/focused-edits/CONTRACT.md) separately freezes
-nineteen behavior rows before implementation feedback. Qualify real edited
-Source/Core/Reference/native output and equally factored Core controls before
-new edit authority or complete-task accounting. Real delivery and edited runtime
-remain unrun. Check style-dependent `valueInput` metadata explicitly: inline
-Source and handwritten `val` Core inputs require true; shared Source follows its
-existing absent/false convention. The older generic ABI helper alone does not
-establish this distinction. Core's nominal/exact-owner static gaps remain visible.
+passes its pure protocol and disk-store components. The newer
+[actual positive slice](../docs/research/results/surface-custody-context/focused-real-positives-summary.json)
+passes four unchanged approved workers per Python mode and both explicit delivery
+paths. Six REAL refusal-composition groups remain next; the full outer 16 KiB
+limit stays a prerequisite. Do not let downstream omission rescue overflow.
+
+The [six-edit runtime gate](../docs/research/results/surface-custody-context/focused-edited-runtime-summary.json)
+now passes both complete 1,064-actor campaigns on integrated Core, with 114
+Reference / 342 native observations and 108 safe output retirements per mode.
+The independent saved reader passes both reader modes on both original and
+standard-restored datasets. Next qualify the thirteen frozen corruption controls,
+then REAL refusals, actual atomic editor transactions and freshly collected
+before/after facts. The E05 syntax repair remains informed; preserve original
+failures, frozen nineteen answers and equally factored Core controls. Runtime
+behavior does not erase Core nominal/refinement/exact-owner static gaps.
+Receipt lookup grants no freshness or edit authority. No complete-task cost
+or minimum-2× result follows from these finite gates.
 
 The [preregistered component screen](../docs/research/results/surface-custody-context/focused-delivery-screen-summary.json)
 counts all 44 historical successful replies with both pinned tokenizers. In the
