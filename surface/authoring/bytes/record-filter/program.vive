@@ -11,7 +11,7 @@ sum Record { Err(Code), Skip, Take(Byte) }
 read_first(view input:Bytes)->Field;
 read_size(view input:Bytes)->Extent;
 field(view input:Bytes)->Field { return read_first(input); }
-record(view input:Bytes)->Record {
+read_record(view input:Bytes)->Record {
   match field(input[0..1]) {
     Err=>{return Err(2);}
     Ok(tag)=>{
@@ -38,7 +38,7 @@ pub run(view input:Bytes,records:Count)->Summary {
   total:Total:=0;
   while index < limit {
     base:=Pos(index)*2;
-    match record(input[base..base+2]) {
+    match read_record(input[base..base+2]) {
       Err(code)=>{return Err(code);}
       Skip=>{index=index+1;continue;}
       Take(value)=>{total=total+Total(value);accepted=accepted+1;}
