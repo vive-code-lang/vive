@@ -15,13 +15,13 @@ import time
 ROOT = next(p for p in Path(__file__).resolve().parents
             if (p / 'AGENTS.md').is_file() and (p / 'surface/AGENTS.md').is_file())
 PUBLIC = 'surface/tests/context/focused-edits/core-controls/'
-FREEZE = '59131054b24e342f4724e291d33449525269212b'
+FREEZE = 'c3536d893cb593494159e5b76d5b5329f6f5a9f2'
 BUILD = '4dbeef4ffe4990f2179bae07af820f1d0b80f5a7'
 BUILD_TREE = 'de649e8b1aca8aed3fb56dd483750838c222d7fa'
-OBJECTS = {'baseline.vive': 'bd3273b6fca65347384487e393435bd6f513f65b',
+OBJECTS = {'baseline.vive': '734fd5ec0083b2f939363657aef392b2f2fbf8d7',
            'provider.vive': 'aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614',
-           'manifest.json': '87125c98626fb02f48ee5b0877d9580272aec0c5',
-           'materialized.json': '47ae5ca5997ae0ea51c1be2387d8bcbd698c0b20'}
+           'manifest.json': 'f2e9423a6cdef091251176f9bc82795e10fda621',
+           'materialized.json': '7865c8383e6ac7fed074c9a1e2c74034c03c054c'}
 DOCS = {'core/spec/SPEC.md', 'core/spec/SPEC.html'}
 ENV = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8', 'TZ': 'UTC'}
 LIMITS = ('Admission/interface only: 12 before/after inputs, three refusal intents, '
