@@ -1,6 +1,9 @@
 """Bounded lexical modules with closed values and private provider bindings."""
 from dataclasses import dataclass, replace
+import errno
+import os
 from pathlib import Path
+import stat
 
 from .model import HostType, Node, OutcomeType, ResultType, SumType, Token, fail
 from .parser import Parser
@@ -12,6 +15,18 @@ MAX_MODULES = 32
 MAX_DEPTH = 16
 MAX_BYTES = 256 * 1024
 MAX_FORWARD_WORK = 8192
+
+
+def _read_source(path):
+    # Check the opened object: a separate path preflight can race replacement.
+    # NONBLOCK avoids waiting for a local FIFO writer; regular filesystem IO
+    # and name resolution still have no hard deadline here.
+    flags = os.O_RDONLY | getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError(errno.EINVAL, 'module source must be a regular file')
+        return stream.read(65537)
 
 
 class ModuleLibrary:
@@ -111,8 +126,7 @@ class Graph:
         if depth > MAX_DEPTH or len(self.modules) >= MAX_MODULES:
             fail('S_LIMIT', 'module graph budget exceeded', token)
         try:
-            with actual.open('rb') as stream:
-                data = stream.read(65537)
+            data = _read_source(actual)
             text = data.decode('utf-8')
         except OSError as error:
             fail('S_IMPORT', f'cannot read module {logical.relative_to(self.root)}: {error.strerror}', token)
@@ -150,8 +164,7 @@ class Graph:
             try:
                 if logical.resolve() != actual:
                     return False
-                with actual.open('rb') as stream:
-                    current = stream.read(65537)
+                current = _read_source(actual)
                 if current != data:
                     return False
             except OSError:

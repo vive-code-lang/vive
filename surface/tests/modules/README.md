@@ -70,6 +70,28 @@ each pass 12 reference /36 native observations across both strategies, then
 observe a dependency-body change and refuse the stale root edit. Source freshness
 is independent of the unchanged public API.
 
+## Source file availability
+
+The separate [nine-case IO packet](io-cases.json), frozen at `3791ed6bd`, covers
+regular files, in-root symlinks, FIFO replacements before loading and during final
+freshness, equal-byte import retargets, directories and the existing size ceiling.
+The original reader blocks in all four FIFO cases; owned parent timeouts expose
+those failures rather than counting them as compiler refusals.
+
+The reader now opens without waiting for a local FIFO writer and checks the
+opened descriptor is a regular file. Initial invalid file kinds produce normal
+`S_IMPORT`; final invalid replacements make `unchanged()` false. UTF-8, the
+65,536-byte file limit, graph budgets, canonical paths and nominal identities
+retain their meanings. `test_module_io.py` isolates each case in an owned child;
+its parent timeout remains a test failure.
+
+This is practical handling of the offered local filesystem cases, not a hard
+deadline for arbitrary regular filesystems or name resolution. Final rereads are
+not atomic hostile-filesystem snapshots. Core grammar, callable declarations,
+ABI and resource contracts are unaffected. The already qualified captured
+`80f26bfb8`/`eff28c083` tool still executes its old reader: a later installation
+must explicitly approve the new compiler object rather than silently repin it.
+
 ```sh
 .venv/bin/python surface/tests/modules/replay.py --lake /path/to/pinned/lake \
   --cc clang --core-tools-built-from REV --artifacts /tmp/vive-modules \
