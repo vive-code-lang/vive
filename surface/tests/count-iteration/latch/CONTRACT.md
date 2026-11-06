@@ -47,3 +47,9 @@ General accumulation bounds require a separate update-budget/recurrence proof.
 No source-token, native speed, compile-time, binary-size, broad resource or
 whole-agent gain follows from these frozen cases or the argument alone. Both
 language specs require review before their stated latch lowering changes.
+
+The first Source admission stopped at the draft helper named `sum`, a reserved
+keyword. The corrected packet renames that helper and its three calls to
+`sum_before`; no literal answer, behavior, domain or other fixture changes.
+Preserve the failed admission separately from the corrected packet and its
+future behavioral qualification. This was a fixture error, not a compiler defect.

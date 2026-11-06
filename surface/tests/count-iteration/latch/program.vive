@@ -9,12 +9,12 @@ wipe(x:N) -> N { x = 0; return x; }
 clear_pair(x:N,y:N) -> N { x = 0; y = 0; return x + y; }
 choose(x:N) -> Result[N,N] { x = 0; return Err(x); }
 
-sum(n:N) -> Total {
+sum_before(n:N) -> Total {
   total:Total := 0;
   for i in 0..n { total = total + Total(i); }
   return total;
 }
-pub plain(n:N) -> Total { return sum(n); }
+pub plain(n:N) -> Total { return sum_before(n); }
 pub captured(n:N) -> Total {
   total:Total := 0;
   for i in 0..n { n = 0; total = total + 1; }
@@ -45,7 +45,7 @@ pub snapshots(n:N) -> Total {
   }
   return total;
 }
-pub repeated(n:N) -> Total { a := sum(n); b := sum(n); return a + b; }
+pub repeated(n:N) -> Total { a := sum_before(n); b := sum_before(n); return a + b; }
 pub routing(n:N) -> Total {
   total:Total := 0;
   for i in 0..n {
