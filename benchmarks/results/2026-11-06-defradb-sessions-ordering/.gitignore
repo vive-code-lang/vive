@@ -1,0 +1,21 @@
+# evidence-2026-11-05/defradb-sessions-ordering-20261106.tar.gz
+/raw/borrowed-m5.json
+/raw/borrowed-xeon.json
+/raw/go-snapshot.py
+/raw/go-workspace-m5.json
+/raw/go-workspace-xeon.json
+/raw/go-workspace.go
+/raw/http-clock.py
+/raw/http-controls.txt
+/raw/planning-eager-memoization.txt
+/raw/planning-independent-repeat.txt
+/raw/planning-xeon.json
+/raw/provenance.json
+/raw/single-document.json
+/raw/sqlite-server.cpp
+/raw/sync.c
+/raw/two-document-clock.py
+/raw/two-document.json
+/raw/workspace-m5.json
+/raw/workspace-xeon.json
+# end

@@ -133,5 +133,14 @@
       "bytes": 53576,
       "source_revision": "5dee995e4a3ac0da68de5ba5ebd593aafeb646fd"
     }
+  ],
+  "defradb-sessions-ordering": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "defradb-sessions-ordering-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-defradb-sessions-ordering",
+      "bytes": 961135,
+      "source_revision": "ab475fd596d40c9e5b9fe0551f4244be7739d19f"
+    }
   ]
 }
