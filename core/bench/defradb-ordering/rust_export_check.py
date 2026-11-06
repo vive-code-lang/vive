@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
-RENDERER = CORE / ".lake/build/bin/nativeRust"
+RENDERER = CORE / "tools/rust_host.py"
 
 SOURCE = """proc nested in data:owner val count:word result?:word ok = result err = result
   locals i:word j:word
@@ -73,7 +73,7 @@ fn main() {
     assert_eq!(evaluate(&[], 1), (false, 0));
 }
 ''')
-        subprocess.run(["rustc", "--edition=2021", "-Awarnings", "-Copt-level=3",
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-Copt-level=3",
                         str(root / "main.rs"), "-o", str(root / "run")], check=True)
         subprocess.run([str(root / "run")], check=True)
         # A valid Core owner mutation must fail the read-only target admission.
@@ -81,7 +81,7 @@ fn main() {
                                          "  store data j result else invalid"))
         mutation = render(source)
         assert mutation.returncode != 0
-        assert "read-only byte and word operations" in mutation.stderr, mutation.stdout + mutation.stderr
+        assert "shared word slice" in mutation.stderr, mutation.stdout + mutation.stderr
     print("Rust export: nested loops, empty/truncated slices, wrapping arithmetic, divergent compilation and mutation rejection passed")
 
 

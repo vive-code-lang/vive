@@ -175,9 +175,6 @@ def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
 def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun term => match term with | .scalar _ => true | _ => false
 
-def Plan.supportsRust (plan : Plan p) : Bool :=
-  plan.body.store.isNone && !plan.hasFloat && plan.body.reads.all (·.unitByte)
-
 def Plan.spans (plan : Plan p) : List Span :=
   (plan.body.reads.toList ++ plan.body.store.toList.map Prod.fst).eraseDups
 

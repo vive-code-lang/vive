@@ -5,9 +5,6 @@ import Vive.Core.Optimize.Loops.Pricing
 
 namespace Vive.Core.Loops
 
-inductive Target where | c | rust
-  deriving BEq, Hashable, Repr, Inhabited
-
 inductive Goal where | speed | size
   deriving BEq, Repr, Inhabited
 
@@ -20,7 +17,7 @@ inductive Kind where
   | ordered | span | lanes | affine | channels
   | structured | short | counted | strip | version
   | copy | repeatStore | move | countShifts | byteRun | record
-  | finiteFma | linearFold | counterCycle | tableScan | predicate | stridePair | equalFields
+  | finiteFma | linearFold | counterCycle | predicate | equalFields
   deriving BEq, Hashable, Repr, Inhabited
 
 /-- The typed recipe owns its evidence. An offer describes the region it consumes
@@ -29,7 +26,6 @@ structure Offer where
   entry : Nat
   kind : Kind
   members : Array Nat
-  targets : List Target
   cost : Cost
   index : Nat := 0
   deriving Repr, Inhabited
@@ -41,7 +37,7 @@ def Offer.entersFrom (o : Offer) (source : Option Nat) : Bool :=
   (o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) && source.all fun pc => !o.members.contains pc
 
 inductive Disposition where
-  | selected | target | unavailable | cost | budget | overlap
+  | selected | unavailable | cost | budget | overlap
   deriving BEq, Repr, Inhabited
 
 abbrev Histories := Std.HashMap (Nat × Kind × Nat × Option Nat) History
@@ -53,12 +49,7 @@ structure Policy where
   laneWidths : List Nat := []
   deriving Inhabited
 
-structure Policies where
-  c : Policy := {}
-  rust : Policy := {}
-  deriving Inhabited
-
-abbrev PolicyFile := Std.HashMap String Policies
+abbrev PolicyFile := Std.HashMap String Policy
 
 structure Selection where
   prices : Prices := {}
@@ -151,7 +142,7 @@ private def withinBudget (rows : Array Interval) (quotes : Array Quote)
 
 /-- Weighted interval selection compares a whole-region recipe with the sum of its
     best disjoint children. A tied score retains the earlier selection. -/
-def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Offer)
+def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
     (available : Offer → Bool := fun _ => true) (prices : Prices := {})
     (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) (histories : Histories := {}) : Selection := Id.run do
   if offers.isEmpty then return {}
@@ -170,8 +161,7 @@ def choose (rank : Array Nat) (target : Target) (goal : Goal) (offers : Array Of
     let quote := known.elim (o.cost.quote prices) (o.cost.quoteHistory prices)
     quotes := quotes.push quote
     let score := quote.rank goal
-    if !o.targets.contains target then reasons := reasons.set! i .target
-    else if !available o then reasons := reasons.set! i .unavailable
+    if !available o then reasons := reasons.set! i .unavailable
     else if !score.better {} then reasons := reasons.set! i .cost
     else
       let atEntry := rank[o.entry]!

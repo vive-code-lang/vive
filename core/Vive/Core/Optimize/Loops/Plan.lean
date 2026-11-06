@@ -23,7 +23,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) extends Recipes p
   channels : Array Channels.Plan
   offers : Array Offer
   sourceInstructions : Nat
-  policies : Policies := {}
+  policy : Policy := {}
   affineAssessments : Thunk (Array Affine.Assessment)
 
 private def knownLaps (f : Facts p) : Option Nat := do
@@ -65,14 +65,9 @@ private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option N
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
-  let targets := match plan with
-    | .elements .. => [Target.c]
-    | .counted _ variants => if variants.any (·.bulk.isSome) then [.c] else [.c,.rust]
-    | .motion .. => [.c,.rust]
-  return ⟨r.header,.ordered,r.members,targets,cost,index⟩
+  return ⟨r.header,.ordered,r.members,cost,index⟩
 
 private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips : Option Nat) : Offer := Id.run do
-  let targets := if plan.supportsRust then [.c,.rust] else [.c]
   let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
                             branches := plan.body.tests.size, arithmetic := plan.reductions.size}
   for term in plan.body.terms do
@@ -97,10 +92,9 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
                       recovery := if plan.body.tests.isEmpty then {} else scalar.times width
                       addedInstructions := group.units + plan.spans.length}
-  return ⟨r.header,.lanes,r.members,targets,cost,index⟩
+  return ⟨r.header,.lanes,r.members,cost,index⟩
 
 private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
-  let targets := if plan.supportsRust then [.c,.rust] else [.c]
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
     w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
   let r := plan.toRegion
@@ -122,7 +116,7 @@ private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
                       grouped := groupWork.times group + {branches := 1, loads := after},
                       lanes := group, entry := {branches := plan.disjoint.length+plan.constants.length+1}
                       trips := known, addedInstructions := plan.members.size}
-  ⟨plan.entry,.affine,plan.members,targets,cost,index⟩
+  ⟨plan.entry,.affine,plan.members,cost,index⟩
 
 /-- Price the checked layout operation we actually hand to the backend.
     Every eight-lane tile has eight reads, three stages of eight interleaves
@@ -192,7 +186,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           -- body adds a fit predicate at each access and keeps one call site.
           let cost : Cost := {scalar := {branches := checks}, entry := preflightWork span,
                               trips := known, addedInstructions := 1 + (checks : Int)}
-          offers := offers.push ⟨r.header,.span,r.members,[.c],cost,sharedSpans.size⟩
+          offers := offers.push ⟨r.header,.span,r.members,cost,sharedSpans.size⟩
           sharedSpans := sharedSpans.push span
         ordered := ordered.push candidate
       if let some candidate := Lanes.plan? effects p r f (inputWords r) then
@@ -210,7 +204,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     let cost : Cost := {scalar := work + {calls := 1, branches := 2 + c.body.reads.size}, grouped := work + {branches := 1, conversions := c.body.reads.size + 1},
                         expandedInstructions := c.expandedInstructions, entry := {branches := 4 + c.body.reads.size}, lanes := count,
                         addedInstructions := 2 * work.units + 4}
-    offers := offers.push ⟨c.region.header,.channels,c.region.members,[.c],cost,i⟩
+    offers := offers.push ⟨c.region.header,.channels,c.region.members,cost,i⟩
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage.get p else {}
   return {
@@ -218,15 +212,15 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 
-def select (plans : Plans p stored) (target : Target) (goal : Goal)
+def select (plans : Plans p stored) (goal : Goal)
     (extras : Array Offer := #[]) (available : Offer → Bool := fun _ => true) : Selection :=
   let offers := plans.offers ++ extras
-  let policy := if target == .c then plans.policies.c else plans.policies.rust
+  let policy := plans.policy
   if offers.isEmpty then {} else
-  let priced := if policy.laneWidths.isEmpty && (target != .c || plans.affine.isEmpty) then offers else Id.run do
+  let priced := if policy.laneWidths.isEmpty && plans.affine.isEmpty then offers else Id.run do
     let mut out := #[]
     for o in offers do
-      if o.kind == .affine && target == .c then
+      if o.kind == .affine then
         if let some a := plans.affine[o.index]? then
           out := out.push ((transposeOffer? a o).getD o)
           continue
@@ -241,7 +235,7 @@ def select (plans : Plans p stored) (target : Target) (goal : Goal)
             continue
       out := out.push o
     return out
-  choose plans.info.ranks target goal priced available policy.prices
+  choose plans.info.ranks goal priced available policy.prices
     policy.growthBytes (some plans.sourceInstructions) policy.histories
 
 private def payloadAt? (s : Selection) (pc : Nat) (kind : Kind) (payloads : Array α) : Option α := do

@@ -16,7 +16,7 @@ with TemporaryDirectory() as tmp:
     sources["byte_rows_relation"] = CORE / "std/strided_disjoint.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
-            subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, entry],
+            subprocess.run([CORE / "tools/rust_host.py", "export", source, entry],
                            stdout=stream, check=True, cwd=CORE)
     main = run / "main.rs"
     main.write_text('''mod read_at;
@@ -112,7 +112,7 @@ fn main() {
     assert_eq!(mixed_fields::evaluate(&bytes, 1), Some(0xcdef11));
 }
 ''')
-    subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)
     subprocess.run([run / "test"], check=True)
     with subprocess.Popen([run / "test", "short-loop"], stdout=subprocess.PIPE, text=True) as child:
         assert child.stdout.readline() == "entered\n"

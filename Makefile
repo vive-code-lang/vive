@@ -114,7 +114,7 @@ test-surface-exports: core-native-c
 
 .PHONY: test-core-source-forms
 test-core-source-forms:
-	cd core && lake build vive nativeC nativeRust
+	cd core && lake build vive nativeC
 	$(PYTHON) core/tests/integration/source_forms/check.py
 	$(PYTHON) core/tests/integration/source_forms/hex.py
 	$(PYTHON) core/tests/integration/source_forms/propagate.py
@@ -122,7 +122,7 @@ test-core-source-forms:
 
 .PHONY: test-core-host-integration
 test-core-host-integration:
-	cd core && lake build nativeC nativeRust
+	cd core && lake build nativeC
 	$(PYTHON) core/tests/integration/host_views.py
 	$(PYTHON) core/tests/integration/host_storage/check.py
 	$(PYTHON) core/tests/integration/host_text/check.py
@@ -154,7 +154,7 @@ test-core-loop-unit:
 	cd core && for suite in tests/unit/Loop*.lean; do lake lean "$$suite" || exit; done
 
 test-core-loop-integration:
-	cd core && lake build vive nativeC nativeRust
+	cd core && lake build vive nativeC
 	cd core && lake lean tests/integration/checked_optimizer/OrderedMaps.lean -- --run ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive
 	cd core && CC="$(CC)" lake lean tests/integration/ordered_loops/Guards.lean -- --run
 	cd core && lake lean tests/integration/loop_plans/Reference.lean -- --run ../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive
@@ -180,7 +180,7 @@ test-core-byte-unit:
 	cd core && lake build Vive.Analysis.Difference && lake env lean tests/unit/Difference.lean
 
 test-core-byte-integration:
-	cd core && lake build nativeC nativeRust declarations
+	cd core && lake build nativeC declarations
 	$(PYTHON) core/tests/integration/fixed_byte_reads.py
 	$(PYTHON) core/tests/integration/named_byte_fields.py
 

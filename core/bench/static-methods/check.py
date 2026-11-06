@@ -92,10 +92,10 @@ def main():
             for (value,), expected in CASES[("scalar", proc)]:
                 result = "None" if expected is None else f"Some({expected})"
                 checks.append(f"assert_eq!(evaluate({value}), {result});")
-            source.write_text(run(tools / "nativeRust", "export", HERE / "scalar.vive", proc)
+            source.write_text(run(CORE / "tools/rust_host.py", "export", HERE / "scalar.vive", proc)
                               + "\nfn main() {\n" + "\n".join(checks) + "\n}\n")
             binary = temp / proc
-            run(os.environ.get("RUSTC", "rustc"), "-O", source, "-o", binary)
+            run(CORE / "tools/rust_host.py", "rustc", "-O", source, "-o", binary)
             run(binary)
 
         effects = (HERE / "effects.vive").read_text()

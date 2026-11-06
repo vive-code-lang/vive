@@ -125,6 +125,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
 structure Wrapper where
   code : String
   header : Option String := none
+  rustBinding : Option String := none
   valueSignature : Option ValueSignature := none
 
 private def resultTypeStart (symbol : String) : String :=
@@ -182,6 +183,15 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
   let header := if workspace && !embedded then some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ signature ++ ";\n#endif\n") else none
   return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}", header}
 
+def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
+  unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+  if runtimeLinked then
+    let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release",
+      "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed", "allocation_policy",
+      "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel",
+      "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
+    if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
+
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false) : Result Wrapper := do
@@ -191,13 +201,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let valueInputs := module.inputs.getD proc.decl.name []
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
-  unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
-  if banked || entry.args.head?.any (fun s => s.live && s.ty == .owner) then
-    let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release",
-      "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed", "allocation_policy",
-      "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel",
-      "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
-    if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
+  checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
       throw "workspace input requires a stable owner header and ordinary exits"

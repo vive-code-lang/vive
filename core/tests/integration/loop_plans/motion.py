@@ -24,7 +24,7 @@ def main():
                 cwd=CORE, stdout=expected, check=True)
         run([args.bin_dir / "nativeC", "export-many", "--rust-bindings", source, out,
              "observe_motion", "vive_motion", "--value-root", "vive_motion"], check=True)
-        run([args.bin_dir / "nativeRust", "export-many", source, "observe_motion", out / "direct.rs"], check=True)
+        run([CORE / "tools/rust_host.py", "export-many", source, "observe_motion", out / "direct.rs"], check=True)
         objects = []
         for unit in [out / "vive_motion.c", CORE / "runtime/runtime.c"]:
             obj = out / (unit.stem + ".o")
@@ -32,7 +32,7 @@ def main():
                  "-c", unit, "-o", obj], check=True)
             objects.extend(["-C", f"link-arg={obj}"])
         driver = out / "driver"
-        run(["rustc", "--edition=2021", "-O", HERE / "motion.rs", *objects, "-C", "link-arg=-pthread",
+        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", HERE / "motion.rs", *objects, "-C", "link-arg=-pthread",
              "-o", driver], env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
         run([driver, rows], check=True)
 

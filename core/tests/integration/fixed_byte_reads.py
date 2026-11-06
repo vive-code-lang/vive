@@ -269,24 +269,30 @@ def borrowed_accesses():
 
 
 def rust_readers(core, work, fixture):
-    exporter = core / ".lake/build/bin/nativeRust"
+    exporter = core / "tools/rust_host.py"
     modules = []
     for name in dict.fromkeys(row[0] for row in mixed_accesses() if row[0] != "widths"):
         rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
-        modules.append(f"mod {name} {{\n{rust}\n}}")
+        modules.append(f"pub mod {name} {{\n{rust}\n}}")
     calls = []
     for name, data, index, value, out, _ in mixed_accesses():
         if name == "widths":
             continue
         expected = "None" if out is None else f"Some({out})"
-        calls.append(f"assert_eq!({name}::evaluate(&{list(data)}, {index}, {value}), {expected});")
+        calls.append(f"assert_eq!(readers::{name}::evaluate(&{list(data)}, {index}, {value}), {expected});")
+    saved = subprocess.check_output([exporter, "export", fixture, "banked"], text=True)
+    modules.append(f"pub mod saved {{\n{saved}\n}}")
+    calls.append("for x in [0, 23, u64::MAX] { assert_eq!(readers::saved::evaluate(x), Some(x)); }")
     source = work / "readers.rs"
-    source.write_text("\n".join(["#![forbid(unsafe_code)]", *modules, "fn main() {", *calls, "}"]))
+    source.write_text("\n".join(modules))
+    library = work / "libreaders.rlib"
+    subprocess.run([core / "tools/rust_host.py", "rustc", "--edition=2021", "-O",
+                    "--crate-type=rlib", source, "-o", library], check=True)
+    caller = work / "caller.rs"
+    caller.write_text("\n".join(["#![forbid(unsafe_code)]", "fn main() {", *calls, "}"]))
     binary = work / "readers"
-    subprocess.run(["rustc", "--edition=2021", "-O", source, "-o", binary], check=True)
+    subprocess.run(["rustc", "--edition=2021", "-O", caller, "--extern", f"readers={library}", "-o", binary], check=True)
     subprocess.run([binary], check=True)
-    banked = subprocess.run([exporter, "export", fixture, "banked"], capture_output=True, text=True)
-    assert banked.returncode == 1 and "read-only byte and word operations" in banked.stderr, banked.stderr
     print(f"{len(calls)} safe Rust reads matched")
 
 

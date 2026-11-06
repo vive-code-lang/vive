@@ -2,7 +2,6 @@
 import Vive.Compiler.LoopProfile
 import Vive.Compiler.Load
 import Vive.Core.Native
-import Vive.Core.Rust
 import Vive.Core.Optimize.Loops.Report
 import Vive.Core.Optimize.Loops.Affine.Lower
 import Vive.Core.Native.WorkerSelection
@@ -12,12 +11,11 @@ namespace Vive.Compiler.LoopReport
 open Core Core.Loops
 open JsonOutput (encode object)
 
-def usage := "vive loops FILE ROOT [--proc INSTANCE] [--target c|rust] [--goal speed|size] [--json] [--trust-foreign-module FILE]"
+def usage := "vive loops FILE ROOT [--proc INSTANCE] [--target c] [--goal speed|size] [--json] [--trust-foreign-module FILE]"
 
 structure Request where
   root : String
   instanceName : Option String := none
-  target : Target := .c
   goal : Goal := .speed
   json : Bool := false
   trusted : List String := []
@@ -25,8 +23,7 @@ structure Request where
 def parse (r : Request) : List String → Option Request
   | [] => some r
   | "--proc" :: n :: more => parse {r with instanceName := some n} more
-  | "--target" :: "c" :: more => parse {r with target := .c} more
-  | "--target" :: "rust" :: more => parse {r with target := .rust} more
+  | "--target" :: "c" :: more => parse r more
   | "--goal" :: goal :: more => Goal.parse? goal >>= fun g => parse {r with goal := g} more
   | "--json" :: more => parse {r with json := true} more
   | "--trust-foreign-module" :: path :: more => parse {r with trusted := path :: r.trusted} more
@@ -40,21 +37,17 @@ private structure View where
   intervalStores : List Ty := []
 
 private def views (program graph : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) : Result (List View) := do
-  match r.target with
-  | .rust =>
-    return (← Rust.plansFor program r.root r.goal (some graph) policy).map fun (w,s) => ⟨w,"safe",s,true,[]⟩
-  | .c =>
-    checkForeignOrigins graph r.trusted
-    let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
-    let tables := PreparedTables.forExports program false
-    let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
-    let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
-    let rows ← entry.lowering.emitters.mapM fun e => do
-      let selections ← e.loopSelections read kernels.find? r.goal
-      return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans,e.layout.runStores⟩ : View)
-    return rows.flatten
+  checkForeignOrigins graph r.trusted
+  let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
+  let tables := PreparedTables.forExports program false
+  let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
+  let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
+  let rows ← entry.lowering.emitters.mapM fun e => do
+    let selections ← e.loopSelections read kernels.find? r.goal
+    return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans,e.layout.runStores⟩ : View)
+  return rows.flatten
 
-private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe := Id.run do
+private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
   let w := view.worker
   let slots := w.proc.decl.slots.toArray
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
@@ -143,7 +136,7 @@ private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
     let tiling := if v.kind == .tile || v.kind == .strip then
       some v.blockSize else none
-    let shuffleTile := target == .c && v.transposeCopy?.isSome
+    let shuffleTile := v.transposeCopy?.isSome
     return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, shuffleTile}
   | .version =>
     let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
@@ -199,7 +192,7 @@ private def storageFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
 
 private def envelope (r : Request) (status : String) (fields : List (String × JsonOutput.Value)) :=
   object ([("root",encode r.root), ("requestedInstance",encode r.instanceName),
-           ("target",encode (Report.name r.target)), ("goal",encode (Report.name r.goal)),
+           ("target",encode "c"), ("goal",encode (Report.name r.goal)),
            ("status",encode status)] ++ fields)
 
 private def failure (r : Request) (status diagnostic : String) (details : List (String × JsonOutput.Value) := []) : IO UInt32 := do
@@ -253,13 +246,13 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info
-          (factLookup v.worker) v.selection (describe r.target v))]
+          (factLookup v.worker) v.selection (describe v))]
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
-      write s!"{Report.name r.target} export {r.root}, {Report.name r.goal}"
+      write s!"C export {r.root}, {Report.name r.goal}"
       for v in rows do
         let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
-        write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe r.target v)}"
+        write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
         unless v.worker.loops.entryBounds.isEmpty do
           let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
           write ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))

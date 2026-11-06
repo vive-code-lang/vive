@@ -232,9 +232,6 @@ def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) 
 
 def Plan.kindName (plan : Plan p) := plan.kind.name
 
-def Plan.supportsRust (plan : Plan p) :=
-  plan.stages.all fun stage => stage.accesses.all (!·.write)
-
 /-- Tile loops advance by the actual remaining width. This gives an exact
     final tile and prevents an overflowing increment at the word limit. -/
 def tileEnd (start limit width : Nat) := start + min width (limit-start)

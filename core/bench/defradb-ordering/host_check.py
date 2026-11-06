@@ -1,3 +1,4 @@
+import os
 """Compile the typed host leaf and validate original strings without packing."""
 import argparse
 import csv
@@ -23,13 +24,13 @@ def build_host(core, rust_repo, output, rustc="rustc"):
     prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
     port = HERE.parents[2] / "ports/defradb/index_order_prefix"
     def emit(file, entry):
-        return subprocess.check_output([core / ".lake/build/bin/nativeRust", "export", port / file, entry], text=True)
+        return subprocess.check_output([core / "tools/rust_host.py", "export", port / file, entry], text=True)
     module = emit("ordering.vive", "ordering_host")
     keys = emit("keys.vive", "ordering_keys")
     program = output.with_suffix(".rs")
     program.write_text(prelude + module + "\nmod keys {\n" + keys + "\n}\n" + (HERE / "host_harness.rs").read_text())
     flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1"]
-    subprocess.run([rustc, *flags, program, "-o", output], check=True)
+    subprocess.run([rustc, "-L", "native=" + os.environ.get("VIVE_RUST_LIB_DIR", str(core / ".lake/build/rust-host")), *flags, program, "-o", output], check=True)
     return flags
 
 

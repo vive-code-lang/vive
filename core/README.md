@@ -6,7 +6,7 @@ Vive is an experimental systems language with a Lean-checked core. Every procedu
 
 Core links imported modules into one checked procedure graph. SSA names the contents of each slot, including records and references. Taking a shared reference preserves the identity of its original place. Inspect a procedure with `lake exe vive ssa FILE PROCEDURE`. Each procedure declares named slots, protocol grants and its two ordinary exits. Calls bind actual slots in callee order. Private locals, borrowed windows and by-value words have the same meaning in a worker, a service or an exported procedure. [Compiler entry](Vive/Compiler/Load.lean) · [Procedure IR](Vive/Core/IR/Program.lean) · [Runnable examples](tests/integration/linked_calls/)
 
-Inspect the loops selected by a normal export with `lake exe vive loops FILE ROOT --proc PROCEDURE --target c --goal speed`. Use `--target rust` for a safe Rust export or `--json` for the individual decisions. [Loop optimizer](design/loop-optimizer.md)
+Inspect the loops selected by a normal export with `lake exe vive loops FILE ROOT --proc PROCEDURE --target c --goal speed`. Use `--json` for individual decisions. [Loop optimizer](design/loop-optimizer.md)
 
 A closed main with one raw word result returns that scalar. A service returns its rows and protocol observations. To inspect either main, run `vive run FILE --observe`. For native receipts, generate C with `nativeC --observe FILE` and compile it and the runtime with `-DVIVE_OBSERVE=1`.
 
@@ -61,38 +61,26 @@ The ordinary C backend lowers checked procedures to one worker representation. S
 
 `lake exe nativeC tables FILE` writes one tab-separated row per public literal or computed table, in declaration order. Each row contains its name, unsigned word width in bits and checked decimal values. A C or Rust build can use those values in static initializers without running target code.
 
-`lake exe nativeRust export FILE PROCEDURE` renders the checked graph as safe Rust on 64-bit targets. Word spans and immutable bytes borrow the caller’s storage. A declared host record adds a trait for its reachable field projections. Acyclic helpers can mix ordinary operations with host reads. [Host interface](bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
+Rust callers use the same checked C procedures, optimizer and loop plans as C callers.
+This command generates a portable worker and its Rust interface.
 
-`lake exe nativeRust export-many FILE PROCEDURE OUTPUT ...` writes each Rust module to its own file. Each distinct source is parsed and checked once, including when entries from different files are interleaved. Roots from the same source can share eligible table initializers. All entries must compile before the command writes any modules.
+```sh
+lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point vive_read_point
+```
 
-The entry’s exit declarations determine its Rust return type. Success-only results use `Option`. Identical nonempty results on both exits return the status with the values. Different nonempty result lists use `Result`. A checked byte-window call passes a subslice and restores its caller’s view on return. [Borrowed call examples](bench/read-span/host/calls.vive)
+For a concrete host type, add `--host super::Binding` after `bind-rust`. Its field accessors and layout constants then have direct native link symbols. Compile the resulting C file with the headers in `runtime/` and link it into the Rust crate.
+For a standalone executable, `tools/rust_host.py export FILE PROCEDURE > module.rs`
+builds the archive and `tools/rust_host.py rustc --edition=2021 main.rs -o main`
+supplies its link directory. Set `VIVE_RUST_LIB_DIR` to keep a build's archives together.
+For Cargo, generate sources during preparation and compile the C for Cargo's target and profile.
+[DefraDB build](../ports/defradb/build_bindings.rs)
 
-If a branch enters the middle of a loop, the borrowed Rust exporter can emit a
-copy of the first lap for that branch. Subsequent laps use the original loop.
-The compiler checks the resulting control flow before emitting Rust labels.
-Checked comparisons use slice equality when both views cover the span.
-When a loop only validates fields at fixed offsets in each record, the
-exporter can decide whether every read fits from the slice length, loop bound
-and stride. Records can overlap or end before their trailing padding. If a
-short read publishes intermediate values, the original error path computes them.
-If a complete row overwrites its scratch words using only the cursor and
-unchanged inputs, the exporter can skip earlier rows and run the last
-complete or partial record to recover the exact result.
-When the complete exit returns words from that row, the borrowed Rust
-exporter reads only the fields that feed those words. A partial final row
-still runs the original checked reads and preserves the words visible on refusal.
-Native C workers apply the same record analysis to immutable byte views.
-A checked extent covers every fixed-offset read in the final complete row.
-A partial row runs its original instructions so callers see the same word
-changes on success and refusal, including inside joined workers.
-Reads at fixed indices or constant cursor advances can share one bounds
-check. Field comparisons still take their original exit when they fail.
-A short view executes intervening calls and preserves observable partial
-results. Call-free reads at fixed indices or contiguous cursor positions
-can share a failure branch when every refusal has the same observable state.
-Literal tables use their declared element width.
-A `tabulate` helper caches its checked prefix at compile time and executes its
-ordinary body for other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
+The interface lends word slices, bytes, mutable bytes and text directly. A host trait
+projects fields from Rust records and nested slices at the point the checked procedure reads them.
+The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status
+tuple, and distinct payloads to `Result`. The native frame initializes only the fields live on
+the selected exit. The binding encapsulates unsafe FFI. Consumers can link it as a separate
+crate and forbid unsafe Rust in their application.
 
 The opt-in `nativeOwn` target exports the separate experimental owning-host
 profile for admitted non-Copy Rust values inside ordinary Vive owners. Its
@@ -100,21 +88,6 @@ profile for admitted non-Copy Rust values inside ordinary Vive owners. Its
 geometry and provider obligations, with a standalone Queue/Pair example.
 
 The earlier Vive compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview).
-
-## Borrowed Rust byte scans
-
-For two counted cursors that advance against one another, the Rust exporter
-tests whether their residue classes leave enough space for both widths. It
-can return a common stable exhaustion result immediately or compute the
-cursor positions, counts and last endpoint writes before the first exhausting
-turn. A power-of-two residue also works with wrapping word cursors. Other
-divisors require the last possible starts to fit in a word.
-
-The borrowed Rust exporter groups consecutive byte reads controlled by a loop-invariant predicate. A forward entry can skip matching blocks. On the first differing byte, the checked program chooses its original continuation and retains the cursor and last byte. Short input takes its original refusal. [Checked byte predicates](Vive/Core/Optimize/BytePredicates.lean) · [Executable Rust receiver](bench/read-span/host/rust.py)
-
-A search whose first equality advances on a miss keeps its existing lowering, even when a hit leads to another comparison. The [single-exit study](https://github.com/openai/jeffniu-codex-workdir/blob/9a9e631c07cb43c8e66acce33a617516fd7fb623/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/borrowed-byte-predicates/README.md) and the multiple-exit study used their original compiler revisions.
-
-The multiple-exit study used compiler `2c1f66f1` over the `68688e45` cohort. Its 4,096-byte delimiter scan took 128.44 ns, compared with 132.94 ns in hand-written Rust and 129.44 ns in C++. An immediate mismatch took 12.30 ns versus 4.09 ns on the previous compiler. A late NUL took 188.22 ns versus 129.27 ns in C++. The registered SVG callback and Defra field parser have their own measurements. [Original methods, raw observations and limits](https://github.com/openai/jeffniu-codex-workdir/blob/9a9e631c07cb43c8e66acce33a617516fd7fb623/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/borrowed-multiexit-scans/README.md)
 
 ## Import provenance
 

@@ -124,9 +124,9 @@ def check_words(out):
 
 
 def check_rust(out):
-    (out / "pairs.rs").write_text(export("nativeRust", "read_pairs"))
-    (out / "columns.rs").write_text(export("nativeRust", "last_column_sample"))
-    (out / "volume.rs").write_text(export("nativeRust", "read_volume"))
+    (out / "pairs.rs").write_text(export(CORE / "tools/rust_host.py", "read_pairs"))
+    (out / "columns.rs").write_text(export(CORE / "tools/rust_host.py", "last_column_sample"))
+    (out / "volume.rs").write_text(export(CORE / "tools/rust_host.py", "read_volume"))
     driver = out / "driver.rs"
     driver.write_text("""
 mod pairs { include!("pairs.rs"); }
@@ -173,7 +173,7 @@ fn main() {
 }
 """)
     binary = out / "pairs"
-    subprocess.run(["rustc", "--edition=2021", "-Awarnings", "-O", driver, "-o", binary], check=True)
+    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-O", driver, "-o", binary], check=True)
     subprocess.run([binary], check=True)
 
 

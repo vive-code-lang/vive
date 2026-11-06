@@ -99,7 +99,7 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
   object (domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
     ("kind", encode (name o.kind)), ("index", encode o.index), ("recipe", encode recipe.label),
     ("members", encode o.members),
-    ("targets", encode (o.targets.map name)), ("disposition", encode (name (selection.dispositionAt i))),
+    ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
     ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.quotes[i]!)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a

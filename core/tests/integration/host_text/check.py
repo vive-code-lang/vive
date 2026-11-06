@@ -6,7 +6,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-EXPORT = CORE / ".lake/build/bin/nativeRust"
+EXPORT = CORE / "tools/rust_host.py"
 
 
 def main():
@@ -22,7 +22,7 @@ def main():
                                      capture_output=True, text=True, check=True, timeout=120)
             generated.write_text(emitted.stdout)
             binary = out / procedure
-            subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2021",
+            subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021",
                             "-Awarnings", "-Copt-level=2", HERE / driver, "-o", binary],
                            env={**os.environ, variable: str(generated)}, check=True, timeout=120)
             result = subprocess.run([binary], capture_output=True, text=True,

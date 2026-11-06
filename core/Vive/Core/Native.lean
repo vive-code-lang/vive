@@ -2,7 +2,7 @@ import Vive.C.Export
 import Vive.C.TranslationUnit
 import Vive.Core.KeyLower
 import Vive.Core.CLayout
-import Vive.Core.Native.HostABI
+import Vive.Core.Native.BorrowedABI
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Native.Lowering
 import Vive.Std.Native
@@ -78,11 +78,11 @@ structure Native.Callable where
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
 def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) : Result Native.Callable := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
-  let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy) (options := options)
+  let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy) (options := options) (projectedHost := binding.isSome)
   if copied then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
@@ -90,7 +90,9 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
     (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
-  let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
+  let wrapper ← match binding with
+    | some b => Native.BorrowedABI.render l.toModule decl symbol b.host
+    | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
@@ -102,13 +104,13 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) : Result C.Export := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none) : Result C.Export := do
   checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
-  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace
+  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace binding
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
   let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
@@ -117,7 +119,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
                             definitions := workers.definitions ++ [entry.wrapper.code]}
   return { symbol, unit, requiresUnsafe := p.procs.any (·.decl.nativeLeaf.isSome), providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
-           header := entry.wrapper.header, valueSignature := entry.wrapper.valueSignature }
+           header := entry.wrapper.header, rustBinding := entry.wrapper.rustBinding, valueSignature := entry.wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
@@ -127,11 +129,11 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) : Result (String → String → C.Placement → Result C.Export) := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) (binding : Option Native.BorrowedABI.Request := none) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
-    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol)
+    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

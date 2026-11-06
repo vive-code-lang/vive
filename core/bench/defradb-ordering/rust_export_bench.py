@@ -54,7 +54,7 @@ def main():
                     source.index("/// Equality-fixed scalar fields")]
     harness = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0]
     harness = harness.replace("__RUST_HELPER__", helper)
-    rendered = subprocess.check_output([str(CORE / ".lake/build/bin/nativeRust"), "export",
+    rendered = subprocess.check_output([str(CORE / "tools/rust_host.py"), "export",
                                         str(HERE / "compact.vive"), "ordering_compact"],
                                        cwd=CORE, text=True)
     flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1"]
@@ -62,7 +62,7 @@ def main():
         root = Path(tmp)
         program, binary = root / "bench.rs", root / "bench"
         program.write_text(harness + rendered + MAIN)
-        subprocess.run(["rustc", *flags, str(program), "-o", str(binary)], check=True)
+        subprocess.run([CORE / "tools/rust_host.py", "rustc", *flags, str(program), "-o", str(binary)], check=True)
         raw = subprocess.check_output([str(binary)], text=True)
     names = ["rust-original", "rust-compact", "vive-rust-module"]
     timings = [dict(fields=int(n), kind=kind, method=names[int(method)],
