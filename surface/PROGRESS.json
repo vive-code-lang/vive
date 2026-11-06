@@ -206,8 +206,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.91",
-    "contract_revision": 102,
+    "edition": "0.1-draft.92",
+    "contract_revision": 103,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "source-cost-shortfall-confirmed-latch-baseline-next",
-    "summary": "The finite two-export behavior and informed negative gates pass. Whole-file accounting at e271d4dfe and a blind independent recount agree:548/549 Surface root versus700/701 handwritten Core;803/804 versus955/956 with shared provider. Every selected local2x threshold fails, and unchanged repetition cannot repair the negative C-2S margin. Static nominal/refinement differences and complete-agent acceptance remain open. Frozen structured-latch scalar/writeback/refusal cases and Lean arithmetic lemmas prepare a separate compiler optimization; baseline execution is next and all compiler guards remain.",
+    "status": "latch-candidate-implemented-qualification-next",
+    "summary": "The finite two-export behavior and informed negative gates pass. Whole-file accounting at e271d4dfe and a blind independent recount agree:548/549 Surface root versus700/701 handwritten Core;803/804 versus955/956 with shared provider. Every selected local2x threshold fails, and unchanged repetition cannot repair the negative C-2S margin. Static nominal/refinement differences and complete-agent acceptance remain open. Frozen structured-latch scalar/writeback/refusal cases and Lean arithmetic lemmas prepare a separate compiler optimization; the guarded baseline passes and only the unit-latch guard is now elided pending fresh qualification.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,7 +514,7 @@
       "docs/spec/"
     ],
     "next": [
-      "Qualify the frozen structured-latch corpus against the unchanged guarded compiler, preserving first fixture failure/correction. Then review exact before/after artifacts before any local For guard elision; preserve all other guards and cleanup.",
+      "Qualify the new unit-latch candidate against unchanged literals, compare all32 actual products/maps against the guarded baseline with exactly35 guard removals, and replay owner/payload/cleanup boundaries. Preserve other guards and no new native proof/performance claim.",
       "Use the negative source-cost screen to prioritize larger policy-body composition and necessary-context reduction; new candidates need equally factored Core controls and independent behavior before counting. Do not pursue repeated unchanged clients or hidden setup.",
       "Keep matched-static-guarantee and held-out failure-inclusive model/retrieval/repair costs separate from this finite diagnostic; general resources/SSH, R2, concurrency, native refinement and performance/deployment remain open."
     ],
@@ -577,11 +577,13 @@
       "whole_agent": "open-unmeasured"
     },
     "latch": {
-      "status": "arithmetic-proved-source-admitted-behavior-unrun-guards-retained",
+      "status": "unit-guard-elision-candidate-native-qualification-pending",
       "fixtures": "352bc8e73f4b534e47fd8f2cbcdb916f50dc438b",
       "contract": "surface/tests/count-iteration/latch/CONTRACT.md",
       "research": "surface/tests/count-iteration/latch/RESEARCH.md",
-      "proof": "Lean4.19 Init only; both arithmetic lemmas have no axioms; frontend/native connection remains unproved"
+      "proof": "Lean4.19 Init only; both arithmetic lemmas have no axioms; frontend/native connection remains unproved",
+      "guarded_baseline": "c95bbff53:432actors50Reference150native96retired",
+      "shadow": "32products35classifiedguards/eightcorruptions; independent artifact restriction, not a Core fact proof"
     }
   },
   "history": {

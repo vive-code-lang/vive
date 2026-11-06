@@ -1,5 +1,31 @@
 # Specification changes
 
+## 0.1-draft.92 - structured unit-latch guard elision
+
+Contract103 records the implemented Surface For lowering and its exact limits.
+A reached strict header, fresh guarded captured bound, immutable induction
+Binding, distinct homes and isolated scalar calls justify only the dedicated
+unit latch's post-increment guard omission. Keep every entry, evaluated endpoint,
+arithmetic/conversion, provider/selected-finalizer guard and trap restoration.
+Copied/shadowed values and while loops gain no range fact. Numeric admission,
+syntax, public masks, grants and custody rules stay unchanged.
+
+Two Lean4.19/Init arithmetic lemmas have empty axiom footprints. They do not
+prove the frontend premises or C/native correspondence. Core remains wrapping
+word arithmetic, with no implementation/ABI change; reviewed Core d849 remains
+applicable. Both references retain all VC/SF/RP IDs and SSH. The generated-line
+budget remains8192; smaller products may avoid that limit. Fixed Reference
+fuel is instruction-sensitive, so arbitrary equal-fuel behavior is not claimed.
+
+Independent fixtures352 precede optimization; the guarded Sourcec95 baseline
+passes432actors,50 Reference and150 native observations with96 retired binaries.
+An independent restriction checker classifies35 guards across32 baseline
+products and rejects eight synthetic incorrect edits. Its synthetic after-text
+is not an optimized compiler result. Fresh candidate emission, actual Core/
+Reference/native execution and exact before/after map checks remain pending at
+this implementation commit. No token, compile-time, native speed or size gain
+is inferred; the separate complete-source diagnostic still misses minimum2x.
+
 ## 0.1-draft.91 - native wrapper namespace and integrated Core review
 
 Contract102 records the runtime namespace tightening introduced by Core's

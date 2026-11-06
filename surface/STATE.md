@@ -96,13 +96,19 @@ normal/optimized preflight passes ten controls before tokenizer import.
 The 130-member raw accounting archive is downloaded and byte/mode verified.
 No matched-static-guarantee or whole-agent acceptance is inferred.
 
-Next qualify the frozen structured-For latch cases against the unchanged guarded
-compiler, then inspect the exact prospective elision. Both scalar Source files
-admit after a preserved fixture-only reserved-helper correction; no behavior
-qualification yet. Two Lean4.19/Init arithmetic lemmas have empty axiom reports,
-but actual slot/call/routing premises and native correspondence remain trusted.
-Keep captured bounds, Binding identities, scalar snapshots, every other guard
-and trap restoration. General accumulation needs its own recurrence argument.
+The guarded structured-For baseline at `c95bbff53` passes all432 actors,
+50 Reference/150 native observations, four Source refusals and16 APIs. All96
+binaries are retired. Independent shadow checks classify35 latch guards across
+32 actual emissions/maps and reject eight incorrect artifact edits normally and
+under optimized Python. Their synthetic after-text is not a candidate execution.
+
+The compiler now omits only the proved unit-latch guard; pairedD92/C103 records
+its limits. Fresh candidate qualification and exact actual before/after comparison
+are next. Two Lean4.19/Init arithmetic lemmas have empty axiom reports, but actual
+slot/call/routing premises and native correspondence remain trusted. Keep captured
+bounds, Binding identities, scalar snapshots, every other guard and trap restoration.
+General accumulation needs its own recurrence argument. Both original packet
+versions and the fixture-only reserved-helper correction remain preserved.
 
 For source efficiency, prioritize larger policy-body composition and necessary
 agent context with distinct tasks and equal Core factoring. Do not rename,

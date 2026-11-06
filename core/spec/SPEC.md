@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.91 / contract 102.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d849cd99a4ea858dd157f01205877370f6e8599e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.92 / contract 103.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d849cd99a4ea858dd157f01205877370f6e8599e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -28,6 +28,18 @@ Source `9c49a7393` / actual Core build `0e10d74fa`, with an explicit 16 MiB Rust
 compiler-thread stack setting. Default-stack compilation remains open. These
 recorded pins do not qualify the later owner/count extension or Core changes
 automatically or expand any theorem's scope.
+
+Surface's unit-latch optimization removes only its own redundant post-increment
+domain check after a strict header with an isolated immutable index and captured
+guarded bound. Core still performs ordinary wrapping word addition; its checker
+does not certify the Surface range argument. Entry, endpoint, expression and
+selected provider/finalizer guards remain Surface obligations. The two
+[arithmetic lemmas](../../surface/tests/count-iteration/latch/Bounds.lean) do not
+prove those frontend premises or native correspondence. This changes no Core
+instruction, callable signature, resource rule or host authority. The instruction
+budget remains unchanged; fewer generated lines may avoid that implementation
+limit, and fixed Reference-fuel outcomes need not be identical. The independent
+guarded baseline and changed-output qualification remain separate evidence.
 
 Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
 count AST with one ordinary synchronous Source owner and a selected consuming

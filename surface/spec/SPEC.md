@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.91 / contract 102.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d849cd99a4ea858dd157f01205877370f6e8599e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.92 / contract 103.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d849cd99a4ea858dd157f01205877370f6e8599e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -288,8 +288,23 @@ Fallthrough and `continue` advance exactly once through a dedicated latch;
 `break` and return bypass the latch. Nested control addresses the innermost
 loop. The internal increment uses a Core word literal, rather than requiring
 the Source domain to contain one. On a reached latch, `i < bound <= max`
-implies `i + 1 <= bound <= max < 2^64`; emitted domain guards remain in place.
-This local argument is not a proof of native translation.
+implies `i + 1 <= bound <= max < 2^64`. The development emitter omits only
+that unit latch's post-increment domain guard. It MUST retain the captured-bound
+guard, fresh distinct homes, isolated scalar call arguments, the strict header
+and dedicated latch route, and pre-loop trap restoration. Every other entry,
+endpoint, expression, conversion and selected provider/finalizer guard remains.
+This rule does not apply to copied or shadowed values, arbitrary arithmetic or
+while loops. The [arithmetic lemmas](../tests/count-iteration/latch/Bounds.lean)
+check the numeric implication; the frontend construction and native translation
+remain separate trusted obligations. No wider numeric domain is admitted.
+
+The [independent latch corpus](../tests/count-iteration/latch/CONTRACT.md) freezes
+24 scalar and one real Core writeback history plus four Source refusals before
+this optimization. Its guarded baseline passes 50 Reference and 150 native
+observations. Candidate execution and exact artifact-restriction checks are
+recorded separately; baseline success does not qualify changed output. Removing
+an instruction can change fixed Reference-fuel exhaustion; bounded value/effect
+checks do not establish identical fuel outcomes for arbitrary large loops.
 
 The entire body MUST typecheck even for a constant zero endpoint. Existing
 recursion, source, call, slot and instruction limits apply. The compiler MUST

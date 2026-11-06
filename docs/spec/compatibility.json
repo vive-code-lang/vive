@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.91",
+  "edition": "0.1-draft.92",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 102,
+  "contract_revision": 103,
   "core_reviewed_commit": "d849cd99a4ea858dd157f01205877370f6e8599e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -69,6 +69,17 @@
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
         "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+      },
+      "count_latch_elision": {
+        "status": "implemented-candidate-qualification-pending",
+        "rule": "S-ITER-001",
+        "contract": "surface/tests/count-iteration/latch/CONTRACT.md",
+        "research": "surface/tests/count-iteration/latch/RESEARCH.md",
+        "arithmetic": "surface/tests/count-iteration/latch/Bounds.lean",
+        "artifacts": "surface/tests/count-iteration/latch/compare.py",
+        "scope": "Only the reached structured unit-latch guard; endpoint/input/expression/provider/cleanup guards and custody remain. MAX32, source syntax and word ABI unchanged.",
+        "guarded_baseline": "Sourcec95bbff53/Corebuildd849:432actors50Reference150native96retired; changed compiler output requires its own qualification.",
+        "limits": "Trusted frontend construction; no general Core fact/native proof, no equal arbitrary Reference fuel, no performance/size/token claim."
       }
     },
     {
