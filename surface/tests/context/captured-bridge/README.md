@@ -1,0 +1,58 @@
+# Internal captured Source bridge
+
+The [independent packet](oracle.json) freezes fifteen proposed groups before the
+worker implementation was promoted. This is an internal research installation;
+ordinary context/edit commands and their revision meanings remain unchanged.
+
+Its 38 explicit source members comprise the 34 frozen compiler objects from
+`80f26bfb8`, the qualified sealed query and complete-observation modules, and
+these two captured fixtures: `worker.py` serves as `surface.tools.worker`, and
+`profile_data.py` as `surface.tools.profile_data`. The source-pinned installer
+approves their logical mappings and Git objects independently of captured bundle
+bytes. The trusted launcher is separate. No request can authorize an artifact,
+build record, compiler replacement, alternate interface or experimental mode.
+
+The worker captures one approved sealed query handle, observes the actual
+provider, constructs its real CoreLibrary and runs the complete normal Surface
+Graph/index/collector. It constructs the result before the second checked query,
+then rechecks the whole provider observation, selected inputs/configuration,
+loaded-module identity, checked model, Source graph and original requested Source
+target. Failure returns no facts or dependency descriptor. Successful internal
+facts keep generated-client `core_admission: not-run` and have no public basis.
+
+A first actual A11 smoke passes. Independent review then exposed a late mutation:
+facts named statement zero while the descriptor named one and a zero Binding
+budget. Root reproduced it through two real queries. Preflight copies and final
+configuration/model/result guards now discard that fault. Original candidate
+source and a reproduced bad response are retained separately; this does not
+establish the rest of the packet as passing.
+
+The basic `check.py` receiver attempts 45 fresh requests per mode: 22 real
+positives (all eleven literal states against both real providers), exact Source
+refusals, strict selections and request/worker-budget controls. It retains the
+actual installation, requests and streams. Successful workers report two checked
+queries; these are not independent inner-process creation traces. Run it only
+from a committed producing revision, supplying explicit artifact/record paths.
+
+```sh
+.venv/bin/python surface/tests/context/captured-bridge/check.py \
+  --source-revision FULL_PRODUCING_COMMIT \
+  --artifact /absolute/approved/declarations.elf \
+  --build-record /absolute/approved/build-record.json \
+  --output /absolute/new/task-directory
+```
+
+**Open gates:** B06's unused-domain import overlay is rejected by the existing
+standalone owner/count profile before its freshness mutation; it is unqualified,
+not a stale-detection success. The unsupported `max_reply_utf8_bytes` request
+receives a schema refusal and does not test framing exhaustion; the outer loader
+owns the actual complete 16 KiB cap. Full race/fault coverage and independent
+descriptor controls remain separate from a smoke or basic positive cohort.
+
+Frozen Graph filesystem reads retain their existing blocking/race behavior.
+Query deadlines do not give a global worker deadline or detached-process sandbox.
+The parent/installer, Python/stdlib, kernel/dynamic runtime and historical build
+correspondence remain trusted. Query admission checks its provider, not generated
+client Core, foreign operations, runtime reachability or native correctness.
+Both language specs remain compatible; no grammar, ABI, default or lock changes.
+No token, speed, binary-size, proof or whole-agent gain follows.
