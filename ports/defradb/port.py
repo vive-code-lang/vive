@@ -247,7 +247,8 @@ def install(checkout: Path, compiler: Path, surface: Path, native: bool = False)
     shutil.copyfile(HERE / "index_order_prefix/borrowed.rs", selection / "vive_ordering.rs")
     subprocess.run(["git", "apply", HERE / "index_order_prefix/borrowed.patch"], cwd=checkout, check=True)
     exports = [
-        ("../../core/bench/defradb-ordering/host.vive", "ordering_host", selection / "vive_ordering_generated.rs"),
+        ("index_order_prefix/ordering.vive", "ordering_host", selection / "vive_ordering_generated.rs"),
+        ("index_order_prefix/keys.vive", "ordering_keys", selection / "vive_ordering_keys.rs"),
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
         ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
         ("order_by/order.vive", "ranked_words", order / "scalar.rs"),

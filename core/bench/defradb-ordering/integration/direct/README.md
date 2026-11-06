@@ -2,7 +2,7 @@
 
 This isolated patch targets `sourcenetwork/defradb.rs` at
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. It replaces the public ordering
-helper with the Rust module compiled from `../../host.vive`. Existing root and
+helper with the Rust module compiled from the port’s `index_order_prefix/ordering.vive`. Existing root and
 child planner calls remain intact. There is no fallback, caller-side packing,
 name-ID map, schema cache or foreign-function call.
 
@@ -18,7 +18,7 @@ the isolated Rust checkout after applying the patch:
 ```sh
 lake build nativeRust
 .lake/build/bin/nativeRust export \
-  bench/defradb-ordering/host.vive ordering_host \
+  ../ports/defradb/index_order_prefix/ordering.vive ordering_host \
   > "$RUST_CHECKOUT/crates/query/src/planner/index_selection/ordering_host_generated.rs"
 ```
 

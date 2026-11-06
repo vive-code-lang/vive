@@ -4,7 +4,7 @@
  
  use crate::mapper::{Filter, OrderBy, Select};
  use crate::planner::index_selection::{
--    can_be_ordered_by_filtered_index, can_be_ordered_by_index, filter_to_index_scan,
+-    can_be_ordered_by_filtered_index, filter_to_index_scan,
 -    filtered_index_order_prefix, or_filter_to_index_scan, select_best_index,
 -    select_best_index_with_estimates, IndexEstimates, IndexScanParams, IndexScanType,
 +    can_be_ordered_by_index, or_filter_to_index_scan, order_prefix, ranked_index_and_conditions,
@@ -118,16 +118,16 @@
              }
          }
  
-@@ -112,7 +97,7 @@
-                 let (can_order, needs_reverse) = can_be_ordered_by_index(order_by, index);
-                 if can_order {
-                     let params = order_index_scan_params(index, needs_reverse, limit, offset);
--                    return Some((params, true));
-+                    return Some((params, true, None));
-                 }
+@@ -110,7 +95,7 @@
+         if let Some(ref order_by) = select.order_by {
+             if let Some((index, needs_reverse)) = self.ordering.first(order_by, collection, &self.collections) {
+                 let params = order_index_scan_params(index, needs_reverse, limit, offset);
+-                return Some((params, true));
++                return Some((params, true, None));
              }
          }
-@@ -146,9 +131,11 @@
+ 
+@@ -143,9 +128,11 @@
          }
          // Try filter-based index first
          if let Some(filter) = filter {

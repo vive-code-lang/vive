@@ -1,0 +1,70 @@
+host Order conditions:slice.Condition
+host Condition fields:slice.str desc:bool
+host Index fields:slice.IndexField
+host IndexField name:str desc:bool
+
+proc ordering_host in val order:Order val index:Index result?:word ok result:word err result:word
+  locals conditions:slice.Condition fields:slice.IndexField n:word m:word i:word pathlen:word condition:Condition field:IndexField path:slice.str name:str indexed:str polarity:bool delta:bool a:bool b:bool
+  set result 0
+  field conditions order Order.conditions
+  field fields index Index.fields
+  len n conditions
+  len m fields
+  set i 0
+  set pathlen 0
+  bool-set polarity false
+  bool-set delta false
+  bool-set a false
+  bool-set b false
+  eq n 0 -> empty size
+empty:
+  return ok
+size:
+  le n m -> loop too_long
+too_long:
+  return ok
+loop:
+  get condition conditions i else invalid_order
+  get field fields i else invalid_index
+  field path condition Condition.fields
+  len pathlen path
+  eq pathlen 1 -> names bad_path
+bad_path:
+  return ok
+names:
+  get name path 0 else invalid_name
+  field indexed field IndexField.name
+  str-eq name indexed -> directions bad_name
+bad_name:
+  return ok
+directions:
+  field a condition Condition.desc
+  field b field IndexField.desc
+  bool-xor delta a b
+  eq i 0 -> first compare
+first:
+  bool-xor polarity polarity delta
+  jump next
+compare:
+  bool-eq delta polarity -> next bad_direction
+bad_direction:
+  return ok
+next:
+  clear condition
+  clear field
+  clear path
+  clear name
+  clear indexed
+  add i i 1
+  lt i n -> loop done
+done:
+  bool-word result polarity
+  add result result 1
+  return ok
+invalid_order:
+  return err
+invalid_index:
+  return err
+invalid_name:
+  return err
+end

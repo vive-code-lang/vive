@@ -110,7 +110,7 @@ first-call cost and pinned Linux timing remain required.
 
 ## Direct Rust host data
 
-`host.vive` declares borrowed fields on `OrderBy` and `IndexDescription` and makes the ordering decision in Core. The shared checker resolves projections, verifies operands and tracks both exits. `nativeRust` consumes the optimized graph and emits a lifetime-bound trait for reachable records. DefraDB implements its accessors directly on the original objects. Strings and slices remain borrowed throughout the call.
+The byte-exact `host.vive` fixture remains the input to pinned Surface admission and token comparisons. The current port and its benchmarks use `ports/defradb/index_order_prefix/ordering.vive`. It declares borrowed fields on `OrderBy` and `IndexDescription` and makes the ordering decision in Core. The shared checker resolves projections, verifies operands and tracks both exits. `nativeRust` consumes the optimized graph and emits a lifetime-bound trait for reachable records. DefraDB implements its accessors directly on the original objects. Strings and slices remain borrowed throughout the call.
 
 The direct Rust ABI admits words, booleans, immutable records, slices and strings. A checked `get` follows its refusal edge unless the optimizer establishes the index is in range. Scalar and host operations can call ordinary acyclic helpers. Rust checks the lifetimes and memory safety of the generated code and provider bindings. Getter purity is not checked: safe Rust can mutate interior state through a
 shared reference. The supplied DefraDB bindings are direct field projections;
@@ -122,7 +122,7 @@ From `core/`, build and use the compiler entry point:
 ```sh
 lake build nativeRust
 .lake/build/bin/nativeRust export \
-  bench/defradb-ordering/host.vive ordering_host > generated.rs
+  ../ports/defradb/index_order_prefix/ordering.vive ordering_host > generated.rs
 ```
 
 If the pinned Lean distribution's bundled linker produces an executable that

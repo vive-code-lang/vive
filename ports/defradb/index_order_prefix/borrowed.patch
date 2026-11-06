@@ -60,7 +60,72 @@ index 8b25e1b..ff68d5c 100644
  //! and translating filter conditions to index scan parameters.
  
  mod conditions;
-+mod vive_ordering;
++pub(in crate::planner) mod vive_ordering;
  mod estimate;
  mod filter_to_scan;
  mod types;
+--- a/crates/query/src/planner/builder/mod.rs
++++ b/crates/query/src/planner/builder/mod.rs
+@@ -69,6 +69,7 @@
+ /// ScanNodes to load their own data during execution. Without a fetcher,
+ /// ScanNodes must have their data pre-loaded via `with_docs()`.
+ pub struct Planner {
++    ordering: crate::planner::index_selection::vive_ordering::OrderingCatalog,
+     /// Available collection schemas by name
+     pub(super) collections: RapidHashMap<String, Arc<CollectionVersion>>,
+     /// Available collection schemas by CollectionID (CID)
+@@ -126,6 +127,7 @@
+             }
+         }
+         Self {
++            ordering: Default::default(),
+             collections,
+             collections_by_id,
+             fetcher: None,
+--- a/crates/query/src/planner/builder/index_methods.rs
++++ b/crates/query/src/planner/builder/index_methods.rs
+@@ -6,7 +6,7 @@
+ 
+ use crate::mapper::{Filter, OrderBy, Select};
+ use crate::planner::index_selection::{
+-    can_be_ordered_by_filtered_index, can_be_ordered_by_index, filter_to_index_scan,
++    can_be_ordered_by_filtered_index, filter_to_index_scan,
+     filtered_index_order_prefix, or_filter_to_index_scan, select_best_index,
+     select_best_index_with_estimates, IndexEstimates, IndexScanParams, IndexScanType,
+ };
+@@ -108,12 +108,9 @@
+ 
+         // Fallback: try ordering-based index selection (no filter needed)
+         if let Some(ref order_by) = select.order_by {
+-            for index in &collection.indexes {
+-                let (can_order, needs_reverse) = can_be_ordered_by_index(order_by, index);
+-                if can_order {
+-                    let params = order_index_scan_params(index, needs_reverse, limit, offset);
+-                    return Some((params, true));
+-                }
++            if let Some((index, needs_reverse)) = self.ordering.first(order_by, collection, &self.collections) {
++                let params = order_index_scan_params(index, needs_reverse, limit, offset);
++                return Some((params, true));
+             }
+         }
+ 
+@@ -161,14 +158,11 @@
+         }
+         // Fallback: try ordering-based index selection (scan all in index order)
+         if let Some(order_by) = order_by {
+-            for index in &collection.indexes {
+-                let (can_order, needs_reverse) = can_be_ordered_by_index(order_by, index);
+-                if can_order {
+-                    return Some((
+-                        order_index_scan_params(index, needs_reverse, limit, offset),
+-                        true,
+-                    ));
+-                }
++            if let Some((index, needs_reverse)) = self.ordering.first(order_by, collection, &self.collections) {
++                return Some((
++                    order_index_scan_params(index, needs_reverse, limit, offset),
++                    true,
++                ));
+             }
+         }
+         None

@@ -112,7 +112,8 @@ def host_module(out, args):
         run(lake, "build", "Vive.RustHost", cwd=core)
         command = [lake, "env", "lean", "--run", "RustHostMain.lean"]
         revision = HOST_COMPILER
-    module = run(*command, "export", core / "bench/defradb-ordering/host.vive",
+    source = (ROOT / "ports/defradb/index_order_prefix/ordering.vive") if args.core else core / "bench/defradb-ordering/host.vive"
+    module = run(*command, "export", source,
                  "ordering_host", cwd=core)
     return revision, module
 
