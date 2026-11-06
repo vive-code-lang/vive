@@ -353,5 +353,15 @@
       "source_revision": "a5f7b6ec01cc519c933904fc61bae15de7662338",
       "source_revision_scope": "Project LICENSE and NOTICE accompanying the retained source evidence; restore the whole installed-refresh group."
     }
+  ],
+  "focused-delivery-screen": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-delivery-screen-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-delivery-screen",
+      "bytes": 388528,
+      "source_revision": "e3ae37a986a810451be732212f9b2dc0b460d57c",
+      "source_revision_scope": "Two interpreter modes of the same preregistered44-observation component screen; historical input observations restore separately via installed-refresh."
+    }
   ]
 }
