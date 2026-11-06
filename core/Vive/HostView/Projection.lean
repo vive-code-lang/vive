@@ -27,7 +27,7 @@ private def rawType : Ty → String
   | _ => "uint64_t"
 
 def declarations (schema : List Record) : List String :=
-  ["struct vv_host_api;",
+  ["#include \"host_text.h\"", "struct vv_host_api;",
    "typedef struct { const void *data; const struct vv_host_api *api; } vv_host_ref;",
    "typedef struct { const void *data; size_t len; const struct vv_host_api *api; } vv_host_slice;",
    "typedef struct { const uint8_t *data; size_t len; bool short_text; } vv_host_text;",
@@ -38,11 +38,7 @@ def declarations (schema : List Record) : List String :=
    "static inline vv_host_text vv_host_text_of(vv_bytes raw, const struct vv_host_api *api) {",
    "  return (vv_host_text){raw.data, raw.len, api && api->short_text};", "}",
    "static inline bool vv_host_text_equal(vv_host_text a, vv_host_text b) {",
-   "  if (a.len != b.len) return false;",
-   "  if (a.short_text && a.len >= 4 && a.len <= 16) {",
-   "    if (a.len < 8) return !memcmp(a.data, b.data, 4) & !memcmp(a.data+a.len-4, b.data+b.len-4, 4);",
-   "    return !memcmp(a.data, b.data, 8) & !memcmp(a.data+a.len-8, b.data+b.len-8, 8);",
-   "  }", "  return !a.len || !memcmp(a.data, b.data, a.len);", "}",
+   "  return a.len == b.len && vv_host_equal_bytes(a.data, b.data, a.len, a.short_text);", "}",
    "static inline vv_host_slice vv_host_slice_of(vv_slice raw, const struct vv_host_api *api) {",
    "  return (vv_host_slice){raw.data, raw.len, api};", "}"]
 
