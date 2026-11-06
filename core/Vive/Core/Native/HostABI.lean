@@ -139,7 +139,7 @@ def hostHeaderStart (symbol : String) := s!"#ifndef VV_HOST_API_{symbol}\n#defin
 def bankFrame (n : Nat) : List String × String :=
   let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
     String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
-  ([s!"  struct vive_row rows[{max 1 n}]" ++ " = {0};",s!"  vive_init(rows, {n});"], banks)
+  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], banks)
 
 /-- The copied-owner ABI lends a private word buffer to the procedure and
     publishes its word only on success. Either ordinary exit returns custody. -/
@@ -155,17 +155,23 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     unless entry.liveOnExit ok owner && entry.liveOnExit ok result && scratch.all (!entry.liveOnExit ok ·) do
       throw "both exits of a buffer export must return its owner and result with vacant scratch"
   let args := entry.args.zipIdx
-  let (bankInit, banks) := bankFrame args.length
-  let actuals := (if banked then [banks] else []) ++ args.map (fun (_,i) => s!"&x{i}")
+  let (bankInit, bankArgs) := if banked then
+      let (init, banks) := bankFrame args.length
+      (init, [banks])
+    else ([], [])
+  let actuals := bankArgs ++ args.map (fun (_,i) => s!"&x{i}")
   let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
+  let copy := if banked then
+      ["  if (!vive_allocation_allowed(&rows[0], count) || !vv_owner_from(&x0, data, count)) return false;",
+       "  vv_issue_owner(&rows[0], &x0);"]
+    else ["  if (!vv_copy_entry_owner(&x0, data, count)) return false;"]
   let lines := ["  if (!result || (count && !data)) return false;"] ++
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};") ++
-    ["  if (!vive_allocation_allowed(&rows[0], count) || !vv_owner_from(&x0, data, count)) return false;"] ++
-    ["  vv_issue_owner(&rows[0], &x0);"] ++
+    copy ++
     ["  int status = " ++ invoke ++ ";",
      (if mayFault then "  if (status >= 0) " else "  ") ++ "vv_owner_drop(&x0);"] ++
-    frames.dispose entry.name "rows" 0 args.length ++
+    (if banked then frames.dispose entry.name "rows" 0 args.length else []) ++
     ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
   let signature := (if embedded then "static inline " else "") ++ s!"bool {symbol}(const uint64_t *data, size_t count, uint64_t *result)"
   return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}"}
@@ -182,7 +188,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   if banked || entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release",
-      "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed",
+      "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed", "allocation_policy",
       "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel",
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"

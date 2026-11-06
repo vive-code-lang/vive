@@ -103,5 +103,14 @@
       "bytes": 61438,
       "source_revision": "5d082c9142a4f1dfafbf8233c9741bfcb844e050"
     }
+  ],
+  "defradb-ordering-durability": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "defradb-ordering-durability-20261105.tar.gz",
+      "directory": "benchmarks/results/2026-11-05-defradb-ordering-durability",
+      "bytes": 53576,
+      "source_revision": "5dee995e4a3ac0da68de5ba5ebd593aafeb646fd"
+    }
   ]
 }

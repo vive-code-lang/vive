@@ -60,7 +60,9 @@ private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
   let arg := fun (a : Arg) => match a with | .reg i => slot i | .lit n => toString n
   let fixed := fun (values : List (Nat × UInt64)) => values.map fun (i,n) => s!"{slot i} = {n}"
-  let extent := fun (s : Span) => s!"{slot s.view} covers {s.width} byte(s) per lap at ^{s.pc}"
+  let extent := fun (s : Span) =>
+    let unit := if (w.proc.code[s.pc]?.bind Optimizer.Access.atInstr).any (·.kind == .words) then "word(s)" else "byte(s)"
+    s!"{slot s.view} covers {s.width} {unit} per lap at ^{s.pc}"
   let recipe := fun label guards => ({label,guards} : Report.Recipe)
   match o.kind with
   | .ordered =>
@@ -93,6 +95,7 @@ private def describe (target : Target) (view : View) (o : Offer) : Report.Recipe
           | .append dst, .fill _ => [s!"{slot dst} has capacity for the fitted prefix"]
           | .view _, _ => []
         ((fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
+          (v.fit.windows.toList.map fun c => s!"extent({slot c.view}) covers {c.fixed} + {c.rate} * {arg v.trip.limit}") ++
           v.spans.toList.map extent ++ storage).map fun g => s!"variant {i}: {g}"
       let label := match variants.toList with
         | [v] => match v.bulk with

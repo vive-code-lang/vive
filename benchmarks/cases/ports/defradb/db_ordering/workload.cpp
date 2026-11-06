@@ -74,6 +74,8 @@ bench::Sample bench::exercise(void *symbol, const Settings &settings) {
     check(fn, {1,0}, 0);
     check(fn, {1,1,2}, 0);
     check(fn, {1,1,1,3,0,3}, std::nullopt);
+    check(fn, {1,1,1,2,0,3}, 0);  // The names differ before the missing direction is read.
+    check(fn, {UINT64_MAX,UINT64_MAX,2}, 0);
     auto mixed = rows[0];
     mixed[4] ^= 1;
     check(fn, mixed, 0);

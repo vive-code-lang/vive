@@ -15,9 +15,7 @@ struct vive_node {
 
 bool vive_branch = true;
 bool vive_cancel, vive_ack = true, vive_delivered = true, vive_channel_io_ok = true;
-static bool fail_allocations;
-static bool deny_enabled;
-static uint64_t deny_bank, deny_epoch;
+struct vive_allocation_policy vive_allocation_policy;
 
 static bool decimal(const char *text, uint64_t *out) {
     if (*text < '0' || *text > '9') return false;
@@ -35,19 +33,19 @@ bool vive_config(int argc, char **argv) {
     vive_ack = true;
     vive_delivered = true;
     vive_channel_io_ok = true;
-    fail_allocations = false;
-    deny_enabled = false;
+    vive_allocation_policy.fail_all = false;
+    vive_allocation_policy.deny_identity = false;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--allocation-fails")) fail_allocations = true;
+        if (!strcmp(argv[i], "--allocation-fails")) vive_allocation_policy.fail_all = true;
         else if (!strcmp(argv[i], "--branch-false")) vive_branch = false;
         else if (!strcmp(argv[i], "--cancel")) vive_cancel = true;
         else if (!strcmp(argv[i], "--lost-ack")) vive_ack = false;
         else if (!strcmp(argv[i], "--undelivered")) vive_delivered = false;
         else if (!strcmp(argv[i], "--channel-io-error")) vive_channel_io_ok = false;
-        else if (!strcmp(argv[i], "--deny") && !deny_enabled && argc - i >= 3) {
-            if (!decimal(argv[i + 1], &deny_bank) || !decimal(argv[i + 2], &deny_epoch))
+        else if (!strcmp(argv[i], "--deny") && !vive_allocation_policy.deny_identity && argc - i >= 3) {
+            if (!decimal(argv[i + 1], &vive_allocation_policy.bank) || !decimal(argv[i + 2], &vive_allocation_policy.epoch))
                 return false;
-            deny_enabled = true;
+            vive_allocation_policy.deny_identity = true;
             i += 2;
         } else return false;
     }
@@ -109,10 +107,10 @@ static void discard(struct vive_node **head) {
     }
 }
 
-bool vive_heap_enabled(void) { return !fail_allocations; }
+bool vive_heap_enabled(void) { return !vive_allocation_policy.fail_all; }
 
 bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
-    return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+    return vv_admits_allocation(row->bank, row->next)
         && count <= SIZE_MAX / sizeof(uint64_t);
 }
 

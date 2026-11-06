@@ -68,6 +68,18 @@ static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
 void vive_record_receipt(uint64_t bank, uint64_t epoch);
 void vive_collect_receipts(struct vive_row *rows, size_t count);
 #endif
+struct vive_allocation_policy {
+    bool fail_all, deny_identity;
+    uint64_t bank, epoch;
+};
+extern struct vive_allocation_policy vive_allocation_policy;
+
+static inline bool vv_admits_allocation(uint64_t bank, uint64_t epoch) {
+    return !vive_allocation_policy.fail_all &&
+        !(vive_allocation_policy.deny_identity && vive_allocation_policy.bank == bank &&
+          vive_allocation_policy.epoch == epoch);
+}
+
 bool vive_heap_enabled(void);
 bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
 void vive_issue(struct vive_row *row);

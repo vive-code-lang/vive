@@ -19,7 +19,7 @@ static struct {
     size_t header_size, width;
     off_t limit;
     off_t cursor, end, size;
-    bool replaying;
+    bool replaying, dirty;
 } journal = {.fd = -1};
 
 bool records_invalid(const char *message) {
@@ -345,6 +345,7 @@ bool records_open_formats(const char *path, const struct journal_format *formats
     journal.end = journal.size - (journal.size - (off_t)journal.header_size) % (off_t)journal.width;
     journal.cursor = (off_t)journal.header_size;
     journal.replaying = true;
+    journal.dirty = false;
     return sync_parent(path, &st);
 }
 
@@ -381,11 +382,27 @@ enum journal_step records_read(void *record) {
     return JOURNAL_TERMINAL;
 }
 
-bool records_append(const void *record) {
+static bool append(const void *record, bool sync) {
     if (journal.fd < 0) return true;
     if (journal.end == journal.limit) return records_invalid("journal is full");
-    if (!write_at(journal.fd, record, journal.width, journal.end) || !sync_file(journal.fd)) return false;
+    if (!write_at(journal.fd, record, journal.width, journal.end)) return false;
+    if (sync && !sync_file(journal.fd)) return false;
     journal.end += journal.width;
+    journal.dirty = !sync;
+    return true;
+}
+
+bool records_append(const void *record) {
+    return append(record, true);
+}
+
+bool records_stage(const void *record) {
+    return append(record, false);
+}
+
+bool records_commit(void) {
+    if (journal.dirty && !sync_file(journal.fd)) return false;
+    journal.dirty = false;
     return true;
 }
 

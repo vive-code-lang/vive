@@ -2,7 +2,10 @@
 #include "../natural_blockstore/counter_command.h"
 #include "canonical_transport.h"
 
+#include <errno.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -14,6 +17,46 @@ static uint8_t frame[FRAME_SIZE];
 static uint8_t *record = frame;
 static size_t cursor;
 static bool durable, replaying, version_two, canonical;
+
+/* All complete replies from one input read may share a durability barrier.
+   Publish them before any potentially blocking read, even mid-request. */
+static struct {
+    bool enabled, failed;
+    uint8_t input[BUFSIZ], *replies;
+    size_t next, end, used, capacity;
+} group;
+
+static bool publish_group(void) {
+    if (group.failed) return false;
+    if (!group.used) return true;
+    if (!records_commit() || fwrite(group.replies, 1, group.used, stdout) != group.used ||
+        fflush(stdout) != 0) {
+        group.failed = true;
+        return false;
+    }
+    group.used = 0;
+    return true;
+}
+
+static bool input_octet(uint64_t *out) {
+    if (!group.enabled) {
+        int c = getchar();
+        if (c == EOF && ferror(stdin)) return false;
+        *out = c == EOF ? 256 : (uint64_t)c;
+        return true;
+    }
+    if (group.next == group.end) {
+        if (!publish_group()) return false;
+        ssize_t n;
+        do n = read(STDIN_FILENO, group.input, sizeof group.input); while (n < 0 && errno == EINTR);
+        if (n < 0) return false;
+        if (n == 0) { *out = 256; return true; }
+        group.next = 0;
+        group.end = (size_t)n;
+    }
+    *out = group.input[group.next++];
+    return true;
+}
 
 static bool envelope(size_t position, bool writing) {
     uint64_t status;
@@ -55,31 +98,39 @@ bool typed_read_octet(uint64_t *byte) {
         *byte = record[cursor++];
         return true;
     }
-    int c = getchar();
-    if (c == EOF && ferror(stdin)) return false;
-    if ((durable || canonical) && c != EOF) {
+    if (!input_octet(byte)) return false;
+    if ((durable || canonical) && *byte != 256) {
         if (cursor == PAYLOAD_SIZE) return records_invalid("typed record too long");
-        record[cursor++] = (uint8_t)c;
+        record[cursor++] = (uint8_t)*byte;
     }
-    *byte = c == EOF ? 256 : (uint64_t)c;
     return true;
 }
 
 bool typed_append_record(void) {
     if (version_two && !envelope(records_position(), true)) return false;
-    return records_append(frame);
+    return group.enabled ? records_stage(frame) : records_append(frame);
 }
 
 bool typed_reject_record(void) {
     return records_invalid("checked collection refused a recorded mutation");
 }
 
-bool typed_write_octet(uint64_t byte) {
-    return putchar((int)byte) != EOF;
-}
-
-bool typed_flush(void) {
-    return fflush(stdout) == 0;
+bool typed_send_reply(const uint8_t *body, size_t size) {
+    if (size > UINT8_MAX) return false;
+    if (!group.enabled)
+        return putchar((int)size) != EOF && (!size || fwrite(body, 1, size, stdout) == size) && fflush(stdout) == 0;
+    size_t needed = group.used + 1 + size;
+    if (needed > group.capacity) {
+        size_t capacity = needed > 2 * group.capacity ? needed : 2 * group.capacity;
+        uint8_t *data = realloc(group.replies, capacity);
+        if (!data) return false;
+        group.replies = data;
+        group.capacity = capacity;
+    }
+    group.replies[group.used++] = (uint8_t)size;
+    if (size) memcpy(group.replies + group.used, body, size);
+    group.used += size;
+    return group.next < group.end || publish_group();
 }
 
 int main(int argc, char **argv) {
@@ -87,7 +138,8 @@ int main(int argc, char **argv) {
         return natural_counter_command(argv[2], argc - 3, argv + 3);
     enum { NATURAL_SCRATCH = 4224 };
     uint8_t input[UINT8_MAX], scratch[NATURAL_SCRATCH + CANONICAL_TRANSFER_BYTES + CANONICAL_COMMAND_BYTES], reply[UINT8_MAX];
-    if (argc == 3 && strcmp(argv[1], "--journal") == 0) {
+    group.enabled = argc == 4 && !strcmp(argv[1], "--journal") && !strcmp(argv[3], "--group-commit");
+    if (group.enabled || (argc == 3 && !strcmp(argv[1], "--journal"))) {
         durable = true;
         static const struct journal_format formats[] = {
             {"VIVE-TYPED-JOURNAL 2\n", FRAME_SIZE},
@@ -104,11 +156,13 @@ int main(int argc, char **argv) {
         canonical = true;
         if (!canonical_open(argv[2], record, scratch + NATURAL_SCRATCH)) return 1;
     } else if (argc != 1) {
-        fputs("usage: typed-client [--journal PATH | --canonical PATH]\n", stderr);
+        fputs("usage: typed-client [--journal PATH [--group-commit] | --canonical PATH]\n", stderr);
         return 2;
     }
     uint64_t replies;
     bool ok = vive_typed_session(input, sizeof input, scratch, sizeof scratch, reply, sizeof reply, &replies);
+    if (group.enabled && !publish_group()) ok = false;
+    free(group.replies);
     bool closed = canonical ? canonical_close() : records_close();
     return ok && closed ? 0 : 1;
 }

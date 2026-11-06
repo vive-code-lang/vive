@@ -1,5 +1,14 @@
 # DefraDB historical studies
 
+The durable patch study runs the live Vive, Go and Rust REST servers on the same Linux filesystem. It patches the same natural document over loopback and reopens each server after a process kill. The Go build enables Badger's synchronous writes through a source overlay. Rust uses immediate durability. The study also times ordinary and grouped writes through Vive's framed journal client. Build the stock Rust server with its release profile before timing. The natural-document fixture pins Go at `a19570c8200a4e4d98fb572183157e828379cb98` and Rust at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
+
+```sh
+(cd /path/to/pinned-rust-checkout && cargo build --locked --release -p cli --bin defra)
+./benchmarks/bench study defradb-natural-rest -- --rest-build /path/to/vive-rest-build \
+  --patch-baselines /path/to/pinned-go-checkout /path/to/pinned-rust-checkout/target/release/defra \
+  --samples 6 --calls 64 --artifacts /tmp/vive-durable-patches
+```
+
 Run a registered row with `./benchmarks/bench study ID`. For example,
 `./benchmarks/bench study defradb-rank-state --check-only`. The underlying
 driver accepts `python3 benchmarks/studies/defradb/run.py STUDY`.

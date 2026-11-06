@@ -35,7 +35,7 @@ private def knownLaps (f : Facts p) : Option Nat := do
   trip.count? first.toNat limit.toNat
 
 private def preflightWork (c : Ordered.Counted) : Work :=
-  {arithmetic := c.spans.size * 2 + c.motion.items.size, branches := c.spans.size + c.guards.length + 1}
+  {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
 private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
     (proved : Nat → Bool) : Offer := Id.run do
@@ -60,8 +60,8 @@ private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option N
                          grouped := if bulk then {loads := 1, stores := 1} else {}
                          lanes := if bulk then 8 else 1, trips}
         if c.quote.score > best.quote.score then best := c
-        setup := setup + {arithmetic := v.spans.size * 2, branches := v.spans.size}
-      return {best with entry := setup, dispatch := {branches := variants.size, calls := variants.size}, addedInstructions := r.members.size * variants.size}
+        setup := setup + {arithmetic := v.fit.size * 2, branches := v.fit.size}
+      return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := r.members.size * variants.size}
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}

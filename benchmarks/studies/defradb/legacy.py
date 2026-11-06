@@ -90,6 +90,12 @@ def natural(out,args):
     if product is None and platform.system()=="Linux":
         product=out/"natural"
         if not product.exists():run(PORT/"natural_rest_server/build.sh",select_core(args),product)
+    if args.patch_baselines:
+        from .durable_patches import build_sync_go, compare
+        if product is None:
+            raise ValueError("supply --rest-build or build the service on Linux")
+        go_source,rust=args.patch_baselines
+        return compare(out,product,build_sync_go(go_source,out),rust,args.samples,args.calls)
     if product is None:
         historical=load(PORT/"bootstrap_typed_client/natural-history.json")
         return {"source":"archived natural-ID identity and physical block corpus","source_revisions":historical["sources"],

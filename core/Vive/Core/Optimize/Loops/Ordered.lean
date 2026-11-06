@@ -7,11 +7,76 @@ import Vive.Core.Optimize.Loops.Motion
 
 namespace Vive.Core.Loops.Ordered
 
+/-- All accesses in a monotone stream fit if the view has at least
+    `fixed + rate * limit` elements. The lowerer tests this by division. -/
+structure Window where
+  view : Nat
+  fixed : Nat
+  rate : Nat
+  deriving Inhabited
+
+private def Window.stream (view start slope step width : Nat) : Window :=
+  ⟨view, start + width - step, slope + step⟩
+
+private def Window.union (a b : Window) : Window :=
+  ⟨a.view, max a.fixed b.fixed, max a.rate b.rate⟩
+
+/-- The same external-entry guard covers every lap, including a prefix that
+    exits early. Word arithmetic can wrap only outside this fitted range. -/
+theorem Window.covers (w : Window) {start slope step width limit lap extent : Nat} (inside : lap < limit)
+    (fixed : start + width - step ≤ w.fixed) (rate : slope + step ≤ w.rate)
+    (fits : w.fixed ≤ extent ∧ (w.rate = 0 ∨ limit ≤ (extent-w.fixed)/w.rate)) :
+    start + slope*limit + step*lap + width ≤ extent := by
+  have upper : w.fixed + w.rate*limit ≤ extent := by
+    rcases fits with ⟨lo,zero | high⟩
+    · simp [zero,lo]
+    · by_cases z : w.rate = 0
+      · simp [z,lo]
+      · have h := (Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero z)).mp high
+        rw [Nat.mul_comm] at h
+        omega
+  have next := Nat.mul_le_mul_left step (show lap + 1 ≤ limit by omega)
+  have slopes := Nat.mul_le_mul_right limit rate
+  simp only [Nat.add_mul] at slopes
+  simp only [Nat.mul_add,Nat.mul_one] at next
+  omega
+
+structure Preflight where
+  windows : Array Window := #[]
+  separate : Array Span := #[]
+  deriving Inhabited
+
+def Preflight.size (f : Preflight) := f.windows.size + f.separate.size
+
+private def window? (s : Span) (base : Linear) : Option Window := do
+  guard (s.scale ≥ 0 && s.offset ≥ 0 && s.step ≥ 0)
+  let start := s.scale.toNat * base.offset.toNat + s.offset.toNat
+  let w := Window.stream s.view start (s.scale.toNat * base.scale.toNat) s.step.toNat s.width
+  guard (w.rate < UInt64.size && w.fixed < UInt64.size)
+  return w
+
+private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans : Array Span) : Preflight := Id.run do
+  unless !trip.postTest && trip.step == 1 && trip.phase == 0 && trip.relation == .less do
+    return {separate := spans}
+  let bases := defs.entryBases r trip.limit spans
+  let mut result : Preflight := {}
+  let mut positions : Std.HashMap Nat Nat := {}
+  for s in spans, i in [:spans.size] do
+    if let some w := (bases[i]?).join.bind (window? s) then
+      if let some k := positions[w.view]? then
+        result := {result with windows := result.windows.modify k (·.union w)}
+      else
+        positions := positions.insert w.view result.windows.size
+        result := {result with windows := result.windows.push w}
+    else result := {result with separate := result.separate.push s}
+  return result
+
 /-- A scalar schedule retains all original operations and side exits. Its span
     proofs apply only after the entry tests and this variant's word guards. -/
 structure Counted where
   trip : Trip
   spans : Array Span
+  fit : Preflight
   guards : List (Nat × UInt64) := []
   bulk : Option Bulk := none
   motion : Motion.Plan := {}
@@ -38,7 +103,7 @@ def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option Counted :=
   guard (!spans.isEmpty && spans.all fun s =>
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  return {c with spans}
+  return {c with spans, fit := {separate := spans}}
 
 private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : Facts p) (defs : Definitions p) :
     Option Counted := do
@@ -55,14 +120,16 @@ private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : 
   let observed := effects.region p r.members
   let views := (f.accesses.toList.map (·.view)).eraseDups.filter fun home =>
     let view := (slots[home]?).map (·.ty)
-    (view == some .bytes || view == some .mutbytes || view == some (.slice .octet)) &&
+    (view == some .owner || view == some .span || view == some .bytes ||
+      view == some .mutbytes || view == some (.slice .octet)) &&
       occupied.testBit home && observed.stableExtent home
   let spans := f.accesses.filter fun s => views.contains s.view && available s.base &&
-    (p.code[s.pc]! matches .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&
+    (p.code[s.pc]! matches .step (.load ..) .. | .step (.store ..) .. |
+      .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&
     s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
   let motion := Motion.select defs r f
   guard (!spans.isEmpty || !motion.items.isEmpty)
-  return {trip,spans,guards := f.guards,bulk := bulk? p r f trip spans,motion}
+  return {trip,spans,fit := preflight defs r trip spans,guards := f.guards,bulk := bulk? p r f trip spans,motion}
 
 private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
   r.children.isEmpty && r.members.all fun pc => match p.code[pc]! with

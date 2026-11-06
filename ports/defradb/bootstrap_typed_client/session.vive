@@ -2,21 +2,6 @@ import receipts.vive
 import stdio.vive
 import natural.vive
 
-private proc send_reply in out:bytes size:word ok = err =
-  locals at:word byte:word
-  call push_octet size ?
-  set at 0
-next:
-  lt at size else done
-  bytes.load byte out at ?
-  call push_octet byte ?
-  add at at 1
-  jump next
-done:
-  call flush_reply ?
-  return ok
-end
-
 # Modes 0, 1 and 2 select transient input, journal replay and journal input.
 # Modes 3 and 4 select canonical replay and canonical input.
 # Only the checked program decides whether a response represents an accepted
@@ -164,7 +149,7 @@ apply:
   drop effective
   eq emit 0 -> advance answer
 answer:
-  call send_reply out size else release
+  call send_reply out[0,size] else release
   add count count 1
 advance:
   drop emit
@@ -175,7 +160,7 @@ advance:
 truncated:
   bytes.write out 0 u16be 1 else release
   set size 2
-  call send_reply out size else release
+  call send_reply out[0,size] else release
   add count count 1
 done:
   set replies count

@@ -40,6 +40,8 @@ private structure Projection (p : CheckedProc) where
   defs : Definitions p
   constants : Std.HashMap SSA.Value UInt64
   paths : Option Paths := none
+  /-- At an external entry, express bases in terms of the trip limit. -/
+  entryLimit : Option SSA.Value := none
 
 private def Projection.admits (q : Projection p) (edge : SSA.Edge) (target : Nat) := match edge with
   | .entry => true
@@ -54,9 +56,16 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
   if let some n := q.constants[v]? then return some ⟨none,0,n⟩
   if let .literal n := v then return some ⟨none,0,n⟩
   if v == .vacant || (v matches .boolean _) then return none
-  if invariant q.region v then return some ⟨some v,1,0⟩
-  if let .param pc _ := v then
-    if pc == q.region.header then return some ⟨some v,1,0⟩
+  if let some limit := q.entryLimit then
+    if v == limit then return some ⟨some v,1,0⟩
+    -- Reaching through an enclosing join could substitute a previous
+    -- dynamic instance of the limit.
+    if v matches .param .. then return none
+    unless invariant q.region v do return none
+  else
+    if invariant q.region v then return some ⟨some v,1,0⟩
+    if let .param pc _ := v then
+      if pc == q.region.header then return some ⟨some v,1,0⟩
   if let some previous := (← get)[v]? then return previous
   modify (·.insert v none)
   let answer ← match v with
@@ -104,6 +113,32 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
       paths := { paths with edges := paths.edges.insert (.from pc exit,target) }
       if q.region.contains target then pending := target :: pending
   return paths
+
+/-- Specialize monotone access endpoints to the loop's upper limit. A base
+    defined on several external entries must have the same modular expression
+    on each of them. Other inputs and cyclic dependencies remain unknown. -/
+def Definitions.entryBases (defs : Definitions p) (r : Region) (limit : Arg)
+    (spans : Array Span) : Array (Option Linear) := Id.run do
+  let value := fun (a : Arg) => match a with
+    | .lit n => some (SSA.Value.literal n)
+    | .reg i => p.graph.valueAt? r.header i
+  let some stop := value limit | return #[]
+  unless invariant r stop do return #[]
+  let q : Projection p := {region := r, defs, constants := {}, entryLimit := some stop}
+  let atEntry : Span → StateM Cache (Option Linear) := fun s => do
+    let some v := value s.base | return none
+    if let .param pc _ := v then
+      if pc == r.header then
+        let some param := defs.joins[v]? | return none
+        let mut common := none
+        for (edge, input) in param.incoming do
+          if let .from pred _ := edge then if r.contains pred then continue
+          let some x ← q.linear input | return none
+          if common.any (· != x) then return none
+          common := some x
+        return common
+    q.linear v
+  return (spans.mapM atEntry).run' {}
 
 /-- Read an SSA definition in its actual live home at the region entry. -/
 def headerArg? (p : CheckedProc) (r : Region) (v : SSA.Value) : Option Arg := do
@@ -255,7 +290,7 @@ private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Regio
       if invariant r v then
         constants := constants.insert v n
         required := (home,n) :: required
-  let initial : Projection p := ⟨r,defs,constants,none⟩
+  let initial : Projection p := {region := r, defs, constants}
   let q := if constants.isEmpty then initial else
     {initial with paths := some (initial.reachable.run' {})}
   return (q,required.reverse)

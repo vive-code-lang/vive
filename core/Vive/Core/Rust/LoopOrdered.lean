@@ -67,7 +67,7 @@ def helpers (plans : Array (Ordered.Plan p)) : List String := Id.run do
     | .counted _ variants => variants.filter representable
     | .elements .. | .motion .. => #[]
   return (if variants.any (fun v => (simpleTrip? v.trip).isNone) then [tripHelper] else []) ++
-    (if variants.any (fun v => !v.spans.isEmpty) then [spanHelper] else [])
+    (if variants.any (fun v => !v.fit.separate.isEmpty) then [spanHelper] else [])
 
 private def scratch : Motion.Operand → String
   | .entry a => arg a
@@ -147,7 +147,12 @@ def render (e : Emitter) (plan : Ordered.Plan e.plan.proc) (edge : Edge) (origin
     let inner ← lap e region v edge
     uses := inner.uses ++ uses
     let guarded := v.guards.map fun (home,value) => s!"v{home} == {value}u64"
-    let ranges := v.spans.toList.map fun s =>
+    let windows := v.fit.windows.toList.map fun w =>
+      let len := s!"(v{w.view}.len() as u64)"
+      if w.rate == 0 then s!"{len} >= {w.fixed}u64"
+      else if w.fixed == 0 then s!"{arg v.trip.limit} <= {len} / {w.rate}u64"
+      else s!"({len} >= {w.fixed}u64 && {arg v.trip.limit} <= ({len} - {w.fixed}u64) / {w.rate}u64)"
+    let ranges := windows ++ v.fit.separate.toList.map fun s =>
       s!"vive_span_fits(v{s.view}.len(), {arg s.base}, {s.scale}, {s.offset}, {s.step}, {s.width}, trips)"
     let initialized := initialWords v.motion
     let loopCode := s!"'laps{region.header}: for _ in 0..trips " ++ "{\n" ++ inner.code ++ "\n}"

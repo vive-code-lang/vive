@@ -54,6 +54,8 @@ def main():
     p.add_argument("--fifo-window",type=Path,help="saved fused bounded-Doc queue release")
     p.add_argument("--counter-test",type=Path,help="saved pinned StoredDocument Rust libtest executable")
     p.add_argument("--vector-test",type=Path,help="saved original Rust vector-suite libtest executable")
+    p.add_argument("--patch-baselines",nargs=2,type=Path,metavar=("GO_CHECKOUT","RUST_NODE"),
+                   help="compare durable natural REST patches against sync-on-commit Go and Rust nodes")
     p.add_argument("--rest-build",type=Path,help="saved natural REST product directory with natural-rest-server and client/typed-client")
     p.add_argument("--rest-revision",help="Vive Git revision of a saved natural REST product and its fixtures")
     p.add_argument("--query-driver",type=Path,help="saved original linked Rust query JSONL driver")
