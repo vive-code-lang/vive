@@ -382,23 +382,28 @@ enum journal_step records_read(void *record) {
     return JOURNAL_TERMINAL;
 }
 
-bool records_stage(const void *record) {
+static bool append(const void *record, bool sync) {
     if (journal.fd < 0) return true;
     if (journal.end == journal.limit) return records_invalid("journal is full");
     if (!write_at(journal.fd, record, journal.width, journal.end)) return false;
+    if (sync && !sync_file(journal.fd)) return false;
     journal.end += journal.width;
-    journal.dirty = true;
+    journal.dirty = !sync;
     return true;
+}
+
+bool records_append(const void *record) {
+    return append(record, true);
+}
+
+bool records_stage(const void *record) {
+    return append(record, false);
 }
 
 bool records_commit(void) {
     if (journal.dirty && !sync_file(journal.fd)) return false;
     journal.dirty = false;
     return true;
-}
-
-bool records_append(const void *record) {
-    return records_stage(record) && records_commit();
 }
 
 // Only caller-owned labels and the regular file's POSIX access ACL may be

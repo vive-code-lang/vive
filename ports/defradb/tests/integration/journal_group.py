@@ -59,5 +59,10 @@ if __name__ == '__main__':
         gate = root/'gate.so'
         subprocess.run([os.environ.get('CC','cc'), '-shared', '-fPIC', '-o', gate,
                         Path(__file__).with_name('sync_gate.c')], check=True)
+        journal = Path(__file__).resolve().parents[2] / 'bootstrap_journal'
+        retry = root/'retry'
+        subprocess.run([os.environ.get('CC','cc'), '-std=c11', '-I', journal,
+                        Path(__file__).with_name('journal_retry.c'), journal/'records.c', '-o', retry], check=True)
+        subprocess.run([retry, root/'retry.store'], check=True)
         for fail in (False, True):
             exercise(Path(sys.argv[1]).resolve(), gate, root/str(fail), fail)
