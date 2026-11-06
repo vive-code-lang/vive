@@ -50,7 +50,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify actual focused delivery and all nineteen edited Source/Core behaviors, then freeze complete fair agent-cost trials; continue beyond minimum2x.",
+  "next_milestone": "Qualify fresh facts around actual edits, then measure complete fair agent tasks against equally focused/factored Core; minimum2x remains unmet and improvement continues beyond it.",
   "milestones": [
     {
       "id": "S0",
@@ -548,11 +548,11 @@
     }
   },
   "active_work": {
-    "status": "edited-runtime-and-bounded-REAL-qualified; atomic-editor-and-fresh-facts-next",
+    "status": "facts-edit-receiver-approved; normal-and-optimized-execution-next",
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c271d17ec1f889d9ddd1b6a56a996434b5c8038c",
-    "summary": "Six informed edited tasks pass both complete runtime modes on integrated Core. The independent reader passes original/restored data and thirteen targeted faults in both reader modes. Full bounded REAL delivery passes eight actual workers/ten controls per mode with verified release retention. Actual atomic editor/facts composition and fair complete-task costs remain next.",
+    "published_checkpoint": "50e8d9c4c9580d1f3a8b7eb4f45a3558c4ff2274",
+    "summary": "Both ordinary editor modes pass six real edits, three invalid-body refusals, three stale-revision controls and exact physical preservation. Runtime, bounded REAL and saved-reader corruption gates remain separately qualified. Next collect the twelve frozen complete fact records around six real edits at the same paths, then fair complete-task costs.",
     "paths": [
       "surface/compiler/",
       "surface/tools/",
@@ -564,15 +564,15 @@
     ],
     "next_design": "surface/authoring/resources/scope-and-context.md",
     "next": [
-      "Qualify actual provider-bound atomic edits and rejected/stale edit preservation for the six frozen tasks. Preregister complete before/after facts; use fresh approved worker observations after edits. Receipt lookup grants no edit/freshness authority.",
-      "Price failure-inclusive complete agent tasks with equally focused, equally factored Core controls. Charge schemas, teaching, dependencies, receipt retrieval, checking, failed attempts and repairs. Minimum2x is still unmet; continue beyond it."
+      "Execute the independently approved facts/edit receiver in normal and optimized Python: twelve fresh captures around six real CLI edits, complete provider correspondence, W/F/R reopen and two exact association refusals. Preserve first failures.",
+      "Measure failure-inclusive complete agent tasks against equally focused and factored Core. Charge schemas, teaching, dependencies, retrieval, checking, failures and repairs. Minimum2x remains unmet; continue beyond it."
     ],
     "current_Core": {
-      "integrated_upstream": "6eec9837595a3f6ec2249e9ed3bc1b176bea59cd",
-      "merge": "82ce5ad56be0a9b77e4b85cb1b0a20680cd7487b",
-      "actual_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
-      "Core_tree": "f25b8ddd32e7e835a79a28dd756f4694e100454e",
-      "scope": "Observed integrated build plus exact three ELF objects guarded before/after runtime; not reproducible-build or native theorem."
+      "integrated_upstream": "d0ef52a80efab284e79ceb5b10491435a19cfd79",
+      "merge": "ab2abe19561b66705c342876053edaedc9932f82",
+      "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
+      "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+      "scope": "Observed fresh three-tool build, Vive library/9906-theorem axiom audit and complete Reader/edited Source smoke. Earlier runtime retains its63560 build; no new native equivalence or performance claim."
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -581,7 +581,9 @@
       "components": "docs/research/results/surface-custody-context/focused-components-summary.json",
       "installed_compiler": "docs/research/results/surface-custody-context/installed-refresh-summary.json",
       "counted_instances": "docs/research/results/surface-count-instances/summary.json",
-      "full_delivery": "docs/research/results/surface-custody-context/focused-real-full-summary.json"
+      "full_delivery": "docs/research/results/surface-custody-context/focused-real-full-summary.json",
+      "atomic_editor": "docs/research/results/surface-custody-context/focused-editor-summary.json",
+      "Core_projection_intake": "docs/research/results/surface-custody-context/core-projection-intake-summary.json"
     },
     "edited_runtime": {
       "source": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
@@ -637,6 +639,35 @@
       "verified_staging_allocated_bytes_reclaimed": 93339648,
       "native_allocated_bytes_reclaimed": 155385856,
       "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created."
+    },
+    "editor_transactions": {
+      "normal_source": "9a2c55b5521ae3dae9521ac679112e9b575ba330",
+      "optimized_source": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+      "per_mode": {
+        "CLI_actors": 74,
+        "steps": 76,
+        "accepted": 6,
+        "invalid": 3,
+        "stale": 3,
+        "prior_products": 54
+      },
+      "restored_members": 644,
+      "first_attempt": "Four actors, three validated; standalone context receiver expectation corrected before any edit. Original failure retained.",
+      "fresh_runtime": 0,
+      "captured_facts": 0
+    },
+    "facts_edit_integration": {
+      "contract": "surface/tests/context/focused-edits/facts/INTEGRATION.md",
+      "revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+      "status": "Receiver source reviewed and separately approved; actual ab2 Core build approved; normal/-O targets unrun.",
+      "planned_outer_actors": 26,
+      "manual_records": 12,
+      "actual_body_edits": 6,
+      "local_association_controls": 2,
+      "compiler_source_correspondence": "Captured79efa and reviewed ordinary compiler/editor have identical source; query executable equivalence remains a separate interface gate.",
+      "receiver_revision": "57b9e3a6d967568ac0736265fa1767664ebb3e80",
+      "receiver_approval_revision": "85e90da30a4a12fb72acec805693ad1e9401aebf",
+      "ordinary_build_approval_revision": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e"
     }
   },
   "history": {

@@ -1,0 +1,70 @@
+{
+  "schema": "focused-facts-edit-ordinary-build-approval/1",
+  "contract_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+  "build": {
+    "revision": "ab2abe19561b66705c342876053edaedc9932f82",
+    "core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "targets": [
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174091544,
+        "blob": "977a31fa131b5fbb006ed62fe63b2572b9176858",
+        "identity": [
+          2096,
+          2402449,
+          174091544,
+          1793999619018559203,
+          1793999619022559202,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37524232,
+        "blob": "60d9a2c3ef9fa8294dd6c590038053eedba011cd",
+        "identity": [
+          2096,
+          2714356,
+          37524232,
+          1793999614938559881,
+          1793999614938559881,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 171914696,
+        "blob": "91197af87b2cdf5d80c917617294439378d7d10f",
+        "identity": [
+          2096,
+          2402778,
+          171914696,
+          1793999615186559838,
+          1793999615194559837,
+          33261
+        ]
+      }
+    ],
+    "report_blob": "e0fedba94e16c180c79aa40e4ba64581b2f1da64"
+  },
+  "current_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "review": {
+    "from_runtime_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
+    "reason": "Reviewed d0ef checker-mask fast path, unchanged executable slot effects/proof split and isolated btree fix after8563 member bindings. Compiler/editor and Reader/query schema remain unchanged. Actual merged ab2 build plus complete Reader/edited Source smoke and fresh Vive library/9906-theorem axiom audit pass. Earlier host/text and49 protocol controls remain at their recorded unchanged-interface pins. Historical63560 runtime and540 query keep their provenance; no native equivalence theorem.",
+    "build_to_current_paths": []
+  },
+  "trust": "Root independently selects this fixed Git approval outside worker requests. Observed build/source correspondence and actual tool objects, not reproducible-build, source sealing or native correctness proof."
+}

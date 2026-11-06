@@ -455,6 +455,16 @@
       "source_revision_scope": "Standard restore byte/mode verification and saved-record inspector, including its first bytes-comparison failure and corrected pass. No worker/query/native replay."
     }
   ],
+  "focused-editor": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-editor-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-editor",
+      "bytes": 37324950,
+      "source_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
+      "source_revision_scope": "Original four-actor pre-edit context expectation failure at5781; corrected normal9a2 and optimized6cd editor campaigns each74 actors/76 steps. No captured facts/native replay; exact qualified runtime inputs are reused historically."
+    }
+  ],
   "core-rust-projections": [
     {
       "tag": "evidence-2026-11-05",
@@ -462,6 +472,16 @@
       "directory": "benchmarks/results/2026-11-06-rust-bindings/projections",
       "bytes": 111335,
       "source_revision": "e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5"
+    }
+  ],
+  "core-projection-intake": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-core-projection-intake-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/core-projection-intake",
+      "bytes": 71298,
+      "source_revision": "37b4565809672852ba65134388a03b3d8b818d88",
+      "source_revision_scope": "Fresh local Linux host-view/text and complete Reader/edited Source smoke,49 snapshot methods per Python mode; first Lean-Clang header failure and system compiler diagnostic/corrected snapshots retained. Build c64 is a reviewed README-only delta with identical ELFs. No peer performance replay."
     }
   ],
   "core-followup-checks": [

@@ -7,6 +7,16 @@ small Conventional Commits, and coordinate overlapping source and guarded runs.
 
 ## Current checkpoint
 
+The [actual atomic editor gate](../docs/research/results/surface-custody-context/focused-editor-summary.json)
+now passes normal `9a2c55b55` and optimized `6cd9775ee`: 74 CLI actors and two
+host mutations per mode, six accepted bodies, three invalid-body refusals,
+three stale-revision refusals and 54 preserved prior-product copies. The first
+four-actor attempt stopped before edits on an incorrect standalone-context
+expectation; that failure and the receiver-only correction remain retained.
+Source fixtures, custody expectations and compiler code are unchanged. These
+transactions publish already-qualified program bytes; they execute no client
+and collect no new custody facts.
+
 The six informed edited-program tasks now pass their complete finite runtime
 gate at `bc47d6de5`, using the actual integrated Core build `63560fe1d` and Core
 tree `f25b8ddd32e7e835a79a28dd756f4694e100454e`. Each Python mode passes:
@@ -43,7 +53,8 @@ prerequisite. The unchanged approved installation is `a57801d2c`.
 The complete bounded [REAL refusal composition](../docs/research/results/surface-custody-context/focused-real-full-summary.json)
 now passes eight workers and ten controls per mode, covering all six groups.
 The separately approved FIFO variant, original refusal frames and unchanged
-prior catalogs are retained; actual editor/facts composition remains next. Historical receipt lookup grants no freshness or
+prior catalogs are retained. The editor gate above is complete; fresh facts/edit
+composition remains next. Historical receipt lookup grants no freshness or
 edit authority; `public_basis` remains false and client Core admission not-run.
 
 No language grammar, default, compiler implementation or Core ABI changed in
@@ -53,17 +64,30 @@ its earlier Linux intake passes 33 snapshot/sealed-query methods per mode.
 The subsequent actual integrated build/runtime above is separate evidence.
 No macOS execution was performed here.
 
+Later Core checkpoints `8563c838c` and `d0ef52a80` are integrated without
+rewriting either history. The [projection intake](../docs/research/results/surface-custody-context/core-projection-intake-summary.json)
+retains host-layout/effect/text and 49 provider protocol checks per Python mode,
+including the first bundled-Clang setup failure. A fresh actual build at
+`ab2abe195` now supplies the three ordinary Core tools; the historical query ELF
+and earlier runtime build remain separate. The full Vive library and 9,906-theorem
+axiom audit plus complete Reader/edited-Source smoke pass at that build. Its
+explicit approval is `facts/ordinary-build-approval.json`. These are functional
+intake observations, not new native equivalence or performance measurements.
+Jeff's [Core follow-up report](../benchmarks/results/2026-11-06-core-followups/README.md)
+records #304's reproduced historical failure and current C-backed default-stack
+results; retain the historical 16 MiB workaround separately.
+
 ## Continue in this order
 
-1. Apply the six actual provider-bound body edits through the ordinary editor.
-   Check the three frozen invalid bodies and causal stale revisions preserve
-   source identity, bytes and prior products. The twelve complete manually
-   specified [fact records](tests/context/focused-edits/facts/README.md) are frozen
-   after independent source review; actual authored correspondence remains unrun.
-2. Collect fresh approved before/after observations and qualify complete facts,
-   dependencies and delivery. Historical receipt lookup grants no edit or
-   freshness authority. Keep actual edit transactions and runtime byte identity
-   distinct from any separately requested fresh native replay.
+1. Execute the separately approved [facts/edit integration](tests/context/focused-edits/facts/INTEGRATION.md)
+   receiver (`57b9e3a6d`, approvals `85e90da30` / `e4d45d7eb`). Obtain twelve
+   fresh captures around six actual body edits at the
+   same paths; compare every manually frozen fact and complete dependency/frame.
+   Require current provider interface correspondence, exact W/F/R reopen and two
+   targeted transaction-association refusals. This integrated workflow is unrun.
+2. Keep the existing Source-only context revision, combined Source/provider edit
+   revision and captured observation identity distinct. Before/edit/after are
+   ordered operations; no receipt digest becomes an atomic edit precondition.
 3. Measure complete agent tasks against equally focused, equally factored Core.
    Charge teaching, schemas, dependencies, retrieval, checking, failures and
    repairs. The minimum 2× whole-agent target remains unmet; continue beyond it.
@@ -82,15 +106,15 @@ and complete deployment parity retain their own gates.
 ## Evidence and cleanup
 
 ```sh
-python3 scripts/artifacts.py restore focused-real-positives focused-real-full focused-edited-runtime --from release
+python3 scripts/artifacts.py restore focused-real-positives focused-real-full focused-edited-runtime focused-editor --from release
 .venv/bin/python -B surface/tests/context/focused-edits/audit.py \
   --artifacts "$PWD/docs/research/results/surface-custody-context/focused-edited-runtime/raw/normal/run" \
   --origin-root /original/absolute/checkout --mode normal
 ```
 
 The runtime assets restore 4,772 primary files and 302 audit/control files.
-Positive delivery restores 153, and full REAL restores 249. Every member byte
-and permission matches. The restored runtime reader
+Positive delivery restores 153, full REAL restores 249, and the editor gate
+restores 644 including its first failure. Every member byte and permission matches. The restored runtime reader
 passes all four producer/reader mode combinations; the positive reader checks
 complete wires, receipts, facts, references and catalogs. These are saved-record
 checks, not relocated execution. Original absolute checkout basis is recorded
@@ -99,7 +123,8 @@ inside each runtime report.
 The 216 completed native outputs are retired, reclaiming 155,385,856 allocated
 file bytes. Keep the shared approximately 2 GiB Core Lake cache for imminent
 query/Reference work and preserve the historical captured-query ELF/build
-record. No Cargo or Rust outputs were created. Completed, verified staging copies and uploaded local archives are retired,
+record. No Cargo or Rust outputs were created. Completed, verified staging
+copies and uploaded local archives are retired,
 reclaiming another 93,339,648 allocated file bytes after active-consumer
 checks. Original raw runs and restored evidence remain for imminent editor/fact
 consumers; no shared cache or credential/configuration directory was touched.

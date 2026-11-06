@@ -37,8 +37,11 @@ Reference / 342 native observations and 108 safe output retirements per mode.
 The independent saved reader passes both reader modes on both original and
 standard-restored datasets. The thirteen frozen corruption controls now pass both reader modes with an
 unchanged-copy positive before each fault and exact preselected refusal causes.
-Next qualify actual atomic editor transactions and freshly collected before/after
-facts against the twelve complete manual records frozen at b10c8283c. The E05 syntax repair remains informed; preserve original
+The [atomic editor gate](../docs/research/results/surface-custody-context/focused-editor-summary.json)
+now passes both modes: six accepted bodies, three invalid and three stale
+refusals, with exact physical preservation. Next qualify twelve fresh captures
+around six real edits against the complete manual records frozen at b10c8283c
+and the separately frozen facts/edit transaction contract. The E05 syntax repair remains informed; preserve original
 failures, frozen nineteen answers and equally factored Core controls. Runtime
 behavior does not erase Core nominal/refinement/exact-owner static gaps.
 Receipt lookup grants no freshness or edit authority. No complete-task cost
