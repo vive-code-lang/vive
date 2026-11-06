@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.93 / contract 104.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -314,8 +314,10 @@ every count loop as nonterminal, including a known positive endpoint.
 The normal scalar and existing read-only-host Source profiles admit this
 statement; S-ITER-002 separately composes it with bounded synchronous custody.
 The complete source graph, including unused imports/functions, is checked before
-special-profile dispatch or projection expansion. Failure-scope mixtures reject
-with `S_SCOPE`; builtin Bytes/Words remain excluded with `S_VIEW`. Nominal
+special-profile dispatch or projection expansion. Failure scopes require the
+bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
+without a declared resource family rejects with `S_SCOPE`. Builtin Bytes/Words
+remain excluded with `S_VIEW`. Nominal
 declarations named Bytes or Words retain their lexical identity. Raw CONTROL
 admission rejects with `S_UNSUPPORTED`. No element view, parallelism or iterator
 protocol is added. In particular, `i < bound` establishes no host-storage bound,
@@ -353,7 +355,7 @@ preheader, but not inside an outer loop. This analysis neither establishes
 provider purity nor constrains all provider-internal allocation.
 
 Complete parsed authority MUST establish the profile before specialized dispatch.
-After the failure-scope check, pending/no-terminal/view duties and actual private
+Pending/no-terminal/view duties and actual private
 operation units reject with `S_OPERATION`; owner/host, builtin span and currently
 host-only projection-group mixtures reject with `S_VIEW`. Imports, multiple
 resource nominals, public owner boundaries, owning stored sums/transitions and
@@ -386,7 +388,29 @@ pass at their own recorded pins. They preserve the original 75/45 corpus. The
 normal-tool replay includes the intentionally edited Ok7 helper, exact stale/
 unsafe refusals and restored Source/provider workspace. These are finite checks,
 not a proof of arbitrary lowering, physical lifecycle or concurrent publication.
-Broader resource families, SSH, failure scopes, imports, pending operations,
+The bounded R2 development extension also composes these count graphs with
+existing `keep`/`replace` failure scopes. It requires one standalone ordinary
+private resource family, at most one live Source owner, and a loop-bearing
+marked function's single acquisition outside every loop. Retained workers may
+contain count loops without acquiring settlement authority over their inputs.
+No acquisition or marker inside an active loop is admitted, including zero-trip
+and unused bodies. No unexpanded marker may survive planning. Complete ordinary
+rechecking follows expansion. Count-tail sharing is not required or implemented
+by this extension. No-count scopes retain their previous profile selection.
+
+The [R2 semantic packet](../tests/resources/count-iteration/scopes/README.md)
+freezes 31 Reader and three conditional Lease histories, with five separate
+additions. The closed baseline passes 226 admission/API/emission actors at
+Source `26c395be6` / actual Core build `b9856e35b`; typed Result transport and
+raw-leaf controls have separate prerequisites. Candidate Source regression
+checks pass, but fresh candidate Core admission, Reference/native behavior and
+tool/editor/grant qualification remain pending. The
+[explicit adoption record](../tests/resources/count-iteration/scopes/adoption.json)
+preserves three original refusal offers and their historical answers while
+preregistering the new admission/binding outcomes. These fixtures are not new
+blind members of the earlier R1 corpus.
+
+Broader resource families, SSH, imported scopes, pending operations,
 async/concurrency and native refinement retain their separate contracts.
 
 **Candidate sequence iteration.** `for item in values` visits a sequence in
@@ -1346,6 +1370,15 @@ settle only the still-live marked owner under the selected policy. Success
 still requires explicit consumption. Acquisition or owner transition inside a
 loop, imported marked loops, public resources, pending duties and private
 operation units remain outside this exception.
+
+Count/scope graphs use S-ITER-002's narrower standalone, single-family,
+one-live-owner profile. The normal Source profile is forwarded only after the
+complete parsed graph selects that composition; it does not widen no-count
+byte/word/view or imported-scope admission. A private retained worker's return
+is still a function return. A dynamic Result return with a live owner remains
+unsupported settlement and fails ordinary custody checking. The initial R2
+development implementation has a frozen admission receiver; its broader
+execution and normal-tool gates remain pending as recorded in S-ITER-002.
 
 An implementation MAY share a typed terminal tail only when owner/binding
 identity, the complete returned expression, guard order, provider effects and

@@ -12,6 +12,7 @@ from .model import Node, ResultType, fail
 from .parser import Parser
 from .checking import Checked
 from .ownership import check_ownership
+from .profiles import SourceProfile
 
 
 def walk(value):
@@ -200,9 +201,11 @@ class _Expand:
         return output
 
 
-def probe(source, library=None, *, source_name=None, experimental_loops=False, terminal_sharing=False):
+def probe(source, library=None, *, source_name=None, experimental_loops=False, terminal_sharing=False,
+          source_profile=SourceProfile.CONTROL):
     """Return a fully rechecked ordinary program; the caller enforces module admission."""
-    parser = _Parser(source, source_name=source_name)
+    parser = _Parser(source, source_name=source_name,
+        experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES)
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', parser.token)
     module, domains, functions = parser.parse()
@@ -210,10 +213,12 @@ def probe(source, library=None, *, source_name=None, experimental_loops=False, t
         name = next(name for name in parser.resources if name in parser.public)
         fail('S_SCOPE', 'loop failure scopes require private resources', parser.declaration_tokens[name])
     return check_parsed(source, library, _Parsed(parser, module, domains, functions),
-                        tokens=parser.tokens, experimental_loops=experimental_loops, terminal_sharing=terminal_sharing)
+                        tokens=parser.tokens, experimental_loops=experimental_loops,
+                        terminal_sharing=terminal_sharing, source_profile=source_profile)
 
 
-def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, terminal_sharing=False):
+def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, terminal_sharing=False,
+                 source_profile=SourceProfile.CONTROL):
     """Expand already linked declarations, then repeat ordinary typing/custody."""
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
@@ -221,7 +226,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     from .pattern_bindings import refuse_failure_scope_mix
     refuse_failure_scope_mix(functions.values())
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
-        return Checked(source, library, parsed=parsed)
+        return Checked(source, library, parsed=parsed, source_profile=source_profile)
     expanded = _Expand(tokens)
     skeletons = {}
     for name, fn in functions.items():
@@ -230,24 +235,29 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
             policies = {n.value[0].text for n in markers}
             if len(policies) != 1:
                 fail('S_SCOPE', 'mixed failure policies require a separate profile', markers[0].token)
-            if experimental_loops and any(n.kind == 'while' for n in walk(fn.body)) and len(markers) != 1:
+            if experimental_loops and any(n.kind in ('while', 'for') for n in walk(fn.body)) and len(markers) != 1:
                 fail('S_SCOPE', 'loop failure experiment admits one marked acquisition per function', markers[0].token)
             roots = {id(n.children[0]) for n in walk(fn.body)
                      if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
             for node in walk(fn.body):
-                if node.kind == 'while':
+                if node.kind in ('while', 'for'):
                     if not experimental_loops:
                         fail('S_SCOPE', 'loops are outside the failure-scope experiment', node.token)
-                    if any(n.kind == 'failure_scope' for n in walk(node.children[1])):
-                        fail('S_SCOPE', 'marked acquisition inside a loop requires a separate profile', node.token)
+                    inner = next((n for n in walk(node.children[1]) if n.kind == 'failure_scope'), None)
+                    if inner is not None:
+                        fail('S_SCOPE', 'marked acquisition inside a loop requires a separate profile',
+                             inner.token if source_profile is SourceProfile.READONLY_BYTES else node.token)
                 if node.kind == 'propagate' and id(node) not in roots:
                     fail('S_SCOPE', 'failure-scope propagation requires a complete statement operand', node.token)
         skeletons[name] = replace(fn, body=None, bindings=[], parameter_types=[])
         if fn.body is not None:
             fn.body = expanded.markers(fn.body)
+            remaining = next((n for n in walk(fn.body) if n.kind == 'failure_scope'), None)
+            if remaining is not None:
+                fail('S_SCOPE', 'failure scope marker was not expanded', remaining.token)
     # This private value never escapes: complete ordinary validation follows.
     prepared = object.__new__(Checked)
-    prepared._prepare(source, library, parsed=parsed)
+    prepared._prepare(source, library, parsed=parsed, source_profile=source_profile)
     expanded.collect(prepared)
     check_ownership(prepared, failure_site=expanded.failure_site)
     if terminal_sharing:
@@ -256,7 +266,8 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     expanded.count = 0
     rewritten = {name: replace(skeletons[name], body=expanded.statements(fn.body) if fn.body is not None else None)
                  for name, fn in prepared.functions.items()}
-    result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten))
+    result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten),
+                     source_profile=source_profile)
     result.failure_scope_report = dict(experimental=True, public_admission=False,
         marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)

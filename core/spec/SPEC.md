@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.93 / contract 104.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -439,6 +439,15 @@ the exact keep/replace error policy. The generated code uses existing Core
 control flow, calls, ABI and provider grants. Imported marked loops, public
 resources, pending duties and private operation units remain outside this
 Surface exception. [Surface loop rule](../../surface/spec/SPEC.md#s-owner-012)
+
+Surface's bounded count/scope development extension narrows this exception to
+one standalone ordinary private resource family and at most one live Source
+owner. Its single marked acquisition stays outside active loops, while retained
+workers preserve their incoming owner. It expands to the same Core calls,
+branches and outcome masks; no Core instruction, ABI, grant or model change is
+needed. Every fresh generated graph must still pass Core admission. The separate
+Source checks and frozen fixtures do not establish Reference/native behavior or
+a native-renderer theorem. [Count/scope gates](../../surface/tests/resources/count-iteration/scopes/ADMISSION.md)
 
 ## Calls, partitions and loans
 

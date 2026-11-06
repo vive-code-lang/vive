@@ -29,7 +29,8 @@ python3 surface/tests/resources/count-iteration/scopes/transport/check.py \
 The atomic receipt preserves the first failure and every argv/raw stream.
 HEAD and fixture bytes stay fixed during the run. All nine owned direct-C
 outputs retire after their last consumers; no Cargo cache or Core rebuild is
-involved. Qualification is unrun until a complete receipt exists.
+involved. The complete receipt at Source `d9cefe1b9` passes all 36 observations,
+nine padding refusals and nine retirements. No Source/Core client was executed.
 
 For application calls, retain all three raw observer words and sentinels even
 when presenting the two real Result fields. Lease event projection may rename

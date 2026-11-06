@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.93 / contract 104<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ac08284fb4ea051b5fe358ba8f5e0664868d46ab">ac08284</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.94 / contract 105<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ac08284fb4ea051b5fe358ba8f5e0664868d46ab">ac08284</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -263,8 +263,10 @@ every count loop as nonterminal, including a known positive endpoint.</p>
 <p>The normal scalar and existing read-only-host Source profiles admit this
 statement; S-ITER-002 separately composes it with bounded synchronous custody.
 The complete source graph, including unused imports/functions, is checked before
-special-profile dispatch or projection expansion. Failure-scope mixtures reject
-with <code>S_SCOPE</code>; builtin Bytes/Words remain excluded with <code>S_VIEW</code>. Nominal
+special-profile dispatch or projection expansion. Failure scopes require the
+bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
+without a declared resource family rejects with <code>S_SCOPE</code>. Builtin Bytes/Words
+remain excluded with <code>S_VIEW</code>. Nominal
 declarations named Bytes or Words retain their lexical identity. Raw CONTROL
 admission rejects with <code>S_UNSUPPORTED</code>. No element view, parallelism or iterator
 protocol is added. In particular, <code>i &lt; bound</code> establishes no host-storage bound,
@@ -298,7 +300,7 @@ loop; a balanced acquiring helper may therefore run in an owner-free top-level
 preheader, but not inside an outer loop. This analysis neither establishes
 provider purity nor constrains all provider-internal allocation.</p>
 <p>Complete parsed authority MUST establish the profile before specialized dispatch.
-After the failure-scope check, pending/no-terminal/view duties and actual private
+Pending/no-terminal/view duties and actual private
 operation units reject with <code>S_OPERATION</code>; owner/host, builtin span and currently
 host-only projection-group mixtures reject with <code>S_VIEW</code>. Imports, multiple
 resource nominals, public owner boundaries, owning stored sums/transitions and
@@ -328,7 +330,27 @@ pass at their own recorded pins. They preserve the original 75/45 corpus. The
 normal-tool replay includes the intentionally edited Ok7 helper, exact stale/
 unsafe refusals and restored Source/provider workspace. These are finite checks,
 not a proof of arbitrary lowering, physical lifecycle or concurrent publication.
-Broader resource families, SSH, failure scopes, imports, pending operations,
+The bounded R2 development extension also composes these count graphs with
+existing <code>keep</code>/<code>replace</code> failure scopes. It requires one standalone ordinary
+private resource family, at most one live Source owner, and a loop-bearing
+marked function's single acquisition outside every loop. Retained workers may
+contain count loops without acquiring settlement authority over their inputs.
+No acquisition or marker inside an active loop is admitted, including zero-trip
+and unused bodies. No unexpanded marker may survive planning. Complete ordinary
+rechecking follows expansion. Count-tail sharing is not required or implemented
+by this extension. No-count scopes retain their previous profile selection.</p>
+<p>The <a href="../tests/resources/count-iteration/scopes/README.md">R2 semantic packet</a>
+freezes 31 Reader and three conditional Lease histories, with five separate
+additions. The closed baseline passes 226 admission/API/emission actors at
+Source <code>26c395be6</code> / actual Core build <code>b9856e35b</code>; typed Result transport and
+raw-leaf controls have separate prerequisites. Candidate Source regression
+checks pass, but fresh candidate Core admission, Reference/native behavior and
+tool/editor/grant qualification remain pending. The
+<a href="../tests/resources/count-iteration/scopes/adoption.json">explicit adoption record</a>
+preserves three original refusal offers and their historical answers while
+preregistering the new admission/binding outcomes. These fixtures are not new
+blind members of the earlier R1 corpus.</p>
+<p>Broader resource families, SSH, imported scopes, pending operations,
 async/concurrency and native refinement retain their separate contracts.</p>
 <p><strong>Candidate sequence iteration.</strong> <code>for item in values</code> visits a sequence in
 order. <code>view</code> requests read access; <code>edit</code> requests exclusive element access;
@@ -1127,6 +1149,14 @@ settle only the still-live marked owner under the selected policy. Success
 still requires explicit consumption. Acquisition or owner transition inside a
 loop, imported marked loops, public resources, pending duties and private
 operation units remain outside this exception.</p>
+<p>Count/scope graphs use S-ITER-002's narrower standalone, single-family,
+one-live-owner profile. The normal Source profile is forwarded only after the
+complete parsed graph selects that composition; it does not widen no-count
+byte/word/view or imported-scope admission. A private retained worker's return
+is still a function return. A dynamic Result return with a live owner remains
+unsupported settlement and fails ordinary custody checking. The initial R2
+development implementation has a frozen admission receiver; its broader
+execution and normal-tool gates remain pending as recorded in S-ITER-002.</p>
 <p>An implementation MAY share a typed terminal tail only when owner/binding
 identity, the complete returned expression, guard order, provider effects and
 exact keep/replace errors are preserved. A nested loop's return cannot become

@@ -81,13 +81,16 @@ matched-static-guarantee and failure-inclusive whole-agent acceptance stay open.
 
 Follow the [resource-policy and focused-context plan](authoring/resources/scope-and-context.md):
 
-1. Freeze independent cases and closed-baseline refusals for count loops inside
-   existing normal keep/replace scopes. Scopes acquired inside active loops
-   remain outside the initial R2 slice. Preserve complete parsed-graph authority,
-   exact continuing custody and ordinary-error versus trap cleanup.
-2. Implement the bounded admission/profile plumbing only after that freeze, with
-   actual Source → Core → Reference/native and API/editor/grant checks. R2 is
-   still closed at this checkpoint; no new mapper syntax is selected.
+1. The [R2 packet](tests/resources/count-iteration/scopes/README.md) freezes
+   31 Reader and three conditional Lease histories plus five additive controls.
+   The closed baseline passes 226 actors at Source26c395/Coreb985. Typed Result
+   transport and the fresh Lease raw gate pass separately; the raw launch-directory
+   failure is preserved alongside its corrected run.
+2. The bounded three-file candidate passes 1,710 Python tests and 47 focused
+   groups in normal/optimized modes. Fresh candidate Core admission, actual
+   Reference/native and API/editor/grant checks remain next. Acquisitions inside
+   active loops stay refused; no-count profiles, emitter and custody code remain
+   unchanged. No new mapper syntax is selected.
 3. Separately test explicit lossless ordinary-exit mapping and revision-bound
    local custody/exit facts. Charge equally factored Core policies, setup,
    teaching, tool replies, failures and repairs before claiming savings.

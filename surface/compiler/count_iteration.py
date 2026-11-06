@@ -67,7 +67,7 @@ def _operation(group):
 def preflight(groups, profile):
     """Check complete lexical groups before expansion or profile dispatch.
 
-    Return whether the bounded R1 owner/count profile was selected. Legacy
+    Return whether the bounded owner/count profile was selected. Legacy
     four-tuples suffice only for scalar callers; they cannot establish authority
     for resource composition. No count means all older profiles stay unchanged.
     """
@@ -78,9 +78,9 @@ def preflight(groups, profile):
         return
     if profile is not SourceProfile.READONLY_BYTES:
         fail('S_UNSUPPORTED', 'count iteration requires the normal checked Source profile', loop.token)
-    if any(node.kind == 'failure_scope' for node in syntax):
-        fail('S_SCOPE', 'count iteration cannot yet mix with failure scopes in the Source graph', loop.token)
     resource_groups = [group for group in groups if group.resources]
+    if not resource_groups and any(node.kind == 'failure_scope' for node in syntax):
+        fail('S_SCOPE', 'count failure scopes require a declared ordinary resource family', loop.token)
     if any(terminal is None for group in resource_groups for terminal in group.resources.values()) or any(
             _operation(group) for group in groups):
         fail('S_OPERATION', 'count iteration excludes pending duties and private operation units', loop.token)

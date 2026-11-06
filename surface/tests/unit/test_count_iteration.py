@@ -84,7 +84,10 @@ class CountIteration(unittest.TestCase):
         subject = group([loop()])
         failures = [
             ('S_UNSUPPORTED', [subject, group([Node('failure_scope', token('using'))])], SourceProfile.CONTROL),
-            ('S_SCOPE', [subject, group([Node('failure_scope', token('using'))], resources={'Owner': None})], NORMAL),
+            # R2 preserves the existing pending-duty exclusion rather than
+            # letting a scope marker mask its S_OPERATION diagnosis.
+            ('S_OPERATION', [subject, group([Node('failure_scope', token('using'))], resources={'Owner': None})], NORMAL),
+            ('S_SCOPE', [subject, group([Node('failure_scope', token('using'))])], NORMAL),
             ('S_OPERATION', [subject, group(annotations={'input': 'Words'}, resources={'Owner': None})], NORMAL),
             ('S_VIEW', [subject, group(annotations={'input': 'Words'})], NORMAL),
         ]
@@ -189,6 +192,11 @@ class CountIteration(unittest.TestCase):
                     # an invalid library binding, not an ownership witness.
                     self.assertEqual(code, 'S_RESOURCE')
                     code = 'S_LIBRARY'
+                elif row['id'] == 'failure-scope-composition':
+                    adoption = json.loads((ROOT / 'surface/tests/resources/count-iteration/scopes/adoption.json').read_text())
+                    selected = next(c for c in adoption['cases'] if c['id'] == row['id'])
+                    self.assertEqual(selected['historical'], row['expected'])
+                    code = selected['R2_without_provider']['code']
                 self.refused(code, lambda: source_group(row['files'], library, profile))
 
     def test_profile_preflight_precedes_projection_provider_expansion(self):

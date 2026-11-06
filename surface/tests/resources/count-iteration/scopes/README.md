@@ -1,10 +1,10 @@
 # Count loops inside existing failure scopes
 
-This is the **unimplemented R2 semantic packet** for composing existing normal
-`using keep`/`replace` scopes with bounded count loops. It changes no current
-admission: complete count/scope graphs still refuse `S_SCOPE`. All execution
-flags in the original [matrix](matrix.json) remain false until a separate
-producing receipt exists. See the [active plan](../../../../PLAN.md).
+This packet freezes the R2 composition of existing normal `using keep`/`replace`
+scopes with bounded count loops before implementation. The development candidate
+now passes Source regressions; fresh Core, Reference/native and normal-tool gates
+remain pending. The [matrix](matrix.json) keeps its immutable authoring-time
+execution flags; producing receipts record later execution separately. See the [active plan](../../../../PLAN.md).
 
 The independent author did not inspect the compiler. A separate implementation
 review then checked every source and all 34 manual result/event literals without

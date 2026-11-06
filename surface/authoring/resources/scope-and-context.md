@@ -9,8 +9,9 @@ is a language feature, selected production syntax or a promised token result.
 ## Compose existing scopes with count workers
 
 S-OWNER-012 already supports bounded normal `keep`/`replace` scopes around while
-work. Count/scope mixtures still refuse with `S_SCOPE`; R2 is closed. First
-freeze their compatibility and refusal cases, then admit only the intersection
+work. The [bounded count/scope candidate](../../tests/resources/count-iteration/scopes/README.md)
+has frozen independent cases and passing Source regressions; Core/runtime/tool
+qualification is pending. It admits only the intersection
 of the existing profiles: one ordinary private resource, at most one live
 owner, and the marked acquisition outside every active loop. Check the complete
 parsed graph, including unused helpers and imports. A count body must never

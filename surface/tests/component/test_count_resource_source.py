@@ -62,10 +62,19 @@ class CountResourceSource(unittest.TestCase):
 
     def test_base36_and_additional6_frozen_refusals(self):
         packets = [PACKET / 'rejections/cases.json', PACKET / 'acquirers/refusals.json']
+        adopted = {c['id']: c for c in json.loads((PACKET / 'scopes/adoption.json').read_text())['cases']
+                   if c['packet'] == 'surface/tests/resources/count-iteration/rejections/cases.json'}
         self.assertEqual([len(json.loads(p.read_text())['cases']) for p in packets], [36, 6])
         for packet in packets:
             for case in json.loads(packet.read_text())['cases']:
                 with self.subTest(case=case['id']):
+                    if case['id'] in adopted:
+                        self.assertEqual(case['intended_R1'], adopted[case['id']]['historical'])
+                        self.assertEqual(adopted[case['id']]['R2_with_matching_provider'], {'status': 'checked'})
+                        checked = self.checked_files(case['files'], self.library())
+                        self.assertTrue(checked.count_resource_profile)
+                        self.assertTrue(checked.failure_scope_report['public_admission'])
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked_files(case['files'], self.library())
                     self.assertEqual(caught.exception.code, case['intended_R1']['code'])

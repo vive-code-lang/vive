@@ -8,9 +8,12 @@ Reader provider, observer and adapters to their Git objects.
 The separate [raw-leaf receiver](../qualify_lease_adapter.py) has a declared
 69-actor plan: 24 direct-C observations, eight ordinary Reference probes and
 two exact Faults, with provider snapshots, profile refusals and eight reversible
-rename comparisons. Its two pure preflight checks pass normally and under
-optimized Python. A complete producing receipt is required before calling the
-new raw gate qualified; it does not execute a Surface client.
+rename comparisons. The fresh run at Source `993cda54e` / actual Core build
+`b9856e35b` passes all 69 actors and 34 observations, retiring all six binaries.
+The first run at `6f5b20457` stopped at a Fault launch-directory error after 24
+native/two ordinary Reference observations; its six outputs were also retired.
+Three pure preflight checks pass normally and under optimized Python. Neither
+run executes a Surface client.
 
 `lease.vive` changes only four declaration lines of the original Reader
 provider: the private nominal becomes Lease, and the public wrapper procedures

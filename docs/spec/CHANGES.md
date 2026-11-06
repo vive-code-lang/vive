@@ -1,5 +1,26 @@
 # Specification changes
 
+## 0.1-draft.94 - bounded count and failure-scope composition
+
+Contract 105 implements the development R2 intersection of S-ITER-002 and
+S-OWNER-012: one standalone ordinary private resource family, at most one live
+Source owner and marked acquisition outside every active loop. Ordinary
+keep/replace causes, selected payload guards, explicit success consumption,
+exact continuing custody and separate trap cleanup remain unchanged. Raw markers
+cannot survive planning; count-body marker refusals locate the authored `using`.
+No-count scopes keep their legacy profile, while complete count/resource
+preflight forwards the normal profile through preparation and final rechecking.
+
+The unchanged Core control flow, calls, masks, word ABI and provider grants
+already express this composition. Both specifications were reviewed; no Core
+implementation or interface-lock change is needed. Count-tail sharing, new
+lossless error mappers, flow-sensitive tool facts and broader profiles are not
+included. Core/native/tool qualification is pending for the candidate; the
+226-actor closed baseline and separately pinned transport/raw prerequisites
+remain distinct. Three old refusal offers have an additive preregistered
+adoption record, preserving their original source and historical answers.
+This admission extension establishes no token, performance, size or proof gain.
+
 ## 0.1-draft.93 - integrated unit-latch and native-host contracts
 
 Contract104 records the implemented Surface For lowering and its exact limits.

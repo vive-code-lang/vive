@@ -206,8 +206,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.93",
-    "contract_revision": 104,
+    "edition": "0.1-draft.94",
+    "contract_revision": 105,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -501,8 +501,8 @@
     ]
   },
   "active_work": {
-    "status": "merged-latch-qualified-r2-contract-freeze-next",
-    "summary": "Original c95/7f86 latch and4755 owner qualifications pass at actual Core d849, with exact35-guard/32-product restriction. Merged b985 Core is freshly rebuilt and passes separate native-host/scalar/owner/helper checks; pairedD93/C104 conformance passes at9151. Complete-source accounting and blind recount still miss every local2x gate. Next freeze existing keep/replace scope composition with count workers, then separately investigate explicit ordinary-exit mapping and revision-bound local custody facts.",
+    "status": "count-scope-candidate-implemented-qualification-next",
+    "summary": "The original latch and merged-Core integrations remain qualified at their exact pins; all selected source2x gates still miss. R2 now has a development candidate in three Surface compiler files,1710passingPython tests,47focusedgroups, frozen34+additive5 histories,226actorclosedbaseline, and separately qualifiedResulttransport/Lease raw prerequisites. Fresh candidate Core admission, realReference/native, tools and grants are next; no new cost/performance/proof result.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -514,13 +514,13 @@
       "docs/spec/"
     ],
     "next": [
-      "Freeze bounded R2 count/scope behavior, refusal and migration cases before code; preserve current S_SCOPE and forbid scopes/acquisition inside active loops, including unused and zero-trip bodies.",
-      "Implement only reviewed profile/admission/expansion plumbing with complete graph checking and independent Source/Core/Reference/native, API/editor and exact grant gates; no new mapper or count-tail optimization in the admission slice.",
-      "Explore explicit lossless ordinary-exit policies and selected local custody/exit context with equally factored Core controls and failure-inclusive costs; keep all negative source studies and broad resource/SSH/concurrency/native/performance obligations."
+      "Complete full Python regression validation, then commit the cohesive candidate with both specs and run the frozen candidate admission receiver at its actual Source pin.",
+      "Qualify real Source/Core/Reference/native O0/O2/fatal sanitizer histories, selected payload/trap provenance, exact physical identity and grants; then normal context/editor/freshness gates. Preserve original34+additive5 and all prior negative source-cost studies.",
+      "Reconcile incoming main561bf1c03 normally after controlled b985 comparisons; review/rebuild changed Core tools separately without relabeling any old receipt. Continue explicit lossless policies and focused context as later independent experiments."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c95bbff53dd53c086b671ac14a8fa9c6f3d8188c",
+    "published_checkpoint": "a96068287bcdebb4e2caed6530af2181e51c2cd7",
     "reader_validation": {
       "git_base": "ac2e449799c252c91887713c4c999515fb545c7e",
       "paired_spec_layouts": 16,
@@ -598,7 +598,16 @@
       "summary": "docs/research/results/surface-for-latch/integration-summary.json",
       "limits": "Separate fresh bounded current-Core checks; original full d849 qualifications retain their pins."
     },
-    "next_design": "surface/authoring/resources/scope-and-context.md"
+    "next_design": "surface/authoring/resources/scope-and-context.md",
+    "r2": {
+      "issue": 306,
+      "status": "candidate-implemented-Core-runtime-tools-pending",
+      "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+      "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+      "Source_regressions": "1710fullPython tests pass in308.225s usingprojectvenv;47focusedgroups passnormal/-O. Workingcandidate subsequently committed; realCore/runtime gates pending.",
+      "transport": "Source d9cefe1b9:36directCobservations9paddingrefusals9retired",
+      "raw_Lease": "Source993cda54e/Coreb985:69actors24native8ordinaryReference2exactFaults6retired; firstcwdlaunchfailurepreserved"
+    }
   },
   "history": {
     "index": "surface/history/README.md",

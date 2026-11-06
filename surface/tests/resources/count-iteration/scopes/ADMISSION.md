@@ -9,7 +9,8 @@ The baseline declares 226 actors. All count/scope checks, APIs and emissions
 must refuse today's `S_SCOPE`; no-count good role controls admit, while the
 matched retained-error finalizer refuses `S_LIBRARY`. The candidate plan adds
 96 Core checks/snapshots for the 48 newly eligible products: 322 actors total.
-These are declared plans, not passing results. N12/N13 in `refusals/` are separate
+The closed baseline passes all 226 actors at Source `26c395be6` / actual Core
+build `b9856e35b`; candidate 322 remains a declared plan, not a passing result. N12/N13 in `refusals/` are separate
 profile controls and are not included in these totals.
 
 Successful APIs are matched to an independent literal declaration codec. Exact

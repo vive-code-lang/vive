@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.93",
+  "edition": "0.1-draft.94",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 104,
+  "contract_revision": 105,
   "core_reviewed_commit": "ac08284fb4ea051b5fe358ba8f5e0664868d46ab",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -63,12 +63,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       },
       "count_latch_elision": {
         "status": "finite-candidate-owner-and-artifact-gates-passed-at-original-pins",
@@ -98,7 +111,7 @@
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
       "evidence": "docs/spec/results/surface-public-outcomes.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -172,12 +185,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -232,7 +258,7 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -265,12 +291,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -583,7 +622,7 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -632,12 +671,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -691,7 +743,7 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -768,12 +820,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -869,12 +934,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -905,7 +983,7 @@
       "surface": "surface/spec/SPEC.md#vc-015",
       "core": "core/spec/SPEC.md#vc-015",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -967,12 +1045,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -998,12 +1089,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -1034,7 +1138,7 @@
       "surface": "surface/spec/SPEC.md#vc-018",
       "core": "core/spec/SPEC.md#vc-018",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -1084,12 +1188,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -1105,7 +1222,7 @@
       "surface": "surface/spec/SPEC.md#vc-019",
       "core": "core/spec/SPEC.md#vc-019",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice.",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers. Standalone private synchronous modules additionally admit a loop-bearing marked function with one acquisition outside every loop, no incoming owner and unchanged loop-entry custody. Imported marked loops, public resources, pending duties and private operation units remain excluded. Existing Core calls, ABI and provider grants suffice. Count/scope graphs use the separate R2 development intersection: one standalone ordinary private family and at most one live Source owner; candidate Core/runtime/tool gates remain pending.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
@@ -1155,12 +1272,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     },
     {
@@ -1199,12 +1329,25 @@
         "scope": "One standalone ordinary private resource family; zero or one live Source owner; exact continuing Binding custody; terminal function exits and zero-trip cleanup distinct; inherited count preheaders and active while conditions; Source-visible acquiring closure only.",
         "prerequisite_evidence": "docs/research/results/surface-count-resource/summary.json",
         "validation": "Original 75 histories and 45 refusals pass at Source df1622d50 / actual Core a60355743: 300 client Reference observations plus three adapter controls, 900 native observations and 108 retired builds. Independent normal/optimized audits reject 23 corruptions each. Separate informed alias/product, admitted-counterfeit and 160-command normal editor/context/freshness checks pass at their own pins; complete-agent efficiency remains open.",
-        "limits": "No R2 failure scopes, imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
+        "limits": "R1 receipts exclude failure scopes; the R2 development extension has separate gates. No imported owners, owning sums/transitions, pending operations, host/span mixtures or resource-role explicit CoreTargets; no provider purity, full resource/SSH, native theorem, cost or performance claim.",
         "core_compatibility": "Existing Core operations, calls, exit masks and word ABI; no Core implementation or reviewed-source change.",
         "runtime_evidence": "docs/research/results/surface-count-resource/runtime-summary.json",
         "supplement_evidence": "docs/research/results/surface-count-resource/supplement-summary.json",
         "counterfeit_evidence": "docs/research/results/surface-count-resource/counterfeit-summary.json",
-        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json"
+        "normal_tool_evidence": "docs/research/results/surface-count-resource/normal-tools-summary.json",
+        "failure_scope_extension": {
+          "rule": "S-OWNER-012 / S-ITER-002",
+          "status": "implemented-development-candidate; Core-runtime-tools-grants-pending",
+          "contract": "surface/tests/resources/count-iteration/scopes/README.md",
+          "admission": "surface/tests/resources/count-iteration/scopes/ADMISSION.md",
+          "adoption": "surface/tests/resources/count-iteration/scopes/adoption.json",
+          "semantic_freeze": "f3cb7d33855962721d2688f31f51b149fbf98efc",
+          "additive_freeze": "efd1f1aab842eac7f785db048dfd2630e1da3c73",
+          "closed_baseline": "Source26c395be6/Corebuildb985:226actors; no candidate admission/runtime claim",
+          "scope": "One standalone ordinary private family and at most one live owner; single marker outside active loops; existing keep/replace causes and separate trap cleanup; complete parsed authority/full rechecking.",
+          "compatibility": "No Core operation, ABI, grant or model change. No-count scope profile stays CONTROL; only selected count/resource composition forwards the normal profile.",
+          "limits": "Source checks only at implementation; fresh Core/Reference/native, normal tools and grants remain separate gates. No mapper/count-tail/context innovation or efficiency result included."
+        }
       }
     }
   ],

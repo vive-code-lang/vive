@@ -160,7 +160,7 @@ class Graph:
 
     def check(self, entry, library=None):
         from .count_iteration import parsed_group, preflight as preflight_counts
-        preflight_counts((parsed_group(module.functions, module.domains, module.parser)
+        count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser)
                           for module in self.modules.values()), self.source_profile)
         from .projection_catalog import expand as expand_projections
         for module in self.modules.values():
@@ -192,7 +192,7 @@ class Graph:
             modular = len(self.modules) != 1 or module is not entry or bool(entry.parser.imports)
             marked_loops = [node for m in self.modules.values() for fn in m.functions.values()
                 if any(n.kind == 'failure_scope' for n in walk(fn.body))
-                for node in walk(fn.body) if node.kind == 'while']
+                for node in walk(fn.body) if node.kind in ('while', 'for')]
             public_owner = any(not m.parser.public.isdisjoint(m.parser.resources) for m in self.modules.values())
             if public_owner:
                 fail('S_SCOPE', 'failure scopes require private resource bindings throughout the module graph', marker.token)
@@ -203,7 +203,8 @@ class Graph:
             if not modular:
                 normal_loops = bool(marked_loops) and not (self.experimental_failure_scopes or self.experimental_module_failure_scopes)
                 checked = probe(entry.text, library, source_name=entry.path.name,
-                    experimental_loops=normal_loops, terminal_sharing=normal_loops)
+                    experimental_loops=normal_loops, terminal_sharing=normal_loops,
+                    source_profile=self.source_profile if count_resources else SourceProfile.CONTROL)
                 checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
                     public_admission=not self.experimental_failure_scopes)
                 if normal_loops:
