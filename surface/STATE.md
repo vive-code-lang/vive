@@ -87,9 +87,23 @@ mode also pass from downloaded native bytes; all 67 payload/notice members are
 verified. The exposed orphan pipe-writer failure and its correction remain in
 the evidence. No generated client or provider operation runs in this gate.
 
-Next implement the complete provider snapshot decoder/comparator and causal
-full-interface/closure freshness controls, then the combined captured compiler
-bridge. Public context/edit authority and final races/budgets remain open.
+The [complete-observation checkpoint](../docs/research/results/surface-custody-context/complete-snapshots-summary.json)
+now qualifies at `4b93f8c7d`: 72 focused groups per mode include the original
+18 independent snapshot groups and three additive review controls. Immutable
+interface copies preserve unknown fields and exact value/list distinctions;
+unsupported fractional metadata refuses the whole observation. A reproduced
+FIFO freshness hang is fixed with nonblocking regular-file reads.
+
+Five actual loader/decoder histories pass nine queries per mode and restored
+replay: unchanged repeat, equal-byte import and requested-root retargets, helper
+body changes and actual body-slot rejection under a valid header. The import
+retarget deliberately passes old-file byte checks before the final real loader
+reveals the different canonical dependency. The verified 111-member asset reuses
+the prior native binary rather than adding another payload.
+
+Next freeze/review/promote the private combined captured Source bridge and
+qualify complete normal checking, exact facts, final freshness and failure
+discard. Public context/edit authority and final races/budgets remain open.
 The launcher/interpreter/stdlib, dynamic runtime and historical owner/build
 assertion remain explicitly trusted; no native source-equivalence proof follows.
 No public basis/default or spec edition/lock has changed. Retired verified copies

@@ -49,5 +49,12 @@ of a regular-to-FIFO replacement blocking freshness reads. Nonblocking open plus
 regular-file checks now refuses that replacement; the regression runs in an
 isolated bounded child. Symlink-loop and NUL paths return named unavailable
 outcomes. These controls qualify the decoder only, without changing old query or
-provider-snapshot APIs. The real equal-byte retarget experiment still needs its
-separate decoder/loader qualification.
+provider-snapshot APIs. The separate
+[real-loader qualification](../../../../docs/research/results/surface-custody-context/complete-snapshots-summary.json)
+now passes five authored histories at `4b93f8c7d`: nine actual queries per
+normal/optimized mode, repeated from verified downloaded reader bytes using the
+previously retained exact native input. It covers stable repeats, equal-byte
+import/root retargets, helper body changes and a well-formed-header body-slot
+rejection. This remains separate from supplied-envelope controls and the later
+captured Source/facts bridge. Native fixture files under `native/` are harness
+templates; their import symlinks are created in a fresh task directory.

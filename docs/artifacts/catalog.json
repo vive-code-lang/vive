@@ -265,6 +265,13 @@
       "directory": "docs/research/results",
       "bytes": 93185,
       "source_revision": "7eed89a80b9b3c7bc15dbff3c4ce9e0dac1218eb"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-complete-snapshots-20261106.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 84678,
+      "source_revision": "4b93f8c7d5397ba644bd29115e6e329f755b05c3"
     }
   ],
   "core-private-helpers-m5": [

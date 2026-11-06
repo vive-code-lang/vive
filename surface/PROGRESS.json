@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "sealed-query-qualified-next-provider-freshness",
-    "summary": "At7eed:51 focused groups pass per normal/optimized Python mode. Real sealed historical540c query passes5 processes per mode (ordinary/retained literal snapshots and actual invalid-provider exit65), then5 per mode from downloaded bytes. Provider/Source bridge and public context/edit basis remain open.",
+    "status": "complete-snapshots-qualified-next-captured-Source-bridge",
+    "summary": "At4b93:72 focused groups per mode include18 frozen snapshot plus3 additive controls. Five actual loader/decoder histories pass9 queries per normal/optimized mode and restored replay, covering equal-byte import/root retargets, changed helper body and well-formed-header body-slot rejection. Combined Source bridge/public basis remains open.",
     "paths": [
       "surface/compiler/authored_sites.py",
       "surface/compiler/custody_facts.py",
@@ -554,13 +554,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement the separately frozen complete provider snapshot decoder/comparator, ordered closure and full type-sensitive interface freshness with causal retarget/body/unselected-field controls.",
+      "Freeze independent captured Source bridge cases, then review/promote the private38-member worker draft and qualify actual provider+Source checking/facts with final full freshness and no-partial-facts controls.",
       "Integrate the sealed query into a separately named captured compiler execution profile, then qualify final Source/provider/config races, budgets and opt-in context before actual edited-client authority. Preserve current defaults/revisions and coordinate Native Bindings.",
       "Compare compact facts and site-local edits against equally focused Core with full failure-inclusive agent costs; separately investigate explicit lossless ordinary-exit mapping. Minimum2x remains open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1755cdb02d9bf63f0c464593ef0ba8d69df334ab",
+    "published_checkpoint": "37635cce1fd168752a52b8ffa01c14815a5c8a8f",
     "reader_validation": {
       "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
@@ -786,6 +786,15 @@
       "real_query_processes_per_mode": 5,
       "same_artifact_relocated_replay": "passed-both-modes",
       "native_application": "not-run",
+      "public_basis": "unimplemented"
+    },
+    "complete_snapshots": {
+      "source_revision": "4b93f8c7d5397ba644bd29115e6e329f755b05c3",
+      "summary": "docs/research/results/surface-custody-context/complete-snapshots-summary.json",
+      "focused_groups_per_mode": 72,
+      "pure_groups": 21,
+      "real_histories": 5,
+      "real_queries_per_mode": 9,
       "public_basis": "unimplemented"
     }
   },
