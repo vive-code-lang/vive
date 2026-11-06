@@ -32,17 +32,28 @@ static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
     *workspace = (vv_word_workspace){0};
 }
 
-static inline bool vv_workspace_snapshot(vv_owner *out, vv_word_workspace *workspace,
-                                         const uint64_t *source, size_t count) {
-    if (!workspace || count > SIZE_MAX / sizeof *source) return false;
-    if (count > workspace->capacity) {
-        uint64_t *next = vv_allocation_result(VV_MALLOC(count * sizeof *next));
-        if (!next) return false;
+#if defined(__GNUC__)
+__attribute__((cold))
+#endif
+static inline uint64_t *vv_workspace_grow(vv_word_workspace *workspace, size_t count) {
+    uint64_t *next = vv_allocation_result(VV_MALLOC(count * sizeof *next));
+    if (next) {
         vv_word_workspace_dispose(workspace);
         *workspace = (vv_word_workspace){.data = next, .capacity = count, .release = vv_workspace_free};
     }
-    if (count) memcpy(workspace->data, source, count * sizeof *source);
-    *out = (vv_owner){.data = workspace->data, .len = count};
+    return next;
+}
+
+static inline bool vv_workspace_snapshot(vv_owner *out, vv_word_workspace *workspace,
+                                         const uint64_t *source, size_t count) {
+    if (!workspace || count > SIZE_MAX / sizeof *source) return false;
+    uint64_t *data = workspace->data;
+    if (count > workspace->capacity) {
+        data = vv_workspace_grow(workspace, count);
+        if (!data) return false;
+    }
+    vv_copy_disjoint_elements(data, source, count, sizeof *source);
+    *out = (vv_owner){.data = data, .len = count};
     return true;
 }
 
