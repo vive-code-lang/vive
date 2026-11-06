@@ -79,3 +79,27 @@ Keep implementation and evidence in focused Conventional Commits. The runner
 checks committed inputs and rejects an unreviewed Surface namespace initializer.
 Publish raw receipts through the evidence catalog and retain the first failure;
 keep authored fixtures, producer, independent literals and concise findings in Git.
+
+## Restrict the actual artifact difference
+
+`compare.py` checks two already emitted Core/map pairs; it never performs the
+optimization. Its standalone string-free fixture profile recognizes only the
+mapped guarded unit latch and requires all other Core bytes and Source map
+metadata to remain identical, with line renumbering for the deleted rows.
+Unknown shapes are unsupported. This is an artifact restriction, not a
+Binding/dominance/call-write/range/native certificate.
+
+```sh
+python3 surface/tests/count-iteration/latch/artifact_checks.py \
+  --baseline-report /path/to/completed/guarded/report.json
+python3 surface/tests/count-iteration/latch/compare.py \
+  --source /path/to/frozen/program.vive \
+  --before-core /path/to/before/generated.vive --before-map /path/to/before/source-map.json \
+  --after-core /path/to/after/generated.vive --after-map /path/to/after/source-map.json
+```
+
+The shadow checks classify all 32 guarded baseline products and reject eight
+extra-deletion/stride/route/home/map corruptions. Their after-witnesses are
+synthetic comparator inputs, never an optimized compiler pass. A real candidate
+needs fresh Source emissions and Reference/native execution, then the actual
+before/after comparison. Preserve both original product sets.
