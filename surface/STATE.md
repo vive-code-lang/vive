@@ -67,8 +67,13 @@ location-only edit; zero new occupancy admissions and 24 unchanged native
 observations confirm the intended behavior. No cache defect is established.
 Packages remain a separate trusted compiler-product profile; Surface library
 admission still requires source. Original b985 and d849 receipts retain their
-actual pins. Evidence registration, reader/site checks and publication finish
-this checkpoint.
+actual pins. [Package integration evidence](../docs/research/results/surface-count-scopes/package-summary.json)
+records the fresh pins and verified release. Its relocated reader and seven
+corruption groups pass normally and under optimized Python. The atlas includes
+the editor guide and passes 545 pages / 96,282 local links; paired readers and
+the scope/state guides pass 16 and 18 theme/layout cases. These are selected
+Chromium checks, not a complete accessibility or cross-engine audit. Publication
+finishes this checkpoint; development continues afterward.
 
 ## Continue implementation
 

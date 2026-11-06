@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "bounded-count-scope-and-package-Core-qualified-publication-checks",
-    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Reader/site and publication remain next. No new token, performance, size or proof claim.",
+    "status": "bounded-count-scope-and-package-Core-qualified-ready-to-publish",
+    "summary": "Bounded R2 admission, full 39-history runtime, Source tools and one informed edit pass at original b985 pins. Normal merges preserve both teams through upstream884d. Seven targets and eight package/ordinary checks pass at05ad; selected9 Surface compatibility and fresh D94/C105 conformance pass separately. Relocated receipt reader/seven corruptions, paired reader16, guide18 and atlas545/96282 checks pass. Publication remains next. No new token, performance, size or proof claim.",
     "paths": [
       "surface/authoring/count-resource/",
       "surface/TOKENS.md",
@@ -556,7 +556,7 @@
       "docs/research/results/surface-count-scopes/"
     ],
     "next": [
-      "Register fresh package-Core integration evidence, check paired readers/site, publish tested small commits and verify the mandatory push receipt.",
+      "Publish the small tested commits on main and verify the mandatory push receipt; preserve incoming benchmark-only history and both evidence catalogs.",
       "Publish the small tested commits on main and verify the mandatory message-board push receipt. Keep issue306 evidence and next steps resumable.",
       "Continue the explicit lossless ordinary-exit and bounded custody/exit-context experiments with independent contracts, equal Core factoring and failure-inclusive costs; minimum2x remains open."
     ],
@@ -564,13 +564,13 @@
     "continue_after_checkpoint": true,
     "published_checkpoint": "a96068287bcdebb4e2caed6530af2181e51c2cd7",
     "reader_validation": {
-      "git_base": "ac2e449799c252c91887713c4c999515fb545c7e",
       "paired_spec_layouts": 16,
       "guide_layouts": 18,
-      "atlas_pages": 534,
-      "local_links": 94384,
-      "scope": "Chromium paired reader/motion/offline/keyboard and scope/state/owner guides at light/dark375/768/1440; static links and selected contrast.",
-      "limits": "Not a complete accessibility or cross-engine audit; initial owner title overflow retained separately."
+      "atlas_pages": 545,
+      "local_links": 96282,
+      "scope": "Chromium paired reader/motion/offline/keyboard and scope/state/owner-policy guides at both themes and mobile/tablet/desktop; static links and selected contrast.",
+      "first_failure": "New editor guide was linked but omitted from atlas source inventory; two-line source mapping fix c484e16ff, full static check passed.",
+      "limits": "Selected checks, not complete accessibility or cross-engine coverage; historical browser reports preserved."
     },
     "manual_Core_control": {
       "candidate_revision": "0f0169443",
@@ -735,7 +735,9 @@
         "native_observations": 24
       },
       "first_attempt": "Preserved ThinLTO environment failure: Clang18 found Lean LLD15; verified existing LLD22 through task-local tool path before corrected checks.",
-      "limits": "Existing ordinary Source/provider cases only, not Surface package publishing, a second full39 qualification, benchmark, minimum2x or native proof."
+      "limits": "Existing ordinary Source/provider cases only, not Surface package publishing, a second full39 qualification, benchmark, minimum2x or native proof.",
+      "summary": "docs/research/results/surface-count-scopes/package-summary.json",
+      "relocated_reader": "Public saved audit and seven corruptions pass normally and under optimized Python; no historical tools needed."
     }
   },
   "history": {
