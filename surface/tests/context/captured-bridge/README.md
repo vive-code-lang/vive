@@ -65,3 +65,16 @@ No token, speed, binary-size, proof or whole-agent gain follows.
 
 Run `framing.py` with the same four required arguments as `check.py`, using a
 new output directory. Both normal and optimized Python modes are required.
+
+The maintained `faults.py` receiver runs sixteen separately approved worker
+variants, each following its own unmodified positive. Six mutate real Source or
+provider files/aliases. B08 first admits the actual provider wrapper and helper,
+then retargets the equal-byte import before the second real loader; an explicit
+marker requires the old canonical-byte check still to pass. Five B09 controls
+supply changed final interfaces after a real query. Two controls supply failure
+classes, two change effective configuration/model, and one changes the prepared
+descriptor. Forced `ProviderRejected` is a class control, not actual Core exit65.
+Each failure must discard all facts and dependencies. These are informed finite
+controls; B06 remains open. The captured worker baseline is pinned to `eff28c083`;
+the driver records its separate producing revision and guards baseline sources.
+Run with the same four arguments and separate normal/optimized output paths.
