@@ -71,3 +71,26 @@ client admission. No runtime observations are counted by this preflight.
 
 The optimized control adds `-O` and a separate fresh output directory. A timeout,
 build failure or tool error is failure, rather than an intended Source refusal.
+
+`runtime.py` is the separate full execution producer. It requires the actual
+integrated build receipt, the already qualified raw Reader adapter and typed
+Result2 transport receipts. Its 1,064 outer actors are fixed before targets;
+Reference/native observations and 108 binary retirements are counted separately.
+It uses the generic recorder's initialization/guard/retirement utilities, without
+the historical setup or tool baseline. Complete streams and first failures remain
+saved; ordinary transitive tooling imports remain trusted.
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-edits/runtime.py \
+  --source-revision FULL_PRODUCING_COMMIT \
+  --core-tools-built-from 63560fe1d9c00933ff1e4430c1f282fa4c1f58e6 \
+  --lake /absolute/path/to/lean-4.19.0/bin/lake \
+  --build-report .local/object-model-research/focused-integrated-build-01/build.json \
+  --reader-adapter-report .local/object-model-research/count-resource-adapter-runtime-02/report.json \
+  --transport-report .local/object-model-research/r2-transport-01/report.json \
+  --cc /usr/sbin/clang \
+  --artifacts .local/object-model-research/focused-edited-runtime-normal-01
+```
+
+Actual editor application/invalid-attempt preservation, post-edit facts/context
+and complete costs remain open even after this authored-program producer passes.
