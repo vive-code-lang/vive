@@ -62,3 +62,25 @@ private def limitTrip (relation : IR.WordRelation) (stride : Int) : Trip :=
 #guard ((limitTrip .different (-3)).count? 17 6).isNone
 #guard (limitTrip .atMost 3).count? 2 8 == some 3
 #guard (limitTrip .greater (-2)).count? 0 1 == some 0
+
+-- A stream may begin on either external edge. Reusing just one incoming
+-- expression would incorrectly remove the bounds check on the other path.
+private def entryScale (other : UInt64) : Option UInt64 := do
+  let p := check #[
+    .step (.cmp .eq (.reg 2) (.lit 0)) 1 3,
+    step 1 (.bin .mul 3 (.reg 1) (.lit 2)), .jump 5,
+    step 3 (.bin .mul 3 (.lit other) (.reg 1)), .jump 5,
+    .step (.cmp .lt (.reg 0) (.reg 1)) 6 10,
+    .step (.byteLoad 5 4 (.reg 3) .u16le) 7 11,
+    step 7 (.bin .add 3 (.reg 3) (.lit 2)), step 8 (.bin .add 0 (.reg 0) (.lit 1)),
+    .jump 5, .ret true, .ret false]
+  let r ← (discover p).regions[0]?
+  let defs := Definitions.build p
+  let f := defs.facts r
+  let t ← f.trip
+  let expr ← ((defs.entryBases r t.limit f.accesses)[0]?).join
+  guard (expr.atom == p.graph.valueAt? r.header 1 && expr.offset == 0)
+  return expr.scale
+
+#guard entryScale 2 == some 2
+#guard (entryScale 3).isNone
