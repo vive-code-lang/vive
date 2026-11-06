@@ -1,4 +1,4 @@
-"""Draft pure preflight controls. NOT RUN by the author; no actor may launch."""
+"""Pure raw-gate controls; handcrafted records are not execution evidence."""
 from collections import Counter
 from copy import deepcopy
 import importlib.util
@@ -61,6 +61,28 @@ class Preflight(unittest.TestCase):
         self.assertEqual(len({s['label'] for s in plan}),69)
         self.assertTrue(all(s['expected']['fault'].startswith(str(out)) for s in plan if s['kind']=='fault'))
         self.assertFalse(out.exists())
+
+    def test_custom_launch_preserves_declared_lean_directory(self):
+        receiver=m.receiver_class(latch,positive)
+        for kind,declared in [('fault',m.ROOT/'core'),('profile-refusal',None)]:
+            calls=[]
+            def fake_run(argv,**kwargs):
+                calls.append((argv,kwargs))
+                return SimpleNamespace(returncode=0 if kind=='fault' else 1,
+                    stdout='{}' if kind=='fault' else '',
+                    stderr='' if kind=='fault' else
+                    'cost-close-payload-v1 requires only VIVE_OBSERVER_REPORT')
+            r=object.__new__(receiver)
+            r.data=dict(commands=[],macro_refusals=[])
+            r.tools=dict(python='UNIT_PYTHON');r.h=dict(processes=SimpleNamespace(run_process=fake_run))
+            r.guard=lambda phase:None;r.save=lambda:None;r.norm=str
+            offered=dict(kind=kind,label='UNIT',argv=['UNIT_TOOL'])
+            if declared is not None:offered.update(cwd=str(declared),expected={'fault':'UNIT'})
+            r.run(offered)
+            expected=declared or m.ROOT
+            self.assertEqual(len(calls),1)
+            self.assertEqual(calls[0][1]['cwd'],expected)
+            self.assertEqual(r.data['commands'][0]['cwd'],str(expected))
 
 
 if __name__=='__main__':unittest.main()

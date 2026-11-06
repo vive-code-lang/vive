@@ -200,12 +200,13 @@ def receiver_class(latch,positive):
         def run(self,spec):
             if spec['kind'] not in ('profile-refusal','fault'):return super().run(spec)
             self.guard('before:'+spec['label'])
+            cwd=Path(spec.get('cwd',ROOT))
             argv=list(map(str,spec['argv']));command=dict(label=spec['label'],kind=spec['kind'],argv=argv,
-                launcher_argv=[self.tools['python'],str(ROOT/LATCH),'--_exec',*argv],cwd=str(ROOT),
+                launcher_argv=[self.tools['python'],str(ROOT/LATCH),'--_exec',*argv],cwd=str(cwd),
                 timeout=300,environment=deepcopy(latch.ENV),outcome='attempted')
             if spec['kind']=='fault':command['expected']=deepcopy(spec['expected'])
             self.data['commands'].append(command);self.save()
-            try:result=self.h['processes'].run_process(command['launcher_argv'],cwd=ROOT,timeout=300,
+            try:result=self.h['processes'].run_process(command['launcher_argv'],cwd=cwd,timeout=300,
                 env={**os.environ,**latch.ENV})
             except BaseException as error:
                 command.update(outcome='exception',message=self.norm(error),stdout=self.norm(getattr(error,'stdout','') or ''),
