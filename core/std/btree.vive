@@ -2968,16 +2968,17 @@ index:
   drop left_view
   pack left left_nodes left_entries left_path left_root left_split left_depth left_back
   pack right right_nodes right_entries right_path right_root right_split right_depth right_back
+release_left:
+  call btree_into_release_empty<K,V> left -> empty_other release_left
+empty_other:
+  call btree_into_reuse_empty<K,V> right other -> index_head empty_other
+index_head:
   set head next
 repack:
   call tree_repack nodes links head next root top_node -> finish repack
 finish:
   set top next
   pack tree nodes entries links root top_node free_node top free
-release_left:
-  call btree_into_release_empty<K,V> left -> empty_other release_left
-empty_other:
-  call btree_into_reuse_empty<K,V> right other -> done empty_other
 done:
   return ok
 refused:
