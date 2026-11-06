@@ -1,8 +1,8 @@
-import os
 """Compile the typed host leaf and validate original strings without packing."""
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -14,7 +14,7 @@ PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 SOURCE = "crates/query/src/planner/index_selection/conditions.rs"
 
 
-METHODS = ("original-rust", "short-circuit-rust", "generated-rust-host", "schema-text-bound",
+METHODS = ("original-rust", "short-circuit-rust", "native-rust-binding", "schema-text-bound",
            "bound-keys", "bind-and-compare")
 
 

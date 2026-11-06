@@ -14,6 +14,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let layout ← match hostLayout with
     | some layout => pure layout
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
+  let projectedHost := projectedHost && layout.types.any (fun t => t matches .host _)
   let module ← Module.lower optimized root {layout with namePrefix, separate, projectedHost} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans
   return ⟨module, Emitter.plan module optimized.procedures⟩
 

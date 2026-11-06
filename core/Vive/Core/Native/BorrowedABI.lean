@@ -130,8 +130,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (concrete : Optio
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   let inputs := decl.args.zipIdx.filter (·.1.live)
-  let kinds := m.graph.procs.flatMap fun q => q.decl.slots.map (·.ty)
-  let projected := kinds.any fun t => t matches .host (.record _) | .host (.slice _)
+  let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews
   if concrete.isSome && schema.isEmpty then throw "a concrete host binding needs a declared host record"
   let (foreigns, context) := if concrete.isSome then Projection.direct schema symbol else ([], [])
@@ -158,7 +157,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (concrete : Optio
   let safe := inputs.map fun (s,i) => s!"x{i}: {resolve (rustType s.ty)}"
   let raw := (if needsTable then ["api: *const HostApi"] else []) ++ rs.flatMap Prod.fst
   let actual := (if needsTable then [if schema.isEmpty then "host_api()" else "host_api::<H>()"] else []) ++ rs.flatMap Prod.snd
-  let comparesText := m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
+  let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
   let hostTrait := if schema.isEmpty then [] else
     [Rust.protocol schema comparesText] ++ (if comparesText then ["pub const INLINE_TEXT_BYTES: usize = 16;"] else [])
   let binding := String.intercalate "\n" (hostTrait ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
