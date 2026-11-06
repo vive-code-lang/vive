@@ -202,3 +202,10 @@ argv = ["python3", "benchmarks/studies/defradb/rust76_replication/run.py"]
 area = "stdlib"
 name = "Reflected IEEE CRC32"
 cases = ["crc32-short", "crc32-blockstore-frame", "crc32-blockstore-frame-native", "crc32-stream-native"]
+
+[[study]]
+area = "defradb"
+id = "defradb-natural-rest"
+purpose = "Compare durable natural-ID patches on Vive, Go and Rust and measure grouped journal writes."
+cwd = "."
+argv = ["python3", "benchmarks/studies/defradb/run.py", "natural-rest"]
