@@ -70,3 +70,25 @@ Both language specifications remain compatible: this first gate adds internal
 test/loader machinery only; it changes no grammar, custody, ABI, Core admission,
 public tool response or default. No spec edition or lock refresh is needed.
 Token/latency and whole-agent gains, including the minimum 2× gate, remain open.
+
+## Initial internal loader
+
+`surface/tools/captured_loader.py` implements the first loading gate. Its profile
+and byte bundle are separate inputs; profiles are trusted reviewed qualification
+inputs, not approvals inferred from an untrusted bundle. The worker executes no
+query or implicit build. Fifteen black-box component groups pass with normal and
+optimized workers, including the unchanged independent four-member probes and
+an exact 16 KiB complete response. The initial optimized-test pyc construction
+failure and independently reproduced one-byte framing overflow are retained in
+the qualification evidence; neither required changing the expected outcomes.
+
+```sh
+.venv/bin/python -m unittest surface.tests.component.test_captured_loader -v
+.venv/bin/python -O -m unittest surface.tests.component.test_captured_loader -v
+```
+
+These are loader mechanics, not observed qualification of all 34 actual checker
+members or all proposed cases in [the case table](CASES.md). Actual compiler
+parity, query/build seals, final live-input/interface freshness and public context
+remain separate gates. The launcher, interpreter and standard library remain
+trusted. No dependency bound covers arbitrary malicious Python execution.
