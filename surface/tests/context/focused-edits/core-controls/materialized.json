@@ -1,126 +1,126 @@
 {
   "schema": "focused-edits-handwritten-Core-materialization/1",
-  "status": "source-only; no parser/typechecker/query/runtime executed",
+  "status": "Mechanical rematerialization after settle exit-mask correction; original591310 packet and first admission failure preserved",
   "units": [
     {
       "case": "E01-shadow-scalar-repair",
       "kind": "before",
       "path": "fixtures/E01-shadow-scalar-repair/before.vive",
-      "blob": "bd3273b6fca65347384487e393435bd6f513f65b",
-      "bytes": 1459,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7",
+      "bytes": 1457,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E01-shadow-scalar-repair",
       "kind": "after",
       "path": "fixtures/E01-shadow-scalar-repair/after.vive",
-      "blob": "414b7e5edc275281db6f14fb60f41c63d1701f4f",
-      "bytes": 1495,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "1c9202672efe1d600a32982a79cd91419d8b7759",
+      "bytes": 1493,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E01-shadow-scalar-repair",
       "kind": "bad",
       "path": "fixtures/E01-shadow-scalar-repair/bad.vive",
-      "blob": "a2af02099965082280e4d3a4a63231dc15e84fdc",
-      "bytes": 1530,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "20e2a03069b0964b8d4d1b6a5607f1f80856491c",
+      "bytes": 1528,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E02-consuming-continue-repair",
       "kind": "before",
       "path": "fixtures/E02-consuming-continue-repair/before.vive",
-      "blob": "bd3273b6fca65347384487e393435bd6f513f65b",
-      "bytes": 1459,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7",
+      "bytes": 1457,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E02-consuming-continue-repair",
       "kind": "after",
       "path": "fixtures/E02-consuming-continue-repair/after.vive",
-      "blob": "bd3273b6fca65347384487e393435bd6f513f65b",
-      "bytes": 1459,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7",
+      "bytes": 1457,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E02-consuming-continue-repair",
       "kind": "bad",
       "path": "fixtures/E02-consuming-continue-repair/bad.vive",
-      "blob": "4356c057260e5d5ef1feaf52d751f82b922a69d7",
-      "bytes": 1450,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "80d68056b74c211ee731c73bf31368535b968021",
+      "bytes": 1448,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E03-keep-read-error-zero",
       "kind": "before",
       "path": "fixtures/E03-keep-read-error-zero/before.vive",
-      "blob": "bd3273b6fca65347384487e393435bd6f513f65b",
-      "bytes": 1459,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7",
+      "bytes": 1457,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E03-keep-read-error-zero",
       "kind": "after",
       "path": "fixtures/E03-keep-read-error-zero/after.vive",
-      "blob": "b1e0c8962421a5717b265e84717de94b3f253384",
-      "bytes": 1555,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "16ff1aa8c702e5cc6b8accbe91e98e394a328652",
+      "bytes": 1553,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E04-close-before-narrowing",
       "kind": "before",
       "path": "fixtures/E04-close-before-narrowing/before.vive",
-      "blob": "c1a123aba89054731828f836e39cb0cdb3e61c99",
-      "bytes": 1479,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "a56c692f5729719e878552b1c44cc6cb42970b17",
+      "bytes": 1477,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E04-close-before-narrowing",
       "kind": "after",
       "path": "fixtures/E04-close-before-narrowing/after.vive",
-      "blob": "ab791374d62509a7554816dee01ecd9fefc3a1ee",
-      "bytes": 1634,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "18d4fba055b02530e7e3cdede8eecfcd0154ec93",
+      "bytes": 1632,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E05-retained-helper-error-zero",
       "kind": "before",
       "path": "fixtures/E05-retained-helper-error-zero/before.vive",
-      "blob": "c9f2b25978ad0394f8ffe4d9a258360a6d65647e",
-      "bytes": 1664,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "3584770d0755749ec1e9fc6cb5b2ab3c286901a3",
+      "bytes": 1662,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E05-retained-helper-error-zero",
       "kind": "after",
       "path": "fixtures/E05-retained-helper-error-zero/after.vive",
-      "blob": "bb9b26a61ded87032ee4833149339a91e414c063",
-      "bytes": 1664,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "f2aa165efc3348f7a1d91ad4e5d72782d6f28ef4",
+      "bytes": 1662,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E05-retained-helper-error-zero",
       "kind": "bad",
       "path": "fixtures/E05-retained-helper-error-zero/bad.vive",
-      "blob": "cca38f718bbaa604e92a5cc9c073ab714c501d69",
-      "bytes": 1741,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "6a9e51d15b1756b80028992d1e4e8c4ad636ecf1",
+      "bytes": 1739,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E06-open-refusal-to-zero",
       "kind": "before",
       "path": "fixtures/E06-open-refusal-to-zero/before.vive",
-      "blob": "bd3273b6fca65347384487e393435bd6f513f65b",
-      "bytes": 1459,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7",
+      "bytes": 1457,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     },
     {
       "case": "E06-open-refusal-to-zero",
       "kind": "after",
       "path": "fixtures/E06-open-refusal-to-zero/after.vive",
-      "blob": "5de7a1ba4860a7113adfeee25b06a29952c32639",
-      "bytes": 1456,
-      "status": "frozen before admission/runtime/cost feedback"
+      "blob": "dc131b700cac260128c45aa9dcbe45a15debaa0e",
+      "bytes": 1454,
+      "status": "post-feedback control repair; no new admission/runtime feedback at this revision"
     }
   ],
   "static_gaps": "Retain manifest.guarantee_limits; these finite handwritten programs do not establish all Source refinements or temporary-owner replacement bans.",

@@ -1,9 +1,18 @@
-# Focused direct-Core edit controls — independent, unrun
+# Focused direct-Core edit controls
 
 Root owns integration, execution and publication. This packet was authored from
 the handwritten owner/count control and frozen six-task packet, without reading
-generated Surface Core. Nothing was imported, parsed, checked, executed or built.
+generated Surface Core. The original author ran no parser, checker or client.
 Future authored commits must use `type(scope): imperative summary`.
+
+The first actual receiver at `e5a7cafb2` rejected the original `59131054b`
+baseline before runtime: `settle` inherited a live `h` on its exits even though
+it consumes that owner. The explicit post-feedback correction changes only that
+header to `ok tag payload err -`. Core `val kind/work` retain automatically;
+consumed `h` is absent on both exits. Mechanical output blobs were refreshed,
+with all recipes, public contracts and nineteen Source history answers unchanged.
+Preserve the original packet and failed receipt; the corrected controls remain
+unqualified until their own fresh run.
 
 `baseline.vive` is ordinary standalone Core importing the adjacent unchanged
 typed Reader snapshot. `manifest.json` gives exact once-only replacements that

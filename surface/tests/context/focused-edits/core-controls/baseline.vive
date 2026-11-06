@@ -1,6 +1,6 @@
 import provider.vive
 
-private proc settle in h:Reader val kind:word val work:word tag?:word payload?:word ok = tag payload err =
+private proc settle in h:Reader val kind:word val work:word tag?:word payload?:word ok tag payload err -
   locals code:word
   call close_reader h code else close_error
   eq code 0 else failed
