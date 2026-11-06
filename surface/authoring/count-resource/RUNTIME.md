@@ -5,7 +5,10 @@ before source accounting. The first actual run stops after721 commands on a
 conservative output-retirement inspection, not a behavior mismatch. All168
 Reference and466 native observations match; all16 built products are retired.
 The remaining38 native observations, two builds and final provider checks are
-unrun. Preserve that partial receipt and require a fresh complete run.
+unrun in that first receipt. A fresh complete run at `5547f9ec7` then passes all
+763 commands,168 Reference and504 native observations with18 retired builds
+and no retry. Independent normal/optimized audits agree and reject24 corruptions.
+Preserve the two receipts separately; the first is never relabeled complete.
 Pure planning
 and read-only adapter-prerequisite checks pass normally and with optimized
 Python; five corrupted adapter receipts refuse. Those are harness checks, not
@@ -68,3 +71,25 @@ No source count, timing, deployment size, native theorem, whole-agent result or
 minimum2x acceptance follows from this producer's existence or a finite pass.
 Both language specs remain compatible: this adds test machinery without changing
 grammar, custody, public admission or the callable ABI.
+
+## Read the retained result
+
+The independent `audit.py` executes no producer, compiler, interpreter or native
+target. It supports exactly the preserved failed first profile and complete
+second profile, with full literal/ABI/projection/physical-file checks:
+
+```sh
+python3 surface/authoring/count-resource/audit.py \
+  --report /archive/cost-runtime/artifacts/report.json \
+  --artifacts /archive/cost-runtime/artifacts \
+  --origin-root /original/canonical/vive
+```
+
+Keep the exact153-file original tree under `artifacts/`; companions belong beside
+it. Original origin is used only to normalize captured physical contents against
+recorded labels; it need not exist and is not the relocated artifact directory.
+Wrong origin refuses. Git objects come from the current reader's repository.
+Historical tool provenance is checked from the record; rebuilding current Core
+tools does not invalidate this reader or become a new build-continuity claim.
+Both profiles pass normally and with optimized Python; byte-identical relocated
+trees yield the same interpretation. No original file or receipt is rewritten.
