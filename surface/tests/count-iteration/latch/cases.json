@@ -1,0 +1,373 @@
+{
+  "format": "private-for-latch-review-literals-1",
+  "status": "authored-unrun-no-compiler-tokenizer-native",
+  "cases": [
+    {
+      "id": "plain-3",
+      "entry": "plain",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "captured-3",
+      "entry": "captured",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "shadowed-3",
+      "entry": "shadowed",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "copied-3",
+      "entry": "copied",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "snapshots-3",
+      "entry": "snapshots",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "repeated-3",
+      "entry": "repeated",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          6
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "routing-3",
+      "entry": "routing",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          6
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "continued-3",
+      "entry": "continued",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "capture_shadow-3",
+      "entry": "capture_shadow",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "reason": "Independent mathematical trace; no compiler/oracle execution."
+    },
+    {
+      "id": "plain-0",
+      "entry": "plain",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "reason": "No index contribution for empty or index0-only loop."
+    },
+    {
+      "id": "plain-1",
+      "entry": "plain",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "reason": "No index contribution for empty or index0-only loop."
+    },
+    {
+      "id": "early-0",
+      "entry": "early",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "reason": "Index0 continues through latch; index1 returns without advancing."
+    },
+    {
+      "id": "early-1",
+      "entry": "early",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "reason": "Index0 continues through latch; index1 returns without advancing."
+    },
+    {
+      "id": "early-2",
+      "entry": "early",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "reason": "Index0 continues through latch; index1 returns without advancing."
+    },
+    {
+      "id": "early-3",
+      "entry": "early",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "reason": "Index0 continues through latch; index1 returns without advancing."
+    },
+    {
+      "id": "zero-0",
+      "entry": "zero",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "reason": "Singleton domain body is unreachable; no Source literal1 requirement."
+    },
+    {
+      "id": "high-0",
+      "entry": "high",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "reason": "Zero trip or first-body return only; does not execute the terminal MAX32 latch."
+    },
+    {
+      "id": "high-4294967295",
+      "entry": "high",
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "reason": "Zero trip or first-body return only; does not execute the terminal MAX32 latch."
+    },
+    {
+      "id": "copy_guard-3",
+      "entry": "copy_guard",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Ordinary selected arithmetic/domain guard must remain; copied/shadow Binding has no induction invariant."
+    },
+    {
+      "id": "shadow_guard-3",
+      "entry": "shadow_guard",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Ordinary selected arithmetic/domain guard must remain; copied/shadow Binding has no induction invariant."
+    },
+    {
+      "id": "bound_guard-3",
+      "entry": "bound_guard",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Ordinary selected arithmetic/domain guard must remain; copied/shadow Binding has no induction invariant."
+    },
+    {
+      "id": "plain-4",
+      "entry": "plain",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Public entry domain guard remains before trip decision."
+    },
+    {
+      "id": "zero-1",
+      "entry": "zero",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Zero domain entry guard remains."
+    },
+    {
+      "id": "high-4294967296",
+      "entry": "high",
+      "inputs": [
+        4294967296
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "reason": "Existing MAX32 admission unchanged; raw callable input refuses."
+    }
+  ],
+  "writeback_cases": [
+    {
+      "id": "ordinary-core-exits-snapshot",
+      "entry": "run",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "provider": "writeback-provider.vive",
+      "reason": "Actual i=0/2 success and i=1 ordinary error overwrite only their scalar snapshot; original i remains0/1/2."
+    }
+  ],
+  "transport": "Existing scalar callable words; public out-of-domain rows are direct ABI controls, not Source literal admissions."
+}
