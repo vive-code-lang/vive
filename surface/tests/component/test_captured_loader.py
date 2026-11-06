@@ -56,7 +56,7 @@ def installation(entry=ENTRY):
     return profile, bundle
 
 
-class CapturedLoading(unittest.TestCase):
+class WorkerFixture(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix='vive-captured-probes-')
         self.addCleanup(temporary.cleanup)
@@ -91,6 +91,8 @@ class CapturedLoading(unittest.TestCase):
             self.assertEqual(reply['reason'], reason)
         return reply
 
+
+class CapturedLoading(WorkerFixture):
     def test_captured_relative_and_absolute_imports_share_canonical_classes(self):
         disk = self.directory / 'surface/compiler'
         disk.mkdir(parents=True)

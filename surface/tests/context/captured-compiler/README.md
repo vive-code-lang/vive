@@ -87,8 +87,30 @@ the qualification evidence; neither required changing the expected outcomes.
 .venv/bin/python -O -m unittest surface.tests.component.test_captured_loader -v
 ```
 
-These are loader mechanics, not observed qualification of all 34 actual checker
-members or all proposed cases in [the case table](CASES.md). Actual compiler
-parity, query/build seals, final live-input/interface freshness and public context
-remain separate gates. The launcher, interpreter and standard library remain
-trusted. No dependency bound covers arbitrary malicious Python execution.
+These are loader mechanics, not all proposed cases in [the case table](CASES.md).
+The launcher, interpreter and standard library remain trusted. No dependency
+bound covers arbitrary malicious Python execution.
+
+## Actual checker, synthetic declaration input
+
+The separate `test_captured_checker` gate captures the 34 declared compiler
+members from published Git objects at `80f26bfb8`, plus one explicit fixture
+adapter. It preserves the original eleven custody-entry literals, three semantic
+refusals and marked-origin ambiguity. Collector budgets remain unavailable;
+removing the required ownership member cannot fall back to the checkout. Five
+groups pass with normal and optimized workers. This qualifies only that bounded
+checker path, not every declared member's behavior or every Source profile.
+
+`checker_probe.py` is captured as `surface.tools.captured_probe`; its served
+logical path differs from its maintained test-source path. The adapter labels
+the Reader interface as **synthetic test input**. No Core query, provider
+operation, generated client admission, Reference or native application runs.
+The first driver run ignored the oracle's `edit-input` role for the retained
+formal; the corrected role-to-mode translation keeps the frozen oracle intact.
+Query/build seals, complete final provider freshness, public basis and real
+edited-client integration are still separate gates.
+
+```sh
+.venv/bin/python -m unittest surface.tests.component.test_captured_checker -v
+.venv/bin/python -O -m unittest surface.tests.component.test_captured_checker -v
+```
