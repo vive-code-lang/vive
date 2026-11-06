@@ -1,4 +1,4 @@
-"""Exercise the checked Rust emitter's loops, bounds exits and admission."""
+"""Exercise loops, bounds exits and admission through a Rust borrowing interface."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -82,7 +82,7 @@ fn main() {
         mutation = render(source)
         assert mutation.returncode != 0
         assert "shared word slice" in mutation.stderr, mutation.stdout + mutation.stderr
-    print("Rust export: nested loops, empty/truncated slices, wrapping arithmetic, divergent compilation and mutation rejection passed")
+    print("Rust bindings exercised nested loops, empty/truncated slices, wrapping arithmetic, divergent compilation and mutation rejection passed")
 
 
 if __name__ == "__main__":
