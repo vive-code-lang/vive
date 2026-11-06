@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `122688c04fb99aa0986a42c044119e5aec325048`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1443,7 +1443,7 @@ public methods implement those loads. A Rust type witness ties the native archiv
 to the caller's standard library. These choices concern physical transport inside
 the host binding. The checked operations and exit payloads retain their meanings.
 
-Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical host record with that name therefore uses `ViveEsc_73_78_76_73_78_69_95_84_69_88_84` as its associated type, including exports without string comparisons. Its Core name and ordinary lowercase field-accessor names remain unchanged. Regenerate and update a Rust host implementation that used the former associated-type spelling. [Independent policy and naming checks](../tests/integration/host_text/README.md)
+Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical host record with that name therefore uses `ViveEsc_73_78_76_73_78_69_95_84_69_88_84` as its associated type, including exports without string comparisons. Its Core name and ordinary lowercase field-accessor names remain unchanged. Regenerate and update a Rust host implementation that used the former associated-type spelling. [Independent policy and naming checks](../tests/integration/host_text/README.md) Both Rust text settings use the same native comparison, selected by the observed byte length.
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 

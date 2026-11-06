@@ -2363,3 +2363,5 @@ Interface review at `0b3fd1b745eee48000fc84bc73769fd561afe95a`: Reviewed merged5
 Interface review at `ecc7f8a2213162ea53d84553595a6bb1568e8e24`: Review the native Rust borrowing interface, synchronous host projections, shared and mutable slices, exit-specific scalar fields and pre-call floating-control admission. Surface source and checked declarations keep their existing meaning.
 
 Interface review at `122688c04fb99aa0986a42c044119e5aec325048`: VC-013 concrete Rust bindings may borrow declared members using target-checked offsets and strides; computed getters retain their effects, and Surface syntax, Core outcomes and the public host contract remain compatible.
+
+Interface review at `e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5`: Review VC-013 typed native member loads, layout selection and the common byte-length comparison. Surface syntax and both borrowed result exits keep their existing contracts.

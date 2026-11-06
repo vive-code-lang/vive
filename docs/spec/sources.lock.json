@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "122688c04fb99aa0986a42c044119e5aec325048",
+  "reviewed_commit": "e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2383,5 +2383,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "VC-013 concrete Rust bindings may borrow declared members using target-checked offsets and strides; computed getters retain their effects, and Surface syntax, Core outcomes and the public host contract remain compatible."
+  "review_reason": "Review VC-013 typed native member loads, layout selection and the common byte-length comparison. Surface syntax and both borrowed result exits keep their existing contracts."
 }
