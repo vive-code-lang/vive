@@ -1,0 +1,23 @@
+{
+  "schema": "captured-bridge-combined-controls/1",
+  "status": "frozen-before-implementation-and-execution",
+  "review_base": "e53031890cf3d1091eb92e395b5bd0a898a0a84b",
+  "worker_revision": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+  "literal_selection": "relay-return",
+  "cases": [
+    {"id": "C01", "group": "B10", "cause": "Replace owned provider immediately before final real query with frozen valid-header/unbound-slot invalid-body.vive. Pass-through real executor observer retains actual stdout/stderr/status.", "status": "provider-rejected", "reason": "provider-rejected", "inner_status": 65, "diagnostic_contains": ["unknown slot", "missing"]},
+    {"id": "C02", "group": "B10/B12", "cause": "Close the actual sealed session after collection, before unmodified final decode.", "status": "unavailable", "reason": "query-session"},
+    {"id": "C03", "group": "B11", "cause": "Use the same approved installation A from an owned fake checkout B whose ownership.py raises a sentinel and whose inference.py is deleted. Ordinary import must encounter the sentinel; captured bridge must still match literal A11 and the whole independent descriptor for A.", "status": "collected-internal-captured-bridge"},
+    {"id": "C04", "group": "B12", "cause": "Offer same-size owned artifact with exactly one byte changed; retain real approval and record.", "status": "unavailable", "reason": "query-artifact-mismatch"},
+    {"id": "C05", "group": "B12", "cause": "Append one LF to owned actual build record, preserving parsed JSON and artifact fields; retain approved record blob.", "status": "unavailable", "reason": "query-approval"},
+    {"id": "C06", "group": "B12", "cause": "Append a comment to compiler.model and consistently update bundle/profile objects; unchanged captured worker must reject the different compiler against fixed policy.", "status": "unavailable", "reason": "captured-member-approval"},
+    {"id": "C07", "group": "B10", "selection": "open-err", "cause": "Pass-through custody observer records the exact selected entry; max_walk_entries=2 then exhausts during the continuing whole ordinary walk. No supplied failure class.", "status": "unavailable", "reason": "unavailable-budget", "selected_entry_observed": true}
+  ],
+  "requirements": [
+    "Each negative has a real successful baseline, with exact literal facts and whole descriptor verification.",
+    "Failures omit facts, dependencies and descriptor and retain generated-client core_admission=not-run.",
+    "Record each approved fault worker/member/profile object separately. No client fault hooks or mutable shared checkout edits.",
+    "Run normal and optimized Python in fresh output directories; guard producing HEAD and source. Preserve first failures and offered bytes.",
+    "B06 remains open; component matrices and prior informed faults keep their existing classifications. No public basis/edit or token/performance/native theorem claim."
+  ]
+}
