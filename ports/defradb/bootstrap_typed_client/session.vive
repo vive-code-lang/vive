@@ -6,7 +6,7 @@ import natural.vive
 # Modes 3 and 4 select canonical replay and canonical input.
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
-private proc settle_record in mode:word op:word response:bytes emit?:word ok = emit err =
+private proc record_action in mode:word op:word response:bytes action?:word ok = action err =
   locals reason:word
   eq mode 0 -> answer canonical_live
 canonical_live:
@@ -50,8 +50,8 @@ mutation:
 canonical_replay:
   eq mode 3 -> replayed append
 append:
-  call save_record else failed
-  jump answer
+  set action 2
+  return ok
 not_mutation:
   eq mode 1 -> bad reject_canonical
 reject_canonical:
@@ -61,10 +61,10 @@ bad:
 failed:
   return err
 replayed:
-  set emit 0
+  set action 0
   return ok
 answer:
-  set emit 1
+  set action 1
   return ok
 end
 
@@ -121,13 +121,61 @@ ordinary:
   return ok
 end
 
-# The registry lives across journal replay and stdin records.
-proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> length:word at:word byte:word size:word count:word mode:word emit:word effective:word
-  set count 0
+# The store is empty on first use. Its single resident owns the state across
+# frame boundaries, including replay and switches between document projections.
+private record ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection>
+
+proc session_apply in state:slots<ClientState> mode:word body:bytes scratch:mutbytes out:mutbytes size?:word action?:word ok = size action err =
+  locals client:ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> effective:word
+  slots.take state 0 client else initialize
+  unpack client registry receipts natural
+  jump apply
+initialize:
+  slots.reserve state 1 else failed
   call typed_registry_new registry else failed
   slots.init receipts 0 else release_registry
   slots.init natural 0 else release_receipts
+apply:
+  call dispatch mode registry receipts natural body scratch out size effective else release
+  call record_action mode effective out action else release_result
+  pack client registry receipts natural
+  slots.put state 0 client else impossible
+  return ok
+release_result:
+  drop size
+release:
+  drop natural
+release_receipts:
+  drop receipts
+release_registry:
+  drop registry
+failed:
+  return err
+impossible:
+  fault
+end
+
+# Framed clients use reason 7 for both absent and deleted point mutations.
+private proc frame_point_status in body:bytes out:mutbytes ok = err =
+  locals reason:word command:word
+  bytes.read command body 0 u16be else done
+  eq command 0x0114 -> retired multi
+multi:
+  eq command 0x0118 -> retired delete
+delete:
+  eq command 0x0119 else done
+retired:
+  bytes.read reason out 0 u16be ?
+  eq reason 20 else done
+  bytes.write out 0 u16be 7 ?
+done:
+  return ok
+end
+
+proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
+  locals state:slots<ClientState> length:word at:word byte:word size:word count:word mode:word action:word
+  set count 0
+  slots.init state 0 else failed
 next:
   call record_source mode else release
   call next_octet length else release
@@ -144,15 +192,17 @@ store:
   add at at 1
   jump fill
 apply:
-  call dispatch mode registry receipts natural input[0,length] scratch out size effective else release
-  call settle_record mode effective out emit else release
-  drop effective
-  eq emit 0 -> advance answer
+  call session_apply state mode input[0,length] scratch out size action else release
+  eq action 0 -> advance settle
+settle:
+  eq action 2 else answer
+  call save_record else release
 answer:
+  call frame_point_status input[0,length] out[0,size] else release
   call send_reply out[0,size] else release
   add count count 1
 advance:
-  drop emit
+  drop action
   drop mode
   drop size
   drop length
@@ -164,16 +214,10 @@ truncated:
   add count count 1
 done:
   set replies count
-  drop natural
-  drop receipts
-  drop registry
+  drop state
   return ok
 release:
-  drop natural
-release_receipts:
-  drop receipts
-release_registry:
-  drop registry
+  drop state
 failed:
   return err
 end

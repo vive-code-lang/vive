@@ -15,7 +15,7 @@ flags = 'type Flags { flag: Boolean }'
 @contextmanager
 def server(directory):
     proc = subprocess.Popen([build / 'natural-rest-server', '--directory', directory,
-                             build / 'client/typed-client', '0'], stdout=subprocess.PIPE, text=True)
+                             '0'], stdout=subprocess.PIPE, text=True)
     try:
         address = urlsplit(proc.stdout.readline().strip()).netloc
         assert address

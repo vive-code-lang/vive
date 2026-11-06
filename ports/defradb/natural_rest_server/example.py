@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as directory:
     schema.write_text('type Users { name: String age: Int }')
     for first in (True, False):
         service = subprocess.Popen([build / 'natural-rest-server', schema, root / 'users.store',
-                                    build / 'client/typed-client', '0'], stdout=subprocess.PIPE, text=True)
+                                    '0'], stdout=subprocess.PIPE, text=True)
         try:
             port = urlsplit(service.stdout.readline().strip()).port
             assert port is not None
@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as directory:
                 assert request(port, 'PATCH', collection+'/document/'+doc, invalid) == (400, 'application/json', error)
                 missing = collection+'/document/'+doc[:-1]+'0'
                 assert request(port, 'PATCH', missing, invalid)[0] == 404
+                assert request(port, 'PATCH', missing, b'{"age":1}')[0] == 404
                 status, _, syntax = request(port, 'POST', collection, b'{"age":')
                 assert status == 400 and b'cannot parse object value' in syntax
                 query = 'query Lookup{Users(docID:' + json.dumps(doc) + '){z:name z:age z:_docID}}'
@@ -49,6 +50,13 @@ with tempfile.TemporaryDirectory() as directory:
                 assert all(pair + ' are different fields' in err['message'] for pair, err in zip(pairs, errors))
             got = request(port, 'GET', collection+'/document/'+doc)
             assert got == (200, 'application/json', ('{"_docID":"'+doc+'","age":-25,"name":"John"}\n').encode())
+            if not first:
+                path = collection + '/document/' + doc
+                assert request(port, 'DELETE', path) == (200, None, b'')
+                status, _, body = request(port, 'PATCH', path, b'{"age":1}')
+                assert status == 400 and json.loads(body) == {
+                    'error': 'a document with the given ID has been deleted. DocID: ' + doc
+                }
             print(got[2].decode().strip())
         finally:
             service.terminate()

@@ -111,10 +111,6 @@ bool typed_append_record(void) {
     return group.enabled ? records_stage(frame) : records_append(frame);
 }
 
-bool typed_reject_record(void) {
-    return records_invalid("checked collection refused a recorded mutation");
-}
-
 bool typed_send_reply(const uint8_t *body, size_t size) {
     if (size > UINT8_MAX) return false;
     if (!group.enabled)
@@ -136,7 +132,6 @@ bool typed_send_reply(const uint8_t *body, size_t size) {
 int main(int argc, char **argv) {
     if (argc > 3 && !strcmp(argv[1], "--canonical"))
         return natural_counter_command(argv[2], argc - 3, argv + 3);
-    enum { NATURAL_SCRATCH = 4224 };
     uint8_t input[UINT8_MAX], scratch[NATURAL_SCRATCH + CANONICAL_TRANSFER_BYTES + CANONICAL_COMMAND_BYTES], reply[UINT8_MAX];
     group.enabled = argc == 4 && !strcmp(argv[1], "--journal") && !strcmp(argv[3], "--group-commit");
     if (group.enabled || (argc == 3 && !strcmp(argv[1], "--journal"))) {

@@ -14,7 +14,7 @@ product = Path(sys.argv[1]).resolve()
 @contextmanager
 def server(path):
     proc = subprocess.Popen([product / "natural-rest-server", "--directory", path,
-                             product / "client/typed-client", "0"], stdout=subprocess.PIPE)
+                             "0"], stdout=subprocess.PIPE)
     try:
         yield proc, proc.stdout.readline().decode().strip()
     finally:

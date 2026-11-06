@@ -29,18 +29,18 @@ struct registry {
     struct collection *first;
 };
 
-typedef bool (*registry_check_store)(const char *client, const char *store,
+typedef bool (*registry_check_store)(const char *store,
                                      const struct schema *schema, bool create);
 
 bool registry_read_metadata(struct collection *entry);
 bool rest_read_schema(const char *path, struct schema *schema);
-bool registry_open(struct registry *registry, const char *path, const char *client,
+bool registry_open(struct registry *registry, const char *path,
                    registry_check_store check_store);
 void registry_close(struct registry *registry);
 struct collection *registry_find(struct registry *registry, const uint8_t *name, size_t length);
 // Publish the checked members together. One member keeps the ordinary directory layout.
 bool registry_create_many(struct registry *registry, const struct registry_member *members,
-                          size_t count, const char *client, registry_check_store check_store);
-bool registry_create(struct registry *registry, const struct schema *schema, const char *client,
+                          size_t count, registry_check_store check_store);
+bool registry_create(struct registry *registry, const struct schema *schema,
                      registry_check_store check_store, const uint8_t *metadata, size_t metadata_size);
 #endif

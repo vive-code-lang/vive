@@ -52,11 +52,11 @@ struct collection_scan {
 };
 
 // Advance until every eligible status stream has a head or the journal ends.
-static bool fill_heads(struct backend *child, bool inclusive, struct collection_scan *scan) {
+static bool fill_heads(struct canonical_session *session, bool inclusive, struct collection_scan *scan) {
     while (!scan->exhausted && (!scan->heads[0] || (inclusive && !scan->heads[1]))) {
         struct frame *page = &scan->page;
         if (scan->offset == page->size) {
-            if (!rest_backend_exchange(child, scan->request, sizeof(scan->request), page) || page->size < 10 ||
+            if (!rest_exchange(session, scan->request, sizeof(scan->request), page) || page->size < 10 ||
                 page->data[0] || page->data[1] || (page->size - 10) % 40) return false;
             if (page->size == 10) {
                 scan->exhausted = true;
@@ -68,7 +68,7 @@ static bool fill_heads(struct backend *child, bool inclusive, struct collection_
         const uint8_t *doc = page->data + scan->offset;
         scan->offset += 40;
         struct frame view;
-        if (!rest_current_view(child, doc, inclusive, &view)) return false;
+        if (!rest_current_view(session, doc, inclusive, &view)) return false;
         if (view.size == 2) continue;
         struct collection_row *row = malloc(sizeof(*row));
         if (!row) return false;
@@ -82,14 +82,14 @@ static bool fill_heads(struct backend *child, bool inclusive, struct collection_
     return true;
 }
 
-static bool write_scan(FILE *out, struct backend *child, const struct point_plan *root, uint64_t action) {
+static bool write_scan(FILE *out, struct canonical_session *session, const struct point_plan *root, uint64_t action) {
     struct collection_scan scan = {.request = {10, 1, 36}};
     scan.tails[0] = &scan.heads[0];
     scan.tails[1] = &scan.heads[1];
     uint64_t consumed = 0;
     bool ok = true, first = true;
     while (ok && action != VIVE_WINDOW_STOP) {
-        ok = fill_heads(child, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &scan);
+        ok = fill_heads(session, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &scan);
         if (!ok || (!scan.heads[0] && !scan.heads[1])) break;
         uint64_t selected;
         ok = vive_graphql_point_scan_stream(scan.heads[0] ? scan.heads[0]->doc : NULL, scan.heads[0] ? 40 : 0,
@@ -121,9 +121,9 @@ static bool write_point(FILE *out, struct application *app, const struct point_p
     bool scan = root->flags & VIVE_POINT_ROOT_SCAN;
     if (action == VIVE_WINDOW_STOP || (!scan && action == VIVE_WINDOW_SKIP)) return true;
     if (app->registry.fd >= 0 && !rest_activate_collection(app, root->collection)) return false;
-    if (scan) return write_scan(out, &app->child, root, action);
+    if (scan) return write_scan(out, app->session, root, action);
     struct frame view;
-    if (!rest_current_view(&app->child, root->doc, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &view))
+    if (!rest_current_view(app->session, root->doc, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &view))
         return false;
     return view.size == 2 || write_row(out, root, root->doc, &view);
 }

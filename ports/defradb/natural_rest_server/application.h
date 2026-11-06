@@ -2,20 +2,15 @@
 #ifndef VIVE_DEFRADB_REST_APPLICATION_H
 #define VIVE_DEFRADB_REST_APPLICATION_H
 #include "registry.h"
+#include "../bootstrap_typed_client/canonical_session.h"
 #include <stdio.h>
 #include <sys/types.h>
-
-struct backend {
-    pid_t pid;
-    FILE *input, *output;
-};
 
 struct application {
     struct registry registry;
     struct collection fixed;
-    struct backend child;
+    struct canonical_session *session;
     const struct collection *active;
-    const char *client;
 };
 
 enum { RESPONSE_HEADER_ROOM = 127 };
@@ -30,8 +25,8 @@ struct frame {
     size_t size;
 };
 
-bool rest_backend_exchange(struct backend *, const uint8_t *, size_t, struct frame *);
-bool rest_current_view(struct backend *, const uint8_t *, bool, struct frame *);
+bool rest_exchange(struct canonical_session *, const uint8_t *, size_t, struct frame *);
+bool rest_current_view(struct canonical_session *, const uint8_t *, bool, struct frame *);
 bool rest_activate_collection(struct application *, const struct collection *);
 bool rest_graphql_request(struct application *, const uint8_t *, size_t, struct reply *);
 #endif

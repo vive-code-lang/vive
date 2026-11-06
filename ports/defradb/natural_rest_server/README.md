@@ -7,8 +7,7 @@ work=$(mktemp -d)
 (cd core && lake build nativeC)
 ports/defradb/natural_rest_server/build.sh "$PWD/core" "$work/build"
 mkdir "$work/database"
-"$work/build/natural-rest-server" --directory "$work/database" \
-  "$work/build/client/typed-client" 0
+"$work/build/natural-rest-server" --directory "$work/database" 0
 ```
 
 The service prints its loopback address. In a second shell, replace `PORT` below with the printed port and use the stock Go `defradb` client to register one collection and write a document. John’s returned DocID is stable for this schema and these values.
@@ -44,6 +43,8 @@ users_id=bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq
 doccli collection describe --collection-id "$users_id"
 doccli collection describe --version-id "$users_id"
 ```
+
+The HTTP adapter keeps the checked canonical session in process. A valid PATCH sends one mutation and waits for its durable result. The session distinguishes an applied update, a missing document and a tombstone. The framed typed client uses the same checked transition and maps tombstones to its existing wire status.
 
 ## Request scope
 
