@@ -78,7 +78,7 @@ structure Native.Callable where
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
 def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) : Result Native.Callable := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
   let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
@@ -89,7 +89,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
-  let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue
+  let wrapper ← Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
@@ -101,13 +101,13 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) : Result C.Export := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) : Result C.Export := do
   checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
-  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options
+  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
   let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
@@ -126,11 +126,11 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) : Result (String → String → C.Placement → Result C.Export) := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
-    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options
+    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol)
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

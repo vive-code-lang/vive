@@ -434,10 +434,15 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
     return true;
 }
 
-static inline void vv_owner_drop(vv_owner *owner) {
+static inline void vv_owner_receipt(vv_owner *owner) {
 #ifdef VV_OBSERVE_OWNERS
     if (owner->issued) vive_record_receipt(owner->bank, owner->epoch);
 #endif
+    (void)owner;
+}
+
+static inline void vv_owner_drop(vv_owner *owner) {
+    vv_owner_receipt(owner);
     VV_FREE(owner->data);
     owner->data = NULL;
     owner->len = 0;
@@ -693,6 +698,33 @@ typedef struct vv_slots {
     unsigned char *used;
     size_t len, cap;
 } vv_slots;
+
+/* A zero-initialized handle carries one checked slot store between calls.
+   The binding owns its resident layout and finalizer. */
+typedef struct {
+    vv_slots slots;
+    void (*drop)(vv_slots *);
+    bool failed;
+} vv_slot_state;
+
+static inline bool vv_slot_state_bind(vv_slot_state *state, void (*drop)(vv_slots *)) {
+    if (!state || state->failed || (state->drop && state->drop != drop)) return false;
+    state->drop = drop;
+    return true;
+}
+
+static inline bool vv_slot_state_result(vv_slot_state *state, int status) {
+    if (status < 0) {
+        /* Fault unwinding has already dropped every live argument. */
+        *state = (vv_slot_state){.failed = true};
+    }
+    return status == 1;
+}
+
+static inline void vv_slot_state_dispose(vv_slot_state *state) {
+    if (state->drop) state->drop(&state->slots);
+    *state = (vv_slot_state){0};
+}
 
 /* Only the flags need initialization. The element array comes first so it
    keeps the allocator's alignment; the byte flags need no extra padding. */
