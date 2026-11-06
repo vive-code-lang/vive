@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import sys
 
 from surface.tools import focused_delivery as delivery
 
@@ -21,8 +22,8 @@ SNAPSHOT = 'snapshot.json'
 MAX_OBJECTS = 128
 MAX_BYTES = 1048576
 MAX_SNAPSHOT = 4*((MAX_BYTES+2)//3) + MAX_OBJECTS*128 + 512
-READ_FLAGS = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
-DIRECTORY_FLAGS = READ_FLAGS | os.O_DIRECTORY
+READ_FLAGS = (os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK) if sys.platform == 'linux' else None
+DIRECTORY_FLAGS = (READ_FLAGS | os.O_DIRECTORY) if sys.platform == 'linux' else None
 
 
 def _need(value, reason='store-write'):
@@ -128,6 +129,7 @@ class FileStore:
         self.durability_status = 'not-confirmed'
         self.cleanup_error = None
         try:
+            _need(sys.platform == 'linux')
             self._path = Path(directory).absolute()
             _need(type(create) is bool and self._path.resolve() == self._path)
             if create:

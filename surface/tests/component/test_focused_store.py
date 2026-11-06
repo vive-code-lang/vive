@@ -34,6 +34,7 @@ def fixture(name='A01'):
     return d.prepare(body['request'], body['reply'], wire, body['presenter']), wire, receipt, focus
 
 
+@unittest.skipUnless(sys.platform == 'linux', 'FileStore requires the qualified Linux filesystem profile')
 class FocusedStore(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='vive-focused-store-')
@@ -319,6 +320,16 @@ class FocusedStore(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(d.DeliveryUnavailable):
                 FileStore(self.path, create=True, **options)
             self.assertFalse(self.path.exists())
+
+
+class StorePlatform(unittest.TestCase):
+    def test_unsupported_platform_refuses_before_creating_a_directory(self):
+        with tempfile.TemporaryDirectory(prefix='vive-store-platform-') as parent:
+            path = Path(parent) / 'new-store'
+            with patch('sys.platform', 'vive-control-unsupported'):
+                with self.assertRaises(d.DeliveryUnavailable):
+                    FileStore(path, create=True)
+            self.assertFalse(path.exists())
 
 
 if __name__ == '__main__':

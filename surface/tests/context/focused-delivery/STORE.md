@@ -6,6 +6,12 @@ command, Source grammar, compiler default or edit authority. Its first independe
 component qualification is pending at introduction; the tests use the previously
 frozen four W/R/F triples and filesystem failures, not generated compiler outputs.
 
+The qualified filesystem profile is Linux. Other platforms may import this
+module, but FileStore admission refuses before creating a directory or using
+Linux flags. Linux filesystem controls are explicitly scoped to Linux; a separate
+unsupported-platform control checks the early refusal. This is not a macOS or
+Windows filesystem qualification.
+
 Use `FileStore(new_path, create=True)` to initialize a new owned directory, and
 `FileStore(path)` to reopen one. Both support `with`/`close()`, the same staged
 transaction interface as `focused_delivery.MemoryStore`, and committed exact-byte
