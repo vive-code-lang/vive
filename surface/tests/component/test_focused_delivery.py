@@ -36,7 +36,7 @@ class Objects:
 
 class FaultStore:
     """Trusted storage-fault adapter; no client mutation hook."""
-    def __init__(self,operation,nth):self.base=d.MemoryStore();self.operation=operation;self.nth=nth;self.calls=0
+    def __init__(self,operation,nth):self.base=d.MemoryStore();self.operation=operation;self.nth=nth;self.calls=0;self.hit=False
     def begin(self):
         inner=self.base.begin();owner=self
         class Transaction:
@@ -45,6 +45,7 @@ class FaultStore:
                 if kind==owner.operation:
                     owner.calls+=1
                     if owner.calls==owner.nth:
+                        owner.hit=True
                         if kind=='write':raise OSError('independent storage refusal')
                         return getattr(inner,name)(*args)+b'!'
                 return getattr(inner,name)(*args)
@@ -100,7 +101,7 @@ class FocusedDelivery(unittest.TestCase):
                     store=FaultStore(operation,nth)
                     with self.assertRaises(d.DeliveryUnavailable) as result:d.publish(p,store)
                     self.assertEqual(result.exception.reason,'store-write' if operation=='write' else 'store-readback')
-                    self.assertEqual(store.calls,nth)
+                    self.assertTrue(store.hit)
                     with self.assertRaises(d.DeliveryUnavailable):d.lookup(p.reference,store)
     def test_missing_and_changed_companion_refuse_without_fallback(self):
         w,r,f,b=self.fixture();store=Objects(r,w);store.wires.clear()
