@@ -363,5 +363,14 @@
       "source_revision": "e3ae37a986a810451be732212f9b2dc0b460d57c",
       "source_revision_scope": "Two interpreter modes of the same preregistered44-observation component screen; historical input observations restore separately via installed-refresh."
     }
+  ],
+  "core-rust-bindings": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-rust-bindings-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-rust-bindings",
+      "bytes": 147993,
+      "source_revision": "ecc7f8a2213162ea53d84553595a6bb1568e8e24"
+    }
   ]
 }
