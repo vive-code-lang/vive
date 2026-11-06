@@ -141,6 +141,32 @@ one approved 37,839,408-byte native input and the shared 2.0 GiB Core Lake cache
 retained for imminent work; no Cargo or Rust outputs were created. Continue #307
 with the remaining combined controls, then explicit opt-in interface design.
 
+The [bounded follow-up](../docs/research/results/surface-custody-context/combined-controls-summary.json)
+now qualifies seven combined causes at `4728a1571`: 15 captured workers and one
+ordinary-import control per normal/optimized mode. These include actual final
+Core65 and actual collector exhaustion after A01 was observed. Every positive
+checks literal facts and the whole descriptor; failures return no partial state.
+The current checkout's Source reader at `f9a350ab1` fixes four reproduced FIFO
+hangs. All 1,788 Surface Python tests and 68 optimized module tests pass,
+including the nine frozen IO cases. The intentional mocked Git timeout message
+in the passing full-suite log is separately identified.
+
+Two assets standard-restore 645 members/13,107,386 bytes and exact modes.
+Downloaded **offline** readers pass in both modes and reject eight corrupted
+receipts each. This is not relocated worker execution or native replay: fault
+variants retain original scratch paths. Original metadata/harness mistakes stay
+separate from corrected runs. Verified cleanup reclaims 47,644,672 allocated
+task-file bytes; no Cargo outputs were created.
+
+Next explicitly approve a new captured compiler containing the Source IO fix;
+the frozen `80f26bfb8`/`eff28c083` installation remains unchanged. Coordinate the
+narrow Surface spec availability note with Native Bindings' current shared-spec
+window. Qualify lossless compact facts while retaining exact Binding identities,
+all dependencies and an expanded fallback, then the opt-in context interface.
+B06, broader profile permutations, public basis/edit authority, independently
+expected Source → Core → Reference/native edits and whole-agent costs remain
+open. A smaller transport is a design input, not a measured minimum 2x win.
+
 ## Current: bounded count and failure scopes qualify
 
 The R2 development frontend composes existing `using keep`/`replace` scopes with

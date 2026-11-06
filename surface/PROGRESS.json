@@ -49,7 +49,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify captured compiler/query provenance for selected context, preserving public defaults and independent full-flow edit/cost gates.",
+  "next_milestone": "Approve the updated captured compiler and qualify lossless selected-facts presentation before opt-in context and independent edited-client/cost gates.",
   "milestones": [
     {
       "id": "S0",
@@ -541,8 +541,8 @@
     }
   },
   "active_work": {
-    "status": "bounded-captured-Source-bridge-qualified-next-combined-controls",
-    "summary": "Frozen 38-member bridge now qualifies real provider plus complete normal Source checking and exact internal facts. Per normal/-O: 45 basic requests/22 real positives, 16 fault variants/32 workers, two framing workers and 144 saved-reply receiver corruptions pass; 72 focused groups pass. Corrected release assets standard-restore all 2,031 members/25,457,375 bytes/modes and replay 45 requests per mode. B06 and remaining combined B10/11/12, public basis/edit and whole-agent costs stay open.",
+    "status": "combined-controls-and-Source-IO-qualified-next-installed-profile-and-presentation",
+    "summary": "At4728, seven bounded combined causes pass15 captured workers plus one ordinary-import sentinel per normal/-O; every positive has literal facts/full descriptor, failures suppress partial state. Current checkout Source reader f9a fixes four reproduced FIFO hangs;1788 full normal and68 optimized module tests pass including nine IO subcases. Both release assets standard-restore645members/13107386bytes/modes; offline downloaded readers detect eight corruptions per mode. Frozen80f26/eff28 installation is unchanged, B06/public basis/edit/full costs remain open.",
     "paths": [
       "surface/compiler/authored_sites.py",
       "surface/compiler/custody_facts.py",
@@ -554,13 +554,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze independent remaining combined B10 collection-failure, B11 checkout-isolation and B12 approval/session/profile controls; preserve bounded unsupported B06 rather than broadening admission.",
-      "Design explicit opt-in context/facts presentation and basis only after remaining installation/selection/race/budget checks. Coordinate query/ABI handoff with Native Bindings; preserve public defaults/revisions.",
-      "Qualify independently expected actual edits through Surface → Core → Reference/native before edit authority, then measure full failure-inclusive tasks against equally focused Core and full-source controls. Minimum 2x remains open; compact receipt retrieval and explicit lossless ordinary-exit mapping are unimplemented leads."
+      "Approve a deliberately new installed compiler with the f9a Source reader; preserve frozen80f26/eff28 identities and original receipts. Coordinate the narrow Surface spec availability note with Native Bindings before the shared editorial window.",
+      "Freeze and qualify a lossless selected-facts format that factors repeated function/Binding identities, retains full dependency and trust information, and keeps an expanded fallback. Charge schema/teaching/retrieval/failures; no transport-size screen is the minimum2x gate.",
+      "Add explicit opt-in context only after its profile/presentation/freshness/budget gates. Preserve ordinary replies and Source/provider edit revisions; independently expected Surface\u2192Core\u2192Reference/native edits precede any new edit precondition.",
+      "Measure full failure-inclusive agent tasks against equally focused Core/full-source controls. Preserve unsupported B06, SSH/broader resource gates, explicit lossless ordinary-exit mapping and old negative cost results. Continue improving beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5cbaaf28be0fd2c35e92ddbd232acc4089baf423",
+    "published_checkpoint": "e53031890cf3d1091eb92e395b5bd0a898a0a84b",
     "reader_validation": {
       "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
       "paired_spec_layouts": 16,
@@ -825,6 +826,22 @@
         "local_links_checked": 97853,
         "scope": "Static paths and selected contrast; no new browser or complete accessibility audit"
       }
+    },
+    "prepared_checkpoint": "b3528332899fa33a11f1a59aa4f09660aba71bce",
+    "combined_followup": {
+      "source_revision": "4728a157172b036f54ca895b01f5e799dbc8b674",
+      "summary": "docs/research/results/surface-custody-context/combined-controls-summary.json",
+      "causes_per_mode": 7,
+      "captured_workers_per_mode": 15,
+      "ordinary_import_controls_per_mode": 1,
+      "downloaded_receipt_corruptions_per_mode": 8,
+      "relocated_execution": "not-run; offline reader only",
+      "Source_IO_revision": "f9a350ab1e610b29d0e1f2b9836c485315d3cc37",
+      "full_normal_tests": 1788,
+      "optimized_module_tests": 68,
+      "IO_subcases": 9,
+      "new_installed_profile": "not-yet-qualified",
+      "public_basis": "unimplemented"
     }
   },
   "history": {

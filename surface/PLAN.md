@@ -99,6 +99,14 @@ tool is a separate candidate from a mutable development checkout, not a hidden
 weakening of the same dependency claim. Preserve existing default replies and
 revision definitions; edited-client Core/Reference/native gates precede costs.
 
+The [combined follow-up](../docs/research/results/surface-custody-context/combined-controls-summary.json)
+passes seven bounded installation/failure causes and the current checkout's
+Source file availability fix. The old captured compiler remains explicitly old.
+Next approve the updated installed source and qualify lossless focused-facts
+presentation, factoring repeated identities while preserving all dependencies
+and expanded fallback. Public context, edited-program behavior and complete
+task costs retain separate gates; compact transport alone establishes no 2x win.
+
 The explicit ordinary-exit mapper remains a separate experiment. Preserve Open,
 Read, Cleanup and Both, error zero, consumption before a later mapper trap,
 complete parsed-graph checking and equally factored Core controls. Freeze its

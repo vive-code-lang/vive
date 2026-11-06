@@ -73,9 +73,21 @@ The [bounded captured Source bridge](results/surface-custody-context/captured-br
 now qualifies the 38-member installation with actual provider queries, complete
 normal Source checking, exact internal facts and final suppression under the
 retained finite faults. Full independent descriptor comparison, actual framing
-overflow and standard-restored replay pass in both Python modes. B06 and remaining
-combined collection/checkout/session controls remain open. This installation has
-no public facts basis or edit authority.
+overflow and standard-restored replay pass in both Python modes. The
+[separate combined follow-up](results/surface-custody-context/combined-controls-summary.json)
+adds actual final Core65, late walk-budget exhaustion, closed-session refusal,
+installed-A/changed-checkout-B isolation and consumer approval controls. Its
+downloaded receipt-reader audit is offline, with no relocated worker execution.
+B06 and unqualified broader permutations retain their limits. This installation
+has no public facts basis or edit authority.
+
+The current checkout now checks Source files through opened regular descriptors,
+avoiding the four reproduced local FIFO hangs. A new captured compiler must
+explicitly approve that object: the qualified historical installation does not
+inherit mutable checkout fixes. Regular-file IO and name resolution still have
+no hard global deadline. Next qualify lossless presentation factoring repeated
+identity records without omitting dependencies; count teaching, receipt retrieval
+and failed work before claiming agent savings.
 
 Freeze the chosen profile and exact dependency inventory first. Test stale helper
 and provider bodies, equal-byte retargets, query replacement, compiler loading,
