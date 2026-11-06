@@ -4,6 +4,7 @@ The compiler inputs are explicit published Git objects, not discovered imports.
 The provider declaration input remains synthetic; no Core/native process runs.
 """
 import base64
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -61,6 +62,18 @@ class CapturedChecker(WorkerFixture):
                     name_span=row['span'], name=row['name'], type=row['type'],
                     mode='edit' if row.get('role')=='edit-input' else None)
 
+    def selected_site(self, name):
+        row = ORACLE['selections'][name]; function = ORACLE['functions'][row['function']]
+        # Literal authored statement forms, independent of the returned model.
+        kinds = {'open-err':'return', 'open-ok':'bind', 'count-preheader':'for',
+                 'shadow-continue':'continue', 'read-err-retained':'match',
+                 'read-ok-retained':'assign', 'close-ok-consumed':'return',
+                 'close-err-consumed':'return', 'idle-preheader':'for',
+                 'idle-while-continue':'continue', 'idle-return':'return', 'relay-return':'return'}
+        return dict(function=dict(file=str(self.path), ordinal=function['ordinal'],
+                    name_span=function['name_span'], name=row['function']),
+                    ordinal=row['statement'], head_span=row['head_span'], kind=kinds[name])
+
     def facts(self, name):
         reply = self.invoke(self.profile, self.bundle, request=self.request(name))
         self.assertEqual(reply['status'], 'ok', reply)
@@ -72,6 +85,7 @@ class CapturedChecker(WorkerFixture):
         self.assertEqual(facts['core_admission'], 'not-run')
         self.assertNotIn('custody_basis', facts)
         self.assertEqual(reply['configured_members'], 35)
+        self.assertEqual(facts['site'], self.selected_site(name))
         return facts
 
     def test_all_eleven_frozen_entry_states_through_actual_captured_checker(self):
@@ -86,8 +100,11 @@ class CapturedChecker(WorkerFixture):
                 else:
                     loop = ORACLE['loops'][case['loop']]
                     self.assertEqual(facts['loop']['kind'], loop['kind'])
-                    self.assertEqual(facts['loop']['site']['ordinal'], loop['statement'])
-                    self.assertEqual(facts['loop']['site']['head_span'], loop['head_span'])
+                    function = ORACLE['functions'][loop['function']]
+                    self.assertEqual(facts['loop']['site'], dict(
+                        function=dict(file=str(self.path), ordinal=function['ordinal'],
+                                      name_span=function['name_span'], name=loop['function']),
+                        ordinal=loop['statement'], head_span=loop['head_span'], kind=loop['kind']))
                     self.assertEqual(facts['loop']['entry_requires'],
                                      [self.binding(k) for k in loop['entry_requires']])
                 for name, label in case.get('name_resolution', {}).items():
@@ -127,6 +144,29 @@ class CapturedChecker(WorkerFixture):
         profile['members'] = [r for r in profile['members'] if r['module']!='surface.compiler.ownership']
         bundle['members'] = [r for r in bundle['members'] if r['module']!='surface.compiler.ownership']
         self.unavailable(profile, bundle, 'undeclared-import', request=self.request())
+
+    def test_wrong_selected_identity_is_detected_with_unchanged_owner_facts(self):
+        baseline = self.facts('close-ok-consumed')
+        profile, bundle = deepcopy((self.profile, self.bundle))
+        name = 'surface.compiler.custody_facts'
+        row = next(r for r in bundle['members'] if r['module']==name)
+        source = base64.b64decode(row['source_b64'])
+        self.assertEqual(source.count(b'    return result\n'), 1)
+        source = source.replace(b'    return result\n',
+            b"    result['site']['ordinal'] += 1\n    return result\n")
+        row['source_b64'] = base64.b64encode(source).decode()
+        next(r for r in profile['members'] if r['module']==name)['blob'] = blob(source)
+        # This is a deliberately different approved fault installation. Its
+        # custody facts still match; the independent full selected site must not.
+        reply = self.invoke(profile, bundle, request=self.request('close-ok-consumed'))
+        self.assertEqual(reply['status'], 'ok')
+        self.assertEqual(reply['result']['status'], 'collected-internal-source-only')
+        faulted = reply['result']['facts']
+        self.assertEqual({k:v for k,v in faulted.items() if k!='site'},
+                         {k:v for k,v in baseline.items() if k!='site'})
+        self.assertEqual(faulted['site']['ordinal'], baseline['site']['ordinal']+1)
+        with self.assertRaises(AssertionError):
+            self.assertEqual(faulted['site'], self.selected_site('close-ok-consumed'))
 
     def test_collector_budgets_keep_unavailable_distinct_from_empty_facts(self):
         for name, limits in [('shadow-continue',dict(max_bindings=1)), ('open-ok',dict(max_walk_entries=0))]:

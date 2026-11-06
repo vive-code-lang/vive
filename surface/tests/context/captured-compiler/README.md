@@ -114,3 +114,11 @@ edited-client integration are still separate gates.
 .venv/bin/python -m unittest surface.tests.component.test_captured_checker -v
 .venv/bin/python -O -m unittest surface.tests.component.test_captured_checker -v
 ```
+
+A later independent review strengthens this receiver to six groups: compare the
+entire selected site and loop-site identity, not only custody state. Root injected
+an ordinal-only fault that left every owner fact unchanged. The original five
+groups passed; the strengthened receiver detects all eleven wrong sites. The
+additive control first verifies a successful collection with unchanged non-site
+facts, so a loader/checking failure cannot masquerade as fault detection.
+The published `ba30bab3c` evidence remains the original five-group result.
