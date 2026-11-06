@@ -122,3 +122,19 @@ before this reader's first execution. Qualify exact complete copies before each
 single mutation. Reader qualification and downloaded-byte verification remain
 separate from runtime execution; none establishes cryptographic provenance,
 static parity, edit/facts authority or whole-agent savings.
+
+`audit_controls.py` executes the thirteen declared faults on fresh copies of the
+completed normal-producer corpus. Normal and optimized readers run serially:
+26 unchanged-copy positives immediately precede 26 single semantic mutations.
+Exact refusal predicates are selected from reader source before execution;
+timeouts, import errors and unrelated crashes do not qualify. Complete changed
+bytes are retained as lossless compressed witnesses. Only completed, validated
+owned copies are retired; the original corpus and actual executables are untouched.
+
+```sh
+.venv/bin/python -B surface/tests/context/focused-edits/audit_controls.py \
+  --source-revision FULL_CLEAN_CONTROLS_REVISION \
+  --artifacts /absolute/completed/normal/run \
+  --origin-root /original/absolute/checkout \
+  --output .local/object-model-research/focused-edited-audit-controls-01
+```
