@@ -42,7 +42,10 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
   let mut edges := []
   for proc in p.procs do
     let d := proc.decl
-    if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
+    if let some (.linked worker) := d.nativeLeaf then
+      if !workers && worker.mayFault then direct := d.name :: direct
+      if workers && !worker.workerSafe then direct := d.name :: direct
+    else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
     if let some bindings := p.methods.lookup d.name then
       if !bindings.hasDefault && bindings.targets.isEmpty then openMethods := d.name :: openMethods
       for (_, target) in bindings.targets do edges := (d.name, target) :: edges

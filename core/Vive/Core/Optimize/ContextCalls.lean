@@ -3,6 +3,7 @@ import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
 import Vive.Core.Optimize.Loops.Pricing
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Parallel.Site
 
 namespace Vive.Core.ContextCalls
 
@@ -48,14 +49,21 @@ private def formals (p q : CheckedProc) (pc : Nat) (actuals : List Nat) : Argume
 
 private def groups (g : Checked) (root : String) : Std.HashMap String (List Group) := Id.run do
   let byName := g.proceduresByName
+  let parallel := Std.HashSet.ofList ((g.procs.filter Parallel.hasGate).map (·.decl.name))
   let mut index : Std.HashMap String (List Group) := {}
   for p in g.procs do
+    -- Both dispatch outcomes must keep the same right-hand worker. Its
+    -- ordinary callers can still select their own specialized workers.
+    let arms := (Parallel.gates p).foldlM (m := Option) (init := ({} : Std.HashSet Nat)) fun pcs gate => do
+      let site ← (Parallel.site p gate).toOption
+      return ((pcs.insert site.leftPC).insert site.rightYes).insert site.rightNo
     for h : pc in [:p.code.size] do
       let .step (.call name types args windows) .. := p.code[pc] | continue
       if name == root then continue
       let some q := byName[name]? | continue
-      unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold do continue
-      let args := if types.isEmpty && windows.isEmpty then formals p q pc args else []
+      unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold && !parallel.contains name do continue
+      let ordinary := arms.any (!·.contains pc)
+      let args := if ordinary && types.isEmpty && windows.isEmpty then formals p q pc args else []
       let site := Site.mk p.decl.name pc
       let entries := index.getD name []
       let seen := entries.find? (·.arguments == args)
@@ -78,8 +86,7 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
     can specialize in place. Several contexts share one callee-wide allowance
     for additional instructions. Opaque calls retain the general body. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
-  if g.procs.length < 2 || g.procs.any (fun p => p.code.any fun i => i matches .step .joinStart ..) then
-    return ⟨g,{}⟩
+  if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := groups g root
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String CheckedProc := {}

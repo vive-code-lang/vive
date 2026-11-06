@@ -137,6 +137,9 @@ end Foreign
 
 def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
   for leaf in p.procs do
+    if let some (.linked w) := leaf.decl.nativeLeaf then
+      if let some missing := w.grants.find? (!trusted.contains ·) then
+        throw s!"linked procedure '{leaf.decl.name}' requires host grant '{missing}'"
     if leaf.decl.nativeLeaf matches some (.assembly _) then
       unless trusted.contains ("asm:" ++ leaf.decl.origin) do
         throw s!"assembly leaf '{leaf.decl.name}' requires --trust-asm-module for '{leaf.decl.origin}'"

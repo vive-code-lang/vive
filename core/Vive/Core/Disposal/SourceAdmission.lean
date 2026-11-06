@@ -12,28 +12,13 @@ def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
     else safe = raw ∧ visits = instances) ∧
     Disposal.Admitted safe visits
 
-private theorem intern_methods (p : Checked) : (ByteLiterals.intern p).methods = p.methods := by
-  unfold ByteLiterals.intern
-  split <;> rfl
-
 /-- A source accepted by the ordinary checker has an actual disposal and parallel safety image. -/
 theorem checked_safety_image {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
     ∃ safe visits, SafetyImage checked safe visits := by
   unfold check withChecked withCheckedBindings at accepted
-  obtain ⟨sources,_,h⟩ := Result.bind_ok accepted
-  obtain ⟨⟨expanded,workers,authored,residents⟩,_,h⟩ := Result.bind_ok h
-  obtain ⟨scope,_,h⟩ := Result.bind_ok h
-  obtain ⟨residentEdits,_,h⟩ := Result.bind_ok h
-  obtain ⟨bodies,_,h⟩ := Result.bind_ok h
-  obtain ⟨records,_,h⟩ := Result.bind_ok h
-  obtain ⟨sourceMethods,_,h⟩ := Result.bind_ok h
-  cases authored <;> obtain ⟨methods,_,h⟩ := Result.bind_ok h
-  all_goals
-    obtain ⟨withoutErr,_,h⟩ := Result.bind_ok h
-    obtain ⟨procs,_,h⟩ := Result.bind_ok h
-    generalize ready : ByteLiterals.intern ({ records, procs, methods, residentEdits } : Checked) = raw at h
-    have aligned : raw.methods = methods := by rw [← ready,intern_methods]
-    cases use : methods.any (·.2.hasDefault) with
+  obtain ⟨unit,_,h⟩ := Result.bind_ok accepted
+  generalize ready : unit.checked = raw at h
+  cases use : raw.methods.any (·.2.hasDefault) with
     | false =>
       simp only [use,Bool.false_eq_true,if_false,pure_bind] at h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
@@ -44,7 +29,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
-      exact ⟨raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],⟨rows,disposed⟩⟩
+      exact ⟨raw,instances,unit.sources,instances,enumerated,by simp [use],⟨rows,disposed⟩⟩
     | true =>
       simp only [use,if_true,pure_bind] at h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
@@ -57,7 +42,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨_,_,returned⟩ := Result.bind_ok h
       have output : raw = checked := Except.ok.inj returned
       subst checked
-      exact ⟨safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,⟨rows,disposed⟩⟩
+      exact ⟨safe,visits,unit.sources,instances,enumerated,by simpa [use] using Exists.intro origins prepared,⟨rows,disposed⟩⟩
 
 /-- With a method default, the ordinary source checker used the concrete prepared graph. -/
 theorem checked_prepared_image {program : Program} {checked : Checked}

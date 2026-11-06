@@ -28,6 +28,8 @@ A helper can borrow a read-only word span from an owner. Indices are relative to
 
 Libraries can define opaque resources that must be explicitly consumed or transferred. The checker follows that obligation through aggregates, generic calls and fault cleanup. The transaction example keeps a submission pending when a reply is uncertain or belongs to a different instance. [Resource rules and example](std/resource.md)
 
+Use `./vive package` from the repository root to check and link independently built libraries. The package guide includes two clients and a source-free binary handoff. [Core packages](design/packages.md)
+
 ## Try it
 
 Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.

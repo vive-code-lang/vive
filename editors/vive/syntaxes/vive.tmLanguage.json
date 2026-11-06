@@ -1,0 +1,125 @@
+{
+  "name": "vive",
+  "scopeName": "source.vive",
+  "fileTypes": ["vive"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#procedure" },
+    { "include": "#core-header" },
+    {
+      "match": "\\b(module|import)\\s+((?:[A-Za-z0-9_.-]|/(?![/*]))+)",
+      "captures": {
+        "1": { "name": "keyword.control.import.vive" },
+        "2": { "name": "entity.name.namespace.vive" }
+      }
+    },
+    {
+      "match": "\\b(domain|type|record|resource|sum|variant|interface|frame|opaque)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "storage.type.vive" },
+        "2": { "name": "entity.name.type.vive" }
+      }
+    },
+    {
+      "match": "\\b(const)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "storage.type.vive" },
+        "2": { "name": "entity.name.constant.vive" }
+      }
+    },
+    {
+      "match": "\\b(fn|pub)\\s+([A-Za-z_]\\w*)(?=\\s*\\()",
+      "captures": {
+        "1": { "name": "storage.modifier.vive" },
+        "2": { "name": "entity.name.function.vive" }
+      }
+    },
+    { "match": "\\b(?:if|else|for|in|while|match|return|scope|break|continue|using|spawn|await|parallel)\\b", "name": "keyword.control.vive" },
+    { "match": "\\b(?:pub|fn|let|var|private|as|view|edit|take|unsafe|core|host|impl|mobile|sealed|derive|bind|layouts|bytefields)\\b", "name": "storage.modifier.vive" },
+    { "match": "\\b(?:true|false)\\b", "name": "constant.language.boolean.vive" },
+    { "match": "\\b(?:Ok|Err)\\b", "name": "constant.language.vive" },
+    { "include": "#values" },
+    { "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()", "name": "entity.name.function.vive" },
+    { "match": "\\b[A-Z]\\w*\\b", "name": "entity.name.type.vive" },
+    { "match": "^\\s*end\\b", "name": "keyword.control.vive" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.number-sign.vive", "match": "#.*$" },
+        { "name": "comment.line.double-slash.vive", "match": "//.*$" },
+        { "name": "comment.block.vive", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "procedure": {
+      "name": "meta.procedure.vive",
+      "begin": "^\\s*(?:(private|policy)\\s+)?(?:(asm)\\s+)?(proc)\\s+([A-Za-z_][\\w-]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.vive" },
+        "2": { "name": "storage.modifier.vive" },
+        "3": { "name": "storage.type.function.vive" },
+        "4": { "name": "entity.name.function.vive" }
+      },
+      "end": "^\\s*(end)(?=\\s|#|$)",
+      "endCaptures": { "1": { "name": "keyword.control.vive" } },
+      "patterns": [
+        { "match": "^\\s*(\\|).*$", "name": "meta.embedded.line.assembly.vive", "captures": { "1": { "name": "punctuation.section.embedded.vive" } } },
+        {
+          "match": "^\\s*(?:([A-Za-z_][\\w-]*)(:)(?=\\s|$)\\s*)?(?:(call|tail)\\s+([A-Za-z_][\\w.-]*)|(return|jump|match|fork|parallel|fault|locals)\\b|([A-Za-z_][\\w.-]*))(?=<|\\s|#|$)",
+          "captures": {
+            "1": { "name": "entity.name.label.vive" },
+            "2": { "name": "punctuation.separator.vive" },
+            "3": { "name": "keyword.control.vive" },
+            "4": { "name": "entity.name.function.vive" },
+            "5": { "name": "keyword.control.vive" },
+            "6": { "name": "support.function.vive" }
+          }
+        },
+        { "match": "^\\s*([A-Za-z_][\\w-]*)(:)(?=\\s|#|$)", "captures": { "1": { "name": "entity.name.label.vive" }, "2": { "name": "punctuation.separator.vive" } } },
+        { "include": "#core-tokens" }
+      ]
+    },
+    "core-header": {
+      "begin": "^\\s*(?:(private)\\s+)?(?:(foreign\\s+trusted\\s+(?:(?:threadsafe|transfer)\\s+)?nounwind(?:\\s+noescape)?)\\s+)?(method|map|table|proc)\\s+([A-Za-z_][\\w-]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.vive" },
+        "2": { "name": "storage.modifier.vive" },
+        "3": { "name": "storage.type.function.vive" },
+        "4": { "name": "entity.name.function.vive" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#core-tokens" }]
+    },
+    "core-tokens": {
+      "patterns": [
+        { "name": "comment.line.number-sign.vive", "match": "#.*$" },
+        { "match": "[@%][A-Za-z_][\\w-]*(?::[A-Za-z_][\\w-]*)?", "name": "variable.language.vive" },
+        { "match": "(?<![\\w-])(?:in|ok|err|else|with|val|cold)(?![\\w-])", "name": "keyword.control.vive" },
+        { "include": "#values" },
+        { "match": "[A-Z][\\w-]*", "name": "entity.name.type.vive" },
+        { "match": "[A-Za-z_][\\w-]*", "name": "variable.other.vive" },
+        { "include": "#operators" }
+      ]
+    },
+    "values": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.vive",
+          "begin": "(?:\\bbe)?\"",
+          "end": "\"|$",
+          "patterns": [{ "match": "\\\\(?:x[0-9A-Fa-f]{2}|[\"\\\\nrt0])", "name": "constant.character.escape.vive" }]
+        },
+        { "match": "\\b(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*)\\b", "name": "constant.numeric.integer.vive" },
+        { "match": "\\b(?:Bool|Result|Unit|bool|i64|word|owner|span|bytes|mutbytes|ref|mutref|slice|mutslice|buffer|slots|vacant|u8|u16|u32|u64|f32|f64)\\b", "name": "storage.type.vive" }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "match": ":=|->|=>|\\.\\.|==|!=|<=|>=|&&|\\|\\||[+*/%<>=!&|?-]", "name": "keyword.operator.vive" },
+        { "match": "[(){}\\[\\]]", "name": "punctuation.section.vive" },
+        { "match": "[.,:;]", "name": "punctuation.separator.vive" }
+      ]
+    }
+  }
+}

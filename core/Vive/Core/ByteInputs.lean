@@ -43,8 +43,11 @@ private def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
   | line :: rest, acc =>
     if localKeeps i line then collect i rest (edges i line ++ acc) else none
 
+private def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
+  input s && (match proc.decl.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)
+
 private def rules (proc : CheckedProc) : Rules :=
-  let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if input s then some i else none
+  let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if inputAt proc s i then some i else none
   if inputs.isEmpty then [] else
     let code := proc.code.toList
     inputs.filterMap fun i => (collect i code []).map (i,·)

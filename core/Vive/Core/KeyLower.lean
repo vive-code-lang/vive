@@ -27,7 +27,7 @@ private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
   | _ => false
 
 private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
-    (keepConcrete : Bool) : Result (Checked × List (ProcInstance × String)) := do
+    (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
   let mut requests := []
   for at_ in all do
     let proc ← p.procedure at_.name
@@ -63,7 +63,8 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     let faulty ← checked.faultingProcs
     for op in readOps do
       if faulty.contains op then throw "borrowed key operation can fault"
-  let used ← checked.reachableInstances entry
+  let extras := otherRoots.filterMap fun n => (named.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
+  let used ← checked.instancesFrom (⟨entry,[]⟩ :: extras)
   let procs ← used.mapM (checked.procedure ·.name)
   let procs := if privateNames.isEmpty then procs else procs.map fun proc =>
     if privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
@@ -89,6 +90,16 @@ def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × L
   let all ← concreteInstances p entry
   if let some graph ← sourceGraph? p all then return (graph, [])
   lowerInstances p entry all false
+
+/-- All native roots in a link share one concrete instantiation and method resolution. -/
+def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
+  let entry :: rest := roots | return ({p with procs := []},[])
+  for name in roots do
+    let d ← p.procedure name
+    unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
+  let all ← p.instancesFrom (roots.map fun n => ⟨n,[]⟩)
+  if let some graph ← sourceGraph? p all then return (graph,[])
+  lowerInstances p entry all false rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/

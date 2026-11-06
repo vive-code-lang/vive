@@ -368,7 +368,7 @@ structure SourceDeclarations where
   byteLayouts : List ByteFields
 
 private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
-    let files ← (← Frontend.Layouts.resolve modules).mapM parseModule
+    let files ← modules.mapM parseModule
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
@@ -408,7 +408,22 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
     return ⟨{ records, procs, bindings }, fields⟩
 
 def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
-  parseLinked modules
+  Frontend.Layouts.resolve modules >>= parseLinked
+
+/-- Providers publish their resolved source vocabulary and frame headers. Their
+    procedure bodies and method bindings have already passed Core admission. -/
+def packageDeclarations (modules imports : List Vive.Source.Module) :
+    Result (SourceDeclarations × List Vive.Source.Module) := do
+  let all ← Frontend.Layouts.resolve (modules ++ imports)
+  let own := all.take modules.length
+  let vocabulary := fun (d : Vive.Source.Declaration) =>
+    ["frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
+  let imported := (all.drop modules.length).map fun m =>
+    {m with declarations := m.declarations.filter vocabulary}
+  let header := fun (d : Vive.Source.Declaration) =>
+    if vocabulary d then some d else if d.procedure.isSome then some {d with body := #[]} else none
+  let headers := own.map fun m => {m with declarations := m.declarations.filterMap header}
+  return (← parseLinked (own ++ imported), headers)
 
 /-- Elaborate a linked source set with its module identities and import edges. -/
 def fromFiles (input : Vive.Source.Files) : Result SourceDeclarations :=

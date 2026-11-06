@@ -1,0 +1,20 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.Optimize.ContextCalls
+
+open Vive Vive.Core
+
+-- An opaque joined arm and an ordinary constant caller share the same
+-- private callee. Only the ordinary site may redirect to the fast body.
+private def source := "private proc select_value in n:word out?:word ok = out err =\n  eq n 1 -> one other\none: set out 11\n  return ok\nother: set out 17\n  return ok\nend\nproc joined in a:word b:word x?:word y?:word ok = x y err =\n  locals l:word r:word\n  parallel select_value a l | select_value b r -> both fail fail fail fail\nboth: set x l\n  set y r\n  return ok\nfail: return err\nend\nproc direct in out?:word ok = out err =\n  locals n:word\n  set n 1\n  call select_value n out ?\n  return ok\nend"
+
+def main : IO Unit := do
+  let checked ← IO.ofExcept (Compiler.fromSource source)
+  let plan := ContextCalls.prepare checked "direct" (InputPlan.analyze checked)
+  unless plan.choices.toList.any (fun (n,c) => n != "select_value" && c.source == "select_value") do
+    throw (IO.userError "ordinary call lost its constant specialization")
+  let joined ← IO.ofExcept (plan.graph.procedure "joined")
+  for pc in Parallel.gates joined do
+    let site ← IO.ofExcept (Parallel.site joined pc)
+    unless site.left.name == "select_value" && site.right.name == "select_value" do
+      throw (IO.userError "joined arms require the general worker")

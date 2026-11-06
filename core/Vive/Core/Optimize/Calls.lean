@@ -17,7 +17,8 @@ private def reachable (p : Checked) (root : String) : Result Checked := do
 private def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
   let mut seeds : SavedSlots.Slots := {}
   for (q,id) in p.procs.zipIdx do
-    if !fresh && q.decl.name == root then
+    let linkedSaves := match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false
+    if linkedSaves || (!fresh && q.decl.name == root) then
       for i in [:q.decl.args.length] do seeds := seeds.insert (id,i)
     for ins in q.code do
       if let .step (.bank (.save s _)) .. := ins then seeds := seeds.insert (id,s)

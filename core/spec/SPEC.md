@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `600e35227e3992029c28c248139f393f2dda5c34`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.94 / contract 105.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4bbe67c9b3fc8ce5078574ce997d6e4218675ecc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -258,6 +258,8 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 ### VC-002 - Evaluation and control
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
+
+The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. Optional effect summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. [Package format and build profile](../design/packages.md)
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
@@ -2603,4 +2605,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/scalar-inputs/host-reads/Reference.lean](../bench/scalar-inputs/host-reads/Reference.lean) |
 | [core/bench/scalar-inputs/host_reads_check.py](../bench/scalar-inputs/host_reads_check.py) |
 | [core/tests/integration/place_values/copy_elements.vive](../tests/integration/place_values/copy_elements.vive) |
+| [core/PackageMain.lean](../PackageMain.lean) |
+| [core/Vive/Core/Check/Admission.lean](../Vive/Core/Check/Admission.lean) |
+| [core/Vive/Core/Optimize/ImportBody.lean](../Vive/Core/Optimize/ImportBody.lean) |
+| [core/Vive/Compiler/Package/ABI.lean](../Vive/Compiler/Package/ABI.lean) |
+| [core/Vive/Compiler/Package/Admission.lean](../Vive/Compiler/Package/Admission.lean) |
+| [core/Vive/Compiler/Package/Command.lean](../Vive/Compiler/Package/Command.lean) |
+| [core/Vive/Compiler/Package/Image.lean](../Vive/Compiler/Package/Image.lean) |
+| [core/Vive/Compiler/Package/Native.lean](../Vive/Compiler/Package/Native.lean) |
+| [core/tools/packages/manifest.py](../tools/packages/manifest.py) |
+| [core/tools/packages/distribution.py](../tools/packages/distribution.py) |
 <!-- sources:end -->

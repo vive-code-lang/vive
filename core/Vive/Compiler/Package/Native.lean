@@ -1,0 +1,181 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Admission
+import Vive.Core.Native
+import Vive.Core.Optimize.ImportBody
+
+namespace Vive.Compiler.Package
+open Core Lean
+
+structure Export where
+  name : String
+  symbol : String
+  host : Bool := true
+  deriving ToJson, FromJson
+
+/-- A compilation unit owns a recursive component, selected local helpers and
+    declarations for its direct native callees. Every unit uses the normal C emitter. -/
+structure Recipe where
+  symbol : String
+  roots : List (String × String)
+  host : Bool
+  optimize : Bool
+  runtime : Bool
+  bodies : List Body
+  records : List Record
+  residents : List (String × ResidentCall)
+  effects : List (String × Loops.CallSummary)
+  imports : List String
+  deriving ToJson, FromJson
+
+private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
+  let decl := {Admission.header q.decl with nativeLeaf := some (.linked w)}
+  CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
+
+/-- Rebase concrete names on the defining symbol and concrete type arguments.
+    File-local numbers assigned while lowering a different host root cannot
+    affect worker identity or its calling convention. -/
+private def rename (q : CheckedProc) (names : Std.HashMap String String)
+    (sigs : SSA.Signatures) : CheckedProc :=
+  let change := fun n => names.getD n n
+  let decl := {q.decl with
+    name := change q.decl.name
+    byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
+  let code := q.code.map fun
+    | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
+    | ins => ins
+  {q with decl, graph := SSA.build decl code sigs}
+
+def plan (program : Checked) (exports : List Export) (trusted : List String)
+    (summaries : Std.HashMap String Loops.CallSummary := {}) (optimize := true) : Result (List Recipe × List String) := do
+  let (g,named) ← program.specializeRoots (exports.map (·.name))
+  checkForeignOrigins g trusted
+  checkNativeOrigins g trusted
+  let links := Std.HashMap.ofList (named.map fun (i,n) => (n,i))
+  let providers ← selectedProviders program named
+  let mut names := {}
+  let mut workers := []
+  for q in g.procs do
+    if !named.isEmpty && !links.contains q.decl.name then continue
+    let inst := links[q.decl.name]?.getD ⟨q.decl.name,[]⟩
+    if let some original := program.findProc? inst.name then
+      let n := workerSymbol program.records original inst (if inst.types.isEmpty then [] else (providers.getD q.decl.name []).mergeSort)
+      names := names.insert q.decl.name n
+      if q.decl.nativeLeaf.isNone then workers := n :: workers
+  let change := fun (n : String) => names.getD n n
+  let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
+  let g := {g with
+    procs := g.procs.map (rename · names sigs)
+    residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
+  let byName := g.proceduresByName
+  let input := InputPlan.analyze g
+  let effects := Loops.EffectPlan.build g input (fun n k => (summaries[n]?).getD (Loops.CallSummary.unknown k))
+  let faulty ← g.faultingProcs
+  let env := environment g
+  let grants := originGrants g
+  let unsafeWorkers ← g.callRestrictions [] true
+  let abi := fun n =>
+    let flags := env.getD n 0
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.names.contains n, grants.getD n []⟩ : LinkedWorker)
+  let graphCalls := fun n => (byName[n]?).elim [] calls
+  let components := Lean.SCC.scc workers (fun n => (graphCalls n).filter workers.contains)
+  let mut recipes := []
+  for member in components.flatten do
+    let roots := [member]
+    let mut seen := ({} : Std.HashSet String)
+    let mut pending := roots
+    let mut body := #[]
+    let mut used := []
+    let mut facts := []
+    while !pending.isEmpty do
+      let n := pending.head!
+      pending := pending.tail!
+      if seen.contains n then continue
+      seen := seen.insert n
+      let q := byName[n]!
+      if workers.contains n && !roots.contains n then
+        body := body.push (opaqueBody q (abi n))
+        facts := (n,effects.summary n q.decl.args.length) :: facts
+      else
+        let (localBody,imported) := if optimize then Optimizer.ImportBody.atCalls g q else (q,[])
+        used := imported ++ used
+        body := body.push localBody
+        if let some (.linked w) := localBody.decl.nativeLeaf then
+          facts := (n,(summaries[w.symbol]?).getD (Loops.CallSummary.unknown q.decl.args.length)) :: facts
+        pending := calls localBody ++ pending
+        if let some edit := g.residentEdits.lookup n then pending := edit.target :: pending
+    let records := ← Native.reachableTypes g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
+    let recordNames := records.filterMap fun | .named n _ => some n | _ => none
+    let hosts := HostView.schema g.records records
+    let locals := g.residentEdits.filter (seen.contains ·.1)
+    recipes := {
+      symbol := roots.head!, roots := roots.map fun n => (n,n), host := false, optimize, runtime := roots.any (fun n => (env.getD n 0) &&& 9 != 0),
+      bodies := body.toList.map Body.pack, records := g.records.filter (fun r => recordNames.contains r.name || hosts.any (·.name == r.name)),
+      residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
+  for entry in exports do
+    unless entry.host do continue
+    let root := change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
+    let q := byName[root]!
+    let reachable ← g.reachableInstances root
+    Capabilities.checkCallable {g with procs := reachable.map fun i => byName[i.name]!}
+    let host := {
+      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize
+      runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
+      bodies := [Body.pack (opaqueBody q (abi root))], records := g.records
+      effects := [(root,effects.summary root)], residents := [], imports := [] : Recipe}
+    if recipes.any (·.symbol == host.symbol) then throw s!"duplicate export symbol '{host.symbol}'"
+    recipes := host :: recipes
+  let reads := if named.isEmpty then (names.toList.map Prod.fst) else (named.map (·.1.name)).eraseDups
+  return (recipes,reads)
+
+private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
+  let q ← l.graph.procedure n
+  let args := q.decl.args.zipIdx
+  let formal := "struct vive_row *const *banks" :: args.map fun (_,i) => s!"void *a{i}"
+  let actuals := args.map fun (s,i) =>
+    (if (l.inputs.getD n []).contains i then "*" else "") ++ "((" ++ l.layout.ctype s.ty ++ s!" *)a{i})"
+  let actuals := (if l.frames.banked n then ["banks"] else []) ++ actuals
+  return "struct vive_row;\nint " ++ symbol ++ "(" ++ String.intercalate ", " formal ++ ") {\n  return " ++
+    l.toModule.symbol n ++ "(" ++ String.intercalate ", " actuals ++ ");\n}"
+
+structure AccessRemark where
+  procedure : String
+  pc : Nat
+  location : String
+  width : Nat
+  proved : Bool
+  deriving ToJson
+
+def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
+  let sigs := SSA.signatures (recipe.bodies.map (·.decl))
+  let graph := ByteLiterals.intern {
+    records := recipe.records, procs := recipe.bodies.map (·.open sigs),
+    residentEdits := recipe.residents}
+  let (root, symbol) := recipe.roots.head!
+  let effects := Std.HashMap.ofList recipe.effects
+  let options : Optimizer.Options := if recipe.optimize then {} else
+    {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
+  let l ← Native.Lowering.prepare graph root "vv_" (!recipe.host) (freshBanks := recipe.host)
+    (admittedByteLoans := true) (separate := true) (options := options)
+    (imported := fun n k => (effects[n]?).getD (Loops.CallSummary.unknown k))
+  let mut decls := [Native.exportHeader l.fpEnvironment]
+  if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
+  let concurrent := graph.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
+    (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
+  if concurrent then decls := "#include <pthread.h>" :: decls
+  let providers ← Native.checkForeignSymbols l symbol
+  for (name,shape) in providers do decls := decls ++ [Native.foreignPrototype name shape]
+  let unit ← l.render
+  let wrappers ← if recipe.host then do
+    let q ← graph.procedure root
+    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
+    pure [wrapper.code]
+  else recipe.roots.mapM fun (n,s) => publicWorker l n s
+  let mut remarks := #[]
+  for e in l.emitters do
+    for h : pc in [:e.proc.code.size] do
+      if let some a := Optimizer.Access.atInstr e.proc.code[pc] then
+        remarks := remarks.push ⟨e.proc.decl.name,pc,e.proc.decl.body[pc]!.location,a.width,e.toProcedure.inBounds pc⟩
+  let code := {unit with declarations := decls ++ unit.declarations, definitions := unit.definitions ++ wrappers}
+  return (code.render,remarks)
+
+end Vive.Compiler.Package

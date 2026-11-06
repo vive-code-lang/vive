@@ -1,0 +1,10 @@
+[package]
+name = "guarded"
+version = "1"
+sources = ["client.vive"]
+
+[dependencies]
+wire = { path = "../wire", version = "1" }
+
+[exports]
+guarded_read = "vive_guarded_read"

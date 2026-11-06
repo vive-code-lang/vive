@@ -67,6 +67,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let mut fixedReads := false
   let mut fpEnvironment := false
   for proc in graph.procs do
+    if let some (.linked w) := proc.decl.nativeLeaf then fpEnvironment := fpEnvironment || w.fp
     let mut hasArithmetic := false
     for ins in proc.code do
       match ins with

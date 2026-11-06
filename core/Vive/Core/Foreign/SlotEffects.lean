@@ -15,7 +15,7 @@ theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
 
 /-- A word passed to a trusted leaf by value and kept live on either ordinary exit. -/
 def retainedInput (d : Proc) (i : Nat) : Bool :=
-  d.nativeLeaf.isSome && (d.args[i]?).any fun s =>
-    s.live && s.ty == .word && d.liveOnExit true s && d.liveOnExit false s
+  (d.nativeLeaf.isSome && (match d.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)) &&
+    (d.args[i]?).any fun s => s.live && s.ty == .word && d.liveOnExit true s && d.liveOnExit false s
 
 end Vive.Core.Foreign

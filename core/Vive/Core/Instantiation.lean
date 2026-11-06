@@ -18,11 +18,14 @@ def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance →
 
 /-- Specialization and optimization visit the same concrete call instances.
     Each traversal indexes its own checked revision once. -/
-def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
+def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (List ProcInstance) :=
   let byName := p.proceduresByName
-  (ProcInstance.mk entry []).reachableFrom fun inst => do
+  ProcInstance.reachableFromRoots roots fun inst => do
     let some proc := byName[inst.name]? | throw s!"unknown procedure '{inst.name}'"
     p.selectCallees (← proc.calleesAt inst.types)
+
+def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
+  p.instancesFrom [⟨entry,[]⟩]
 
 /-- The selected direct callees of one concrete method instance. -/
 def Checked.methodCallees (p : Checked) (inst : ProcInstance) : Result (List ProcInstance) := do

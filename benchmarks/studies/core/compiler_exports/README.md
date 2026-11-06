@@ -26,3 +26,7 @@ The historical foreign-worker experiment was a focused trial on `11e8149bb`. App
 For the actual 23-root Matroska export, add `--case matroska --closure-census` to `core-label-condition-exports`. Its Lean reader uses the same checked root specializer as `nativeC export-many` and assigns an ID to each distinct declaration plus checked instruction array. The report counts visits, distinct concrete bodies and per-root closure sizes. Incoming facts and calling conventions remain root-sensitive.
 
 The repeated checked analysis across the 23 Matroska roots is tracked in [issue #226](https://github.com/vive-code-lang/vive/issues/226).
+
+## Independent packages
+
+Run `python3 benchmarks/studies/core/compiler_exports/packages.py --output /tmp/vive-packages.json` after building Core. The same byte library serves two clients. The study edits a private procedure, an imported reader body, a generic, a public frame and an optional callee effect. It records which proofs and native objects rerun, wall time from launch to linked output and peak RSS from `wait4`. A separately clocked native caller exercises successful reads and refusal and checks its checksum against an independent byte decoder. Whole-source, ordinary separate and ThinLTO builds use identical inputs and public signatures.

@@ -111,7 +111,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
   TypeGrowth.check edges
   return sorted
 
-private def checkDecl (p : Program) (d : Proc) : Result Unit := do
+private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
@@ -128,6 +128,9 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   unique "label" (d.labels.map Prod.fst)
   for (name, pc) in d.labels do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
+  if d.nativeLeaf matches some (.linked _) then
+    unless concreteImage do throw "linked workers are issued after source admission"
+    return
   if let some (.assembly variants) := d.nativeLeaf then
     unless d.foreignMode == .noescape do throw "assembly leaves require call-scoped byte views and words"
     Foreign.checkShape d p.records
@@ -151,15 +154,15 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
 
-def Check.checkDeclarations (p : Program) : Result (List Record) := do
+def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
     for use in r.derives do
       unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
         throw s!"'{r.name}' cannot derive {repr use} from its fields"
-  for d in p.procs do
+  for d in localBodies.getD p.procs do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-    atSource d.location (checkDecl p d)
+    atSource d.location (checkDecl p d concreteImage)
     for s in d.slots do
       let validate := match s.ty with
         | .host kind => checkHostKind p kind

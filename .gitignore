@@ -21,3 +21,7 @@ proofs/lean/.lake/
 /CLAUDE.local.md
 /.mcp.json
 /.local/
+
+# Local Core package products and distribution archives.
+.vive-build/
+*.vpkg

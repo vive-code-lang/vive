@@ -408,7 +408,22 @@ def AmbientF32.result : AmbientF32 → Ty
 def AmbientF32.signature (op : AmbientF32) : List String :=
   (op.inputs.zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
 
+/-- Internal native call to an independently admitted concrete worker. The
+    package linker issues these only after specialization and grant checking. -/
+structure LinkedWorker where
+  symbol : String
+  retained : List Nat
+  readOnly : List Nat
+  mayFault : Bool
+  banks : Bool
+  fp : Bool
+  parallel : Bool
+  workerSafe : Bool
+  grants : List String
+  deriving Repr, Inhabited
+
 inductive NativeLeaf where
+  | linked (worker : LinkedWorker)
   | external (symbol : String)
   | assembly (variants : List Assembly.Variant)
   | ambient (op : AmbientF32)
@@ -505,6 +520,13 @@ def Proc.wordEntryResult (d : Proc) : Result Nat := do
   unless d.args.all (·.ty == .word) do
     throw "value entry needs a non-generic procedure with only word arguments"
   return result
+
+/-- An exclusive source frame is called through one of its checked entry
+    shapes. Only split lowering can resolve these private worker aliases. -/
+structure SliceInterface where
+  source : Proc
+  entries : List (String × String)
+  deriving Inhabited
 
 structure MethodBinding where
   method : String

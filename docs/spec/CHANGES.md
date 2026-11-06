@@ -2305,3 +2305,6 @@ Interface review at `ab475fd596d40c9e5b9fe0551f4244be7739d19f`: Reviewed the nat
 Interface review at `ac08284fb4ea051b5fe358ba8f5e0664868d46ab`: Reviewed merged VC-002 unit-latch premises, native slot-state custody, disjoint copied-owner workspaces and generic Rust text/name migration; Surface scalar, borrowed and original-object host contracts remain compatible
 
 Interface review at `600e35227e3992029c28c248139f393f2dda5c34`: Reviewed merge600e35227 and incoming aafe65571 private disjoint-copy/workspace C changes plus guard-page tests. Six targets and five focused copy, workspace, copied-owner, bounds and host/Rust-FFI checks pass; public grammar, custody, snapshots, masks and ABI remain compatible. R2 evidence keeps actual b985 tool pins; package-compiler work is not included.
+
+
+Interface review at `4bbe67c9b3fc8ce5078574ce997d6e4218675ecc`: Reviewed checked package admission, semantic permissions, optional effect propagation, checked body imports, native linkage and host grants. Existing Surface file entry points and C host signatures retain their behavior. Reviewed the intervening allocation and snapshot-copy helpers.
