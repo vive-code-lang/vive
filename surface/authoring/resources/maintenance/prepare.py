@@ -1,4 +1,4 @@
-"""Small prepared context for the bounded E05 development grader; unrun draft."""
+"""Prepared bounded maintenance context with explicit host-selected profiles."""
 import argparse
 from copy import deepcopy
 import importlib.util
@@ -40,6 +40,8 @@ def load(path,name,revision):
 
 
 def prepare(args):
+    profile=getattr(args,'profile','e05')
+    need(profile in ('e05','using-keep','using-replace'),'unknown Root-host grading profile')
     need(git('rev-parse','HEAD').decode().strip()==args.source_revision,'wrong producing HEAD')
     need(git('status','--porcelain','--untracked-files=normal')==b'','dirty producing checkout')
     paths=dict(focus=FOCUS+'runtime.py',latch='surface/tests/count-iteration/latch/runtime.py',
@@ -61,9 +63,12 @@ def prepare(args):
                 rt.same([s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns,s.st_mode],record['identity'],'Core ELF changed')
     tools=dict(python=rt.executable(sys.executable),lake=rt.executable(args.lake),
         lean=rt.executable(str(Path(args.lake).parent/'lean')),cc=rt.executable('/usr/sbin/clang'))
-    args.phase='E05-arbitrary-candidate';args.fixture_revision=SOURCE;args.core_tools_built_from=grader.BUILD
+    contract=grader.PROFILES[profile]
+    args.phase=contract['phase'];args.fixture_revision=SOURCE if profile=='e05' else grader.USING_CASES_GIT
+    args.core_tools_built_from=grader.BUILD
     r=Receiver(args,tools,h['process'],h['abi']);r.actual_elfs={}
-    r.data.update(format='E05-prepared-context/1',scope='Actual ab2 tools; ordinary transitive imports/OS/compiler remain trusted. No old setup/main/plan called.',helper_sources=paths,actual_Core_build=grader.BUILD,Core_tree=grader.TREE,external_receipts=[])
+    r.data.update(format=contract['prepared'],scope='Actual ab2 tools; ordinary transitive imports/OS/compiler remain trusted. No old setup/main/plan called.',helper_sources=paths,actual_Core_build=grader.BUILD,Core_tree=grader.TREE,external_receipts=[])
+    if profile!='e05':r.data['grading_profile']=profile
     for path in [*paths.values(),PUBLIC+'prepare.py',h['latch'].OLD,h['latch'].REFERENCE,ADIR+'adapters.py',OLD+'reference.py']:
         r.bind(args.source_revision,path)
     need(git('rev-parse',args.source_revision+':core').decode().strip()==grader.TREE,'current Core differs from actual build')
@@ -76,6 +81,12 @@ def prepare(args):
         path=ROOT/'core/.lake/build/bin'/name;rt.same(focus.elf(path),expected,'actual tool differs from build');r.actual_elfs[path]=expected
     packet=rt.decode(r.frozen(SOURCE,FOCUS+'cases.json','1fa1e9faa0b865c57f7440c22649c31ccf6c75df'))
     p=packet['original_histories'];originals=rt.decode(r.frozen(p['git'],p['path'],p['blob']))
+    using_cases=None
+    if profile!='e05':
+        using_cases=rt.decode(r.frozen(grader.USING_CASES_GIT,grader.USING_CASES_PATH,grader.USING_CASES_BLOB))
+        r.bind(args.source_revision,grader.USING_CASES_PATH)
+        need(focus.blob((ROOT/grader.USING_CASES_PATH).read_bytes())==grader.USING_CASES_BLOB,
+             'current using cases differ from independently frozen packet')
     provider=Path(args.candidate).parent/'provider.vive';need(provider.resolve()==provider,'noncanonical provider')
     p=packet['provider'];provider_text=r.frozen(p['git'],p['path'],p['blob']);rt.same(r.regular(provider),provider_text,'wrong staged declaring Reader');r.protected[provider]=provider_text
     for path in (ADIR+'adapters.py',OLD+'reference.py'):
@@ -94,11 +105,18 @@ def prepare(args):
         r.retain(r.out/'observer-tree'/path,r.frozen(focus.ADAPTER,path),role='qualified-physical-observer')
     environment={k:os.environ[k] for k in ('PATH','HOME','LANG','LD_LIBRARY_PATH','TMPDIR') if k in os.environ}
     environment.update(PATH=str(Path(tools['lake']).parent)+':/usr/sbin:/usr/bin:/bin',LC_ALL='C.UTF-8',TZ='UTC',PYTHONDONTWRITEBYTECODE='1')
-    r.guard('prepared');r.save()
-    return SimpleNamespace(r=r,root=ROOT,core=ROOT/'core/.lake/build/bin',tools=tools,environment=environment,
+    c=SimpleNamespace(r=r,root=ROOT,core=ROOT/'core/.lake/build/bin',tools=tools,environment=environment,
         build_revision=grader.BUILD,core_tree=grader.TREE,provider=provider,packet=packet,originals=originals,
         focus=focus,rt=rt,codec=h['codec'],abi=h['abi'],contract=h['contract'],positive=positive,
-        adapter=adapter,observer=observer,transport=transport,reference=ROOT/h['latch'].REFERENCE,process=h['process'],grader=grader)
+        adapter=adapter,observer=observer,transport=transport,reference=ROOT/h['latch'].REFERENCE,process=h['process'],grader=grader,
+        grading_profile=profile,using_cases=using_cases)
+    # Compare every selected literal against the separately frozen seven-case
+    # packet before the first Source/Core/Reference/native target can launch.
+    if profile!='e05':
+        rows=grader.selected_rows(c)
+        r.retain(r.out/'using-selected-literals.json',json.dumps(rows,sort_keys=True)+'\n',role='independently-recounted-seven-literals')
+        r.data['independent_cases']=dict(git=grader.USING_CASES_GIT,path=grader.USING_CASES_PATH,blob=grader.USING_CASES_BLOB)
+    r.guard('prepared');r.save();return c
 
 
 def main():
@@ -106,6 +124,8 @@ def main():
     p.add_argument('--source-revision',required=True);p.add_argument('--lake',required=True)
     p.add_argument('--build-report',required=True,type=Path);p.add_argument('--candidate',required=True,type=Path)
     p.add_argument('--candidate-snapshot',required=True,type=Path);p.add_argument('--language',choices=('surface','core'),required=True)
+    p.add_argument('--profile',choices=('e05','using-keep','using-replace'),default='e05',
+                   help='Root-host choice only; never inferred from candidate source, name or policy spelling')
     p.add_argument('--artifacts',required=True,type=Path);args=p.parse_args()
     need(Path(__file__).resolve()==ROOT/PUBLIC/'prepare.py','promote/freeze reviewed source first')
     c=None
@@ -116,16 +136,19 @@ def main():
         result=c.grader.grade_prepared(c,args.language,args.candidate,snapshot)
         for path,expected in c.r.actual_elfs.items():c.rt.same(c.focus.elf(path),expected,'final actual ELF object changed')
         c.r.data['final_ELF_objects_rechecked']=True;c.r.save();print(result['status'])
-        return 0 if result['status']=='accepted-finite-E05-candidate' else 2
+        return 0 if result['status']==c.grader.PROFILES[args.profile]['accepted'] else 2
     except BaseException as error:
         if c is not None:
-            c.r.fail(error,'outer-preparation-or-final-tool-check');c.r.data['status']='failed-E05-grader';c.r.save()
+            c.r.fail(error,'outer-preparation-or-final-tool-check')
+            c.r.data['status']=c.grader.PROFILES[args.profile]['failed'];c.r.save()
         elif args.artifacts.is_dir():
             path=args.artifacts/'report.json'
             record=json.loads(path.read_bytes()) if path.exists() else {}
             failure=dict(stage='preparation',type=type(error).__name__,message=str(error))
             if record.get('first_failure') is None:record['first_failure']=failure
-            record.setdefault('failures',[]).append(failure);record['status']='failed-E05-preparation'
+            record.setdefault('failures',[]).append(failure)
+            record['status']={'e05':'failed-E05-preparation','using-keep':'failed-using-count-keep-preparation',
+                              'using-replace':'failed-using-count-replace-preparation'}[args.profile]
             path.write_text(json.dumps(record,indent=2)+'\n')
         raise
 

@@ -3,7 +3,9 @@
 These two new informed clients use existing S-OWNER-012/R2 syntax: one marked
 acquisition outside the loops, explicit keep/replace on ordinary failure, and an
 explicit consuming close on success. No new grammar, import facade or runtime
-root is proposed. **Admission and behavior are unrun at source freeze.**
+root is proposed. **At source freeze both were unrun. A separate 14-actor smoke at `aa82f4cb3`
+now passes normal Source/API, emission and actual Core admission. Reference and
+native behavior remain unrun.**
 
 Both retain all five domains, three typed bindings, trap finalizer, exact
 shadow/count/continue algorithm, public idle control and real private relay.
@@ -50,3 +52,26 @@ pending/SSH/retry duties, active-loop acquisition and retained-error finalizers
 remain outside this bounded comparison. Static Core nominal/refinement/original-
 owner gaps remain explicit. No compile-speed, native theorem, deployment or
 minimum 2× whole-agent result follows from a source recount.
+
+## Focused policy qualification
+
+`qualify.py` freezes eight groups before launching: both Source and independent
+Core policies, both well-typed wrong-policy Source controls, and two focused
+regressions of the default E05 grader. Seven manually frozen histories run on
+Reference and native O2 for each positive policy group. Wrong policies must
+refuse on the third Reference history after two successes, before native export.
+This tests intent through independent behavior; neither policy is a type error.
+
+```sh
+.venv/bin/python -B surface/authoring/resources/using-count/qualify.py \
+  --source-revision FULL_CLEAN_PRODUCER_HEAD \
+  --lake /absolute/path/to/actual/lake \
+  --build-report /absolute/path/to/actual-ab2-build.json \
+  --runtime-root docs/research/results/surface-custody-context/focused-edited-runtime/raw/normal/run \
+  --output .local/object-model-research/using-count-qualification-01
+```
+
+Expected target count is 208, including the E05 regressions. No completed broad
+1,064-actor campaign is repeated. Five owned O2 executables must retire after
+consumers finish. Normal controller only; no new sanitizer/native theorem or
+model-cost result is implied. A failure stops this fresh run and remains retained.

@@ -1,7 +1,7 @@
-"""Unrun internal E05 grader. Root must provide the reviewed prepared context.
+"""Internal maintenance grader with host-selected E05/using-count oracles.
 
-No historical setup/main is called. This is not a public tool or a standalone
-launcher; see README.md for the small preparation extraction still required.
+No historical setup/main is called. The counted-policy extension is unqualified at this source freeze.
+The maintained prepared context supplies independent literal selections.
 """
 from copy import deepcopy
 import hashlib
@@ -15,6 +15,27 @@ TREE = 'aadd25d10ead975422d681ae5c2f12dcfaaf6209'
 PROVIDER = 'aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614'
 CASE = 'E05-retained-helper-error-zero'
 IDS = ['E05-helper-retains-Err0','E05-caller-close-nine','E05-guard-before-helper']
+PROFILES = {
+    'e05': dict(format='e05-arbitrary-candidate-grade/1',accepted='accepted-finite-E05-candidate',
+        rejected='rejected-E05-candidate',failed='failed-E05-grader',
+        prepared='E05-prepared-context/1',phase='E05-arbitrary-candidate',preparation_failed='failed-E05-preparation'),
+    'using-keep': dict(format='using-count-keep-candidate-grade/1',accepted='accepted-finite-using-count-keep-candidate',
+        rejected='rejected-using-count-keep-candidate',failed='failed-using-count-keep-grader',
+        prepared='using-count-keep-prepared-context/1',phase='using-count-keep-candidate',preparation_failed='failed-using-count-keep-preparation'),
+    'using-replace': dict(format='using-count-replace-candidate-grade/1',accepted='accepted-finite-using-count-replace-candidate',
+        rejected='rejected-using-count-replace-candidate',failed='failed-using-count-replace-grader',
+        prepared='using-count-replace-prepared-context/1',phase='using-count-replace-candidate',preparation_failed='failed-using-count-replace-preparation')}
+USING_CASES_GIT = 'aa82f4cb3ba0642851f97654f0acea4f1dbc0768'
+USING_CASES_PATH = 'surface/authoring/resources/using-count/cases.json'
+USING_CASES_BLOB = '26d36235c7691ad5f7c9367869ee1d59a9e6c0b5'
+USING_ROWS = [
+    ('zero','E01-zero','before'),
+    ('shadow-and-two-reads','E01-two-reads','before'),
+    ('primary-zero-close-nine','E03-primary-zero-over-close-nine',None),
+    ('malformed-byte-pending-cleanup','E02-guard-before-entry','before'),
+    ('selected-Done-one','E03-selected-Done1','before'),
+    ('selected-Code-64-even-ignored','E03-selected-Code64-even-ignored','before'),
+    ('malformed-primary-pending-cleanup','E03-malformed-read-cleanup-discard','before')]
 
 
 def need(value, message):
@@ -45,8 +66,46 @@ class Rejected(Exception):
     def __init__(self,stage,detail): self.stage,self.detail=stage,detail;super().__init__(stage)
 
 
+def selected_rows(c):
+    """Pure independent recount, before any target; profile is trusted host state."""
+    profile=getattr(c,'grading_profile','e05');need(profile in PROFILES,'unknown host grading profile')
+    all_rows=c.focus.literal_rows(c.packet,c.originals,c.codec)
+    if profile=='e05':
+        rows=[x for x in all_rows if x['case']==CASE and x['edition']=='after']
+        same([x['id'] for x in rows],IDS,'not the three frozen E05 after histories')
+        return rows
+    policy=profile.removeprefix('using-');packet=c.using_cases
+    same(packet['schema'],'existing-failure-binding-counted-reader/1','wrong independent using packet')
+    for key,old in [('Source_basis',c.packet['seed']),('original_histories',c.packet['original_histories']),
+                    ('provider',c.packet['provider'])]:
+        same(packet[key],{k:old[k] for k in ('git','path','blob')},'using input provenance changed: '+key)
+    same(packet['policy_histories'],dict(git='6a7f3830568132c2a3f2b62048d32d1a43cfe4a6',
+         path='surface/tests/context/focused-edits/cases.json',blob='1fa1e9faa0b865c57f7440c22649c31ccf6c75df'),
+         'using policy oracle provenance changed')
+    same(packet['controls_default'],c.originals['controls'],'using control defaults differ from original literals')
+    same(packet['controls_default'],c.packet['controls_default'],'using control defaults differ from E03 packet')
+    same([x['id'] for x in packet['cases']],[x[0] for x in USING_ROWS],'not exactly seven ordered independent using cases')
+    lookup={(x['id'],x['edition']):x for x in all_rows}
+    need(len(lookup)==len(all_rows),'duplicate original literal row/edition')
+    rows=[]
+    for offered,(name,origin,edition) in zip(packet['cases'],USING_ROWS):
+        selected=edition or ('after' if policy=='keep' else 'before')
+        row=deepcopy(lookup[origin,selected]);custody_keys=('acquisitions','read_attempts','close_attempts','finalizations','live')
+        actual=dict(id=name,inputs=row['inputs'],provider_kind=row['provider_kind'],provider=row['provider'],
+            result=row['result'],events=row['events'],custody=[row['custody'][k] for k in custody_keys])
+        expected=dict(id=offered['id'],inputs=[offered['limit']],provider_kind='reader',
+            provider={**deepcopy(packet['controls_default']),**deepcopy(offered['control_changes'])},
+            result=offered[policy],events=offered['events'],custody=offered['custody'])
+        same(actual,expected,'derived literal differs from independent using case: '+name)
+        row.update(id=name,case='using-count',edition=policy,
+            origin=dict(id=origin,edition=selected),classification='informed existing-failure-binding source; independently frozen literal reuse')
+        rows.append(row)
+    same(len({r['id'] for r in rows}),7,'duplicate/missing using row')
+    return rows
+
+
 def grade_prepared(c, language, candidate, offered_snapshot):
-    """Grade one arbitrary candidate against frozen E05 after answers.
+    """Grade one arbitrary candidate against the explicitly host-selected profile.
 
     c is Root-created trusted host state, NEVER deserialized candidate authority.
     c.r is the stable recorder/retirement receiver with no old setup called.
@@ -54,18 +113,21 @@ def grade_prepared(c, language, candidate, offered_snapshot):
     c.positive/c.adapter/c.contract are exact reviewed existing helpers.
     """
     need(language in ('surface','core'),'language must be surface/core')
+    profile=getattr(c,'grading_profile','e05');need(profile in PROFILES,'unknown host grading profile');contract=PROFILES[profile]
     r=c.r;candidate=Path(candidate)
     need(candidate.is_relative_to(c.root/'.local'),'candidate escaped private task space')
     same(snapshot_candidate(candidate),offered_snapshot,'explicit candidate snapshot differs')
     same([c.build_revision,c.core_tree],[BUILD,TREE],'prepare actual ab2 tools; do not relabel63560')
     same(blob(c.provider.read_bytes()),PROVIDER,'not the actual frozen typed Reader')
-    rows=[x for x in c.focus.literal_rows(c.packet,c.originals,c.codec)
-          if x['case']==CASE and x['edition']=='after']
-    same([x['id'] for x in rows],IDS,'not the three frozen E05 after histories')
+    rows=selected_rows(c)
     expected=[c.codec.reference_literal(row,'result') for row in rows]
-    r.data.update(format='e05-arbitrary-candidate-grade/1',candidate=offered_snapshot,language=language,
+    limits=('Three informed E05 literals only; O2+Reference. No static parity, heldout, public facts/edit authority or token acceptance.'
+        if profile=='e05' else 'Seven independently frozen using-count literals; O2+Reference. Host-selected keep/replace; no static parity, heldout, new grammar/default or token acceptance.')
+    r.data.update(format=contract['format'],candidate=offered_snapshot,language=language,
         status='running',observations=[],candidate_refusal=None,
-        limits='Three informed E05 literals only; O2+Reference. No static parity, heldout, public facts/edit authority or token acceptance.')
+        limits=limits)
+    if profile!='e05':r.data.update(grading_profile=profile,literal_rows=deepcopy(rows),
+        independent_cases=dict(git=USING_CASES_GIT,path=USING_CASES_PATH,blob=USING_CASES_BLOB))
     stage='prepare';binary=r.out/'native-O2.bin';entry='surface_export' if language=='surface' else 'run'
     core=r.out/'candidate-core.vive' if language=='surface' else candidate
     r.data['profile']=dict(emitter='inline' if language=='surface' else 'direct-Core',native=['O2'],
@@ -199,18 +261,20 @@ def grade_prepared(c, language, candidate, offered_snapshot):
             except ValueError as error:raise Rejected('native',dict(history=row['id'],reason=str(error),actual=actual)) from error
             r.data['observations'].append(dict(backend='native',history=row['id'],actual=actual,result=view));r.save()
         snapshot(c.provider,'provider-final',provider_text,c.provider,provider_text,'provider')
-        same(len(r.data['observations']),6,'missing three Reference/three O2 observations')
-        r.data['status']='accepted-finite-E05-candidate'
+        same([sum(x['backend']==backend for x in r.data['observations']) for backend in ('Reference','native')],
+             [len(rows),len(rows)],'missing selected-profile Reference/O2 observations')
+        same(len(r.data['observations']),2*len(rows),'wrong selected-profile observation total')
+        r.data['status']=contract['accepted']
     except Rejected as error:
-        r.data.update(status='rejected-E05-candidate',candidate_refusal=dict(stage=error.stage,detail=error.detail))
+        r.data.update(status=contract['rejected'],candidate_refusal=dict(stage=error.stage,detail=error.detail))
     except BaseException as error:
-        r.fail(error,stage);r.data['status']='failed-E05-grader';raise
+        r.fail(error,stage);r.data['status']=contract['failed'];raise
     finally:
         try:
             for output in r.owned:
                 if output not in r.retired:r.retire(output,'candidate-final')
             need(not any(p.exists() or p.is_symlink() for p in r.owned),'owned native output remains')
             guard('final')
-        except BaseException as error:r.fail(error,'retirement-or-final-guard');r.data['status']='failed-E05-grader';raise
+        except BaseException as error:r.fail(error,'retirement-or-final-guard');r.data['status']=contract['failed'];raise
         finally:r.save()
     return deepcopy(r.data)

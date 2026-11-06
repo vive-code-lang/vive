@@ -86,3 +86,14 @@ canonical and different valid answers agree on 12 Reference/12 O2 observations;
 wrong results and consuming helpers are refused at their intended stages. Four
 executables are retired. All 518 release members restore with exact bytes/modes.
 The full new eight-case campaign and actual model-cost trial remain unrun.
+
+## Explicit counted-policy profiles
+
+The Root host can now select `using-keep` or `using-replace`; omitted `--profile`
+still means E05 with its original three histories and verdicts. The new profiles
+derive seven literals from the independently frozen original/E03 corpus and
+compare them to [the counted-reader packet](../using-count/cases.json) before any
+target. Profile selection is never inferred from a candidate's name or supplied
+by its own output. These profiles retain all existing API, byte-preserving
+source, Result2, physical-observer, process and cleanup checks. Their execution
+is recorded separately from the qualified E05 prefix/suffix.
