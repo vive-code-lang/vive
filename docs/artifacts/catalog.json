@@ -272,6 +272,20 @@
       "directory": "docs/research/results",
       "bytes": 84678,
       "source_revision": "4b93f8c7d5397ba644bd29115e6e329f755b05c3"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-captured-bridge-20261106-02.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 23575784,
+      "source_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-captured-bridge-replay-20261106-02.tar.gz",
+      "directory": "docs/research/results",
+      "bytes": 1881591,
+      "source_revision": "445bab0b782bc6780a84d8a58929fe91bd9fcfcf"
     }
   ],
   "core-private-helpers-m5": [
