@@ -1,6 +1,6 @@
 {
   "schema": "focused-edited-runtime-summary/1",
-  "status": "passed-finite-runtime-and-independent-saved-receipt-readers",
+  "status": "passed-finite-runtime-independent-readers-and-targeted-corruption-controls",
   "producing_revision": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
   "corrected_Source_packet": "6a7f3830568132c2a3f2b62048d32d1a43cfe4a6",
   "frozen_runtime_plan": "883c45a7edcd1c9130f96296528a78725d10c8a4",
@@ -31,8 +31,31 @@
     "revision": "c15eba2ba13f2f9a5f3e49eeb211fbc3c502d02c",
     "original_runs": "Both producer datasets pass under normal and optimized reader Python.",
     "standard_restored_runs": "Both datasets also pass both reader modes after every downloaded member byte and permission matches.",
-    "corruption_controls": "Thirteen targeted controls frozen before first reader execution; execution remains pending.",
-    "trust": "Fixed Git literals/plan and independently committed ELF pairs; no compiler/provider/Reference/native replay, live process reinspection or cryptographic provenance."
+    "corruption_controls": {
+      "revision": "7bd9e27da99b53e37bf50e213e21cec5f6e4aea2",
+      "independent_faults": 13,
+      "mutations": 26,
+      "unchanged_copy_positives": 26,
+      "reader_processes": 52,
+      "retired_owned_clones": 26,
+      "remaining_clones": 0,
+      "failures": 0,
+      "scope": "One normal-producer corpus; both reader modes. All exact refusal predicates fixed before execution. Other producer/reader positive combinations remain separate."
+    },
+    "trust": "Fixed Git literals/plan and independently committed ELF pairs; no compiler/provider/Reference/native replay, live process reinspection or cryptographic provenance.",
+    "restored_control_inspection": {
+      "status": "passed-standard-restored-audit-bytes-witnesses-and-exact-refusal-records",
+      "files": 302,
+      "bytes": 25792373,
+      "independent_controls": 13,
+      "mutations": 26,
+      "unchanged_copy_positives": 26,
+      "reader_processes": 52,
+      "retired_clones": 26,
+      "exact_compressed_witnesses": 90,
+      "original_and_restored_positive_combinations": 8,
+      "limits": "Saved-data inspection only; no fresh target replay or repeated corrupt-reader campaign. Targeted faults are not exhaustive or cryptographic provenance."
+    }
   },
   "retention": {
     "group": "focused-edited-runtime",
@@ -53,11 +76,18 @@
         "files": 2386,
         "bytes": 11987753,
         "archive_bytes": 879305
+      },
+      {
+        "asset": "surface-focused-edited-runtime-audit-20261106.tar.gz",
+        "directory": "docs/research/results/surface-custody-context/focused-edited-runtime",
+        "files": 302,
+        "bytes": 25792373,
+        "archive_bytes": 23467306
       }
     ],
     "restore": "python3 scripts/artifacts.py restore focused-edited-runtime --from release",
     "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
-    "verification": "Standard restore: all4772 member files match exact bytes and permissions; independent restored-reader checks pass."
+    "verification": "All4772 primary members and302 audit/control members match standard-restored bytes/modes. Primary readers pass four combinations; saved control reader checks all52 process records,26 exact refusal causes and90 lossless changed-byte witnesses."
   },
   "cleanup": {
     "normal_allocated_bytes": 77692928,

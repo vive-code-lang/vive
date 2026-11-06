@@ -427,6 +427,14 @@
       "tag": "evidence-2026-11-05",
       "source_revision": "bc47d6de5849b16c0bd3bdfdb6d664113cb440a1",
       "source_revision_scope": "One completed runtime campaign per asset:1064 outer actors,114 Reference/342 native observations and108 retired executables. Six informed/reused edited tasks; no editor/facts/cost/static-parity result."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-focused-edited-runtime-audit-20261106.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/focused-edited-runtime",
+      "bytes": 25792373,
+      "source_revision": "7bd9e27da99b53e37bf50e213e21cec5f6e4aea2",
+      "source_revision_scope": "Independent original/restored saved-reader receipts and13 fixed faults\u00d72 reader modes, with26 unchanged-copy positives,26 retired clones and exact compressed before/after witnesses. No target replay."
     }
   ],
   "focused-real-full": [
