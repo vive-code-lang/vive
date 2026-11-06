@@ -15,7 +15,7 @@ read_record(view input:Bytes)->Record {
   match field(input[0..1]) {
     Err=>{return Err(2);}
     Ok(tag)=>{
-      if tag == 0 { return Skip; }
+      if tag == 0 { return Skip(); }
       if tag != 1 { return Err(1); }
       match field(input[1..2]) {
         Err=>{return Err(2);}
