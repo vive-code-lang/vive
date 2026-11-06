@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -23,6 +24,7 @@ def blob(raw):
     return hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
 
 
+@unittest.skipUnless(sys.platform == 'linux', 'requires Linux memfd seals and ELF execution')
 class SealedQueryControls(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
