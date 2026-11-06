@@ -2,8 +2,8 @@
   "schema": "focused-facts-edit-ordinary-build-approval/1",
   "contract_revision": "6cd9775ee003a8562bd4220b3c06a4284ab65fff",
   "build": {
-    "revision": "c64ce947add3327ca93811ce3d1b2b2ca7a3b13c",
-    "core_tree": "20bfb715553fe4515e49fdbb18fb4878bcaef009",
+    "revision": "ab2abe19561b66705c342876053edaedc9932f82",
+    "core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
     "command": [
       "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
       "build",
@@ -20,50 +20,50 @@
     "tool_artifacts": [
       {
         "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
-        "bytes": 174406848,
-        "blob": "8bd5873514a06970ac9a5e2de54659ae4eba8618",
+        "bytes": 174091544,
+        "blob": "977a31fa131b5fbb006ed62fe63b2572b9176858",
         "identity": [
           2096,
-          2408143,
-          174406848,
-          1793998048094851677,
-          1793998048098851677,
+          2402449,
+          174091544,
+          1793999619018559203,
+          1793999619022559202,
           33261
         ]
       },
       {
         "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
-        "bytes": 37839408,
-        "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+        "bytes": 37524232,
+        "blob": "60d9a2c3ef9fa8294dd6c590038053eedba011cd",
         "identity": [
           2096,
-          2402778,
-          37839408,
-          1793945512937406364,
-          1793945512941406365,
+          2714356,
+          37524232,
+          1793999614938559881,
+          1793999614938559881,
           33261
         ]
       },
       {
         "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
-        "bytes": 172229864,
-        "blob": "73a777197ddcab97ef8507ee118be2cf227f9f58",
+        "bytes": 171914696,
+        "blob": "91197af87b2cdf5d80c917617294439378d7d10f",
         "identity": [
           2096,
-          2402371,
-          172229864,
-          1793998043142852547,
-          1793998043150852546,
+          2402778,
+          171914696,
+          1793999615186559838,
+          1793999615194559837,
           33261
         ]
       }
     ],
-    "report_blob": "2ce2e2311408a04a95f1676d73c3900af0966114"
+    "report_blob": "e0fedba94e16c180c79aa40e4ba64581b2f1da64"
   },
-  "current_core_tree": "20bfb715553fe4515e49fdbb18fb4878bcaef009",
+  "current_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
   "review": {
     "from_runtime_build": "63560fe1d9c00933ff1e4430c1f282fa4c1f58e6",
-    "reason": "Reviewed8563 host member/layout and length-selected text changes; ordinary Reader declarations and compiler/editor sources remain unchanged. Actual merged build37b and host-view/text,49 snapshot controls per Python mode and complete Reader/edited Source smoke pass. c64 changes only the stale host-text README; its cached coherent build yields the same three ELF objects. Historical runtime/query objects keep their own provenance; no native equivalence theorem.",
+    "reason": "Reviewed d0ef checker-mask fast path, unchanged executable slot effects/proof split and isolated btree fix after8563 member bindings. Compiler/editor and Reader/query schema remain unchanged. Actual merged ab2 build plus complete Reader/edited Source smoke and fresh Vive library/9906-theorem axiom audit pass. Earlier host/text and49 protocol controls remain at their recorded unchanged-interface pins. Historical63560 runtime and540 query keep their provenance; no native equivalence theorem.",
     "build_to_current_paths": []
   },
   "trust": "Root independently selects this fixed Git approval outside worker requests. Observed build/source correspondence and actual tool objects, not reproducible-build, source sealing or native correctness proof."
