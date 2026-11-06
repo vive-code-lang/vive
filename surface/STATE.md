@@ -72,22 +72,31 @@ removed with their task directories. Keep the shared 2.0 GiB Core Lake cache for
 imminent development/query work. Preserve the earlier captured-query native
 input; it remains a consumer input, not an abandoned duplicate.
 
-## Next: deliberately updated installed context
+## Next: focused context and edited programs
 
 Continue #307 and [the focused context plan](authoring/resources/scope-and-context.md).
-The frozen 38-member `80f26bfb8` / `eff28c083` installation remains unchanged.
-It still predates Source file-kind hardening and R3. The separate
-[refresh checkpoint](tests/context/installed-refresh/PROGRESS.json) now freezes
-the new policy/external approval and passes its primary 33 requests in both
-Python modes: the same eleven facts states against two real providers plus
-separate refusal/budget/profile controls. Four approval component methods also
-pass per mode. The new 38-member identity is recorded there; old pins and oracles
-remain unchanged. The separate three-worker FIFO gate also passes both modes
-at `7326903ae`, including the same-path baseline and completed late replacement
-hook. At `be4bb1f19`, both modes also pass the five-actor actual-model cache and
-framing gate, plus five approval-fault workers and one external comparison.
-Independent offline auditing/corruption controls and verified release retention
-remain pending. Do not treat these finite gates as public context approval.
+The [separately approved installed compiler](../docs/research/results/surface-custody-context/installed-refresh-summary.json)
+is now qualified at its bounded internal scope. The old `80f26`/`eff28`
+installation remains unchanged. Each Python mode passes 33 primary requests,
+three FIFO workers, five cache/framing actors, five approval workers and one
+external comparison. Offline reader `8edc22f42`
+checks all saved gates, and controls `a5f7b6ec0` reject eighteen corrupted copies
+after eighteen unchanged-copy positives. Preserve the first setup/reader failures.
+
+```sh
+python3 scripts/artifacts.py restore installed-refresh --from release
+.venv/bin/python surface/tests/context/installed-refresh/audit.py \
+  --root docs/research/results/surface-custody-context/installed-refresh/raw \
+  --output /tmp/vive-installed-refresh-audit.json
+```
+
+Standard restore verifies all 1,248 evidence files, twelve verification files
+and two project notice files, with every byte and permission checked. Both
+downloaded offline reports match staged reports byte-for-byte; no worker/native replay is claimed. Four original FIFO nodes are
+retained as causal identity records only. Closed original runs, completed test
+copies, staging and uploaded archives are retired, reclaiming 52,027,392 allocated
+file bytes. The downloaded corpus and historical query ELF remain for next work;
+keep the shared 2.0 GiB Lake cache. No Cargo or Rust outputs were created.
 
 Counted explicit instances do not yet have authored custody correspondence.
 `authored_sites` separately rejects `checked.core_instances` and authored
@@ -96,8 +105,8 @@ extension. Preserve unavailable/profile refusals until that gate exists.
 Generated failure-scope origins/B06 also remain unsupported. New Source admission
 alone grants no public facts, freshness basis or edit authority.
 
-After the new installation gate, freeze fair opt-in fact/dependency delivery and
-independently expected actual edits. Keep full receipts inspectable and count
+Now freeze fair opt-in fact/dependency delivery and independently expected
+actual edits. Keep full receipts inspectable and count
 schemas, teaching, retrieval, verification, failures and repairs; give Core
 equally focused context. The internal lossless codec saves only about 6.1–6.3%
 on historical complete debug replies. It selects no production default and

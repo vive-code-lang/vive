@@ -548,8 +548,8 @@
     }
   },
   "active_work": {
-    "status": "counted-instances-qualified; installed-execution-qualified-retention-pending",
-    "summary": "R3 counted closed instances pass finite real-provider admission, Source/Core/Reference/native, normal tools and exact-edited-client gates in both Python modes. The private release restores all 2,486 files and modes; independent offline audits detect 14 corruptions per mode. The first edited receiver inventory failure remains retained. Current Source IO/R3 compiler changes are still outside the frozen 80f26/eff28 captured installation, and authored explicit-instance facts remain excluded. Minimum 2\u00d7 whole-agent costs and previous negative source counts remain open.",
+    "status": "R3-and-refreshed-installed-context-qualified; next-focused-delivery-and-edits",
+    "summary": "R3 counted instances and the separately approved installed compiler pass their bounded qualification and verified private-release retention. Primary33, FIFO3, cache/framing5 and approval5 workers plus one external comparison pass per mode; complete offline audits and18 corruption controls per mode pass. Old80f26/eff28 remains unchanged. Authored explicit-instance facts, public context/basis/edit authority and minimum2x whole-agent costs remain open; preserve all earlier negative source results.",
     "paths": [
       "surface/compiler/",
       "surface/tools/",
@@ -560,9 +560,8 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Audit and retain the separately approved installed refresh: primary33, FIFO3, cache/framing5 and approval5 workers plus one external comparison pass per mode. Add independent receipt corruption controls and verify private-release restore before scratch retirement. Preserve old 80f26/eff28 identity and authored exclusions.",
+      "Freeze fair opt-in fact/dependency delivery and independently expected actual edits. Keep full dependency receipts inspectable and count schemas, teaching, retrieval, verification, failures and repairs; provide equally focused Core context before any default or new edit authority.",
       "Explicit instances do not yet have authored custody correspondence: authored_sites independently excludes checked.core_instances/CoreTargets. A counted vector needs a separate preregistered index/oracle extension; do not infer facts support from Source admission.",
-      "Freeze fair opt-in facts/dependency delivery and actual independently expected edits. Retain inspectable full receipts and count teaching, retrieval, verification, failures and repairs; give Core equally focused context. No default selection or new edit authority follows from the modest internal codec.",
       "Use existing retained-work/explicit-close/copyable outcome helpers as the strong lossless policy control. Preserve Open/Read/Cleanup/Both/error0 and mapper-trap duties. Measure complete failure-inclusive agent tasks against equally factored Core and continue beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
@@ -889,7 +888,7 @@
       "limits": "One standalone private ordinary family, existing closed instances and exact custody. No explicit-family scopes, new generics/borrowing/public owners, native theorem or cost/speed/size gain."
     },
     "installed_profile_candidate": {
-      "status": "all selected execution gates pass both Python modes; independent audit, corruption controls and retention pending",
+      "status": "selected internal execution, offline audit/corruption and verified release retention gates pass both modes",
       "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
       "compiler_members": 34,
       "compiler_bytes": 334924,
@@ -909,7 +908,8 @@
       "installation": "a57801d2cec8831db44bc567f965162e8f57142f",
       "primary_source": "6494e23db72c2f7cc274e724eb6345403727a23a",
       "fifo_source": "7326903ae22efde737730e3f5a68f86f0c504d96",
-      "special_controls_source": "be4bb1f19c9093c6bd3a8474bd6615231625621b"
+      "special_controls_source": "be4bb1f19c9093c6bd3a8474bd6615231625621b",
+      "qualification_summary": "docs/research/results/surface-custody-context/installed-refresh-summary.json"
     }
   },
   "history": {

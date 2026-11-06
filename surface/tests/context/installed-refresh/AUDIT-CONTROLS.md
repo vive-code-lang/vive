@@ -1,18 +1,19 @@
-# Installed refresh offline audit controls — source-only draft
+# Installed refresh offline audit controls
 
-Promote `controls.py` to `surface/tests/context/installed-refresh/audit_controls.py`
-after review. Suggested subject:
-`test(surface): reject corrupted installed refresh receipts`.
-The author did not import, execute or test this draft or either auditor.
+At `a5f7b6ec0`, all eighteen controls pass in normal and optimized Python against
+complete auditor `8edc22f42`. Each mode includes eighteen unchanged-copy positives
+and eighteen rejected corruptions. [The retained qualification](../../../../docs/research/results/surface-custody-context/installed-refresh-summary.json)
+records exact pins and verified release evidence. The delegate reviewed source
+only; Root promoted, committed and executed the campaign.
 
 Select a **complete committed auditor**, including `audit.py` and
-`special_audit.py` at the same full `--audit-revision`. The partial9332 reader
+`special_audit.py` at the same full `--audit-revision`. The partial `9332` reader
 does not cover AP and cannot pass this runner: C15 must reject an unauthorized
 second member in the AP01-modules bundle. There are no skipped controls. Give
 the exact successful status independently reviewed in that selected audit.py
 through `--audit-status`; it is never learned from a process reply.
 
-Each of18 controls copies the closed original regular-file corpus, audits that
+Each of the eighteen controls copies the closed original regular-file corpus, audits that
 unchanged copy, changes one semantic field/file and audits again. A baseline
 must exit0, produce the declared status and leave its input unchanged. Every
 corrupted copy must exit1 without a success result; only explicit ValueError or

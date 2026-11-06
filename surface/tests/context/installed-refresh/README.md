@@ -28,8 +28,12 @@ reply-budget refusal. [Approval faults](APPROVAL-FAULTS.md) pass five workers pl
 one external comparison per mode: three old members, policy self-waiver and late
 loader identity, with the required positive baseline and hook.
 
-Independent offline auditing, corruption controls and verified release retention
-remain pending. R3 explicit-vector Source passes checking but still refuses at
+The [independent reader](AUDIT.md) passes all selected saved gates in both modes,
+and [eighteen corrupted-copy controls](AUDIT-CONTROLS.md) per mode are refused
+after unchanged-copy positives. Standard restore verifies every byte and mode of
+1,248 evidence files plus twelve verification files. Downloaded offline reports
+match the staged reports byte-for-byte; no worker/native replay is claimed.
+See [the compact qualification](../../../../docs/research/results/surface-custody-context/installed-refresh-summary.json). R3 explicit-vector Source passes checking but still refuses at
 authored indexing. A separate
 index/snapshot contract must precede vector facts; no twelfth state or structural
 freeze support is inferred. Whole-agent/minimum-2× costs remain open.

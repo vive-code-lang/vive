@@ -81,13 +81,20 @@ downloaded receipt-reader audit is offline, with no relocated worker execution.
 B06 and unqualified broader permutations retain their limits. This installation
 has no public facts basis or edit authority.
 
-The current checkout now checks Source files through opened regular descriptors,
-avoiding the four reproduced local FIFO hangs. A new captured compiler must
-explicitly approve that object: the qualified historical installation does not
-inherit mutable checkout fixes. Regular-file IO and name resolution still have
-no hard global deadline. Next qualify lossless presentation factoring repeated
-identity records without omitting dependencies; count teaching, receipt retrieval
-and failed work before claiming agent savings.
+The [separately approved refresh](results/surface-custody-context/installed-refresh-summary.json)
+now captures the Source regular-descriptor fix and R3 admission changes while
+preserving the old installation. Its primary, actual FIFO, valid stale-pyc,
+member/policy/loader and complete-reply framing gates pass in both Python modes.
+Independent offline readers, eighteen corrupted-copy controls per mode and
+verified private-release restore also pass. These remain finite internal-tool
+checks; regular-file IO/name resolution still have no hard global deadline.
+Authored explicit-instance facts and B06 remain unavailable.
+
+The [lossless presentation study](results/surface-custody-context/custody-format-summary.json)
+saves only about 6.1–6.3% on complete historical debug replies. Next freeze fair
+opt-in fact/dependency delivery with inspectable complete receipts and actual
+independently expected edits. Charge schemas, teaching, retrieval, verification,
+failures and repairs before choosing a public default or claiming agent savings.
 
 Freeze the chosen profile and exact dependency inventory first. Test stale helper
 and provider bodies, equal-byte retargets, query replacement, compiler loading,
