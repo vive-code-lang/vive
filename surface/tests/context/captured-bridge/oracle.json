@@ -1,0 +1,651 @@
+{
+  "schema": "vive-independent-captured-bridge-oracle/1",
+  "status": "hand-authored-before-bridge-implementation-review; unrun",
+  "owner": "Shahzad/Codex-CapturedBridgeOracle",
+  "source_oracle": {
+    "git": "37635cce1fd168752a52b8ffa01c14815a5c8a8f",
+    "path": "surface/tests/context/custody/oracle.json",
+    "blob": "3857e3ecd3d5bc88ff81efbd748c2cdad16d137f",
+    "text": "Join fixtures.client.vive's 53 literal lines with LF and add final LF.",
+    "identities": "Expand functions/bindings/selections/loops from that exact hand-authored oracle, replacing only the offered canonical file path. Compare complete selected/loop function, file, ordinal and span identities.",
+    "binding_modes": {
+      "acquired": null,
+      "edit-input": "edit"
+    },
+    "expected_states": [
+      {
+        "id": "A01",
+        "select": "open-err",
+        "live": [],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": []
+      },
+      {
+        "id": "A02",
+        "select": "open-ok",
+        "live": [
+          "run.owner"
+        ],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": [
+          {
+            "owner": "run.owner",
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      {
+        "id": "A03",
+        "select": "count-preheader",
+        "live": [
+          "run.owner"
+        ],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": [
+          {
+            "owner": "run.owner",
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      {
+        "id": "A04",
+        "select": "shadow-continue",
+        "live": [
+          "run.owner"
+        ],
+        "loop": "run.count",
+        "function_return_requires": [],
+        "name_resolution": {
+          "h": "run.shadow"
+        },
+        "required_binding_records": [
+          "run.owner",
+          "run.shadow"
+        ],
+        "trap_duty": [
+          {
+            "owner": "run.owner",
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      {
+        "id": "A05",
+        "select": "read-err-retained",
+        "live": [
+          "run.owner"
+        ],
+        "loop": "run.count",
+        "function_return_requires": [],
+        "trap_duty": [
+          {
+            "owner": "run.owner",
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      {
+        "id": "A06",
+        "select": "read-ok-retained",
+        "live": [
+          "run.owner"
+        ],
+        "loop": "run.count",
+        "function_return_requires": [],
+        "trap_duty": [
+          {
+            "owner": "run.owner",
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      {
+        "id": "A07",
+        "select": "close-ok-consumed",
+        "live": [],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": []
+      },
+      {
+        "id": "A08",
+        "select": "close-err-consumed",
+        "live": [],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": []
+      },
+      {
+        "id": "A09",
+        "select": "idle-while-continue",
+        "live": [],
+        "loop": "idle.while",
+        "function_return_requires": [],
+        "trap_duty": []
+      },
+      {
+        "id": "A10",
+        "select": "idle-return",
+        "live": [],
+        "loop": null,
+        "function_return_requires": [],
+        "trap_duty": []
+      },
+      {
+        "id": "A11",
+        "select": "relay-return",
+        "live": [
+          "relay.owner"
+        ],
+        "loop": null,
+        "function_return_requires": [
+          "relay.owner"
+        ],
+        "trap_duty": [
+          {
+            "owner": "relay.owner",
+            "action": "retain-to-caller",
+            "authority": "retained-input"
+          }
+        ]
+      }
+    ]
+  },
+  "providers": {
+    "ordinary": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "retained": "surface/tests/resources/count-iteration/scopes/providers/retained.vive",
+    "names": "Actual Core formals resource/data; do not substitute synthetic h/code.",
+    "resource_masks": {
+      "open_reader": [
+        false,
+        true,
+        false
+      ],
+      "read_reader": [
+        true,
+        true,
+        true
+      ],
+      "close_reader": [
+        true,
+        false,
+        false
+      ],
+      "refuse_close_reader": [
+        true,
+        false,
+        true
+      ]
+    },
+    "data_mask": [
+      false,
+      true,
+      true
+    ],
+    "Reader": {
+      "resource": true,
+      "hostOwned": false,
+      "constructible": false,
+      "params": [],
+      "fields": [],
+      "anchor": null
+    },
+    "artifact": {
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "record_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "build_revision": "540c6c0c66f4e9baa93104aa3425f636ea90939b"
+    }
+  },
+  "install": {
+    "logical_name": "installed-A",
+    "configured_members": 38,
+    "compiler_members": 34,
+    "compiler_git": "80f26bfb8033e367f12ff4247b03d3bd09d3458b",
+    "additional_roles": [
+      "sealed_query",
+      "checked_snapshot",
+      "worker",
+      "trusted profile_data"
+    ],
+    "approval": "Root must approve and record actual complete member/profile/launcher identities before a run; no invented future implementation blobs in this oracle.",
+    "checkout_policy": "The selected captured A remains A after unrelated checkout edits/deletion. Only actual used captured inputs belong in its direct dependency descriptor."
+  },
+  "outcomes": {
+    "collected-internal": "Complete current internal facts only; no public custody_basis or client Core/runtime claim.",
+    "source-rejected": "Normal Source Diagnostic with frozen exact code; facts/descriptor absent.",
+    "unavailable": "Identity/profile/stale/query/budget/selection/collection failure; facts/descriptor absent.",
+    "oracle-detects-corruption": "Harness literal assertion must fail; not an assertion that a worker consumes its own corrupted output."
+  },
+  "boundary_sequence": [
+    "Strict request/profile/install/limits preflight; no client mutation callbacks.",
+    "Capture approved sealed artifact and run initial real checked snapshot.",
+    "Capture immutable complete provider observation, validate literal provider role contract, bind CoreLibrary to actual declaring provider and anchor.",
+    "Read whole Source Graph and normal-check it with frozen options; exact authored statement entry selection; collect whole-normal-walk facts.",
+    "Repeat checked snapshot through same retained execution FD; require complete observation equality.",
+    "Final Graph.unchanged, re-resolve original requested Source root, and check selected effective options/configuration before reply.",
+    "Return bounded internal facts only after all checks; discard on any late failure."
+  ],
+  "injection_policy": "Only trusted harness boundary interposition or separately approved captured test-adapter source variants. No mutation hooks, override envelopes, synthetic provider input, interpreted query, alternate engine, callback or experimental flag in client requests. Record adapted member identities and label controls separately from real positives.",
+  "groups": [
+    {
+      "id": "B01",
+      "name": "real-full-eleven-two-actual-providers",
+      "evidence": "actual-sealed-Core-positive",
+      "request": "Original 53-line Source; exact each A01..A11 authored selection; repeat with actual ordinary and actual retained declaring provider.",
+      "expect": "collected-internal",
+      "literal_refs": "source_oracle.expected_states + full binding/site/loop identities from frozen oracle",
+      "assertions": [
+        "A11 retains helper owner to caller; never claims close_reader authority.",
+        "A04 live owner and visible scalar shadow are distinct actual bindings.",
+        "A09 active empty while loop differs from null; A10 has no loop.",
+        "All successful runs perform two checked snapshots of the same retained artifact FD; compare complete interface, not selected projections.",
+        "core_admission remains not-run; provider operation and native application execution remain not-run."
+      ]
+    },
+    {
+      "id": "B02",
+      "name": "whole-normal-source-refusals",
+      "evidence": "actual-provider-source-check",
+      "variants": [
+        {
+          "id": "R01",
+          "source_edit": {
+            "insert_before_line": 20,
+            "text": "          done := close_reader(h)?;"
+          },
+          "provider": "ordinary",
+          "expected_code": "S_RESOURCE"
+        },
+        {
+          "id": "R02",
+          "source_edit": {
+            "replace_all": [
+              "close_reader",
+              "refuse_close_reader"
+            ]
+          },
+          "provider": "retained",
+          "expected_code": "S_LIBRARY"
+        },
+        {
+          "id": "R03",
+          "source_edit": {
+            "replace_line": 49,
+            "text": "  return missing;"
+          },
+          "provider": "ordinary",
+          "select": "open-ok",
+          "expected_code": "S_NAME"
+        }
+      ],
+      "expect": "source-rejected",
+      "facts_and_descriptor": "absent",
+      "note": "Query metadata does not authorize skipping an unused invalid Source function."
+    },
+    {
+      "id": "B03",
+      "name": "ambiguous-origin-and-exact-selection",
+      "evidence": "source-and-request-controls",
+      "variants": [
+        {
+          "id": "G01",
+          "source": "Frozen oracle fixtures.client.vive lines1..10 followed by ambiguous_origin[0].tail_lines, final LF.",
+          "selection": "Frozen ambiguous_origin[0].select",
+          "reason": "ambiguous-origin"
+        },
+        {
+          "id": "display-only",
+          "selection": "Display names run/h with required ordinal/head-span omitted",
+          "reason": "selection"
+        },
+        {
+          "id": "wrong-ordinal",
+          "selection": "A04 exact selection except statement ordinal incremented by1; original span unchanged",
+          "reason": "selection"
+        },
+        {
+          "id": "wrong-span",
+          "selection": "A11 exact selection except head_span end column10 instead of9",
+          "reason": "selection"
+        },
+        {
+          "id": "after-state",
+          "selection": "A02 requested as synthetic after-state/subexpression",
+          "reason": "selection"
+        }
+      ],
+      "expect": "unavailable",
+      "facts_and_descriptor": "absent"
+    },
+    {
+      "id": "B04",
+      "name": "Source-root-or-helper-body-changes-during-last-query",
+      "evidence": "trusted-boundary-control",
+      "boundary": "After successful collection, while final query is executing, before final Source checks.",
+      "variants": [
+        {
+          "select": "relay-return",
+          "source_edit": {
+            "replace_line": 17,
+            "text": "      total:Total := 1;"
+          }
+        },
+        {
+          "select": "open-ok",
+          "source_edit": {
+            "replace_line": 52,
+            "text": "  return Ok(1);"
+          }
+        }
+      ],
+      "expect": "unavailable",
+      "reason": "source-changed",
+      "facts_and_descriptor": "absent",
+      "note": "Second variant changes only unselected relay helper body; public signatures and selected run bytes are unchanged."
+    },
+    {
+      "id": "B05",
+      "name": "original-requested-Source-alias-retarget",
+      "evidence": "trusted-boundary-control",
+      "fixture": "Requested Source is an alias to original client-A.vive; client-B.vive is an equal-byte copy. Both original canonical files remain.",
+      "boundary": "During final query, retarget requested alias from A to B.",
+      "expect": "unavailable",
+      "reason": "source-changed",
+      "facts_and_descriptor": "absent",
+      "note": "A Graph constructed from its canonical entry cannot replace explicit original requested-root re-resolution."
+    },
+    {
+      "id": "B06",
+      "name": "Source-import-byte-and-equal-byte-retarget",
+      "evidence": "actual-Graph-filesystem-control",
+      "overlay": {
+        "replace_line1": "module custody_context; import extra;",
+        "extra_A": "module extra;\npub domain Spare = 0..1;\n",
+        "extra_B": "module extra;\npub domain Spare = 0..1;\n",
+        "initial_alias": "extra.vive -> extra-A.vive"
+      },
+      "precondition": "Original A11 facts admit with this literal unused-domain module overlay before mutation; no expected facts are learned from that run.",
+      "variants": [
+        {
+          "boundary": "During final query",
+          "change": "Replace extra-A.vive body literal 0..1 with0..2 while original requested root is unchanged."
+        },
+        {
+          "boundary": "During final query",
+          "change": "Retarget logical extra.vive alias to equal-byte extra-B.vive, leaving extra-A unchanged."
+        }
+      ],
+      "expect": "unavailable",
+      "reason": "source-changed",
+      "facts_and_descriptor": "absent",
+      "note": "Use actual Graph logical-path tracking; do not fabricate a graph. No added Source syntax."
+    },
+    {
+      "id": "B07",
+      "name": "provider-root-bytes-and-requested-target",
+      "evidence": "actual-sealed-Core-filesystem-control",
+      "variants": [
+        {
+          "boundary": "During final query",
+          "change": "Prepend one blank line to actual copied ordinary provider; public declarations unchanged."
+        },
+        {
+          "boundary": "Between snapshots",
+          "change": "Requested provider alias retargets A to equal-byte B; old canonical A remains."
+        }
+      ],
+      "expect": "unavailable",
+      "reason": "provider-changed",
+      "facts_and_descriptor": "absent",
+      "note": "Do not accept matching selected roles/API as whole provider identity."
+    },
+    {
+      "id": "B08",
+      "name": "actual-provider-loader-import-retarget",
+      "evidence": "actual-sealed-Core-loader-holdout",
+      "fixture": {
+        "provider_overlay": "Prepend literal import helper.vive plus LF to copied ordinary provider.",
+        "helper_A": "# dependency\n",
+        "helper_B": "# dependency\n",
+        "initial_alias": "helper.vive -> dep-A.vive"
+      },
+      "precondition": "Two actual initial positive checked snapshots agree; role literals stay unchanged.",
+          "change": "Immediately before the second actual query loads/resolves imports, retarget helper.vive to dep-B.vive; keep original canonical dep-A and bytes unchanged.",
+      "expect": "unavailable",
+      "reason": "provider-changed",
+      "facts_and_descriptor": "absent",
+      "note": "Original snapshot check_bytes may pass; actual final checked loader must expose changed canonical import closure. Supplied JSON is not this gate."
+    },
+    {
+      "id": "B09",
+      "name": "whole-interface-not-selected-projection",
+      "evidence": "supplied-response-protocol-controls",
+      "boundary": "Trusted interposition changes final returned envelope only; keep canonical closure/texts unchanged.",
+      "variants": [
+        {
+          "change": "Add unknown unused public procedure",
+          "literal": {
+            "name": "unselected",
+            "params": [],
+            "keyParams": [],
+            "orderParams": [],
+            "formals": []
+          }
+        },
+        {
+          "change": "Add unknown interface metadata",
+          "literal": {
+            "x-review": {
+              "flag": true
+            }
+          }
+        },
+        {
+          "change": "Change read_reader resource entry true to integer1"
+        },
+        {
+          "change": "Using actual retained-provider baseline metadata, add valueInput:true to its unselected refuse_close_reader resource formal; supplied-wire control only"
+        },
+        {
+          "change": "Reverse interface procedures list without dropping any declaration"
+        }
+      ],
+      "expect": "unavailable",
+      "reason": "provider-changed",
+      "facts_and_descriptor": "absent",
+      "note": "Capture full preserved canonical interface bytes/type-sensitive values. These mutations are wire controls, not claimed actual Core output or valid altered signatures."
+    },
+    {
+      "id": "B10",
+      "name": "late-failure-never-publishes-collected-state",
+      "evidence": "trusted-boundary-control",
+      "variants": [
+        {
+          "boundary": "Second query after facts have been collected",
+          "failure": "ProviderRejected exit65",
+          "expected_category": "unavailable dependency rejection; not a Source Diagnostic"
+        },
+        {
+          "boundary": "Second query after facts have been collected",
+          "failure": "query-timeout/query-exit/query-json",
+          "expected_category": "unavailable query failure"
+        },
+        {
+          "boundary": "Selected entry observed, before whole normal custody walk finishes",
+          "failure": "Trusted captured adapter raises a collection fault",
+          "expected_category": "unavailable collection failure"
+        },
+        {
+          "boundary": "After successful collection, before publication",
+          "failure": "Trusted adapter raises; do not retain result cached before the failure",
+          "expected_category": "unavailable"
+        }
+      ],
+      "expect": "unavailable",
+      "facts_and_descriptor": "absent",
+      "note": "None is ordinary Err0, SourceTrap, client Core rejection, or available empty live set. Retire request handle/session even on failure."
+    },
+    {
+      "id": "B11",
+      "name": "installed-A-stays-truthfully-A",
+      "evidence": "captured-loader-checkout-isolation",
+      "change": "After installing/capturing approved38-member A, edit/delete same-named mutable checkout compiler/helper files; do not alter Source/provider inputs or approved bundle.",
+      "expect": "collected-internal",
+      "literal_ref": "A11 unchanged",
+      "descriptor": "Same actual installed-A bundle/profile identities, never identities of edited checkoutB.",
+      "additional": "An explicitly selected replacement bundleB requires new approved member/profile identities; no automatic discovery/admission or pyc/fallback."
+    },
+    {
+      "id": "B12",
+      "name": "approval-session-and-selected-profile-refusals",
+      "evidence": "preflight-and-trusted-controls",
+      "variants": [
+        "Wrong artifact bytes/size/blob",
+        "Wrong actual build-record bytes/blob",
+        "Missing or closed/wrong sealed query FD",
+        "Attempted third call or reuse of failed session",
+        "Missing or altered approved member/profile identity",
+        "Reused worker interpreter/request",
+        "Unsupported selected Source profile"
+      ],
+      "expect": "unavailable",
+      "facts_and_descriptor": "absent",
+      "note": "Fail before successful facts; do not assert all failures occur before any native query when a later session failure is deliberately offered."
+    },
+    {
+      "id": "B13",
+      "name": "closed-request-shape-and-effective-options",
+      "evidence": "preflight-and-trusted-controls",
+      "request_variants": [
+        "Unknown top-level request key",
+        "experimental_nested:true",
+        "experimental_lexical:true",
+        "experimental_failure_scopes:true",
+        "experimental_module_failure_scopes:true",
+        "Supplied interface/provider override",
+        "Interpreted engine/alternate query path",
+        "Client mutation hook or callback",
+        "Unknown limit key"
+      ],
+      "late_control": "During final query, trusted interposition changes the actual selected effective Source/checker profile or limits/configuration used for this observation. This must refuse; immutable sealed configuration may make the attempted mutation itself fail.",
+      "expect": "unavailable",
+      "facts_and_descriptor": "absent",
+      "note": "No new experimental option/default is admitted by the bridge. A copied raw request object changing after configuration capture does not mean the effective configuration changed."
+    },
+    {
+      "id": "B14",
+      "name": "binding-walk-and-complete-reply-budgets",
+      "evidence": "bounded-worker-controls",
+      "variants": [
+        {
+          "select": "open-ok",
+          "limits": {
+            "max_bindings": 0
+          }
+        },
+        {
+          "select": "shadow-continue",
+          "limits": {
+            "max_bindings": 1
+          }
+        },
+        {
+          "select": "open-ok",
+          "limits": {
+            "max_walk_entries": 0
+          }
+        },
+        {
+          "select": "open-err",
+          "limits": {
+            "max_reply_utf8_bytes": 1
+          }
+        },
+        {
+          "select": "open-ok",
+          "limits": {
+            "max_bindings": true
+          }
+        },
+        {
+          "select": "open-ok",
+          "limits": {
+            "max_walk_entries": -1
+          }
+        }
+      ],
+      "expect": "unavailable",
+      "facts_and_descriptor": "absent",
+      "note": "A04's valid two-record bound includes owner and distinct scalar shadow. Never truncate/defer fields or return empty facts. Count full reply framing; retain hard production caps."
+    },
+    {
+      "id": "B15",
+      "name": "descriptor-and-oracle-integrity",
+      "evidence": "literal-verifier-controls",
+      "requirement": "If any internal descriptor is returned, independently compare it to approved offered inputs and actual captured observations; it is not public edit authority.",
+      "required_components": [
+        "Actual bundle and per-member/source identities",
+        "Actual selected installation/profile identity",
+        "Original requested and canonical Source root plus whole Source closure bytes/identity",
+        "Original requested and canonical provider root plus ordered whole provider closure",
+        "Complete canonical provider interface identity/bytes, including unused metadata",
+        "Actual approved query artifact bytes/blob/size and trusted build-record blob",
+        "Actual CoreLibrary anchor",
+        "Exact selected function/statement spans and binding/loop identities",
+        "Effective options and limits"
+      ],
+      "forbidden_claims": [
+        "serialized object IDs",
+        "public custody_basis/edit authority",
+        "native provider completion/physical FILE liveness",
+        "generated client Core admission passed",
+        "runtime reachability or numeric loop invariant",
+        "Source-only metadata substituted for actual provider query"
+      ],
+      "corruption_controls": [
+        {
+          "case": "A04",
+          "alter": "Replace live owner with same-name scalar shadow",
+          "expect": "oracle-detects-corruption"
+        },
+        {
+          "case": "A09",
+          "alter": "Replace active empty loop with null",
+          "expect": "oracle-detects-corruption"
+        },
+        {
+          "case": "A11",
+          "alter": "Replace retain-to-caller with close_reader",
+          "expect": "oracle-detects-corruption"
+        },
+        {
+          "case": "A02",
+          "alter": "Increment only returned selected-site ordinal",
+          "expect": "oracle-detects-corruption"
+        },
+        {
+          "case": "A02",
+          "alter": "Change/remove one descriptor component while keeping facts",
+          "expect": "oracle-detects-corruption"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Logical categories may map to deliberate internal reason strings; Source R01/R02/R03 codes remain exact.",
+    "Actual positive/query/loader evidence must be named separately from stand-ins or captured fault-adapter variants.",
+    "No Source language feature, public context/edit basis, runtime/native theorem, performance or agent-token claim.",
+    "Existing default tools/provider_snapshot/Source-only/edit revisions and Core/Rust/SPEC remain unchanged.",
+    "Final checks give bounded observation freshness, not atomic immutability against a hostile filesystem."
+  ]
+}
