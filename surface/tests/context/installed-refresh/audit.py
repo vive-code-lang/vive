@@ -212,6 +212,11 @@ def run_base(directory, report, mode):
     same(report['approval_revision'],'63601a853ed65ed45521d780369a0ae8f788be77','approval revision changed')
     argv = report['argv']; need(argv.count('--output') == 1,'output command changed')
     base = PurePosixPath(argv[argv.index('--output')+1])
+    if not base.is_absolute():
+        cwd=PurePosixPath(report['actors'][0]['cwd'])
+        need(cwd.is_absolute() and '..' not in base.parts,'invalid historical relative output')
+        same(str(base.parent),'.local/object-model-research','unexpected relative output root')
+        base=cwd/base
     same(base.name,'installed-refresh-'+directory.name,'historical run name changed')
     need(base.is_absolute(),'noncanonical historical output')
     same(blob((directory/'build-record.json').read_bytes()),'94f750fb6cdd88930206e962e282fb6b2fd83474','historical build assertion changed')
