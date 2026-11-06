@@ -311,7 +311,7 @@
   "requestOrigins": [
     "http://127.0.0.1:8787"
   ],
-  "git_base": "377d3ef2323fa862a1dca3fd47aaedca22d11489",
+  "git_base": "3d6f8306fab4a80bf9dcf9a71cae9f54bdcde78c",
   "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",

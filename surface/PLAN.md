@@ -4,6 +4,29 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The bounded [counted closed-instance extension](tests/collections/counted/RUNTIME.md)
+now passes its finite gates and verified retention. It reuses S-LIBRARY-002 rather
+than restoring an adapter: one private family, exact continuing custody, scalar
+snapshots and Source acquisition outside active loops. Each Python mode passes
+22 admission actors, 142 Reference / 426 native primary observations, eight
+admitted wrong-Core controls and 62 normal tool actors. An exact edited client
+separately passes two Reference / six native observations on an existing literal.
+Original 32 histories, seven additions, the while control and edited reuse remain
+distinct. The [summary](../docs/research/results/surface-count-instances/summary.json)
+links exact pins, the first receiver failure, 14 offline corruption controls and
+the verified 2,486-member private release. D95/C106 adds no Core implementation,
+ABI, source-lock, cost or native-proof change.
+
+Continue #307 with a deliberately new installed compiler containing the Source
+file-availability and R3 fixes. Keep the old 38-member installation unchanged.
+Source admission does not grant authored custody correspondence: current
+`authored_sites` separately excludes explicit instances and targets. A counted
+vector facts case needs its own independent index extension. Freeze those
+boundaries before execution, then test fair context/dependency delivery and
+actual edits without changing existing public defaults. Earlier codec savings
+are modest debug-reply diagnostics; whole-agent minimum 2× remains open.
+
+
 Checked serial count iteration (S-ITER-001) is implemented and
 [qualified on a finite independent corpus](tests/count-iteration/README.md).
 The separate Source `9c49a7393` / actual Core `0e10d74fa` replay passes 60

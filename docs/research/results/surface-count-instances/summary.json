@@ -144,7 +144,7 @@
   "readers": {
     "Chromium_paired_cases": 16,
     "atlas_pages": 550,
-    "local_links": 97170,
+    "local_links": 97157,
     "scope": "Selected Chromium theme/viewport/keyboard/motion/offline flows and static links; not complete accessibility or cross-engine coverage.",
     "article_filter": "Restored Git-ignored Markdown is excluded from active atlas articles; raw payload paths remain available. Earlier retained reader receipt at 560 pages is historical."
   },
@@ -154,5 +154,13 @@
     "total_allocated_bytes_reclaimed": 89546752,
     "Rust": "No Cargo invoked. Conformance direct-rustc outputs were task-temporary and automatically removed.",
     "retained_build_cache": "2.0 GiB shared Core Lake for imminent development/query work."
+  },
+  "raw_cleanup": {
+    "owned_closed_directories": 14,
+    "owned_files": 2465,
+    "owned_allocated_file_bytes": 12722176,
+    "staged_duplicate_files": 2486,
+    "staged_duplicate_allocated_file_bytes": 12918784,
+    "gate": "Retired only after standard restore, all-byte/mode comparison and normal/optimized downloaded offline audits. Downloaded corpus and small verification receipts remain for current research."
   }
 }

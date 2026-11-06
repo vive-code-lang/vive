@@ -40,7 +40,8 @@
     "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
     "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending",
     "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants",
-    "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement"
+    "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement",
+    "Bounded count loops compose with existing private closed Core word instances, preserving exact custody, scalar snapshots and acquisition restrictions; explicit-family scopes remain excluded (S-ITER-002 / S-LIBRARY-002)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -49,7 +50,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0b3fd1b745eee48000fc84bc73769fd561afe95a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify the updated installed compiler and fair agent-facing context delivery, alongside lossless resource-policy composition and actual edited-client gates.",
+  "next_milestone": "Approve the deliberately updated installed compiler, preserve authored-index exclusions, then qualify fair agent-facing context and independently expected edits before new authority; continue lossless policy and complete-task cost research.",
   "milestones": [
     {
       "id": "S0",
@@ -334,7 +335,7 @@
     "expected_runtime_histories": 75,
     "expected_refusals": 45,
     "setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json",
-    "semantics": "Exact ordered Binding custody; endpoint inherited context; one live ordinary owner; no resource-role explicit instances; scalar explicit targets preserved; R2 separately closed.",
+    "semantics": "Historical R1: exact ordered Binding custody, inherited endpoint context and one live ordinary owner, excluding resource-role explicit instances. R2 scopes and R3 closed-instance composition have separately frozen/adopted gates; earlier numeric counts and receipts retain their historical meaning.",
     "prerequisites": {
       "status": "passed-existing-while-provider-APIs-only",
       "source_and_actual_core_tools": "2740fa23b131d448fc4348578a3f7590aa82ecf5",
@@ -538,38 +539,45 @@
       },
       "source_regressions": "1,710 full Python tests at candidate; 47 focused groups and 9 runtime / 13 saved-receipt / 5 tool / 4 edited controls pass normally and under optimized Python.",
       "limits": "Finite scope only; original34/additive5 and the separate informed edit are not multiplied into new holdouts. No minimum2x, performance, size, native theorem or broader resource/SSH/async claim."
+    },
+    "closed_instance_extension": {
+      "status": "finite-admission-runtime-tools-and-edited-client-qualified; verified-release-and-offline-audit",
+      "contract": "surface/tests/collections/counted/CONTRACT.md",
+      "summary": "docs/research/results/surface-count-instances/summary.json",
+      "checkpoint": "active_work.r3"
     }
   },
   "active_work": {
-    "status": "lossless-facts-format-qualified-next-installed-source-and-policy-composition",
-    "summary": "Internal codec preserves four independent manual pairs and all11 retained semantic states against both historical providers. Per normal/-O,22 positives and23 failures retain complete replies, five semantic/whole-reply corruptions are caught. Downloaded871members/3093035bytes/modes reproduce405 actor files per mode through pure formatting. Complete old debug replies save about6.1\u20136.3% tokens; production selection and minimum2x whole-agent costs remain open. Current SourceIO fix and prior1788/68 regressions remain qualified at f9a; frozen80f26/eff28 installation unchanged.",
+    "status": "counted-closed-instances-qualified; next-deliberate-installed-compiler-profile",
+    "summary": "R3 counted closed instances pass finite real-provider admission, Source/Core/Reference/native, normal tools and exact-edited-client gates in both Python modes. The private release restores all 2,486 files and modes; independent offline audits detect 14 corruptions per mode. The first edited receiver inventory failure remains retained. Current Source IO/R3 compiler changes are still outside the frozen 80f26/eff28 captured installation, and authored explicit-instance facts remain excluded. Minimum 2\u00d7 whole-agent costs and previous negative source counts remain open.",
     "paths": [
-      "surface/compiler/authored_sites.py",
-      "surface/compiler/custody_facts.py",
+      "surface/compiler/",
       "surface/tools/",
       "surface/tests/context/",
-      "surface/tests/component/",
+      "surface/tests/collections/counted/",
       "docs/research/checked-context-provenance.md",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Approve a deliberately new installed compiler incorporating f9a Source IO; preserve old38-member identity and coordinate narrow spec availability note with Native Bindings. Formatter default selection remains open.",
-      "Freeze fair agent-facing fact/basis delivery: retain an inspectable full dependency record, count schema/teaching/receipt retrieval/verification/failures, and give Core equally focused context. The modest debug-format result does not select a public default.",
-      "Preregister explicit lossless ordinary-exit mapping using existing admitted retained work and copyable outcome helpers where possible. Preserve Open/Read/Cleanup/Both/error0, guard order, consumption-before-mapper-trap, original controls and equally factored Core.",
-      "Qualify opt-in context and independently expected Surface\u2192Core\u2192Reference/native edits before new edit authority. Measure full failure-inclusive agent tasks against equally focused Core/full-source controls; continue beyond the minimum2x target. Preserve B06/SSH/broader resource limits and old negative costs."
+      "Freeze and approve a new installed compiler containing f9a Source IO and R3 preflight. Preserve the original 38-member 80f26/eff28 identity. Only three of 34 compiler members changed; new errno/os/stat imports need explicit review. Keep old11 facts literals and current authored-profile exclusions.",
+      "Explicit instances do not yet have authored custody correspondence: authored_sites independently excludes checked.core_instances/CoreTargets. A counted vector needs a separate preregistered index/oracle extension; do not infer facts support from Source admission.",
+      "Freeze fair opt-in facts/dependency delivery and actual independently expected edits. Retain inspectable full receipts and count teaching, retrieval, verification, failures and repairs; give Core equally focused context. No default selection or new edit authority follows from the modest internal codec.",
+      "Use existing retained-work/explicit-close/copyable outcome helpers as the strong lossless policy control. Preserve Open/Read/Cleanup/Both/error0 and mapper-trap duties. Measure complete failure-inclusive agent tasks against equally factored Core and continue beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d7e47b7065043ea2771f8a84d84cf8f89e8e1847",
+    "published_checkpoint": "28091560b959c165aa8cbee029d0028307b69882",
     "reader_validation": {
-      "source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
+      "source_revision": "3d6f8306fab4a80bf9dcf9a71cae9f54bdcde78c",
       "paired_spec_layouts": 16,
-      "guide_layouts": 18,
-      "atlas_pages": 547,
-      "local_links": 96645,
-      "scope": "Chromium paired specs and custody/provenance/state guides; static paths and selected contrast.",
-      "limits": "Not complete accessibility or cross-engine coverage; historical tracked reports restored."
+      "atlas_pages": 550,
+      "local_links": 97157,
+      "scope": "Chromium paired specs and reader flows; final atlas excludes ignored restored Markdown from active articles.",
+      "limits": "Selected checks, not complete accessibility or cross-engine coverage. Producing pins and earlier reader receipts stay in retained summaries.",
+      "historical_guide_layouts": 18,
+      "historical_guide_source_revision": "f14fb9cad6352cf56dc6d4903a870bd41723a3a8",
+      "source_revision_scope": "Canonical paired readers at this base; atlas checks the prepared recovery documents and maintained article filter. Historical guide18 remains separately labelled."
     },
     "manual_Core_control": {
       "candidate_revision": "0f0169443",
@@ -858,6 +866,45 @@
       "execution": "pure-data formatter only; no Source/query/native",
       "whole_agent_gain": "unmeasured",
       "public_default": "unselected"
+    },
+    "r3": {
+      "issue": 308,
+      "status": "finite-admission-runtime-tools-and-edited-client-qualified; verified-release-and-offline-audit",
+      "contract": "surface/tests/collections/counted/CONTRACT.md",
+      "summary": "docs/research/results/surface-count-instances/summary.json",
+      "implementation": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "semantic_freeze": "07353f6a435d7b3b212a5e0edba45b09fb505722",
+      "actual_Core_build": "4dbeef4ffe4990f2179bae07af820f1d0b80f5a7",
+      "per_python_mode": {
+        "admission_actors": 22,
+        "primary_Reference": 142,
+        "primary_native": 426,
+        "separate_wrong_Core_controls": 8,
+        "normal_tools_actors": 62,
+        "edited_Reference": 2,
+        "edited_native": 6,
+        "offline_corruption_detections": 14
+      },
+      "cohorts": "Distinct old while32, counted original32, additive7 and one reused denied-growth edited history. Exact producing pins and first failed inventory attempt remain in the summary.",
+      "limits": "One standalone private ordinary family, existing closed instances and exact custody. No explicit-family scopes, new generics/borrowing/public owners, native theorem or cost/speed/size gain."
+    },
+    "installed_profile_candidate": {
+      "status": "independent contract drafted and source-reviewed; policy approval and execution still pending",
+      "compiler_revision": "79efa1e62c6565ee73287b276a642b760d650aec",
+      "compiler_members": 34,
+      "compiler_bytes": 334924,
+      "changed_members_since_old_profile": [
+        "modules.py",
+        "count_iteration.py",
+        "failure_scopes.py"
+      ],
+      "new_stdlib_imports": [
+        "errno",
+        "os",
+        "stat"
+      ],
+      "total_members_with_same_helpers_and_new_policy": 38,
+      "authored_instance_limit": "Authored sites independently excludes explicit instances/targets and cannot yet structurally freeze Instance.library. Do not remove those guards or invent a vector facts oracle."
     }
   },
   "history": {
