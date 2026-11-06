@@ -2,12 +2,12 @@
   "schema": "focused-real-receiver-source-approval/0",
   "contract_revision": "806630fe046d8da1bbfe7062134ff39ec0039b33",
   "receiver": {
-    "git": "d265473f38ffc5fe90504b82552e8c268bd5895d",
+    "git": "38ca95e2004c6bd543c5ba60decc9ff8f99bbce3",
     "path": "surface/tests/context/focused-delivery/check.py",
-    "blob": "f63376e0f47ee145d519a03b0f467e939423df9d",
-    "bytes": 21661
+    "blob": "f86fb819b5bae53720555c3f0ddc5f066c615dd8",
+    "bytes": 46190
   },
-  "scope": "Root source review permits this internal four-positive qualification slice only; no completed tests, full REAL qualification, public default or edit authority follows.",
+  "scope": "Root source review permits the bounded REAL receiver and zero-worker prepare; actual test variant encoding/launch additionally requires separately committed exact path/mode-bound test approval. No completed qualification or public authority follows.",
   "reviewer": "Shahzad/Codex",
   "external_dependencies": {
     "presenter_approval": "d0e8b2ae5a714f2f6d75d3985a842d0ca9dc5699",
