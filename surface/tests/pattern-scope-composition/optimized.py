@@ -28,9 +28,10 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p/'surface/AGENTS.md
 HERE = 'surface/tests/pattern-scope-composition/'
 NORMAL = '7c1d1be3e7996fb9ebea55b6db1873443bb6e89f'
 MODE_FIX = 'c30c3bf1cb5a95a59b6a22934b93d516daea1dff'
-REVIEW = 'b7a3354aebef603656f089b7cb5e6a0e9583885e'
-REVIEW_BLOB = '7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad'
-CORE_TREE = 'd9858203e53558d22fbf10917f3c95acb0e00a07'
+APPROVED_REPLAY = 'd5801e3a7feaca95b6f39e216d476ce6f16170ea'
+REVIEW = 'd5801e3a7feaca95b6f39e216d476ce6f16170ea'
+REVIEW_BLOB = '498e9b1dabf106160c66681662f30f1be030364e'
+CORE_TREE = 'f98cf8aa54e78a6624b172588fe17af15c31c8b1'
 REPLAY = HERE+'replay.py'
 AUDIT = HERE+'audit.py'
 
@@ -137,12 +138,12 @@ def optimized_class(replay):
             self.r.bind(a.source_revision,HERE+'optimized.py')
             self.r.bind(a.audit_revision,AUDIT)
             need(a.core_review_git == REVIEW and a.core_review_blob == REVIEW_BLOB and
-                 self.review['reviewed_core_tree'] == CORE_TREE,'wrong fixed b7/d985 intake')
+                 self.review['reviewed_core_tree'] == CORE_TREE,'wrong fixed fresh-build/current intake')
             replay.same(self.r.git('rev-parse',a.source_revision+':surface/compiler').strip(),
                         self.r.git('rev-parse',NORMAL+':surface/compiler').strip(),
                         'Source compiler differs from qualified normal7c tree')
             replay.same(self.r.git('rev-parse',a.source_revision+':'+REPLAY).strip(),
-                        self.r.git('rev-parse',MODE_FIX+':'+REPLAY).strip(),'unreviewed replay mode-fix body')
+                        self.r.git('rev-parse',APPROVED_REPLAY+':'+REPLAY).strip(),'unreviewed current replay body')
             for path in [*replay.HELPERS.values(),replay.OLD+'runtime.py',replay.ADIR+'adapters.py',
                          replay.OLD+'reference.py','surface/tests/results/Reference.lean']:
                 replay.same(self.r.git('rev-parse',a.source_revision+':'+path).strip(),
@@ -169,8 +170,10 @@ def optimized_class(replay):
                 complete_saved_audit=result,authority='Root-selected report blob and auditor revision, not offered status alone')
             self.r.data['compiler_correspondence'] = dict(normal=NORMAL,current=a.source_revision,
                 tree=self.r.git('rev-parse',a.source_revision+':surface/compiler').strip(),
-                mode_fix_revision=MODE_FIX,replay_diff=self.r.git('diff',NORMAL,MODE_FIX,'--',REPLAY),
-                meaning='Same compiler bytes; separately reviewed recorder/interpreter-mode delta')
+                mode_fix_revision=MODE_FIX,approved_replay_revision=APPROVED_REPLAY,
+                historical_mode_diff=self.r.git('diff',NORMAL,MODE_FIX,'--',REPLAY),
+                current_profile_diff=self.r.git('diff',MODE_FIX,APPROVED_REPLAY,'--',REPLAY),
+                meaning='Same Source compiler bytes; historical mode fix plus separately approved actual fresh-build profile')
 
         def prepare_plan(self):
             actors = []
@@ -338,7 +341,7 @@ def optimized_class(replay):
             final_tools = []
             for path,expected in self.actual_elfs.items():
                 actual = r.h['focus'].elf(path)
-                replay.same(actual,expected,'final actual ab2 Core ELF differs')
+                replay.same(actual,expected,'final approved fresh Core ELF differs')
                 final_tools.append(actual)
             replay.same([len(r.data['commands']),len(self.validated),len(self.source_markers),len(self.products),
                          len(r.data['C_correspondence']),len(r.data['snapshot_correspondence']),len(r.data['units']),len(r.data['admissions'])],
@@ -374,7 +377,7 @@ def main():
     need(sys.flags.optimize == 1,'invoke this gate with python -O')
     for value in (args.source_revision,args.audit_revision,args.normal_report_blob):
         need(re.fullmatch('[0-9a-f]{40}',value),'full externally selected immutable identity required')
-    args.core_review_git,args.core_review_blob,args.core_review_path = REVIEW,REVIEW_BLOB,HERE+'core-intake.json'
+    args.core_review_git,args.core_review_blob,args.core_review_path = REVIEW,REVIEW_BLOB,HERE+'core-intake-refresh.json'
     for name in ('normal_root','first_attempt','build_report','reader_report','transport_report','artifacts'):
         setattr(args,name,getattr(args,name).absolute())
     need(Path(__file__).resolve() == ROOT/HERE/'optimized.py','promote/freeze receiver before use')

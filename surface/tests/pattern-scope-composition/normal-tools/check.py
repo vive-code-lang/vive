@@ -26,14 +26,14 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p/'surface/AGENTS.md
 CORE = ROOT/'core'
 HERE = ROOT/'surface/tests/pattern-scope-composition/normal-tools'
 CONTRACT_GIT = 'e149619ea37cfc6aa6833f9e36c02904714ff57c'
-BUILD = 'ab2abe19561b66705c342876053edaedc9932f82'
-BUILD_TREE = 'aadd25d10ead975422d681ae5c2f12dcfaaf6209'
-BUILD_APPROVAL = 'e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e'
-BUILD_PATH = 'surface/tests/context/focused-edits/facts/ordinary-build-approval.json'
-REVIEW_GIT = 'b7a3354aebef603656f089b7cb5e6a0e9583885e'
-REVIEW_PATH = 'surface/tests/pattern-scope-composition/core-intake.json'
-REVIEW_BLOB = '7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad'
-CORE_TREE = 'd9858203e53558d22fbf10917f3c95acb0e00a07'
+BUILD = '5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5'
+BUILD_TREE = 'f98cf8aa54e78a6624b172588fe17af15c31c8b1'
+BUILD_APPROVAL = '5266bb8dd8a96a1c3121dc137229376d2226d1d1'
+BUILD_PATH = 'surface/tests/pattern-scope-composition/refresh-build-approval.json'
+REVIEW_GIT = 'd5801e3a7feaca95b6f39e216d476ce6f16170ea'
+REVIEW_PATH = 'surface/tests/pattern-scope-composition/core-intake-refresh.json'
+REVIEW_BLOB = '498e9b1dabf106160c66681662f30f1be030364e'
+CORE_TREE = 'f98cf8aa54e78a6624b172588fe17af15c31c8b1'
 NORMAL = ROOT/'surface/tests/count-iteration/bytes/normal-tools/normal_tools.py'
 SNAPSHOTS = ROOT/'surface/authoring/bytes/record-filter/qualify.py'
 JSON_HELPER = ROOT/'surface/tests/resources/count-iteration/runtime.py'
@@ -181,7 +181,7 @@ def main():
 
     flags = ['-O']*min(sys.flags.optimize,2)+['-B']
     env = dict(PATH=str(args.lake.parent)+':/usr/sbin:/usr/bin:/bin',HOME=os.environ['HOME'],
-               PYTHONDONTWRITEBYTECODE='1',LC_ALL='C.UTF-8',TZ='UTC',TMPDIR=str(out/'diagnostics'))
+               PYTHONDONTWRITEBYTECODE='1',LC_ALL='C.UTF-8',TZ='UTC',TMPDIR=str(out/'diagnostics'),LEAN_NUM_THREADS='1')
     report.update(child_environment=env,python_optimization=sys.flags.optimize,
         ordinary_query_policy=dict(refresh='core_interface.read_projection runs lake build before each query',
             serialization='ordinary core/.lake/surface-query.lock',
@@ -333,6 +333,15 @@ def main():
         after = frozen(contract_git,(HERE/'after.vive').relative_to(ROOT).as_posix())
         need(case['schema'] == 'pattern-scope-normal-tools-contract/1' and
              case['engines'] == ['interpreted','compiled'] and len(case['refusals']) == 5,'wrong frozen packet')
+        historical_trust = dict(actual_build='ab2abe19561b66705c342876053edaedc9932f82',
+            build_approval='e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e',
+            core_review_git='b7a3354aebef603656f089b7cb5e6a0e9583885e',
+            core_review_path='surface/tests/pattern-scope-composition/core-intake.json',
+            core_review_blob='7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad',
+            current_core_tree='d9858203e53558d22fbf10917f3c95acb0e00a07')
+        rt['same']({key:case['trust'][key] for key in historical_trust},historical_trust,
+                   'frozen contract historical trust tuple differs')
+        report['frozen_contract_trust'] = dict(contract_git=contract_git,trust=deepcopy(case['trust']))
         before = frozen(case['source']['git'],case['source']['path'])
         provider_raw = frozen(case['provider']['git'],case['provider']['path'])
         need(h['blob'](provider_raw) == case['provider']['blob'] and not re.search(rb'(?m)^\s*import\b',provider_raw),
@@ -355,11 +364,23 @@ def main():
         review_raw = frozen(REVIEW_GIT,REVIEW_PATH)
         need(h['blob'](review_raw) == REVIEW_BLOB,'Root fixed intake object differs')
         review = rt['decode'](review_raw)
-        need(review['schema'] == 'pattern-scope-Core-source-correspondence/1' and
-             review['status'] == 'Root-approved-exact-intake-not-fresh-build' and
+        need(review['schema'] == 'pattern-scope-Core-source-correspondence/2' and
+             review['status'] == 'Root-approved-exact-fresh-build' and
              [review[k] for k in ('actual_build_revision','actual_build_approval_git','actual_build_core_tree','reviewed_core_tree')] ==
              [BUILD,BUILD_APPROVAL,BUILD_TREE,CORE_TREE],'wrong fixed Core correspondence')
         need(git('rev-parse',pin+':core').decode().strip() == CORE_TREE,'unknown current Core tree')
+        rt['same'](review['changed_paths'],[],'fixed refresh profile permits no new Core postimage delta')
+        supplement = dict(contract_git=contract_git,
+            contract_path='surface/tests/pattern-scope-composition/normal-tools/cases.json',
+            frozen_trust=historical_trust,classification='Root-reviewed-installation-only-replacement',
+            replacement_actual_build=BUILD,replacement_build_approval_git=BUILD_APPROVAL,
+            replacement_core_tree=CORE_TREE,
+            unchanged='All frozen Source/body/API/context/editor/rejection/behavior literals and historical qualification labels')
+        rt['same'](review['normal_tools_contract_supplement'],supplement,
+                   'missing or nonexact Root-approved contract installation supplement')
+        report['contract_installation_correspondence'] = dict(supplement=supplement,
+            current_intake=dict(git=REVIEW_GIT,path=REVIEW_PATH,blob=REVIEW_BLOB),
+            boundary='New installation approval only; frozen ab2/e4/b7 trust remains explicitly historical')
         rt['same'](git('diff','--name-only','--no-renames',BUILD,pin,'--','core').decode().splitlines(),
                    [row['path'] for row in review['changed_paths']],'Core delta exceeds closed intake')
         for row in review['changed_paths']:
@@ -398,12 +419,36 @@ def main():
         # the clean whole-checkout/HEAD guard before/after every actor. Ignored
         # installed products retain the ordinary installation trust boundary.
         report['critical_tree_policy'] = 'Exact Git tree/mode plus canonical directory identity; tracked bytes/membership use fixed correspondence and global clean HEAD/status guards; ordinary ignored installation inputs remain trusted'
-        approval = rt['decode'](frozen(BUILD_APPROVAL,BUILD_PATH))['build']
+        authority = rt['decode'](frozen(BUILD_APPROVAL,BUILD_PATH))
+        rt['same']([authority['schema'],authority['status']],
+                   ['pattern-scope-refresh-build-approval/1','Root-approved-completed-actual-build'],
+                   'wrong fixed fresh-build authority')
+        approval = authority['build']
         raw = args.build_report.read_bytes()
         need(h['blob'](raw) == approval['report_blob'] == review['build_report_blob'],'unapproved actual build report')
         build = json.loads(raw)  # Only this exact approved historical object permits elapsed floats.
+        need(build['schema'] == 'Vive-actual-Core-build/1' and build['first_failure'] is None,
+             'actual fresh-build schema/failure differs')
         need([build[k] for k in ('revision','core_tree','status','exit_code')] == [BUILD,BUILD_TREE,'passed',0],
              'actual build mislabeled/failed')
+        rt['same'](build['command'],approval['command'],'actual refresh command differs')
+        rt['same'](build['environment'],approval['environment'],'actual refresh environment differs')
+        rt['same'](build['command'],[str(args.lake),'build','Vive','vive','declarations','nativeC'],
+                   'wrong actual refresh target set/order')
+        rt['same'](build['target_directory'],str(CORE/'.lake/build'),'wrong actual refresh target directory')
+        rt['same'](build['source_paths'],git('ls-tree','-r','--name-only',BUILD,'--','core').decode().splitlines(),
+                   'actual refresh source path inventory differs')
+        need(len(build['commands']) == 1,'actual refresh command inventory differs')
+        command = build['commands'][0]
+        rt['same']({k:command[k] for k in ('label','argv','cwd','outcome','returncode')},
+                   dict(label='actual-Core-refresh',argv=build['command'],cwd=approval['cwd'],
+                        outcome='completed',returncode=0),'actual refresh command incomplete')
+        need(approval['cwd'] == str(CORE),'actual refresh cwd differs')
+        for key in ('stdout','stderr'):
+            stream = command[key]
+            need(type(stream['bytes']) is int and stream['bytes'] >= 0 and
+                 type(stream['identity']) is list and len(stream['identity']) == 6 and
+                 re.fullmatch('[0-9a-f]{40}',stream['blob']), 'actual build stream record incomplete')
         rt['same'](build['tool_artifacts'],approval['tool_artifacts'],'actual build artifact inventory differs')
         rt['same'](review['tool_artifacts'],[dict(path='core/.lake/build/bin/'+name,bytes=row['bytes'],blob=row['blob'])
             for name,row in zip(('vive','declarations','nativeC'),approval['tool_artifacts'])],'portable intake projection differs')
