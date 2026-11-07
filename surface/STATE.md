@@ -15,9 +15,14 @@ mixing and owning/VariantCall pattern payloads remain refused. Cumulative raw
 snapshot and privately normalized shared scope budgets remain 8192 nodes.
 Forty-eight affected tests pass normally/-O; all 1,861 Python regressions pass.
 Paired draft.97/contract108 changes Source admission only, with no Core
-implementation, ABI or source-lock refresh. Actual provider binding and composed
-Reference/native qualification are the next gates; do not treat the older scalar
-replay as evidence for this combination. Preserve the original refusal packets.
+implementation, ABI or source-lock refresh. The normal replay at `7c1d1be3e`
+now passes all 809 actors, 102 Reference and 204 native observations. All 52 ELFs
+are safely retired, reclaiming 1,298,432 allocated bytes; no outputs remain.
+Runtime retention and independent saved audit are in progress. Normal01's
+preflight-only Path comparison failure remains separate. Next are optimized
+Source subprocess/product checks and the frozen normal CLI/body-edit contract;
+only the normal primary runtime is qualified so far. Preserve the original
+refusal packets and distinct evidence scopes.
 
 
 The [facts/edit integration](../docs/research/results/surface-custody-context/focused-facts-edit-summary.json)

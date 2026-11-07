@@ -36,9 +36,15 @@ Python, and all 1,861 Python regressions. Paired draft.97/contract108 describes
 the admission change. Four actual provider checks and complete declaration
 snapshots pass; eight actual-interface Source checks per Python mode include a
 genuine VariantCall refusal and the unchanged WordGroup opt-in boundary. Those
-receipts are being prepared for retention with the runtime qualification.
+receipts are retained in the [preparation summary](../../../docs/research/results/surface-pattern-scope/preparation-summary.json).
+
+The normal primary replay at `7c1d1be3e` passes all 809 actors, 102 Reference and
+204 native observations. All 52 outputs are retired; raw runtime retention and
+independent saved auditing are in progress. Its first preflight-only receiver
+failure remains separate. [Normal tool edits](normal-tools/CONTRACT.md) and
+[unmasked module values](module-values/CONTRACT.md) have their own frozen packets.
 
 Source admission, actual provider binding, Reference/native behavior, normal
-tool/edit behavior and complete task cost are separate gates. The composed
-runtime and tool gates remain pending. No new Core operation or ABI, native
+tool/edit behavior and complete task cost are separate gates. Optimized Source
+product preservation and normal tool/edit gates remain pending. No new Core operation or ABI, native
 theorem, performance result or minimum token-efficiency result follows.

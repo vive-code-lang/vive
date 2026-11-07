@@ -21,8 +21,11 @@ both cumulative snapshot/normalized expansion budgets remain bounded. The old
 unrelated-function rejection packet stays historical; the new contract explicitly
 adopts that source. Paired draft.97/contract108 records the admission change.
 
-Next qualify real provider binding and the independent Source→Core→Reference/native
-histories, then normal tools and a fair complete-source screen. This is no new
+The normal composition replay at `7c1d1be3e` now passes 809 actors, 102 Reference
+and 204 native observations with all 52 outputs retired. Runtime retention and
+independent saved audit are in progress. Next qualify explicit optimized Source
+subprocesses/product preservation, the frozen normal CLI/body-edit flow and
+unmasked module values, then a fair complete-source screen. This is no new
 grammar, cleanup policy, Core implementation/ABI or promised token gain. Keep the
 negative E05 result and stronger full-source/Core controls before further model
 trials.

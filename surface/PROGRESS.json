@@ -610,16 +610,20 @@
       "maintenance_cost_study": {
         "native_outputs_retired": 4,
         "allocated_bytes_reclaimed": 98304
+      },
+      "pattern_scope_runtime": {
+        "native_outputs_retired": 52,
+        "allocated_bytes_reclaimed": 1298432
       }
     },
-    "status": "pattern-scope-source-implemented-runtime-pending",
-    "published_checkpoint": "adf49c91922eefbe4c5f75a574428a8fadb865ab",
-    "summary": "Separate scalar-pattern helpers preserve qualified raw syntax across private scope preparation, then undergo complete ordinary rechecking. All48 affected tests pass normal/optimized and full1861 Python tests pass. Frozen20case contract retains historical migration; actual provider binding and runtime qualification remain pending. E05 minimum target remains missed.",
+    "status": "pattern-scope-normal-runtime-passed-retention-tools-pending",
+    "published_checkpoint": "e2ed256bd04ff0383ce4082dfc09af39b034aecb",
+    "summary": "The bounded normal composition replay passes at7c1d1be3e:809validated actors,102Reference/204native observations,52 safely retired ELFs and no leftovers. Historical normal01 preflight Path-comparison failure remains separate. Preparation148members already standard-restored; primary runtime retention and independent saved audit are in progress. Next correct child Python optimization propagation and qualify actual normal tools/body edits, unmasked module values and complete-source costs. Minimum2x remains open.",
     "next_design": "surface/tests/pattern-scope-composition/CONTRACT.md",
     "next": [
-      "Review and commit the bounded implementation, regressions and paired draft97/contract108 documentation. Preserve original refusal packets and Core reviewed-source pin.",
-      "Qualify actual Reader, module, WordGroup and genuine VariantCall interfaces; execute frozen independent histories through emitted Core, Reference and native profiles. Preserve staging failures separately.",
-      "Qualify normal tool/edit integration and complete-source comparisons before another agent-cost trial; keep full source and stronger Core controls. No minimum2x, native theorem or general resource claim."
+      "Finish raw runtime retention and independent saved-reader/corruption qualification; retain normal01 failure with its own pins.",
+      "Propagate explicit Python optimization flags to subprocesses and prove actual child mode; qualify optimized Source/API/Core/C product preservation before reusing normal native evidence.",
+      "Execute the frozen two-engine normal body-edit transaction and small actual edited/module-value follow-through. Preserve original twenty-case packet and keep Source cost, whole-agent minimum2x and native-proof gates open."
     ],
     "facts_edit_integration": {
       "source": "b204a11ff2adc376070204861ae0463a942cfa23",
@@ -730,8 +734,25 @@
         ],
         "full_normal": 1861
       },
-      "provider_runtime_status": "separate-qualification-pending",
-      "limits": "Separate functions only; unchanged owner/VariantCall/profile limits; fresh whole-program recheck and both cumulative8192 scope budgets."
+      "provider_runtime_status": "passed-finite-normal-primary-runtime-awaiting-retention-and-saved-audit",
+      "limits": "Separate functions only; unchanged owner/VariantCall/profile limits; fresh whole-program recheck and both cumulative8192 scope budgets.",
+      "runtime": {
+        "source_revision": "7c1d1be3e7996fb9ebea55b6db1873443bb6e89f",
+        "python_mode": "normal-Source-and-controller",
+        "actors": 809,
+        "Reference": 102,
+        "native": 204,
+        "native_profiles": [
+          "O0",
+          "O2"
+        ],
+        "retired_ELFs": 52,
+        "allocated_bytes_reclaimed": 1298432,
+        "remaining_outputs": []
+      },
+      "first_attempt": "e2ed normal01 preflight0targetactors/0outputs: strict JSON comparison of Path objects; one-line receiver fix only.",
+      "normal_tool_contract": "e149619ea",
+      "module_value_additions": "5c6b893e8"
     }
   },
   "history": {
