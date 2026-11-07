@@ -34,9 +34,9 @@ authorizes actual execution. No receiver or ordinary CLI has run as part of
 adding this source. There is no58-actor pass or measured tool result yet.
 
 The proposed edited-runtime handoff verifies only the tool transaction and
-retains the three frozen later behavior literals. Actual edited-runtime
-follow-through is **unimplemented and unrun**; Root must independently approve
-a completed #316 replay/cleanup and qualify the edited paths before execution.
+retains the three frozen later behavior literals. The [edited-runtime receiver](../edited-runtime/README.md) is added but
+**unrun**; Root must independently approve the completed tool transaction and
+#316 runtime audit/cleanup before qualifying those actual edited paths.
 No provider operation, Reference/native/client Core admission or model request
 is supplied by this tool receiver. Source-only context revisions remain unbound
 to compiler/provider; there is no captured fact/public basis, new edit/execution
