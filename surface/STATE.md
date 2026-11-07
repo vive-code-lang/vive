@@ -31,9 +31,11 @@ All six outputs are removed, recovering 147,456 allocated bytes.
 The [primary summary](tests/pattern-scope-composition/results/summary.json) retains
 its original pins, failures and independent original/restored audit. Its 2287
 runtime members restore exactly. The [followup summary](tests/pattern-scope-composition/results/followups-summary.json)
-records the later cohorts: all 1215 additional release members standard-restore
-with exact bytes/modes; restored saved inspection is the remaining publication
-check. Restored files retain historical records, not original inode identities
+records the later cohorts: all 1277 additional release/verification members
+standard-restore with exact bytes/modes. Maintained saved inspection passes both
+Python modes; four data faults refuse and four immediate restored positives pass.
+The inactive controls clone is removed, recovering 48,287,744 allocated bytes.
+Restored files retain historical records, not original inode identities
 or authority as the actual edited transaction. The finite tools-receipt reader
 is not a new independent full semantic auditor of all CLI replies.
 
@@ -47,16 +49,23 @@ invocation, not newly linked binaries, a cold build or a reproducibility proof.
 Approval `5266bb8dd` and exact intake/Replay `d5801e3a7` bind that installation.
 Historical captured-query tools and primary ab2/e4/b7 observations stay separate.
 
-Jeff owns #315's isolated build-dependency work and #64's receiver work. No
-Core-facing failure came from the 157/58/70 gates. Review his exact changed paths
-and build evidence before a future intake; do not overlap his active files or
-silently use an unreviewed tree. Core's public spec review remains `68f429959`.
+Jeff's build-dependency fix at `ffc0bc603` / `ad51c3282` is integrated without
+conflicts at `0fea9ab73`. The current Core tree is `caccfbfd`, and its two new
+root Lean files bring the reviewed critical build inventory to 18 inputs. All
+five embedded DSL files retain their bytes. Static input ownership passes;
+the old fixed f98 profile correctly refuses the new tree before any targets.
+There has been **no local build/intake after this merge**. Establish that before
+the next Core/Reference/native gate; the completed observations above retain
+their original tools. The eight-versus-387 module result is Jeff's M5 measurement.
+
+Jeff retains #64's receiver/proof scope. No Core-facing failure came from the
+157/58/70 gates. Core's public interface-spec review remains `68f429959`.
 
 ## Continue in this order
 
-1. Complete restored followup inspection and compact evidence publication; push
-   on main with verified message-board delivery. Retain first failures and the
-   original evidence until their last consumers finish.
+1. Publish the final saved-inspection checkpoint with verified message-board
+   delivery. Retain first failures and original evidence until their last
+   consumers finish; do not repeat completed runtime/tool campaigns.
 2. Review and freeze the next proposed same-function scalar-pattern/resource
    contract before implementation. Private drafts include manual policy histories,
    exact at/over-budget programs and an independent elaboration critique. Resolve

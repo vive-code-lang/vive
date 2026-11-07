@@ -1,6 +1,6 @@
 {
   "schema": "surface-pattern-scope-followups/1",
-  "status": "passed-targets-and-standard-restore-saved-inspection-pending",
+  "status": "passed-finite-followups-saved-inspection-and-verified-retention",
   "issue": 313,
   "source_producer": "28c6c4f1394a7176e288dd015c5ac591af87f71c",
   "runtime_producer": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
@@ -85,14 +85,41 @@
         "raw_bytes": 13705785,
         "archive_bytes": 1710625,
         "sha256": "5fb483d6cfb23be4b3257c23d9a3c3b27281406d927a54f8c11b397728c946ba"
+      },
+      {
+        "asset": "surface-pattern-scope-followups-verification-20261107.tar.gz",
+        "members": 62,
+        "raw_bytes": 1738243,
+        "archive_bytes": 295163,
+        "sha256": "63e472746f544a9a889c9f1b784d285b641d1b822184871b569ab513173634fe"
       }
     ],
-    "standard_restore": "all1215 disjoint members exact bytes/modes",
-    "restored_saved_inspection": "pending; restored copies are not original edited transactions or original inodes"
+    "standard_restore": "all1277 new followup/verification members exact bytes/modes;27,241,336 raw bytes",
+    "restored_saved_inspection": "passed normally/-O with two data faults and immediate positive restores per mode; restored copies gain no live authority"
   },
   "limits": [
     "Finite informed development cases; original20/809 and maskedC09 remain unchanged.",
     "No new grammar/Core operation/ABI/runtime root, native theorem, sanitizer cohort, general resource proof or cost/performance/deployment claim.",
     "Same-function/owning/VariantCall exclusions remain in the current compiler; next same-function proposal is unimplemented."
-  ]
+  ],
+  "saved_inspection": {
+    "source": "285d3244c4ed0613b2a45c8de8e15c13896f29fa",
+    "reader_modes": [
+      "normal",
+      "optimized"
+    ],
+    "original_and_standard_restored": "passed",
+    "prerequisite_scope": "Frozen157/both58 logic through two exact saved-data projections; full58 semantic producer/tool trust remains explicit.",
+    "independent_new_runtime": "10Reference/14complete native answers;140streams/74records/215physicalmembers/six recorded safe retirements",
+    "data_controls": {
+      "refusals": 4,
+      "immediate_restored_positives": 4,
+      "groups_per_mode": 2,
+      "scope": "Missing mapped native stream with live original present and changed result raw-stream integrity; not coherent semantic-corruption controls.",
+      "retired_clone_files": 3302,
+      "allocated_bytes_reclaimed": 48287744
+    },
+    "new_target_executions": 0,
+    "runtime_or_edit_authority": false
+  }
 }

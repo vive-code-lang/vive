@@ -50,7 +50,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Finish restored followup inspection/publication, then freeze and implement the next bounded same-function pattern/resource contract; minimum2x and held-out acceptance remain open.",
+  "next_milestone": "Freeze/implement the next bounded same-function pattern/resource contract, then establish updated Core installation and fullflow qualification; minimum2x/held-out acceptance remain open.",
   "milestones": [
     {
       "id": "S0",
@@ -562,16 +562,23 @@
       "docs/artifacts/"
     ],
     "current_Core": {
-      "integrated_upstream": "690b5b0fc",
+      "integrated_upstream": "ad51c3282e380a8f44c1f7325a206202a78405a0",
       "Core_source_checkpoint": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
-      "merge": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+      "merge": "0fea9ab73a2485b3d826588fd1ffa1c19f5b2f99",
       "actual_incremental_build": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
-      "current_Core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+      "current_Core_tree": "caccfbfd80c5a2f04ee807cca429ba792c5bf97f",
       "build_approval": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
       "source_tool_review": "d5801e3a7feaca95b6f39e216d476ce6f16170ea",
       "executable_observation": "All three installed byte objects and identity6 unchanged from ab2; actual new incremental invocation, not new relinking.",
       "theorem_audit": "9906 public theorem declarations; allowed propext, Quot.sound, Classical.choice",
-      "peer_scope": "Jeff owns #315 build dependencies and #64 receiver work; no Core failures from157/58/70."
+      "peer_scope": "Jeff completed #315 in isolation; #64 remains his active nominal-receiver/proof scope. M5 measurements remain owner-attributed.",
+      "tool_installation_Core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+      "source_tool_review_scope": "Historical fixed f98 profile. It refuses current cacc before targets; local new build/intake afterad51 remains pending.",
+      "critical_input_count": 18,
+      "new_root_inputs": [
+        "core/ViveKeySource.lean",
+        "core/ViveScanSources.lean"
+      ]
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -619,14 +626,20 @@
         "native_outputs_retired": 6,
         "allocated_bytes_reclaimed": 147456,
         "remaining_outputs": []
+      },
+      "saved_reader_controls": {
+        "retired_clone_files": 3302,
+        "allocated_bytes_reclaimed": 48287744,
+        "remaining_outputs": []
       }
     },
-    "status": "pattern-scope-157-58x2-70-pass-exact-restore-complete-inspection-pending",
-    "published_checkpoint": "e2ed256bd04ff0383ce4082dfc09af39b034aecb",
-    "summary": "Primary7c runtime809/102Reference/204native remains historical. C28c6 passes157 optimized-product actors plus58 CLI/edit actors per Python mode; Dce8f passes70 actors/10newReference/14newnative/6retirements. All1215 followup members standard-restore byte/mode exactly; saved inspection pending. Source form removes27tokens, not a minimum2x result.",
+    "status": "pattern-scope-followups-and-restored-inspection-complete-next-contract",
+    "published_checkpoint": "fca356c7ae5fb90f667be46155fc5b0f5e6d09c2",
+    "summary": "Primary7c runtime809/102Reference/204native remains historical. C28c6 passes157 optimized products and58 CLI/edit actors per mode; Dce8f passes70/10newReference/14newnative. Maintained285d saved inspection passes both modes,4data refusals/4immediate positives; all1277 followup members restore exactly. Currentmergedad51 requires new tool/build intake before future targets. Next freeze same-function contract; minimum2x remains open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Finish saved inspection of restored followup receipts, commit compact evidence/checkpoint and push with verified broadcast.",
+      "Publish the final saved-inspection checkpoint, then freeze the proposed same-function contract before implementation.",
+      "Before the next Core/Reference/native gate, establish an actual updated installation and fixed intake for mergedad51, including both new root Lean files; completed5d8 tools/results remain historical.",
       "Review/freeze the proposed same-function scalar-pattern/resource contract, including independent continuation/budget/one-owner boundaries, before implementation.",
       "Preserve same-function/owning/VariantCall current exclusions until deliberate admission change; no repeated paid tinyE05 study and no minimum2x/whole-agent claim."
     ],
@@ -675,7 +688,7 @@
         "new_Reference": 10,
         "new_native": 14,
         "retired_ELFs": 6,
-        "retention": "1215 members exact standard restore; saved-data inspection pending"
+        "retention": "1277 followup/verification members exact standard restore; saved inspection normal/-O,4data refusals/4immediate positives"
       }
     }
   },
