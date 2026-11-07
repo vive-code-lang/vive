@@ -38,11 +38,13 @@ pass Root and independent source/full43-proposal review and are committed at
 [fixed recipes](tests/context/scope-origins/captured/variants/RECIPE.md) at
 `b9080f6f5` pass 68 guarded metadata controls in both Python modes. Three complete
 profile identities are fixed at `f35ea7bc7`; the complete-reply receiver at
-`3a8386c17` passes 180 refusal controls per mode. No source bundle has been
-encoded. Controller and runtime/input selection, installation encoding and
-launches remain unrun. The packet separates 20 predicted snapshot invocations, 18 predicted
-child attempts and twelve queries that healthy replies would report; there is
-no independent inner-process counter. N06/N07/N09/N10 remain queued separately.
+`3a8386c17` passes 180 refusal controls per mode. Three complete encodings
+passed at `379b3e88d`; the actual twelve paired workers pass at `be7b5b589`, with
+six healthy and six intended fault replies and no first failure. Independent
+saved inspection and retention remain next. The packet separates 20 predicted
+snapshot invocations, 18 predicted child attempts and twelve queries reported
+by the healthy replies; there is no independent inner-process counter.
+N06/N07/N09/N10 remain queued separately.
 
 The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/README.md)
 passes its bounded [Source-only gate](tests/context/scoped-recovery/contraction/results/source-summary.json):
@@ -58,11 +60,14 @@ encodings, while its emitted Core text is slightly larger. Minimum 2× whole-fra
 and complete task-cost gates remain open. The proposed A runtime gate uses 14
 unchanged independent histories, 28 Reference and 56 native observations across
 four artifacts, with eight owned executable retirements. Fresh tools and the
-provider/owner-model intake now pass. The runtime remains unrun, with its
-independent driver review complete after two focused repairs: independently
-frozen actor arguments and actual-controller interpreter binding. Root's 47
-pure controls pass in both modes, plus seven retained-helper data controls.
-The next step is explicit execution selection and the 176-actor run. Jeff independently
+provider/owner-model intake now pass. The actual runtime passes at `039b41e5f`:
+176 validated actors, 28 Reference and 56 native observations, eight outputs
+retired and 212,992 allocated bytes recovered. Independent original/restored
+saved inspection passes all 484 reported files and complete observations. All
+555 release members restore exactly; the [summary](tests/context/scoped-recovery/contraction/results/runtime-summary.json)
+preserves limits. Prelaunch repairs bind frozen actor arguments, actual-controller
+interpreter and exact provider denials; 51 pure controls pass per mode, plus
+seven retained-helper controls. Jeff independently
 reviewed the selected guard/consumption/sentinel expectations; that is source
 review, not the new runtime result.
 
@@ -75,7 +80,7 @@ and outer supervisor pass at `2c479b430`, including Root's independent full-stre
 inspection. All 59 release members restore exactly; the transport approval is
 `9f0965290`. Keep the generic helper
 unchanged and track its portable race fix in #325. No A execution is selected
-until the real transport gate and complete driver review finish.
+without its separately selected execution authority; that finite run is now complete.
 
 ## Completed qualifications to preserve
 
@@ -104,13 +109,13 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Select and run the reviewed A behavior gate with the qualified Linux helper.
-   Core114 build/intake and the six-case real process gate are complete;
+1. Independently inspect and retain the twelve trusted-origin worker results.
+   A176, its restored evidence, Core114 build/intake and the real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
-2. Finish the three trusted worker controller/installation controls and bounded qualification.
+2. Freeze the remaining causal variants before implementation and qualification.
    Keep the remaining causal groups distinct; do not widen ordinary requests or
    shorten complete frames to rescue overflow.
-3. Retain and inspect A's actual evidence, preserving Done/Code guards after
+3. Preserve A's actual evidence and Done/Code guards after
    consumption, error zero, physical resource identity, exact declaring grants
    and false-return output sentinels. Do not infer a native-size comparison.
 4. Qualify public captured context and real mixed-body edit transactions, then

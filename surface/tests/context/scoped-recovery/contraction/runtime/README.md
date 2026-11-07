@@ -5,7 +5,10 @@ and 56 native observations across four artifacts. All eight owned executables
 were retired, recovering 212,992 allocated bytes. No first failure or remaining
 output was reported. Independent [saved inspection](SAVED.md) passes normal and
 optimized Python, including every retained file and complete command/observation.
-Raw release retention is being prepared; it is not yet a restored result.
+All 555 [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+members pass download, standard restore and saved inspection of the restored
+run. The [compact summary](../results/runtime-summary.json) records scope and
+limits. Restore group `scoped-recovery-contraction-runtime` to inspect it.
 
 This packet preserves the fourteen independent histories selected before the
 runtime driver: thirteen main cases and one wrapper neighbor, through inline

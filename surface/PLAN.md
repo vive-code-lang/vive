@@ -94,7 +94,8 @@ The next [trusted-variant packet](tests/context/scope-origins/captured/variants/
 freezes three interventions and twelve paired workers before executable source.
 Known sources, full43 external maps, fixed recipes, profile identities and the
 complete-reply receiver now pass their bounded source/data gates. Actual worker
-qualification remains pending. The thirteen complete
+qualification now passes twelve paired workers at `be7b5b589`, with saved
+inspection/retention next. The thirteen complete
 causal groups remain open despite the successful ordinary and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
@@ -113,8 +114,10 @@ The four tool objects and approval are fixed at `372c80cc9`; all 45 raw evidence
 members restore exactly. The separate Linux helper now passes six real
 owned-process cases and outer supervision at `2c479b430`; all59 release members
 restore exactly. Independent A-driver review closed the mutable actor-alias and
-actual-interpreter binding gaps before any target. Next select and execute A's
-four-artifact behavior gate with the unchanged fourteen histories. Existing
+actual-interpreter binding gaps before any target. A's four-artifact gate now
+passes all 176 actors at `039b41e5f`, with 28 Reference/56 native observations,
+eight safe output retirements and exact restoration/saved inspection of all555
+release members. The fourteen histories remain unchanged. Existing
 fbc/540c observations retain historical authority; no earlier runtime claim is
 relabelled for these new tools. The generic process-helper race and portable fix
 remain tracked separately in #325.

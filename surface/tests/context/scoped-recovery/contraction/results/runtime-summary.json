@@ -1,0 +1,83 @@
+{
+  "schema": "scoped-recovery-contraction-runtime-summary/1",
+  "status": "passed-bounded-runtime-and-saved-retention",
+  "producing_revision": "039b41e5f1dfff5bf768fad16ef284473e7ec398",
+  "candidate_fixture": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+  "manual_packet": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+  "Source_compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
+  "actual_Core_build": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
+  "tool_approval": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
+  "process_approval": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+  "report": {
+    "bytes": 965956,
+    "blob": "ca7602a09138e84bed65abda52df45ebef08c8c0"
+  },
+  "actual": {
+    "exit": 0,
+    "completed": 176,
+    "validated": 176,
+    "histories": 14,
+    "artifacts": 4,
+    "actors_by_kind": {
+      "check": 62,
+      "snapshot": 6,
+      "denial": 12,
+      "export": 4,
+      "build": 8,
+      "Reference": 28,
+      "native": 56
+    },
+    "Reference": 28,
+    "native": 56,
+    "native_profiles": [
+      "O0",
+      "O2"
+    ],
+    "retired_executables": 8,
+    "reclaimed_allocated_bytes": 212992,
+    "remaining_outputs": [],
+    "first_failure": null,
+    "new_Source_compiler_commands": 0,
+    "model_requests": 0
+  },
+  "independent_saved_inspection": {
+    "reader_revision": "01c9e5baeefcb206503818392435e6f56d4c355f",
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "reported_files": 484,
+    "physical_run_files": 485,
+    "complete_command_records": 176,
+    "complete_manual_observations": 84,
+    "exact_provider_denials": 12,
+    "controls_per_mode": 4,
+    "original_and_restored_pass": true
+  },
+  "retention": {
+    "group": "scoped-recovery-contraction-runtime",
+    "asset": "surface-scoped-recovery-contraction-runtime-20261107.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "members": 555,
+    "raw_bytes": 7574562,
+    "archive_bytes": 635163,
+    "archive_sha256": "a78a273d712acfe10b21de2a1d212bf1ed561b4462ea5f4f4ebbf4ef0a1ba9a5",
+    "download_byte_mode_SHA_pass": true,
+    "standard_restore_pass": true
+  },
+  "preserved": [
+    "Four exact retained A Core/map products; only reversible declaring-provider IMPORT relocation",
+    "Original fourteen histories; error zero, consumed-owner Done/Code guards, exact FILE identity and false-return output sentinels",
+    "Complete provider/interface snapshots and exact declaring grants; two real output pointers distinct from three-word observation padding",
+    "Prelaunch source-review repairs and checker failures remain distinct from the first successful actual runtime attempt",
+    "Initial archive-size-cap refusal concerned the explicitly pinned historical03912 JSON, not runtime behavior"
+  ],
+  "limits": [
+    "Finite ordinary scalar/resource fixture behavior, not a general resource/native correctness proof",
+    "Source admission/emission was separately qualified; this runtime reused byte-checked retained products rather than rerunning the Source compiler",
+    "No matched native-size/performance comparison or complete deployment claim",
+    "Body-token screen and whole-agent minimum2x remain separate; the prior whole-source screen misses the target",
+    "Captured/public context, editor and remaining causal groups retain their own gates"
+  ]
+}

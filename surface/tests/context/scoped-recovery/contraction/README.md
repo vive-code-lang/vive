@@ -7,8 +7,8 @@ The original candidate and its independent histories remain unchanged. The
 complete interfaces and fresh emission in normal and optimized Python. New A
 Core admission, Reference/native behavior and runtime guard preservation now pass
 the separate [176-actor behavior gate](runtime/README.md) at `039b41e5f`, using
-the approved refreshed Linux tools. Independent saved inspection passes; raw
-release retention remains in progress. These are finite behavior observations,
+the approved refreshed Linux tools. Independent original/restored saved
+inspection passes; all 555 release members restore exactly. These are finite behavior observations,
 not a native-size comparison.
 
 ```vive
